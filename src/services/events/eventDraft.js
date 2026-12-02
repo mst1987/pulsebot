@@ -281,11 +281,12 @@ function templateSummary(template) {
  * like the category's previous event channel, or — duplicating — like the
  * chosen event's channel. `date` "2026-09-24", empty in step 1.
  */
-function channelNamingFor(guildId, state, template, date = "") {
+function channelNamingFor(guildId, state, template, date = "", leaderId = "") {
     return channelNaming.deriveChannelName({
         guildId, categoryId: state.cat, date,
         instanceIds: (template && template.instanceIds) || [],
         fromEventId: state.mode === "d" ? state.ref : "",
+        unique: true, leaderId,
     });
 }
 
@@ -707,7 +708,7 @@ async function buildBody(guildId, rawState, values, { userId, now = Date.now() }
         body.channelId = state.ref;
     } else {
         if (state.mode === "d" && !state.ref) return fail("Kein Event gewählt, dessen Kanal dupliziert wird.");
-        naming = await channelNamingFor(guildId, state, template, date);
+        naming = await channelNamingFor(guildId, state, template, date, userId);
         // A name typed by hand ("Kanalname anpassen …") is final: filled with this event's date and
         // raid, normalised like Discord does, and the icon pick does not touch it any more.
         const custom = userId ? getNamePattern(userId, state, now) : "";
@@ -719,11 +720,18 @@ async function buildBody(guildId, rawState, values, { userId, now = Date.now() }
         } else {
             if (!naming.name) return fail("Aus dem letzten Kanal und dem Namensschema der Kategorie ergibt sich kein Kanalname.");
             // The icon pick, resolved again against what the category has now.
-            name = icon.applyIcon(naming.name, state.ico, iconsFor(guildId, state, template, naming));
+            const picked = icon.applyIcon(naming.baseName || naming.name, state.ico, iconsFor(guildId, state, template, naming));
+            // free with that icon, too: another raid of the day may have the very same name
+            const source = state.mode === "d" && channels.find((c) => c.id === naming.fromChannelId);
+            const free = await channelNaming.freeChannelName({ guildId, name: picked, parentId: (source && source.parentId) || state.cat, leaderId: userId });
+            name = free.name;
             naming = { ...naming, name };
+            if (free.suffix) body.channelSuffix = free.suffix;
         }
-        if (channels.some((c) => String(c.name).toLowerCase() === name)) {
-            return fail(`Einen Kanal **${name}** gibt es schon (${namingLine(naming)}).${custom ? " Passe den Namen über „Zurück“ und „Kanalname anpassen …“ an." : ""}`);
+        // A derived name is free in its category (the leader's name behind it, channelNaming.js), and
+        // another category may have the same one; a name typed by hand must not exist at all.
+        if (custom && channels.some((c) => String(c.name).toLowerCase() === name)) {
+            return fail(`Einen Kanal **${name}** gibt es schon (${namingLine(naming)}). Passe den Namen über „Zurück“ und „Kanalname anpassen …“ an.`);
         }
         if (state.mode === "d") {
             body.sourceEventId = state.ref;

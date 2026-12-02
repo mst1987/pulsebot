@@ -310,10 +310,11 @@ const getRaidCreateContext = withUser({}, async ({ user, req, res, url }) => {
 });
 
 /**
- * GET /api/raids/channel-name?categoryId=&date=2026-09-24&instanceIds=ssc,tk[&sourceEventId=]
+ * GET /api/raids/channel-name?categoryId=&date=2026-09-24&instanceIds=ssc,tk[&sourceEventId=][&leaderId=]
  * — the name a new event channel gets and where it comes from (#285): like the
  * category's previous event channel, by its stored schema or the default one.
- * The create dialog shows it as its name suggestion plus one badge.
+ * The create dialog shows it as its name suggestion plus one badge. A name another
+ * raid of the category already has gets the leader's name behind it.
  */
 const getChannelName = withUser({}, async ({ req, res, url }) => {
     const guildId = activeGuildFor(req);
@@ -322,6 +323,7 @@ const getChannelName = withUser({}, async ({ req, res, url }) => {
     const instanceIds = q("instanceIds").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 10);
     const result = await deriveChannelName({
         guildId, categoryId: q("categoryId"), date, instanceIds, fromEventId: q("sourceEventId"),
+        unique: true, leaderId: q("leaderId"),
     });
     const shown = { ...result };
     delete shown.placement; // where Discord sorts it in is the server's business

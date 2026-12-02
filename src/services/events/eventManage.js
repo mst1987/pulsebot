@@ -30,6 +30,7 @@ const availability = require("../signups/availability");
 const profiles = require("../../stores/roster/raiderProfileStore");
 const reminderStore = require("../../stores/events/reminderStore");
 const seriesStore = require("../../stores/events/eventSeriesStore");
+const { takesDate } = require("./seriesDates");
 const logStore = require("../../stores/loot/logStore");
 const lootStore = require("../../stores/loot/lootStore");
 const channelNaming = require("../discord/channelNaming");
@@ -180,7 +181,7 @@ async function channelPlan(event, startTime) {
     if (!event.channelId) return { ...base, reason: "Das Event hat keinen Kanal." };
     const day = isoDay(startTime);
     const oldDay = isoDay(event.startTime);
-    const common = { guildId: event.guildId, categoryId: event.categoryId, instanceIds: event.instanceIds };
+    const common = { guildId: event.guildId, categoryId: event.categoryId, instanceIds: event.instanceIds, unique: true, leaderId: event.leaderId };
     let naming;
     try {
         naming = await channelNaming.deriveChannelName({ ...common, date: day, fromEventId: event.id, excludeChannelId: event.channelId });
@@ -195,7 +196,7 @@ async function channelPlan(event, startTime) {
     } else if (naming.source === "schema") {
         try {
             const before = await channelNaming.deriveChannelName({ ...common, date: oldDay, fromEventId: event.id, excludeChannelId: event.channelId });
-            follows = before.name === current;
+            follows = before.name === current || before.baseName === channelNaming.withoutSuffix(current, event.channelSuffix);
         } catch {
             follows = false;
         }
@@ -204,7 +205,7 @@ async function channelPlan(event, startTime) {
         return { ...base, ...described, reason: "Im Kanalnamen ist kein Datum erkennbar — der Name bleibt." };
     }
     if (naming.name === current) return { ...base, ...described, reason: "Der Name ändert sich nicht." };
-    return { ...base, ...described, next: naming.name, rename: true, placement: naming.placement || null };
+    return { ...base, ...described, next: naming.name, suffix: naming.channelSuffix || "", rename: true, placement: naming.placement || null };
 }
 
 /**
@@ -261,7 +262,7 @@ async function moveEvent({ guildId, eventId, date, time, renameChannel = true, n
         try {
             const edited = await discordChannels.editChannel(plan.channel.id, { name: plan.channel.next });
             renamed = edited.name || plan.channel.next;
-            eventStore.updateEvent(plan.eventId, { channelName: renamed });
+            eventStore.updateEvent(plan.eventId, { channelName: renamed, channelSuffix: plan.channel.suffix || "" });
             if (plan.channel.placement) await discordChannels.placeChannel(plan.channel.id, plan.channel.placement);
         } catch (e) {
             channelError = `Kanal nicht umbenannt: ${discordChannels.discordErrorText(e)}`;
@@ -606,16 +607,18 @@ function deleteDm(event, lang = "de") {
 
 /**
  * A series (#289) must never create a deleted date anew: its run mark becomes
- * `deleted` — when the series made this event, or when the category has a
- * series at all (a hand-made event on a series date stands for that date too).
- * A mark that belongs to another event of that day stays as it is.
+ * `deleted` — when the series made this event, or when it stood for that date
+ * (`takesDate`: a hand-made raid of the series' leader or of nobody). Another
+ * leader's raid leaves the date free, as it did before, and a mark that belongs
+ * to another event of that day stays as it is.
  */
 function markSeriesDeleted(event, actor, now) {
     const categoryId = str(event.categoryId);
     if (!categoryId || !event.startTime) return false;
     const date = isoDay(event.startTime);
     const mark = seriesStore.getRuns(categoryId)[date];
-    if (!mark && !seriesStore.getSeries(categoryId)) return false;
+    const series = seriesStore.getSeries(categoryId);
+    if (!mark && !(series && takesDate(series, event))) return false;
     if (mark && mark.eventId && mark.eventId !== event.id) return false;
     seriesStore.setRun(categoryId, date, { status: "deleted", at: now, eventId: event.id, error: "", deletedBy: actor.byName || actor.by });
     return true;
@@ -861,7 +864,7 @@ async function recreateChannel({ guildId, eventId, user, byName }) {
     try {
         naming = await channelNaming.deriveChannelName({
             guildId: gid, categoryId: event.categoryId, date: isoDay(event.startTime), instanceIds: event.instanceIds,
-            excludeChannelId: event.channelId,
+            excludeChannelId: event.channelId, unique: true, leaderId: event.leaderId,
         });
     } catch {
         naming = null;
@@ -881,7 +884,9 @@ async function recreateChannel({ guildId, eventId, user, byName }) {
     }
     linkCheck.channelCreated(created.id);
     const oldName = event.channelName || event.channelId;
-    eventStore.updateEvent(event.id, { channelId: created.id, channelName: created.name || name });
+    eventStore.updateEvent(event.id, {
+        channelId: created.id, channelName: created.name || name, channelSuffix: (naming && naming.channelSuffix) || "",
+    });
     // The old message went with the old channel: the redraw posts it anew.
     eventStore.setEventMessage(event.id, null);
     deleteRaidplanPost(event.id);

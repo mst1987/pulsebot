@@ -303,6 +303,9 @@ const renamePreview = withUser({ csrf: true, body: true }, async ({ body, req, r
             // Renaming only follows a real model: with nothing to derive from, a
             // channel is not forced onto the default schema — it keeps its name.
             to = result.source === "default" ? channel.name : result.name;
+            // one of several raids of the day keeps its leader's name behind the shared one
+            const suffix = taken.has(to) ? channelNaming.withChannelSuffix({ id: ev.eventId }).channelSuffix : "";
+            if (suffix) to = `${to}-${suffix}`;
             naming = namingView(result);
         }
         const row = { id, from: channel.name, to, hasDate: !!ev, conflict: !to || taken.has(to), naming };

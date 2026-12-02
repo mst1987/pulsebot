@@ -15,7 +15,11 @@ jest.mock("../../../src/services/events/eventSources", () => ({
 }));
 jest.mock("../../../src/services/events/raidEventGroups", () => ({ loadEventGroups: jest.fn(async () => ({ groups: [], error: null })) }));
 jest.mock("../../../src/services/discord/roles/guildRoles", () => ({ serverIds: jest.fn(() => ["g1"]) }));
-jest.mock("../../../src/stores/events/eventStore", () => ({ appendEventLog: jest.fn() }));
+jest.mock("../../../src/stores/events/eventStore", () => ({
+    appendEventLog: jest.fn(),
+    isOwnEventId: (id) => String(id).startsWith("eh-"),
+    getEvent: jest.fn(() => null),
+}));
 jest.mock("../../../src/stores/settings/settingsStore", () => ({
     getConfig: jest.fn(() => ({ categoryIds: ["cat1"], categoryRaidTemplate: {} })),
     getRaidTemplate: jest.fn((_guildId, id) => (id === "tpl-ssc" ? { id: "tpl-ssc", name: "SSC + TK 25er", instanceIds: ["ssc", "tk"], size: 25 } : null)),
@@ -285,6 +289,48 @@ describe("runSeries", () => {
         expect(createEvent).not.toHaveBeenCalled();
         expect(series.seriesFailures({ now: now + 60 * 60 * 1000 })[0].error).toMatch(/unterbrochen/);
         expect(series._internal.planSeries(base, store.getRuns("cat1"), { now: now + 60 * 60 * 1000 })[0].state).toBe("interrupted");
+    });
+});
+
+describe("several raids of one day", () => {
+    const now = at("2026-09-10T20:00");
+    const start = at("2026-09-16T20:00") / 1000;
+    const other = { id: "eh-other", startTime: start, status: "open", channelName: "mi-16-09-kara" };
+    const run = async (stored) => {
+        ownUpcomingRaw.mockReturnValue([other]);
+        eventStore.getEvent.mockReturnValue(stored);
+        store.saveSeries({ ...base, guildId: "g1", leaderId: "lead1" });
+        return series.runSeries({ now });
+    };
+    afterEach(() => eventStore.getEvent.mockReturnValue(null));
+
+    it("creates its raid beside the one of another leader or of another series", async () => {
+        expect(await run({ leaderId: "lead2", seriesId: "" })).toMatchObject({ created: 1, existing: 0 });
+        store.clearRun("cat1", "2026-09-16");
+        expect(await run({ leaderId: "lead1", seriesId: "another" })).toMatchObject({ created: 1, existing: 0 });
+    });
+
+    it("takes a raid of the same leader, of nobody or of its own for the date's", async () => {
+        for (const stored of [{ leaderId: "lead1", seriesId: "" }, { leaderId: "", seriesId: "" }, { leaderId: "lead2", seriesId: "cat1" }]) {
+            store.clearRun("cat1", "2026-09-16");
+            expect(await run(stored)).toMatchObject({ created: 0, existing: 1 });
+        }
+        expect(createEvent).not.toHaveBeenCalled();
+    });
+
+    it("takes a Raid-Helper raid for the date's, whoever posted it there", async () => {
+        ownUpcomingRaw.mockReturnValue([{ id: "123456", startTime: start, status: "open", channelName: "mi-16-09-kara", leaderId: "lead2" }]);
+        store.saveSeries({ ...base, guildId: "g1", leaderId: "lead1" });
+        expect(await series.runSeries({ now })).toMatchObject({ created: 0, existing: 1 });
+    });
+
+    it("shows only its own raid on the date, and what an older mark names", () => {
+        const own = { ...base, leaderId: "lead1" };
+        const plan = (events, runs = {}) => series._internal.planSeries(own, runs, { now, count: 1, events })[0];
+        expect(plan([{ ...other, leaderId: "lead2" }])).toMatchObject({ state: "due", eventId: "" });
+        expect(plan([{ ...other, leaderId: "lead2" }, { ...other, id: "eh-own", leaderId: "lead1" }])).toMatchObject({ state: "existing", eventId: "eh-own" });
+        const marked = { "2026-09-16": { status: "existing", eventId: "eh-other" } };
+        expect(plan([{ ...other, status: "cancelled", leaderId: "lead2" }], marked).state).toBe("cancelled");
     });
 });
 

@@ -151,6 +151,7 @@ Technik: [events.md](events.md)
 
 - Feste Wochentage/Uhrzeit je Kategorie festlegen und eine Vorlage wählen — die Events werden automatisch rechtzeitig angelegt.
 - Vorschau der nächsten Termine, einzelne Termine überspringen, fehlgeschlagene Läufe erneut anstoßen.
+- **Mehrere Raids am selben Tag:** Verschiedene Raidleiter können am selben Tag und zur selben Zeit raiden. Hat ein anderer Raidleiter an einem Serientag schon einen Raid eingestellt, legt die Serie ihren trotzdem an. Gibt es den Kanalnamen schon, steht der Name des Raidleiters dahinter, zum Beispiel `#do-10-12-kara-devihra`.
 - Ist die Kategorie unter Einstellungen → Kategorien deaktiviert, steht die Serie als *Kategorie inaktiv* da und legt nichts an, bis die Kategorie wieder aktiv ist.
 
 ## Raid-Vorlagen

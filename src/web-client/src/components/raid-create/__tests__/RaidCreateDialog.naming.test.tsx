@@ -61,7 +61,7 @@ describe("RaidCreateDialog — the channel name suggestion", () => {
     it("asks the server for the name and shows where it comes from", async () => {
         await openAtChannelStep();
         const field = await screen.findByDisplayValue("mi-24-09-ssc");
-        expect(api.getChannelNameSuggestion).toHaveBeenLastCalledWith({ categoryId: "cat1", date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), instanceIds: [], sourceEventId: "e1" });
+        expect(api.getChannelNameSuggestion).toHaveBeenLastCalledWith({ categoryId: "cat1", date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), instanceIds: [], sourceEventId: "e1", leaderId: expect.any(String) });
         const badge = within(screen.getByRole("dialog")).getByText("abgeleitet aus #mi-17-09-ssc");
         expect(badge).toHaveAttribute("data-tip-sub", "Datum ersetzt · Rechte wie #mi-17-09-ssc");
         expect(field).toHaveAttribute("data-tip-sub", expect.stringContaining("abgeleitet aus #mi-17-09-ssc"));

@@ -256,7 +256,7 @@ export function useRaidCreateForm({ open, sourceId, editEventId, onCreated }: {
     const schema = ctx ? (ctx.channelSchemas || {})[categoryId] : undefined;
     const [naming, setNaming] = useState<ChannelNameSuggestion | null>(null);
     const namingSourceId = channelMode === "clone" ? sourceEvent?.id || "" : "";
-    const namingKey = [channelMode, categoryId, date, plan.instanceIds.join(","), namingSourceId].join("|");
+    const namingKey = [channelMode, categoryId, date, plan.instanceIds.join(","), namingSourceId, form.leaderId].join("|");
     useEffect(() => {
         if (!open || editing || channelMode === "existing" || !categoryId) {
             setNaming(null);
@@ -264,7 +264,7 @@ export function useRaidCreateForm({ open, sourceId, editEventId, onCreated }: {
         }
         let alive = true;
         const timer = setTimeout(() => {
-            getChannelNameSuggestion({ categoryId, date, instanceIds: plan.instanceIds, sourceEventId: namingSourceId })
+            getChannelNameSuggestion({ categoryId, date, instanceIds: plan.instanceIds, sourceEventId: namingSourceId, leaderId: form.leaderId })
                 .then((r) => { if (alive) setNaming(r); })
                 .catch(() => { if (alive) setNaming(null); });
         }, 250);

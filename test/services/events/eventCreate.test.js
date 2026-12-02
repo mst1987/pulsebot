@@ -245,6 +245,27 @@ describe("services/events/eventCreate", () => {
         expect(eventStore.getEvent(result.body.id)).toMatchObject({ channelId: "c3", channelName: "kara-neu", categoryId: "cat-eh" });
     });
 
+    it("lets two leaders raid on the same day and at the same time: the second channel carries the leader's name", async () => {
+        const channels = [];
+        discord.listAllChannels.mockImplementation(() => channels);
+        discordChannels.createFromTemplate.mockImplementation(async (_g, { name, parentId }) => {
+            channels.push({ id: `n${channels.length}`, name, parentId });
+            return { id: channels.at(-1).id, name };
+        });
+        try {
+            const make = (name) => createEvent({ guildId: "g1", user, body: body({ channelId: "", newChannel: { name, categoryId: "cat-eh" } }) });
+            const first = eventStore.getEvent((await make("")).body.id);
+            // the dialog's suggestion, taken while it was open
+            const second = eventStore.getEvent((await make(first.channelName)).body.id);
+            expect(first.channelSuffix).toBe("");
+            expect(second).toMatchObject({ startTime: first.startTime, categoryId: first.categoryId, channelName: `${first.channelName}-2`, channelSuffix: "2" });
+            // a name typed by hand stays as it is
+            expect(eventStore.getEvent((await make("mein-kanal")).body.id)).toMatchObject({ channelName: "mein-kanal", channelSuffix: "" });
+        } finally {
+            discord.listAllChannels.mockImplementation(() => []);
+        }
+    });
+
     it("creates a new channel in the asked category, only after the plan was checked (#260)", async () => {
         discordChannels.createFromTemplate.mockResolvedValue({ id: "c9", name: "mi-24-09-kara" });
         const bad = await createEvent({ guildId: "g1", user, body: body({

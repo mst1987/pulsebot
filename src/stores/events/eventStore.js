@@ -211,6 +211,9 @@ function complete(e) {
         categoryName: e.categoryName || "",
         channelId: e.channelId || "",
         channelName: e.channelName || "",
+        // What the channel name got behind it because another raid of the day had the name
+        // already (channelNaming.js); "" = nothing. The next channel's name leaves it out.
+        channelSuffix: e.channelSuffix || "",
         // The voice channel the raid meets in (#305): shown on the signup
         // message and used as the place of the Discord event. "" = none.
         voiceChannelId: e.voiceChannelId || "",
@@ -370,6 +373,7 @@ function createEvent(input = {}) {
         categoryName: str(input.categoryName),
         channelId,
         channelName: str(input.channelName),
+        channelSuffix: str(input.channelSuffix),
         voiceChannelId: str(input.voiceChannelId),
         voicePlan: normalizeVoicePlan(input.voicePlan),
         title,
@@ -409,7 +413,7 @@ function updateEvent(id, patch = {}) {
     if (idx < 0) return { error: "Event nicht gefunden." };
     const current = complete(events[idx]);
     const next = { ...current };
-    for (const key of ["title", "channelId", "channelName", "voiceChannelId", "categoryId", "categoryName", "leaderId", "raidTemplateId"]) {
+    for (const key of ["title", "channelId", "channelName", "channelSuffix", "voiceChannelId", "categoryId", "categoryName", "leaderId", "raidTemplateId"]) {
         if (patch[key] !== undefined) next[key] = str(patch[key]);
     }
     if (!next.title) return { error: "Das Event braucht einen Titel." };
