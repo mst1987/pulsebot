@@ -138,14 +138,15 @@ async function loadNamingInputs(guildId, { events } = {}) {
     } catch {
         schemas = {};
     }
-    return { events: (list || []).map(withChannelSuffix), channels, schemas };
+    return { events: list || [], channels, schemas };
 }
 
 /**
- * Pure: how channels of a category are named right now. `fromEventId` names
+ * How channels of a category are named right now. `fromEventId` names
  * the event whose channel is duplicated (its channel is the source then, in
  * whatever category it sits); `excludeChannelId` leaves a channel out as a
- * source (renaming a channel after itself says nothing).
+ * source (renaming a channel after itself says nothing). The events may be raw
+ * rows: the suffix an own event's channel got is looked up here.
  */
 function namingContext({ categoryId = "", raid = "", fromEventId = "", excludeChannelId = "", events = [], channels = [], schemas = {} } = {}) {
     const byId = new Map((channels || []).map((c) => [String(c.id), c]));
@@ -179,7 +180,7 @@ function namingContext({ categoryId = "", raid = "", fromEventId = "", excludeCh
     let source = null;
     let pattern = null;
     for (const c of candidates) {
-        const p = derivePatternFromName(withoutSuffix(c.channel.name, c.ev.channelSuffix), { date: c.day, raidTags: raidTagsOf(c.ev, stored.raid) });
+        const p = derivePatternFromName(withoutSuffix(c.channel.name, withChannelSuffix(c.ev).channelSuffix), { date: c.day, raidTags: raidTagsOf(c.ev, stored.raid) });
         if (p.recognized) {
             source = c;
             pattern = p;
@@ -292,6 +293,22 @@ async function deriveChannelName({ guildId, categoryId = "", date = "", raid = "
     return describeResult(ctx, date, tag, { unique, leaderName: await leaderNameOf(guildId, leaderId) });
 }
 
+/**
+ * A derived name that was changed afterwards (the icon pick), free in the
+ * category it goes to - like `deriveChannelName({ unique })`.
+ * @returns {Promise<{ name: string, suffix: string }>}
+ */
+async function freeChannelName({ guildId, name, parentId = "", leaderId = "" }) {
+    let channels;
+    try {
+        channels = discord.listAllChannels(guildId) || [];
+    } catch {
+        channels = [];
+    }
+    const taken = new Set(channels.filter((c) => String(c.parentId || "") === String(parentId)).map((c) => String(c.name || "").toLowerCase()));
+    return taken.has(name) ? freeName(name, taken, await leaderNameOf(guildId, leaderId)) : { name, suffix: "" };
+}
+
 /** A leader's name on the server; "" when Discord does not say it in time. */
 async function leaderNameOf(guildId, leaderId) {
     const id = String(leaderId || "").trim();
@@ -330,5 +347,5 @@ function describeResult(ctx, date, raid = "", { unique = false, leaderName = "" 
 
 module.exports = {
     berlinDay, raidTagFor, raidTagsOf, loadNamingInputs, namingContext, nameFor, describeNaming, describeResult,
-    namingLine, stepLine, deriveChannelName, freeName, withoutSuffix,
+    namingLine, stepLine, deriveChannelName, freeChannelName, freeName, withoutSuffix, withChannelSuffix,
 };

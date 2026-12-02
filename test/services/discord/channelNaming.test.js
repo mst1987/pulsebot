@@ -88,6 +88,20 @@ describe("services/discord/channelNaming — several raids of one day", () => {
         expect(await derive()).toMatchObject({ name: "🔥・mi-23-09-ssc-tk", label: "abgeleitet aus #🔥・mi-16-09-ssc-tk-devihra" });
     });
 
+    it("looks the suffix up for raw event rows, too (renaming by schema)", () => {
+        eventStore.getEvent.mockReturnValue({ channelSuffix: "devihra" });
+        const channels = CHANNELS.map((c) => (c.id === "c2" ? { ...c, name: `${c.name}-devihra` } : c));
+        expect(naming.describeResult(ctxFor({ channels, raid: "ssc-tk" }), "2026-09-23", "ssc-tk").name).toBe("🔥・mi-23-09-ssc-tk");
+    });
+
+    it("frees a name that was changed afterwards within its category", async () => {
+        const free = (over = {}) => naming.freeChannelName({ guildId: "g1", name: "mi-16-09-kara", parentId: "cat-other", leaderId: "l1", ...over });
+        expect(await free()).toEqual({ name: "mi-16-09-kara-devihra", suffix: "devihra" });
+        expect(await free({ parentId: CAT })).toEqual({ name: "mi-16-09-kara", suffix: "" });
+        discord.listAllChannels.mockImplementationOnce(() => { throw new Error("offline"); });
+        expect(await free()).toEqual({ name: "mi-16-09-kara", suffix: "" });
+    });
+
     it("keeps a long name within Discord's limit", () => {
         const long = "a".repeat(100);
         const { name, suffix } = naming.freeName(long, new Set([long]), "Devihra");

@@ -318,6 +318,12 @@ describe("several raids of one day", () => {
         expect(createEvent).not.toHaveBeenCalled();
     });
 
+    it("takes a Raid-Helper raid for the date's, whoever posted it there", async () => {
+        ownUpcomingRaw.mockReturnValue([{ id: "123456", startTime: start, status: "open", channelName: "mi-16-09-kara", leaderId: "lead2" }]);
+        store.saveSeries({ ...base, guildId: "g1", leaderId: "lead1" });
+        expect(await series.runSeries({ now })).toMatchObject({ created: 0, existing: 1 });
+    });
+
     it("shows only its own raid on the date, and what an older mark names", () => {
         const own = { ...base, leaderId: "lead1" };
         const plan = (events, runs = {}) => series._internal.planSeries(own, runs, { now, count: 1, events })[0];

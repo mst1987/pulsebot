@@ -720,8 +720,13 @@ async function buildBody(guildId, rawState, values, { userId, now = Date.now() }
         } else {
             if (!naming.name) return fail("Aus dem letzten Kanal und dem Namensschema der Kategorie ergibt sich kein Kanalname.");
             // The icon pick, resolved again against what the category has now.
-            name = icon.applyIcon(naming.name, state.ico, iconsFor(guildId, state, template, naming));
+            const picked = icon.applyIcon(naming.baseName || naming.name, state.ico, iconsFor(guildId, state, template, naming));
+            // free with that icon, too: another raid of the day may have the very same name
+            const source = state.mode === "d" && channels.find((c) => c.id === naming.fromChannelId);
+            const free = await channelNaming.freeChannelName({ guildId, name: picked, parentId: (source && source.parentId) || state.cat, leaderId: userId });
+            name = free.name;
             naming = { ...naming, name };
+            if (free.suffix) body.channelSuffix = free.suffix;
         }
         // A derived name is free in its category (the leader's name behind it, channelNaming.js), and
         // another category may have the same one; a name typed by hand must not exist at all.

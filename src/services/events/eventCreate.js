@@ -400,10 +400,9 @@ async function makeChannel({ guildId, categoryId, body, request, sourceChannel, 
         const suggested = naming && asked === naming.baseName;
         return (suggested ? "" : asked) || (naming && naming.name) || bySchema();
     };
-    const suffixIn = (name, naming) => {
-        const suffix = (naming && naming.channelSuffix) || "";
-        return suffix && channelNaming.withoutSuffix(name, suffix) !== name ? suffix : "";
-    };
+    // what was put behind the name: by the caller who picked another icon for it (eventDraft.js), else here
+    const suffixIn = (name, naming) => [String(body.channelSuffix || ""), (naming && naming.channelSuffix) || ""]
+        .find((suffix) => suffix && channelNaming.withoutSuffix(name, suffix) !== name) || "";
     try {
         if (sourceChannel) {
             const naming = await derive({ fromEventId: sourceEventId });

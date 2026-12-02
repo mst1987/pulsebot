@@ -232,6 +232,7 @@ function createSibling(primary, index, title, user) {
         guildId: primary.guildId,
         channelId: primary.channelId,
         channelName: primary.channelName,
+        channelSuffix: primary.channelSuffix,
         categoryId: primary.categoryId,
         categoryName: primary.categoryName,
         voiceChannelId: primary.voiceChannelId,

@@ -43,6 +43,7 @@ const { parseClockTime } = require("../../utils/time");
 
 const { TIMEZONE } = require("../../config/timezone");
 const { createEvent } = require("../../services/events/eventCreate");
+const { leaderOf, seriesIdOf, takesDate, withSeries } = require("../../services/events/seriesDates");
 const { templateVersionProblem } = require("../../services/categories/categoryEras");
 const { isCategoryActive } = require("../../services/categories/categoryLifecycle");
 const WEEKDAY_SHORT = ["", "Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
@@ -140,30 +141,6 @@ function retryable(mark, now = Date.now()) {
 /** An event row's Berlin day. */
 function dayOf(ev) {
     return ev && ev.startTime ? DateTime.fromSeconds(Number(ev.startTime), { zone: TIMEZONE }).toISODate() : "";
-}
-
-/** Who leads the raids of a series. */
-const leaderOf = (series) => String((series && (series.leaderId || series.updatedBy)) || "");
-
-/**
- * Whether an event of the category is the series' raid of its day: one the series
- * made, else one of the same raid leader or of nobody known (Raid-Helper, a raid
- * without a leader). Another leader's raid is their own (several raids a day,
- * docs/events.md). Pure.
- */
-function takesDate(series, ev) {
-    if (ev.seriesId) return ev.seriesId === seriesIdOf(series);
-    const leader = leaderOf(series);
-    return !leader || !ev.leaderId || String(ev.leaderId) === leader;
-}
-
-/** The id its events carry (`event.seriesId`). */
-const seriesIdOf = (series) => String((series && series.categoryId) || "");
-
-/** An event row with the leader and the series of its own event. */
-function withSeries(ev) {
-    const stored = eventStore.isOwnEventId(ev && ev.id) ? eventStore.getEvent(ev.id) : null;
-    return stored ? { ...ev, leaderId: stored.leaderId, seriesId: stored.seriesId } : ev;
 }
 
 /**

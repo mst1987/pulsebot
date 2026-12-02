@@ -252,4 +252,14 @@ describe("eventDraft — Kanal-Icon", () => {
         // and the chosen icon ends up in the duplicated channel's name
         expect((await build({ ...dup, ico: "r0" }, values({ date: "23.09." }))).body.channelName).toBe("🐍・mi-23-09-ssc-tk");
     });
+
+    it("keeps the name free with the chosen icon, too: another raid of that day may have it", async () => {
+        discord.listAllChannels.mockReturnValue([...discord.listAllChannels(), { id: "999", name: "🐍・mi-23-09-ssc-tk", type: 0, parentId: CAT_EH }]);
+        const { body } = await build(state({ ico: "r0" }), values({ date: "23.09." }));
+        expect(body.newChannel.name).toBe("🐍・mi-23-09-ssc-tk-2");
+        expect(body.channelSuffix).toBe("2");
+        // without the pick the derived name is free
+        const plain = (await build(state(), values({ date: "23.09." }))).body;
+        expect([plain.newChannel.name, plain.channelSuffix]).toEqual(["🔥・mi-23-09-ssc-tk", undefined]);
+    });
 });

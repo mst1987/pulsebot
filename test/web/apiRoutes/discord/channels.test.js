@@ -635,6 +635,26 @@ describe("web/apiRoutes/channels", () => {
                     listRaidEvents.mockReturnValue([]);
                 });
 
+                it("keeps the leader's name behind one of several raids of a day, and hands it to nobody else", async () => {
+                    const eventStore = require("../../../../src/stores/events/eventStore");
+                    const getEvent = jest.spyOn(eventStore, "getEvent").mockImplementation((id) => (id === "eh-b" ? { channelSuffix: "devihra" } : null));
+                    const day = Date.UTC(2026, 8, 23, 17, 30) / 1000;
+                    discord.listAllChannels.mockReturnValue([
+                        { id: "a", name: "mi-23-09-kara", type: 0, parentId: "cat1" },
+                        { id: "b", name: "mi-23-09-kara-devihra", type: 0, parentId: "cat1" },
+                    ]);
+                    listRaidEvents.mockReturnValue([
+                        { id: "eh-a", title: "Kara", channelId: "a", startTime: day },
+                        { id: "eh-b", title: "Kara", channelId: "b", startTime: day },
+                    ]);
+                    readJsonBody.mockResolvedValue({ ids: ["a", "b"], schema: "", raid: "" });
+                    const res = mockRes();
+                    await routes.renamePreview({}, res);
+                    expect(json(res).data.rows.map((r) => [r.to, r.conflict])).toEqual([["mi-23-09-kara", false], ["mi-23-09-kara-devihra", false]]);
+                    getEvent.mockRestore();
+                    listRaidEvents.mockReturnValue([]);
+                });
+
                 it("keeps a name when there is nothing to derive it from, instead of forcing the default schema", async () => {
                     discord.listAllChannels.mockReturnValue([...CHANNELS, { id: "g", name: "general", type: 0, parentId: "cat1" }]);
                     loadEventGroups.mockResolvedValue({ groups: [] });

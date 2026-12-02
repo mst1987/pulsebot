@@ -495,6 +495,12 @@ describe("deleting an event", () => {
         await manage.deleteEvent({ guildId: "g1", eventId: hand.id, user: ORGA });
         expect(seriesStore.getRuns("cat3")[DateTime.fromSeconds(hand.startTime, { zone: ZONE }).toISODate()]).toMatchObject({ status: "deleted" });
 
+        // another leader's raid never stood for the series' date: it stays free
+        seriesStore.saveSeries({ categoryId: "cat4", enabled: true, weekdays: [1], time: "19:30", leaderId: "someone" });
+        const theirs = seed({ categoryId: "cat4", leaderId: RAIDER });
+        expect((await manage.deleteEvent({ guildId: "g1", eventId: theirs.id, user: ORGA })).body.seriesMarked).toBe(false);
+        expect(seriesStore.getRuns("cat4")).toEqual({});
+
         // a mark of another event on that day stays as it is
         const mine = seed();
         const day2 = DateTime.fromSeconds(mine.startTime, { zone: ZONE }).toISODate();
