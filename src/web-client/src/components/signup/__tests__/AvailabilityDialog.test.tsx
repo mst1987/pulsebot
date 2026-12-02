@@ -354,6 +354,65 @@ describe("AvailabilityDialog", () => {
         });
     });
 
+    describe("limited to raid days, raid leaders and series", () => {
+        const FILTERS = { useful: true, leaders: [{ id: "l1", name: "Devihra" }], series: [{ id: "c-tbc", name: "Kara", weekdays: [4, 6], time: "19:30" }] };
+        const days = () => screen.getByRole("group", { name: t("signups.availability.dialog.weekdays") });
+        const who = () => screen.getByRole("group", { name: t("signups.availability.dialog.leaders") });
+        const limit = (filter: string) => t("signups.availability.dialog.laterFit", { filter });
+
+        it("asks only where there is something to choose between", async () => {
+            vi.mocked(api.previewAvailability).mockResolvedValue({ raids: RAIDS, filters: { ...FILTERS, useful: false } });
+            show();
+            await raidRow("Kara Freitag");
+            expect(screen.queryByRole("group", { name: t("signups.availability.dialog.weekdays") })).not.toBeInTheDocument();
+        });
+
+        it("starts with everything, sends what is picked and says that later raids have to fit", async () => {
+            const user = userEvent.setup();
+            vi.mocked(api.previewAvailability).mockResolvedValue({ raids: RAIDS, filters: FILTERS });
+            show();
+            await raidRow("Kara Freitag");
+            expect(within(days()).getAllByRole("button", { pressed: false })).toHaveLength(7);
+            await user.click(chip(days(), "Do"));
+            await user.click(chip(who(), "Devihra"));
+            await user.click(chip(who(), t("signups.availability.seriesNamed", { name: "Kara" })));
+            expect(chip(who(), "Devihra")).toHaveAttribute("aria-pressed", "true");
+            const filter = { weekdays: [4], leaderIds: ["l1"], seriesIds: ["c-tbc"] };
+            await waitFor(() => expect(api.previewAvailability).toHaveBeenLastCalledWith(expect.objectContaining({ filter })));
+            expect(screen.getByText(limit("Do · Devihra, Serie Kara"))).toBeInTheDocument();
+            await waitFor(() => expect(saveButton()).toBeEnabled());
+            await user.click(saveButton());
+            expect(api.saveAvailability).toHaveBeenCalledWith(expect.objectContaining({ filter }));
+        });
+
+        it("keeps the fields when no raid fits yet", async () => {
+            const user = userEvent.setup();
+            vi.mocked(api.previewAvailability).mockImplementation(async (input) => ({ raids: input.filter ? [] : RAIDS, filters: FILTERS }));
+            show();
+            await raidRow("Kara Freitag");
+            await user.click(chip(days(), "Mo"));
+            expect(await screen.findByText(t("signups.availability.dialog.noRaidsFit"))).toBeInTheDocument();
+            expect(chip(days(), "Mo")).toHaveAttribute("aria-pressed", "true");
+        });
+
+        it("opens an entry with its filter and can lift it", async () => {
+            const user = userEvent.setup();
+            vi.mocked(api.previewAvailability).mockResolvedValue({ raids: RAIDS, filters: FILTERS });
+            const entry: AvailabilityEntry = {
+                id: "e2", kind: "absence", from: "2026-10-05", to: "2026-10-12", comment: "", character: "", spec: "", specLabel: "", versionId: "",
+                categoryId: "", categoryName: "", byOrga: false, done: 0, scope: [{ guildId: "g1", name: "Pulse", categories: [] }],
+                filter: { weekdays: [], leaders: [{ id: "l1", name: "Devihra" }], series: [] },
+            };
+            show("absence", { ...OWN, entries: [entry] }, { entryId: "e2" });
+            await raidRow("Kara Freitag");
+            expect(chip(who(), "Devihra")).toHaveAttribute("aria-pressed", "true");
+            await user.click(chip(who(), "Devihra"));
+            await waitFor(() => expect(saveButton("edit")).toBeEnabled());
+            await user.click(saveButton("edit"));
+            expect(api.updateAvailability).toHaveBeenCalledWith(expect.objectContaining({ filter: { weekdays: [], leaderIds: [], seriesIds: [] } }));
+        });
+    });
+
     describe("editing", () => {
         const ENTRY: AvailabilityEntry = {
             id: "e1", kind: "presence", from: "2026-10-03", to: "2026-10-12", comment: "", character: "Zibbo", spec: "Priest-Shadow",

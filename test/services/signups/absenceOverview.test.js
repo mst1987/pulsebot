@@ -276,6 +276,15 @@ describe("raiderDetail", () => {
         expect(older).toMatchObject({ scope: [{ guildId: "", name: "", categories: [{ id: "wed", name: "Mittwoch" }] }], characters: [], categoryName: "Mittwoch" });
     });
 
+    it("says what an entry is limited to", () => {
+        entry("u1", "2030-03-25", "2030-03-30", { filter: { weekdays: [4, 6], leaderIds: ["l1"] } });
+        entry("u1", "2030-04-10", "2030-04-12");
+        expect(overview.raiderDetail("u1", { now: NOW }).entries.map((e) => e.filter).sort((a, b) => b.weekdays.length - a.weekdays.length)).toEqual([
+            { weekdays: [4, 6], leaders: [{ id: "l1", name: "" }], series: [] },
+            { weekdays: [], leaders: [], series: [] },
+        ]);
+    });
+
     it("with `guildId` lists only the entries and last raids of that server", () => {
         mockConfig = { ...mockConfig, guildId: "g1", discordServers: { servers: [{ guildId: "g1" }, { guildId: "g2" }] } };
         mockEvents.set("eh-a", raid("eh-a", "2030-03-11", { guildId: "g1" }));

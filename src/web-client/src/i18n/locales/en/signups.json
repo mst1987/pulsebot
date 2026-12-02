@@ -252,7 +252,12 @@
             "applied": "done",
             "appliedTip": "This entry already changed the raid – that stays.",
             "absentFixed": "absent",
-            "absentTip": "An absence covers this raid – the attendance leaves it out."
+            "absentTip": "An absence covers this raid – the attendance leaves it out.",
+            "weekdays": "Raid days",
+            "leaders": "Raid leader or series",
+            "filterAll": "all",
+            "noRaidsFit": "No raid that fits in this period yet.",
+            "laterFit": "Raids posted later only count when they fit: {filter}"
         },
         "result": {
             "signedOff": {
@@ -275,7 +280,9 @@
             "already_absent": "was already signed off",
             "already_signed": "was already signed up",
             "absent": "an absence covers it"
-        }
+        },
+        "series": "Series",
+        "seriesNamed": "Series {name}"
     },
     "pug": {
         "label": "PuG",

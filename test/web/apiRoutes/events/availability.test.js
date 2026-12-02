@@ -216,6 +216,26 @@ describe("POST /api/availability/preview", () => {
         expect(status(await call("POST", "/api/availability/preview", ORGA, { json: { id, from: "2030-03-20" } }))).toBe(404);
     });
 
+    it("nennt, worauf sich der Eintrag beschränken lässt, und prüft beim Bearbeiten mit dessen Filter", async () => {
+        const body = { kind: "absence", from: "2030-03-20", to: "2030-03-25" };
+        expect(json(await call("POST", "/api/availability/preview", ANNA, { json: body })).data.filters).toMatchObject({ useful: expect.any(Boolean), leaders: expect.any(Array), series: expect.any(Array) });
+        const filter = { weekdays: [4], leaderIds: [], seriesIds: [] };
+        const { id } = store.addEntry({ userId: ANNA.id, ...body, filter, scope: [{ guildId: "g", categoryIds: [] }], createdBy: ANNA.id }).entry;
+        await call("POST", "/api/availability/preview", ANNA, { json: { ...body, id } });
+        expect(availability.checkInput).toHaveBeenLastCalledWith(ANNA.id, expect.objectContaining({ filter }), expect.anything());
+        await call("POST", "/api/availability/preview", ANNA, { json: { ...body, id, filter: { leaderIds: ["l1"] } } });
+        expect(availability.checkInput).toHaveBeenLastCalledWith(ANNA.id, expect.objectContaining({ filter: { leaderIds: ["l1"] } }), expect.anything());
+        store.removeEntry(id);
+    });
+
+    it("liefert den Filter eines Eintrags mit Namen", async () => {
+        const { id } = store.addEntry({ userId: ANNA.id, kind: "absence", from: "2030-03-20", to: "2030-03-25", filter: { weekdays: [6], leaderIds: ["200000000000000011"] }, scope: [{ guildId: "g", categoryIds: [] }], createdBy: ANNA.id }).entry;
+        availability.activeEntries.mockReturnValueOnce([store.getEntry(id)]);
+        const res = await call("GET", "/api/availability", ANNA);
+        expect(json(res).data.entries[0].filter).toEqual({ weekdays: [6], leaders: [{ id: "200000000000000011", name: "" }], series: [] });
+        store.removeEntry(id);
+    });
+
     it("eine Scope-Kategorie, die es nicht gibt, ist ein 400", async () => {
         const res = await call("POST", "/api/availability/preview", ANNA, { json: { kind: "absence", from: "2030-03-20", scope: [{ guildId: "g", categoryIds: ["gone"] }] } });
         expect(status(res)).toBe(400);

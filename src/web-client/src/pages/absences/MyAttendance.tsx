@@ -15,7 +15,7 @@ import AvailabilityDialog from "../../components/signup/AvailabilityDialog";
 import { categoryIcon, entryDays, entryState, entryWording, nightsInOrder, plainCategoryName } from "../../lib/roster/absences";
 import { countsAsPresent, countsForQuota, statusLabel, statusOf, verdictTip } from "../../lib/roster/attendanceStatus";
 import AttendanceCell from "../../components/roster/AttendanceCell";
-import { categoryNames, entryCharacters, periodLabel, scopeLabel } from "../../lib/signups/availability";
+import { categoryNames, entryCharacters, filterLabel, periodLabel, reachLabel } from "../../lib/signups/availability";
 import { formatDayDate, formatTime } from "../../lib/format";
 import { useT } from "../../i18n";
 
@@ -153,6 +153,8 @@ function OwnEntry({ entry, today, category, names, onEdit, onRemoved }: {
     const state = entryState(entry, today);
     // an entry with servers says where it holds in its own line; an older one names its category in the heading
     const scoped = !!(entry.scope && entry.scope.length);
+    // an older entry names its category in the wording: only what it is limited to is left
+    const reach = scoped ? reachLabel(entry, names) : filterLabel(entry);
     const wording = entryWording({ kind: entry.kind, categoryName: scoped ? "" : entry.categoryName || (category && category.name) || "" });
     const chars = entry.kind === "presence" ? entryCharacters(entry) : [];
     const remove = async () => {
@@ -178,7 +180,7 @@ function OwnEntry({ entry, today, category, names, onEdit, onRemoved }: {
                     <span>{periodLabel(entry.from, entry.to)}</span>
                     <span className="ab-entry-days">{t("absences.days", { count: entryDays(entry) })}</span>
                 </div>
-                {scoped && <div className="ab-entry-sub ab-entry-scope"><span>{scopeLabel(entry, names)}</span></div>}
+                {reach && <div className="ab-entry-sub ab-entry-scope"><span>{reach}</span></div>}
                 {chars.length > 0 && <div className="ab-entry-sub ab-entry-chars">{chars.map((c) => <span key={c}>{c}</span>)}</div>}
                 {(entry.comment || entry.byOrga) && (
                     <div className="ab-entry-sub">

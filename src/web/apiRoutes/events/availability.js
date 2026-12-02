@@ -3,12 +3,14 @@
 // this character" signs them up — now and for raids created later, with a DM.
 //
 // GET    /api/availability[?userId=]      area signup   — the active entries of the active server (entryOnServer; readable
-//                                                         `scope`, `characters`), the characters
+//                                                         `scope`, `filter`, `characters`), the characters
 //                                                         to pick from and `servers` [{ guildId, name, icon, categories }]:
 //                                                         the servers the raider is a member of (entryServers.js)
 // POST   /api/availability/preview        area signup   — the raids a period covers; body { kind, from, to, scope, characters, id?, userId? };
-//                                                         with `id` (editing) each raid says `applied` / `absent` without that entry
+//                                                         with `id` (editing) each raid says `applied` / `absent` without that entry;
+//                                                         `filters` = what the scope's raids can be limited to (filterOptions)
 // POST   /api/availability                area signup   — enter one; body { kind, from, to, comment, scope, characters, eventIds[], userId? }
+//                                                         filter? { weekdays: [1-7], leaderIds, seriesIds } (availabilityFilter.js; empty = no limit);
 //                                                         scope [{ guildId, categoryIds: [] = every category }]; an unknown server or
 //                                                         a category of another server is a 400. Older body: character, spec, categoryId
 // PUT    /api/availability                area signup   — change one; body as POST plus { id }; raids it touched stay, newly covered
@@ -48,6 +50,7 @@ const { raiderAttendance } = require("../../availability/raiderAttendance");
 const { entryCategoryIds, eventCategoryNames } = require("../../availability/entryCategories");
 const { entryServers, serverNames } = require("../../availability/entryServers");
 const { scopeOf, entryOnServer, entryProvenOnServer, specLabel, scopeView, charactersView } = require("../../../services/signups/availabilityScope");
+const { loadFilterOptions, warmFilterNames, filterView } = require("../../../services/signups/availabilityFilterOptions");
 const { canEditAnyAttendance } = require("../../../services/characters/attendanceAccess");
 const { mayUseServer, mayUseChannel, channelOnCategoryServer, guildOfChannel, onlyByRank, raiderReachFor, visibleRaidersFor, outsideReach, membersUnavailable, MEMBERS_UNAVAILABLE, OTHER_SERVER, CHANNEL_OTHER_SERVER } = require("../../http/serverQuery");
 const { activeGuildFor } = require("../../http/activeGuild");
@@ -128,6 +131,7 @@ function entryView(entry, names = {}) {
         to: entry.to,
         comment: entry.comment,
         scope,
+        filter: filterView(entry),
         characters,
         character: first.character,
         spec: first.spec,
@@ -196,6 +200,7 @@ const getAvailability = withUser({}, async ({ user, req, query, res }) => {
         .filter((e) => entryOnServer(e, activeGuildId))
         .filter((e) => !provenOnly || entryProvenOnServer(e, activeGuildId));
     const names = viewNames(config, entries);
+    await warmFilterNames(entries, { config });
     // the servers of the raider the entry is for (their memberships), each with its categories;
     // for somebody else only the servers the caller may use (#925) - a save elsewhere is refused anyway
     const own = target.userId === str(user.id);
@@ -251,11 +256,12 @@ const postPreview = withUser({ csrf: true, body: true }, async ({ user, req, bod
     if (id && (!editing || editing.userId !== target.userId)) return apiError(res, 404, "not_found", NOT_FOUND);
     if (editing && foreignByRank(user, req, target.userId) && !mayTouchEntry(user, req, editing)) return apiError(res, 404, "not_found", NOT_FOUND);
     if (!knownCategory(body, config)) return apiError(res, 400, "bad_request", UNKNOWN_CATEGORY);
-    const input = editing ? { ...body, kind: editing.kind } : body;
+    const input = editing ? { ...body, kind: editing.kind, filter: body.filter === undefined ? editing.filter : body.filter } : body;
     const checked = availability.checkInput(target.userId, input, { config });
     if (checked.error) return apiError(res, 400, "bad_request", checked.error);
     const raids = availability.raidsInRange(checked.value, { config });
     ok(res, {
+        filters: await loadFilterOptions(checked.value, { config }),
         raids: raids.map((e) => {
             const signup = getSignup(e.id, target.userId);
             return {
@@ -455,6 +461,7 @@ const getOverviewRaider = withUser({}, async ({ user, req, query, res }) => {
     if (await refusedOutOfReach(res, user, req, userId, userIsOrga)) return undefined;
     const config = getConfig();
     const names = viewNames(config);
+    await warmFilterNames(availabilityStore.listEntries({ userId }), { config });
     const view = absenceOverview.raiderDetail(userId, { versionId: versionOf(query, config), guildId: activeGuildFor(req), config, withReasons: isOrga(user), categoryNames: names.categories, servers: names.servers, ...(await entryFilter(user, req)) });
     const named = await namerFor([userId], config);
     ok(res, { ...named(view), canEdit: isOrga(user) });

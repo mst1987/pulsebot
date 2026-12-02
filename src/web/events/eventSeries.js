@@ -300,6 +300,8 @@ async function runSeries({ now = Date.now(), config = getConfig(), onlyCategoryI
                         guildId,
                         // a series runs on while its version is hidden (#563 hides, it pauses nothing)
                         allowHidden: true,
+                        // on the event from the start: attendances limited to this series follow it at once
+                        seriesId: categoryId,
                         user: leader ? { id: leader } : null,
                         body: {
                             title,

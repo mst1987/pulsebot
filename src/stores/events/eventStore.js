@@ -292,6 +292,9 @@ function complete(e) {
         // ("" = none) and the raid's place in it (1 = the primary the raiders sign up at).
         raidGroupId: e.raidGroupId ? String(e.raidGroupId) : "",
         raidGroupIndex: e.raidGroupId ? Math.max(1, Number(e.raidGroupIndex) || 1) : 0,
+        // The series that created it (web/events/eventSeries.js), "" = none; what an
+        // absence or attendance limited to a series goes by (availabilityFilter.js).
+        seriesId: e.seriesId ? String(e.seriesId) : "",
         createdBy: e.createdBy || "",
         createdAt: Number(e.createdAt) || 0,
         updatedAt: Number(e.updatedAt) || 0,
@@ -384,6 +387,7 @@ function createEvent(input = {}) {
         raidTemplateId: str(input.raidTemplateId),
         raidGroupId: str(input.raidGroupId),
         raidGroupIndex: int(input.raidGroupIndex),
+        seriesId: str(input.seriesId),
         createdBy: str(input.createdBy),
         createdAt: now,
         updatedAt: now,

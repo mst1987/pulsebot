@@ -446,7 +446,7 @@ async function createAtRaidHelper(rh, { guildId, body, date, title, channel }) {
 }
 
 /** The own event in the store: `{ event }` or `{ error }` (the store's refusal). */
-function createOwnEvent({ guildId, user, body, plan, startTime, title, meta, categoryId, channel }) {
+function createOwnEvent({ guildId, user, body, plan, startTime, title, meta, categoryId, channel, seriesId }) {
     const created = eventStore.createEvent({
         ...plan,
         guildId,
@@ -458,6 +458,7 @@ function createOwnEvent({ guildId, user, body, plan, startTime, title, meta, cat
         description: body.description || "",
         leaderId: String(body.leaderId || "").trim() || (user && user.id) || "",
         startTime,
+        seriesId,
         createdBy: (user && user.id) || "",
     });
     return created.error ? fail(400, "create_failed", created.error) : { event: created.event };
@@ -494,9 +495,11 @@ async function publishOwnEvent(eventId, body) {
     return { messageError, discordEventError, announced };
 }
 
-/** A raid moved into somebody's absence or attendance follows it, like a new one (not awaited). */
+/** A raid that falls into somebody's absence or attendance by its new time or leader follows it, like a new one (not awaited). */
 function followAvailability(id, before, patch) {
-    if (patch.startTime && patch.startTime !== before.startTime) void availability.applyToEvent(id);
+    const moved = patch.startTime && patch.startTime !== before.startTime;
+    const otherLeader = !!patch.leaderId && patch.leaderId !== before.leaderId;
+    if (moved || otherLeader) void availability.applyToEvent(id);
 }
 
 /**
@@ -514,15 +517,16 @@ function followAvailability(id, before, patch) {
  * read from the title. A cloned or new channel without a name is named by the
  * category's schema. An event of a hidden game version (#563: its plan's or
  * its category's) is refused with 409 `version_hidden` before anything is
- * created, unless `allowHidden` (the series sweep).
+ * created, unless `allowHidden` (the series sweep). `seriesId` is the series that
+ * creates it - never from the body.
  *
  * `guard({ categoryId, plan, request, body })` (optional, async): the caller's limits on the category
  * and plan the server worked out - a returned `{ error }` refuses before any channel is made.
  *
- * @param {{ guildId: string, user?: { id: string }, body: object, allowHidden?: boolean, guard?: Function }} input
+ * @param {{ guildId: string, user?: { id: string }, body: object, allowHidden?: boolean, seriesId?: string, guard?: Function }} input
  * @returns {Promise<{ status: number, body: object } | { error: { status: number, code: string, message: string } }>}
  */
-async function createEvent({ guildId, user, body = {}, allowHidden = false, guard = null }) {
+async function createEvent({ guildId, user, body = {}, allowHidden = false, seriesId = "", guard = null }) {
     // validation
     const date = toRaidHelperDate(body.date);
     if (!date) return fail(400, "invalid_date", "Ungültiges Datum.");
@@ -563,7 +567,7 @@ async function createEvent({ guildId, user, body = {}, allowHidden = false, guar
 
     // persistence and the Discord side effects
     if (source === "raidhelper") return createAtRaidHelper(rh, { guildId, body, date, title, channel });
-    const created = createOwnEvent({ guildId, user, body, plan, startTime, title, meta, categoryId, channel });
+    const created = createOwnEvent({ guildId, user, body, plan, startTime, title, meta, categoryId, channel, seriesId });
     if (created.error) return created;
     const published = await publishOwnEvent(created.event.id, body);
     const event = eventStore.getEvent(created.event.id) || created.event;

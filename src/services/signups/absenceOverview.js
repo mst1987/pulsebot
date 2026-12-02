@@ -37,6 +37,7 @@ const { TIMEZONE } = require("../../config/timezone");
 const { CLASSES } = require("../../config/gameVersions/classes");
 const { versionOfEvent, mainVersionFor, knownVersion } = require("../versions/mainVersion");
 const { scopeCovers, scopeOf, scopeView, charactersView, entryOnServer, eventServer } = require("./availabilityScope");
+const { filterView } = require("./availabilityFilterOptions");
 const { categoryContext, displayServerOf } = require("../categories/categoryGuild");
 
 const HINT_MIN = 3;
@@ -105,7 +106,7 @@ function categoryNameOf(categoryId, categoryNames, events = []) {
     return hit ? str(hit.categoryName) : "";
 }
 
-/** Whether an entry covers a raid: its day and its scope (server + category, availabilityScope.js). */
+/** Whether an entry covers a raid: its day, its scope (server + category) and its filter (availabilityScope.js). */
 function entryCovers(entry, event) {
     const day = dayOf(event.startTime);
     if (day < entry.from || day > entry.to) return false;
@@ -418,7 +419,7 @@ function buildOverview({ weeks = 8, categoryId = "", versionId = "", guildId = "
  * no answer. Raids of one game version (`versionId`, #740; the main version when none is named)
  * and, with `guildId`, of one server - the entries then those that concern it (entryOnServer).
  * Each entry carries its readable `scope` and its `characters` (availabilityScope.scopeView /
- * charactersView), named by `servers` (guildId -> name) and `categoryNames` (id -> name).
+ * charactersView), its `filter` (availabilityFilterOptions.filterView), named by `servers` (guildId -> name) and `categoryNames` (id -> name).
  * `showEntry`: which entries the caller may see (see buildOverview).
  */
 function raiderDetail(userId, { versionId = "", guildId = "", now = Date.now(), config, withReasons = false, names = {}, categoryNames = {}, servers = {}, showEntry = () => true } = {}) {
@@ -429,7 +430,7 @@ function raiderDetail(userId, { versionId = "", guildId = "", now = Date.now(), 
     const entries = store.listEntries({ userId: uid }).filter((e) => entryOnServer(e, guildId)).filter(showEntry).map((e) => {
         const applied = Object.values(e.applied || {});
         return { ...periodView(e, { withReasons, categoryNames, now }), done: applied.filter((a) => a && a.ok).length, character: e.character, spec: e.spec,
-            scope: scopeView(e, { servers, categories: categoryNames }), characters: charactersView(e) };
+            scope: scopeView(e, { servers, categories: categoryNames }), filter: filterView(e, { config: cfg }), characters: charactersView(e) };
     }).sort((a, b) => b.from.localeCompare(a.from));
     const past = eventStore.listEvents("", { sinceSeconds: Math.floor(now / 1000) - 120 * 86400 })
         .filter((e) => e && e.startTime && e.status !== "cancelled" && Number(e.startTime) * 1000 < now)

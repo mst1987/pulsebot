@@ -3,11 +3,12 @@
 // one-line summary of what a save did (src/services/signups/availability.js
 // decides everything else on the server).
 import type {
-    AvailabilityCharacter, AvailabilityEntry, AvailabilityKind, AvailabilityRaid, AvailabilityResult, AvailabilityScopePart,
+    AvailabilityCharacter, AvailabilityEntry, AvailabilityFilter, AvailabilityKind, AvailabilityRaid, AvailabilityResult, AvailabilityScopePart,
     AvailabilityServer,
 } from "../../api";
 import { formatDayDate } from "../format";
 import { specLabel } from "../wow/wowNames";
+import { weekdayShort } from "../raids/eventSeries";
 import { t } from "../../i18n";
 
 /** A category's name without its leading emoji (lib/roster/absences imports from here, so not from there). */
@@ -255,6 +256,49 @@ export function categoryNames(servers: { categories: { id: string; name: string 
     const out: Record<string, string> = {};
     for (const s of servers) for (const c of s.categories) if (c.name) out[c.id] = c.name;
     return out;
+}
+
+// ---- what an entry is limited to: raid days, raid leaders and series ----
+
+/** The filter of an entry being edited; a new one limits nothing. */
+export function filterFromEntry(entry: Pick<AvailabilityEntry, "filter"> | null): AvailabilityFilter {
+    const f = entry ? entry.filter : undefined;
+    return { weekdays: f ? [...f.weekdays] : [], leaderIds: f ? f.leaders.map((l) => l.id) : [], seriesIds: f ? f.series.map((s) => s.id) : [] };
+}
+
+/** Whether a filter limits anything. */
+export const isLimited = (f: AvailabilityFilter) => f.weekdays.length + f.leaderIds.length + f.seriesIds.length > 0;
+
+/** One value of a filter's list clicked: in, or out again; weekdays stay in their order. */
+export function toggleFilter<K extends keyof AvailabilityFilter>(filter: AvailabilityFilter, key: K, value: AvailabilityFilter[K][number]): AvailabilityFilter {
+    const list = filter[key] as (string | number)[];
+    const next = list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+    return { ...filter, [key]: key === "weekdays" ? (next as number[]).sort((a, b) => a - b) : next };
+}
+
+/** A series in words: "Serie Karazhan", just "Serie" without a name. */
+export function seriesLabel(series: { name: string }): string {
+    return series.name ? t("signups.availability.seriesNamed", { name: series.name }) : t("signups.availability.series");
+}
+
+/** When a series runs: "Do, Sa 19:30". */
+export function seriesWhen(series: { weekdays: number[]; time: string }): string {
+    return [series.weekdays.map(weekdayShort).join(", "), series.time].filter(Boolean).join(" ");
+}
+
+/** What an entry is limited to, in words: "Do, Sa · Devihra, Serie Karazhan"; "" without a limit. */
+export function filterLabel(entry: Pick<AvailabilityEntry, "filter">): string {
+    const f = entry.filter;
+    if (!f) return "";
+    return [
+        f.weekdays.map(weekdayShort).join(", "),
+        [...f.leaders.map((l) => l.name || l.id), ...f.series.map(seriesLabel)].join(", "),
+    ].filter(Boolean).join(" · ");
+}
+
+/** Where an entry holds and what it is limited to there: "Pulse · PuGs · Do, Sa · Devihra". */
+export function reachLabel(entry: Pick<AvailabilityEntry, "scope" | "categoryName" | "filter">, names: Record<string, string> = {}): string {
+    return [scopeLabel(entry, names), filterLabel(entry)].filter(Boolean).join(" · ");
 }
 
 /**

@@ -61,10 +61,23 @@ module.exports = {
     "No raid in this period yet.": "In diesem Zeitraum gibt es noch keinen Raid.",
     "Raids created later in this period sign you off automatically.": "Raids, die später in diesem Zeitraum angelegt werden, melden dich automatisch ab.",
     "Raids created later in this period sign you up automatically.": "Raids, die später in diesem Zeitraum angelegt werden, melden dich automatisch an.",
+    "No raid in this period fits yet.": "In diesem Zeitraum passt noch kein Raid.",
+    "Raids created later sign you off automatically when they fit: **{filter}**.": "Später eingestellte Raids melden dich nur ab, wenn sie dazu passen: **{filter}**.",
+    "Raids created later sign you up automatically when they fit: **{filter}**.": "Später eingestellte Raids melden dich nur an, wenn sie dazu passen: **{filter}**.",
+    "Raid days: all": "Raidtage: alle",
+    "Raid leader or series: all": "Raidleiter oder Serie: alle",
+    "Raid leader": "Raidleiter",
+    "Series": "Serie",
+    "Series {name}": "Serie {name}",
     "Character · spec": "Charakter · Spec",
     "No raid picked – only later ones": "Kein Raid gewählt – nur spätere",
     "Save absence": "Abwesenheit speichern",
     "Save attendance": "Anwesenheit speichern",
+    // the DM and the answer after saving
+    "Raids created later sign you off automatically when they fit: **{filter}** – you get a DM each time.":
+        "Später eingestellte Raids melden dich nur ab, wenn sie dazu passen: **{filter}** – du bekommst jedes Mal eine DM.",
+    "Raids created later sign you up automatically when they fit: **{filter}** – you get a DM each time.":
+        "Später eingestellte Raids melden dich nur an, wenn sie dazu passen: **{filter}** – du bekommst jedes Mal eine DM.",
     // list
     "Away": "Weg",
     "There": "Dabei",
