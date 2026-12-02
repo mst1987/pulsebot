@@ -180,7 +180,7 @@ async function channelPlan(event, startTime) {
     if (!event.channelId) return { ...base, reason: "Das Event hat keinen Kanal." };
     const day = isoDay(startTime);
     const oldDay = isoDay(event.startTime);
-    const common = { guildId: event.guildId, categoryId: event.categoryId, instanceIds: event.instanceIds };
+    const common = { guildId: event.guildId, categoryId: event.categoryId, instanceIds: event.instanceIds, unique: true, leaderId: event.leaderId };
     let naming;
     try {
         naming = await channelNaming.deriveChannelName({ ...common, date: day, fromEventId: event.id, excludeChannelId: event.channelId });
@@ -195,7 +195,7 @@ async function channelPlan(event, startTime) {
     } else if (naming.source === "schema") {
         try {
             const before = await channelNaming.deriveChannelName({ ...common, date: oldDay, fromEventId: event.id, excludeChannelId: event.channelId });
-            follows = before.name === current;
+            follows = before.name === current || before.baseName === channelNaming.withoutSuffix(current, event.channelSuffix);
         } catch {
             follows = false;
         }
@@ -204,7 +204,7 @@ async function channelPlan(event, startTime) {
         return { ...base, ...described, reason: "Im Kanalnamen ist kein Datum erkennbar — der Name bleibt." };
     }
     if (naming.name === current) return { ...base, ...described, reason: "Der Name ändert sich nicht." };
-    return { ...base, ...described, next: naming.name, rename: true, placement: naming.placement || null };
+    return { ...base, ...described, next: naming.name, suffix: naming.channelSuffix || "", rename: true, placement: naming.placement || null };
 }
 
 /**
@@ -261,7 +261,7 @@ async function moveEvent({ guildId, eventId, date, time, renameChannel = true, n
         try {
             const edited = await discordChannels.editChannel(plan.channel.id, { name: plan.channel.next });
             renamed = edited.name || plan.channel.next;
-            eventStore.updateEvent(plan.eventId, { channelName: renamed });
+            eventStore.updateEvent(plan.eventId, { channelName: renamed, channelSuffix: plan.channel.suffix || "" });
             if (plan.channel.placement) await discordChannels.placeChannel(plan.channel.id, plan.channel.placement);
         } catch (e) {
             channelError = `Kanal nicht umbenannt: ${discordChannels.discordErrorText(e)}`;
@@ -861,7 +861,7 @@ async function recreateChannel({ guildId, eventId, user, byName }) {
     try {
         naming = await channelNaming.deriveChannelName({
             guildId: gid, categoryId: event.categoryId, date: isoDay(event.startTime), instanceIds: event.instanceIds,
-            excludeChannelId: event.channelId,
+            excludeChannelId: event.channelId, unique: true, leaderId: event.leaderId,
         });
     } catch {
         naming = null;
@@ -881,7 +881,9 @@ async function recreateChannel({ guildId, eventId, user, byName }) {
     }
     linkCheck.channelCreated(created.id);
     const oldName = event.channelName || event.channelId;
-    eventStore.updateEvent(event.id, { channelId: created.id, channelName: created.name || name });
+    eventStore.updateEvent(event.id, {
+        channelId: created.id, channelName: created.name || name, channelSuffix: (naming && naming.channelSuffix) || "",
+    });
     // The old message went with the old channel: the redraw posts it anew.
     eventStore.setEventMessage(event.id, null);
     deleteRaidplanPost(event.id);

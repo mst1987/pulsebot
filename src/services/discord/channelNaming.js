@@ -15,21 +15,31 @@
 // the previous date. Only a category without any event channel gets a plain
 // channel with the category's rights.
 //
+// Several raids of one day (different raid leaders): a name the category already
+// has gets the leader's name behind it, "mi-23-09-kara-devihra" (`unique`). The
+// event remembers that suffix (`channelSuffix`), so the next date's name starts
+// from the name without it.
+//
 // The result always says where the name came from (`label`, `detail`), so the
 // bot and the web can show it instead of leaving the admin to guess.
 
 const { DateTime } = require("luxon");
 const discord = require("./discord");
 const archiveStore = require("../../stores/discord/channelArchiveStore");
+const eventStore = require("../../stores/events/eventStore");
 const { loadEventGroups, eventLookbackSince } = require("../events/raidEventGroups");
 const { raidContentIds } = require("../events/overview/raidListing");
 const { instanceById } = require("../../config/gameVersions");
 const {
-    DEFAULT_SCHEMA, normalizeChannelName, renderChannelName, derivePatternFromName, applyPattern, patternText, patternParts,
+    CHANNEL_NAME_MAX, DEFAULT_SCHEMA, normalizeChannelName, renderChannelName, derivePatternFromName, applyPattern, patternText, patternParts,
     prefixOf, describeReplaced, listParts, placementFor,
 } = require("../../utils/channelNames");
 
 const { TIMEZONE } = require("../../config/timezone");
+
+/** The longest suffix a leader's name becomes, and how long the bot waits for a name it does not have. */
+const SUFFIX_MAX = 20;
+const NAME_WAIT_MS = 1500;
 
 /** An event start (unix seconds) as its Berlin day, "2026-09-17". */
 function berlinDay(startTime) {
@@ -66,6 +76,41 @@ function raidTagFor(instanceIds) {
     return tagParts(instanceIds).join("-");
 }
 
+/** A raid leader's name as a channel name's suffix: its first word ("Devihra | Tank" → "devihra"), "" when nothing is left of it. */
+function suffixOf(name) {
+    const first = String(name || "").trim().split(/[\s|/\\(),;:・┃-]+/).find(Boolean) || "";
+    return normalizeChannelName(first).slice(0, SUFFIX_MAX).replace(/-+$/, "");
+}
+
+/** A channel name without the suffix its event got. */
+function withoutSuffix(name, suffix) {
+    const end = suffix ? `-${suffix}` : "";
+    return end && String(name || "").endsWith(end) && name.length > end.length ? name.slice(0, -end.length) : String(name || "");
+}
+
+/**
+ * A name nobody in the category has: itself, else with the leader's name behind
+ * it, else with a counter. Pure.
+ * @returns {{ name: string, suffix: string }}
+ */
+function freeName(name, taken, leaderName = "") {
+    if (!name || !taken.has(name)) return { name, suffix: "" };
+    const who = suffixOf(leaderName);
+    const suffixes = who ? [who] : [];
+    for (let i = 2; i <= taken.size + 2; i++) suffixes.push(who ? `${who}-${i}` : String(i));
+    for (const suffix of suffixes) {
+        const next = `${name.slice(0, CHANNEL_NAME_MAX - suffix.length - 1)}-${suffix}`;
+        if (!taken.has(next)) return { name: next, suffix };
+    }
+    return { name, suffix: "" };
+}
+
+/** An event row with the suffix its channel name got (own events only). */
+function withChannelSuffix(ev) {
+    const stored = eventStore.isOwnEventId(ev && ev.id) ? eventStore.getEvent(ev.id) : null;
+    return stored && stored.channelSuffix ? { ...ev, channelSuffix: stored.channelSuffix } : ev;
+}
+
 /**
  * What naming needs from the outside: the events (upcoming and the lookback
  * window, both sources), the live channels and the stored schemas. Every read
@@ -93,7 +138,7 @@ async function loadNamingInputs(guildId, { events } = {}) {
     } catch {
         schemas = {};
     }
-    return { events: list || [], channels, schemas };
+    return { events: (list || []).map(withChannelSuffix), channels, schemas };
 }
 
 /**
@@ -134,7 +179,7 @@ function namingContext({ categoryId = "", raid = "", fromEventId = "", excludeCh
     let source = null;
     let pattern = null;
     for (const c of candidates) {
-        const p = derivePatternFromName(c.channel.name, { date: c.day, raidTags: raidTagsOf(c.ev, stored.raid) });
+        const p = derivePatternFromName(withoutSuffix(c.channel.name, c.ev.channelSuffix), { date: c.day, raidTags: raidTagsOf(c.ev, stored.raid) });
         if (p.recognized) {
             source = c;
             pattern = p;
@@ -147,6 +192,8 @@ function namingContext({ categoryId = "", raid = "", fromEventId = "", excludeCh
     const template = stored.templateChannelId && !fromEventId
         ? byId.get(String(stored.templateChannelId)) || { id: String(stored.templateChannelId), name: "" }
         : null;
+    // Where the new channel will stand: a duplicate next to its original.
+    const parentId = String((fromEventId && design && design.channel.parentId) || categoryId || "");
     const customSchema = stored.schema && stored.schema !== DEFAULT_SCHEMA ? stored.schema : "";
 
     return {
@@ -162,6 +209,9 @@ function namingContext({ categoryId = "", raid = "", fromEventId = "", excludeCh
         templateChannelId: template ? template.id : design ? design.channel.id : "",
         templateChannelName: template ? template.name : design ? design.channel.name : "",
         eventChannels: rows.map((r) => ({ day: r.day, channelId: r.channel.id })),
+        takenNames: new Set((channels || [])
+            .filter((c) => String(c.parentId || "") === parentId && c.id !== excludeChannelId)
+            .map((c) => String(c.name || "").toLowerCase())),
     };
 }
 
@@ -229,24 +279,45 @@ function stepLine(ctx) {
  * Everything about one new channel: `{ name, source, label, detail, design,
  * fromChannel, fromChannelId, replaced, templateChannelId, templateChannelName,
  * placement }`. `date` "2026-09-24" (may be empty for a preview without a day).
+ * With `unique` a name the category already has gets the leader's name behind it
+ * (`leaderId`); `baseName` is the name without it, `channelSuffix` what was added.
  */
-async function deriveChannelName({ guildId, categoryId = "", date = "", raid = "", instanceIds, fromEventId = "", excludeChannelId = "", events } = {}) {
+async function deriveChannelName({ guildId, categoryId = "", date = "", raid = "", instanceIds, fromEventId = "", excludeChannelId = "", events, unique = false, leaderId = "" } = {}) {
     const inputs = await loadNamingInputs(guildId, { events });
     const tag = raid || (instanceIds ? raidTagFor(instanceIds) : "");
     const ctx = namingContext({ ...inputs, categoryId, raid: tag, fromEventId, excludeChannelId });
-    return describeResult(ctx, date, tag);
+    const result = describeResult(ctx, date, tag);
+    // a day without a date in it says nothing about the final name
+    if (!unique || !date || !ctx.takenNames.has(result.name)) return result;
+    return describeResult(ctx, date, tag, { unique, leaderName: await leaderNameOf(guildId, leaderId) });
+}
+
+/** A leader's name on the server; "" when Discord does not say it in time. */
+async function leaderNameOf(guildId, leaderId) {
+    const id = String(leaderId || "").trim();
+    if (!id) return "";
+    try {
+        return (await discord.resolveUserNames(guildId, [id], { waitMs: NAME_WAIT_MS }))[id] || "";
+    } catch {
+        return "";
+    }
 }
 
 /** The naming result of a context for one day (pure). */
-function describeResult(ctx, date, raid = "") {
-    const { name, replaced } = nameFor(ctx, date, raid);
+function describeResult(ctx, date, raid = "", { unique = false, leaderName = "" } = {}) {
+    const { name: baseName, replaced } = nameFor(ctx, date, raid);
+    const { name, suffix } = unique ? freeName(baseName, ctx.takenNames || new Set(), leaderName) : { name: baseName, suffix: "" };
+    const described = describeNaming(ctx, replaced, date);
+    if (suffix) described.detail = [described.detail, `#${baseName} gibt es schon, daher „${suffix}“ dahinter`].filter(Boolean).join("; ");
     return {
         name,
+        baseName,
+        channelSuffix: suffix,
         source: ctx.source,
         schema: ctx.source === "previous" ? "" : `${ctx.prefix}${ctx.schema}`,
         // The same rule as text with placeholders, what "Kanalname anpassen" starts from (eventDraft.js).
         patternText: ctx.source === "previous" ? patternText(ctx.pattern, { raid }) : `${ctx.prefix}${ctx.schema}`,
-        ...describeNaming(ctx, replaced, date),
+        ...described,
         step: stepLine(ctx),
         fromChannel: ctx.fromChannel,
         fromChannelId: ctx.fromChannelId,
@@ -259,5 +330,5 @@ function describeResult(ctx, date, raid = "") {
 
 module.exports = {
     berlinDay, raidTagFor, raidTagsOf, loadNamingInputs, namingContext, nameFor, describeNaming, describeResult,
-    namingLine, stepLine, deriveChannelName,
+    namingLine, stepLine, deriveChannelName, freeName, withoutSuffix,
 };

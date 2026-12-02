@@ -270,10 +270,18 @@ describe("services/events/eventDraft — building the create body", () => {
         expect((await build(state(), values({ time: "abends" }))).error).toContain("keine Uhrzeit");
         expect((await build(state(), values({ title: "" }))).error).toContain("Titel");
         expect((await build(state(), values({ comp: "10/9/9" }))).error).toContain("passen nicht");
-        discord.listAllChannels.mockReturnValue([{ id: "1", name: "do-24-09-ssc-tk" }]);
-        expect((await build(state(), values())).error).toContain("Einen Kanal **do-24-09-ssc-tk** gibt es schon (Standard-Schema");
         expect((await build(state({ cat: "100000000000000009" }), values())).error).toContain("Kategorie");
         expect((await build(state({ tpl: "deadbeef0000" }), values())).error).toContain("Vorlage gibt es nicht mehr");
+    });
+
+    it("names the channel after the leader when another raid of the day has the name, only within the category", async () => {
+        const own = state().cat;
+        discord.listAllChannels.mockReturnValue([{ id: "1", name: "do-24-09-ssc-tk", parentId: "elsewhere" }]);
+        expect((await build(state(), values())).body.newChannel.name).toBe("do-24-09-ssc-tk");
+        discord.listAllChannels.mockReturnValue([{ id: "1", name: "do-24-09-ssc-tk", parentId: own }]);
+        const { body, naming } = await build(state(), values());
+        expect(body.newChannel.name).toBe("do-24-09-ssc-tk-2"); // the leader's name is unknown here
+        expect(naming.detail).toContain("#do-24-09-ssc-tk gibt es schon");
     });
 
     it("hands the duration of the composition field on to createEvent (#305)", async () => {

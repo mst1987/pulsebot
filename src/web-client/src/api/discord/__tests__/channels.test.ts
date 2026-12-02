@@ -132,6 +132,8 @@ describe("the create dialog's channel name suggestion (#285)", () => {
         const url = new URL(vi.mocked(client.get).mock.calls[0][0] as string, "http://x");
         expect(url.pathname).toBe("/api/raids/channel-name");
         expect(Object.fromEntries(url.searchParams)).toEqual({ categoryId: "c1", date: "2026-09-24", instanceIds: "ssc,tk", sourceEventId: "e1" });
+        await getChannelNameSuggestion({ categoryId: "c1", date: "2026-09-24", instanceIds: [], leaderId: "l1" });
+        expect(new URL(vi.mocked(client.get).mock.calls[1][0] as string, "http://x").searchParams.get("leaderId")).toBe("l1");
     });
 
     it("is guarded as part of the raids area", () => {

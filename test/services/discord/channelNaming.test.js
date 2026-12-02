@@ -1,14 +1,19 @@
 // #285: which name and design a new event channel gets — the previous event
 // channel of the category, the stored schema, or the default one — and that
 // the result always says so.
-jest.mock("../../../src/services/discord/discord", () => ({ listAllChannels: jest.fn(() => []) }));
+jest.mock("../../../src/services/discord/discord", () => ({ listAllChannels: jest.fn(() => []), resolveUserNames: jest.fn(async () => ({})) }));
 jest.mock("../../../src/stores/discord/channelArchiveStore", () => ({ getChannelConfig: jest.fn(() => ({ schemas: {} })) }));
+jest.mock("../../../src/stores/events/eventStore", () => ({
+    isOwnEventId: (id) => String(id).startsWith("eh-"),
+    getEvent: jest.fn(() => null),
+}));
 jest.mock("../../../src/services/events/raidEventGroups", () => ({ loadEventGroups: jest.fn(), eventLookbackSince: jest.fn(() => 1) }));
 jest.mock("../../../src/services/events/overview/raidListing", () => ({
     raidContentIds: ({ title }) => ({ contentIds: /hyjal/i.test(title || "") ? ["hyjal", "bt"] : /ssc/i.test(title || "") ? ["ssc", "tk"] : [] }),
 }));
 
 const discord = require("../../../src/services/discord/discord");
+const eventStore = require("../../../src/stores/events/eventStore");
 const archiveStore = require("../../../src/stores/discord/channelArchiveStore");
 const { loadEventGroups } = require("../../../src/services/events/raidEventGroups");
 const naming = require("../../../src/services/discord/channelNaming");
@@ -38,6 +43,58 @@ beforeEach(() => {
     discord.listAllChannels.mockReturnValue(CHANNELS);
     archiveStore.getChannelConfig.mockReturnValue({ schemas: {} });
     loadEventGroups.mockResolvedValue({ groups: [{ categoryId: CAT, events: EVENTS.slice(0, 3) }, { categoryId: "cat-other", events: [EVENTS[3]] }] });
+});
+
+describe("services/discord/channelNaming — several raids of one day", () => {
+    const TAKEN = { id: "c4", name: "🔥・mi-23-09-ssc-tk", parentId: CAT };
+    const derive = (over = {}) => naming.deriveChannelName({
+        guildId: "g1", categoryId: CAT, date: "2026-09-23", instanceIds: ["ssc", "tk"], unique: true, leaderId: "l1", ...over,
+    });
+    beforeEach(() => {
+        eventStore.getEvent.mockReturnValue(null);
+        discord.resolveUserNames.mockResolvedValue({ l1: "Devihra | Tank" });
+    });
+
+    it("leaves a free name alone and asks nobody for a leader's name", async () => {
+        expect(await derive()).toMatchObject({ name: "🔥・mi-23-09-ssc-tk", baseName: "🔥・mi-23-09-ssc-tk", channelSuffix: "" });
+        discord.listAllChannels.mockReturnValue([...CHANNELS, { ...TAKEN, parentId: "cat-other" }]);
+        expect((await derive()).channelSuffix).toBe("");
+        expect(discord.resolveUserNames).not.toHaveBeenCalled();
+    });
+
+    it("puts the leader behind a taken one and says why", async () => {
+        discord.listAllChannels.mockReturnValue([...CHANNELS, TAKEN]);
+        const result = await derive();
+        expect(result).toMatchObject({ name: "🔥・mi-23-09-ssc-tk-devihra", baseName: "🔥・mi-23-09-ssc-tk", channelSuffix: "devihra" });
+        expect(result.detail).toBe("Datum 16-09 → 23-09; #🔥・mi-23-09-ssc-tk gibt es schon, daher „devihra“ dahinter");
+        // only asked for, and only for a day
+        expect((await derive({ unique: false })).name).toBe("🔥・mi-23-09-ssc-tk");
+        expect((await derive({ date: "" })).channelSuffix).toBe("");
+        // the channel being renamed does not stand in its own way
+        expect((await derive({ excludeChannelId: "c4" })).channelSuffix).toBe("");
+    });
+
+    it("counts when the leader has one too or is unknown", async () => {
+        discord.listAllChannels.mockReturnValue([...CHANNELS, TAKEN, { id: "c5", name: "🔥・mi-23-09-ssc-tk-devihra", parentId: CAT }]);
+        expect((await derive()).name).toBe("🔥・mi-23-09-ssc-tk-devihra-2");
+        discord.resolveUserNames.mockRejectedValueOnce(new Error("offline"));
+        expect((await derive()).name).toBe("🔥・mi-23-09-ssc-tk-2");
+        expect((await derive({ leaderId: "" })).name).toBe("🔥・mi-23-09-ssc-tk-2");
+    });
+
+    it("does not hand the suffix on to the next date", async () => {
+        discord.listAllChannels.mockReturnValue(CHANNELS.map((c) => (c.id === "c2" ? { ...c, name: `${c.name}-devihra` } : c)));
+        eventStore.getEvent.mockReturnValue({ channelSuffix: "devihra" });
+        expect(await derive()).toMatchObject({ name: "🔥・mi-23-09-ssc-tk", label: "abgeleitet aus #🔥・mi-16-09-ssc-tk-devihra" });
+    });
+
+    it("keeps a long name within Discord's limit", () => {
+        const long = "a".repeat(100);
+        const { name, suffix } = naming.freeName(long, new Set([long]), "Devihra");
+        expect([name.length, suffix]).toEqual([100, "devihra"]);
+        expect(naming.withoutSuffix("devihra", "devihra")).toBe("devihra");
+        expect(naming.withoutSuffix("mi-kara-devihra", "")).toBe("mi-kara-devihra");
+    });
 });
 
 describe("services/discord/channelNaming — namingContext", () => {

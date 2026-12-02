@@ -380,35 +380,45 @@ function ownEventPlan(guildId, body, date, categoryId, title) {
  * The Discord side of the channel: clones the source event's channel or creates
  * the new one, both named and designed like the category's previous event
  * channel (#285) — the plain schema only when that cannot be worked out at all.
- * An existing channel is taken as it is.
- * @returns {Promise<{ channelId: string, channelName: string, naming: object|null } | { error: object }>}
+ * An existing channel is taken as it is. Another raid of the day may have the
+ * name already: then it carries the leader's name (`channelSuffix`).
+ * @returns {Promise<{ channelId: string, channelName: string, channelSuffix?: string, naming: object|null } | { error: object }>}
  */
-async function makeChannel({ guildId, categoryId, body, request, sourceChannel, instanceIds }) {
+async function makeChannel({ guildId, categoryId, body, request, sourceChannel, instanceIds, leaderId }) {
     const { sourceEventId, newChannel } = request;
     const isoDate = isoDateOf(body.date);
     const derive = async (extra) => {
         try {
-            return await channelNaming.deriveChannelName({ guildId, categoryId, date: isoDate, instanceIds, ...extra });
+            return await channelNaming.deriveChannelName({ guildId, categoryId, date: isoDate, instanceIds, unique: true, leaderId, ...extra });
         } catch {
             return null;
         }
     };
     const bySchema = () => schemaChannelName(guildId, categoryId, isoDate, instanceIds);
+    // The dialog's suggestion may have been taken while it was open; a name typed by hand stays as it is.
+    const nameOf = (asked, naming) => {
+        const suggested = naming && asked === naming.baseName;
+        return (suggested ? "" : asked) || (naming && naming.name) || bySchema();
+    };
+    const suffixIn = (name, naming) => {
+        const suffix = (naming && naming.channelSuffix) || "";
+        return suffix && channelNaming.withoutSuffix(name, suffix) !== name ? suffix : "";
+    };
     try {
         if (sourceChannel) {
             const naming = await derive({ fromEventId: sourceEventId });
-            const cloned = await discord.duplicateChannel(sourceChannel.channelId, String(body.channelName || "").trim() || (naming && naming.name) || bySchema());
+            const cloned = await discord.duplicateChannel(sourceChannel.channelId, nameOf(String(body.channelName || "").trim(), naming));
             if (naming && naming.placement) await discordChannels.placeChannel(cloned.id, naming.placement);
-            return { channelId: cloned.id, channelName: cloned.name || "", naming };
+            return { channelId: cloned.id, channelName: cloned.name || "", channelSuffix: suffixIn(cloned.name || "", naming), naming };
         }
         if (newChannel) {
             const naming = await derive({});
-            const name = newChannel.name || (naming && naming.name) || bySchema();
+            const name = nameOf(newChannel.name, naming);
             const templateChannelId = newChannel.templateChannelId || (naming ? naming.templateChannelId : storedSchema(guildId, categoryId).templateChannelId) || "";
             const created = await discordChannels.createFromTemplate(guildId, {
                 name, parentId: newChannel.categoryId, templateChannelId, ...((naming && naming.placement) || {}),
             });
-            return { channelId: created.id, channelName: created.name || name, naming };
+            return { channelId: created.id, channelName: created.name || name, channelSuffix: suffixIn(created.name || name, naming), naming };
         }
     } catch (e) {
         if (newChannel) return fail(400, "create_failed", `Kanal konnte nicht angelegt werden: ${discordChannels.discordErrorText(e)}`);
@@ -445,6 +455,9 @@ async function createAtRaidHelper(rh, { guildId, body, date, title, channel }) {
     }
 }
 
+/** Who leads the new raid: whom the body names, else whoever creates it. */
+const leaderOf = (body, user) => String(body.leaderId || "").trim() || (user && user.id) || "";
+
 /** The own event in the store: `{ event }` or `{ error }` (the store's refusal). */
 function createOwnEvent({ guildId, user, body, plan, startTime, title, meta, categoryId, channel, seriesId }) {
     const created = eventStore.createEvent({
@@ -452,11 +465,12 @@ function createOwnEvent({ guildId, user, body, plan, startTime, title, meta, cat
         guildId,
         channelId: channel.channelId,
         channelName: channel.channelName || meta.name || "",
+        channelSuffix: channel.channelSuffix,
         categoryId,
         categoryName: meta.categoryName || "",
         title,
         description: body.description || "",
-        leaderId: String(body.leaderId || "").trim() || (user && user.id) || "",
+        leaderId: leaderOf(body, user),
         startTime,
         seriesId,
         createdBy: (user && user.id) || "",
@@ -562,7 +576,7 @@ async function createEvent({ guildId, user, body = {}, allowHidden = false, seri
     }
 
     // Discord: the channel, only now that everything was checked
-    const channel = await makeChannel({ guildId, categoryId, body, request, sourceChannel, instanceIds: plan ? plan.instanceIds : body.instanceIds });
+    const channel = await makeChannel({ guildId, categoryId, body, request, sourceChannel, instanceIds: plan ? plan.instanceIds : body.instanceIds, leaderId: leaderOf(body, user) });
     if (channel.error) return channel;
 
     // persistence and the Discord side effects

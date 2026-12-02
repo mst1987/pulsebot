@@ -17,7 +17,7 @@ jest.mock("../../../src/services/discord/discordChannels", () => ({
     archiveChannel: jest.fn(async (id) => ({ id, name: "mi-24-09-ssc-tk", fromParentId: "cat", fromCategory: "Raids", guildId: "g1" })),
     discordErrorText: jest.requireActual("../../../src/services/discord/discordChannels").discordErrorText,
 }));
-jest.mock("../../../src/services/discord/channelNaming", () => ({ deriveChannelName: jest.fn() }));
+jest.mock("../../../src/services/discord/channelNaming", () => ({ ...jest.requireActual("../../../src/services/discord/channelNaming"), deriveChannelName: jest.fn() }));
 jest.mock("../../../src/services/events/eventMessage", () => ({ refreshEventMessage: jest.fn(async () => null) }));
 jest.mock("../../../src/services/talk/talkOverview", () => ({ scheduleOverviewSync: jest.fn() }));
 jest.mock("../../../src/services/discord/pingDelivery", () => ({
@@ -142,6 +142,24 @@ describe("moving an event", () => {
         expect((await manage.movePlan({ guildId: "g1", eventId: event.id, date: "morgen", time: "x" })).error.code).toBe("invalid_time");
         expect((await manage.movePlan({ guildId: "g1", eventId: "1234567", date: target.toISODate(), time: "20:00" })).error.code).toBe("not_own_event");
         expect((await manage.movePlan({ guildId: "g2", eventId: event.id, date: target.toISODate(), time: "20:00" })).error.code).toBe("not_found");
+    });
+
+    it("keeps track of the leader's name behind a channel name another raid has", async () => {
+        const name = (over) => ({ name: "fr-26-09-ssc-tk", baseName: "fr-26-09-ssc-tk", channelSuffix: "", source: "schema", ...over });
+        // the channel still carries its old day's schema name, whatever stands behind it: it follows
+        eventStore.updateEvent(event.id, { channelName: "mi-24-09-ssc-tk-joe", channelSuffix: "joe" });
+        channelNaming.deriveChannelName
+            .mockResolvedValueOnce(name({ name: "fr-26-09-ssc-tk-joe", channelSuffix: "joe" }))
+            .mockResolvedValueOnce(name({ name: "mi-24-09-ssc-tk", baseName: "mi-24-09-ssc-tk" }));
+        discord.listAllChannels.mockReturnValue([{ id: "c1", name: "mi-24-09-ssc-tk-joe", parentId: "cat" }]);
+        await manage.moveEvent({ guildId: "g1", eventId: event.id, date: target.toISODate(), time: "20:00", notify: false, user: ORGA });
+        expect(channelNaming.deriveChannelName).toHaveBeenCalledWith(expect.objectContaining({ unique: true, leaderId: event.leaderId }));
+        expect(eventStore.getEvent(event.id)).toMatchObject({ channelName: "fr-26-09-ssc-tk-joe", channelSuffix: "joe" });
+        // alone on its new day: the name goes back to the plain one
+        const later = day(10, "20:00");
+        channelNaming.deriveChannelName.mockResolvedValue(name({ name: "mo-29-09-ssc-tk", source: "previous", fromChannelId: "c1" }));
+        await manage.moveEvent({ guildId: "g1", eventId: event.id, date: later.toISODate(), time: "20:00", notify: false, user: ORGA });
+        expect(eventStore.getEvent(event.id)).toMatchObject({ channelName: "mo-29-09-ssc-tk", channelSuffix: "" });
     });
 
     it("moves, renames the channel, re-arms the reminders, notes it in the channel and logs who did it", async () => {

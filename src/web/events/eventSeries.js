@@ -17,8 +17,10 @@
 //     failed — shown on the page and as a dashboard task — until the orga asks
 //     for another try. An interrupted one ("creating" and no result) is never
 //     retried on its own: nobody can tell whether its channel exists;
-//   - a date that already has an event in the category (any source, any
-//     status — a cancelled one included, #288) is only marked, never created;
+//   - a date that already has the series' raid in the category (any source, any
+//     status — a cancelled one included, #288) is only marked, never created.
+//     Raids of other raid leaders or another series on that day stand beside it
+//     (`takesDate`);
 //   - a date whose event was deleted (eventManage.deleteEvent) keeps a
 //     "deleted" mark and is never created again;
 //   - a skipped date (holiday) is left alone; nothing happens once the raid
@@ -140,6 +142,30 @@ function dayOf(ev) {
     return ev && ev.startTime ? DateTime.fromSeconds(Number(ev.startTime), { zone: TIMEZONE }).toISODate() : "";
 }
 
+/** Who leads the raids of a series. */
+const leaderOf = (series) => String((series && (series.leaderId || series.updatedBy)) || "");
+
+/**
+ * Whether an event of the category is the series' raid of its day: one the series
+ * made, else one of the same raid leader or of nobody known (Raid-Helper, a raid
+ * without a leader). Another leader's raid is their own (several raids a day,
+ * docs/events.md). Pure.
+ */
+function takesDate(series, ev) {
+    if (ev.seriesId) return ev.seriesId === seriesIdOf(series);
+    const leader = leaderOf(series);
+    return !leader || !ev.leaderId || String(ev.leaderId) === leader;
+}
+
+/** The id its events carry (`event.seriesId`). */
+const seriesIdOf = (series) => String((series && series.categoryId) || "");
+
+/** An event row with the leader and the series of its own event. */
+function withSeries(ev) {
+    const stored = eventStore.isOwnEventId(ev && ev.id) ? eventStore.getEvent(ev.id) : null;
+    return stored ? { ...ev, leaderId: stored.leaderId, seriesId: stored.seriesId } : ev;
+}
+
 /**
  * The dates the sweep has to act on now: window open, start ahead, not skipped,
  * no mark (or a failed one that may be retried). Pure.
@@ -152,17 +178,20 @@ function dueDates(series, runs = {}, now = Date.now()) {
         .filter((o) => !runs[o.date] || retryable(runs[o.date], now));
 }
 
+/** Whether a date's mark names this event. */
+const isRun = (mark, ev) => !!mark && !!mark.eventId && String(mark.eventId) === String(ev.id);
+
 /**
  * What the page shows per coming date: `state` is one of
  * planned | due | creating | interrupted | created | existing | cancelled | deleted | failed | skipped,
  * with the mark's details. `events` are the category's events (any source) with
- * `{ id, startTime, status, channelName }`. Pure.
+ * `{ id, startTime, status, channelName, leaderId, seriesId }`. Pure.
  */
 function planSeries(series, runs = {}, { now = Date.now(), count = 4, events = [] } = {}) {
     const byDay = new Map();
     for (const ev of events || []) {
         const day = dayOf(ev);
-        if (day && !byDay.has(day)) byDay.set(day, ev);
+        if (day && !byDay.has(day) && (takesDate(series, ev) || isRun(runs[day], ev))) byDay.set(day, ev);
     }
     return occurrences(series, { now, count }).map((o) => {
         const mark = runs[o.date] || null;
@@ -232,7 +261,7 @@ async function categoryEvents(guildId, categoryId, now = Date.now()) {
     } catch {
         // Raid-Helper down: the own events above still count
     }
-    return out;
+    return out.map(withSeries);
 }
 
 function categoryName(guildId, categoryId) {
@@ -281,7 +310,7 @@ async function runSeries({ now = Date.now(), config = getConfig(), onlyCategoryI
             const template = templateFor(series, config, guildId);
             const title = series.title || (template && template.name) || categoryName(guildId, categoryId) || "Raid";
             for (const occ of due) {
-                const existing = events.find((ev) => dayOf(ev) === occ.date);
+                const existing = events.find((ev) => dayOf(ev) === occ.date && takesDate(series, ev));
                 if (existing) {
                     const runs = store.getRuns(categoryId);
                     if (!runs[occ.date] || runs[occ.date].status === "failed") {
@@ -293,7 +322,7 @@ async function runSeries({ now = Date.now(), config = getConfig(), onlyCategoryI
                     continue;
                 }
                 if (!store.claimDate(categoryId, occ.date, { at: now, retry: (mark) => retryable(mark, now) })) continue;
-                const leader = series.leaderId || series.updatedBy || "";
+                const leader = leaderOf(series);
                 let result;
                 try {
                     result = await createEvent({
@@ -301,7 +330,7 @@ async function runSeries({ now = Date.now(), config = getConfig(), onlyCategoryI
                         // a series runs on while its version is hidden (#563 hides, it pauses nothing)
                         allowHidden: true,
                         // on the event from the start: attendances limited to this series follow it at once
-                        seriesId: categoryId,
+                        seriesId: seriesIdOf(series),
                         user: leader ? { id: leader } : null,
                         body: {
                             title,
@@ -340,7 +369,7 @@ async function runSeries({ now = Date.now(), config = getConfig(), onlyCategoryI
                 summary.created += 1;
                 summary.results.push({ categoryId, date: occ.date, eventId: body.id || "", channelName });
                 // The next date's channel is named after this one.
-                events.push({ id: body.id, startTime: occ.startTime, channelName });
+                events.push({ id: body.id, startTime: occ.startTime, channelName, leaderId: leader, seriesId: seriesIdOf(series) });
             }
         }
         store.pruneRuns(todayIn(now));
@@ -395,7 +424,7 @@ async function describeSeries(series, { guildId, config = getConfig(), now = Dat
     const template = templateFor(series, config, guildId);
     const runs = store.getRuns(series.categoryId);
     const events = inputs
-        ? inputs.events.filter((ev) => ev.categoryId === series.categoryId)
+        ? inputs.events.filter((ev) => ev.categoryId === series.categoryId).map(withSeries)
         : await categoryEvents(guildId, series.categoryId, now);
     const naming = inputs || await channelNaming.loadNamingInputs(guildId);
     const raid = template ? channelNaming.raidTagFor(template.instanceIds) : "";

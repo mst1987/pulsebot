@@ -182,11 +182,13 @@ export type RaidCreateContext = {
 
 /**
  * The name a new event channel gets and where it comes from (#285) — the create
- * dialog's suggestion. `sourceEventId` names the event whose channel is cloned.
+ * dialog's suggestion. `sourceEventId` names the event whose channel is cloned,
+ * `leaderId` whose name goes behind one another raid already has.
  */
-export function getChannelNameSuggestion(input: { categoryId: string; date: string; instanceIds: string[]; sourceEventId?: string }): Promise<ChannelNameSuggestion> {
+export function getChannelNameSuggestion(input: { categoryId: string; date: string; instanceIds: string[]; sourceEventId?: string; leaderId?: string }): Promise<ChannelNameSuggestion> {
     const q = new URLSearchParams({ categoryId: input.categoryId, date: input.date, instanceIds: input.instanceIds.join(",") });
     if (input.sourceEventId) q.set("sourceEventId", input.sourceEventId);
+    if (input.leaderId) q.set("leaderId", input.leaderId);
     return get<ChannelNameSuggestion>(`/api/raids/channel-name?${q.toString()}`);
 }
 
