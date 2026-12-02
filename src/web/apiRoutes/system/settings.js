@@ -1442,7 +1442,7 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     if (partial.categoryRoles !== undefined) syncRosterRoleIds(saved.categoryRoles, { actor: String((user && user.id) || ""), config: saved, skip: switchedIds, guildOf: categoryGuildOf, only: new Set(Object.keys(body.categoryRoles || {})) });
     // #739: the listeners (the roster: close the old one, maybe a new one) get the dialog's choices
     const switchedCategories = await notifyCategoryVersionSwitch(
-        afterCategorySwitches(versions.switches, body.categorySwitchFixes, { user, req }),
+        afterCategorySwitches(versions.switches, body.categorySwitchFixes, { user, req, before }),
         { config: saved, user, fixes: body.categorySwitchFixes && typeof body.categorySwitchFixes === "object" ? body.categorySwitchFixes : {} },
     );
     // A new server language (#924: of any server), or a category's own, redraws the bot's public messages (not awaited).
@@ -1645,7 +1645,7 @@ function deactivationOf(partial, before) {
     if (partial.categoryIds === undefined) return [];
     const list = categoryLifecycle.deactivationPreview({ config: before, nextIds: partial.categoryIds }).categories;
     for (const d of list) {
-        const paused = [d.series && d.series.enabled ? "Serie" : "", d.reminders ? "Erinnerungen" : ""].filter(Boolean).join(", ");
+        const paused = [d.series.some((s) => s.enabled) ? "Serien" : "", d.reminders ? "Erinnerungen" : ""].filter(Boolean).join(", ");
         console.log(`[settings] Kategorie ${d.categoryId} deaktiviert (#744)${paused ? `, pausiert: ${paused}` : ""}`);
     }
     return list;
@@ -1820,12 +1820,13 @@ function categoryVersionPatch(body, partial, before, { mayName = () => true } = 
  * = `{ [categoryId]: { series: "pause" | templateId } }`), applied once the
  * switch is saved. Returns the switches with what happened to the series.
  */
-function afterCategorySwitches(switches, fixes, { user, req }) {
+function afterCategorySwitches(switches, fixes, { user, req, before }) {
     const src = fixes && typeof fixes === "object" && !Array.isArray(fixes) ? fixes : {};
     return (switches || []).map((sw) => {
         const fix = src[sw.categoryId] && typeof src[sw.categoryId] === "object" ? src[sw.categoryId].series : "";
         const getTemplate = (id) => getRaidTemplate(templateServerOf(sw.categoryId, req), id);
-        const series = applySeriesFix({ categoryId: sw.categoryId, fix, toVersion: sw.toVersion, getTemplate, user });
+        const defaultId = String((before.categoryRaidTemplate || {})[sw.categoryId] || "");
+        const series = applySeriesFix({ categoryId: sw.categoryId, fix, toVersion: sw.toVersion, getTemplate, defaultId, user });
         console.log(`[settings] Kategorie ${sw.name || sw.categoryId}: Spielversion ${sw.fromVersion} → ${sw.toVersion}, neuer Abschnitt (#738)${series ? `, Serie ${series === "paused" ? "pausiert" : "mit neuer Vorlage"}` : ""}`);
         return { ...sw, series };
     });

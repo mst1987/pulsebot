@@ -99,10 +99,9 @@ function upcomingOwn(categoryId, now = Date.now()) {
     }
 }
 
-/** `{ weekdays, time, enabled }` of a category's series, or null. */
+/** `{ weekdays, time, enabled }` of each series of a category. */
 function seriesInfo(categoryId) {
-    const s = seriesStore.getSeries(categoryId);
-    return s ? { enabled: s.enabled !== false, weekdays: s.weekdays || [], time: s.time || "" } : null;
+    return seriesStore.seriesOfCategory(categoryId).map((s) => ({ enabled: s.enabled !== false, weekdays: s.weekdays || [], time: s.time || "" }));
 }
 
 /** The rosters of a category, one per game version (#739): `[{ id, name, versionId, closed }]`. */
@@ -118,7 +117,7 @@ function rostersOf(categoryId) {
 /**
  * What deactivating categories pauses — the save dialog's content. One entry
  * per category that is active now and missing from `nextIds`.
- * @returns {{ categories: { categoryId: string, series: object|null, reminders: boolean, upcoming: number }[], emptyBlocked: boolean }}
+ * @returns {{ categories: { categoryId: string, series: object[], reminders: boolean, upcoming: number }[], emptyBlocked: boolean }}
  */
 function deactivationPreview({ config, nextIds = [], now = Date.now() } = {}) {
     const cfg = configOf(config);
@@ -144,7 +143,7 @@ function configuredCategoryIds(config) {
         if (map && typeof map === "object" && !Array.isArray(map)) Object.keys(map).forEach((id) => ids.add(str(id)));
     }
     try {
-        Object.keys(seriesStore.listSeries() || {}).forEach((id) => ids.add(str(id)));
+        Object.values(seriesStore.listSeries() || {}).forEach((s) => ids.add(str(s.categoryId)));
     } catch {
         // an unreadable series file adds nothing
     }
@@ -230,7 +229,7 @@ function closeCategory(categoryId, { config, actor = "", ctx, guildId = "" } = {
     // #926: a server closes only its own categories (guildId "" = no restriction, e.g. a script)
     if (str(guildId) && judged.guildId !== str(guildId)) return { error: { status: 409, code: "category_other_server", message: "Die Kategorie gehört zu einem anderen Discord-Server — bitte dort abschließen." } };
     const preview = closePreview(id, { config: cfg });
-    const series = seriesStore.deleteSeries(id);
+    const series = seriesStore.deleteSeriesOfCategory(id) > 0;
     const { removed: settings } = require("../../stores/settings/configStore").dropCategoryEntries(id, SETTINGS_KEYS);
     let councilProfile = false;
     if (preview.councilProfile) {

@@ -207,6 +207,9 @@ describe("loadChecklist", () => {
     it("ignores a paused series", () => {
         mockSeries = { c2: { categoryId: "c2", enabled: false, raidTemplateId: "t-tbc" } };
         expect(itemOf(launch.loadChecklist("forever"), "series").problems).toEqual([]);
+        // each series of a category counts for itself
+        mockSeries.s2 = { categoryId: "c2", enabled: true, raidTemplateId: "t-tbc" };
+        expect(itemOf(launch.loadChecklist("forever"), "series").problems).toEqual([expect.objectContaining({ categoryId: "c2", kind: "series" })]);
     });
 
     it("reads the backup for a full admin where the instance takes one", () => {

@@ -71,18 +71,19 @@ function switchPreview({ categoryId, versionId, config, listTemplates, now = Dat
 
     const defaultId = String(((config && config.categoryRaidTemplate) || {})[cat] || "");
     const defaultTemplate = defaultId ? templateInfo(byId.get(defaultId)) : null;
-    const stored = seriesStore.getSeries(cat);
-    let series = null;
-    if (stored) {
-        const own = String(stored.raidTemplateId || "");
+    // the category's series together: one fix goes for every series whose template no longer fits
+    const each = seriesStore.seriesOfCategory(cat).map((s) => {
+        const own = String(s.raidTemplateId || "");
         const template = templateInfo(byId.get(own || defaultId));
-        series = {
-            enabled: stored.enabled !== false,
-            usesDefault: !own,
-            template,
-            fits: !template || template.versionId === toVersion,
-        };
-    }
+        return { enabled: s.enabled !== false, usesDefault: !own, template, fits: !template || template.versionId === toVersion };
+    });
+    const misfits = each.filter((s) => !s.fits);
+    const series = each.length ? {
+        ...(misfits[0] || each[0]),
+        enabled: (misfits.length ? misfits : each).some((s) => s.enabled),
+        count: each.length,
+        misfits: misfits.length,
+    } : null;
     return {
         categoryId: cat,
         from: versionInfo(fromVersion),
@@ -124,23 +125,30 @@ function versionSwitches({ before, categoryVersion, nameOf = () => "", now = Dat
 }
 
 /**
- * The dialog's fix for a category's series after a switch: "pause" switches
- * it off, a template id of the new version becomes its template. Anything else
- * (no series, unknown or unfitting template) changes nothing.
+ * The dialog's fix for a category's series after a switch, for each whose
+ * template is not of the new version: "pause" switches it off, a template id of
+ * the new version becomes its template. Anything else (no such series, unknown or
+ * unfitting template) changes nothing. `defaultId`: the category's default
+ * template before the save, as the dialog judged them.
  * @returns {"" | "paused" | "template"}
  */
-function applySeriesFix({ categoryId, fix, toVersion, getTemplate, user = null, now = Date.now() }) {
-    const series = seriesStore.getSeries(categoryId);
+function applySeriesFix({ categoryId, fix, toVersion, getTemplate, defaultId = "", user = null, now = Date.now() }) {
     const choice = String(fix || "").trim();
-    if (!series || !choice) return "";
+    if (!choice) return "";
+    const templateOf = (id) => (id && typeof getTemplate === "function" ? getTemplate(id) : null);
+    const misfits = seriesStore.seriesOfCategory(categoryId).filter((s) => {
+        const used = templateOf(s.raidTemplateId || defaultId);
+        return !used || knownVersion(used.versionId) !== toVersion;
+    });
+    if (!misfits.length) return "";
     const stamp = { updatedAt: now, updatedBy: (user && user.id) || "", updatedByName: (user && (user.name || user.username)) || "" };
     if (choice === "pause") {
-        seriesStore.saveSeries({ ...series, enabled: false, ...stamp });
+        misfits.forEach((s) => seriesStore.saveSeries({ ...s, enabled: false, ...stamp }));
         return "paused";
     }
-    const template = typeof getTemplate === "function" ? getTemplate(choice) : null;
+    const template = templateOf(choice);
     if (!template || knownVersion(template.versionId) !== toVersion) return "";
-    seriesStore.saveSeries({ ...series, raidTemplateId: template.id, ...stamp });
+    misfits.forEach((s) => seriesStore.saveSeries({ ...s, raidTemplateId: template.id, ...stamp }));
     return "template";
 }
 

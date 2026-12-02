@@ -1,12 +1,15 @@
 // JSON API of the recurring events (#289), page Raid-Events › Serien. Every path
 // is area `raids` (apiAccess.js, level by method):
 //
-//   GET    /api/raids/series            one row per event category: series, summary, next dates
-//   GET    /api/raids/series/preview    ?category=&weekdays=3,6&time=&daysBefore=&template=&skip=&enabled=&title=
+//   GET    /api/raids/series            one row per event category with its series: leader, summary, next dates
+//   GET    /api/raids/series/preview    ?category=&id=&leader=&weekdays=3,6&time=&daysBefore=&template=&skip=&enabled=&title=
 //                                       the modal's live preview of an unsaved series (nothing is stored)
-//   PUT    /api/raids/series            { categoryId, enabled, weekdays, time, raidTemplateId, daysBefore, title, skipDates }
-//   DELETE /api/raids/series            { categoryId }
-//   POST   /api/raids/series/run        { categoryId?, retryDate? } — sweep now; retryDate clears a failed date first
+//   PUT    /api/raids/series            { categoryId, id, leaderId, enabled, weekdays, time, raidTemplateId, daysBefore, title, skipDates }; id "" = a further series
+//   DELETE /api/raids/series            { categoryId, id }
+//   POST   /api/raids/series/run        { categoryId?, id?, retryDate? } — sweep now; retryDate clears a failed date first
+//
+// A category may have several series, each with its own id. A request without `id` (a page opened before
+// there were several) means the category's first one.
 const { ok, error } = require("../../http/apiResponse");
 const { withUser } = require("../../http/apiHandler");
 const { sendResult } = require("../../http/apiResult");
@@ -17,16 +20,26 @@ const { listRaidTemplates, getConfig } = require("../../../stores/settings/setti
 const { mainVersionFor, knownVersion, resolveVersionQuery } = require("../../../services/versions/mainVersion");
 const store = require("../../../stores/events/eventSeriesStore");
 const series = require("../../events/eventSeries");
+const { leaderCandidates } = require("./raids");
 
 const q = (url, key) => String((url && url.searchParams && url.searchParams.get(key)) || "").trim();
 const list = (value) => value.split(",").map((s) => s.trim()).filter(Boolean);
 
-// A series belongs to its category (one per category): the orga with `raids` write keeps every series,
+// A series belongs to its category: the orga with `raids` write keeps every series,
 // the orga of a category (#728, epic #723: a manager of its current roster) sees and changes the series
-// of their categories only - `orgaScoped` by the category, as a new event of it ({ categoryId }).
+// of their categories only - `orgaScoped` by the category, as a new event of it ({ categoryId }). The gate
+// knows the category only, so every handler takes a series by id AND that category (`seriesIn`).
 // Everybody else sees none (a series is the orga's planning, docs/permissions.md "Kategorie-Orga").
 const BY_CATEGORY = (body) => ({ categoryId: String(body.categoryId || "").trim() });
 const BY_QUERY_CATEGORY = (body, query) => ({ categoryId: String(query.get("category") || "").trim() });
+/** The series a body names within its category, null for none or another category's. */
+function seriesIn(body) {
+    const categoryId = String(body.categoryId || "").trim();
+    if (body.id === undefined) return store.seriesOfCategory(categoryId)[0] || null;
+    const found = store.getSeries(String(body.id || "").trim());
+    return found && found.categoryId === categoryId ? found : null;
+}
+
 const WRITE = { orgaScoped: BY_CATEGORY, write: "raids", csrf: true, body: true };
 
 /**
@@ -45,9 +58,12 @@ const getSeries = withUser({}, async ({ user, req, res, url }) => {
     const writesAll = seesAll && userCan(user, "raids", "write");
     const own = writesAll ? null : new Set(await categoryOrga.orgaCategoryIds(user, { cache: categoryOrga.requestCache(req), managerOnly: true }));
     const overview = await series.seriesOverview({ guildId: activeGuildFor(req), config });
+    const categories = overview.categories.filter((c) => mainVersionFor({ categoryId: c.id, config }) === versionId && (seesAll || own.has(c.id)));
     ok(res, {
         ...overview,
-        categories: overview.categories.filter((c) => mainVersionFor({ categoryId: c.id, config }) === versionId && (seesAll || own.has(c.id))),
+        categories,
+        // who may be picked as a series' leader: the caller first, the leaders there are, whoever signed up lately
+        leaders: await leaderCandidates(activeGuildFor(req), user, null, own, categories.flatMap((c) => c.series.map((s) => s.leaderId))),
         templates: listRaidTemplates(activeGuildFor(req))
             .filter((t) => (knownVersion(t.versionId) || mainVersionFor({ config })) === versionId)
             .map((t) => ({ id: t.id, name: t.name || "", instanceIds: t.instanceIds || [], size: t.size || null })),
@@ -60,8 +76,10 @@ const getSeries = withUser({}, async ({ user, req, res, url }) => {
     });
 });
 
-const getPreview = withUser({ orgaScoped: BY_QUERY_CATEGORY }, async ({ req, res, url }) => {
+const getPreview = withUser({ orgaScoped: BY_QUERY_CATEGORY }, async ({ user, req, res, url }) => {
     const input = {
+        id: url.searchParams.has("id") ? q(url, "id") : undefined,
+        leaderId: q(url, "leader"),
         categoryId: q(url, "category"),
         weekdays: list(q(url, "weekdays")).map(Number),
         time: q(url, "time"),
@@ -71,7 +89,7 @@ const getPreview = withUser({ orgaScoped: BY_QUERY_CATEGORY }, async ({ req, res
         enabled: q(url, "enabled") !== "0",
         title: q(url, "title"),
     };
-    ok(res, await series.previewSeries({ guildId: activeGuildFor(req), input }));
+    ok(res, await series.previewSeries({ guildId: activeGuildFor(req), input, user }));
 });
 
 const putSeries = withUser(WRITE, async ({ user, body, req, res }) => {
@@ -81,24 +99,28 @@ const putSeries = withUser(WRITE, async ({ user, body, req, res }) => {
 });
 
 const deleteSeries = withUser(WRITE, async ({ body, res }) => {
-    const categoryId = String(body.categoryId || "").trim();
-    if (!store.deleteSeries(categoryId)) return error(res, 404, "not_found", "Serie nicht gefunden.");
-    ok(res, { categoryId, message: "Serie gelöscht. Bereits angelegte Events bleiben." });
+    const found = seriesIn(body);
+    if (!found) return error(res, 404, "not_found", "Serie nicht gefunden.");
+    store.deleteSeries(found.id);
+    ok(res, { id: found.id, categoryId: found.categoryId, message: "Serie gelöscht. Bereits angelegte Events bleiben." });
 });
 
-// a category orga names their category; only the global orga sweeps every series at once (no categoryId)
+// a category orga names their category; only the global orga sweeps every series at once (no categoryId).
+// One series is swept when the body names it or a date of it, else all of the category.
 const postRun = withUser(WRITE, async ({ body, res }) => {
     const categoryId = String(body.categoryId || "").trim();
     const retryDate = String(body.retryDate || "").trim();
+    const named = retryDate || body.id ? seriesIn(body) : null;
+    if (!named && (retryDate || body.id)) return error(res, 404, "not_found", "Serie nicht gefunden.");
     if (retryDate) {
-        const mark = store.getRuns(categoryId)[retryDate];
+        const mark = store.getRuns(named.id)[retryDate];
         const interrupted = mark && mark.status === "creating" && Date.now() - (Number(mark.at) || 0) > series.STALE_CREATING_MS;
         if (!mark || (mark.status !== "failed" && !interrupted)) {
             return error(res, 409, "not_failed", "Für diesen Termin ist nichts fehlgeschlagen.");
         }
-        store.clearRun(categoryId, retryDate);
+        store.clearRun(named.id, retryDate);
     }
-    const summary = await series.runSeries({ onlyCategoryId: categoryId });
+    const summary = await series.runSeries({ onlyCategoryId: categoryId, onlySeriesId: named ? named.id : "" });
     const parts = [];
     if (summary.created) parts.push(`${summary.created} ${summary.created === 1 ? "Event" : "Events"} angelegt`);
     if (summary.existing) parts.push(`${summary.existing} schon vorhanden`);
