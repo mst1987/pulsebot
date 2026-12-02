@@ -6,7 +6,11 @@ import type { EventSource } from "./raidDetail";
 
 /** A series as stored and as the modal edits it; weekdays 1 = Mo … 7 = So. */
 export type EventSeriesInput = {
+    /** "" = a further series of the category. */
+    id: string;
     categoryId: string;
+    /** Who leads the raids of the series. */
+    leaderId: string;
     enabled: boolean;
     weekdays: number[];
     time: string;
@@ -18,7 +22,6 @@ export type EventSeriesInput = {
 
 export type EventSeries = EventSeriesInput & {
     guildId: string;
-    leaderId: string;
     updatedAt: number;
     updatedBy: string;
     updatedByName: string;
@@ -49,22 +52,32 @@ export type SeriesDate = {
 
 export type SeriesTemplate = { id: string; name: string; instanceIds: string[]; size: number | null; isDefault?: boolean };
 
-export type SeriesCategory = {
-    id: string;
-    name: string;
-    source: EventSource;
-    /** #744: the category is deactivated (Einstellungen → Kategorien) — its series rests until it is active again. */
-    inactive?: boolean;
-    series: EventSeries | null;
+/** A stored series with its next dates. */
+export type SeriesEntry = EventSeries & {
+    /** Its own template, else the category's default. */
     template: SeriesTemplate | null;
     summary: string;
     upcoming: SeriesDate[];
     lastCreated: { date: string; at: number; channelName: string; eventId: string } | null;
 };
 
+export type SeriesCategory = {
+    id: string;
+    name: string;
+    source: EventSource;
+    /** #744: the category is deactivated (Einstellungen → Kategorien) — its series rest until it is active again. */
+    inactive?: boolean;
+    /** The category's default template. */
+    template: SeriesTemplate | null;
+    /** Its series: several raid leaders may each have their own. */
+    series: SeriesEntry[];
+};
+
 export type EventSeriesData = {
     categories: SeriesCategory[];
     templates: SeriesTemplate[];
+    /** Who may be picked as a leader; the caller first. */
+    leaders: { id: string; name: string }[];
     lastRun: { at: number; created: number; failed: number; existing: number; ignored: number; error: string | null } | null;
     canWrite: boolean;
     /** "Jetzt prüfen" (every series at once): the global orga's - not the orga of a category's (#728) */
@@ -94,10 +107,11 @@ export function saveEventSeries(input: EventSeriesInput): Promise<{ series: Even
     return send("PUT", "/api/raids/series", input);
 }
 
-export function deleteEventSeries(categoryId: string): Promise<{ categoryId: string; message: string }> {
-    return send("DELETE", "/api/raids/series", { categoryId });
+export function deleteEventSeries(categoryId: string, id: string): Promise<{ id: string; categoryId: string; message: string }> {
+    return send("DELETE", "/api/raids/series", { categoryId, id });
 }
 
-export function runEventSeries(categoryId = "", retryDate = ""): Promise<{ created: number; failed: number; message: string }> {
-    return send("POST", "/api/raids/series/run", { categoryId, retryDate });
+/** Sweep now: every series, or one whose failed date is tried again. */
+export function runEventSeries(retry?: { categoryId: string; id: string; retryDate: string }): Promise<{ created: number; failed: number; message: string }> {
+    return send("POST", "/api/raids/series/run", retry || {});
 }

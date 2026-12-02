@@ -57,6 +57,7 @@
     },
     "modal": {
         "kicker": "Serie",
+        "kickerNew": "Neue Serie",
         "deleteTitle": "Serie löschen?",
         "deleteText": "Es werden keine weiteren Events angelegt. Bereits angelegte Events und Kanäle bleiben.",
         "raidHelperBefore": "Neue Events dieser Kategorie laufen über Raid-Helper — die Serie ruht, bis die Kategorie unter ",
@@ -73,6 +74,8 @@
         "templateDefault": "Standard der Kategorie ({name})",
         "templatePick": "— bitte wählen —",
         "noName": "(ohne Name)",
+        "leader": "Raidleitung",
+        "leaderSub": "Leitet die Raids der Serie. Raidleiter mit eigener Serie können am selben Tag und zur selben Zeit raiden.",
         "title": "Titel",
         "titleSub": "Leer = Name der Raid-Vorlage.",
         "titlePlaceholder": "Name der Vorlage",
@@ -87,9 +90,11 @@
         "raidHelperAfter": ")",
         "none": "keine Serie",
         "setUp": "Serie einrichten",
+        "add": "Weitere Serie",
+        "leader": "Leitung: {name}",
         "openAria": "Serie {name} öffnen",
         "off": "aus",
-        "restingTip": "Serie ruht",
+        "restingTip": "Serien ruhen",
         "restingSub": "Neue Events dieser Kategorie laufen über Raid-Helper. Unter Einstellungen → Kategorien auf EventHelper stellen.",
         "errors": {
             "one": "{count} Fehler",
@@ -99,8 +104,8 @@
         "noDate": "kein Termin in Sicht",
         "edit": "Serie bearbeiten",
         "inactive": "Kategorie inaktiv",
-        "inactiveTip": "Serie pausiert",
-        "inactiveSub": "Die Kategorie ist unter Einstellungen → Kategorien deaktiviert. Die Serie legt keine Events an, bis die Kategorie wieder aktiv ist."
+        "inactiveTip": "Serien pausiert",
+        "inactiveSub": "Die Kategorie ist unter Einstellungen → Kategorien deaktiviert. Bis sie wieder aktiv ist, legen ihre Serien keine Events an."
     },
     "page": {
         "loading": "Serien werden geladen",

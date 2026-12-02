@@ -242,7 +242,7 @@ async function categoryEvents(guildId, categoryId, now = Date.now()) {
     } catch {
         // Raid-Helper down: the own events above still count
     }
-    return out.map(withSeries);
+    return out.map((ev) => withSeries(ev));
 }
 
 function categoryName(guildId, categoryId) {
@@ -405,7 +405,7 @@ async function describeSeries(series, { guildId, config = getConfig(), now = Dat
     const template = templateFor(series, config, guildId);
     const runs = store.getRuns(seriesIdOf(series));
     const events = inputs
-        ? inputs.events.filter((ev) => ev.categoryId === series.categoryId).map(withSeries)
+        ? inputs.events.filter((ev) => ev.categoryId === series.categoryId).map((ev) => withSeries(ev))
         : await categoryEvents(guildId, series.categoryId, now);
     const naming = inputs || await channelNaming.loadNamingInputs(guildId);
     const raid = template ? channelNaming.raidTagFor(template.instanceIds) : "";

@@ -57,6 +57,7 @@
     },
     "modal": {
         "kicker": "Series",
+        "kickerNew": "New series",
         "deleteTitle": "Delete series?",
         "deleteText": "No further events will be created. Events and channels already created stay.",
         "raidHelperBefore": "New events of this category run through Raid-Helper — the series is paused until the category is set to EventHelper under ",
@@ -73,6 +74,8 @@
         "templateDefault": "Category default ({name})",
         "templatePick": "— please choose —",
         "noName": "(no name)",
+        "leader": "Raid leader",
+        "leaderSub": "Leads the raids of the series. Raid leaders with a series of their own can raid on the same day at the same time.",
         "title": "Title",
         "titleSub": "Empty = name of the raid template.",
         "titlePlaceholder": "Template name",
@@ -87,6 +90,8 @@
         "raidHelperAfter": ")",
         "none": "no series",
         "setUp": "Set up series",
+        "add": "Add a series",
+        "leader": "Leader: {name}",
         "openAria": "Open series {name}",
         "off": "off",
         "restingTip": "Series paused",
@@ -100,7 +105,7 @@
         "edit": "Edit series",
         "inactive": "Category inactive",
         "inactiveTip": "Series paused",
-        "inactiveSub": "The category is deactivated under Settings → Categories. The series creates no events until the category is active again."
+        "inactiveSub": "The category is deactivated under Settings → Categories. Its series create no events until it is active again."
     },
     "page": {
         "loading": "Loading series",

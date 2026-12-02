@@ -120,17 +120,17 @@ export default function CategorySwitchDialog({ categoryId, categoryName, version
                             <h3 className="csw-head">{t("settings.categorySwitch.templatesTitle")}</h3>
                             {preview.series && (seriesNeedsFix ? (
                                 <div className="csw-fix">
-                                    <p>{t("settings.categorySwitch.seriesMismatch", { name: preview.series.template ? preview.series.template.name : "", version: versionShort(preview, preview.series.template ? preview.series.template.versionId : "") })}</p>
+                                    <p>{t("settings.categorySwitch.seriesMismatch", { count: preview.series.misfits, name: preview.series.template ? preview.series.template.name : "", version: versionShort(preview, preview.series.template ? preview.series.template.versionId : "") })}</p>
                                     <label className="csw-pick">
                                         <span>{t("settings.categorySwitch.seriesFix")}</span>
                                         <select value={series} onChange={(e) => setSeries(e.target.value)} aria-label={t("settings.categorySwitch.seriesFix")}>
-                                            <option value="pause">{t("settings.categorySwitch.seriesPause")}</option>
+                                            <option value="pause">{t("settings.categorySwitch.seriesPause", { count: preview.series.misfits })}</option>
                                             {preview.templates.map((tp) => <option key={tp.id} value={tp.id}>{t("settings.categorySwitch.useTemplate", { name: tp.name })}</option>)}
                                         </select>
                                     </label>
                                 </div>
                             ) : (
-                                <p className="csw-quiet">{t("settings.categorySwitch.seriesFits")}</p>
+                                <p className="csw-quiet">{t("settings.categorySwitch.seriesFits", { count: preview.series.count })}</p>
                             ))}
                             {preview.defaultTemplate && (defaultNeedsFix ? (
                                 <div className="csw-fix">

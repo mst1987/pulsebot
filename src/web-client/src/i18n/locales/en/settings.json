@@ -192,10 +192,19 @@
         "upcomingNone": "No coming raids of another version.",
         "more": "… and {count} more",
         "templatesTitle": "Series and default template",
-        "seriesMismatch": "The series uses the template “{name}” ({version}). A template of another version creates no events.",
-        "seriesFits": "The series fits the new version.",
+        "seriesMismatch": {
+            "one": "The series uses the template “{name}” ({version}). A template of another version creates no events.",
+            "other": "{count} series use templates of another version, e.g. “{name}” ({version}). They would create no events."
+        },
+        "seriesFits": {
+            "one": "The series fits the new version.",
+            "other": "The series fit the new version."
+        },
         "seriesFix": "Series",
-        "seriesPause": "Pause the series",
+        "seriesPause": {
+            "one": "Pause the series",
+            "other": "Pause these series"
+        },
         "useTemplate": "Use template “{name}”",
         "defaultMismatch": "The default template “{name}” is {version} and no longer fits.",
         "defaultFits": "The default template “{name}” fits.",
@@ -1648,8 +1657,14 @@
             "other": "What deactivating {count} categories pauses"
         },
         "intro": "Nothing is deleted. What runs on its own pauses until the category is active again.",
-        "series": "Series ({when}) pauses – creates no events",
-        "seriesOff": "Series is already off",
+        "series": {
+            "one": "Series ({when}) pauses – creates no events",
+            "other": "{count} series ({when}) pause – create no events"
+        },
+        "seriesOff": {
+            "one": "Series is already off",
+            "other": "Series are already off"
+        },
         "noSeries": "No series",
         "reminders": "Reminders pause",
         "noReminders": "No reminders",
@@ -1673,7 +1688,10 @@
         "kicker": "Close category",
         "title": "Close {name}",
         "intro": "The category was deleted in Discord. Closing removes what only new raids need:",
-        "removeSeries": "The series ({when}) is deleted.",
+        "removeSeries": {
+            "one": "The series ({when}) is deleted.",
+            "other": "{count} series ({when}) are deleted."
+        },
         "removeReminders": "The reminders are removed.",
         "removeSettings": {
             "one": "1 category setting is removed (roles, template, channels …).",

@@ -486,8 +486,11 @@ export type CategorySwitchPreview = {
     eras: CategoryEra[];
     /** The category's coming raids of another version: they keep it (the orga may cancel them). */
     upcoming: { id: string; title: string; startTime: number; versionId: string; source: EventSource }[];
-    /** The category's series; `fits` = its template (own or the default) is of the new version. */
-    series: { enabled: boolean; usesDefault: boolean; template: { id: string; name: string; versionId: string } | null; fits: boolean } | null;
+    /**
+     * The category's series together: `fits` = the template (own or the default) of every one is of the new version.
+     * `misfits` of the `count` series need a fix; `template` is the first of theirs.
+     */
+    series: { count: number; misfits: number; enabled: boolean; usesDefault: boolean; template: { id: string; name: string; versionId: string } | null; fits: boolean } | null;
     defaultTemplate: { id: string; name: string; versionId: string; fits: boolean } | null;
     /** The templates of the new version, to pick one for the series or as the default. */
     templates: { id: string; name: string }[];
@@ -506,12 +509,12 @@ export function getCategorySwitch(categoryId: string, versionId: string): Promis
     return get<CategorySwitchPreview>(`/api/settings/category-switch?categoryId=${encodeURIComponent(categoryId)}&versionId=${encodeURIComponent(versionId)}`);
 }
 
-/** A category's series as the lifecycle dialogs name it (#744). */
+/** One of a category's series as the lifecycle dialogs name it (#744). */
 export type CategorySeriesInfo = { enabled: boolean; weekdays: number[]; time: string };
 
 /** What deactivating a category pauses (#744): its series and reminders rest, its coming raids stay. */
 export type DeactivatedCategory = {
-    categoryId: string; name?: string; series: CategorySeriesInfo | null; reminders: boolean; upcoming: number;
+    categoryId: string; name?: string; series: CategorySeriesInfo[]; reminders: boolean; upcoming: number;
 };
 
 /**
@@ -529,7 +532,7 @@ export type MissingCategory = {
     /** The Discord server the category was proven on (#926). */
     guildId?: string;
     active: boolean;
-    series: CategorySeriesInfo | null;
+    series: CategorySeriesInfo[];
     reminders: boolean;
     /** The category settings that go (config keys). */
     settings: string[];

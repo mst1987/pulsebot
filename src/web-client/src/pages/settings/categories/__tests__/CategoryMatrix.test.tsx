@@ -396,7 +396,7 @@ describe("CategoryMatrix: a category's life (#744)", () => {
     beforeEach(() => switchLang("de"));
 
     const gone: api.MissingCategory = {
-        categoryId: "gone", name: "TBC Montag", active: false, series: { enabled: true, weekdays: [1], time: "19:30" }, reminders: false,
+        categoryId: "gone", name: "TBC Montag", active: false, series: [{ enabled: true, weekdays: [1], time: "19:30" }], reminders: false,
         settings: [], councilProfile: false, kaders: [], rosters: [], upcoming: 0,
     };
 

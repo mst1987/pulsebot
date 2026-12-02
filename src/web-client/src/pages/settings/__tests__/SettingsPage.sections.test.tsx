@@ -680,11 +680,11 @@ describe("the save bar", () => {
         const user = userEvent.setup();
         vi.mocked(api.getSettings).mockResolvedValue(settings({ config: config({ categoryIds: ["cat1", "cat2"] }) }));
         vi.mocked(api.getCategoryDeactivate).mockResolvedValue({
-            categories: [{ categoryId: "cat1", series: { enabled: true, weekdays: [1], time: "19:30" }, reminders: false, upcoming: 0 }], emptyBlocked: false,
+            categories: [{ categoryId: "cat1", series: [{ enabled: true, weekdays: [1], time: "19:30" }], reminders: false, upcoming: 0 }], emptyBlocked: false,
         });
         vi.mocked(api.updateSettings).mockImplementation(async (partial) => ({
             config: { ...config(), ...partial } as AdminConfig,
-            deactivatedCategories: [{ categoryId: "cat1", series: { enabled: true, weekdays: [1], time: "19:30" }, reminders: false, upcoming: 0 }],
+            deactivatedCategories: [{ categoryId: "cat1", series: [{ enabled: true, weekdays: [1], time: "19:30" }], reminders: false, upcoming: 0 }],
         }));
         renderPage(<SettingsPage />, { route: "/settings?section=kategorien" });
 
@@ -714,7 +714,7 @@ describe("the save bar", () => {
     it("closes a category deleted in Discord, only without unsaved changes (#744)", async () => {
         const user = userEvent.setup();
         const gone: api.MissingCategory = {
-            categoryId: "gone", name: "TBC Montag", active: true, series: null, reminders: true, settings: ["categoryReminders"],
+            categoryId: "gone", name: "TBC Montag", active: true, series: [], reminders: true, settings: ["categoryReminders"],
             councilProfile: false, kaders: [], rosters: [], upcoming: 0,
         };
         vi.mocked(api.getSettings).mockResolvedValue(settings({ missingCategories: [gone], config: config({ categoryIds: ["cat1", "gone"] }) }));
@@ -863,7 +863,7 @@ describe("Spielversion (#541)", () => {
         from: { id: "tbc", label: "TBC Anniversary", short: "TBC" }, to: { id: "forever", label: "WoW Forever", short: "Forever" },
         switching: true, eras: [{ versionId: "tbc", from: 0, name: "" }],
         upcoming: [{ id: "eh-1", title: "Karazhan", startTime: 1_800_000_000, versionId: "tbc", source: "eventhelper" }],
-        series: { enabled: true, usesDefault: false, template: { id: "t-tbc", name: "SSC + TK", versionId: "tbc" }, fits: false },
+        series: { count: 1, misfits: 1, enabled: true, usesDefault: false, template: { id: "t-tbc", name: "SSC + TK", versionId: "tbc" }, fits: false },
         defaultTemplate: { id: "t-tbc", name: "SSC + TK", versionId: "tbc", fits: false },
         templates: [{ id: "t-fe", name: "Onyxia 40" }],
         ...over,

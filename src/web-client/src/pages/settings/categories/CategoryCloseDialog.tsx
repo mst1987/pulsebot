@@ -24,11 +24,10 @@ export default function CategoryCloseDialog({ category, onCancel, onClosed }: {
     const toast = useToast();
     const [busy, setBusy] = useState(false);
     const name = category.name || t("settings.categoryClose.unknownName");
-    const when = seriesWhen(category.series);
     const settings = category.settings.filter((k) => k !== "categoryReminders");
 
     const items = [
-        category.series ? t("settings.categoryClose.removeSeries", { when }) : "",
+        category.series.length ? t("settings.categoryClose.removeSeries", { count: category.series.length, when: seriesWhen(category.series) }) : "",
         category.reminders ? t("settings.categoryClose.removeReminders") : "",
         settings.length ? t("settings.categoryClose.removeSettings", { count: settings.length }) : "",
         category.active ? t("settings.categoryClose.removeActive") : "",

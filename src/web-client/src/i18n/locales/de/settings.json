@@ -192,10 +192,19 @@
         "upcomingNone": "Keine kommenden Raids in einer anderen Version.",
         "more": "… und {count} weitere",
         "templatesTitle": "Serie und Standard-Vorlage",
-        "seriesMismatch": "Die Serie nutzt die Vorlage „{name}“ ({version}). Eine Vorlage einer anderen Version legt keine Events an.",
-        "seriesFits": "Die Serie passt zur neuen Version.",
+        "seriesMismatch": {
+            "one": "Die Serie nutzt die Vorlage „{name}“ ({version}). Eine Vorlage einer anderen Version legt keine Events an.",
+            "other": "{count} Serien nutzen Vorlagen einer anderen Version, z. B. „{name}“ ({version}). Damit legen sie keine Events an."
+        },
+        "seriesFits": {
+            "one": "Die Serie passt zur neuen Version.",
+            "other": "Die Serien passen zur neuen Version."
+        },
         "seriesFix": "Serie",
-        "seriesPause": "Serie pausieren",
+        "seriesPause": {
+            "one": "Serie pausieren",
+            "other": "Diese Serien pausieren"
+        },
         "useTemplate": "Vorlage „{name}“ verwenden",
         "defaultMismatch": "Die Standard-Vorlage „{name}“ ist {version} und passt nicht mehr.",
         "defaultFits": "Die Standard-Vorlage „{name}“ passt.",
@@ -1648,8 +1657,14 @@
             "other": "Was beim Deaktivieren von {count} Kategorien pausiert"
         },
         "intro": "Nichts wird gelöscht. Was automatisch läuft, pausiert, bis die Kategorie wieder aktiv ist.",
-        "series": "Serie ({when}) pausiert – legt keine Events an",
-        "seriesOff": "Serie ist schon aus",
+        "series": {
+            "one": "Serie ({when}) pausiert – legt keine Events an",
+            "other": "{count} Serien ({when}) pausieren – legen keine Events an"
+        },
+        "seriesOff": {
+            "one": "Serie ist schon aus",
+            "other": "Serien sind schon aus"
+        },
         "noSeries": "Keine Serie",
         "reminders": "Erinnerungen pausieren",
         "noReminders": "Keine Erinnerungen",
@@ -1673,7 +1688,10 @@
         "kicker": "Kategorie abschließen",
         "title": "{name} abschließen",
         "intro": "Die Kategorie wurde in Discord gelöscht. Abschließen entfernt, was nur für neue Raids gebraucht wird:",
-        "removeSeries": "Die Serie ({when}) wird gelöscht.",
+        "removeSeries": {
+            "one": "Die Serie ({when}) wird gelöscht.",
+            "other": "{count} Serien ({when}) werden gelöscht."
+        },
         "removeReminders": "Die Erinnerungen werden entfernt.",
         "removeSettings": {
             "one": "1 Kategorie-Einstellung wird entfernt (Rollen, Vorlage, Kanäle …).",

@@ -317,6 +317,16 @@ describe("several raids of one day", () => {
         expect(await run({ leaderId: "lead1", seriesId: "another" })).toMatchObject({ created: 0, existing: 1 });
     });
 
+    it("knows the leader of every raid of that day, not only of the first", async () => {
+        const raids = { "eh-1": { leaderId: "lead2" }, "eh-2": { leaderId: "lead3" } };
+        ownUpcomingRaw.mockReturnValue(Object.keys(raids).map((id) => ({ ...other, id })));
+        eventStore.getEvent.mockImplementation((id) => raids[id] || null);
+        store.saveSeries({ ...base, guildId: "g1", leaderId: "lead1" });
+        expect(await series.runSeries({ now })).toMatchObject({ created: 1, existing: 0 });
+        const { categories: [row] } = await series.seriesOverview({ guildId: "g1", now, config: { categoryIds: ["cat1"], categoryRaidTemplate: {} } });
+        expect(row.series[0].upcoming[0]).toMatchObject({ date: "2026-09-16", state: "created" });
+    });
+
     it("creates one raid for each series of the category, under its own leader and its own marks", async () => {
         store.saveSeries({ ...base, guildId: "g1", leaderId: "lead1" });
         const second = store.saveSeries({ ...base, guildId: "g1", leaderId: "lead2", time: "20:30", title: "Kara" });

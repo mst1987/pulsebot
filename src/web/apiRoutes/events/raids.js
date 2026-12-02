@@ -183,6 +183,7 @@ async function leaderCandidates(guildId, user, editEvent, scope = null, extraIds
     try {
         const events = (editEvent ? [editEvent] : eventStore.listEvents(guildId, { sinceSeconds: eventLookbackSince() }))
             .filter((ev) => !scope || scope.has(String(ev.categoryId || "")));
+        ids.push(...events.map((ev) => String(ev.leaderId || "")).filter(Boolean));
         for (const ev of events) {
             for (const s of listSignups(ev.id)) {
                 if (!s || !s.userId) continue;

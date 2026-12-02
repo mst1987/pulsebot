@@ -1,10 +1,11 @@
-// Wiederkehrende Events (#289): the series page as the orga sees it — one line
-// per category with the next date, and the modal with weekdays and the next
+// Wiederkehrende Events (#289): the series page as the orga sees it — per
+// category its series with the next date each, and the modal with weekdays and the next
 // four dates. German by default, English after a language switch.
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../api";
-import type { EventSeriesData, SeriesDate } from "../../api";
+import type { EventSeriesData, SeriesDate, SeriesEntry } from "../../api";
 import { renderPage } from "../../test/render";
 import { switchLang } from "../../test/i18n";
 import EventSeriesPage from "../EventSeriesPage";
@@ -13,6 +14,9 @@ vi.mock("../../api", async (orig) => ({
     ...(await orig<typeof import("../../api")>()),
     getEventSeries: vi.fn(),
     previewEventSeries: vi.fn(),
+    saveEventSeries: vi.fn(),
+    deleteEventSeries: vi.fn(),
+    runEventSeries: vi.fn(),
 }));
 
 const ms = (iso: string) => Date.parse(iso);
@@ -26,19 +30,19 @@ function planned(date: string, createAt: string): SeriesDate {
 
 const UPCOMING = [planned("2026-09-23", "2026-09-17T17:30:00Z")];
 
+const entry = (over: Partial<SeriesEntry> = {}): SeriesEntry => ({
+    id: "c1", categoryId: "c1", leaderId: "l2", enabled: true, weekdays: [3], time: "19:30", raidTemplateId: "", daysBefore: 6, title: "", skipDates: [],
+    guildId: "g1", updatedAt: 0, updatedBy: "", updatedByName: "",
+    template: null, summary: "Mi 19:30 · SSC · 6 Tage vorher", upcoming: UPCOMING, lastCreated: null, ...over,
+});
+
 const DATA: EventSeriesData = {
     categories: [
-        {
-            id: "c1", name: "Mittwochsraid", source: "eventhelper", template: null, summary: "Mi 19:30 · SSC · 6 Tage vorher",
-            series: {
-                categoryId: "c1", enabled: true, weekdays: [3], time: "19:30", raidTemplateId: "", daysBefore: 6, title: "", skipDates: [],
-                guildId: "g1", leaderId: "", updatedAt: 0, updatedBy: "", updatedByName: "",
-            },
-            upcoming: UPCOMING, lastCreated: null,
-        },
-        { id: "c2", name: "Pug", source: "eventhelper", template: null, summary: "", series: null, upcoming: [], lastCreated: null },
+        { id: "c1", name: "Mittwochsraid", source: "eventhelper", template: null, series: [entry()] },
+        { id: "c2", name: "Pug", source: "eventhelper", template: null, series: [] },
     ],
     templates: [],
+    leaders: [{ id: "l1", name: "Orga" }, { id: "l2", name: "Devihra" }],
     lastRun: null,
     canWrite: true,
     limits: { minDaysBefore: 1, maxDaysBefore: 14 },
@@ -52,21 +56,68 @@ beforeEach(() => {
 afterEach(() => switchLang("de"));
 
 describe("the series page", () => {
-    it("shows one line per category with the next date and what happens to it", async () => {
+    it("shows a category's series with its leader, the next date and what happens to it", async () => {
         renderPage(<EventSeriesPage />, { route: "/raids/series" });
         expect(await screen.findByRole("heading", { name: "Serien" })).toBeInTheDocument();
         expect(screen.getByText("Nächster Termin")).toBeInTheDocument();
         expect(screen.getByText("wird am Do 17.09. um 19:30 angelegt")).toBeInTheDocument();
+        expect(screen.getByText("Leitung: Devihra")).toBeInTheDocument();
         expect(screen.getByText("keine Serie")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Serie einrichten" })).toBeInTheDocument();
     });
 
-    it("marks the series of a deactivated category as paused (#744)", async () => {
+    it("lists the series of several raid leaders under their category and opens the one clicked", async () => {
+        const second = entry({ id: "s2", leaderId: "l1", title: "Kara", time: "20:30", summary: "Mi 20:30 · Kara · 6 Tage vorher", enabled: false });
+        vi.mocked(api.getEventSeries).mockResolvedValue({ ...DATA, categories: [{ ...DATA.categories[0], series: [entry(), second] }] });
+        renderPage(<EventSeriesPage />, { route: "/raids/series" });
+        const group = (await screen.findByRole("heading", { name: "Mittwochsraid" })).closest("li") as HTMLElement;
+        expect(within(group).getAllByText("Nächster Termin")).toHaveLength(2);
+        expect(within(group).getByText("Kara · Leitung: Orga")).toBeInTheDocument();
+        await userEvent.click(within(group).getByRole("button", { name: "Serie Kara öffnen" }));
+        const dialog = await screen.findByRole("dialog");
+        expect(within(dialog).getByLabelText("Uhrzeit")).toHaveValue("20:30");
+        expect(within(dialog).getByLabelText("Raidleitung")).toHaveValue("l1");
+
+        // deleting names this one, not the category's first
+        vi.mocked(api.deleteEventSeries).mockResolvedValue({ id: "s2", categoryId: "c1", message: "weg" });
+        await userEvent.click(within(dialog).getByRole("button", { name: "Löschen" }));
+        const confirm = (await screen.findByText("Serie löschen?")).closest("dialog") as HTMLElement;
+        await userEvent.click(within(confirm).getByRole("button", { name: "Löschen" }));
+        await waitFor(() => expect(api.deleteEventSeries).toHaveBeenCalledWith("c1", "s2"));
+    });
+
+    it("adds a further series to a category, led by whoever sets it up unless another one is picked", async () => {
+        vi.mocked(api.saveEventSeries).mockResolvedValue({ series: entry({ id: "s2" }), message: "ok" });
+        renderPage(<EventSeriesPage />, { route: "/raids/series" });
+        await userEvent.click(await screen.findByRole("button", { name: "Weitere Serie" }));
+        const dialog = await screen.findByRole("dialog");
+        expect(within(dialog).getByText("Neue Serie")).toBeInTheDocument();
+        expect(within(dialog).queryByRole("button", { name: "Löschen" })).toBeNull();
+        const leader = within(dialog).getByLabelText("Raidleitung");
+        expect(leader).toHaveValue("l1");
+        await userEvent.selectOptions(leader, "Devihra");
+        const save = within(dialog).getByRole("button", { name: "Speichern" });
+        await waitFor(() => expect(save).toBeEnabled());
+        await userEvent.click(save);
+        await waitFor(() => expect(api.saveEventSeries).toHaveBeenCalledWith(expect.objectContaining({ id: "", categoryId: "c1", leaderId: "l2" })));
+    });
+
+    it("tries a failed date of the opened series again", async () => {
+        const failed: SeriesDate = { ...UPCOMING[0], state: "failed", error: "kaputt" };
+        vi.mocked(api.previewEventSeries).mockResolvedValue({ error: "", summary: "", upcoming: [failed], template: null });
+        vi.mocked(api.runEventSeries).mockResolvedValue({ created: 1, failed: 0, message: "ok" });
+        vi.mocked(api.getEventSeries).mockResolvedValue({ ...DATA, categories: [{ ...DATA.categories[0], series: [entry(), entry({ id: "s2" })] }] });
+        renderPage(<EventSeriesPage />, { route: "/raids/series?edit=s2" });
+        await userEvent.click(await screen.findByRole("button", { name: "Erneut versuchen" }));
+        expect(api.runEventSeries).toHaveBeenCalledWith({ categoryId: "c1", id: "s2", retryDate: "2026-09-23" });
+    });
+
+    it("marks a deactivated category, whose series rest (#744)", async () => {
         vi.mocked(api.getEventSeries).mockResolvedValue({ ...DATA, categories: [{ ...DATA.categories[0], inactive: true }] });
         renderPage(<EventSeriesPage />, { route: "/raids/series" });
-        const row = (await screen.findByText("Mittwochsraid")).closest("li") as HTMLElement;
-        expect(within(row).getByText("Kategorie inaktiv")).toBeInTheDocument();
-        expect(row).toHaveClass("sr-off");
+        const group = (await screen.findByText("Mittwochsraid")).closest("li") as HTMLElement;
+        expect(within(group).getByText("Kategorie inaktiv")).toBeInTheDocument();
+        expect(within(group).getByRole("listitem")).toHaveClass("sr-off");
     });
 
     it("names the weekdays and the next four dates in the modal", async () => {
