@@ -48,7 +48,7 @@ const discord = require("../../../services/discord/discord");
 const absenceOverview = require("../../../services/signups/absenceOverview");
 const { raiderAttendance } = require("../../availability/raiderAttendance");
 const { entryCategoryIds, eventCategoryNames } = require("../../availability/entryCategories");
-const { entryServers, serverNames } = require("../../availability/entryServers");
+const { entryServers, scopeWithin, serverNames } = require("../../availability/entryServers");
 const { scopeOf, entryOnServer, entryProvenOnServer, specLabel, scopeView, charactersView } = require("../../../services/signups/availabilityScope");
 const { loadFilterOptions, warmFilterNames, filterView } = require("../../../services/signups/availabilityFilterOptions");
 const { canEditAnyAttendance } = require("../../../services/characters/attendanceAccess");
@@ -185,6 +185,20 @@ function resultView(r) {
     };
 }
 
+/**
+ * The servers of the raider an entry is for (their memberships), each with its categories; for
+ * somebody else only the servers the caller may use (#925) - a save elsewhere is refused anyway.
+ */
+async function serversFor(user, req, userId, opts) {
+    return (await entryServers(userId, opts)).filter((s) => userId === str(user.id) || mayUseServer(user, req, s.guildId));
+}
+
+/** What the entry can be limited to: leaders and series only of servers and categories the dialog offers. */
+async function filtersFor(user, req, value, config) {
+    const scope = scopeWithin(scopeOf(value), await serversFor(user, req, value.userId, { config }));
+    return scope.length ? loadFilterOptions({ scope, filter: value.filter }, { config }) : { useful: false, leaders: [], series: [] };
+}
+
 /** GET /api/availability — the raider's entries that are not over, and their characters. */
 const getAvailability = withUser({}, async ({ user, req, query, res }) => {
     const target = targetOf(user, query.get("userId"));
@@ -201,11 +215,7 @@ const getAvailability = withUser({}, async ({ user, req, query, res }) => {
         .filter((e) => !provenOnly || entryProvenOnServer(e, activeGuildId));
     const names = viewNames(config, entries);
     await warmFilterNames(entries, { config });
-    // the servers of the raider the entry is for (their memberships), each with its categories;
-    // for somebody else only the servers the caller may use (#925) - a save elsewhere is refused anyway
-    const own = target.userId === str(user.id);
-    const servers = (await entryServers(target.userId, { config, categoryNames: names.categories }))
-        .filter((s) => own || mayUseServer(user, req, s.guildId));
+    const servers = await serversFor(user, req, target.userId, { config, categoryNames: names.categories });
     ok(res, {
         userId: target.userId,
         name: profile.name || "",
@@ -261,7 +271,7 @@ const postPreview = withUser({ csrf: true, body: true }, async ({ user, req, bod
     if (checked.error) return apiError(res, 400, "bad_request", checked.error);
     const raids = availability.raidsInRange(checked.value, { config });
     ok(res, {
-        filters: await loadFilterOptions(checked.value, { config }),
+        filters: await filtersFor(user, req, { ...checked.value, userId: target.userId }, config),
         raids: raids.map((e) => {
             const signup = getSignup(e.id, target.userId);
             return {
@@ -437,11 +447,13 @@ const ORGA_ONLY = "Die Übersicht aller Raider sieht nur die Orga.";
 const getOverview = withUser({}, async ({ user, req, query, res }) => {
     if (!userIsOrga(user)) return apiError(res, 403, "orga_only", ORGA_ONLY);
     const config = getConfig();
+    const activeGuildId = activeGuildFor(req);
+    await warmFilterNames(availabilityStore.listEntries().filter((e) => e.to >= availability.today() && entryOnServer(e, activeGuildId)), { config });
     const view = absenceOverview.buildOverview({
         weeks: Number(query.get("weeks")) || 8,
         categoryId: str(query.get("category")),
         versionId: versionOf(query, config),
-        guildId: activeGuildFor(req),
+        guildId: activeGuildId,
         config,
         withReasons: isOrga(user),
         categoryNames: categoryNamesOf(config),
@@ -461,8 +473,9 @@ const getOverviewRaider = withUser({}, async ({ user, req, query, res }) => {
     if (await refusedOutOfReach(res, user, req, userId, userIsOrga)) return undefined;
     const config = getConfig();
     const names = viewNames(config);
-    await warmFilterNames(availabilityStore.listEntries({ userId }), { config });
-    const view = absenceOverview.raiderDetail(userId, { versionId: versionOf(query, config), guildId: activeGuildFor(req), config, withReasons: isOrga(user), categoryNames: names.categories, servers: names.servers, ...(await entryFilter(user, req)) });
+    const activeGuildId = activeGuildFor(req);
+    await warmFilterNames(availabilityStore.listEntries({ userId }).filter((e) => entryOnServer(e, activeGuildId)), { config });
+    const view = absenceOverview.raiderDetail(userId, { versionId: versionOf(query, config), guildId: activeGuildId, config, withReasons: isOrga(user), categoryNames: names.categories, servers: names.servers, ...(await entryFilter(user, req)) });
     const named = await namerFor([userId], config);
     ok(res, { ...named(view), canEdit: isOrga(user) });
 });

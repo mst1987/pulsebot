@@ -146,6 +146,15 @@ describe("Abwesenheiten: Zeitleiste", () => {
         expect(screen.getByText(/größte Lücke: 4 fehlen, davon 2 Heiler/)).toBeInTheDocument();
     });
 
+    it("draws a long period limited to some raids as an ordinary bar and says what it is limited to", async () => {
+        const filter = { weekdays: [4], leaders: [{ id: "l1", name: "Devihra" }], series: [] };
+        data = overview({ raiders: [raider("201", "Tankadin", { periods: [period("p1", "2026-10-12", "2026-11-08", 28, { filter })] })] });
+        await show();
+        const limited = bar("2026-10-12", "2026-11-08");
+        expect(limited).not.toHaveClass("is-long");
+        expect(limited).toHaveAttribute("data-tip-sub", expect.stringContaining("Do · Devihra"));
+    });
+
     it("draws each period as a bar on its days — long ones filled, cut ones open at the edge — and single raids as rings", async () => {
         await show();
         const long = bar("2026-10-12", "2026-11-08");

@@ -39,10 +39,25 @@ async function entryServers(userId, { now = Date.now(), config, categoryNames = 
         }));
 }
 
+/**
+ * An entry's scope cut down to the servers of entryServers and the categories listed there: what the
+ * dialog may name leaders and series of. No scope means all of these servers; [] = nothing is left.
+ * @param {{ guildId: string, categoryIds: string[] }[]|null} scope availabilityScope.scopeOf(entry)
+ */
+function scopeWithin(scope, servers) {
+    const parts = servers.map((s) => ({ guildId: s.guildId, categoryIds: s.categories.map((c) => c.id) }));
+    if (!scope) return parts.filter((p) => p.categoryIds.length);
+    return parts.map((p) => {
+        const here = scope.filter((s) => !s.guildId || s.guildId === p.guildId);
+        const whole = here.some((s) => s.guildId && !s.categoryIds.length);
+        return { guildId: p.guildId, categoryIds: p.categoryIds.filter((id) => whole || here.some((s) => s.categoryIds.includes(id))) };
+    }).filter((p) => p.categoryIds.length);
+}
+
 /** guildId -> shown name of every configured server (no Discord call beyond the cache). */
 function serverNames(config) {
     const cfg = config || settingsStore.getConfig();
     return Object.fromEntries(serverChoices(cfg).map((s) => [s.guildId, str(s.name) || str(s.label) || s.guildId]));
 }
 
-module.exports = { entryServers, serverNames };
+module.exports = { entryServers, scopeWithin, serverNames };

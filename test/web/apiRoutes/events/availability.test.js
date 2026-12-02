@@ -56,6 +56,7 @@ jest.mock("../../../../src/web/availability/entryCategories", () => ({
 }));
 const mockCat1 = { id: "cat1", name: "Raids TBC", icon: "achievement_boss_magtheridon", versionId: "tbc" };
 jest.mock("../../../../src/web/availability/entryServers", () => ({
+    scopeWithin: jest.requireActual("../../../../src/web/availability/entryServers").scopeWithin,
     entryServers: jest.fn(async () => [{ guildId: "g", name: "Pulse", icon: "", categories: [mockCat1] }, { guildId: "A", name: "Server A", icon: "", categories: [] }]),
     serverNames: () => ({ g: "Pulse", A: "Server A" }),
 }));
@@ -226,6 +227,22 @@ describe("POST /api/availability/preview", () => {
         await call("POST", "/api/availability/preview", ANNA, { json: { ...body, id, filter: { leaderIds: ["l1"] } } });
         expect(availability.checkInput).toHaveBeenLastCalledWith(ANNA.id, expect.objectContaining({ filter: { leaderIds: ["l1"] } }), expect.anything());
         store.removeEntry(id);
+    });
+
+    it("nennt Serien nur von Servern und Kategorien, die der Dialog anbietet", async () => {
+        const series = require("../../../../src/stores/events/eventSeriesStore");
+        series.useFile(tempStoreFile("eh-availability-route-series.json"));
+        try {
+            series.saveSeries({ categoryId: "cat1", guildId: "g", enabled: true, weekdays: [4], time: "19:30", title: "Kara" });
+            series.saveSeries({ categoryId: "c2", guildId: "g", enabled: true, weekdays: [5], time: "19:30", title: "Intern" });
+            series.saveSeries({ categoryId: "cX", guildId: "X", enabled: true, weekdays: [6], time: "19:30", title: "Fremd" });
+            const names = async (scope) => json(await call("POST", "/api/availability/preview", ANNA, { json: { kind: "absence", from: "2030-03-20", to: "2030-03-25", scope } })).data.filters.series.map((s) => s.name);
+            expect(await names([{ guildId: "g", categoryIds: [] }])).toEqual(["Kara"]);
+            expect(await names(undefined)).toEqual(["Kara"]);
+            expect(await names([{ guildId: "X", categoryIds: [] }])).toEqual([]);
+        } finally {
+            series.useFile(null);
+        }
     });
 
     it("liefert den Filter eines Eintrags mit Namen", async () => {

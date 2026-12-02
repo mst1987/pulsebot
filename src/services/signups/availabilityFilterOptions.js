@@ -42,6 +42,11 @@ function leaderName(userId, guildIds) {
     return str(profile.name) || str(first && first.name);
 }
 
+/** Everybody who leads or led a raid on one of the servers: only they are named (an id alone must not tell who it is). */
+function leadersOn(guildIds, config) {
+    return new Set(eventStore.listEvents("", {}).filter((e) => e && str(e.leaderId) && guildIds.includes(eventServer(e, config))).map((e) => str(e.leaderId)));
+}
+
 /** Ask Discord for leaders missing in the member cache, so leaderName finds them. Bounded, never throws. */
 async function warmLeaderNames(userIds, guildIds) {
     const ids = [...new Set((userIds || []).map(str).filter(Boolean))];
@@ -64,6 +69,13 @@ function seriesName(series, config) {
 /** Every series with its id (an older one's is its category). */
 const allSeries = () => Object.entries(seriesStore.listSeries()).map(([key, s]) => ({ ...s, id: str(s && s.id) || key }));
 
+/** The series of an entry's filter by id: only those of its scope, another place's stays unnamed. */
+function chosenSeries(entry, ids, config) {
+    const place = { scope: entry && entry.scope, categoryId: entry && entry.categoryId };
+    const known = allSeries().filter((s) => ids.includes(s.id) && scopeCovers(place, s, { config }));
+    return (id) => known.find((s) => s.id === id) || null;
+}
+
 function seriesChoice(id, series, config) {
     return {
         id,
@@ -76,7 +88,8 @@ function seriesChoice(id, series, config) {
 /**
  * What an entry of this scope can be limited to: the leaders of its raids (from
  * LOOK_BACK_DAYS back on, who leads most first) and its categories' series. What the
- * entry already names stays offered, whatever became of it.
+ * entry already names stays offered, whatever became of it - without a name when it is not
+ * of this scope (dropping it would widen the entry to every raid).
  * `useful`: whether asking is worth it - a category open to everyone (there anybody
  * may post a raid), or raids on several days, by several leaders or of several series.
  * A category with one fixed raid night has nothing to pick.
@@ -92,13 +105,13 @@ function filterOptions(entry, { now = Date.now(), config } = {}) {
     const led = new Map();
     for (const e of events) if (str(e.leaderId)) led.set(str(e.leaderId), (led.get(str(e.leaderId)) || 0) + 1);
     const guildIds = guildsOf(entry, cfg);
+    const named = chosen.leaderIds.length ? leadersOn(guildIds, cfg) : new Set();
     const leaders = [...new Set([...chosen.leaderIds, ...led.keys()])]
-        .map((id) => ({ id, name: leaderName(id, guildIds), count: led.get(id) || 0 }))
+        .map((id) => ({ id, name: led.has(id) || named.has(id) ? leaderName(id, guildIds) : "", count: led.get(id) || 0 }))
         .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
         .map(({ id, name }) => ({ id, name }));
-    const known = allSeries();
-    const series = known.filter((s) => chosen.seriesIds.includes(s.id) || (s.enabled !== false && scopeCovers(place, s, { config: cfg })));
-    const gone = chosen.seriesIds.filter((id) => !known.some((s) => s.id === id));
+    const series = allSeries().filter((s) => (s.enabled !== false || chosen.seriesIds.includes(s.id)) && scopeCovers(place, s, { config: cfg }));
+    const gone = chosen.seriesIds.filter((id) => !series.some((s) => s.id === id));
     const categoryIds = new Set([...(scopeOf(place) || []).flatMap((s) => s.categoryIds), ...events.map((e) => str(e.categoryId))].filter(Boolean));
     const useful = !isEmptyFilter(chosen)
         || [...categoryIds].some((id) => openToAll(id, { config: cfg }))
@@ -123,7 +136,12 @@ async function loadFilterOptions(entry, opts = {}) {
 /** Ask Discord for the names of the leaders these entries are limited to (before filterView / filterText). */
 async function warmFilterNames(entries, { config } = {}) {
     const cfg = config || settingsStore.getConfig();
-    for (const entry of entries) await warmLeaderNames(filterOf(entry).leaderIds, guildsOf(entry, cfg));
+    const perServer = new Map();
+    for (const entry of entries) {
+        const { leaderIds } = filterOf(entry);
+        for (const g of leaderIds.length ? guildsOf(entry, cfg) : []) perServer.set(g, [...(perServer.get(g) || []), ...leaderIds]);
+    }
+    await Promise.all([...perServer].map(([g, ids]) => warmLeaderNames(ids, [g])));
 }
 
 /** An entry's filter with names: `{ weekdays, leaders: [{ id, name }], series: [{ id, name }] }`. */
@@ -132,11 +150,12 @@ function filterView(entry, { config } = {}) {
     if (isEmptyFilter(filter)) return { weekdays: [], leaders: [], series: [] };
     const cfg = config || settingsStore.getConfig();
     const guildIds = guildsOf(entry, cfg);
-    const known = filter.seriesIds.length ? allSeries() : [];
+    const named = filter.leaderIds.length ? leadersOn(guildIds, cfg) : new Set();
+    const seriesById = filter.seriesIds.length ? chosenSeries(entry, filter.seriesIds, cfg) : () => null;
     return {
         weekdays: filter.weekdays,
-        leaders: filter.leaderIds.map((id) => ({ id, name: leaderName(id, guildIds) })),
-        series: filter.seriesIds.map((id) => ({ id, name: seriesName(known.find((s) => s.id === id), cfg) })),
+        leaders: filter.leaderIds.map((id) => ({ id, name: named.has(id) ? leaderName(id, guildIds) : "" })),
+        series: filter.seriesIds.map((id) => ({ id, name: seriesName(seriesById(id), cfg) })),
     };
 }
 
