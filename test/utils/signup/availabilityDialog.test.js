@@ -129,6 +129,63 @@ describe("Auswahl, Liste, Ergebnis", () => {
         expect(ids(payload)).toEqual(["availability:0a1b2c3d:save", "availability:0a1b2c3d:x"]);
     });
 
+    describe("Filter", () => {
+        const filters = {
+            useful: true,
+            leaders: [{ id: "l1", name: "Devihra" }, { id: "l2", name: "" }],
+            series: [{ id: "cat1", name: "Kara", weekdays: [4, 6], time: "19:30" }, { id: "cat2", name: "", weekdays: [], time: "" }],
+        };
+        const session = { kind: "absence", from: "2030-03-17", to: "2030-03-20", selected: null };
+        const pick = (payload, action) => payload.components.map((r) => r.components[0].toJSON()).find((c) => c.custom_id === `availability:0a1b2c3d:${action}`);
+
+        it("zeigt beide Auswahlfelder vor den Raids, nichts gewählt = alle", () => {
+            const payload = dialog.pickerPayload("0a1b2c3d", session, raids, { lang: "de", filters });
+            expect(ids(payload)).toEqual(["d", "w", "r", "save", "x"].map((a) => `availability:0a1b2c3d:${a}`));
+            const days = pick(payload, "d");
+            expect(days).toMatchObject({ placeholder: "Raidtage: alle", min_values: 0, max_values: 7 });
+            expect(days.options.map((o) => [o.value, o.label]).slice(3, 5)).toEqual([["4", "Donnerstag"], ["5", "Freitag"]]);
+            expect(pick(payload, "w")).toMatchObject({
+                placeholder: "Raidleiter oder Serie: alle", min_values: 0, max_values: 4,
+                options: [
+                    { value: "s:cat1", label: "Serie Kara", description: "Do, Sa 19:30", default: false },
+                    { value: "s:cat2", label: "Serie", description: "Serie", default: false },
+                    { value: "l:l1", label: "Devihra", description: "Raidleiter", default: false },
+                    { value: "l:l2", label: "l2", default: false },
+                ],
+            });
+        });
+
+        it("zeigt die Auswahl und den Filter im Text, auch ohne passenden Raid", () => {
+            const filter = { weekdays: [4], leaderIds: ["l1"], seriesIds: ["cat1"] };
+            const payload = dialog.pickerPayload("0a1b2c3d", { ...session, filter }, [], { lang: "de", filters, filterLabel: "Do · Devihra" });
+            expect(pick(payload, "d").options.filter((o) => o.default).map((o) => o.value)).toEqual(["4"]);
+            expect(pick(payload, "w").options.filter((o) => o.default).map((o) => o.value)).toEqual(["s:cat1", "l:l1"]);
+            expect(embedOf(payload).description).toContain("**Do · Devihra**");
+            const up = dialog.pickerPayload("0a1b2c3d", { ...session, kind: "presence", filter }, [], { lang: "en", filters, filterLabel: "Thu" });
+            expect(embedOf(up).description).toContain("Raids created later sign you up automatically when they fit: **Thu**.");
+        });
+
+        it("fragt nicht, wo es nichts zu wählen gibt, und ohne Leiter und Serien nur nach den Tagen", () => {
+            expect(ids(dialog.pickerPayload("0a1b2c3d", session, raids, { filters: { ...filters, useful: false } }))).toHaveLength(3);
+            expect(ids(dialog.pickerPayload("0a1b2c3d", session, raids, { filters: { useful: true, leaders: [], series: [] } }))).toEqual(["d", "r", "save", "x"].map((a) => `availability:0a1b2c3d:${a}`));
+        });
+
+        it("behält das Gewählte unter den 25 Optionen und bleibt bei fünf Zeilen", () => {
+            profiles.addCharacter(ANNA, { name: "Zibbo", className: "Priest", specs: [{ key: "Priest-Holy", gear: "ready" }] });
+            const leaders = Array.from({ length: 30 }, (_, i) => ({ id: `l${i}`, name: `Leiter ${i}` }));
+            const payload = dialog.pickerPayload("0a1b2c3d", { ...session, kind: "presence", filter: { leaderIds: ["l29"] } }, raids, { profile: profiles.getProfile(ANNA), filters: { ...filters, leaders } });
+            const who = pick(payload, "w");
+            expect(who.options).toHaveLength(25);
+            expect(who.options[0]).toMatchObject({ value: "l:l29", default: true });
+            expect(payload.components).toHaveLength(5);
+        });
+
+        it("liest die Werte der Auswahl", () => {
+            expect(dialog.readWhoValues(["l:1", "s:cat1", "x", "l:", "l:2"])).toEqual({ leaderIds: ["1", "2"], seriesIds: ["cat1"] });
+            expect(dialog.readWhoValues()).toEqual({ leaderIds: [], seriesIds: [] });
+        });
+    });
+
     it("Anwesenheit: Charakter-Auswahl mit dem gewählten als Vorgabe", () => {
         profiles.addCharacter(ANNA, { name: "Zibbo", className: "Priest", specs: [{ key: "Priest-Holy", gear: "ready" }] });
         const session = { kind: "presence", from: "2030-03-17", to: "2030-03-20", character: "Zibbo", characterKey: "zibbo", spec: "Priest-Holy", versionId: "tbc", selected: ["eh-b"] };

@@ -454,6 +454,16 @@ describe("services/characters/rosterAttendance — Status je Abend und Overrides
         mockAssignments.mockReturnValue({});
     });
 
+    it("takes an absence limited to a leader or a series as Urlaub only for those raids", () => {
+        mockListOwnEvents.mockReturnValue([
+            { ...own("eh-1", 7), leaderId: "lead1" }, { ...own("eh-2", 14), leaderId: "lead2" }, { ...own("eh-3", 21), leaderId: "lead2", seriesId: "s1" },
+        ]);
+        mockListSignups.mockReturnValue([{ userId: "u1", status: "absence" }]);
+        availabilityStore.addEntry({ userId: "u1", kind: "absence", from: day(30), to: day(1), filter: { leaderIds: ["lead1"], seriesIds: ["s1"] } });
+        const a = attendanceFor(buildAttendanceContext("g1", { now: NOW, versionId: "tbc" }), "cat1", "Anna", ["u1"]);
+        expect(a.raids.map((r) => [r.eventId, r.status])).toEqual([["eh-1", "vacation"], ["eh-2", "absence"], ["eh-3", "vacation"]]);
+    });
+
     it("tells Urlaub from Abgemeldet only by an absence entry of the raider that covers the raid's category and day", () => {
         mockListRaidEvents.mockReturnValue([
             ev("a", 7, { signUps: [{ userId: "u1", status: "absence" }] }),

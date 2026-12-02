@@ -26,6 +26,8 @@ const isMap = (v) => v && typeof v === "object" && !Array.isArray(v);
 
 const store = createJsonStore({
     file: settingsPath("event-series.json"),
+    // asked once per raid and entry (seriesOfEvent)
+    cache: true,
     defaults: EMPTY,
     normalize: (data) => {
         if (!isMap(data)) return EMPTY();
@@ -86,6 +88,15 @@ function getRuns(categoryId) {
 /** Every run mark: `{ [categoryId]: { [isoDate]: mark } }`. */
 function listRuns() {
     return readAll().runs;
+}
+
+/** The series whose run created an event, "" = none (a mark "existing" names a raid made by hand). */
+function seriesOfEvent(eventId) {
+    const id = String(eventId || "");
+    if (!id) return "";
+    const hit = Object.entries(store.peek().runs)
+        .find(([, runs]) => Object.values(runs || {}).some((mark) => mark && mark.status !== "existing" && String(mark.eventId || "") === id));
+    return hit ? hit[0] : "";
 }
 
 /**
@@ -161,6 +172,6 @@ function setLastRun(lastRun) {
 }
 
 module.exports = {
-    listSeries, getSeries, saveSeries, deleteSeries, getRuns, listRuns, claimDate, setRun, clearRun, pruneRuns,
+    listSeries, getSeries, saveSeries, deleteSeries, getRuns, listRuns, seriesOfEvent, claimDate, setRun, clearRun, pruneRuns,
     getLastRun, setLastRun, useFile,
 };

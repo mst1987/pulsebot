@@ -44,6 +44,21 @@ describe("eventServer / scopeCovers", () => {
     });
 });
 
+describe("scopeCovers mit Filter", () => {
+    it("deckt im Geltungsbereich nur die passenden Raids, auch bei Alt-Einträgen ohne Scope", () => {
+        // 2030-03-20 is a Wednesday
+        const wed = { weekdays: [3] };
+        const thu = { weekdays: [4] };
+        const all1 = { scope: [{ guildId: "g1", categoryIds: [] }] };
+        expect(scopeCovers({ ...all1, filter: wed }, event())).toBe(true);
+        expect(scopeCovers({ ...all1, filter: thu }, event())).toBe(false);
+        expect(scopeCovers({ ...all1, filter: wed }, event({ guildId: "g2" }))).toBe(false);
+        expect(scopeCovers({ categoryId: "", filter: thu }, event())).toBe(false);
+        expect(covers(entry({ ...all1, filter: { leaderIds: ["lead1"] } }), event({ leaderId: "lead1" }))).toBe(true);
+        expect(covers(entry({ ...all1, filter: { leaderIds: ["lead1"] } }), event({ leaderId: "lead2" }))).toBe(false);
+    });
+});
+
 describe("entryProvenOnServer (nur ein nachgewiesener Server zählt)", () => {
     it("zählt einen genannten Server und eine Kategorie, die nachweislich dort liegt", () => {
         expect(entryProvenOnServer({ scope: [{ guildId: "g1", categoryIds: [] }] }, "g1")).toBe(true);

@@ -10,6 +10,7 @@
 //   availability:p:<categoryId>   "Enter attendance" → modal availability:mp:<categoryId>
 //   availability:l:<categoryId>   "My entries"       → the list with a delete select availability:del
 //   availability:<token>:c | :r   picker selects (character · spec, raids) — redraw
+//   availability:<token>:d | :w   picker selects of the filter (weekdays, raid leaders and series) — redraw
 //   availability:<token>:save     save the entry (applies it, DM)
 //   availability:<token>:x        cancel
 // An empty categoryId (the /availability command) means every raid category.
@@ -28,6 +29,7 @@ const { TIMEZONE } = require("../../config/timezone");
 const { tr, serviceText, specLabel, dateLocale } = require("../i18n/botText");
 const { buildEmbed } = require("../discord/reply");
 const { charactersOf } = require("../../services/signups/availabilityScope");
+const { filterOf, weekdayText, seriesText } = require("../../services/signups/availabilityFilter");
 
 const PREFIX = "availability";
 // long enough to look up the raids in between; the picker survives a restart (availabilitySessionStore)
@@ -164,11 +166,54 @@ function periodLabel(from, to, lang = "de") {
     return from === to ? dayText(from, lang) : `${dayText(from, lang)} – ${dayText(to, lang)}`;
 }
 
+/** Values of the leader/series select: "l:<userId>" and "s:<seriesId>". */
+function readWhoValues(values) {
+    const of = (prefix) => (values || []).map(String).filter((v) => v.startsWith(prefix)).map((v) => v.slice(prefix.length)).filter(Boolean);
+    return { leaderIds: of("l:"), seriesIds: of("s:") };
+}
+
+/**
+ * The two selects of the filter (availabilityFilter.js): the weekdays, and the raid
+ * leaders and series in one - nothing picked means all of them. `filters` are
+ * filterOptions; not shown where there is nothing to choose between.
+ */
+function filterRows(token, filter, filters, lang) {
+    if (!filters || !filters.useful) return [];
+    const { weekdays, leaderIds, seriesIds } = filter;
+    const rows = [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder()
+        .setCustomId(pickId(token, "d"))
+        .setPlaceholder(tr(lang, "Raid days: all"))
+        .setMinValues(0)
+        .setMaxValues(7)
+        .addOptions([1, 2, 3, 4, 5, 6, 7].map((d) => ({ label: weekdayText(d, lang, "long"), value: String(d), default: weekdays.includes(d) }))))];
+    const who = [
+        ...filters.series.map((s) => ({
+            label: seriesText(s, lang).slice(0, 100),
+            value: `s:${s.id}`,
+            description: [s.weekdays.map((d) => weekdayText(d, lang)).join(", "), s.time].filter(Boolean).join(" ") || tr(lang, "Series"),
+            default: seriesIds.includes(s.id),
+        })),
+        ...filters.leaders.map((l) => ({ label: (l.name || l.id).slice(0, 100), value: `l:${l.id}`, description: tr(lang, "Raid leader"), default: leaderIds.includes(l.id) })),
+    ];
+    // more than Discord shows: what is picked goes first, so it never falls out
+    const shown = who.length > MAX_OPTIONS ? [...who.filter((o) => o.default), ...who.filter((o) => !o.default)].slice(0, MAX_OPTIONS) : who;
+    if (shown.length) {
+        rows.push(new ActionRowBuilder().addComponents(new StringSelectMenuBuilder()
+            .setCustomId(pickId(token, "w"))
+            .setPlaceholder(tr(lang, "Raid leader or series: all"))
+            .setMinValues(0)
+            .setMaxValues(shown.length)
+            .addOptions(shown)));
+    }
+    return rows;
+}
+
 /**
  * The picker after the modal: the period, for an attendance the character ·
- * spec select, the raids of the period (all picked at first) and Save.
+ * spec select, the filter's selects (`filters` = filterOptions, `filterLabel` = the
+ * filter in words), the raids of the period (all picked at first) and Save.
  */
-function pickerPayload(token, session, raids, { profile, versions = null, notice = "", lang = "de" } = {}) {
+function pickerPayload(token, session, raids, { profile, versions = null, notice = "", lang = "de", filters = null, filterLabel = "" } = {}) {
     const absence = session.kind === "absence";
     const selected = session.selected || raids.map((e) => e.id);
     const counts = { picked: selected.length, total: raids.length };
@@ -183,11 +228,17 @@ function pickerPayload(token, session, raids, { profile, versions = null, notice
             ? tr(lang, "Pick the raids to sign off from ({picked} of {total}).", counts)
             : tr(lang, "Pick the raids to sign up for ({picked} of {total}).", counts));
     } else {
-        lines.push(tr(lang, "No raid in this period yet."));
+        lines.push(filterLabel ? tr(lang, "No raid in this period fits yet.") : tr(lang, "No raid in this period yet."));
     }
-    lines.push(absence
-        ? tr(lang, "Raids created later in this period sign you off automatically.")
-        : tr(lang, "Raids created later in this period sign you up automatically."));
+    if (filterLabel) {
+        lines.push(absence
+            ? tr(lang, "Raids created later sign you off automatically when they fit: **{filter}**.", { filter: filterLabel })
+            : tr(lang, "Raids created later sign you up automatically when they fit: **{filter}**.", { filter: filterLabel }));
+    } else {
+        lines.push(absence
+            ? tr(lang, "Raids created later in this period sign you off automatically.")
+            : tr(lang, "Raids created later in this period sign you up automatically."));
+    }
     if (notice) lines.push("", serviceText(lang, notice));
     const rows = [];
     if (!absence) {
@@ -204,6 +255,7 @@ function pickerPayload(token, session, raids, { profile, versions = null, notice
                 })))));
         }
     }
+    rows.push(...filterRows(token, filterOf(session), filters, lang));
     if (raids.length) {
         const shown = raids.slice(0, MAX_OPTIONS);
         rows.push(new ActionRowBuilder().addComponents(new StringSelectMenuBuilder()
@@ -291,5 +343,5 @@ function savedPayload(summary, { kind, dm, lang = "de" }) {
 module.exports = {
     PREFIX, SESSION_TTL, createSession, getSession, saveSession, endSession, parseId, panelId, pickId,
     panelButtons, plainCategoryName, periodModal, characterOptions, defaultCharacter, pickerPayload, listPayload, savedPayload,
-    entryLine, periodLabel, raidWhen,
+    entryLine, periodLabel, raidWhen, readWhoValues,
 };

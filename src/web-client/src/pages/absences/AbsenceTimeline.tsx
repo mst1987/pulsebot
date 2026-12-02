@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import type { AbsenceOverview, AbsencePeriod, AbsenceRaider } from "../../api";
 import { barLabel, barPlace, categoryTone, dayIndex, dayWidth, displayName, LONG_DAYS, MANY_AWAY, playsLine, raidDays, timelineWeeks } from "../../lib/roster/absences";
-import { dayMs, periodLabel } from "../../lib/signups/availability";
+import { dayMs, filterLabel, periodLabel } from "../../lib/signups/availability";
 import { formatDayDate, formatDayMonth, formatWeekday } from "../../lib/format";
 import { useT } from "../../i18n";
 import { AbSpec, ClassName } from "./parts";
@@ -138,9 +138,10 @@ function PeriodBar({ period, from, total, dw }: { period: AbsencePeriod; from: s
     const place = barPlace(period, from, total);
     if (!place) return null;
     const presence = period.kind === "presence";
+    const limit = filterLabel(period);
     const cls = [
         "ab-bar",
-        presence ? "is-presence" : period.days >= LONG_DAYS ? "is-long" : "",
+        presence ? "is-presence" : period.days >= LONG_DAYS && !limit ? "is-long" : "",
         place.cutStart ? "is-cut-start" : "",
         place.cutEnd ? "is-cut-end" : "",
     ].filter(Boolean).join(" ");
@@ -148,6 +149,7 @@ function PeriodBar({ period, from, total, dw }: { period: AbsencePeriod; from: s
         presence ? t("absences.kind.presence") : t("absences.kind.absence"),
         period.comment,
         period.categoryName ? t("absences.onlyCategory", { name: period.categoryName }) : "",
+        limit,
         period.byOrga ? t("absences.byOrga") : "",
     ].filter(Boolean).join(" · ");
     return (

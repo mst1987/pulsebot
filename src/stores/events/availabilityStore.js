@@ -10,6 +10,9 @@
 //             the servers it holds for, `categoryIds` [] = every category of that
 //             server; services/signups/availabilityScope.js reads it), categoryId
 //             (older entries without scope: that one category, "" = every raid),
+//             filter ({ weekdays, leaderIds, seriesIds }: only raids on these days
+//             (1 = Monday) and by these leaders or series; an empty list does not
+//             limit, see services/signups/availabilityFilter.js),
 //             comment, characters ([{ character, spec, versionId }], presence:
 //             each raid is signed up with those of its version, in this order, at
 //             most MAX_CHARACTERS), character, spec, versionId (the first of
@@ -92,6 +95,20 @@ function scopeList(list) {
     return [...parts].map(([guildId, categoryIds]) => ({ guildId, categoryIds }));
 }
 
+/** How many leaders, and how many series, one filter may name. */
+const MAX_FILTER_IDS = 25;
+
+/** A filter as stored: every list there, without duplicates; all seven weekdays limit nothing, so they are none. */
+function filterValue(raw) {
+    const f = plainObject(raw);
+    const weekdays = ids(f.weekdays).map(Number).filter((d) => Number.isInteger(d) && d >= 1 && d <= 7).sort((a, b) => a - b);
+    return {
+        weekdays: weekdays.length === 7 ? [] : weekdays,
+        leaderIds: ids(f.leaderIds).slice(0, MAX_FILTER_IDS),
+        seriesIds: ids(f.seriesIds).slice(0, MAX_FILTER_IDS),
+    };
+}
+
 /** An attendance's characters as stored; an older entry's single one becomes the list. */
 function characterList(entry) {
     const listed = (Array.isArray(entry.characters) ? entry.characters : [])
@@ -119,6 +136,7 @@ function complete(entry) {
         to: str(entry.to),
         categoryId: str(entry.categoryId),
         scope: scopeList(entry.scope),
+        filter: filterValue(entry.filter),
         comment: str(entry.comment).slice(0, COMMENT_MAX),
         characters,
         // the first character, as older readers (and older entries) know it
@@ -180,11 +198,11 @@ function addEntry(input = {}, { now = Date.now() } = {}) {
 }
 
 /** The fields an edit may change; who, what kind, when entered and what was applied stay. */
-const EDITABLE = ["from", "to", "comment", "scope", "characters", "categoryId", "skip"];
+const EDITABLE = ["from", "to", "comment", "scope", "filter", "characters", "categoryId", "skip"];
 
 /**
  * Change an entry (the raider's or the orga's edit): period, comment, scope,
- * characters, skipped raids. `applied` stays - a raid it was applied to is never
+ * filter, characters, skipped raids. `applied` stays - a raid it was applied to is never
  * touched again. A new `scope` replaces an older entry's `categoryId`.
  * `editor` ({ createdBy, via }): who edits now - the rights later raids are
  * applied with follow the last editor, not whoever entered it first.
@@ -478,7 +496,7 @@ function removePanel(categoryId) {
 }
 
 module.exports = {
-    KINDS, VIAS, MAX_ENTRIES, MAX_CHARACTERS, COMMENT_MAX,
+    KINDS, VIAS, MAX_ENTRIES, MAX_CHARACTERS, COMMENT_MAX, filterValue,
     listEntries, getEntry, addEntry, updateEntry, removeEntry, renameCharacter, markApplied, prune, entryProblem,
     listUnscoped, assignServers,
     listPanels, getPanel, setPanel, markPanelDrawn, removePanel, useFile,

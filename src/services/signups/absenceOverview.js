@@ -37,6 +37,7 @@ const { TIMEZONE } = require("../../config/timezone");
 const { CLASSES } = require("../../config/gameVersions/classes");
 const { versionOfEvent, mainVersionFor, knownVersion } = require("../versions/mainVersion");
 const { scopeCovers, scopeOf, scopeView, charactersView, entryOnServer, eventServer } = require("./availabilityScope");
+const { filterView } = require("./availabilityFilterOptions");
 const { categoryContext, displayServerOf } = require("../categories/categoryGuild");
 
 const HINT_MIN = 3;
@@ -105,7 +106,7 @@ function categoryNameOf(categoryId, categoryNames, events = []) {
     return hit ? str(hit.categoryName) : "";
 }
 
-/** Whether an entry covers a raid: its day and its scope (server + category, availabilityScope.js). */
+/** Whether an entry covers a raid: its day, its scope (server + category) and its filter (availabilityScope.js). */
 function entryCovers(entry, event) {
     const day = dayOf(event.startTime);
     if (day < entry.from || day > entry.to) return false;
@@ -219,7 +220,21 @@ function latestSignup(userId, raids, signups) {
     return null;
 }
 
-function periodView(entry, { withReasons, categoryNames, now }) {
+/** Whether a period (periodView) means every raid of its categories. */
+const unlimited = ({ filter }) => !filter.weekdays.length && !filter.leaders.length && !filter.series.length;
+
+/** Whether an absence covers a day from `from` to `to`: one limited to weekdays only on those. */
+function awayBetween(period, from, to) {
+    const end = period.to < to ? period.to : to;
+    let day = DateTime.fromISO(period.from > from ? period.from : from, { zone: TIMEZONE });
+    const { weekdays } = period.filter;
+    for (let n = 0; n < 7 && day.toFormat("yyyy-MM-dd") <= end; n += 1, day = day.plus({ days: 1 })) {
+        if (!weekdays.length || weekdays.includes(day.weekday)) return true;
+    }
+    return false;
+}
+
+function periodView(entry, { withReasons, categoryNames, now, config }) {
     const today = todayOf(now);
     const cats = entryCategories(entry);
     return {
@@ -233,6 +248,7 @@ function periodView(entry, { withReasons, categoryNames, now }) {
         categoryId: cats && cats.length === 1 ? cats[0] : "",
         categoryName: cats ? cats.map((id) => categoryNames[id] || "").filter(Boolean).join(", ") : "",
         byOrga: !!entry.createdBy && entry.createdBy !== entry.userId,
+        filter: filterView(entry, { config }),
         state: entry.to < today ? "past" : entry.from > today ? "planned" : "running",
     };
 }
@@ -333,7 +349,7 @@ function buildOverview({ weeks = 8, categoryId = "", versionId = "", guildId = "
         if (!raiders.has(userId)) raiders.set(userId, { userId, periods: [], singles: [] });
         return raiders.get(userId);
     };
-    for (const e of entries) rowOf(e.userId).periods.push(periodView(e, { withReasons, categoryNames, now }));
+    for (const e of entries) rowOf(e.userId).periods.push(periodView(e, { withReasons, categoryNames, now, config: cfg }));
 
     const raidViews = raids.map((event) => {
         const { signups: rows, away } = awayFrom(event, entries, signups);
@@ -379,8 +395,9 @@ function buildOverview({ weeks = 8, categoryId = "", versionId = "", guildId = "
     const rows = [...raiders.values()].map((r) => {
         const id = identityOf(r.userId, { signup: latestSignup(r.userId, raids, signups), names });
         const absences = r.periods.filter((p) => p.kind === "absence");
-        const longest = absences.reduce((n, p) => Math.max(n, p.days), 0);
-        const awayToday = absences.some((p) => p.from <= today && p.to >= today) || r.singles.some((s) => s.day === today);
+        // one limited to days, leaders or series is no long absence, however long it runs
+        const longest = absences.filter(unlimited).reduce((n, p) => Math.max(n, p.days), 0);
+        const awayToday = absences.some((p) => awayBetween(p, today, today)) || r.singles.some((s) => s.day === today);
         const found = hints.find((h) => h.userId === r.userId);
         const hint = found ? { categoryId: found.categoryId, categoryName: found.categoryName, count: found.count, of: found.of, days: found.days } : null;
         const firstDay = [...absences.map((p) => p.from), ...r.singles.map((s) => s.day)].sort()[0] || "9999";
@@ -391,13 +408,13 @@ function buildOverview({ weeks = 8, categoryId = "", versionId = "", guildId = "
     const nextMonday = DateTime.fromISO(from, { zone: TIMEZONE }).plus({ days: 7 });
     const nextFrom = nextMonday.toFormat("yyyy-MM-dd");
     const nextTo = nextMonday.plus({ days: 6 }).toFormat("yyyy-MM-dd");
-    const awayIn = (r, a, b) => r.periods.some((p) => p.kind === "absence" && p.from <= b && p.to >= a) || r.singles.some((s) => s.day >= a && s.day <= b);
+    const awayIn = (r, a, b) => r.periods.some((p) => p.kind === "absence" && awayBetween(p, a, b)) || r.singles.some((s) => s.day >= a && s.day <= b);
     const upcoming = raidViews.filter((r) => r.day >= today);
     const biggest = upcoming.reduce((best, r) => (!best || r.away > best.away ? r : best), null);
     const tiles = {
         today: rows.filter((r) => r.awayToday).map((r) => r.userId),
         nextWeek: rows.filter((r) => awayIn(r, nextFrom, nextTo)).map((r) => r.userId),
-        long: rows.filter((r) => r.long && r.periods.some((p) => p.kind === "absence" && p.to >= today)).map((r) => r.userId),
+        long: rows.filter((r) => r.long && r.periods.some((p) => p.kind === "absence" && unlimited(p) && p.to >= today)).map((r) => r.userId),
         biggest: biggest && biggest.away ? { raidId: biggest.id, day: biggest.day, title: biggest.title, away: biggest.away, healers: biggest.roles.healer.away, tanks: biggest.roles.tank.away } : null,
     };
 
@@ -418,7 +435,7 @@ function buildOverview({ weeks = 8, categoryId = "", versionId = "", guildId = "
  * no answer. Raids of one game version (`versionId`, #740; the main version when none is named)
  * and, with `guildId`, of one server - the entries then those that concern it (entryOnServer).
  * Each entry carries its readable `scope` and its `characters` (availabilityScope.scopeView /
- * charactersView), named by `servers` (guildId -> name) and `categoryNames` (id -> name).
+ * charactersView), its `filter` (availabilityFilterOptions.filterView), named by `servers` (guildId -> name) and `categoryNames` (id -> name).
  * `showEntry`: which entries the caller may see (see buildOverview).
  */
 function raiderDetail(userId, { versionId = "", guildId = "", now = Date.now(), config, withReasons = false, names = {}, categoryNames = {}, servers = {}, showEntry = () => true } = {}) {
@@ -428,7 +445,7 @@ function raiderDetail(userId, { versionId = "", guildId = "", now = Date.now(), 
     const cats = activeCategories(cfg);
     const entries = store.listEntries({ userId: uid }).filter((e) => entryOnServer(e, guildId)).filter(showEntry).map((e) => {
         const applied = Object.values(e.applied || {});
-        return { ...periodView(e, { withReasons, categoryNames, now }), done: applied.filter((a) => a && a.ok).length, character: e.character, spec: e.spec,
+        return { ...periodView(e, { withReasons, categoryNames, now, config: cfg }), done: applied.filter((a) => a && a.ok).length, character: e.character, spec: e.spec,
             scope: scopeView(e, { servers, categories: categoryNames }), characters: charactersView(e) };
     }).sort((a, b) => b.from.localeCompare(a.from));
     const past = eventStore.listEvents("", { sinceSeconds: Math.floor(now / 1000) - 120 * 86400 })

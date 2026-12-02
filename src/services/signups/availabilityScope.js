@@ -8,6 +8,8 @@
 //     server is one of the entry's, and there `categoryIds` is empty (every
 //     category of that server) or holds the raid's category. A raid of another
 //     server is never covered.
+//   * the filter (availabilityFilter.js): only the scope's raids on the chosen weekdays,
+//     by the chosen raid leaders or series;
 //   * older entries without `scope`: `categoryId` set = that category (on any
 //     server - a category id is one channel, so on one server anyway), "" = every
 //     raid, as before;
@@ -23,6 +25,7 @@ const { TIMEZONE } = require("../../config/timezone");
 const { versionOfEvent } = require("../versions/mainVersion");
 const { firstServerId } = require("../discord/servers/serverOf");
 const profiles = require("../../stores/roster/raiderProfileStore");
+const { filterCovers } = require("./availabilityFilter");
 const { spec: specOfVersion } = require("../../config/gameVersions");
 
 const str = (v) => String(v === undefined || v === null ? "" : v).trim();
@@ -49,8 +52,9 @@ function scopeOf(entry) {
     return cat ? [{ guildId: "", categoryIds: [cat] }] : null;
 }
 
-/** Whether a raid's server and category lie in the entry's scope (not its day, not its version). */
+/** Whether a raid's server and category lie in the entry's scope and it passes the entry's filter (not its day, not its version). */
 function scopeCovers(entry, event, { config } = {}) {
+    if (!filterCovers(entry, event)) return false;
     const scope = scopeOf(entry);
     if (!scope) return true;
     const cat = str(event && event.categoryId);

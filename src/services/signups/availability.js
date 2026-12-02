@@ -8,7 +8,8 @@
 //   * which raids: own events whose day (server time) lies in the period, not
 //     begun, not cancelled, not archived — of the entry's scope (`scope: [{
 //     guildId, categoryIds }]` - a raid of another server is never covered;
-//     availabilityScope.js reads older entries too), of a game version one of
+//     availabilityScope.js reads older entries too) and filter (weekdays, raid
+//     leaders, series - availabilityFilter.js), of a game version one of
 //     the attendance's characters plays. Raids deselected when entering stay
 //     untouched (`skip`), later ones are always included;
 //   * an attendance signs up with its characters of the raid's version
@@ -36,6 +37,8 @@ const discord = require("../discord/discord");
 const linkCheck = require("../discord/linkCheck");
 const { submitSignup, signupWindow, checkRaiderRole, maxCharactersFor } = require("./signupService");
 const { covers: coversEntry, charactersFor, charactersOf, scopeOf } = require("./availabilityScope");
+const { filterOf } = require("./availabilityFilter");
+const { filterText } = require("./availabilityFilterOptions");
 const { categoryContext, displayServerOf } = require("../categories/categoryGuild");
 const { eventGuildIds } = require("../discord/roles/guildRoles");
 const { firstServerId } = require("../discord/servers/serverOf");
@@ -91,7 +94,7 @@ function openRaid(event, { now = Date.now(), config } = {}) {
 
 /**
  * The raids an entry (or the period being entered) covers right now, soonest
- * first: `{ from, to, kind, scope?, categoryId?, characters? }`.
+ * first: `{ from, to, kind, scope?, filter?, categoryId?, characters? }`.
  */
 function raidsInRange(scope, { now = Date.now(), config } = {}) {
     const cfg = config || settingsStore.getConfig();
@@ -132,6 +135,7 @@ function checkInput(userId, input = {}, { now = Date.now(), config } = {}) {
         to: str(input.to || input.from),
         categoryId: "",
         scope: [],
+        filter: filterOf(input),
         comment: str(input.comment).slice(0, store.COMMENT_MAX),
         characters: [],
     };
@@ -371,7 +375,7 @@ async function applyToEvent(eventId, { now = Date.now(), config } = {}) {
 
 /**
  * Change an entry - the raider's own, or anyone's for the orga: its period,
- * reason, scope and (attendance) characters; the kind stays. The raids it
+ * reason, scope, filter (left out = as it was) and (attendance) characters; the kind stays. The raids it
  * already touched stay as they are (`applied`, nothing is undone); raids it
  * newly covers are applied at once like createEntry does - `eventIds` are the
  * ones picked (none given = all), the others are remembered as deselected. One
@@ -382,7 +386,7 @@ async function changeEntry(id, input = {}, { userId = "", orga = false, eventIds
     const old = store.getEntry(id);
     if (!old || (!orga && old.userId !== str(userId))) return { error: "Eintrag nicht gefunden.", code: "not_found" };
     const cfg = config || settingsStore.getConfig();
-    const checked = checkInput(old.userId, { ...input, kind: old.kind }, { now, config: cfg });
+    const checked = checkInput(old.userId, { ...input, kind: old.kind, filter: input.filter === undefined ? old.filter : input.filter }, { now, config: cfg });
     if (checked.error) return checked;
     const raids = raidsInRange(checked.value, { now, config: cfg });
     const fresh = raids.filter((e) => !old.applied[e.id]);
@@ -391,7 +395,7 @@ async function changeEntry(id, input = {}, { userId = "", orga = false, eventIds
     const skip = picked
         ? [...new Set([...fresh.filter((e) => !picked.has(e.id)).map((e) => e.id), ...old.skip.filter((s) => !raids.some((e) => e.id === s))])]
         : old.skip;
-    const patch = { from: checked.value.from, to: checked.value.to, comment: checked.value.comment, skip };
+    const patch = { from: checked.value.from, to: checked.value.to, comment: checked.value.comment, filter: checked.value.filter, skip };
     if (checked.value.scope.length) patch.scope = checked.value.scope;
     else { patch.scope = []; patch.categoryId = checked.value.categoryId; }
     if (old.kind === "presence") patch.characters = checked.value.characters;
@@ -485,9 +489,16 @@ function entryDm(entry, results, lang = "de", { changed = false } = {}) {
     for (const r of skipped) lines.push(`⏭️ ${raidLine(r)} – ${tr(lang, SKIP_TEXT[r.skipped] || "skipped")}`);
     for (const r of failed) lines.push(`⛔ ${raidLine(r)} – ${serviceText(lang, r.error)}`);
     lines.push("");
-    lines.push(absence
-        ? tr(lang, "Raids created later in this period sign you off automatically – you get a DM each time.")
-        : tr(lang, "Raids created later in this period sign you up automatically – you get a DM each time."));
+    const filter = filterText(entry, lang);
+    if (filter) {
+        lines.push(absence
+            ? tr(lang, "Raids created later sign you off automatically when they fit: **{filter}** – you get a DM each time.", { filter })
+            : tr(lang, "Raids created later sign you up automatically when they fit: **{filter}** – you get a DM each time.", { filter }));
+    } else {
+        lines.push(absence
+            ? tr(lang, "Raids created later in this period sign you off automatically – you get a DM each time.")
+            : tr(lang, "Raids created later in this period sign you up automatically – you get a DM each time."));
+    }
     return {
         title: changed
             ? (absence ? tr(lang, "Absence changed") : tr(lang, "Attendance changed"))

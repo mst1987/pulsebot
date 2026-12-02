@@ -153,6 +153,14 @@ describe("services/events/eventCreate", () => {
         expect((await createEvent({ guildId: "g1", user, body: body({ channelId: "c2" }) })).status).toBe(201);
     });
 
+    it("remembers the series that creates it, never one from the body", async () => {
+        getConfig.mockReturnValue({ categorySignupSource: { "cat-eh": "eventhelper" } });
+        const bySeries = await createEvent({ guildId: "g1", user, body: body({ channelId: "c2" }), seriesId: "cat-eh" });
+        expect(eventStore.getEvent(bySeries.body.id).seriesId).toBe("cat-eh");
+        const byHand = await createEvent({ guildId: "g1", user, body: body({ channelId: "c2", seriesId: "cat-eh" }) });
+        expect(eventStore.getEvent(byHand.body.id).seriesId).toBe("");
+    });
+
     it("accepts the planning fields for an EventHelper event", async () => {
         const result = await createEvent({ guildId: "g1", user, body: body({
             channelId: "c2", versionId: "tbc", instanceIds: ["gruul", "mag"], size: 25,
@@ -706,6 +714,14 @@ describe("services/events/eventCreate", () => {
             await updateEvent({ guildId: "g1", body: { id: ev.id, title: "Kara neu" } });
             expect(availability.applyToEvent).not.toHaveBeenCalled();
             await updateEvent({ guildId: "g1", body: { id: ev.id, date: "2026-10-08" } });
+            expect(availability.applyToEvent).toHaveBeenCalledWith(ev.id);
+        });
+
+        it("lets them follow a raid another leader takes over - entries may be limited to leaders", async () => {
+            const ev = own();
+            await updateEvent({ guildId: "g1", body: { id: ev.id, leaderId: ev.leaderId } });
+            expect(availability.applyToEvent).not.toHaveBeenCalled();
+            await updateEvent({ guildId: "g1", body: { id: ev.id, leaderId: "200000000000000077" } });
             expect(availability.applyToEvent).toHaveBeenCalledWith(ev.id);
         });
 

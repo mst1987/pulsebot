@@ -160,6 +160,7 @@ describe("runSeries", () => {
             guildId: "g1",
             // a hidden version pauses no series (#563)
             allowHidden: true,
+            seriesId: "cat1",
             user: { id: "u1" },
             body: {
                 title: "SSC + TK 25er", date: "2026-09-16", time: "19:30",

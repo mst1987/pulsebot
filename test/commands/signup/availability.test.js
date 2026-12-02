@@ -2,6 +2,8 @@
 // Raid-Auswahl → Speichern (mit DM), „Meine Einträge“ mit Löschen, abgelaufene
 // Auswahl, Fehler auf Englisch.
 const { MessageFlags } = require("discord.js");
+const { DateTime } = require("luxon");
+const { TIMEZONE } = require("../../../src/config/timezone");
 const { answerOf } = require("../../helpers/signupMocks");
 const { cardText } = require("../../helpers/cardText");
 
@@ -160,6 +162,42 @@ describe("Abwesenheit", () => {
         const again = click(`availability:${token}:save`);
         await command.execute(again);
         expect(answerOf(again.update.mock.calls[0][0]).description).toMatch(/expired/);
+    });
+
+    it("Raidtage und Raidleiter schränken die Raids ein, gespeichert gilt der Filter auch für spätere", async () => {
+        const LEAD = "200000000000000011";
+        mocks.events.set("eh-a", { ...mocks.events.get("eh-a"), leaderId: LEAD });
+        mocks.events.set("eh-b", { ...mocks.events.get("eh-b"), leaderId: "200000000000000012" });
+        const modal = submit("availability:ma:cat1", { from: dayPlus(0), to: dayPlus(5) });
+        await command.execute(modal);
+        const picker = modalPayload(modal);
+        const token = tokenOf(picker);
+        expect(componentIds(picker)).toEqual(["d", "w", "r", "save", "x"].map((a) => `availability:${token}:${a}`));
+
+        // deselected raids are offered anew with another filter
+        await command.execute(select(`availability:${token}:r`, []));
+        const who = select(`availability:${token}:w`, [`l:${LEAD}`]);
+        await command.execute(who);
+        const led = who.update.mock.calls[0][0];
+        expect(raidSelect(led).options.map((o) => [o.data.value, o.data.default])).toEqual([["eh-a", true]]);
+        expect(answerOf(led).description).toContain(`when they fit: **${LEAD}**`);
+
+        // a day nobody raids on: nothing fits, the leader stays chosen
+        const { weekday } = DateTime.fromSeconds(mocks.events.get("eh-a").startTime, { zone: TIMEZONE });
+        const noDay = select(`availability:${token}:d`, [String((weekday % 7) + 1)]);
+        await command.execute(noDay);
+        expect(raidSelect(noDay.update.mock.calls[0][0])).toBeUndefined();
+        expect(answerOf(noDay.update.mock.calls[0][0]).description).toContain("No raid in this period fits yet.");
+        await command.execute(select(`availability:${token}:d`, [String(weekday)]));
+
+        await command.execute(click(`availability:${token}:save`));
+        expect(store.listEntries({ userId: ANNA })[0]).toMatchObject({ filter: { weekdays: [weekday], leaderIds: [LEAD], seriesIds: [] }, skip: [] });
+        expect(mocks.signups.get(`eh-a/${ANNA}`)).toMatchObject({ status: "absence" });
+        expect(mocks.signups.get(`eh-b/${ANNA}`)).toBeUndefined();
+
+        const list = click("availability:l:cat1");
+        await command.execute(list);
+        expect(answerOf(replyPayload(list)).description).toContain(LEAD);
     });
 
     it("lehnt ein unlesbares Datum auf Englisch ab", async () => {

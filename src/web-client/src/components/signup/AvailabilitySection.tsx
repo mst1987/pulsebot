@@ -5,7 +5,7 @@ import { Badge, Button, IconButton, useConfirm } from "../ui";
 import { AbsenceIcon, EditIcon, SignedIcon, TrashIcon } from "../ui/icons/icons";
 import { useToast } from "../shell/Jobs";
 import AvailabilityDialog from "./AvailabilityDialog";
-import { categoryNames, entryCharacters, periodLabel, scopeLabel } from "../../lib/signups/availability";
+import { categoryNames, entryCharacters, periodLabel, reachLabel } from "../../lib/signups/availability";
 import { useT } from "../../i18n";
 
 // "Ab- & Anwesenheit" on the signup page: the raider's entries that are not over
@@ -87,7 +87,7 @@ export function EntryRow({ entry, names = {}, onEdit, onRemoved }: {
                 <div className="an-av-period">{periodLabel(entry.from, entry.to)}</div>
                 <div className="an-av-sub">
                     <span>{t(`signups.availability.kind.${entry.kind}`)}</span>
-                    <span className="an-av-scope">{scopeLabel(entry, names)}</span>
+                    <span className="an-av-scope">{reachLabel(entry, names)}</span>
                     {absence && entry.comment && <span>{t("signups.quoted", { text: entry.comment })}</span>}
                     {entry.done > 0 && <span>{t("signups.availability.done", { count: entry.done })}</span>}
                     {entry.byOrga && <Badge size="sm" tone="accent" tip={t("signups.availability.byOrgaTip")}>{t("signups.availability.byOrga")}</Badge>}

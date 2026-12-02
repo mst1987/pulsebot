@@ -2,16 +2,16 @@ import { useEffect, useState } from "react";
 import {
     getAvailability, previewAvailability, saveAvailability, updateAvailability,
     type ApiError, type AvailabilityData, type AvailabilityEntry, type AvailabilityInput, type AvailabilityKind,
-    type AvailabilityRaid, type AvailabilityResult, type RaiderRef,
+    type AvailabilityFilter, type AvailabilityFilterOptions, type AvailabilityRaid, type AvailabilityResult, type RaiderRef,
 } from "../../api";
 import { useApi } from "../../hooks/useApi";
 import { useContentVersion } from "../../hooks/useContentVersion";
 import { Button, Modal, Segment } from "../ui";
 import { AbsenceIcon, CheckIcon, SignedIcon, XIcon } from "../ui/icons/icons";
 import { useToast } from "../shell/Jobs";
-import { CharacterRows, RaidChecklist, RaiderPick, ResultList, ScopePicker } from "./AvailabilityParts";
+import { CharacterRows, FilterPicker, RaidChecklist, RaiderPick, ResultList, ScopePicker } from "./AvailabilityParts";
 import {
-    characterGroups, charactersInput, charsFromEntry, countResults, effectiveChars, initialScope, nextTo, pickedVersions,
+    characterGroups, charactersInput, charsFromEntry, countResults, effectiveChars, filterFromEntry, filterLabel, initialScope, isLimited, nextTo, pickedVersions,
     raidCountLabel, raidFixed, resultSummary, scopeFromEntry, scopeParts, setCharSpec, toggleCategory, toggleChar, toggleServer,
     type CharPick, type ScopePick,
 } from "../../lib/signups/availability";
@@ -22,7 +22,8 @@ import "../../styles/signups.css";
 
 // "Abwesenheit / Anwesenheit eintragen" and "… bearbeiten": a period, where it
 // holds (servers and their categories), a reason (absence) or the characters
-// with their spec (attendance), and the raids the period covers right now — all
+// with their spec (attendance), what it is limited to (raid days, leaders and
+// series - asked only where there is something to choose between), and the raids the period covers right now — all
 // picked, a click leaves one out. The server signs off / up at once and
 // remembers the period for raids created later (src/services/signups/availability.js).
 // The orga may enter for another raider: their characters and servers are
@@ -116,6 +117,9 @@ function AvailabilityForm({ initialKind, own, initialTarget, initialCategory, ac
     // null = not touched yet: the start pick follows the raider's data (it changes with the orga's raider)
     const [scopePick, setScopePick] = useState<ScopePick | null>(() => (edit ? scopeFromEntry(edit.entry, edit.data.servers || []) : null));
     const [chosen, setChosen] = useState<CharPick>(() => (edit ? charsFromEntry(edit.entry, edit.data.characters) : {}));
+    const [limits, setLimits] = useState<AvailabilityFilter>(() => filterFromEntry(entry));
+    // what the preview last offered for the scope: kept while the next one is on its way
+    const [limitOptions, setLimitOptions] = useState<AvailabilityFilterOptions | null>(null);
     const [off, setOff] = useState<Set<string>>(() => new Set());
     const [preview, setPreview] = useState<Preview>({ key: "", raids: null, problem: "" });
     const [busy, setBusy] = useState(false);
@@ -137,6 +141,8 @@ function AvailabilityForm({ initialKind, own, initialTarget, initialCategory, ac
 
     const input: AvailabilityInput = {
         kind, from, to, scope: parts,
+        // an empty one only to lift the limit of the entry being edited
+        ...(isLimited(limits) || isLimited(filterFromEntry(entry)) ? { filter: limits } : {}),
         ...(presence ? { characters: chars } : {}),
         ...(target ? { userId: target.userId } : {}),
         ...(entry ? { id: entry.id } : {}),
@@ -149,7 +155,11 @@ function AvailabilityForm({ initialKind, own, initialTarget, initialCategory, ac
         let live = true;
         const timer = window.setTimeout(() => {
             previewAvailability(JSON.parse(inputKey) as AvailabilityInput).then(
-                (r) => { if (live) setPreview({ key: inputKey, raids: r.raids, problem: "" }); },
+                (r) => {
+                    if (!live) return;
+                    setPreview({ key: inputKey, raids: r.raids, problem: "" });
+                    setLimitOptions(r.filters || null);
+                },
                 (e: ApiError) => { if (live) setPreview({ key: inputKey, raids: null, problem: e.message }); },
             );
         }, PREVIEW_DELAY);
@@ -173,6 +183,7 @@ function AvailabilityForm({ initialKind, own, initialTarget, initialCategory, ac
         setTarget(raider);
         setScopePick(null);
         setChosen({});
+        setLimits(filterFromEntry(null));
         setOff(new Set());
     };
 
@@ -203,6 +214,14 @@ function AvailabilityForm({ initialKind, own, initialTarget, initialCategory, ac
         : (presence ? t("signups.availability.dialog.titlePresence") : t("signups.availability.dialog.titleAbsence"));
     const saveLabel = entry ? t("signups.availability.dialog.saveEdit")
         : presence ? t("signups.availability.dialog.savePresence") : t("signups.availability.dialog.saveAbsence");
+    // the filter in words, with the names the preview offered
+    const limit = filterLabel({
+        filter: {
+            weekdays: limits.weekdays,
+            leaders: (limitOptions?.leaders || []).filter((l) => limits.leaderIds.includes(l.id)),
+            series: (limitOptions?.series || []).filter((s) => limits.seriesIds.includes(s.id)),
+        },
+    });
     // an entry may still be changed while it runs: its start may lie before today
     const minFrom = entry && entry.from < own.today ? entry.from : own.today;
     const loading = !!target && !data;
@@ -289,6 +308,7 @@ function AvailabilityForm({ initialKind, own, initialTarget, initialCategory, ac
                                 placeholder={t("signups.availability.dialog.reasonPlaceholder")} onChange={(e) => setComment(e.target.value)} />
                         </div>
                     )}
+                    {limitOptions?.useful && <FilterPicker filter={limits} options={limitOptions} onChange={setLimits} />}
                     <div className="field">
                         <span className="an-label">
                             {t("signups.availability.dialog.raids")}
@@ -298,7 +318,8 @@ function AvailabilityForm({ initialKind, own, initialTarget, initialCategory, ac
                             : !complete ? null
                                 : !current ? <p className="an-note">{t("signups.availability.dialog.searching")}</p>
                                     : raids.length ? <RaidChecklist kind={kind} raids={raids} off={off} onToggle={toggle} />
-                                        : <p className="an-note">{t("signups.availability.dialog.noRaids")}</p>}
+                                        : <p className="an-note">{limit ? t("signups.availability.dialog.noRaidsFit") : t("signups.availability.dialog.noRaids")}</p>}
+                        {limit && <p className="an-note">{t("signups.availability.dialog.laterFit", { filter: limit })}</p>}
                     </div>
                 </div>
             )}

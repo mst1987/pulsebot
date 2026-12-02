@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-    searchRaiders, type AvailabilityCharacter, type AvailabilityKind, type AvailabilityRaid, type AvailabilityResult,
+    searchRaiders, type AvailabilityCharacter, type AvailabilityFilter, type AvailabilityFilterOptions, type AvailabilityKind, type AvailabilityRaid, type AvailabilityResult,
     type AvailabilityServer, type RaiderRef,
 } from "../../api";
 import { Badge, Button, IconButton, WowIcon } from "../ui";
@@ -8,7 +8,8 @@ import Chip from "../ui/Chip";
 import { CheckMark, RosterIcon, SearchIcon, XIcon } from "../ui/icons/icons";
 import { formatDayDate, formatTime } from "../../lib/format";
 import { SIGNUP_STATUS, statusBadgeLabel } from "../../lib/signups/status";
-import { raidFixed, skipReason, type CharPick, type ScopePick } from "../../lib/signups/availability";
+import { raidFixed, seriesLabel, seriesWhen, skipReason, toggleFilter, type CharPick, type ScopePick } from "../../lib/signups/availability";
+import { WEEKDAYS, weekdayLong, weekdayShort } from "../../lib/raids/eventSeries";
 import { categoryIcon, plainCategoryName } from "../../lib/roster/absences";
 import { classIconName } from "../../lib/roster/rosterView";
 import { classColorOf } from "../../lib/discord/members";
@@ -17,7 +18,8 @@ import { specLabel } from "../../lib/wow/wowNames";
 import { useT } from "../../i18n";
 
 // The parts of the absence/attendance dialog (AvailabilityDialog.tsx): where the
-// entry holds (servers and their categories), the characters of an attendance,
+// entry holds (servers and their categories), what it is limited to there (raid
+// days, raid leaders and series), the characters of an attendance,
 // the raids of the period as toggle rows, the orga's "für Raider" picker, and
 // the answer of a save, raid by raid.
 
@@ -91,6 +93,46 @@ export function ScopePicker({ servers, pick, onAll, onCategory }: {
                 </div>
             ))}
         </div>
+    );
+}
+
+/**
+ * What the entry is limited to within its scope: the raid days, and the raid
+ * leaders and series - nothing picked means all of them.
+ */
+export function FilterPicker({ filter, options, onChange }: {
+    filter: AvailabilityFilter;
+    options: AvailabilityFilterOptions;
+    onChange: (next: AvailabilityFilter) => void;
+}) {
+    const t = useT();
+    const chip = (key: string, on: boolean, label: string, tip: string | undefined, click: () => void) => (
+        <Chip key={key} pressed={on} tone={on ? "accent" : undefined} icon={on ? <CheckMark /> : undefined} tip={tip} onClick={click}>{label}</Chip>
+    );
+    const days = t("signups.availability.dialog.weekdays");
+    const who = t("signups.availability.dialog.leaders");
+    const all = <span className="an-opt"> · {t("signups.availability.dialog.filterAll")}</span>;
+    return (
+        <>
+            <div className="field">
+                <span className="an-label">{days}{!filter.weekdays.length && all}</span>
+                <div className="chip-row" role="group" aria-label={days}>
+                    {WEEKDAYS.map(({ value }) => chip(String(value), filter.weekdays.includes(value), weekdayShort(value), weekdayLong(value),
+                        () => onChange(toggleFilter(filter, "weekdays", value))))}
+                </div>
+            </div>
+            {options.leaders.length + options.series.length > 0 && (
+                <div className="field">
+                    <span className="an-label">{who}{!filter.leaderIds.length && !filter.seriesIds.length && all}</span>
+                    <div className="chip-row" role="group" aria-label={who}>
+                        {options.leaders.map((l) => chip(`l:${l.id}`, filter.leaderIds.includes(l.id), l.name || l.id, undefined,
+                            () => onChange(toggleFilter(filter, "leaderIds", l.id))))}
+                        {options.series.map((s) => chip(`s:${s.id}`, filter.seriesIds.includes(s.id), seriesLabel(s), seriesWhen(s) || undefined,
+                            () => onChange(toggleFilter(filter, "seriesIds", s.id))))}
+                    </div>
+                </div>
+            )}
+        </>
     );
 }
 

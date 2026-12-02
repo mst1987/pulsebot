@@ -470,6 +470,50 @@ describe("Scope je Server", () => {
     });
 });
 
+describe("Filter: Raidtage, Raidleiter, Serien", () => {
+    const LEAD = "200000000000000011";
+
+    it("meldet sofort und später nur von den passenden Raids ab und sagt es in der DM", async () => {
+        mockEvents.set("eh-lead", raid("eh-lead", 3, { leaderId: LEAD }));
+        const res = await availability.createEntry(ANNA, { scope: ALL, kind: "absence", from: today, to: dayPlus(10), filter: { leaderIds: [LEAD], seriesIds: ["cat1"] } }, { now: NOW });
+        expect(res.results.map((r) => r.eventId)).toEqual(["eh-lead"]);
+        expect(res.entry.filter).toEqual({ weekdays: [], leaderIds: [LEAD], seriesIds: ["cat1"] });
+        expect(dmText(discord.sendDirectMessage.mock.calls[0]).description).toContain(`Raids created later sign you off automatically when they fit: **${LEAD}, Series**`);
+
+        mockEvents.set("eh-other", raid("eh-other", 5, { leaderId: ORGA }));
+        mockEvents.set("eh-series", raid("eh-series", 6, { leaderId: ORGA, seriesId: "cat1" }));
+        expect(await availability.applyToEvent("eh-other", { now: NOW })).toEqual([]);
+        expect(await availability.applyToEvent("eh-series", { now: NOW })).toHaveLength(1);
+        expect(mockSignups.get(`eh-series/${ANNA}`)).toMatchObject({ status: "absence" });
+    });
+
+    it("folgt einem Raid, den später ein gewählter Raidleiter übernimmt", async () => {
+        await availability.createEntry(ANNA, { scope: ALL, kind: "absence", from: today, to: dayPlus(10), filter: { leaderIds: [LEAD] } }, { now: NOW, dm: false });
+        expect(mockSignups.size).toBe(0);
+        mockEvents.set("eh-a", { ...mockEvents.get("eh-a"), leaderId: LEAD });
+        expect(await availability.applyToEvent("eh-a", { now: NOW })).toHaveLength(1);
+    });
+
+    it("eine Abwesenheit mit Filter hält die Anwesenheit nur aus den passenden Raids heraus", async () => {
+        mockEvents.clear();
+        mockEvents.set("eh-lead", raid("eh-lead", 3, { leaderId: LEAD }));
+        mockEvents.set("eh-other", raid("eh-other", 3, { leaderId: ORGA }));
+        await availability.createEntry(ANNA, { scope: ALL, kind: "absence", from: today, to: dayPlus(10), filter: { leaderIds: [LEAD] } }, { now: NOW, dm: false });
+        expect(availability.absentFor(ANNA, mockEvents.get("eh-lead"))).toBeTruthy();
+        expect(availability.absentFor(ANNA, mockEvents.get("eh-other"))).toBeFalsy();
+    });
+
+    it("behält den Filter beim Ändern ohne Angabe, eine leere Angabe hebt ihn auf", async () => {
+        const { entry } = await availability.createEntry(ANNA, { scope: ALL, kind: "absence", from: today, to: dayPlus(10), filter: { leaderIds: [LEAD] } }, { now: NOW, dm: false });
+        const kept = await availability.changeEntry(entry.id, { scope: ALL, from: today, to: dayPlus(10), comment: "Reise" }, { userId: ANNA, now: NOW, dm: false });
+        expect(kept.entry.filter.leaderIds).toEqual([LEAD]);
+        expect(kept.results).toEqual([]);
+        const all = await availability.changeEntry(entry.id, { scope: ALL, from: today, to: dayPlus(10), filter: {} }, { userId: ANNA, now: NOW, dm: false });
+        expect(all.entry.filter.leaderIds).toEqual([]);
+        expect(all.results.map((r) => r.eventId)).toContain("eh-a");
+    });
+});
+
 describe("mehrere Charaktere", () => {
     beforeEach(() => {
         profiles.addCharacter(ANNA, { name: "Brokk", className: "Warrior", specs: ["Warrior-Arms"] }, { name: "Anna" });
