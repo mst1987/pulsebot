@@ -19,7 +19,7 @@
 // "failed" is never created again — not after a restart, not when two sweeps
 // overlap, not when the series is deleted and set up anew: the marks outlive the
 // series on purpose, and a new series of the same category and leader takes over
-// the id (`formerId`).
+// the id of one deleted before and the marks of all of them (`former`).
 //
 // Kept out of the settings config: the scheduler writes here on every creation,
 // and a PATCH of the settings page must never race it.
@@ -79,30 +79,48 @@ function seriesOfCategory(categoryId) {
     return cat ? Object.values(readAll().series).filter((s) => s.categoryId === cat) : [];
 }
 
-/**
- * The id a new series of this category and leader takes over, "" = none: that of a
- * deleted one whose marks are still kept (the same leader's, or of nobody known),
- * else the category's own id while nothing was ever stored under it. Marks without a
- * `gone` entry are of a series deleted before there were several: the category's.
- */
-function formerIdIn(data, { categoryId, leaderId = "" }) {
-    const cat = str(categoryId);
+/** The deleted series of this category and leader (or of nobody known) whose marks are still kept. */
+function goneOf(data, { categoryId, leaderId = "" }) {
     const leader = str(leaderId);
     const same = (g) => !g.leaderId || !leader || str(g.leaderId) === leader;
-    const hit = Object.entries(data.gone).find(([id, g]) => !data.series[id] && g && str(g.categoryId) === cat && same(g));
-    if (hit) return hit[0];
-    return data.series[cat] || data.gone[cat] ? "" : cat;
+    return Object.entries(data.gone).filter(([id, g]) => !data.series[id] && g && str(g.categoryId) === str(categoryId) && same(g)).map(([id]) => id);
 }
 
-/** `formerIdIn` of what is stored now, for the preview of a series not saved yet. */
-const formerId = (series) => formerIdIn(readAll(), series || {});
+/**
+ * What a new series of this category and leader takes over: the id ("" = none) of a
+ * deleted one, else the category's own while nothing was ever stored under it, and
+ * the marks of all their deleted ones: whoever sets up two series as one anew must
+ * not get a date of either again. A failed date may be tried anew, so only the own
+ * one's count. Marks without a `gone` entry are of a series deleted before there
+ * were several: the category's.
+ */
+function formerIn(data, series) {
+    const cat = str(series.categoryId);
+    const ids = goneOf(data, series);
+    const id = ids[0] || (data.series[cat] || data.gone[cat] ? "" : cat);
+    const kept = ids.flatMap((g) => Object.entries(data.runs[g] || {})).filter(([, mark]) => mark && mark.status !== "failed");
+    return { id, ids, marks: Object.fromEntries(kept) };
+}
+
+/** What a series not saved yet would take over, for its preview: `{ id, runs }`. */
+function former(series) {
+    const data = readAll();
+    const { id, marks } = formerIn(data, series || {});
+    return { id, runs: { ...marks, ...(id ? data.runs[id] : {}) } };
+}
 
 /** Store an already normalised series (eventSeries.normalizeSeries); one without `id` is new. */
 function saveSeries(series) {
     const categoryId = str(series && series.categoryId);
     if (!categoryId) return null;
     const data = readAll();
-    const id = str(series.id) || formerIdIn(data, series) || newId();
+    let id = str(series.id);
+    if (!id) {
+        const { id: formerId, ids, marks } = formerIn(data, series);
+        id = formerId || newId();
+        // the other deleted ones get them too: their leader may set up a second series next
+        for (const g of ids) data.runs[g] = { ...marks, ...data.runs[g] };
+    }
     data.series[id] = { ...series, id, categoryId };
     delete data.gone[id];
     writeAll(data);
@@ -240,6 +258,6 @@ function setLastRun(lastRun) {
 }
 
 module.exports = {
-    listSeries, getSeries, seriesOfCategory, formerId, categoryOfSeries, saveSeries, deleteSeries, deleteSeriesOfCategory, getRuns, listRuns, seriesOfEvent, claimDate, setRun, clearRun, pruneRuns,
+    listSeries, getSeries, seriesOfCategory, former, categoryOfSeries, saveSeries, deleteSeries, deleteSeriesOfCategory, getRuns, listRuns, seriesOfEvent, claimDate, setRun, clearRun, pruneRuns,
     getLastRun, setLastRun, useFile,
 };

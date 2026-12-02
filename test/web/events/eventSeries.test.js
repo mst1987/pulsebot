@@ -290,6 +290,13 @@ describe("runSeries", () => {
         await series.runSeries({ now: now + 60 * 60 * 1000 });
         expect(createEvent).not.toHaveBeenCalled();
         expect(series.seriesFailures({ now: now + 60 * 60 * 1000 })[0].error).toMatch(/unterbrochen/);
+        // taken over by a new series, the mark stands under both: reported once
+        const mark = { ...Object.values(store.getRuns("cat1"))[0] };
+        const date = Object.keys(store.getRuns("cat1"))[0];
+        store.setRun("copy", date, mark);
+        jest.spyOn(store, "categoryOfSeries").mockReturnValue("cat1");
+        expect(series.seriesFailures({ now: now + 60 * 60 * 1000 })).toHaveLength(1);
+        store.categoryOfSeries.mockRestore();
         expect(series._internal.planSeries(base, store.getRuns("cat1"), { now: now + 60 * 60 * 1000 })[0].state).toBe("interrupted");
     });
 });

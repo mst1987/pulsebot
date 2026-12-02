@@ -84,6 +84,15 @@ describe("filterOptions", () => {
         expect(options({ scope: [{ guildId: REAL, categoryIds: [] }] }).series.map((s) => s.name)).toEqual(["Karazhan", "Gruul"]);
     });
 
+    it("names the leader of series that read the same, as far as the leader is offered", () => {
+        const same = { categoryId: "pugs", guildId: "g1", enabled: true, weekdays: [4], time: "19:30", title: "Kara" };
+        seriesStore.saveSeries({ ...same, leaderId: LEAD1 });
+        seriesStore.saveSeries({ ...same, leaderId: "unseen" });
+        seriesStore.saveSeries({ ...same, leaderId: LEAD1, time: "21:00" });
+        raid(1, LEAD1);
+        expect(options().series.map((s) => [s.name, s.time])).toEqual([["Kara · Devihra", "19:30"], ["Kara", "19:30"], ["Kara", "21:00"]]);
+    });
+
     it("keeps offering what the entry names, whatever became of it", () => {
         seriesStore.saveSeries({ categoryId: "cat3", guildId: "g1", enabled: false, weekdays: [2], time: "20:00", title: "Aus" });
         const CAT3 = { scope: [{ guildId: "g1", categoryIds: ["pugs", "cat3"] }] };

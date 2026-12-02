@@ -400,10 +400,9 @@ async function seriesOverview({ guildId, config = getConfig(), now = Date.now(),
     return { categories, lastRun: store.getLastRun() };
 }
 
-/** Summary line, upcoming dates with naming, and the newest creation of one series. */
-async function describeSeries(series, { guildId, config = getConfig(), now = Date.now(), count = 4, inputs = null } = {}) {
+/** Summary line, upcoming dates with naming, and the newest creation of one series. `runs`: its marks, when they are not stored under it yet. */
+async function describeSeries(series, { guildId, config = getConfig(), now = Date.now(), count = 4, inputs = null, runs = store.getRuns(seriesIdOf(series)) } = {}) {
     const template = templateFor(series, config, guildId);
-    const runs = store.getRuns(seriesIdOf(series));
     const events = inputs
         ? inputs.events.filter((ev) => ev.categoryId === series.categoryId).map((ev) => withSeries(ev))
         : await categoryEvents(guildId, series.categoryId, now);
@@ -439,14 +438,20 @@ function seriesFailures({ now = Date.now() } = {}) {
     const today = todayIn(now);
     const stored = store.listSeries();
     const out = [];
+    const seen = new Set();
     for (const [seriesId, runs] of Object.entries(store.listRuns())) {
         for (const [date, mark] of Object.entries(runs || {})) {
             if (date < today) continue;
             const interrupted = mark.status === "creating" && now - (Number(mark.at) || 0) > STALE_CREATING_MS;
             if (mark.status !== "failed" && !interrupted) continue;
+            // a mark a new series took over stands under the deleted one too
+            const categoryId = store.categoryOfSeries(seriesId);
+            const key = `${categoryId} ${date} ${mark.at}`;
+            if (interrupted && seen.has(key)) continue;
+            seen.add(key);
             out.push({
                 seriesId,
-                categoryId: store.categoryOfSeries(seriesId),
+                categoryId,
                 date,
                 at: Number(mark.at) || 0,
                 attempts: mark.attempts || 0,
@@ -471,10 +476,10 @@ async function previewSeries({ guildId, input = {}, user = null, config = getCon
     const checked = normalizeSeries(input, { now, categoryTemplateId, config, guildId: (stored && stored.guildId) || guildId });
     if (checked.error) return { error: checked.error, summary: "", upcoming: [], template: null, lastCreated: null };
     const leaderId = checked.value.leaderId || leaderOf(stored) || (user && user.id) || "";
-    // a new one shows the marks it would take over; "new" has none
-    const id = stored ? stored.id : store.formerId({ categoryId, leaderId }) || "new";
-    const series = { ...stored, ...checked.value, leaderId, id };
-    const view = await describeSeries(series, { guildId, config, now, count });
+    // a new one shows the marks it would take over
+    const from = stored ? { id: stored.id, runs: store.getRuns(stored.id) } : store.former({ categoryId, leaderId });
+    const series = { ...stored, ...checked.value, leaderId, id: from.id || "new" };
+    const view = await describeSeries(series, { guildId, config, now, count, runs: from.runs });
     return { error: "", ...view };
 }
 

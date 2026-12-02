@@ -113,6 +113,19 @@ describe("services/categories/categorySwitch", () => {
             expect(seriesStore.getSeries("mon").enabled).toBe(true);
         });
 
+        it("leaves a series alone whose template is gone, as the dialog did not count it", () => {
+            const lost = seriesStore.saveSeries({ categoryId: "mon", enabled: true, raidTemplateId: "deleted", leaderId: "2" });
+            expect(switchPreview({ categoryId: "mon", versionId: "forever", config, listTemplates, now: NOW }).series).toMatchObject({ count: 2, misfits: 1 });
+            expect(applySeriesFix({ categoryId: "mon", fix: "pause", toVersion: "forever", getTemplate, now: NOW })).toBe("paused");
+            expect(seriesStore.getSeries(lost.id).enabled).toBe(true);
+        });
+
+        it("keeps who leads an older series, known only as who saved it last", () => {
+            seriesStore.saveSeries({ ...seriesStore.getSeries("mon"), updatedBy: "leader" });
+            applySeriesFix({ categoryId: "mon", fix: "pause", toVersion: "forever", getTemplate, user: { id: "7", name: "Orga" }, now: NOW });
+            expect(seriesStore.getSeries("mon")).toMatchObject({ leaderId: "leader", updatedBy: "7" });
+        });
+
         it("changes nothing for an unfitting or unknown template, no choice or no series", () => {
             expect(applySeriesFix({ categoryId: "mon", fix: "t-tbc", toVersion: "forever", getTemplate })).toBe("");
             expect(applySeriesFix({ categoryId: "mon", fix: "gone", toVersion: "forever", getTemplate })).toBe("");

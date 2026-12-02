@@ -21,6 +21,7 @@ const { erasOf, switchEras } = require("./categoryEras");
 const eventStore = require("../../stores/events/eventStore");
 const { listRaidEvents } = require("../../stores/events/raidEventStore");
 const seriesStore = require("../../stores/events/eventSeriesStore");
+const { leaderOf } = require("../events/seriesDates");
 
 /** `{ id, label, short, icon }` of a version, for the dialog (the icon: #951). */
 function versionInfo(id) {
@@ -126,7 +127,8 @@ function versionSwitches({ before, categoryVersion, nameOf = () => "", now = Dat
 
 /**
  * The dialog's fix for a category's series after a switch, for each whose
- * template is not of the new version: "pause" switches it off, a template id of
+ * template is of another version (as `switchPreview` counts them; one whose template
+ * is gone is not asked about): "pause" switches it off, a template id of
  * the new version becomes its template. Anything else (no such series, unknown or
  * unfitting template) changes nothing. `defaultId`: the category's default
  * template before the save, as the dialog judged them.
@@ -138,17 +140,18 @@ function applySeriesFix({ categoryId, fix, toVersion, getTemplate, defaultId = "
     const templateOf = (id) => (id && typeof getTemplate === "function" ? getTemplate(id) : null);
     const misfits = seriesStore.seriesOfCategory(categoryId).filter((s) => {
         const used = templateOf(s.raidTemplateId || defaultId);
-        return !used || knownVersion(used.versionId) !== toVersion;
+        return !!used && knownVersion(used.versionId) !== toVersion;
     });
     if (!misfits.length) return "";
+    // an older series is led by whoever saved it last: the stamp must not make the admin its leader
     const stamp = { updatedAt: now, updatedBy: (user && user.id) || "", updatedByName: (user && (user.name || user.username)) || "" };
     if (choice === "pause") {
-        misfits.forEach((s) => seriesStore.saveSeries({ ...s, enabled: false, ...stamp }));
+        misfits.forEach((s) => seriesStore.saveSeries({ ...s, leaderId: leaderOf(s), enabled: false, ...stamp }));
         return "paused";
     }
     const template = templateOf(choice);
     if (!template || knownVersion(template.versionId) !== toVersion) return "";
-    misfits.forEach((s) => seriesStore.saveSeries({ ...s, raidTemplateId: template.id, ...stamp }));
+    misfits.forEach((s) => seriesStore.saveSeries({ ...s, leaderId: leaderOf(s), raidTemplateId: template.id, ...stamp }));
     return "template";
 }
 

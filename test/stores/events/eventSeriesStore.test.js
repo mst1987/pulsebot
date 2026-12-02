@@ -40,16 +40,38 @@ describe("stores/events/eventSeriesStore", () => {
         expect(store.categoryOfSeries("cat1")).toBe("cat1");
 
         // another leader starts with a clean slate
-        expect(store.formerId({ categoryId: "cat1", leaderId: "l2" })).toBe("");
+        expect(store.former({ categoryId: "cat1", leaderId: "l2" })).toEqual({ id: "", runs: {} });
         const theirs = save({ leaderId: "l2" });
         expect(theirs.id).not.toBe("cat1");
         expect(store.getRuns(theirs.id)).toEqual({});
 
-        expect(store.formerId({ categoryId: "cat1", leaderId: "l1" })).toBe("cat1");
+        expect(store.former({ categoryId: "cat1", leaderId: "l1" })).toEqual({ id: "cat1", runs: { "2026-09-16": expect.objectContaining({ eventId: "eh-1" }) } });
         expect(save().id).toBe("cat1");
         expect(Object.keys(store.getRuns("cat1"))).toEqual(["2026-09-16"]);
         // taken over once: the next one is new again
         expect(save().id).not.toBe("cat1");
+    });
+
+    it.each([["the first", 0], ["the second", 1]])("keeps the dates of both when a leader's two series are deleted, %s first, and set up as one", (_, first) => {
+        const ids = [save({ weekdays: [3] }).id, save({ weekdays: [6] }).id];
+        const theirs = save({ leaderId: "l2" }).id;
+        store.setRun(ids[0], "2026-09-16", { status: "deleted" });
+        store.setRun(ids[1], "2026-09-19", { status: "deleted" });
+        store.setRun(ids[1], "2026-09-26", { status: "failed", attempts: 3 });
+        store.setRun(theirs, "2026-09-23", { status: "deleted" });
+        store.deleteSeries(ids[first]);
+        store.deleteSeries(ids[1 - first]);
+        store.deleteSeries(theirs);
+
+        expect(Object.keys(store.former({ categoryId: "cat1", leaderId: "l1" }).runs)).toEqual(expect.arrayContaining(["2026-09-16", "2026-09-19"]));
+        // one series for both days, then a second one: neither creates a deleted date again
+        for (const again of [save({ weekdays: [3, 6] }), save({ weekdays: [6] })]) {
+            expect(ids).toContain(again.id);
+            expect(store.claimDate(again.id, "2026-09-16")).toBe(false);
+            expect(store.claimDate(again.id, "2026-09-19")).toBe(false);
+            // another leader's marks are theirs
+            expect(store.claimDate(again.id, "2026-09-23")).toBe(true);
+        }
     });
 
     it("takes the marks of a series deleted before there were several for the category's", () => {

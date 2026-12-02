@@ -74,6 +74,7 @@
     .sr-next { flex-basis: 100%; text-align: left; }
     .sr-next-head { justify-content: flex-start; }
     .sr-grid { grid-template-columns: 1fr 1fr; }
+    .sr-grid.sr-who { grid-template-columns: 1fr; }
     .sr-grid .sr-field:last-child { grid-column: 1 / -1; }
     .sr-date { flex-wrap: wrap; }
 }
