@@ -4,12 +4,13 @@
 // (src/web/events/eventSeries.js) and when a raid is deleted (eventManage.js).
 
 const eventStore = require("../../stores/events/eventStore");
+const seriesStore = require("../../stores/events/eventSeriesStore");
 
 /** Who leads the raids of a series. */
 const leaderOf = (series) => String((series && (series.leaderId || series.updatedBy)) || "");
 
-/** The id its events carry (`event.seriesId`). */
-const seriesIdOf = (series) => String((series && series.categoryId) || "");
+/** The id its events carry (`event.seriesId`) and its run marks are kept under. */
+const seriesIdOf = (series) => String((series && (series.id || series.categoryId)) || "");
 
 /**
  * Whether an event of the category is the series' raid of its day: one the series
@@ -24,13 +25,17 @@ function takesDate(series, ev) {
 }
 
 /**
- * An event row with the leader and the series of its own event. A Raid-Helper
+ * An event row with the leader and the series of its own event. The series is
+ * blank once it was deleted: its raids are then their leader's, so the leader's
+ * new series finds them. A Raid-Helper
  * raid counts as nobody's: whoever posted it there, it is the category's raid of
  * that day (a category on its way to EventHelper, docs/raidhelper-retirement.md).
+ * `own`: the stored event, when the caller has it.
  */
-function withSeries(ev) {
-    const stored = eventStore.isOwnEventId(ev && ev.id) ? eventStore.getEvent(ev.id) : null;
-    return { ...ev, leaderId: (stored && stored.leaderId) || "", seriesId: (stored && stored.seriesId) || "" };
+function withSeries(ev, own = null) {
+    const stored = own || (eventStore.isOwnEventId(ev && ev.id) ? eventStore.getEvent(ev.id) : null);
+    const seriesId = stored ? String(stored.seriesId || "") || seriesStore.seriesOfEvent(ev.id) : "";
+    return { ...ev, leaderId: (stored && stored.leaderId) || "", seriesId: seriesId && seriesStore.getSeries(seriesId) ? seriesId : "" };
 }
 
 module.exports = { leaderOf, seriesIdOf, takesDate, withSeries };

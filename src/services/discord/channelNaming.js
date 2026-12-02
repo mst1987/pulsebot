@@ -347,5 +347,5 @@ function describeResult(ctx, date, raid = "", { unique = false, leaderName = "" 
 
 module.exports = {
     berlinDay, raidTagFor, raidTagsOf, loadNamingInputs, namingContext, nameFor, describeNaming, describeResult,
-    namingLine, stepLine, deriveChannelName, freeChannelName, freeName, withoutSuffix, withChannelSuffix,
+    namingLine, stepLine, deriveChannelName, freeChannelName, freeName, leaderNameOf, withoutSuffix, withChannelSuffix,
 };

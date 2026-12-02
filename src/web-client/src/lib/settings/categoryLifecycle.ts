@@ -1,5 +1,5 @@
 // Einstellungen → Kategorien over a category's life (#744): which categories a
-// save deactivates, how a category's series is named in the dialogs, and which
+// save deactivates, how a category's series are named in the dialogs, and which
 // roles the raider-role picker offers. The server side is
 // src/services/categories/categoryLifecycle.js.
 import type { CategorySeriesInfo, Role } from "../../api";
@@ -12,11 +12,9 @@ export function deactivatedIds(saved: string[] | undefined, draft: string[]): st
     return (saved || []).filter((id) => !next.has(id));
 }
 
-/** "Mo + Do 19:30" — a series in one line; "" without one. */
-export function seriesWhen(series: CategorySeriesInfo | null | undefined): string {
-    if (!series) return "";
-    const days = (series.weekdays || []).map(weekdayShort).filter(Boolean).join(" + ");
-    return [days, series.time].filter(Boolean).join(" ");
+/** "Mo + Do 19:30, Sa 20:00" — a category's series in one line; "" without any. */
+export function seriesWhen(series: CategorySeriesInfo[]): string {
+    return series.map((s) => [(s.weekdays || []).map(weekdayShort).filter(Boolean).join(" + "), s.time].filter(Boolean).join(" ")).filter(Boolean).join(", ");
 }
 
 /**

@@ -190,7 +190,7 @@ Zugangsdaten, Token oder Sitzungen.
 | `settings/notify.json` | `settingsStore.js` | Vorlagen für den Anmelde-Aufruf (Text mit Rollenping): `{ templates: [...] }` | nein |
 | `settings/events.json` | `eventStore.js` | Eigene Events: `{ events: [...] }` | nein |
 | `settings/signups.json` | `signupStore.js` | Anmeldungen: `{ signups: { [eventId]: { [userId]: signup } } }` | nein |
-| `settings/event-series.json` | `eventSeriesStore.js` | Serien je Kategorie, ihre Läufe je Datum, letzter Lauf | nein |
+| `settings/event-series.json` | `eventSeriesStore.js` | Serien (mehrere je Kategorie möglich), ihre Läufe je Serie und Datum, letzter Lauf | nein |
 | `settings/reminders-sent.json` | `reminderStore.js` | Welche Erinnerung je Event schon raus ist | nein |
 | `settings/temp-voice.json` | `tempVoiceStore.js` | Temporäre Sprachkanäle je Raid: Kanal-ID, Name, leer seit, geschlossen wann und warum (docs/channels.md „Sprachkanal je Raid“) | nein |
 | `settings/availability.json` | `availabilityStore.js` | Ab- und Anwesenheiten der Raider (Zeitraum, Grund bzw. Charaktere, Geltungsbereich `scope` je Server, `filter` nach Wochentagen, Raidleitern und Serien, je Raid angewandt) und die Panels je Raid-Kategorie samt `links` (Link-Knöpfe je Kategorie, `{ label, url, emoji? }`) und `features` (ausgeschaltete Bereiche je Kategorie, `{ [categoryId]: { nextRaid|attendance|evaluation|guildBank|links: false } }`, fehlend = an, #969); ein Eintrag bleibt bis 120 Tage nach seinem letzten Tag (`availability.js KEEP_DAYS`), weil die Anwesenheit an ihm „Urlaub“ von „Abgemeldet“ unterscheidet (#677) | ja (Abwesenheitsgründe) |

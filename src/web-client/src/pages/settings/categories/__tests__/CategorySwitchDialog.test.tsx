@@ -18,7 +18,7 @@ const fitting: api.CategorySwitchPreview = {
     from: { id: "tbc", label: "TBC Anniversary", short: "TBC" }, to: { id: "forever", label: "WoW Forever", short: "Forever" },
     switching: true, eras: [],
     upcoming: [],
-    series: { enabled: true, usesDefault: false, template: { id: "t-fe", name: "Onyxia 40", versionId: "forever" }, fits: true },
+    series: { count: 1, misfits: 0, enabled: true, usesDefault: false, template: { id: "t-fe", name: "Onyxia 40", versionId: "forever" }, fits: true },
     defaultTemplate: { id: "t-fe", name: "Onyxia 40", versionId: "forever", fits: true },
     templates: [{ id: "t-fe", name: "Onyxia 40" }],
 };
@@ -39,6 +39,19 @@ describe("CategorySwitchDialog (#738)", () => {
         expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Auf Forever umstellen" }));
         expect(onConfirm).toHaveBeenCalledWith({ series: "" });
+    });
+
+    it("asks for one fix for all series that no longer fit", async () => {
+        const user = userEvent.setup();
+        vi.mocked(api.getCategorySwitch).mockResolvedValue({
+            ...fitting, series: { count: 3, misfits: 2, enabled: true, usesDefault: false, template: { id: "t-tbc", name: "Kara", versionId: "tbc" }, fits: false },
+        });
+        const onConfirm = vi.fn();
+        renderPage(<CategorySwitchDialog categoryId="cat1" categoryName="" versionId="forever" onCancel={() => {}} onConfirm={onConfirm} />);
+        expect(await screen.findByText(/^2 Serien nutzen Vorlagen einer anderen Version, z\. B\. „Kara“/)).toBeInTheDocument();
+        expect(screen.getByRole("option", { name: "Diese Serien pausieren" })).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Auf Forever umstellen" }));
+        expect(onConfirm).toHaveBeenCalledWith({ series: "pause" });
     });
 
     it("says when there is no template of the new version yet", async () => {

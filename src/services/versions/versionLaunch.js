@@ -307,7 +307,7 @@ function loadChecklist(versionId, { config = getConfig(), withBackup = false } =
 
     // Series and default templates of the target's categories (#738): a template of another version creates no event.
     const defaults = isMap(config.categoryRaidTemplate) ? config.categoryRaidTemplate : {};
-    const series = safely(() => seriesStore.listSeries(), {});
+    const series = Object.values(safely(() => seriesStore.listSeries(), {}));
     const misfit = (templateId) => {
         const tpl = templateById.get(str(templateId));
         return tpl && knownVersion(tpl.versionId) && knownVersion(tpl.versionId) !== target ? tpl : null;
@@ -316,8 +316,7 @@ function loadChecklist(versionId, { config = getConfig(), withBackup = false } =
     for (const cat of targetCategories) {
         const def = misfit(defaults[cat.id]);
         if (def) seriesProblems.push({ categoryId: cat.id, name: cat.name, kind: "default", template: def.name || def.id });
-        const s = series[cat.id];
-        if (s && s.enabled !== false) {
+        for (const s of series.filter((x) => x.categoryId === cat.id && x.enabled !== false)) {
             const tpl = misfit(s.raidTemplateId || defaults[cat.id]);
             if (tpl) seriesProblems.push({ categoryId: cat.id, name: cat.name, kind: "series", template: tpl.name || tpl.id });
         }

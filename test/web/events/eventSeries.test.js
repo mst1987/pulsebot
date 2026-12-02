@@ -28,6 +28,7 @@ jest.mock("../../../src/services/discord/channelNaming", () => ({
     loadNamingInputs: jest.fn(async () => ({ events: [], channels: [], schemas: {} })),
     raidTagFor: jest.fn(() => "ssc-tk"),
     namingContext: jest.fn(() => ({ source: "previous" })),
+    leaderNameOf: jest.fn(async (guildId, id) => (id ? `Leader ${id}` : "")),
     describeResult: jest.fn((ctx, date) => ({
         name: `mi-${date.slice(8, 10)}-${date.slice(5, 7)}-ssc-tk`, source: "previous", label: "abgeleitet aus #mi-16-09-ssc-tk", detail: "Datum 16-09 → …", design: "Rechte und Thema von #mi-16-09-ssc-tk",
     })),
@@ -38,6 +39,7 @@ const { createEvent } = require("../../../src/services/events/eventCreate");
 const { signupSourceFor, ownUpcomingRaw } = require("../../../src/services/events/eventSources");
 const { loadEventGroups } = require("../../../src/services/events/raidEventGroups");
 const eventStore = require("../../../src/stores/events/eventStore");
+const channelNaming = require("../../../src/services/discord/channelNaming");
 const store = require("../../../src/stores/events/eventSeriesStore");
 const series = require("../../../src/web/events/eventSeries");
 const { buildTasks, _internal: { eventSeriesTask } } = require("../../../src/web/dashboard/dashboardOverview");
@@ -231,9 +233,9 @@ describe("runSeries", () => {
     it("skips skipped dates, switched-off series and Raid-Helper categories", async () => {
         store.saveSeries({ ...base, skipDates: ["2026-09-16"], guildId: "g1" });
         expect((await series.runSeries({ now })).created).toBe(0);
-        store.saveSeries({ ...base, enabled: false, guildId: "g1" });
+        store.saveSeries({ ...base, id: "cat1", enabled: false, guildId: "g1" });
         expect((await series.runSeries({ now })).created).toBe(0);
-        store.saveSeries({ ...base, guildId: "g1" });
+        store.saveSeries({ ...base, id: "cat1", guildId: "g1" });
         signupSourceFor.mockReturnValue("raidhelper");
         expect(await series.runSeries({ now })).toMatchObject({ created: 0, ignored: 1 });
         expect(createEvent).not.toHaveBeenCalled();
@@ -249,8 +251,8 @@ describe("runSeries", () => {
         expect(store.getSeries("cat1")).toMatchObject({ enabled: true });
         const overview = await series.seriesOverview({ guildId: "g1", now, config: off });
         const row = overview.categories.find((c) => c.id === "cat1");
-        expect(row).toMatchObject({ inactive: true, series: expect.objectContaining({ enabled: true }) });
-        expect(row.upcoming.every((o) => o.state === "off" || o.state === "skipped")).toBe(true);
+        expect(row).toMatchObject({ inactive: true, series: [expect.objectContaining({ id: "cat1", enabled: true })] });
+        expect(row.series[0].upcoming.every((o) => o.state === "off" || o.state === "skipped")).toBe(true);
         expect(await series.runSeries({ now, config: { categoryIds: ["cat1"], categoryRaidTemplate: {} } })).toMatchObject({ created: 1 });
     });
 
@@ -288,6 +290,13 @@ describe("runSeries", () => {
         await series.runSeries({ now: now + 60 * 60 * 1000 });
         expect(createEvent).not.toHaveBeenCalled();
         expect(series.seriesFailures({ now: now + 60 * 60 * 1000 })[0].error).toMatch(/unterbrochen/);
+        // taken over by a new series, the mark stands under both: reported once
+        const mark = { ...Object.values(store.getRuns("cat1"))[0] };
+        const date = Object.keys(store.getRuns("cat1"))[0];
+        store.setRun("copy", date, mark);
+        jest.spyOn(store, "categoryOfSeries").mockReturnValue("cat1");
+        expect(series.seriesFailures({ now: now + 60 * 60 * 1000 })).toHaveLength(1);
+        store.categoryOfSeries.mockRestore();
         expect(series._internal.planSeries(base, store.getRuns("cat1"), { now: now + 60 * 60 * 1000 })[0].state).toBe("interrupted");
     });
 });
@@ -299,7 +308,7 @@ describe("several raids of one day", () => {
     const run = async (stored) => {
         ownUpcomingRaw.mockReturnValue([other]);
         eventStore.getEvent.mockReturnValue(stored);
-        store.saveSeries({ ...base, guildId: "g1", leaderId: "lead1" });
+        store.saveSeries({ ...base, id: "cat1", guildId: "g1", leaderId: "lead1" });
         return series.runSeries({ now });
     };
     afterEach(() => eventStore.getEvent.mockReturnValue(null));
@@ -307,7 +316,47 @@ describe("several raids of one day", () => {
     it("creates its raid beside the one of another leader or of another series", async () => {
         expect(await run({ leaderId: "lead2", seriesId: "" })).toMatchObject({ created: 1, existing: 0 });
         store.clearRun("cat1", "2026-09-16");
+        store.saveSeries({ ...base, id: "another", guildId: "g1", leaderId: "lead1", enabled: false });
         expect(await run({ leaderId: "lead1", seriesId: "another" })).toMatchObject({ created: 1, existing: 0 });
+        // once that series is gone its raid is its leader's again
+        store.clearRun("cat1", "2026-09-16");
+        store.deleteSeries("another");
+        expect(await run({ leaderId: "lead1", seriesId: "another" })).toMatchObject({ created: 0, existing: 1 });
+    });
+
+    it("knows the leader of every raid of that day, not only of the first", async () => {
+        const raids = { "eh-1": { leaderId: "lead2" }, "eh-2": { leaderId: "lead3" } };
+        ownUpcomingRaw.mockReturnValue(Object.keys(raids).map((id) => ({ ...other, id })));
+        eventStore.getEvent.mockImplementation((id) => raids[id] || null);
+        store.saveSeries({ ...base, guildId: "g1", leaderId: "lead1" });
+        expect(await series.runSeries({ now })).toMatchObject({ created: 1, existing: 0 });
+        const { categories: [row] } = await series.seriesOverview({ guildId: "g1", now, config: { categoryIds: ["cat1"], categoryRaidTemplate: {} } });
+        expect(row.series[0].upcoming[0]).toMatchObject({ date: "2026-09-16", state: "created" });
+    });
+
+    it("creates one raid for each series of the category, under its own leader and its own marks", async () => {
+        store.saveSeries({ ...base, guildId: "g1", leaderId: "lead1" });
+        const second = store.saveSeries({ ...base, guildId: "g1", leaderId: "lead2", time: "20:30", title: "Kara" });
+        expect(second.id).not.toBe("cat1");
+        expect(await series.runSeries({ now: now + 2 * 60 * 60 * 1000 })).toMatchObject({ created: 2, existing: 0 });
+        expect(createEvent.mock.calls.map(([c]) => [c.seriesId, c.user.id, c.body.title, c.body.time])).toEqual([
+            ["cat1", "lead1", "SSC + TK 25er", "19:30"], [second.id, "lead2", "Kara", "20:30"],
+        ]);
+        expect([store.getRuns("cat1"), store.getRuns(second.id)].map((r) => r["2026-09-16"].eventId)).toEqual(["eh-1", "eh-2"]);
+        // neither of them a second time
+        expect((await series.runSeries({ now: now + 3 * 60 * 60 * 1000 })).created).toBe(0);
+    });
+
+    it("sweeps one series when asked, and names the failed one", async () => {
+        store.saveSeries({ ...base, guildId: "g1", leaderId: "lead1" });
+        const second = store.saveSeries({ ...base, guildId: "g1", leaderId: "lead2" });
+        createEvent.mockResolvedValue({ error: { message: "kaputt" } });
+        expect(await series.runSeries({ now, onlyCategoryId: "cat1", onlySeriesId: second.id })).toMatchObject({ failed: 1 });
+        expect(createEvent).toHaveBeenCalledTimes(1);
+        expect(series.seriesFailures({ now })).toEqual([expect.objectContaining({ seriesId: second.id, categoryId: "cat1", hasSeries: true })]);
+        // the dashboard still knows the category of a deleted series
+        store.deleteSeries(second.id);
+        expect(series.seriesFailures({ now })).toEqual([expect.objectContaining({ seriesId: second.id, categoryId: "cat1", hasSeries: false })]);
     });
 
     it("takes a raid of the same leader, of nobody or of its own for the date's", async () => {
@@ -360,6 +409,23 @@ describe("saving and the overview", () => {
         expect(store.getSeries("cat1")).toMatchObject({ weekdays: [3], time: "19:30" });
     });
 
+    it("saves a further series, changes the one named, and refuses another category's", () => {
+        const save = (input, user = { id: "1" }) => series.saveSeriesFor({ guildId: "g1", input: { ...base, ...input }, user });
+        expect(save({ id: "" }).series).toMatchObject({ id: "cat1", leaderId: "1" });
+        const second = save({ id: "", leaderId: "22", title: "Kara" }).series;
+        expect(second).toMatchObject({ categoryId: "cat1", leaderId: "22", title: "Kara" });
+        expect(store.seriesOfCategory("cat1").map((s) => s.id)).toEqual(["cat1", second.id]);
+        // somebody else edits it: its leader stays unless another one is picked
+        expect(save({ id: second.id, title: "Gruul" }, { id: "9" }).series).toMatchObject({ id: second.id, leaderId: "22", title: "Gruul" });
+        expect(save({ id: second.id, leaderId: "33" }).series.leaderId).toBe("33");
+        expect(save({ id: second.id, leaderId: "evil" }).error).toMatchObject({ status: 400 });
+        expect(save({ id: second.id, categoryId: "cat2" }).error).toMatchObject({ status: 404 });
+        expect(save({ id: "unknown" }).error).toMatchObject({ status: 404 });
+        // a page of before there were several sends no id: the category's first series
+        expect(save({ time: "18:00" }).series).toMatchObject({ id: "cat1", time: "18:00" });
+        expect(store.seriesOfCategory("cat1")).toHaveLength(2);
+    });
+
     it("keeps run marks when a series is deleted, so a new one does not repeat a date", async () => {
         store.saveSeries({ ...base, guildId: "g1" });
         await series.runSeries({ now: at("2026-09-10T20:00") });
@@ -374,11 +440,19 @@ describe("saving and the overview", () => {
         const out = await series.seriesOverview({ guildId: "g1", now: at("2026-09-14T12:00"), config: { categoryIds: ["cat1", "cat2"], categoryRaidTemplate: {} } });
         expect(out.categories.map((c) => c.id)).toEqual(["cat1", "cat2"]);
         const [row, empty] = out.categories;
-        expect(row).toMatchObject({ name: "Raids Mittwoch", summary: "Mi 19:30 · SSC + TK 25er · 6 Tage vorher", source: "eventhelper" });
-        expect(row.upcoming).toHaveLength(4);
-        expect(row.upcoming[0]).toMatchObject({ date: "2026-09-16", state: "due", previewName: "mi-16-09-ssc-tk" });
-        expect(row.upcoming[0].naming.label).toMatch(/abgeleitet/);
-        expect(empty.series).toBeNull();
+        expect(row).toMatchObject({ name: "Raids Mittwoch", source: "eventhelper" });
+        expect(row.series).toHaveLength(1);
+        const [only] = row.series;
+        expect(only).toMatchObject({ id: "cat1", leaderId: "", summary: "Mi 19:30 · SSC + TK 25er · 6 Tage vorher" });
+        expect(only.upcoming).toHaveLength(4);
+        expect(only.upcoming[0]).toMatchObject({ date: "2026-09-16", state: "due", previewName: "mi-16-09-ssc-tk" });
+        expect(only.upcoming[0].naming.label).toMatch(/abgeleitet/);
+        expect(empty.series).toEqual([]);
+        // a second one gets the name its channel would really get: with its leader's when the plain one is taken
+        store.saveSeries({ ...base, guildId: "g1", updatedBy: "u2" });
+        const again = await series.seriesOverview({ guildId: "g1", now: at("2026-09-14T12:00"), config: { categoryIds: ["cat1"], categoryRaidTemplate: {} } });
+        expect(again.categories[0].series.map((s) => s.leaderId)).toEqual(["", "u2"]);
+        expect(channelNaming.describeResult).toHaveBeenLastCalledWith(expect.anything(), expect.any(String), "ssc-tk", { unique: true, leaderName: "Leader u2" });
     });
 
     it("previews an unsaved series, or says what is wrong", async () => {
@@ -387,5 +461,11 @@ describe("saving and the overview", () => {
         expect(ok.upcoming[0].date).toBe("2026-09-19");
         const bad = await series.previewSeries({ guildId: "g1", input: { ...base, weekdays: [] } });
         expect(bad.error).toMatch(/Wochentag/);
+        // a new one beside another leader's shows its own dates, not that one's marks
+        store.saveSeries({ ...base, guildId: "g1", leaderId: "1" });
+        store.setRun("cat1", "2026-09-16", { status: "failed", at: at("2026-09-14T11:00"), error: "kaputt" });
+        const preview = async (input, user) => (await series.previewSeries({ guildId: "g1", input: { ...base, ...input }, user, now: at("2026-09-14T12:00") })).upcoming[0].state;
+        expect(await preview({ id: "cat1" })).toBe("failed");
+        expect(await preview({ id: "" }, { id: "2" })).toBe("due");
     });
 });

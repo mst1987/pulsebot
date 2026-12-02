@@ -807,6 +807,7 @@ describe("web/apiRoutes/settings", () => {
 
                 it("starts a new section on a switch, applies the series fix and tells the listeners", async () => {
                     seriesStore.saveSeries({ categoryId: "cat1", enabled: true, raidTemplateId: "t-tbc", weekdays: [1], time: "19:30" });
+                    settingsStore.getRaidTemplate.mockImplementation((_guildId, id) => (id === "t-tbc" ? { id, versionId: "tbc" } : null));
                     const seen = [];
                     const off = onCategoryVersionSwitch((sw, ctx) => { seen.push({ sw, user: ctx.user.id }); });
                     try {
@@ -825,6 +826,7 @@ describe("web/apiRoutes/settings", () => {
                         expect(seen).toEqual([{ sw: expect.objectContaining({ categoryId: "cat1", toVersion: "forever" }), user: "1" }]);
                     } finally {
                         off();
+                        settingsStore.getRaidTemplate.mockReset();
                     }
                 });
 

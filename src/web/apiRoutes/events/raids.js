@@ -172,16 +172,18 @@ const LEADER_NAMES_WAIT_MS = 400;
  * @param {{ id: string, name?: string }} user  the orga creating the event
  * @param {object|null} editEvent  the own event being edited, if any
  * @param {Set<string>|null} [scope]  only the events of these categories (the orga of a category, #728); null = all
+ * @param {string[]} [extraIds]  people who must be in the list (the leaders of the series, eventSeries.js)
  * @returns {Promise<{ id: string, name: string }[]>}
  */
-async function leaderCandidates(guildId, user, editEvent, scope = null) {
-    const ids = [String(user.id)];
+async function leaderCandidates(guildId, user, editEvent, scope = null, extraIds = []) {
+    const ids = [String(user.id), ...extraIds.filter(Boolean).map(String)];
     // the character a raider signed up with — the label while Discord has no name for them
     const characters = {};
     if (editEvent && editEvent.leaderId) ids.push(String(editEvent.leaderId));
     try {
         const events = (editEvent ? [editEvent] : eventStore.listEvents(guildId, { sinceSeconds: eventLookbackSince() }))
             .filter((ev) => !scope || scope.has(String(ev.categoryId || "")));
+        ids.push(...events.map((ev) => String(ev.leaderId || "")).filter(Boolean));
         for (const ev of events) {
             for (const s of listSignups(ev.id)) {
                 if (!s || !s.userId) continue;

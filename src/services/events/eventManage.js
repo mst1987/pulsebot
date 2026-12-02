@@ -30,7 +30,7 @@ const availability = require("../signups/availability");
 const profiles = require("../../stores/roster/raiderProfileStore");
 const reminderStore = require("../../stores/events/reminderStore");
 const seriesStore = require("../../stores/events/eventSeriesStore");
-const { takesDate } = require("./seriesDates");
+const { takesDate, withSeries } = require("./seriesDates");
 const logStore = require("../../stores/loot/logStore");
 const lootStore = require("../../stores/loot/lootStore");
 const channelNaming = require("../discord/channelNaming");
@@ -607,21 +607,31 @@ function deleteDm(event, lang = "de") {
 
 /**
  * A series (#289) must never create a deleted date anew: its run mark becomes
- * `deleted` — when the series made this event, or when it stood for that date
- * (`takesDate`: a hand-made raid of the series' leader or of nobody). Another
- * leader's raid leaves the date free, as it did before, and a mark that belongs
- * to another event of that day stays as it is.
+ * `deleted` — for the series that made this event, else for every series of the
+ * category whose date it stood for (`takesDate`: a hand-made raid of the series'
+ * leader or of nobody). Another leader's raid leaves the date free, as it did
+ * before, and a mark that belongs to another event of that day stays as it is.
  */
 function markSeriesDeleted(event, actor, now) {
     const categoryId = str(event.categoryId);
     if (!categoryId || !event.startTime) return false;
     const date = isoDay(event.startTime);
-    const mark = seriesStore.getRuns(categoryId)[date];
-    const series = seriesStore.getSeries(categoryId);
-    if (!mark && !(series && takesDate(series, event))) return false;
-    if (mark && mark.eventId && mark.eventId !== event.id) return false;
-    seriesStore.setRun(categoryId, date, { status: "deleted", at: now, eventId: event.id, error: "", deletedBy: actor.byName || actor.by });
-    return true;
+    const row = withSeries(event, event);
+    const ids = new Set([
+        ...seriesStore.seriesOfCategory(categoryId).map((s) => s.id),
+        // a deleted series keeps its marks, for a new one to take over
+        ...Object.keys(seriesStore.listRuns()).filter((id) => seriesStore.categoryOfSeries(id) === categoryId),
+    ]);
+    const marked = [...ids].filter((id) => {
+        const mark = seriesStore.getRuns(id)[date];
+        if (mark && mark.eventId) return mark.eventId === event.id;
+        const series = seriesStore.getSeries(id);
+        return !!series && takesDate(series, row);
+    });
+    for (const id of marked) {
+        seriesStore.setRun(id, date, { status: "deleted", at: now, eventId: event.id, error: "", deletedBy: actor.byName || actor.by });
+    }
+    return marked.length > 0;
 }
 
 /**

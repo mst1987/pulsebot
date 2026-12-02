@@ -10,6 +10,7 @@ const discord = require("../discord/discord");
 const { eventGuildIds } = require("../discord/roles/guildRoles");
 const { openToAll, inEventCategories } = require("./signupAccess");
 const { scopeOf, scopeCovers, eventServer } = require("./availabilityScope");
+const { leaderOf } = require("../events/seriesDates");
 const { filterOf, isEmptyFilter, weekdayOf, weekdayText, seriesText } = require("./availabilityFilter");
 
 /** How far back a leader's last raid may lie to be offered. */
@@ -85,6 +86,17 @@ function seriesChoice(id, series, config) {
     };
 }
 
+/** The choices of these series; of two that read the same (one template, day and time) each names its leader, when the leader is offered. */
+function tellApart(list, leaders, config) {
+    const choices = list.map((s) => seriesChoice(s.id, s, config));
+    const key = (c) => JSON.stringify([c.name, c.weekdays, c.time]);
+    return choices.map((c, i) => {
+        if (choices.filter((o) => key(o) === key(c)).length < 2) return c;
+        const leader = leaders.find((l) => l.id === leaderOf(list[i]));
+        return leader && leader.name ? { ...c, name: [c.name, leader.name].filter(Boolean).join(" · ") } : c;
+    });
+}
+
 /**
  * What an entry of this scope can be limited to: the leaders of its raids (from
  * LOOK_BACK_DAYS back on, who leads most first) and its categories' series. What the
@@ -120,7 +132,7 @@ function filterOptions(entry, { now = Date.now(), config } = {}) {
     return {
         useful,
         leaders,
-        series: [...series.map((s) => seriesChoice(s.id, s, cfg)), ...gone.map((id) => seriesChoice(id, null, cfg))],
+        series: [...tellApart(series, leaders, cfg), ...gone.map((id) => seriesChoice(id, null, cfg))],
     };
 }
 
