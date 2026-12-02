@@ -39,13 +39,7 @@ function weekdayOf(event) {
  * up in the series' run marks (they name the event they created; an "existing" one was made by hand).
  */
 function seriesOf(event) {
-    const own = str(event && event.seriesId);
-    if (own) return own;
-    const id = str(event && event.id);
-    if (!id) return "";
-    const hit = Object.entries(seriesStore.listRuns())
-        .find(([, runs]) => Object.values(runs || {}).some((mark) => mark && mark.status !== "existing" && str(mark.eventId) === id));
-    return hit ? hit[0] : "";
+    return str(event && event.seriesId) || seriesStore.seriesOfEvent(str(event && event.id));
 }
 
 /** Whether a raid passes an entry's filter (its scope and period are availabilityScope's). */

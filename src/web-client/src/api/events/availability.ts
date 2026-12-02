@@ -257,6 +257,8 @@ export type AbsencePeriod = {
     categoryName: string;
     byOrga: boolean;
     state: AbsencePeriodState;
+    /** The raids it is limited to; missing in older answers = every raid. */
+    filter?: AvailabilityEntry["filter"];
 };
 
 /** A single raid signed off from without a period covering it. */

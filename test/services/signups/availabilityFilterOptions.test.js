@@ -86,10 +86,23 @@ describe("filterOptions", () => {
 
     it("keeps offering what the entry names, whatever became of it", () => {
         seriesStore.saveSeries({ categoryId: "cat3", guildId: "g1", enabled: false, weekdays: [2], time: "20:00", title: "Aus" });
-        const found = options({ ...PUGS, filter: { leaderIds: [LEAD1], seriesIds: ["cat3", "gone"] } });
+        const CAT3 = { scope: [{ guildId: "g1", categoryIds: ["pugs", "cat3"] }] };
+        raid(-400, LEAD1);
+        const found = options({ ...CAT3, filter: { leaderIds: [LEAD1], seriesIds: ["cat3", "gone"] } });
         expect(found.useful).toBe(true);
         expect(found.leaders).toEqual([{ id: LEAD1, name: "Devihra" }]);
         expect(found.series).toEqual([{ id: "cat3", name: "Aus", weekdays: [2], time: "20:00" }, { id: "gone", name: "", weekdays: [], time: "" }]);
+    });
+
+    it("names nobody and nothing of another place, but keeps the ids", () => {
+        seriesStore.saveSeries({ categoryId: "secret", guildId: "g2", enabled: true, weekdays: [2], time: "20:00", title: "Geheim" });
+        raid(1, LEAD2, { guildId: "g2", categoryId: "secret" });
+        const filter = { leaderIds: [LEAD1, LEAD2], seriesIds: ["secret"] };
+        // LEAD1 is a member of g1 without ever having led a raid, LEAD2 leads on g2 only
+        const found = options({ ...PUGS, filter });
+        expect(found.leaders).toEqual([{ id: LEAD1, name: "" }, { id: LEAD2, name: "" }]);
+        expect(found.series).toEqual([{ id: "secret", name: "", weekdays: [], time: "" }]);
+        expect(filterView({ ...PUGS, filter })).toEqual({ weekdays: [], leaders: found.leaders, series: [{ id: "secret", name: "" }] });
     });
 
     it("is useful only where there is something to choose between", () => {
@@ -141,14 +154,16 @@ describe("loadFilterOptions / warmFilterNames", () => {
     });
 
     it("warms the names only of entries limited to leaders, an older entry's on every server", async () => {
-        await warmFilterNames([PUGS, { categoryId: "pugs", filter: { leaderIds: [LEAD2] } }]);
-        expect(discord.resolveUserNames.mock.calls.map(([g, ids]) => [g, ids])).toEqual([["g1", [LEAD2]], ["g2", [LEAD2]]]);
+        // one question per server, whatever the number of entries
+        await warmFilterNames([PUGS, { categoryId: "pugs", filter: { leaderIds: [LEAD2] } }, { ...PUGS, filter: { leaderIds: [LEAD1, LEAD2] } }]);
+        expect(discord.resolveUserNames.mock.calls.map(([g, ids]) => [g, ids])).toEqual([["g1", [LEAD2, LEAD1]], ["g2", [LEAD2]]]);
     });
 });
 
 describe("filterView / filterText", () => {
     it("names what an entry is limited to", () => {
         seriesStore.saveSeries({ categoryId: "pugs", guildId: "g1", enabled: true, weekdays: [4], time: "19:30", title: "Kara" });
+        raid(-400, LEAD1);
         const entry = { ...PUGS, filter: { weekdays: [6, 4], leaderIds: [LEAD1, "999"], seriesIds: ["pugs"] } };
         expect(filterView(entry)).toEqual({ weekdays: [4, 6], leaders: [{ id: LEAD1, name: "Devihra" }, { id: "999", name: "" }], series: [{ id: "pugs", name: "Kara" }] });
         expect(filterText(entry)).toBe("Do, Sa · Devihra, 999, Serie Kara");

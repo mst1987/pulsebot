@@ -212,6 +212,22 @@ describe("buildOverview", () => {
         expect(ids("")).toEqual(["older", "onG1", "onG2"]);
     });
 
+    it("an absence limited to weekdays counts only on those, a limited one is never a long one", () => {
+        entry("thu", "2030-03-18", "2030-04-30", { filter: { weekdays: [4] } });
+        entry("fri", "2030-03-18", "2030-03-28", { filter: { weekdays: [5] } });
+        entry("sunOnly", "2030-03-21", "2030-03-30", { filter: { weekdays: [7] } });
+        entry("lead", "2030-03-18", "2030-04-30", { filter: { leaderIds: ["l1"] } });
+        entry("all", "2030-03-18", "2030-04-30");
+        const view = overview.buildOverview({ now: NOW });
+        expect(view.tiles.today.sort()).toEqual(["all", "lead", "thu"]); // a Thursday
+        // next week is 25 to 31 March: the Friday entry ends on Thursday, the Sunday one on Saturday
+        expect(view.tiles.nextWeek.sort()).toEqual(["all", "lead", "thu"]);
+        expect(view.tiles.long).toEqual(["all"]);
+        const row = view.raiders.find((r) => r.userId === "thu");
+        expect(row).toMatchObject({ longest: 0, long: false });
+        expect(row.periods[0].filter).toEqual({ weekdays: [4], leaders: [], series: [] });
+    });
+
     it("a server-wide entry whose server has no active category shows only without a filter", () => {
         mockConfig = { categoryIds: ["mon"], guildId: "g1", discordServers: { servers: [{ guildId: "g1" }, { guildId: "g2" }] } };
         mockEvents.set("eh-a", raid("eh-a", "2030-03-25", { guildId: "g1" }));

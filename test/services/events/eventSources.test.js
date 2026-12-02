@@ -104,6 +104,9 @@ describe("services/events/eventSources", () => {
         expect(eventStore.listEvents).toHaveBeenCalledWith("g1", { untilSeconds: 2000, siblings: false });
         expect(stored.map((e) => [e.id, e.source])).toEqual([["eh-1", "eventhelper"], ["111", "raidhelper"]]);
         expect(stored[0]).toMatchObject({ categoryId: "cat1", categoryName: "Raids", channelName: "kara-do", setup: [] });
+        // what an absence's filter is read against
+        eventStore.listEvents.mockReturnValue([ownEvent({ startTime: 1800, leaderId: "lead1", seriesId: "s1" })]);
+        expect(sources.listStoredEvents("g1", { now: 2000 * 1000 })[0]).toMatchObject({ leaderId: "lead1", seriesId: "s1" });
     });
 
     it("resolves a stored event by id from the right source", () => {

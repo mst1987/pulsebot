@@ -117,9 +117,9 @@ function AvailabilityForm({ initialKind, own, initialTarget, initialCategory, ac
     // null = not touched yet: the start pick follows the raider's data (it changes with the orga's raider)
     const [scopePick, setScopePick] = useState<ScopePick | null>(() => (edit ? scopeFromEntry(edit.entry, edit.data.servers || []) : null));
     const [chosen, setChosen] = useState<CharPick>(() => (edit ? charsFromEntry(edit.entry, edit.data.characters) : {}));
-    const [filter, setFilter] = useState<AvailabilityFilter>(() => filterFromEntry(entry));
+    const [limits, setLimits] = useState<AvailabilityFilter>(() => filterFromEntry(entry));
     // what the preview last offered for the scope: kept while the next one is on its way
-    const [filters, setFilters] = useState<AvailabilityFilterOptions | null>(null);
+    const [limitOptions, setLimitOptions] = useState<AvailabilityFilterOptions | null>(null);
     const [off, setOff] = useState<Set<string>>(() => new Set());
     const [preview, setPreview] = useState<Preview>({ key: "", raids: null, problem: "" });
     const [busy, setBusy] = useState(false);
@@ -142,7 +142,7 @@ function AvailabilityForm({ initialKind, own, initialTarget, initialCategory, ac
     const input: AvailabilityInput = {
         kind, from, to, scope: parts,
         // an empty one only to lift the limit of the entry being edited
-        ...(isLimited(filter) || isLimited(filterFromEntry(entry)) ? { filter } : {}),
+        ...(isLimited(limits) || isLimited(filterFromEntry(entry)) ? { filter: limits } : {}),
         ...(presence ? { characters: chars } : {}),
         ...(target ? { userId: target.userId } : {}),
         ...(entry ? { id: entry.id } : {}),
@@ -158,7 +158,7 @@ function AvailabilityForm({ initialKind, own, initialTarget, initialCategory, ac
                 (r) => {
                     if (!live) return;
                     setPreview({ key: inputKey, raids: r.raids, problem: "" });
-                    setFilters(r.filters || null);
+                    setLimitOptions(r.filters || null);
                 },
                 (e: ApiError) => { if (live) setPreview({ key: inputKey, raids: null, problem: e.message }); },
             );
@@ -183,7 +183,7 @@ function AvailabilityForm({ initialKind, own, initialTarget, initialCategory, ac
         setTarget(raider);
         setScopePick(null);
         setChosen({});
-        setFilter(filterFromEntry(null));
+        setLimits(filterFromEntry(null));
         setOff(new Set());
     };
 
@@ -217,9 +217,9 @@ function AvailabilityForm({ initialKind, own, initialTarget, initialCategory, ac
     // the filter in words, with the names the preview offered
     const limit = filterLabel({
         filter: {
-            weekdays: filter.weekdays,
-            leaders: (filters?.leaders || []).filter((l) => filter.leaderIds.includes(l.id)),
-            series: (filters?.series || []).filter((s) => filter.seriesIds.includes(s.id)),
+            weekdays: limits.weekdays,
+            leaders: (limitOptions?.leaders || []).filter((l) => limits.leaderIds.includes(l.id)),
+            series: (limitOptions?.series || []).filter((s) => limits.seriesIds.includes(s.id)),
         },
     });
     // an entry may still be changed while it runs: its start may lie before today
@@ -308,7 +308,7 @@ function AvailabilityForm({ initialKind, own, initialTarget, initialCategory, ac
                                 placeholder={t("signups.availability.dialog.reasonPlaceholder")} onChange={(e) => setComment(e.target.value)} />
                         </div>
                     )}
-                    {filters?.useful && <FilterPicker filter={filter} options={filters} onChange={setFilter} />}
+                    {limitOptions?.useful && <FilterPicker filter={limits} options={limitOptions} onChange={setLimits} />}
                     <div className="field">
                         <span className="an-label">
                             {t("signups.availability.dialog.raids")}

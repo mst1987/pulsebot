@@ -284,6 +284,9 @@ function toStoredShape(ev, { config } = {}) {
         categoryId: ev.categoryId,
         categoryName: ev.categoryName,
         startTime: ev.startTime,
+        // an absence limited to leaders or series (availabilityFilter) is read against this row too
+        leaderId: ev.leaderId || "",
+        seriesId: ev.seriesId || "",
         signUps: ownSignUps(ev.id),
         setup: [],
         ...planFields(ev),
