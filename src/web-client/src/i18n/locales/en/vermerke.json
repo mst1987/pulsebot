@@ -164,6 +164,7 @@
         "personChange": "Other person",
         "level": "Level",
         "reason": "Reason",
+        "reasonPick": "Pick a reason first.",
         "expiry": "Expires",
         "expiryNever": "Never",
         "expiry30": "30 days",

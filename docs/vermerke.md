@@ -153,6 +153,10 @@ It is computed live per answer and **never stored** in the setup (`saveSetupDraf
 The proposal itself skips shadowbans (docs/setup.md "Shadowban"); placing by hand stays allowed. A roster manager
 gets the short form for every person of the server, a shared note shows everything on every linked server.
 
+The mark beside a name (`VermerkMark`) is a small square field in the level's colour with its symbol: filled red for a
+shadowban, framed for a warning (red) and a hint (amber). "Angemeldet" in the setup editor adds the word; a place in a
+group, the pool at the side and the dense lists show the symbol only. The reasons are in the tooltip.
+
 ## Hints from the data (#982)
 
 The bot **never makes a note itself** — it only proposes. The word is always "Hinweis", never "auffällig".

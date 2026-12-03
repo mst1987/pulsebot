@@ -51,7 +51,7 @@ function PersonChip({ p, status, onOpen, vermerke, lastNames }: { p: AttendanceP
             {prof ? <SpecTile iconUrl={prof.iconUrl} classColor={prof.classColor} size="sm" /> : null}
             <span {...classColorProps(prof?.classColor)}>{p.character ? shownCharacterName(label, lastNames) : `@${discordName}`}</span>
             {/* the note's mark (#981): the chip is a button, so the symbol and its tooltip only */}
-            <VermerkMark short={vermerke?.[p.id]} userId={p.id} link={false} size={13} />
+            <VermerkMark short={vermerke?.[p.id]} userId={p.id} link={false} />
             {!p.character && <Badge>{t("raidDetail.roster.noCharacter")}</Badge>}
             {status && status !== "signed" && <Badge tone={SIGNUP_META[status].tone}>{SIGNUP_META[status].label}</Badge>}
         </button>
@@ -141,7 +141,7 @@ function OwnSignupGroups({ signups, target, roleTargets, openPlayer, vermerke, l
                                             <span className="rd-pl-text">
                                                 <span className="rd-pnameline">
                                                     <span className={`rd-pname ${color.className || ""}`} style={color.style}>{s.character ? shownCharacterName(s.character, lastNames) : s.name}</span>
-                                                    <VermerkMark short={vermerke?.[s.userId]} userId={s.userId} link={false} size={13} />
+                                                    <VermerkMark short={vermerke?.[s.userId]} userId={s.userId} link={false} />
                                                 </span>
                                                 <span className="rd-pspec">{s.specLabel}</span>
                                             </span>

@@ -24,7 +24,8 @@ describe("ui/Badge", () => {
 
 describe("ui/Chip", () => {
     it("is a toggle button or a removable label, both a larger badge", () => {
-        expect(chip).toContain("[\"badge\", \"chip\", tone || \"\", className]");
+        // switched on it shows it by itself: a caller who forgot the tone left a pick unseen (the reason of a note)
+        expect(chip).toContain("[\"badge\", \"chip\", tone || (pressed ? \"accent\" : \"\"), className]");
         expect(chip).toMatch(/<button type="button" className=\{cls\} aria-pressed=\{pressed\}/);
         expect(chip).toContain("{onRemove && <RemoveX");
     });
