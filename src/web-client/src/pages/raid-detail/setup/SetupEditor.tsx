@@ -1019,10 +1019,12 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
                 <div className="se-bar-info">
                     <StatusBadge setup={setup} publish={data.publish} />
                     <PresenceChip editors={presence.editors} names={characters} />
-                    {/* while a raider is picked the counts make room for where to click next */}
-                    {selected
-                        ? <span className="se-bar-pick">{t("setup.editor.pickTarget")}</span>
-                        : <BarCounts counts={counts} />}
+                    {/* while a raider is picked the counts make room for where to click next — they keep their place,
+                        unseen, so the bar stays as high as it is and the groups under it do not move */}
+                    <span className={`se-bar-swap${selected ? " se-swapped" : ""}`}>
+                        <BarCounts counts={counts} />
+                        {selected && <span className="se-bar-pick">{t("setup.editor.pickTarget")}</span>}
+                    </span>
                     {lockedCount > 0 && (
                         <Badge tone="accent" icon={<LockIcon />} tip={t("setup.editor.lockedTip")} tipSub={t("setup.editor.lockedSub")}>
                             {t("setup.editor.locked", { count: lockedCount })}

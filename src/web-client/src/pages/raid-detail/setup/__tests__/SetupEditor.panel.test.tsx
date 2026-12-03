@@ -71,6 +71,23 @@ function withDruid(over: Partial<SetupEditorData> = {}, people: Partial<Record<s
     });
 }
 
+describe("nothing moves while a raider is picked", () => {
+    it("lays the hint over the counts, which keep their place in the bar", async () => {
+        const user = userEvent.setup();
+        await show(editorData());
+        const swap = document.querySelector<HTMLElement>(".se-bar-swap")!;
+        const fields = swap.querySelectorAll(".se-count-chip").length;
+        expect(fields).toBeGreaterThan(0);
+        expect(swap).not.toHaveClass("se-swapped");
+        await user.click(slot(MAGE.character));
+        expect(within(swap).getByText(t("setup.editor.pickTarget"))).toBeInTheDocument();
+        expect(swap).toHaveClass("se-swapped");
+        expect(swap.querySelectorAll(".se-count-chip")).toHaveLength(fields);
+        await user.keyboard("{Escape}");
+        expect(swap).not.toHaveClass("se-swapped");
+    });
+});
+
 describe("the raider panel", () => {
     it("is a drawer a click opens — nothing stands there before — drawn with attendance and a check for a confirmed link", async () => {
         const user = userEvent.setup();

@@ -61,7 +61,11 @@ function RaidTab({ raid, current, moving, editable, strength, weak, onSwitch, on
                     {t("setup.raidGroup.strength", { value: strength })}
                 </span>
             )}
-            {target ? <span className="se-raidtab-here">{t("setup.raidGroup.dropHere")}</span> : <span className={`se-raidtab-state se-st-${state}`}>{t(`setup.raidGroup.state.${state}`)}</span>}
+            {/* "Hierher" lies over the state, so a tab keeps its width while a raider moves */}
+            <span className={`se-raidtab-swap${target ? " se-swapped" : ""}`}>
+                <span className={`se-raidtab-state se-st-${state}`}>{t(`setup.raidGroup.state.${state}`)}</span>
+                {target && <span className="se-raidtab-here">{t("setup.raidGroup.dropHere")}</span>}
+            </span>
             {raid.index === 1 && <Badge tone="accent" className="se-raidtab-primary">{t("setup.raidGroup.primary")}</Badge>}
         </button>
     );
