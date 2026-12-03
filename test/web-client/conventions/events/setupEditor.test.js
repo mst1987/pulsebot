@@ -96,6 +96,15 @@ describe("setup editor conventions", () => {
         expect(css).not.toMatch(/\.se-lock-mark \{[^}]*flex: 0 0 auto/);
     });
 
+    it("stands still while a raider is picked or dragged: nothing folds, hints lie over what they replace", () => {
+        // the folded list made the page shorter under the pointer, and the browser scrolled up (December 2026)
+        for (const [rule] of css.matchAll(/[^{}]*\.se-pp-(?:dragging|picking)[^{}]*\{[^}]*\}/g)) expect(rule).not.toMatch(/height|display|margin/);
+        expect(css).toMatch(/\.se-swapped > :first-child \{ visibility: hidden; \}/);
+        expect(css).toMatch(/\.se-pp-take \{ position: absolute;/);
+        // the list scrolls in itself and keeps its height (usePoolHeights)
+        expect(css).toMatch(/\.se-pp-body \{[^}]*min-height: min\(var\(--se-pp-keep[^}]*max-height: var\(--se-pp-fit[^}]*overflow-y: auto/);
+    });
+
     it("keeps nothing clickable on a raider's line — the actions live in the panel", () => {
         // a button there once sat under the name and the confirm mark and could not be clicked
         expect(css).not.toMatch(/\.se-(lock|editbtn|confirmbtn) \{/);

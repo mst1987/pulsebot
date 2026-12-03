@@ -357,14 +357,14 @@ function SlotRow({ people, ui, layout, posted }: { people: SetupPerson[]; ui: In
                 {canTake && (
                     <button type="button" className="se-ph se-ph-take" onClick={() => ui.onDrop(target)}>{t("setup.group.here")}</button>
                 )}
-                {ui.editable && !canTake && (
+                {(ui.editable || posted !== undefined) && !canTake && (
                     <span className={`se-bench-drop${!people.length ? " se-empty" : ""}`} aria-hidden="true">
                         {column && !people.length
                             ? <>{t("setup.bench.dropHere")}{reach && <small>{reach}</small>}</>
                             : t("setup.bench.drop")}
                     </span>
                 )}
-                {!ui.editable && !people.length && <span className="se-row-empty">{t("setup.bench.nobody")}</span>}
+                {!ui.editable && posted === undefined && !people.length && <span className="se-row-empty">{t("setup.bench.nobody")}</span>}
             </div>
         </section>
     );
