@@ -79,10 +79,6 @@ export function addRaiderToRaid(
     return send("POST", "/api/raids/manage/raider", input);
 }
 
-export function removeRaiderFromRaid(input: { event: string; userId: string }): Promise<ManageResult> {
-    return send("POST", "/api/raids/manage/raider/remove", input);
-}
-
 export function cancelRaid(input: { event: string; reason: string; archiveChannel: boolean; notify: boolean }): Promise<ManageResult> {
     return send("POST", "/api/raids/manage/cancel", input);
 }

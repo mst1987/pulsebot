@@ -159,7 +159,6 @@
     "/api/raids/manage/move": "raids",
     "/api/raids/manage/signups": "raids",
     "/api/raids/manage/raider": "raids",
-    "/api/raids/manage/raider/remove": "raids",
     "/api/raids/manage/cancel": "raids",
     "/api/raids/manage/reopen": "raids",
     "/api/raids/manage/delete": "raids",
@@ -382,6 +381,7 @@
   ],
   "orgaScoped": [
     "DELETE /api/raids/series",
+    "DELETE /api/raids/setup/signup",
     "GET /api/dashboard/next-raid",
     "GET /api/raids/manage",
     "GET /api/raids/manage/move",
@@ -407,7 +407,6 @@
     "POST /api/raids/manage/delete",
     "POST /api/raids/manage/move",
     "POST /api/raids/manage/raider",
-    "POST /api/raids/manage/raider/remove",
     "POST /api/raids/manage/recreate-channel",
     "POST /api/raids/manage/reopen",
     "POST /api/raids/manage/signups",

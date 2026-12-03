@@ -22,7 +22,8 @@ const signupStore = require("../../../src/stores/events/signupStore");
 const profiles = require("../../../src/stores/roster/raiderProfileStore");
 const signupService = require("../../../src/services/signups/signupService");
 const setupEditor = require("../../../src/services/setup/setupEditor");
-const { signupEditView, changeSignupFromSetup } = require("../../../src/services/setup/setupSignup");
+const raidGroup = require("../../../src/services/events/raidGroup");
+const { signupEditView, changeSignupFromSetup, removeSignupFromSetup } = require("../../../src/services/setup/setupSignup");
 
 const ORGA = { id: "900000000000000001", name: "Orga" };
 const NOW = Date.now();
@@ -73,6 +74,112 @@ beforeEach(() => {
     signUp(NOPROFILE, "Ohneprofil", "Priest-Shadow", "signed", { profile: false });
     const proposed = setupEditor.proposeEventSetup(event.id, {}, { userId: ORGA.id, now: NOW });
     if (proposed.error) throw new Error(proposed.error);
+});
+
+describe("removeSignupFromSetup", () => {
+    const SECOND = { character: "Zweitchar", spec: "Priest-Holy", status: "late" };
+    const twoChars = (userId, first) => {
+        const saved = signupStore.saveSignup(event.id, userId, { characters: [first, SECOND], status: "signed", comment: "bis 22 Uhr" });
+        if (saved.error) throw new Error(saved.error);
+    };
+    const FIRST = { character: "Donnerfaust", spec: "Shaman-Enhancement", status: "signed" };
+
+    it("takes the further character out, the place and the first one stay", async () => {
+        twoChars(SHAMAN, FIRST);
+        const before = slotOf(SHAMAN);
+        const result = await removeSignupFromSetup(event.id, SHAMAN, { character: "zweitchar" }, { user: ORGA, now: NOW });
+        expect(result.error).toBeUndefined();
+        expect(result.message).toBe("Zweitchar aus der Anmeldung entfernt.");
+        const signup = signupStore.getSignup(event.id, SHAMAN);
+        expect(signup.characters.map((c) => c.character)).toEqual(["Donnerfaust"]);
+        expect(signup).toMatchObject({ status: "signed", comment: "bis 22 Uhr" });
+        expect(slotOf(SHAMAN)).toMatchObject({ group: before.group, place: before.place, character: "Donnerfaust" });
+        expect(eventStore.getEvent(event.id).log.at(-1)).toMatchObject({ action: "signupEdit", by: ORGA.id, detail: "Donnerfaust · ohne Zweitchar" });
+    });
+
+    it("takes the placed character out: the next one moves up with its own status and plays on the place", async () => {
+        twoChars(SHAMAN, FIRST);
+        const before = slotOf(SHAMAN);
+        const result = await removeSignupFromSetup(event.id, SHAMAN, { character: "Donnerfaust" }, { user: ORGA, now: NOW });
+        expect(result.error).toBeUndefined();
+        expect(result.warning).toBe("");
+        expect(signupStore.getSignup(event.id, SHAMAN)).toMatchObject({ character: "Zweitchar", spec: "Priest-Holy", role: "healer", status: "late" });
+        expect(slotOf(SHAMAN)).toMatchObject({ group: before.group, place: before.place, character: "Zweitchar", spec: "Priest-Holy", role: "healer" });
+        // the profile keeps its character
+        expect(profiles.getProfile(SHAMAN).characters.map((c) => c.name)).toEqual(["Donnerfaust"]);
+    });
+
+    it("refuses the only character and one that is not in the signup", async () => {
+        expect(await removeSignupFromSetup(event.id, SHAMAN, { character: "Donnerfaust" }, { user: ORGA, now: NOW })).toMatchObject({ status: 409, code: "last_character" });
+        // an empty name is a character nobody has, never "the whole signup"
+        expect(await removeSignupFromSetup(event.id, SHAMAN, { character: "" }, { user: ORGA, now: NOW })).toMatchObject({ status: 404, code: "character" });
+        expect(signupStore.getSignup(event.id, SHAMAN).characters).toHaveLength(1);
+    });
+
+    it("removes the whole signup: gone from groups, bench and \"Angemeldet\", logged as the orga", async () => {
+        const result = await removeSignupFromSetup(event.id, SHAMAN, {}, { user: ORGA, now: NOW });
+        expect(result.error).toBeUndefined();
+        expect(result.message).toBe("Anmeldung von Donnerfaust entfernt.");
+        expect(signupStore.getSignup(event.id, SHAMAN)).toBeNull();
+        const setup = eventStore.getEvent(event.id).setup;
+        expect(slotOf(SHAMAN)).toBeNull();
+        expect(setup.bench.concat(setup.pool).some((p) => p.userId === SHAMAN)).toBe(false);
+        expect(slotOf(uid(1))).not.toBeNull();
+        expect(eventStore.getEvent(event.id).log.at(-1)).toMatchObject({ action: "remove", by: ORGA.id, byName: "Orga", detail: "Donnerfaust" });
+        expect(await removeSignupFromSetup(event.id, SHAMAN, {}, { user: ORGA })).toMatchObject({ status: 404, code: "not_signed_up" });
+    });
+
+    describe("with a character the orga chose for the bench (#293)", () => {
+        const POOL = uid(22);
+        const benchOf = (userId) => eventStore.getEvent(event.id).setup.bench.find((b) => b.userId === userId);
+        beforeEach(() => {
+            twoChars(BENCHER, { character: "Wartebank", spec: "Mage-Arcane", status: "signed" });
+            const setup = eventStore.getEvent(event.id).setup;
+            const groups = setup.groups.map((g) => ({ index: g.index, slots: g.slots.filter((s) => s.userId !== BENCHER).map((s) => ({ userId: s.userId, character: s.character, spec: s.spec, role: s.role, pos: s.pos })) }));
+            const bench = setup.bench.filter((b) => b.userId !== BENCHER).map((b) => ({ userId: b.userId })).concat({ userId: BENCHER, character: "Zweitchar" });
+            const saved = setupEditor.saveEventSetup(event.id, { groups, bench }, { userId: ORGA.id, now: NOW });
+            if (saved.error) throw new Error(saved.error);
+            const approved = setupEditor.approveEventSetup(event.id, {}, { userId: ORGA.id, now: NOW });
+            if (approved.error) throw new Error(approved.error);
+            signUp(POOL, "Poolmann", "Rogue-Combat");
+        });
+
+        it("leaves the others on the bench as they are, and an approval stands", async () => {
+            const before = eventStore.getEvent(event.id).setup;
+            expect(benchOf(BENCHER).character).toBe("Zweitchar");
+            const result = await removeSignupFromSetup(event.id, POOL, {}, { user: ORGA, now: NOW });
+            expect(result).toMatchObject({ signup: null, warning: "" });
+            expect(benchOf(BENCHER)).toMatchObject({ character: "Zweitchar", spec: "Priest-Holy" });
+            expect(eventStore.getEvent(event.id).setup).toMatchObject({ status: before.status, version: before.version });
+        });
+
+        it("puts the next character on the bench when the chosen one is taken out", async () => {
+            const result = await removeSignupFromSetup(event.id, BENCHER, { character: "Zweitchar" }, { user: ORGA, now: NOW });
+            expect(result).toMatchObject({ warning: "" });
+            expect(benchOf(BENCHER)).toMatchObject({ character: "Wartebank", spec: "Mage-Arcane" });
+        });
+    });
+
+    it("works without a stored setup", async () => {
+        const plain = seed({ title: "Ohne Setup" });
+        signupStore.saveSignup(plain.id, SHAMAN, { character: "Donnerfaust", spec: "Shaman-Enhancement", status: "signed" });
+        const result = await removeSignupFromSetup(plain.id, SHAMAN, {}, { user: ORGA, now: NOW });
+        expect(result).toMatchObject({ signup: null, warning: "", live: false, others: [] });
+        expect(signupStore.getSignup(plain.id, SHAMAN)).toBeNull();
+    });
+
+    it("frees the place in another raid of the group too, opened from the first one", async () => {
+        const added = raidGroup.addRaid(event.id, { title: "Kara 2" }, { user: ORGA, now: NOW });
+        if (added.error) throw new Error(added.error);
+        const second = eventStore.listEvents("g1", { siblings: true }).find((e) => e.title === "Kara 2");
+        const moved = setupEditor.moveToRaid(event.id, { target: second.id, userId: SHAMAN }, { userId: ORGA.id, now: NOW });
+        if (moved.error) throw new Error(moved.error);
+        expect(JSON.stringify(eventStore.getEvent(second.id).setup.groups)).toContain(SHAMAN);
+        const result = await removeSignupFromSetup(event.id, SHAMAN, {}, { user: ORGA, now: NOW });
+        expect(result.error).toBeUndefined();
+        expect(signupStore.getSignup(event.id, SHAMAN)).toBeNull();
+        expect(JSON.stringify(eventStore.getEvent(second.id).setup.groups)).not.toContain(SHAMAN);
+    });
 });
 
 describe("changeSignupFromSetup", () => {

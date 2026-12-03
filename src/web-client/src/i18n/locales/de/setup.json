@@ -509,7 +509,15 @@
         "otherBadName": "Nur Buchstaben, 2–12 Zeichen.",
         "loading": "Lade Anmeldung …",
         "loadFailed": "Anmeldung nicht geladen: {message}",
-        "failed": "Anmeldung nicht gespeichert."
+        "failed": "Anmeldung nicht gespeichert.",
+        "signedWith": "Angemeldet mit",
+        "removeChar": "{character} aus der Anmeldung entfernen",
+        "removeCharTitle": "{character} aus der Anmeldung entfernen?",
+        "removeCharText": "Die anderen Charaktere bleiben angemeldet. Steht {character} im Setup, spielt dort der nächste aus der Anmeldung.",
+        "remove": "Anmeldung entfernen",
+        "removeTitle": "Anmeldung von {character} entfernen?",
+        "removeText": "Alle Charaktere dieser Anmeldung gehen raus, auch aus dem Setup. Der Raider bekommt keine Nachricht und kann sich neu anmelden. Zum Abmelden wähle stattdessen „Abmelden“.",
+        "removeFailed": "Nicht entfernt."
     },
     "raidGroup": {
         "aria": "Raids dieser Gruppe",

@@ -441,6 +441,11 @@ export function saveSetupSignup(eventId: string, input: SetupSignupInput): Promi
     return send("PUT", "/api/raids/setup/signup", { event: eventId, ...input });
 }
 
+/** Take one character out of a raider's signup, or (without `character`) the whole signup — answers like saveSetupSignup. */
+export function removeSetupSignup(eventId: string, input: { userId: string; character?: string }): Promise<SetupEditorData & { warning?: string }> {
+    return send("DELETE", "/api/raids/setup/signup", { event: eventId, ...input });
+}
+
 /** What PUT /api/raids/setup takes: who stands where, and what is locked. */
 export type SetupPlacementInput = {
     version: number;

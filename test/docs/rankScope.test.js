@@ -43,6 +43,7 @@ const ALLOWED = {
     "events/setup.js:postExtraRole": AVOID_COUNT,
     "events/setup.js:getSignupEdit": AVOID_COUNT,
     "events/setup.js:putSignupEdit": AVOID_COUNT,
+    "events/setup.js:deleteSignup": AVOID_COUNT,
     "events/setup.js:postMoveRaid": AVOID_COUNT,
     "loot/lootCouncil.js:getExport": "characterMap gives only class and spec of the asked name (the gear behind it: see the follow-up in #1072)",
     "roster/profile.js:putProfile": "writes the caller's own profile (user.id); the list only drops unknown wish ids",

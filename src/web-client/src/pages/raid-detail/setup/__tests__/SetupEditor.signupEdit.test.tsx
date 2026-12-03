@@ -75,6 +75,61 @@ const dialog = () => screen.getByRole("dialog");
 const calls = (method: string, path: string) => vi.mocked(client.send).mock.calls.filter(([m, p]) => m === method && p === path);
 
 describe("Anmeldung bearbeiten", () => {
+    const TWO: SetupSignupEdit = {
+        ...IGNIS_EDIT,
+        characters: [{ character: "Ignis", spec: "Mage-Fire", status: "signed" }, { character: "Lichtblick", spec: "Priest-Holy", status: "signed" }],
+        options: [...IGNIS_EDIT.options, { character: "Lichtblick", key: "lichtblick", classId: "Priest", classLabel: "Priester", classColor: "#ffffff", classIcon: "", inProfile: true, specs: [spec("Priest-Holy", "Heilig", "healer", true)] }],
+    };
+    const openIgnis = async (user: ReturnType<typeof userEvent.setup>) => {
+        await show();
+        await user.pointer({ keys: "[MouseRight]", target: slot("Ignis") });
+        await within(dialog()).findByRole("radiogroup", { name: t("setup.signupEdit.status") });
+    };
+    /** The question on top of the dialog. */
+    const question = async (title: string) => (await screen.findByText(title)).closest("dialog") as HTMLElement;
+
+    it("takes one of two characters out after asking, the dialog stays on what is left", async () => {
+        const user = userEvent.setup();
+        edit = TWO;
+        await openIgnis(user);
+        const edited = dialog();
+        await user.click(within(edited).getByRole("button", { name: t("setup.signupEdit.removeChar", { character: "Lichtblick" }) }));
+        const ask = await question(t("setup.signupEdit.removeCharTitle", { character: "Lichtblick" }));
+        expect(calls("DELETE", "/api/raids/setup/signup")).toHaveLength(0);
+        edit = IGNIS_EDIT;
+        await user.click(within(ask).getByRole("button", { name: t("common.remove") }));
+        await waitFor(() => expect(calls("DELETE", "/api/raids/setup/signup")).toHaveLength(1));
+        expect(calls("DELETE", "/api/raids/setup/signup")[0][2]).toEqual({ event: EVENT_ID, userId: MAGE.userId, character: "Lichtblick" });
+        // one character left: no list any more, the last one goes only with the signup
+        await waitFor(() => expect(within(edited).queryByText(t("setup.signupEdit.signedWith"))).not.toBeInTheDocument());
+        expect(edited).toBeInTheDocument();
+    });
+
+    it("removes the whole signup after asking and closes", async () => {
+        const user = userEvent.setup();
+        await openIgnis(user);
+        expect(within(dialog()).queryByText(t("setup.signupEdit.signedWith"))).not.toBeInTheDocument();
+        await user.click(within(dialog()).getByRole("button", { name: t("setup.signupEdit.remove") }));
+        const ask = await question(t("setup.signupEdit.removeTitle", { character: "Ignis" }));
+        await user.click(within(ask).getByRole("button", { name: t("setup.signupEdit.remove") }));
+        await waitFor(() => expect(calls("DELETE", "/api/raids/setup/signup")).toHaveLength(1));
+        expect(calls("DELETE", "/api/raids/setup/signup")[0][2]).toEqual({ event: EVENT_ID, userId: MAGE.userId });
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
+    it("removes nothing when the question is cancelled, and says why a removal failed", async () => {
+        const user = userEvent.setup();
+        await openIgnis(user);
+        const edited = dialog();
+        await user.click(within(edited).getByRole("button", { name: t("setup.signupEdit.remove") }));
+        await user.click(within(await question(t("setup.signupEdit.removeTitle", { character: "Ignis" }))).getByRole("button", { name: t("common.cancel") }));
+        expect(calls("DELETE", "/api/raids/setup/signup")).toHaveLength(0);
+        vi.mocked(client.send).mockImplementation((method: string) => (method === "DELETE" ? Promise.reject(new Error("Geht gerade nicht.")) : Promise.resolve(page)));
+        await user.click(within(edited).getByRole("button", { name: t("setup.signupEdit.remove") }));
+        await user.click(within(await question(t("setup.signupEdit.removeTitle", { character: "Ignis" }))).getByRole("button", { name: t("setup.signupEdit.remove") }));
+        expect(await within(edited).findByRole("alert")).toHaveTextContent("Geht gerade nicht.");
+    });
+
     it("changes status and spec of a placed raider — the answer keeps Ignis on the place, now as frost", async () => {
         const user = userEvent.setup();
         await show();

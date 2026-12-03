@@ -134,7 +134,7 @@ function OwnSignupGroups({ signups, target, roleTargets, openPlayer, vermerke, l
                                             onOpen={openPlayer && (() => openPlayer({
                                                 name: s.character || s.name, discordName: s.name || undefined, classColor: s.classColor,
                                                 className: s.className, specName: s.specLabel, iconUrl: wowIconUrl(s.specIcon, 36),
-                                                role: s.role || undefined, status: s.status,
+                                                role: s.role || undefined, status: s.status, signupUserId: s.userId,
                                             }))}
                                         >
                                             <SpecTile iconUrl={s.specIcon ? wowIconUrl(s.specIcon, 36) : undefined} classColor={s.classColor} />

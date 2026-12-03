@@ -45,6 +45,8 @@ export type PlayerRef = {
     role?: SetupRole;
     group?: string;
     status?: SignupStatus | "missing";
+    /** Whose signup of this raid it is — the orga may edit it from the dialog. Absent without a signup. */
+    signupUserId?: string;
 };
 
 /** Roles in the order a raid lead reads a comp. */
@@ -124,5 +126,6 @@ export function personRef(p: AttendancePerson, status?: SignupStatus | "missing"
         name: personLabel(p), discordName: p.character ? (p.displayName || p.id) : undefined,
         classColor: prof?.classColor, className: prof?.className, specName: prof?.specName, iconUrl: prof?.iconUrl,
         status: status ?? p.status,
+        signupUserId: (status ?? p.status) === "missing" ? undefined : p.id,
     };
 }

@@ -118,6 +118,8 @@
     "player": {
         "kicker": "Raider",
         "charPage": "Charakterseite",
+        "editSignup": "Anmeldung bearbeiten",
+        "editSignupSub": "Anmeldeart, Charakter und Spec ändern oder die Anmeldung entfernen.",
         "noReaction": "ohne Reaktion",
         "notInSetup": "nicht im Setup",
         "raidsTip": "Raids der letzten 8 Wochen",

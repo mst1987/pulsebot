@@ -22,7 +22,6 @@ jest.mock("../../../../src/services/events/eventManage", () => ({
     setSignupsOpen: jest.fn(async () => ({ status: 200, body: { message: "ok" } })),
     raiderCandidates: jest.fn(async () => ({ status: 200, body: { raiders: [], classes: [] } })),
     addRaider: jest.fn(async () => ({ error: { status: 400, code: "spec", message: "Bitte eine Spezialisierung wählen." } })),
-    removeRaider: jest.fn(async () => ({ status: 200, body: { message: "ausgetragen" } })),
     cancelEvent: jest.fn(async () => ({ status: 200, body: { message: "abgesagt" } })),
     reopenEvent: jest.fn(async () => ({ status: 200, body: { message: "offen" } })),
     deleteEvent: jest.fn(async () => ({ status: 200, body: { message: "gelöscht", warnings: [] } })),
@@ -48,7 +47,7 @@ const ORGA = { id: "orga", name: "Orga", isAdmin: false, isOrga: true, access: {
 const READER = { id: "reader", isAdmin: false, access: { raids: { read: true, write: false } } };
 const PATHS = [
     "/api/raids/manage", "/api/raids/manage/move", "/api/raids/manage/signups", "/api/raids/manage/raider",
-    "/api/raids/manage/raider/remove", "/api/raids/manage/cancel", "/api/raids/manage/reopen", "/api/raids/manage/delete",
+    "/api/raids/manage/cancel", "/api/raids/manage/reopen", "/api/raids/manage/delete",
     "/api/raids/manage/recreate-channel",
 ];
 
@@ -90,7 +89,7 @@ describe("access", () => {
             expect(status(r)).toBe(403);
             expect(body(r).error.code).toBe("orga_only");
         }
-        for (const handler of [route.postMove, route.postSignups, route.postRaider, route.postRaiderRemove, route.postCancel, route.postReopen, route.postDelete, route.postRecreateChannel]) {
+        for (const handler of [route.postMove, route.postSignups, route.postRaider, route.postCancel, route.postReopen, route.postDelete, route.postRecreateChannel]) {
             const r = await call(handler, raiderWriter, { event: "eh-a" });
             expect(status(r)).toBe(403);
         }
@@ -123,8 +122,6 @@ describe("handlers", () => {
         const add = await call(route.postRaider, ORGA, { event: "eh-a", userId: "1", character: "A", spec: "" });
         expect(status(add)).toBe(400);
         expect(manage.addRaider).toHaveBeenCalledWith(expect.objectContaining({ status: "signed", character: "A" }));
-        await call(route.postRaiderRemove, ORGA, { event: "eh-a", userId: "1" });
-        expect(manage.removeRaider).toHaveBeenCalledWith(expect.objectContaining({ userId: "1" }));
         await call(route.postCancel, ORGA, { event: "eh-a", reason: "Zu wenig Heiler", archiveChannel: true });
         expect(manage.cancelEvent).toHaveBeenCalledWith(expect.objectContaining({ reason: "Zu wenig Heiler", archiveChannel: true, notify: true }));
         const reopen = await call(route.postReopen, ORGA, { event: "eh-a" });

@@ -80,7 +80,6 @@ jest.mock("../../../../src/services/events/eventManage", () => ({
     setSignupsOpen: jest.fn(async () => ({ status: 200, body: { message: "ok" } })),
     raiderCandidates: jest.fn(async () => ({ status: 200, body: { raiders: [], classes: [] } })),
     addRaider: jest.fn(async () => ({ status: 200, body: { message: "angemeldet" } })),
-    removeRaider: jest.fn(async () => ({ status: 200, body: { message: "ausgetragen" } })),
     cancelEvent: jest.fn(async () => ({ status: 200, body: {} })),
     reopenEvent: jest.fn(async () => ({ status: 200, body: {} })),
     deleteEvent: jest.fn(async () => ({ status: 200, body: {} })),
@@ -144,7 +143,6 @@ const callsFor = (event) => ({
     "POST /api/raids/manage/signups": { event, open: false },
     "GET /api/raids/manage/raider": { event },
     "POST /api/raids/manage/raider": { event, userId: "200000000000000001", character: "Neu", spec: "Mage-Fire" },
-    "POST /api/raids/manage/raider/remove": { event, userId: "h1" },
     "POST /api/raids/notify": { event, templateId: "tpl", channelId: "c-elsewhere", roleIds: [] },
     "POST /api/raids/ping-missing": { event, text: "Bitte anmelden" },
     "POST /api/raids/invite-call": { event },
@@ -162,7 +160,6 @@ describe("the orga of a category (a manager of its roster)", () => {
         expect(manage.setSignupsOpen).toHaveBeenCalledWith(expect.objectContaining({ eventId: own.id, open: false, user: MANAGER }));
         expect(manage.raiderCandidates).toHaveBeenCalledWith({ guildId: "g1", eventId: own.id, visibleIds: expect.any(Set) });
         expect(manage.addRaider).toHaveBeenCalledWith(expect.objectContaining({ eventId: own.id, character: "Neu" }));
-        expect(manage.removeRaider).toHaveBeenCalledWith(expect.objectContaining({ eventId: own.id, userId: "h1" }));
         expect(pingMissingRaiders).toHaveBeenCalledWith(expect.objectContaining({ eventId: own.id }));
         expect(callInvite).toHaveBeenCalledWith(expect.objectContaining({ eventId: own.id, userId: "mgr" }));
     });
@@ -214,7 +211,7 @@ describe("the orga of a category (a manager of its roster)", () => {
         }
         expect(eventStore.getEvent(foreign.id)).toEqual(before);
         expect(signupStore.listSignups(foreign.id)).toEqual(signupsBefore);
-        for (const fn of [manage.setSignupsOpen, manage.raiderCandidates, manage.addRaider, manage.removeRaider, discord.postAnnouncement, pingMissingRaiders, callInvite]) {
+        for (const fn of [manage.setSignupsOpen, manage.raiderCandidates, manage.addRaider, discord.postAnnouncement, pingMissingRaiders, callInvite]) {
             expect(fn).not.toHaveBeenCalled();
         }
     });

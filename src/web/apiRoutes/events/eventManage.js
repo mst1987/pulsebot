@@ -9,7 +9,6 @@
 //   POST /api/raids/manage/signups                     { event, open }
 //   GET  /api/raids/manage/raider?event=               who can be signed up, with characters
 //   POST /api/raids/manage/raider                      { event, userId, character, spec, status, comment }
-//   POST /api/raids/manage/raider/remove               { event, userId }
 //   POST /api/raids/manage/cancel                      { event, reason, archiveChannel, notify }
 //   POST /api/raids/manage/reopen                      { event }
 //   POST /api/raids/manage/delete                      { event, archiveChannel, notify, confirmStarted }
@@ -116,10 +115,6 @@ const postRaider = action(async ({ user, body: b, req, res }) => {
     }));
 });
 
-const postRaiderRemove = action(async ({ user, body, req, res }) => {
-    sendResult(res, await manage.removeRaider({ guildId: activeGuildFor(req), eventId: body.event, userId: body.userId, user, byName: user.name }));
-});
-
 const postCancel = action(async ({ user, body, req, res }) => {
     sendResult(res, await manage.cancelEvent({
         guildId: activeGuildFor(req), eventId: body.event, reason: body.reason,
@@ -153,7 +148,6 @@ const routes = [
     { method: "POST", path: "/api/raids/manage/signups", handler: postSignups, area: "raids" },
     { method: "GET", path: "/api/raids/manage/raider", handler: getRaiderCandidates, area: "raids" },
     { method: "POST", path: "/api/raids/manage/raider", handler: postRaider, area: "raids" },
-    { method: "POST", path: "/api/raids/manage/raider/remove", handler: postRaiderRemove, area: "raids" },
     { method: "POST", path: "/api/raids/manage/cancel", handler: postCancel, area: "raids" },
     { method: "POST", path: "/api/raids/manage/reopen", handler: postReopen, area: "raids" },
     { method: "POST", path: "/api/raids/manage/delete", handler: postDelete, area: "raids" },
@@ -161,6 +155,6 @@ const routes = [
 ];
 
 module.exports = {
-    getManage, getMovePreview, postMove, postSignups, getRaiderCandidates, postRaider, postRaiderRemove, postCancel, postReopen, postDelete, postRecreateChannel,
+    getManage, getMovePreview, postMove, postSignups, getRaiderCandidates, postRaider, postCancel, postReopen, postDelete, postRecreateChannel,
     routes,
 };
