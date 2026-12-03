@@ -5,7 +5,7 @@
 // apply to the orga; a character that is new is added to the raider's profile.
 import { useEffect, useMemo, useState } from "react";
 import {
-    addRaiderToRaid, getRaiderCandidates, removeRaiderFromRaid,
+    addRaiderToRaid, getRaiderCandidates, removeSetupSignup,
     type ApiError, type ManageRaider, type SignupStatus } from "../../../api";
 import { useApi } from "../../../hooks/useApi";
 import { Modal, useConfirm } from "../../../components/ui/overlay/Modal";
@@ -88,9 +88,9 @@ export default function RaiderModal({ ctx, open, onClose }: { ctx: RaidCtx; open
         const who = raider.signup?.character || raider.name;
         if (!(await ask({ title: t("raidManage.raider.removeTitle", { who }), text: t("raidManage.raider.removeText"), action: t("raidManage.raider.remove") }))) return;
         try {
-            const r = await removeRaiderFromRaid({ event: eventId, userId: raider.userId });
+            const r = await removeSetupSignup(eventId, { userId: raider.userId });
             onClose();
-            onChanged(r.message);
+            onChanged(r.message || "");
         } catch (err) {
             toast((err as ApiError).message, "err");
         }

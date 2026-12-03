@@ -509,7 +509,15 @@
         "otherBadName": "Letters only, 2-12 characters.",
         "loading": "Loading signup …",
         "loadFailed": "Signup not loaded: {message}",
-        "failed": "Signup not saved."
+        "failed": "Signup not saved.",
+        "signedWith": "Signed up with",
+        "removeChar": "Remove {character} from the signup",
+        "removeCharTitle": "Remove {character} from the signup?",
+        "removeCharText": "The other characters stay signed up. If {character} is in the setup, the next one of the signup plays there.",
+        "remove": "Remove signup",
+        "removeTitle": "Remove {character}'s signup?",
+        "removeText": "Every character of this signup goes, also from the setup. The raider gets no message and can sign up again. To sign them off, pick the sign-off status instead.",
+        "removeFailed": "Not removed."
     },
     "raidGroup": {
         "aria": "Raids of this group",

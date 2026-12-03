@@ -224,7 +224,7 @@ const callsFor = (event, categoryId) => ({
 
 // the other parts' orgaScoped routes in these files (#726, #727 - their own tests)
 const OTHER_PARTS = new Set([
-    "POST /api/raids/manage/signups", "GET /api/raids/manage/raider", "POST /api/raids/manage/raider", "POST /api/raids/manage/raider/remove",
+    "POST /api/raids/manage/signups", "GET /api/raids/manage/raider", "POST /api/raids/manage/raider", "DELETE /api/raids/setup/signup",
     "POST /api/raids/notify", "POST /api/raids/ping-missing", "POST /api/raids/invite-call", "POST /api/raids/post-raidplan",
 ]);
 

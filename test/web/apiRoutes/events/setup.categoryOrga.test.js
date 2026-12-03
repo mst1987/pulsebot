@@ -159,6 +159,7 @@ describe("the orga of a category (a manager of its roster)", () => {
             "POST /api/raids/setup/extra-role": { event: f, userId: "t1", role: "healer", on: false },
             "GET /api/raids/setup/signup": { event: f, user: "h1" },
             "PUT /api/raids/setup/signup": { event: f, userId: "h1", status: "absence" },
+            "DELETE /api/raids/setup/signup": { event: f, userId: "h1" },
             "POST /api/raids/setup/search/text": { event: f, roles: { tank: 1 }, buffs: [] },
             "POST /api/raids/setup/search": { event: f, text: "Suchen Heiler" },
             "POST /api/raids/setup/explain": { event: f },

@@ -118,6 +118,8 @@
     "player": {
         "kicker": "Raider",
         "charPage": "Character page",
+        "editSignup": "Edit signup",
+        "editSignupSub": "Change status, character and spec or remove the signup.",
         "noReaction": "no reaction",
         "notInSetup": "not in setup",
         "raidsTip": "Raids of the last 8 weeks",

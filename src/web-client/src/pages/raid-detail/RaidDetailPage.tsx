@@ -20,7 +20,7 @@ import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom
 import {
     canAccess, getRaidDetail, recreateChannel, reopenRaid, setRaidSignupsOpen, setRaidplanLink,
     type ApiError, type RaidDetailModal, type RaidEventSteps,
-    type RaidPrimaryAction, type RaidStep, type RaidStepDeed } from "../../api";
+    removeSetupSignup, saveSetupSignup, type RaidPrimaryAction, type RaidStep, type RaidStepDeed } from "../../api";
 import { useApi } from "../../hooks/useApi";
 import { useFollowVersion } from "../../hooks/useFollowVersion";
 import { useConfirm } from "../../components/ui/overlay/Modal";
@@ -58,6 +58,7 @@ import PingModal from "./modals/PingModal";
 import PlayerModal from "./modals/PlayerModal";
 import LootAddModal from "./modals/LootAddModal";
 import LogAssignModal from "./modals/LogAssignModal";
+import { SignupEditModal } from "./setup/SignupEditModal";
 import type { PlayerRef, RaidCtx } from "./meta";
 import "../../styles/raid-detail.css";
 import RaidLoader from "../../components/ui/layout/RaidLoader";
@@ -119,6 +120,8 @@ export default function RaidDetailPage() {
     useFollowVersion(data ? data.versionId || data.archived?.versionId || "" : "", () => navigate("/raids"));
     const [modal, setModal] = useState<RaidDetailModal | null>(legacy?.modal || null);
     const [player, setPlayer] = useState<PlayerRef | null>(null);
+    // "Anmeldung bearbeiten" from the player dialog (the setup editor opens its own)
+    const [signupOf, setSignupOf] = useState<PlayerRef | null>(null);
     // "Raidplan aktivieren" of a Raid-Helper event (docs/raidplan.md, "Raid-Helper-Events")
     const [linkOpen, setLinkOpen] = useState(false);
     // "Kanal anlegen" beside the head's "Kanal fehlt" (#537's action, the dashboard has it too)
@@ -363,7 +366,10 @@ export default function RaidDetailPage() {
                     <PingModal ctx={ctx} open={modal === "ping"} onClose={close} />
                     <LootAddModal ctx={ctx} open={modal === "loot"} onClose={close} />
                     <LogAssignModal ctx={ctx} open={modal === "log"} onClose={close} />
-                    <PlayerModal ctx={ctx} player={player} onClose={() => setPlayer(null)} />
+                    <PlayerModal ctx={ctx}
+                        player={player} onClose={() => setPlayer(null)}
+                        onEditSignup={canManage ? (p) => { setPlayer(null); setSignupOf(p); } : undefined}
+                    />
                 </>
             )}
             {data.raidplanPost && hasPlan && <RaidplanPostModal ctx={ctx} open={modal === "raidplan"} onClose={close} />}
@@ -373,6 +379,14 @@ export default function RaidDetailPage() {
                     <CancelModal ctx={ctx} open={modal === "cancel"} onClose={close} />
                     <DeleteModal ctx={ctx} open={modal === "delete"} onClose={close} />
                     <RaiderModal ctx={ctx} open={modal === "raider"} onClose={close} />
+                    {signupOf?.signupUserId && (
+                        <SignupEditModal
+                            eventId={data.event.id} onClose={() => setSignupOf(null)}
+                            person={{ userId: signupOf.signupUserId, character: signupOf.name, classColor: signupOf.classColor || "", iconUrl: signupOf.iconUrl }}
+                            onSave={async (input) => { afterChange((await saveSetupSignup(data.event.id, input)).message || ""); }}
+                            onRemove={async (input) => { afterChange((await removeSetupSignup(data.event.id, input)).message || ""); }}
+                        />
+                    )}
                     <HistoryModal ctx={ctx} open={modal === "history"} onClose={close} />
                     <InviteModal ctx={ctx} open={modal === "invite"} onClose={close} />
                 </>

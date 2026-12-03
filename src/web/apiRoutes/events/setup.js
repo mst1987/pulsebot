@@ -28,6 +28,7 @@
 //                                              and what the orga may change it to (#521)
 //   PUT  /api/raids/setup/signup              raids write: change it — status, character,
 //                                              spec — as the orga; the setup follows
+//   DELETE /api/raids/setup/signup            raids write: one character out of the signup, or all of it
 //   POST /api/raids/setup/move-raid           raids write: a raider into another raid of the
 //                                              event's raid group (#811)
 //   POST /api/raids/setup/raid-add            raids write: "Weiteren Raid hinzufügen" — a further
@@ -511,10 +512,27 @@ const getSignupEdit = withUser({ orgaScoped: BY_QUERY, write: "raids" }, async (
 const putSignupEdit = withUser({ orgaScoped: BY_EVENT, write: "raids", csrf: true, body: true, archived: BY_EVENT }, async ({ user, body, req, res }) => {
     if (!eventOf(res, body.event)) return;
     const result = await setupSignup.changeSignupFromSetup(String(body.event).trim(), body.userId, body, { user });
-    if (result.error) return error(res, result.status || 400, result.code || "failed", result.error);
-    const failed = await followLive(result, user);
-    await answer({ res, user, req }, { event: result.event }, { message: failed ? `${result.message} ${failed}` : result.message, warning: result.warning || "" });
+    await answerSignup({ res, user, req }, result);
 });
+
+/**
+ * DELETE /api/raids/setup/signup — body `{ event, userId, character? }`: the orga takes one character out of a raider's
+ * signup, without `character` the whole signup. 409 `last_character` for the only one.
+ */
+const deleteSignup = withUser({ orgaScoped: BY_EVENT, write: "raids", csrf: true, body: true, archived: BY_EVENT }, async ({ user, body, req, res }) => {
+    if (!eventOf(res, body.event)) return;
+    const character = body.character === undefined || body.character === null ? undefined : String(body.character);
+    await answerSignup({ res, user, req }, await setupSignup.removeSignupFromSetup(String(body.event).trim(), body.userId, { character }, { user }));
+});
+
+/** The answer to a changed signup: every posted setup that changed with it follows, then the editor's payload. */
+async function answerSignup({ res, user, req }, result) {
+    if (result.error) return error(res, result.status || 400, result.code || "failed", result.error);
+    let failed = await followLive(result, user);
+    // a raid group (#811): the raider may stand in another raid than the one shown
+    for (const other of result.others || []) failed = (await followLive(other, user)) || failed;
+    await answer({ res, user, req }, { event: result.event }, { message: failed ? `${result.message} ${failed}` : result.message, warning: result.warning || "" });
+}
 
 /** POST /api/raids/setup/search/text — body `{ event, roles, buffs }`: the message for needs the orga edited (nothing is posted). */
 const postSearchText = withUser({ orgaScoped: BY_EVENT, write: "raids", csrf: true, body: true }, async ({ body, res }) => {
@@ -642,6 +660,7 @@ const routes = [
     { method: "POST", path: "/api/raids/setup/extra-role", handler: postExtraRole, area: "raids" },
     { method: "GET", path: "/api/raids/setup/signup", handler: getSignupEdit, area: "raids" },
     { method: "PUT", path: "/api/raids/setup/signup", handler: putSignupEdit, area: "raids" },
+    { method: "DELETE", path: "/api/raids/setup/signup", handler: deleteSignup, area: "raids" },
     { method: "POST", path: "/api/raids/setup/search/text", handler: postSearchText, area: "raids" },
     { method: "POST", path: "/api/raids/setup/search", handler: postSearchMessage, area: "raids" },
     // Spends the bot's one Anthropic key, shared by all servers (#1072).
@@ -652,4 +671,4 @@ const routes = [
     { method: "POST", path: "/api/raids/setup/raid-remove", handler: postRaidRemove, area: "raids" },
 ];
 
-module.exports = { getSetup, postPresence, postPropose, putSetup, postApprove, postPublish, postPingText, postPing, postConfirm, postConfirmAll, postExtraRole, getSignupEdit, putSignupEdit, postSearchMessage, postSearchText, postExplain, getExplain, postMoveRaid, postRaidAdd, postRaidRemove, EXPLAIN_SECTION, LOOT_SECTION, routes };
+module.exports = { getSetup, postPresence, postPropose, putSetup, postApprove, postPublish, postPingText, postPing, postConfirm, postConfirmAll, postExtraRole, getSignupEdit, putSignupEdit, deleteSignup, postSearchMessage, postSearchText, postExplain, getExplain, postMoveRaid, postRaidAdd, postRaidRemove, EXPLAIN_SECTION, LOOT_SECTION, routes };

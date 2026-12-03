@@ -33,7 +33,7 @@
 // and "Freie Plätze füllen" run over every raid; approving and posting stay per raid.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { addGroupRaid, moveToGroupRaid, removeGroupRaid, approveRaidSetup, getRaidSetup, loadSetupLoot, pingSetup, previewSetupPing, proposeRaidSetup, publishRaidSetup, saveRaidSetup, saveSetupExtraRole, saveSetupPingText, saveSetupSignup, setSetupConfirmation, confirmAllSetup, updateRaidSize, setLeads, type ApiError, type SetupConfirmation, type SetupEditorData, type SetupPerson, type SetupPlacementInput, type SetupSignupInput, type SetupActivity, type SetupCharacter, type SetupPresenceAction, type StoredSetup } from "../../../api";
+import { addGroupRaid, moveToGroupRaid, removeGroupRaid, removeSetupSignup, approveRaidSetup, getRaidSetup, loadSetupLoot, pingSetup, previewSetupPing, proposeRaidSetup, publishRaidSetup, saveRaidSetup, saveSetupExtraRole, saveSetupPingText, saveSetupSignup, setSetupConfirmation, confirmAllSetup, updateRaidSize, setLeads, type ApiError, type SetupConfirmation, type SetupEditorData, type SetupPerson, type SetupPlacementInput, type SetupSignupInput, type SetupActivity, type SetupCharacter, type SetupPresenceAction, type StoredSetup } from "../../../api";
 import { useApi } from "../../../hooks/useApi";
 import { applyLocal, asCharacter, moveRaider, peopleOf, publishHint, resizeLineup, respecRaider, setupState, suggestGroup, switchCharacter, toInput, toggleLock, withAllGroups, withSetupDefaults, GROUP_SIZE, type CharacterChoice, type SetupTarget } from "../../../lib/signups/setupEditor";
 import { useT } from "../../../i18n";
@@ -56,6 +56,7 @@ import { BarCounts, MoreMenu, PingTextField, PostSplit, SizeControl, StatusBadge
 import { PEEK_DELAY_MS } from "./peek";
 import Popover from "../../../components/ui/overlay/Popover";
 import { besidePlacement } from "../../../lib/ui/popoverPosition";
+import { wowIconUrl } from "../../../lib/wow/wowIcon";
 import { Summary, SummaryLine } from "./Summary";
 import { leaderFigure, roleFigures, summaryOptions } from "./summaryFigures";
 import { SlotTip, type SlotActions, type SlotLead } from "./SlotTip";
@@ -764,6 +765,13 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
         setEditing(null);
     };
 
+    /** One character out of the signup (the dialog stays) or the whole signup — the same way round. */
+    const removeSignup = async (input: { userId: string; character?: string }) => {
+        await chain.current;
+        const next = await removeSetupSignup(eventId, input);
+        accept(next, next.message);
+    };
+
     const savePingText = async (text: string) => {
         try {
             const next = await saveSetupPingText(eventId, text);
@@ -1135,7 +1143,12 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
                 current={raidCount} initialTotal={splitTotal || raidCount + 1} max={MAX_GROUP_RAIDS} running={grouping}
                 onCreate={(title, count, fill) => void addRaid(title, count, fill)}
             />
-            {editPerson && <SignupEditModal key={editPerson.userId} eventId={eventId} person={editPerson} onClose={() => setEditing(null)} onSave={saveSignup} />}
+            {editPerson && (
+                <SignupEditModal
+                    key={editPerson.userId} eventId={eventId} onClose={() => setEditing(null)} onSave={saveSignup} onRemove={removeSignup}
+                    person={{ userId: editPerson.userId, character: editPerson.character, classColor: editPerson.classColor, iconUrl: editPerson.specIcon ? wowIconUrl(editPerson.specIcon, 36) : undefined }}
+                />
+            )}
             <ExplainModal open={dialog === "explain"} onClose={() => setDialog(null)} ctx={raidCtx} data={data} setup={setup} onDone={load} />
         </div>
     );

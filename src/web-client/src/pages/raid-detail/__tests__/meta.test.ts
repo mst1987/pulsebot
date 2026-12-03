@@ -27,6 +27,11 @@ describe("attendance names", () => {
         expect(bare.discordName).toBeUndefined();
     });
 
+    it("names whose signup it is, only where there is one", () => {
+        expect(personRef(person({ status: "late" })).signupUserId).toBe("111");
+        expect(personRef(person({}), "missing").signupUserId).toBeUndefined();
+    });
+
     it("sorts by the name actually shown", () => {
         const list = [person({ id: "1", displayName: "zed" }), person({ id: "2", displayName: "anna", character: "Mira" }), person({ id: "3", displayName: "bob" })];
         expect([...list].sort(byLabel).map(personLabel)).toEqual(["bob", "Mira", "zed"]);
