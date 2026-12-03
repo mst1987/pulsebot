@@ -204,6 +204,9 @@ export type ApprovedSetup = { version: number; approvedAt: number; approvedBy: s
 
 export type SetupJob = { status: "running" | "done" | "error"; error: string } | null;
 
+/** A buff or boss debuff of the version with the specs that bring it; `label` German, `labelEn` English. */
+export type SetupBuffDef = { key: string; label: string; labelEn: string; icon: string; providers: string[] };
+
 export type SetupEditorData = {
     eventId: string;
     event: { id: string; title: string; startTime: number; size: number; composition: Record<GameRole, number>; versionId: string; fairness: boolean; wishes: boolean };
@@ -219,6 +222,8 @@ export type SetupEditorData = {
     /** Only for the orga (raids write) — a reader never receives the draft. */
     setup?: StoredSetup | null;
     groupCount?: number;
+    /** Orga only: what the raid could have, for "what is there, what is missing, who brings it" (lib/signups/setupBuffs.ts). */
+    buffTable?: { raid: SetupBuffDef[]; party: SetupBuffDef[]; debuffs: SetupBuffDef[] };
     /** By user id; only on the page load — the page keeps it across moves. */
     attendance?: Record<string, SetupAttendance>;
     signupCount?: number;

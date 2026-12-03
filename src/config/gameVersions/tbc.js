@@ -10,6 +10,7 @@
 const { CONTENTS, encountersFor, finalBossesFor } = require("../data/tbcContent");
 const { buildClasses } = require("./classes");
 const { buildBuffs } = require("./buffs");
+const { buildDebuffs } = require("./debuffs");
 const { TBC_PROFESSIONS } = require("./professions");
 
 // Per content: size, suggested tanks / healers and the look the bot's event
@@ -92,6 +93,8 @@ module.exports = {
     instances,
     // Everything raidBuffs.js/totems.js know is TBC 2.4.3, so nothing is dropped.
     ...buildBuffs(classes),
+    // Curse of Shadow went into Curse of the Elements with 2.4.3.
+    raidDebuffs: buildDebuffs(classes, { exclude: ["cos"] }),
     PLAN,
     // The standard values of Einstellungen → Spielversion (#553, shape and
     // placeholders: stores/settings/versionSettingsSchema.js defaultBlock). The realm is

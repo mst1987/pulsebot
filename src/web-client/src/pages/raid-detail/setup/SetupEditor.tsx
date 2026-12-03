@@ -1127,7 +1127,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
             <EditorDialog open={dialog === "ping"} onClose={() => setDialog(null)} icon="notify" title={t("setup.pingText.title")}>
                 <PingTextField value={data.pingText || ""} disabled={busy} onSave={savePingText} />
             </EditorDialog>
-            <EditorDialog open={dialog === "details"} onClose={() => setDialog(null)} icon="home" title={t("setup.line.detailsTitle")} width={640}>
+            <EditorDialog open={dialog === "details"} onClose={() => setDialog(null)} icon="home" title={t("setup.line.detailsTitle")} width={960}>
                 <Summary
                     data={data} setup={setup} busy={busy}
                     onFairness={(on) => save(keep(), { fairness: on })}

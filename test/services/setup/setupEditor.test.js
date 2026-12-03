@@ -418,6 +418,16 @@ describe("what raiders see", () => {
         expect(view.absentNames).toEqual([mockSignups.find((s) => s.status === "absence").character]);
         expect(view.defaults.weights.fairness).toBe(150);
     });
+
+    it("hands the orga the version's buffs and debuffs with who brings them, a reader nothing of it", () => {
+        editor.proposeEventSetup(ID);
+        const event = mockEvents.get(ID);
+        const { buffTable } = editor.editorView(event, { canWrite: true, signups: mockSignups });
+        expect(buffTable.raid.find((b) => b.key === "motw")).toEqual({ key: "motw", label: expect.any(String), labelEn: "Mark of the Wild", icon: expect.any(String), providers: expect.arrayContaining(["Druid-Balance"]) });
+        expect(buffTable.party.length).toBeGreaterThan(0);
+        expect(buffTable.debuffs.some((b) => b.key === "armor")).toBe(true);
+        expect(editor.editorView(event, { canWrite: false })).not.toHaveProperty("buffTable");
+    });
 });
 
 describe("editorView's bench pool (#354)", () => {

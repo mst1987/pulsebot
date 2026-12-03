@@ -1,9 +1,11 @@
+import type { ReactNode } from "react";
 import type { SetupEditorData, StoredSetup } from "../../../api";
 import { useT } from "../../../i18n";
 import Badge from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
-import { CheckIcon } from "../../../components/ui/icons/icons";
-import { buffState, leaderFigure, roleFigures, summaryOptions } from "./summaryFigures";
+import { setupCoverage } from "../../../lib/signups/setupBuffs";
+import { BuffIcons, BuffList } from "./BuffOverview";
+import { leaderFigure, roleFigures, summaryOptions } from "./summaryFigures";
 import { LootPanel } from "./LootPanel";
 
 function Stat({ label, value, target, ok, tip }: { label: string; value: number; target: string; ok: boolean; tip: string }) {
@@ -17,26 +19,23 @@ function Stat({ label, value, target, ok, tip }: { label: string; value: number;
 }
 
 /**
- * The one line under the bench: "Buffs vollständig ✓ · Fairness an · 2 von 3
- * Wünschen erfüllt" — and "Details", which opens the tiles and switches (`Summary`).
+ * The strip under the bench: the raid buffs, party buffs and boss debuffs as icons
+ * (grey = missing, the tooltip says who brings them), then "Fairness an · 2 von 3
+ * Wünschen erfüllt" — and "Details", which opens the lists and switches (`Summary`).
  */
 export function SummaryLine({ data, setup, onDetails }: { data: SetupEditorData; setup: StoredSetup; onDetails: () => void }) {
     const t = useT();
-    const buffs = buffState(setup);
+    const cover = setupCoverage(data, setup);
     const opts = summaryOptions(data, setup);
     const { wishes } = setup.checks;
     const together = setup.checks.avoid?.together || 0;
-    const buffText = buffs.missingRequired.length
-        ? t("setup.summary.requiredMissing", { count: buffs.missingRequired.length })
-        : buffs.missingRaid.length ? t("setup.summary.raidMissing", { count: buffs.missingRaid.length }) : t("setup.line.buffsComplete");
-    const buffTone = buffs.missingRequired.length ? "bad" : buffs.missingRaid.length ? "mid" : "ok";
     return (
         <div className="se-sumline" aria-label={t("setup.line.aria")}>
-            <span className={`se-sumline-buffs se-tone-${buffTone}`} data-tip={t("setup.summary.buffs")} data-tip-sub={buffs.tip}>
-                <b>{buffText}</b>
-                {buffTone === "ok" && <span className="se-sumline-ok" aria-hidden="true"><CheckIcon /></span>}
-            </span>
-            <span className="se-sumline-dot" aria-hidden="true">·</span>
+            <div className="se-covers">
+                <BuffIcons title={t("setup.buffs.raid")} tip={t("setup.buffs.raidTip")} list={cover.raid} shortNames={data.lastNames} />
+                <BuffIcons title={t("setup.buffs.party")} tip={t("setup.buffs.partyTip")} list={cover.party} calm shortNames={data.lastNames} />
+                <BuffIcons title={t("setup.buffs.debuffs")} tip={t("setup.buffs.debuffsTip")} list={cover.debuffs} calm shortNames={data.lastNames} />
+            </div>
             <span data-tip={t("setup.summary.fairness")} data-tip-sub={t("setup.summary.fairnessSub")}>
                 {t("setup.summary.fairness")} <b>{opts.fairness ? t("setup.line.on") : t("setup.line.off")}</b>
             </span>
@@ -72,7 +71,28 @@ export function SummaryLine({ data, setup, onDetails }: { data: SetupEditorData;
     );
 }
 
-/** "Details" of the summary line: the role tiles, buffs, and the switches for fairness, wishes and "nicht zusammen". */
+/** One switch of the proposal: what it is and how it stands on the left, the switch at the right edge of every row. */
+function Option({ label, sub, cap, on, busy, aria, onChange }: {
+    label: string; sub: string; cap?: ReactNode; on: boolean; busy: boolean; aria: string; onChange: () => void;
+}) {
+    return (
+        <div className="se-opt">
+            <span className="se-opt-text">
+                <span className="se-opt-label" data-tip={label} data-tip-sub={sub}>{label}</span>
+                {cap && <small>{cap}</small>}
+            </span>
+            <label className="switch">
+                <input type="checkbox" checked={on} disabled={busy} onChange={onChange} aria-label={aria} />
+                <span className="switch-track"><span className="switch-thumb" /></span>
+            </label>
+        </div>
+    );
+}
+
+/**
+ * "Details" of the summary line: roles and leader side by side, then two columns —
+ * raid and party buffs with who brings them | boss debuffs and the proposal's switches.
+ */
 export function Summary({ data, setup, busy, onFairness, onWishes, onAvoid, onLoadLoot, lootReady = false, onLootPropose }: {
     data: SetupEditorData;
     setup: StoredSetup;
@@ -90,62 +110,46 @@ export function Summary({ data, setup, busy, onFairness, onWishes, onAvoid, onLo
     const { checks } = setup;
     const [tank, healer, dps] = roleFigures(setup);
     const lead = leaderFigure(setup);
-    const { missingRequired, missingRaid, tip: buffTip } = buffState(setup);
+    const cover = setupCoverage(data, setup);
     const { fairness, wishes: wishesOn, avoid: avoidOn, avoidTotal } = summaryOptions(data, setup);
     return (
         <aside className="se-side" aria-label={t("setup.summary.aria")}>
             <div className="se-stats">
-                {[tank, healer, dps].map((f) => <Stat key={f.key} label={f.label} value={f.value} target={f.target} ok={f.ok} tip={f.tip} />)}
+                {[tank, healer, dps, ...(lead ? [lead] : [])].map((f) => <Stat key={f.key} label={f.label} value={f.value} target={f.target} ok={f.ok} tip={f.tip} />)}
             </div>
-            {lead && (
-                <div className="se-side-row">
-                    <span className="kicker">{lead.label}</span>
-                    <Badge tone={lead.ok ? "ok" : "bad"} tip={lead.label} tipSub={lead.tip}>{`${lead.value}/${lead.target}`}</Badge>
+            <div className="se-details">
+                <div className="se-details-col">
+                    <BuffList title={t("setup.buffs.raid")} tip={t("setup.buffs.raidTip")} list={cover.raid} shortNames={data.lastNames} />
+                    <BuffList title={t("setup.buffs.party")} tip={t("setup.buffs.partyTip")} list={cover.party} calm shortNames={data.lastNames} />
                 </div>
-            )}
-            <div className="se-side-row">
-                <span className="kicker">{t("setup.summary.buffs")}</span>
-                {missingRequired.length
-                    ? <Badge tone="bad" tip={t("setup.summary.requiredMissingTip")} tipSub={buffTip}>{t("setup.summary.requiredMissing", { count: missingRequired.length })}</Badge>
-                    : (
-                        <Badge tone={missingRaid.length ? "mid" : "ok"} tip={t("setup.summary.buffs")} tipSub={buffTip}>
-                            {missingRaid.length ? t("setup.summary.raidMissing", { count: missingRaid.length }) : t("setup.summary.complete")}
-                        </Badge>
-                    )}
-            </div>
-            <div className="se-side-row">
-                <span className="kicker" data-tip={t("setup.summary.fairness")} data-tip-sub={t("setup.summary.fairnessSub")}>{t("setup.summary.fairness")}</span>
-                <label className="switch">
-                    <input type="checkbox" checked={fairness} disabled={busy} onChange={() => onFairness(!fairness)} aria-label={t("setup.summary.fairnessAria")} />
-                    <span className="switch-track"><span className="switch-thumb" /></span>
-                </label>
-                <span className="se-side-cap">{t("setup.summary.fairnessCap")}</span>
-            </div>
-            {/* wishes are a switch of their own: the raiders' "gerne zusammen mit" from their profiles, considered only while it is on */}
-            <div className="se-side-row">
-                <span className="kicker" data-tip={t("setup.summary.wishes")} data-tip-sub={t("setup.summary.wishesSub")}>{t("setup.summary.wishes")}</span>
-                <label className="switch">
-                    <input type="checkbox" checked={wishesOn} disabled={busy} onChange={() => onWishes(!wishesOn)} aria-label={t("setup.summary.wishesAria")} />
-                    <span className="switch-track"><span className="switch-thumb" /></span>
-                </label>
-                <span className="se-side-cap">
-                    {wishesOn ? t("setup.summary.wishesCapOn", { met: checks.wishes.met, total: checks.wishes.total }) : t("setup.summary.wishesCapOff")}
-                </span>
-            </div>
-            {avoidTotal > 0 && (
-                <div className="se-side-row">
-                    <span className="kicker" data-tip={t("setup.summary.avoid")} data-tip-sub={t("setup.summary.avoidSub", { count: avoidTotal })}>{t("setup.summary.avoid")}</span>
-                    {avoidOn && !!setup.checks.avoid?.together && (
-                        <Badge tone="mid" tip={t("setup.summary.avoidTogetherTip")} tipSub={t("setup.summary.avoidTogetherSub")}>
-                            {t("setup.summary.avoidTogether", { count: setup.checks.avoid.together })}
-                        </Badge>
-                    )}
-                    <label className="switch">
-                        <input type="checkbox" checked={avoidOn} disabled={busy} onChange={() => onAvoid(!avoidOn)} aria-label={t("setup.summary.avoidAria")} />
-                        <span className="switch-track"><span className="switch-thumb" /></span>
-                    </label>
+                <div className="se-details-col">
+                    <BuffList title={t("setup.buffs.debuffs")} tip={t("setup.buffs.debuffsTip")} list={cover.debuffs} calm shortNames={data.lastNames} />
+                    <section className="se-blist" aria-label={t("setup.buffs.options")}>
+                        <h3 className="se-blist-head">{t("setup.buffs.options")}</h3>
+                        <Option
+                            label={t("setup.summary.fairness")} sub={t("setup.summary.fairnessSub")} cap={t("setup.summary.fairnessCap")}
+                            on={fairness} busy={busy} aria={t("setup.summary.fairnessAria")} onChange={() => onFairness(!fairness)}
+                        />
+                        {/* wishes are a switch of their own: the raiders' "gerne zusammen mit" from their profiles, considered only while it is on */}
+                        <Option
+                            label={t("setup.summary.wishes")} sub={t("setup.summary.wishesSub")}
+                            cap={wishesOn ? t("setup.summary.wishesCapOn", { met: checks.wishes.met, total: checks.wishes.total }) : t("setup.summary.wishesCapOff")}
+                            on={wishesOn} busy={busy} aria={t("setup.summary.wishesAria")} onChange={() => onWishes(!wishesOn)}
+                        />
+                        {avoidTotal > 0 && (
+                            <Option
+                                label={t("setup.summary.avoid")} sub={t("setup.summary.avoidSub", { count: avoidTotal })}
+                                cap={avoidOn && !!checks.avoid?.together && (
+                                    <Badge tone="mid" tip={t("setup.summary.avoidTogetherTip")} tipSub={t("setup.summary.avoidTogetherSub")}>
+                                        {t("setup.summary.avoidTogether", { count: checks.avoid.together })}
+                                    </Badge>
+                                )}
+                                on={avoidOn} busy={busy} aria={t("setup.summary.avoidAria")} onChange={() => onAvoid(!avoidOn)}
+                            />
+                        )}
+                    </section>
                 </div>
-            )}
+            </div>
             {!!setup.warnings.length && (
                 <Badge tone="mid" tip={t("setup.summary.hintsTip")} tipSub={setup.warnings.join("\n")}>{t("setup.summary.hints", { count: setup.warnings.length })}</Badge>
             )}

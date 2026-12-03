@@ -581,13 +581,16 @@ describe("the setup editor: the bar", () => {
         const user = userEvent.setup();
         await show();
         const line = document.querySelector<HTMLElement>(".se-sumline")!;
-        expect(within(line).getByText(t("setup.line.buffsComplete"))).toBeInTheDocument();
+        const icons = within(line).getByRole("list", { name: t("setup.buffs.raid") });
+        expect(within(icons).getByRole("listitem", { name: /Arkane Brillanz/ })).toHaveAttribute("data-tip-sub", t("setup.buffs.by", { list: "Ignis" }));
+        expect(within(icons).getByRole("listitem", { name: /Gabe der Wildnis/ })).toHaveClass("se-miss");
         expect(line).toHaveTextContent(`${t("setup.summary.fairness")} ${t("setup.line.off")}`);
         expect(line).toHaveTextContent(t("setup.line.wishesOff"));
         expect(group(5).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         const details = await openDetails(user);
         expect(within(screen.getByRole("dialog")).getByText(t("setup.line.detailsTitle"))).toBeInTheDocument();
-        expect(within(details).getByText(t("setup.summary.buffs"))).toBeInTheDocument();
+        expect(within(details).getByRole("region", { name: t("setup.buffs.raid") })).toHaveTextContent("Ignis");
+        expect(within(details).getByRole("region", { name: t("setup.buffs.debuffs") })).toHaveTextContent("Bruno");
     });
 
     it("names tank and healer on a line, never melee or ranged — an off-spec tints the spec instead", async () => {
@@ -613,7 +616,7 @@ describe("the setup editor: the details and the dialogs", () => {
     it("holds roles, buffs, fairness and wishes — no weight sliders", async () => {
         await show();
         const side = await openDetails(userEvent.setup());
-        for (const label of [t("wow.rolePlural.tank"), t("wow.rolePlural.healer"), t("setup.summary.dps"), t("setup.summary.buffs"), t("setup.summary.fairness"), t("setup.summary.wishes")]) {
+        for (const label of [t("wow.rolePlural.tank"), t("wow.rolePlural.healer"), t("setup.summary.dps"), t("setup.summary.fairness"), t("setup.summary.wishes")]) {
             expect(within(side).getByText(label)).toBeInTheDocument();
         }
         expect([t("setup.summary.dps"), t("setup.summary.wishes"), t("setup.summary.weights")]).toEqual(["DD", "Wünsche", "Gewichte…"]);

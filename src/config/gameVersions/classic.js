@@ -16,12 +16,15 @@
 
 const { buildClasses } = require("./classes");
 const { buildBuffs } = require("./buffs");
+const { buildDebuffs } = require("./debuffs");
 const { CLASSIC_PROFESSIONS } = require("./professions");
 
 const classes = buildClasses();
 
 // What 1.12 does not have.
 const EXCLUDED_BUFFS = ["commandingShout", "wrathOfAir", "totemOfWrath", "vampiricTouch"];
+// The debuffs came with TBC talents (no such spell in Wowhead's Classic database, checked 04.12.2026).
+const EXCLUDED_DEBUFFS = ["misery", "exposeWeakness", "bloodFrenzy", "mangle"];
 
 const instances = [
     {
@@ -151,7 +154,10 @@ module.exports = {
     classes,
     instances,
     ...buildBuffs(classes, { exclude: EXCLUDED_BUFFS }),
+    // Insect Swarm is a Restoration talent in Classic, Balance from TBC on.
+    raidDebuffs: buildDebuffs(classes, { exclude: EXCLUDED_DEBUFFS, specs: { insectSwarm: ["Restoration"] } }),
     EXCLUDED_BUFFS,
+    EXCLUDED_DEBUFFS,
     // The standard values of Einstellungen → Spielversion (#553), only what was
     // checked against the services themselves (Sept 2026):
     //   namespace  profile-classic1x-<region> — Blizzard's namespace of the Era

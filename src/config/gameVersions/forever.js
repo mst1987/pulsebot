@@ -22,6 +22,7 @@
 
 const classic = require("./classic");
 const { buildBuffs } = require("./buffs");
+const { buildDebuffs } = require("./debuffs");
 
 // Suggested tanks/healers per size are an ESTIMATE (10.10.2026): the bosses are
 // unknown, so each size takes the curve of the comparable Classic/TBC raid
@@ -56,6 +57,14 @@ const buffs = buildBuffs(classic.classes, {
     scopes: SCOPES,
     sharedSlots: ["air"],
 });
+
+// Boss debuffs: Classic's, with Forever's changes (Wowhead's Forever tooltips and
+// foreverdb.net, checked 04.12.2026 - Blizzard has no notes on them):
+//   * Curse of the Elements covers all magic damage, Curse of Shadow is gone.
+//   * Winter's Chill only helps the mage's own next Cone of Cold, so it is no
+//     raid debuff any more.
+//   * Insect Swarm is a Balance talent again, as in TBC.
+const raidDebuffs = buildDebuffs(classic.classes, { exclude: [...classic.EXCLUDED_DEBUFFS, "cos", "wintersChill"] });
 
 const instances = [
     {
@@ -127,6 +136,7 @@ module.exports = {
     instances,
     partyBuffs: buffs.partyBuffs,
     raidBuffs: buffs.raidBuffs,
+    raidDebuffs,
     // Wowhead has a section of its own for Forever (www.wowhead.com/forever,
     // #750). Blizzard's own armory has Forever characters (checked Nov 2026):
     //   armory  worldofwarcraft.blizzard.com/de-de/forever/<region>/armory/character/<first>-<last>
