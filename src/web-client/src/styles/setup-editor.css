@@ -49,14 +49,24 @@
 .se-pingtext-input:disabled { opacity: .6; }
 .se-pingtext-hint { color: var(--muted); font-size: 13px; }
 
-/* the one summary line under the bench: buffs · fairness · wishes, "Details" opens the tiles and switches */
+/* the strip under the bench: what the raid has as icons, then fairness · wishes, "Details" opens the lists and switches */
 .se-sumline { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; color: var(--muted); }
 .se-sumline b { color: var(--text); font-weight: 700; }
-.se-sumline-buffs { display: inline-flex; align-items: center; gap: 6px; }
-.se-sumline-buffs.se-tone-mid b { color: var(--medium); }
-.se-sumline-buffs.se-tone-bad b { color: var(--high); }
-.se-sumline-ok { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--good-bg); color: var(--good); }
-.se-sumline-ok svg { width: 11px; height: 11px; }
+/* one kind of buff: "Raid-Buffs 8/11" and its icons, always in the same order — there in colour, missing grey in a frame */
+.se-covers { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 10px 28px; padding-bottom: 8px; border-bottom: 1px solid var(--line-soft); }
+.se-covers:empty { display: none; }
+.se-cover { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.se-cover-title { font-weight: 700; font-size: 13px; color: var(--muted); cursor: help; }
+.se-cover-mid .se-cover-title b { color: var(--medium); }
+.se-cover-bad .se-cover-title b { color: var(--high); }
+.se-cover-ok .se-cover-title b { color: var(--good); }
+.se-cover-icons { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.se-cover-icon { display: flex; box-sizing: border-box; width: 28px; height: 28px; align-items: center; justify-content: center; border: 2px solid transparent; border-radius: 5px; cursor: help; }
+.se-cover-icon .wi { border-radius: 3px; }
+.se-cover-icon.se-miss { border-color: var(--medium); }
+.se-cover-calm .se-cover-icon.se-miss { border: 1px dashed var(--line); }
+.se-cover-icon.se-miss.se-req { border: 2px solid var(--high); }
+.se-miss > .wi { filter: grayscale(1); opacity: .4; }
 .se-sumline-btn { margin-left: auto; }
 
 /* the raider's details: a drawer at the right edge that a click on a raider opens (Esc or X closes it) — never over
@@ -262,17 +272,41 @@
 .se-tip-lead { display: inline-flex; flex: none; align-items: center; color: var(--accent); cursor: default; }
 .se-tip-lead svg { width: 16px; height: 16px; }
 
-/* the summary column */
-.se-side { display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
-.se-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line-soft); }
-.se-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+/* "Details": the roles in one line, the lists, the switches */
+.se-side { display: flex; flex-direction: column; gap: 18px; }
+/* on the same left edge as the lists under them */
+.se-stats { display: flex; flex-wrap: wrap; gap: 6px 32px; }
+.se-stat { display: flex; align-items: baseline; gap: 7px; }
 .se-stat-v { font-size: 24px; font-weight: 800; line-height: 1.1; color: var(--good); }
 .se-stat-v small { font-size: 13px; font-weight: 700; color: var(--muted); margin-left: 1px; }
 .se-stat.se-off .se-stat-v { color: var(--high); }
 .se-side-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
-.se-side-v { font-size: 18px; font-weight: 800; }
-.se-side-v small { font-size: 12px; color: var(--muted); font-weight: 700; }
-.se-side-off { color: var(--muted); font-size: 13px; }
+/* "Details": two columns of lists, every row icon | buff | who brings it on the same lines */
+.se-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 32px; }
+.se-details-col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.se-blist-head { margin: 0 0 4px; padding-bottom: 5px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 700; }
+.se-blist-head b { margin-left: 4px; color: var(--muted); }
+.se-blist ul { list-style: none; margin: 0; padding: 0; }
+.se-blist li { display: grid; grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 0 10px; min-height: 30px; font-size: 13.5px; }
+.se-blist li .wi { border-radius: 3px; }
+.se-blist-buff, .se-blist-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.se-blist-buff small { color: var(--muted); }
+.se-blist-who, .se-blist .se-miss .se-blist-buff { color: var(--muted); }
+.se-blist-name { font-weight: 600; }
+.se-blist-miss { color: var(--medium); }
+.se-blist-calm .se-blist-miss { color: var(--muted); }
+.se-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; }
+.se-opt + .se-opt { border-top: 1px solid var(--line-soft); }
+.se-opt-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; align-items: flex-start; }
+.se-opt-label { cursor: help; font-size: 14px; font-weight: 600; }
+.se-opt-text small { color: var(--muted); font-size: 12.5px; }
+@media (max-width: 760px) {
+    .se-details { grid-template-columns: minmax(0, 1fr); }
+    /* the names under the buff, beside its icon */
+    .se-blist li { grid-template-columns: 22px minmax(0, 1fr); padding: 5px 0; }
+    .se-blist li > .wi { grid-row: 1 / span 2; }
+    .se-blist-who { grid-column: 2; }
+}
 /* "Loot verteilen" (#1037): a list with dividers, colour only for good/needs a look */
 .se-loot { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
 /* the load button drops below label and count when the dialog is narrow (390 px) */

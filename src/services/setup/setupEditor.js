@@ -592,7 +592,16 @@ function specTable(versionId) {
         classes.set(c.id, c);
         for (const s of c.specs) specs.set(s.key, s);
     }
-    return { specs, classes, partyBuffs: rules.partyBuffs || [], raidBuffs: rules.raidBuffs || [] };
+    return { specs, classes, partyBuffs: rules.partyBuffs || [], raidBuffs: rules.raidBuffs || [], raidDebuffs: rules.raidDebuffs || [] };
+}
+
+/**
+ * The version's buffs and boss debuffs with the specs that bring them: the page
+ * says from its own groups what is there, what is missing and who brings it.
+ */
+function buffTableOf(table) {
+    const plain = ({ key, label, labelEn, icon, providers }) => ({ key, label, labelEn, icon, providers });
+    return { raid: table.raidBuffs.map(plain), party: table.partyBuffs.map(plain), debuffs: table.raidDebuffs.map(plain) };
 }
 
 /**
@@ -867,6 +876,7 @@ function editorView(event, { canWrite = false, names = {}, signups = [], hasApiK
         // per raider: attendance and how sure the character link is — only on the page load, the client keeps it across moves
         ...(attendance ? { attendance } : {}),
         groupCount,
+        buffTable: buffTableOf(table),
         signupCount,
         // "Auf 5 Raids aufteilen" (#1035): raids in total the signups fill, by the raid's size
         suggestedTotal: suggestedRaidTotal({ active: signupCount, size: event.size }),
