@@ -426,6 +426,10 @@
 .se-pp-col .se-name { font-size: 14px; }
 .se-pp-col .se-sub { flex: 1 1 0; min-width: 0; }
 .se-pp-col .se-sub .se-sig { display: none; }
+/* four narrow columns: a note's mark without its word, the name needs the width */
+@container se-stage (min-width: 900px) and (max-width: 1040px) {
+    .se-pp-col .se-vmark { --vm-word: none; }
+}
 .se-pp-col .se-slot.se-has-sig::before { display: none; }
 .se-note { color: var(--muted); font-style: italic; }
 /* a word section where late / tentative / reserve begin */
@@ -488,6 +492,8 @@
     .se-pp-side .se-pp-divider { display: none; }
     /* the status word on each line instead of the sections */
     .se-pp-side .se-pp-col .se-sub .se-sig { display: inline-flex; }
+    /* 300 px: a note's mark without its word, the name needs the width */
+    .se-pp-side .se-vmark { --vm-word: none; }
 }
 
 /* who else is in the editor (setupPresence): avatars in the bar, a ring and a name tag on the raider somebody

@@ -5,7 +5,7 @@ import {
     type NoteLevel, type NoteReason, type PersonHit, type RecentRaid, type VermerkEntry,
 } from "../../api/roster/vermerke";
 import { Button, Chip, Field, IconButton, Modal, Segment, Switch } from "../ui";
-import { SearchIcon, XIcon } from "../ui/icons/icons";
+import { CheckMark, SearchIcon, XIcon } from "../ui/icons/icons";
 import { vermerkErrorText } from "./vermerkError";
 import LevelMark from "./LevelMark";
 import ReasonIcon from "./ReasonIcon";
@@ -75,6 +75,9 @@ export default function VermerkDialog({ guildId, hasSharingServers, preset, onCl
     const tooLong = text.length > MAX_NOTE_TEXT;
     const ready = !!person && !!reason && !tooLong && !(expiry === "date" && !date);
 
+    // why the button is still off: the two fields without a default
+    const missing = !person ? t("vermerke.dialog.raidsPick") : !reason ? t("vermerke.dialog.reasonPick") : undefined;
+
     const save = async () => {
         if (!person || !reason || !ready) return;
         setSaving(true);
@@ -102,7 +105,7 @@ export default function VermerkDialog({ guildId, hasSharingServers, preset, onCl
             footer={(
                 <>
                     <Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
-                    <Button variant="go" onClick={save} running={saving} disabled={!ready || saving}>
+                    <Button variant="go" onClick={save} running={saving} disabled={!ready || saving} data-tip={missing}>
                         {entry ? t("vermerke.dialog.save") : t("vermerke.dialog.create")}
                     </Button>
                 </>
@@ -130,7 +133,7 @@ export default function VermerkDialog({ guildId, hasSharingServers, preset, onCl
             <Field label={t("vermerke.dialog.reason")}>
                 <div className="chip-row">
                     {NOTE_REASONS.map((r) => (
-                        <Chip key={r} pressed={reason === r} onClick={() => setReason(r)} icon={<ReasonIcon reason={r} size={15} decorative />}>
+                        <Chip key={r} pressed={reason === r} onClick={() => setReason(r)} icon={reason === r ? <CheckMark /> : <ReasonIcon reason={r} size={15} decorative />}>
                             {t(`vermerke.reason.${r}`)}
                         </Chip>
                     ))}
@@ -254,14 +257,14 @@ function RaidChips({ userId, picked, titles, onChange }: {
         <div className="chip-row">
             {sorted.map((r) => (
                 <Chip
-                    key={r.eventId} pressed={picked.includes(r.eventId)} onClick={() => toggle(r.eventId)}
+                    key={r.eventId} pressed={picked.includes(r.eventId)} icon={picked.includes(r.eventId) ? <CheckMark /> : undefined} onClick={() => toggle(r.eventId)}
                     tip={r.title} tipSub={r.signed ? t("vermerke.dialog.raidSigned") : t("vermerke.dialog.raidNotSigned")}
                 >
                     <span className="vmk-raid-date">{formatDayMonth(r.startTime * 1000)}</span> {r.title}
                 </Chip>
             ))}
             {older.map((id) => (
-                <Chip key={id} pressed={picked.includes(id)} onClick={() => toggle(id)} tip={(titles && titles[id]) || t("vermerke.dialog.raidOlder")} tipSub={t("vermerke.dialog.raidOlder")}>
+                <Chip key={id} pressed={picked.includes(id)} icon={picked.includes(id) ? <CheckMark /> : undefined} onClick={() => toggle(id)} tip={(titles && titles[id]) || t("vermerke.dialog.raidOlder")} tipSub={t("vermerke.dialog.raidOlder")}>
                     {(titles && titles[id]) || t("vermerke.dialog.raidOlder")}
                 </Chip>
             ))}

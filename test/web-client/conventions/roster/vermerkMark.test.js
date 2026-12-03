@@ -31,6 +31,11 @@ describe("note mark beside a name", () => {
         }
     });
 
+    it("stands out among coloured names: a field in the level's colour, filled for a shadowban", () => {
+        expect(ui).toMatch(/\.vm-mark \.nm-level \{[^}]*border: 1px solid var\(--vm-tone\)/);
+        expect(ui).toMatch(/\.vm-mark \.nm-level-shadowban \{[^}]*background: var\(--vm-tone\)/);
+    });
+
     it("lets a module space its mark with its own class", () => {
         const mark = read("components", "vermerke", "VermerkMark.tsx");
         expect(mark).toContain("className?: string;");

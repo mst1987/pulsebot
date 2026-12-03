@@ -49,7 +49,9 @@ describe("the setup editor with notes (#981)", () => {
         expect(mark.closest("a")).toBeNull();
         expect(screen.getByRole("img", { name: markOf("Hinweis · Loot") })).toBeInTheDocument();
         const pool = screen.getByRole("region", { name: t("setup.pool.aria") });
-        expect(within(pool).getByRole("img", { name: markOf("Shadowban · Verhalten") })).toBeInTheDocument();
+        // the word only in "Angemeldet", a place in a group is too narrow for it
+        expect(within(pool).getByRole("img", { name: markOf("Shadowban · Verhalten") })).toHaveTextContent("Shadowban");
+        expect(mark).not.toHaveTextContent("Warnung");
         // nobody without a note gets a mark
         expect(document.querySelectorAll(".se-nameline .vm-mark")).toHaveLength(3);
     });

@@ -164,6 +164,7 @@
         "personChange": "Andere Person",
         "level": "Stufe",
         "reason": "Grund",
+        "reasonPick": "Erst einen Grund wählen.",
         "expiry": "Läuft ab",
         "expiryNever": "Nie",
         "expiry30": "30 Tage",

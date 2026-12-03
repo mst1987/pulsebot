@@ -198,7 +198,15 @@ describe("Vermerke: dialog", () => {
         expect(await within(dlg).findByText("nicht mehr auf dem Server")).toBeInTheDocument();
         await user.click(within(dlg).getByRole("button", { name: /^Thrall$/ }));
         expect(api.getVermerkRaids).toHaveBeenCalledWith("t");
-        await user.click(within(dlg).getByRole("button", { name: "Nicht erschienen" }));
+        // the button says what is missing, the picked reason is seen
+        expect(save).toHaveAttribute("data-tip", "Erst einen Grund wählen.");
+        const reason = within(dlg).getByRole("button", { name: "Nicht erschienen" });
+        expect(reason).not.toHaveClass("accent");
+        await user.click(reason);
+        expect(reason).toHaveClass("accent");
+        expect(reason).toHaveAttribute("aria-pressed", "true");
+        expect(save).toBeEnabled();
+        expect(save).not.toHaveAttribute("data-tip");
         await user.click(await within(dlg).findByRole("button", { name: /Karazhan/ }));
         expect(within(dlg).getByRole("button", { name: /Karazhan/ })).toHaveAttribute("aria-pressed", "true");
         await user.click(within(dlg).getByRole("switch", { name: /Mit verknüpften Servern teilen/ }));

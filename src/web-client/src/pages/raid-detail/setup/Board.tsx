@@ -168,11 +168,11 @@ export function Slot({ p, ui, inPool = false, inGroup = false, as, order, note, 
                 )}
             </span>
             <span className="se-slot-text">
-                {/* the note's mark (#981) right after the name - the line is a button, so the symbol only;
-                    the link to the notes is in the drawer (SlotTip) */}
+                {/* the note's mark (#981) right after the name - the line is a button, so no link;
+                    that is in the drawer (SlotTip). "Angemeldet" has the room for the level's word */}
                 <span className="se-nameline">
                     <span className={`se-name ${color.className || ""}`} style={color.style} data-tip={nameTip}>{shownName}</span>
-                    <VermerkMark short={ui.vermerke?.[p.userId]} userId={p.userId} link={false} size={13} className="se-vmark" />
+                    <VermerkMark short={ui.vermerke?.[p.userId]} userId={p.userId} link={false} word={inPool} className="se-vmark" />
                 </span>
                 <span className="se-sub">
                     {/* their order number (#293), first: which of their characters this is */}
