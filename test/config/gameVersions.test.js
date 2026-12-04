@@ -153,27 +153,22 @@ describe("config/gameVersions", () => {
     describe("Forever", () => {
         const forever = gv.rulesFor("forever");
 
-        it("shares Classic's classes and has its own buffs (#751)", () => {
+        // Read from the live client's spell tables (build 1.60.1.71139), see forever.js.
+        it("has Classic's classes and the buffs of its own client: shouts, auras and melee totems for the whole raid", () => {
             expect(forever.classes).toBe(gv.rulesFor("classic").classes);
-            expect(forever.partyBuffs).not.toBe(gv.rulesFor("classic").partyBuffs);
-            // the same buffs, only the shared air slot differs
-            const keys = (list) => list.map((b) => b.key);
-            expect(keys(forever.partyBuffs)).toEqual(keys(gv.rulesFor("classic").partyBuffs));
-            expect(keys(forever.raidBuffs)).toEqual(keys(gv.rulesFor("classic").raidBuffs));
+            expect(forever.raidBuffs.map((b) => b.key).sort()).toEqual([
+                "battleShout", "fortitude", "graceOfAir", "intellect", "kings", "lotp", "might", "moonkinAura", "motw",
+                "shadowProt", "spirit", "strengthOfEarth", "thorns", "trueshot", "windfury", "wisdom",
+            ]);
+            expect(forever.partyBuffs.map((b) => b.key).sort()).toEqual(["bloodPact", "healingStream", "manaSpring", "manaTide"]);
         });
 
-        it("keeps Battle Shout, Windfury, Grace of Air, Strength of Earth and Leader of the Pack in the party, the group buffs raid-wide", () => {
-            const party = forever.partyBuffs.map((b) => b.key);
-            for (const key of ["battleShout", "windfury", "graceOfAir", "strengthOfEarth", "lotp"]) expect(party).toContain(key);
-            const raid = forever.raidBuffs.map((b) => b.key);
-            for (const key of ["motw", "intellect", "fortitude", "spirit", "shadowProt"]) expect(raid).toContain(key);
-        });
-
-        it("does not stack the air totems: that slot is shared, the others are not", () => {
-            const shared = forever.partyBuffs.filter((b) => b.sharedSlot).map((b) => b.key).sort();
-            expect(shared).toEqual(["graceOfAir", "windfury"]);
-            expect(gv.rulesFor("classic").partyBuffs.some((b) => b.sharedSlot)).toBe(false);
-            expect(gv.rulesFor("tbc").partyBuffs.some((b) => b.sharedSlot)).toBe(false);
+        it("has no Blessing of Salvation, Sanctuary or Light and no Sanctity Aura, which Classic keeps", () => {
+            const keys = (v) => [...gv.rulesFor(v).partyBuffs, ...gv.rulesFor(v).raidBuffs].map((b) => b.key);
+            for (const key of ["salvation", "sanctuary", "light", "sanctityAura"]) {
+                expect(keys("forever")).not.toContain(key);
+                expect(keys("classic")).toContain(key);
+            }
         });
 
         it("has the Google raid sheet layout for TBC only", () => {

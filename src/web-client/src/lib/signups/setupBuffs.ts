@@ -45,6 +45,21 @@ function waitingSource(p: SetupPerson, providers: string[]): BuffSource | null {
 }
 
 /**
+ * Raid buffs that take the same slot (Windfury and Grace of Air) need a raider each:
+ * with one shaman the second one is not there. Required ones first, as on the server.
+ */
+function oneProviderEach(defs: SetupBuffDef[], covers: BuffCover[]): BuffCover[] {
+    const out = [...covers];
+    for (const slot of new Set(defs.map((d) => d.slot).filter(Boolean))) {
+        const same = out.map((c, i) => ({ c, i })).filter(({ c, i }) => defs[i].slot === slot && c.present)
+            .sort((a, b) => Number(b.c.required) - Number(a.c.required) || a.i - b.i);
+        const raiders = new Set(same.flatMap(({ c }) => c.by.map((s) => s.userId))).size;
+        for (const { c, i } of same.slice(raiders)) out[i] = { ...c, present: false };
+    }
+    return out;
+}
+
+/**
  * The raid buffs, party buffs and boss debuffs of the version against the groups.
  * A required buff follows the server's check as well: one shaman brings two air
  * totems, but not both at once — then `by` names them and `present` is still false.
@@ -68,7 +83,7 @@ export function setupCoverage(data: SetupEditorData, setup: StoredSetup): SetupC
             from: fromWords(def.providers),
         };
     };
-    return { raid: table.raid.map(cover), party: table.party.map(cover), debuffs: table.debuffs.map(cover) };
+    return { raid: oneProviderEach(table.raid, table.raid.map(cover)), party: table.party.map(cover), debuffs: table.debuffs.map(cover) };
 }
 
 /** The missing ones first (required before the others), the rest in the version's order. */

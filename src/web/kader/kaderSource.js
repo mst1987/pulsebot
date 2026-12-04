@@ -34,8 +34,9 @@ const PREFERRED_VERSION = "forever";
 // The party buffs a setup group is checked for ("kein Windzorn" on a group of
 // melee). The others are shown when a group has them, never flagged as missing.
 const KEY_PARTY_BUFFS = new Set(["windfury", "battleShout", "manaSpring"]);
-// The raid buffs worth a line: one per providing class.
-const BOARD_RAID_BUFFS = ["fortitude", "intellect", "motw", "kings", "might"];
+// The raid buffs worth a line: one per providing class, then the shouts, totems and
+// auras where the version has them raid-wide (Forever; elsewhere they are party buffs).
+const BOARD_RAID_BUFFS = ["fortitude", "intellect", "motw", "kings", "might", "battleShout", "windfury", "graceOfAir", "strengthOfEarth", "trueshot", "lotp", "moonkinAura"];
 
 /** The version the planner works in: forever, else the main version. */
 function plannerVersion() {
