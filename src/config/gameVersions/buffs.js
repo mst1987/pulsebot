@@ -92,10 +92,12 @@ function allBuffs() {
  * The party and raid buffs of a rule set.
  *
  * @param {object[]} classes  buildClasses() output of the version
- * @param {{ exclude?: string[], scopes?: Object<string, "party"|"raid">, specProviders?: Object<string, string[]>, looks?: Object<string, { label?: string, icon?: string }> }} [options]
+ * @param {{ exclude?: string[], scopes?: Object<string, "party"|"raid">, specProviders?: Object<string, string[]>, looks?: Object<string, { label?: string, labelEn?: string, icon?: string }>, same?: Object<string, string[]> }} [options]
  *   `exclude`: buff keys the version does not have. `scopes`: buffs whose reach differs from
  *   the TBC default. `specProviders`: talent buffs by spec key, overriding SPEC_PROVIDERS per
  *   key. `looks`: the name or icon where the version's client has another one.
+ *   `same`: buffs that are one and the same in the version — the keys listed go into the one
+ *   named (its providers and beneficiaries cover them all) and are no entries of their own.
  * @returns {{ partyBuffs: object[], raidBuffs: object[] }} each entry
  *   `{ key, label, labelEn, icon, scope, slot, providers: specKey[], beneficiaries: specKey[] }`
  */
@@ -103,9 +105,11 @@ function buildBuffs(classes, options = {}) {
     const exclude = new Set(options.exclude || []);
     const scopes = options.scopes || {};
     const looks = options.looks || {};
+    const same = options.same || {};
+    const merged = new Set(Object.values(same).flat());
     const talents = { ...SPEC_PROVIDERS, ...(options.specProviders || {}) };
     const specs = classes.flatMap((c) => c.specs);
-    const entries = allBuffs()
+    const single = allBuffs()
         .filter((b) => !exclude.has(b.key))
         .map((b) => ({
             key: b.key,
@@ -125,6 +129,12 @@ function buildBuffs(classes, options = {}) {
             ...looks[b.key],
         }))
         .filter((b) => b.providers.length > 0);
+    const union = (list, field) => specs.map((s) => s.key).filter((key) => list.some((b) => b[field].includes(key)));
+    const entries = single.filter((b) => !merged.has(b.key)).map((b) => {
+        if (!same[b.key]) return b;
+        const all = [b, ...single.filter((o) => same[b.key].includes(o.key))];
+        return { ...b, providers: union(all, "providers"), beneficiaries: union(all, "beneficiaries") };
+    });
     return {
         partyBuffs: entries.filter((b) => b.scope === "party"),
         raidBuffs: entries.filter((b) => b.scope === "raid"),

@@ -35,8 +35,11 @@ const { buildDebuffs } = require("./debuffs");
 //   * Gone: the Blessings of Salvation, Sanctuary and Light (no such spell any more)
 //     and Sanctity Aura (the spell is left over, no trainer and no talent has it).
 //   * Raid-wide ("party or raid members"): Battle Shout, Trueshot Aura (ranged
-//     attack power only), Leader of the Pack and Moonkin Aura (both 3 % crit of every
-//     kind), Windfury, Grace of Air and Strength of Earth Totem.
+//     attack power only), Leader of the Pack and Moonkin Aura, Windfury, Grace of Air
+//     and Strength of Earth Totem.
+//   * Leader of the Pack and Moonkin Aura are one and the same buff (3 % crit of every
+//     kind) and do not add up: one feral or balance druid is enough (said by the user,
+//     04.12.2026). One entry under the key `lotp`.
 //   * Party only ("party members", "group members"): Blood Pact, Mana Spring, Healing
 //     Stream and Mana Tide.
 //   * One shaman still has one air totem; Windfury and Grace of Air do work together
@@ -46,9 +49,9 @@ const { buildDebuffs } = require("./debuffs");
 const buffs = buildBuffs(classic.classes, {
     exclude: [...classic.EXCLUDED_BUFFS, "salvation", "sanctuary", "light", "sanctityAura"],
     scopes: { battleShout: "raid", trueshot: "raid", lotp: "raid", moonkinAura: "raid", windfury: "raid", graceOfAir: "raid", strengthOfEarth: "raid" },
+    same: { lotp: ["moonkinAura"] },
     looks: {
-        lotp: { label: "Rudelführer" },
-        moonkinAura: { label: "Aura des Moonkin" },
+        lotp: { label: "Rudelführer / Moonkin", labelEn: "Leader of the Pack / Moonkin" },
         spirit: { label: "Gebet der Willenskraft" },
     },
 });
