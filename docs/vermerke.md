@@ -201,7 +201,8 @@ status is `absence`, the old one was not, before the start and on a known server
 sign-off and answer never change (`test/services/signups/signupService.signals.test.js`). Stored: the raid, when, the
 hours before the start (`hoursBefore`) and `byOrga` — only when somebody else than the raider entered it: the callers
 hand `actorId` (the web user, the orga in Discord or the setup, `createdBy` of an absence); an orga signing
-themselves off is a raider (`byOrga` stays away). A sign-off already noted for that raid is turned away before
+themselves off is a raider (`byOrga` stays away). A sign-off the bot itself offered after a confirmation
+(`playsElsewhere`, docs/setup.md „Confirmed here, still signed up elsewhere“) is not recorded. A sign-off already noted for that raid is turned away before
 anything is written (signing off, back on and off again is one sign-off).
 
 **Store** `src/stores/roster/userSignalsStore.js`, file `data/settings/user-signals.json` (sensitive, kept **180 days**,
