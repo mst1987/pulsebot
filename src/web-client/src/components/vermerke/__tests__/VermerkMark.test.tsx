@@ -32,13 +32,6 @@ describe("VermerkMark", () => {
         expect(screen.queryByText("Warnung")).toBeNull();
     });
 
-    it("adds the level's word where the line has the room, still one image with the reasons in its name", () => {
-        renderPage(<VermerkMark userId="u1" short={WARN} word link={false} />, { user: raider });
-        const mark = screen.getByRole("img", { name: t("vermerke.mark.aria", { summary: "Warnung · Späte Abmeldung ×2 · Loot" }) });
-        expect(mark).toHaveTextContent("Warnung");
-        expect(mark).toHaveAttribute("data-tip-sub", "Späte Abmeldung ×2 · Loot");
-    });
-
     it("links to the person's notes only with read access to \"vermerke\"", () => {
         const { unmount } = renderPage(<VermerkMark userId="123" short={WARN} />, { user: reader });
         expect(screen.getByRole("link")).toHaveAttribute("href", "/vermerke?user=123");

@@ -68,14 +68,12 @@ const order = (el: HTMLElement) => [...el.querySelectorAll(".se-slot .se-name")]
 const statusChip = (s: string) => within(within(pool()).getByRole("group", { name: t("setup.poolPanel.statusFilter") })).getByRole("button", { name: new RegExp(`^${t(`signups.status.${s}`)}`) });
 
 describe("signup states at a glance", () => {
-    it("marks late, tentative and bench with a labelled square field on the card — a plain signup with none", async () => {
+    it("marks late, tentative and bench on the tile with a stripe in the state's colour, the section says the word — a plain signup with none", async () => {
         await show();
         for (const [character, status] of [["Bork", "tentative"], ["Cid", "late"], ["Dax", "bench"]] as const) {
-            const badge = within(line(character, pool())).getByText(t(`signups.status.${status}`)).closest<HTMLElement>(".se-sig")!;
-            expect(badge).toHaveClass(`se-sigv-${status}`);
-            // no tooltip of its own: the peek beside the line names the state
-            expect(badge).not.toHaveAttribute("data-tip");
-            expect(line(character, pool())).toHaveClass("se-has-sig");
+            expect(line(character, pool())).toHaveClass("se-has-sig", `se-sigv-${status}`);
+            // no word on every single tile, no second line for it
+            expect(line(character, pool()).querySelector(".se-sig, .se-pp-why")).toBeNull();
         }
         expect(t("signups.status.tentative")).toBe("Vielleicht");
         expect(t("signups.status.late")).toBe("Spät");
@@ -139,7 +137,6 @@ describe("signup states at a glance", () => {
         await switchLang("en");
         try {
             await show();
-            expect(within(line("Bork", pool())).getByText("Tentative")).toBeInTheDocument();
             expect(statusChip("bench")).toHaveTextContent("Reserve 1");
             expect(within(block("healer")).getAllByRole("separator")[0]).toHaveTextContent("Late · 1");
         } finally {

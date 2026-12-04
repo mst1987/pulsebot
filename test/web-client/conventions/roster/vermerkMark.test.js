@@ -23,7 +23,7 @@ describe("note mark beside a name", () => {
     });
 
     it("leaves the shadowban line and the slot drawer on a phone (LevelMark, not VermerkMark)", () => {
-        for (const file of ["ShadowbanPoolLine.tsx", "SlotTip.tsx"]) {
+        for (const file of ["pool/ShadowbanPoolLine.tsx", "SlotTip.tsx"]) {
             const src = read("pages", "raid-detail", "setup", file);
             expect(src).toContain("LevelMark");
             expect(src).not.toContain("VermerkMark");

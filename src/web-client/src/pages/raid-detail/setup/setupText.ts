@@ -233,7 +233,14 @@ export function raidIdText(taken: SetupRaidIdTaken | undefined): string {
     return day ? `${base} (${day})` : base;
 }
 
-/** The word beside the "ID" mark: the day of the other raid, "vergeben" where the server says nothing about it. */
-export function raidIdWord(taken: SetupRaidIdTaken): string {
-    return (taken.local && taken.startTime && formatDayDate(taken.startTime * 1000)) || t("setup.raidId.taken");
+/**
+ * Where the ID went, short: "Barrow Deeps · Fr 11.12.", "laut Log · Mi 04.11." -
+ * and only "anderer Server" where the server says nothing more about it.
+ */
+export function raidIdWhere(taken: SetupRaidIdTaken): string {
+    if (!taken.local) return t("setup.raidId.whereOther");
+    const day = taken.startTime ? formatDayDate(taken.startTime * 1000) : "";
+    const raid = [taken.title || "", taken.raidNo ? t("setup.raidId.whereRaid", { n: taken.raidNo }) : ""].filter(Boolean).join(" ");
+    const where = taken.source === "log" || taken.source === "loot" ? t(`setup.raidId.where.${taken.source}`) : raid;
+    return [where, day].filter(Boolean).join(" · ") || t("setup.raidId.other");
 }

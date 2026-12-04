@@ -140,13 +140,10 @@ describe("the peek: a raider's info on hover and focus", () => {
         await show();
         const word = t("signups.status.tentative");
         expect(word).toBe("Vielleicht");
-        // the line's field, the status chip and the divider
-        expect(within(slot("Bork")).getByText(word)).toBeInTheDocument();
+        // the status chip and the divider
         const pool = screen.getByRole("region", { name: t("setup.pool.aria") });
         expect(within(within(pool).getByRole("group", { name: t("setup.poolPanel.statusFilter") })).getByRole("button", { name: new RegExp(`^${word}`) })).toBeInTheDocument();
         expect(within(pool).getByRole("separator")).toHaveTextContent(`${word} · 1`);
-        // the field has no tooltip of its own: the peek says it
-        expect(within(slot("Bork")).getByText(word).closest(".se-sig")).not.toHaveAttribute("data-tip");
         await user.hover(slot("Bork"));
         const peek = await findPeek();
         expect(within(peek).getByText(word).closest(".se-sig")).toHaveClass("se-sigv-tentative");

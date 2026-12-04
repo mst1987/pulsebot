@@ -15,6 +15,8 @@ import { classColorProps } from "../../../components/character/ClassSpec";
 import SpecTile from "../SpecTile";
 import { markedStatus, specText, statusWord } from "./setupText";
 import RaidIdMark from "./RaidIdMark";
+import PoolWhy from "./pool/PoolWhy";
+import type { PoolBlock, PoolPart } from "./pool/poolTile";
 
 /** Melee and ranged go without saying on a raider's line (the spec tells it); tank and healer are named. */
 const showsRole = (role: string | undefined) => role === "tank" || role === "healer";
@@ -103,11 +105,11 @@ export function CharacterNumber({ order }: { order: number }) {
  * `inPool` (#517): signed up, not in the setup, a "Bank" signup marked.
  * `inGroup`: a place in a group — only there a Confirm/Cancel is drawn (green resp. red, the mark as a big icon behind the line).
  * `as` (#293): the character this line stands for when it is not the one the raider stands as — a drag or pick takes it.
- * `note`: a short line instead of the spec text, e.g. "2. Char von <first char>" for a further character in "Angemeldet";
- * `noteTip` its tooltip, where the note shortens a name.
+ * In "Angemeldet" the line is a tile without the spec (the icon and the peek say it): the name, under it `why` - only what
+ * sets the raider apart (poolTile.ts) -, and a colour with `block` (their ID is used up, a shadowban).
  * `order`: their order number (1 = their choice, 2 and up = "kann auch mit"), drawn for somebody with several characters.
  */
-export function Slot({ p, ui, inPool = false, inGroup = false, as, order, note, noteTip, label }: { p: SetupPerson; ui: Interaction; inPool?: boolean; inGroup?: boolean; as?: string; order?: number; note?: string; noteTip?: string; label?: string }) {
+export function Slot({ p, ui, inPool = false, inGroup = false, as, order, why = [], block = "", label }: { p: SetupPerson; ui: Interaction; inPool?: boolean; inGroup?: boolean; as?: string; order?: number; why?: PoolPart[]; block?: PoolBlock | ""; label?: string }) {
     const t = useT();
     // late, tentative or bench: a labelled square field on the line (#setup-bar), not a dot
     const sig = markedStatus(p.status);
@@ -136,7 +138,7 @@ export function Slot({ p, ui, inPool = false, inGroup = false, as, order, note, 
     };
     return (
         <div
-            className={`se-slot${selected ? " se-picked" : ""}${!selected && ui.pinned === p.userId ? " se-pinned" : ""}${p.locked ? " se-locked" : ""}${ui.dragging === p.userId ? " se-dragging" : ""}${confirmation ? ` se-${confirmation}` : ""}${held ? " se-held" : ""}${flash ? " se-flash" : ""}${sig ? ` se-has-sig se-sigv-${sig}` : ""}`}
+            className={`se-slot${selected ? " se-picked" : ""}${!selected && ui.pinned === p.userId ? " se-pinned" : ""}${p.locked ? " se-locked" : ""}${ui.dragging === p.userId ? " se-dragging" : ""}${confirmation ? ` se-${confirmation}` : ""}${held ? " se-held" : ""}${flash ? " se-flash" : ""}${sig ? ` se-has-sig se-sigv-${sig}` : ""}${block ? ` se-block-${block}` : ""}`}
             style={who ? ({ "--se-who": who.color } as CSSProperties) : undefined}
             role={ui.editable ? "button" : undefined}
             tabIndex={ui.editable ? 0 : undefined}
@@ -170,32 +172,30 @@ export function Slot({ p, ui, inPool = false, inGroup = false, as, order, note, 
             </span>
             <span className="se-slot-text">
                 {/* the note's mark (#981) right after the name - the line is a button, so no link;
-                    that is in the drawer (SlotTip). "Angemeldet" has the room for the level's word */}
+                    that is in the drawer (SlotTip). In "Angemeldet" both hints stand under the name, in words */}
                 <span className="se-nameline">
                     <span className={`se-name ${color.className || ""}`} style={color.style} data-tip={nameTip}>{shownName}</span>
-                    <VermerkMark short={ui.vermerke?.[p.userId]} userId={p.userId} link={false} word={inPool} className="se-vmark" />
+                    {!inPool && <VermerkMark short={ui.vermerke?.[p.userId]} userId={p.userId} link={false} className="se-vmark" />}
                     {/* one instance per raid ID: already in another raid of this ID - a hint, the line stays movable */}
-                    <RaidIdMark taken={p.raidIdTaken} word={inPool} />
+                    {!inPool && <RaidIdMark taken={p.raidIdTaken} />}
                 </span>
-                <span className="se-sub">
+                {inPool ? <PoolWhy parts={why} /> : <span className="se-sub">
                     {/* their order number (#293), first: which of their characters this is */}
                     {order !== undefined && <CharacterNumber order={order} />}
                     {/* the signup state first, so a long spec text never cuts it off (#517) */}
                     {sig && <SigBadge status={sig} />}
                     {/* the role only where the spec does not say it on its own: tank and healer, never melee/ranged.
                         An off-spec is tinted — the role where it is shown, else the spec; "Zweitspec" itself is in the tooltip */}
-                    {note
-                        ? <span className="se-note" data-tip={noteTip}>{note}</span>
-                        : showsRole(p.role)
+                    {showsRole(p.role)
                         ? <>{specText(p)} · <span className={p.main === false ? "se-offrole" : undefined}>{roleLabel(p.role)}</span></>
                         : <span className={p.main === false ? "se-offrole" : undefined}>{specText(p)}</span>}
                     {(ui.extraRoles[p.userId] || []).map((r) => (
                         <span key={r} className="se-extra" data-tip={t("setup.extra.tip", { role: roleLabel(r) })}>{t(`setup.extra.short.${r}`)}</span>
                     ))}
-                </span>
+                </span>}
             </span>
             {/* the compact view hides the spec line: there the state is a small field at the line's end */}
-            {sig && <SigBadge status={sig} small className="se-sig-end" />}
+            {sig && !inPool && <SigBadge status={sig} small className="se-sig-end" />}
             {/* a fixed place only shows it — the panel's button changes it */}
             {p.locked && !inPool && <span className="se-lock-mark" role="img" aria-label={t("setup.slot.locked")}><LockIcon /></span>}
             {/* #1036: the raid's leader — exactly one slot of a raid with a leader rule */}

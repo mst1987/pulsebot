@@ -3,8 +3,8 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import { t } from "../../../../i18n";
-import { inLang } from "../../../../test/i18n";
+import { t } from "../../../../../i18n";
+import { inLang } from "../../../../../test/i18n";
 import { ShadowbanPoolLine } from "../ShadowbanPoolLine";
 
 const PEOPLE = [{ userId: "1", name: "Dunkelmond" }, { userId: "2", name: "Grimm" }];

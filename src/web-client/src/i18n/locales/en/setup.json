@@ -290,6 +290,7 @@
         "leadOnly": "Leaders only",
         "leadOnlySub": "Shows only who may lead this raid.",
         "altOf": "{n}. char of {character}",
+        "idTaken": "Lockout used",
         "altCount": { "one": "+{count} alt", "other": "+{count} alts" },
         "altCountSub": "Further characters of raiders who already stand in another role – not counted twice.",
         "emptyCol": "Nobody in this role",
@@ -448,7 +449,9 @@
     },
     "raidId": {
         "short": "ID",
-        "taken": "taken",
+        "whereOther": "another server",
+        "whereRaid": "(raid {n})",
+        "where": { "log": "per log", "loot": "per loot" },
         "local": "Lockout: already in {title}",
         "localRaid": "Lockout: already in {title} · Raid {n}",
         "log": "Lockout: per log already in {title}",

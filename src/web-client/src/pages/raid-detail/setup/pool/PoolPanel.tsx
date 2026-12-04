@@ -1,36 +1,39 @@
 import { Fragment, useRef, useState } from "react";
-import type { SetupPerson } from "../../../api";
-import { useT } from "../../../i18n";
-import { ChevronDownIcon, SearchIcon } from "../../../components/ui/icons/icons";
-import Switch from "../../../components/ui/form/Switch";
-import { shownCharacterName } from "../../../lib/signups/characterName";
-import { asCharacter, poolRole } from "../../../lib/signups/setupEditor";
-import { SigIcon, Slot, type Interaction } from "./Board";
+import type { SetupPerson } from "../../../../api";
+import { useT } from "../../../../i18n";
+import { ChevronDownIcon, SearchIcon } from "../../../../components/ui/icons/icons";
+import Switch from "../../../../components/ui/form/Switch";
+import { shownCharacterName } from "../../../../lib/signups/characterName";
+import { asCharacter, poolRole } from "../../../../lib/signups/setupEditor";
+import LevelMark from "../../../../components/vermerke/LevelMark";
+import { SigIcon, Slot, type Interaction } from "../Board";
+import { isBlock, poolBlock, poolParts, poolRank, poolSection, sectionWord, type PoolPart, type PoolSection } from "./poolTile";
 import { usePoolHeights } from "./usePoolHeights";
-import { useZone } from "./useZone";
-import { MARKED_STATUSES, markedStatus, matchesQuery, specText, statusLabel, statusRank, type MarkedStatus } from "./setupText";
+import { useZone } from "../useZone";
+import { MARKED_STATUSES, markedStatus, matchesQuery, specText, statusLabel, type MarkedStatus } from "../setupText";
 
 // "Angemeldet" (#517): everybody signed up who is neither in a group nor on the
 // bench — where the setup starts from. The whole panel is a drop zone: a raider
 // dropped here leaves the setup again. Never posted.
 //
 // A (default, head variant B of the setup canvas): four role columns tanks |
-// healer | melee | ranged under the groups and the bench — one line per
-// raider (spec icon, name in class colour, spec in grey), no cards; the count in
-// the column head, an empty column shows "–". One head line: "Angemeldet" N, the
+// healer | melee | ranged under the groups and the bench — one tile per
+// raider: spec icon and name, the spec itself only in the peek. A second line only
+// for what sets somebody apart (poolTile.ts). The count in the column head, an empty column shows "–". One head line: "Angemeldet" N, the
 // status segment (Alle / Spät / Vielleicht / Ersatz), "Nur Leader", the search and
 // the fold arrow. Nothing here moves while a raider is picked, dragged or placed: the
 // list scrolls in itself, so groups, bench and list fit into one window, and it keeps
 // its height (usePoolHeights). It never folds by itself — the page would jump.
 // B ("Ansicht › Angemeldet als Seitenleiste", `side`): a 300px column left of the
-// groups that scrolls on its own, the status word on each line; below 1280px it
+// groups that scrolls on its own; below 1280px it
 // falls back to A (setup-editor.css).
 // Narrow (a phone): a sheet docked at the bottom with role tabs ("Tanks 3"), out of the
 // way while one of its raiders is picked or dragged (moved, never folded); it opens
 // on the first role somebody stands in (all empty: tanks), a tab picked by hand stays.
 //
-// Status: plain signups first in each column, then Spät, Vielleicht, Ersatz as word
-// sections at its end. Signed-off raiders never come into the setup — only a line
+// Order: plain signups first in each column, then Spät, Vielleicht, Ersatz as word
+// sections (a stripe in the state's colour), then who cannot simply come: "ID
+// vergeben" (amber tiles) and last "Shadowban" (red tiles) — still to be placed by hand. Signed-off raiders never come into the setup — only a line
 // "N abgemeldet · kommen nicht ins Setup" with "zeigen".
 //
 // Several characters (#293): every character stands in its own role's column —
@@ -47,20 +50,39 @@ const sameName = (a: string | undefined, b: string | undefined) => String(a || "
 const hasStatus = (p: SetupPerson, status: MarkedStatus | null) => !status
     || markedStatus(p.status) === status || (p.characters || []).some((c) => markedStatus(c.status) === status);
 
-type Line = { key: string; p: SetupPerson; userId: string; as?: string; note?: string; noteTip?: string; label?: string; alt: boolean; st: MarkedStatus | "" };
-type AltText = { note: (n: number, character: string) => string; noteTip: (n: number, character: string) => string | undefined; label: (shown: SetupPerson, n: number) => string };
+type Line = { key: string; p: SetupPerson; userId: string; as?: string; note?: { text: string; tip?: string }; label: string; alt: boolean; st: MarkedStatus | "" };
+type AltText = { plain: (p: SetupPerson) => string; note: (n: number, character: string) => string; noteTip: (n: number, character: string) => string | undefined; label: (shown: SetupPerson, n: number) => string };
 
 /** The lines of one person in one role column: the character they stand as, then each further character of that role. */
 function linesOf(p: SetupPerson, role: Role, alt: AltText): Line[] {
     const lines: Line[] = [];
-    if (poolRole(p.role) === role) lines.push({ key: p.userId, p, userId: p.userId, alt: false, st: markedStatus(p.status) });
+    if (poolRole(p.role) === role) lines.push({ key: p.userId, p, userId: p.userId, label: alt.plain(p), alt: false, st: markedStatus(p.status) });
     for (const c of p.characters || []) {
         if (sameName(c.character, p.character) || poolRole(c.role) !== role) continue;
         const shown = asCharacter(p, c);
         const n = c.priority + 1;
-        lines.push({ key: `${p.userId}:${c.character}`, p: shown, userId: p.userId, as: c.character, note: alt.note(n, p.character), noteTip: alt.noteTip(n, p.character), label: alt.label(shown, n), alt: true, st: markedStatus(c.status) });
+        lines.push({ key: `${p.userId}:${c.character}`, p: shown, userId: p.userId, as: c.character, note: { text: alt.note(n, p.character), tip: alt.noteTip(n, p.character) }, label: alt.label(shown, n), alt: true, st: markedStatus(c.status) });
     }
     return lines;
+}
+
+/** The tile's name for a screen reader: character and spec, then its second line (a further character's number is in the label already). */
+const spoken = (label: string, why: PoolPart[]) => [label, ...why.filter((w) => w.key !== "alt").map((w) => w.text)].join(" · ");
+
+/** "Vielleicht · 2", "ID vergeben · 1", "Shadowban · 1": where a section of a column begins. */
+function SectionHead({ section, count }: { section: PoolSection; count: number }) {
+    const t = useT();
+    const label = t("setup.poolPanel.statusHead", { status: sectionWord(section), count });
+    return (
+        <div
+            className={`se-pp-divider ${isBlock(section) ? `se-block-${section}` : `se-sigv-${section}`}`} role="separator" aria-label={label}
+            data-tip={section === "raidId" ? sectionWord(section) : undefined} data-tip-sub={section === "raidId" ? t("setup.raidId.sub") : undefined}
+        >
+            {section === "shadowban" && <LevelMark level="shadowban" iconOnly size={13} />}
+            {!isBlock(section) && <SigIcon status={section} />}
+            <span>{label}</span>
+        </div>
+    );
 }
 
 /**
@@ -94,19 +116,22 @@ export function PoolPanel({ pool, ui, absent = 0, absentNames, leaders, side = f
     // a state only while somebody signed up so; a state switched on stays (its count may drop to 0 after a move)
     const statuses = MARKED_STATUSES.filter((s) => statusCount(s) > 0 || status === s);
     const shown = pool.filter((p) => matchesQuery(p, query) && (!leadOnly || leadSet.has(p.userId)));
-    // a further character's line: "2. Char von Zibbo" where the spec stands, its spec in the button's name
+    // a further character's line: "2. Char von Zibbo" under the name, its spec in the button's name
     const alt: AltText = {
+        // the tile shows no spec: its name says it to a screen reader
+        plain: (p) => [p.character, specText(p)].filter(Boolean).join(" · "),
         note: (n, character) => t("setup.poolPanel.altOf", { n, character: shownCharacterName(character, ui.shortNames) }),
         // the name shortened in that line, whole in its tooltip
         noteTip: (n, character) => (shownCharacterName(character, ui.shortNames) !== character ? t("setup.poolPanel.altOf", { n, character }) : undefined),
         label: (c, n) => t("setup.chars.lineAria", { character: c.character, spec: specText(c), n }),
     };
-    // plain signups first, then late, tentative, reserve (stable: the server's order within each)
+    // free first, then late, tentative, reserve, the used ID and the shadowbans last (stable: the server's order within each)
     const columns = SECTIONS.map((role) => {
         const lines = shown
             .flatMap((p) => linesOf(p, role, alt))
             .filter((l) => !status || l.st === status)
-            .sort((a, b) => statusRank(a.st) - statusRank(b.st));
+            .sort((a, b) => poolRank(a.p, ui.vermerke) - poolRank(b.p, ui.vermerke))
+            .map((l) => ({ ...l, sec: poolSection(l.p, ui.vermerke), why: poolParts(l.p, ui.vermerke, l.note, ui.extraRoles[l.userId]) }));
         return { role, lines, main: lines.filter((l) => !l.alt).length, alts: lines.filter((l) => l.alt).length };
     });
     const tab: Role = picked ?? columns.find((c) => c.lines.length > 0)?.role ?? "tank";
@@ -191,17 +216,12 @@ export function PoolPanel({ pool, ui, absent = 0, absentNames, leaders, side = f
                                 </div>
                                 {!c.lines.length && <div className="se-pp-col-empty" aria-label={t("setup.poolPanel.emptyCol")}>–</div>}
                                 {c.lines.map((l, i) => {
-                                    // a word section where late / tentative / reserve begin
-                                    const starts = !!l.st && (i === 0 || c.lines[i - 1].st !== l.st);
-                                    const label = l.st ? t("setup.poolPanel.statusHead", { status: statusLabel(l.st), count: c.lines.filter((x) => x.st === l.st).length }) : "";
+                                    // a word section where late / tentative / reserve, the used IDs and the shadowbans begin
+                                    const starts = !!l.sec && (i === 0 || c.lines[i - 1].sec !== l.sec);
                                     return (
                                         <Fragment key={l.key}>
-                                            {starts && l.st && (
-                                                <div className={`se-pp-divider se-sigv-${l.st}`} role="separator" aria-label={label}>
-                                                    <SigIcon status={l.st} /><span>{label}</span>
-                                                </div>
-                                            )}
-                                            <Slot p={l.p} ui={ui} inPool as={l.as} note={l.note} noteTip={l.noteTip} label={l.label} />
+                                            {starts && <SectionHead section={l.sec} count={c.lines.filter((x) => x.sec === l.sec).length} />}
+                                            <Slot p={l.p} ui={ui} inPool as={l.as} why={l.why} block={poolBlock(l.p, ui.vermerke)} label={spoken(l.label, l.why)} />
                                         </Fragment>
                                     );
                                 })}

@@ -1,8 +1,8 @@
 import { Fragment } from "react";
 import { Link } from "react-router-dom";
-import { useT } from "../../../i18n";
-import LevelMark from "../../../components/vermerke/LevelMark";
-import { vermerkeHref } from "../../../components/vermerke/markText";
+import { useT } from "../../../../i18n";
+import LevelMark from "../../../../components/vermerke/LevelMark";
+import { vermerkeHref } from "../../../../components/vermerke/markText";
 
 /**
  * Vermerke (#981): one calm line under the editor's bar - "2 Personen mit

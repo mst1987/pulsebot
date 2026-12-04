@@ -10,7 +10,7 @@ import { renderPage } from "../../../../test/render";
 import { MAGE, PRIEST } from "../../../../test/fixtures/setupEditor";
 import { Slot, type Interaction } from "../Board";
 import { LootPanel } from "../LootPanel";
-import { PoolPanel } from "../PoolPanel";
+import { PoolPanel } from "../pool/PoolPanel";
 
 const LONG = "Konstantinos Morgenstern";
 const SHORT = "Konstantinos M.";

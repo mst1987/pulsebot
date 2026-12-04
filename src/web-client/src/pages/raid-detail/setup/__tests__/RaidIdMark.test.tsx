@@ -14,7 +14,7 @@ import { switchLang } from "../../../../test/i18n";
 import { renderPage } from "../../../../test/render";
 import { MAGE, PRIEST, ROGUE, TANK, editorData, person, setupCtx } from "../../../../test/fixtures/setupEditor";
 import RaidIdMark from "../RaidIdMark";
-import { raidIdText } from "../setupText";
+import { raidIdText, raidIdWhere } from "../setupText";
 import SetupEditor from "../SetupEditor";
 
 vi.mock("../../../../api/client", async (orig) => ({ ...(await orig<typeof import("../../../../api/client")>()), get: vi.fn(), send: vi.fn() }));
@@ -62,6 +62,21 @@ describe("raidIdText", () => {
     });
 });
 
+describe("raidIdWhere (the tile's second line in \"Angemeldet\")", () => {
+    const day = formatDayDate(START * 1000);
+
+    it("names raid, raid number and day - a log or loot as the source", () => {
+        expect(raidIdWhere(LOCAL)).toBe(`Hyjal F (Raid 1) · ${day}`);
+        expect(raidIdWhere({ local: true, title: "Hyjal F", startTime: START })).toBe(`Hyjal F · ${day}`);
+        expect(raidIdWhere({ local: true, title: "Hyjal F", startTime: START, source: "log" })).toBe(`laut Log · ${day}`);
+        expect(raidIdWhere({ local: true, title: "Hyjal F", startTime: START, source: "loot" })).toBe(`laut Loot · ${day}`);
+    });
+
+    it("says nothing more about a raid of another server", () => {
+        expect(raidIdWhere(OTHER)).toBe("anderer Server");
+    });
+});
+
 describe("RaidIdMark", () => {
     it("draws nothing without a hint", () => {
         const { container } = renderPage(<RaidIdMark taken={undefined} />);
@@ -75,15 +90,6 @@ describe("RaidIdMark", () => {
         expect(mark).toHaveAttribute("data-tip", raidIdText(LOCAL));
         expect(mark).toHaveAttribute("data-tip-sub", t("setup.raidId.sub"));
         expect(screen.getByRole("img", { name: raidIdText(LOCAL) })).toBeInTheDocument();
-        expect(mark.querySelector(".se-raidid-word")).toBeNull();
-    });
-
-    it("names the day with `word`, and only \"vergeben\" for a raid of another server", () => {
-        const { container, unmount } = renderPage(<RaidIdMark taken={LOCAL} word />);
-        expect(container.querySelector(".se-raidid")!.textContent).toBe(`ID ${formatDayDate(START * 1000)}`);
-        unmount();
-        const other = renderPage(<RaidIdMark taken={OTHER} word />);
-        expect(other.container.querySelector(".se-raidid")!.textContent).toBe("ID vergeben");
     });
 });
 
@@ -115,14 +121,15 @@ describe("in the setup editor", () => {
         return el;
     };
 
-    it("marks the line in the groups, on the bench and in \"Angemeldet\" - and only there", async () => {
+    it("marks the line in the groups and on the bench, the tile in \"Angemeldet\" - and only there", async () => {
         await show();
         expect(slot("Bruno").querySelector(".se-raidid")).toHaveAttribute("data-tip", raidIdText(LOCAL));
         expect(slot("Schatten").querySelector(".se-raidid")).not.toBeNull();
-        expect(slot("Wandler").querySelector(".se-raidid")).toHaveAttribute("data-tip", t("setup.raidId.other"));
-        // the word only in "Angemeldet", the groups are too narrow for it
-        expect(slot("Wandler").querySelector(".se-raidid-word")).not.toBeNull();
-        expect(slot("Bruno").querySelector(".se-raidid-word")).toBeNull();
+        // in "Angemeldet" a coloured tile that says it under the name, no mark beside it
+        expect(slot("Wandler")).toHaveClass("se-block-raidId");
+        expect(slot("Wandler").querySelector(".se-pp-why")).toHaveTextContent("anderer Server");
+        expect(slot("Wandler").querySelector(".se-raidid")).toBeNull();
+        expect(slot("Bruno")).not.toHaveClass("se-block-raidId");
         expect(slot("Ignis").querySelector(".se-raidid")).toBeNull();
         expect(slot("Lumen").querySelector(".se-raidid")).toBeNull();
     });
