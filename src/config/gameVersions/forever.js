@@ -29,42 +29,39 @@ const { buildDebuffs } = require("./debuffs");
 // (10 = Karazhan 2/3, 20 = Zul'Gurub 2/5, 40 = Onyxia 2/8). Correct them when
 // the first raids are out.
 
-// Buffs (#751): Classic's, with Forever's changes. Source: the user's
-// confirmation and the beta (Daybreak Forever "raid buffs", Blizzard forum beta
-// notes of 24.09.2026), checked 10.10.2026 - the exact list still has to be
-// verified on the server.
-//   * Group buffs that reach the WHOLE raid in Forever (Gift of the Wild, Arcane
-//     Brilliance, the Prayers, Aspect of the Wild, resistance auras/totems) are
-//     "raid" buffs. In the rule set Mark of the Wild, Arcane Intellect,
-//     Fortitude, Spirit and Shadow Protection already are; Aspect of the Wild
-//     and the resistance buffs are no setup buffs at all.
-//   * Still party only: Battle Shout, Windfury Totem, Grace of Air Totem,
-//     Strength of Earth Totem, Leader of the Pack.
-//   * Not confirmed either way, so they keep Classic's party reach: the
-//     paladin, hunter and moonkin auras, Mana Spring/Tide, Healing Stream,
-//     Blood Pact.
-//   * Tranquil Air, Windfury and Grace of Air no longer stack with each other,
-//     not even from different shamans: the air slot is shared, so a second
-//     shaman in a party adds nothing (`sharedSlot`, setupEditor's
-//     partyBenefits). The Flametongue/Windfury clash is not modelled
-//     (Flametongue is no setup buff).
-const SCOPES = {
-    motw: "raid", intellect: "raid", fortitude: "raid", spirit: "raid", shadowProt: "raid",
-    battleShout: "party", windfury: "party", graceOfAir: "party", strengthOfEarth: "party", lotp: "party",
-};
+// Buffs and boss debuffs: Classic's, with Forever's changes. Read from the spell
+// tables of the live client (build 1.60.1.71139, wago.tools; Nov 2026) and checked
+// against its trainer lists and talent trees, 04.12.2026:
+//   * Gone: the Blessings of Salvation, Sanctuary and Light (no such spell any more)
+//     and Sanctity Aura (the spell is left over, no trainer and no talent has it).
+//   * Raid-wide ("party or raid members"): Battle Shout, Trueshot Aura (ranged
+//     attack power only), Leader of the Pack and Moonkin Aura (both 3 % crit of every
+//     kind), Windfury, Grace of Air and Strength of Earth Totem.
+//   * Party only ("party members", "group members"): Blood Pact, Mana Spring, Healing
+//     Stream and Mana Tide.
+//   * One shaman still has one air totem; Windfury and Grace of Air do work together
+//     when two shamans drop them.
+// Not listed, as in the other versions: the resistance auras and totems, Devotion
+// Aura, and Flametongue Totem (raid-wide, but not together with Windfury).
 const buffs = buildBuffs(classic.classes, {
-    exclude: classic.EXCLUDED_BUFFS,
-    scopes: SCOPES,
-    sharedSlots: ["air"],
+    exclude: [...classic.EXCLUDED_BUFFS, "salvation", "sanctuary", "light", "sanctityAura"],
+    scopes: { battleShout: "raid", trueshot: "raid", lotp: "raid", moonkinAura: "raid", windfury: "raid", graceOfAir: "raid", strengthOfEarth: "raid" },
+    looks: {
+        lotp: { label: "Rudelführer" },
+        moonkinAura: { label: "Aura des Moonkin" },
+        spirit: { label: "Gebet der Willenskraft" },
+    },
 });
 
-// Boss debuffs: Classic's, with Forever's changes (Wowhead's Forever tooltips and
-// foreverdb.net, checked 04.12.2026 - Blizzard has no notes on them):
-//   * Curse of the Elements covers all magic damage, Curse of Shadow is gone.
-//   * Winter's Chill only helps the mage's own next Cone of Cold, so it is no
-//     raid debuff any more.
+// The same source for the debuffs:
+//   * Shadow Weaving, Improved Shadow Bolt, Improved Scorch and Winter's Chill raise
+//     only the damage of the one who put them up, so they are no raid debuffs.
+//   * Curse of the Elements covers all magic damage (+10 %), Curse of Shadow is gone.
 //   * Insect Swarm is a Balance talent again, as in TBC.
-const raidDebuffs = buildDebuffs(classic.classes, { exclude: [...classic.EXCLUDED_DEBUFFS, "cos", "wintersChill"] });
+const raidDebuffs = buildDebuffs(classic.classes, {
+    exclude: [...classic.EXCLUDED_DEBUFFS, "cos", "shadowWeaving", "isb", "impScorch", "wintersChill"],
+    looks: { coe: { icon: "warlock_curse_shadow" } },
+});
 
 // Lockouts: all weekly (gameVersions.resetDaysOf standard 7) - unconfirmed,
 // check after launch and set `resetDays` per instance where it differs.

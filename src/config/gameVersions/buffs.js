@@ -92,19 +92,17 @@ function allBuffs() {
  * The party and raid buffs of a rule set.
  *
  * @param {object[]} classes  buildClasses() output of the version
- * @param {{ exclude?: string[], scopes?: Object<string, "party"|"raid">, sharedSlots?: string[], specProviders?: Object<string, string[]> }} [options]
+ * @param {{ exclude?: string[], scopes?: Object<string, "party"|"raid">, specProviders?: Object<string, string[]>, looks?: Object<string, { label?: string, icon?: string }> }} [options]
  *   `exclude`: buff keys the version does not have. `scopes`: buffs whose reach differs from
- *   the TBC default. `sharedSlots`: slots in which buffs do not stack, even across casters
- *   (Forever's air totems): one provider in the party fills the slot, a second shaman adds
- *   nothing (`sharedSlot` on the entry). `specProviders`: talent buffs by spec key,
- *   overriding SPEC_PROVIDERS per key.
+ *   the TBC default. `specProviders`: talent buffs by spec key, overriding SPEC_PROVIDERS per
+ *   key. `looks`: the name or icon where the version's client has another one.
  * @returns {{ partyBuffs: object[], raidBuffs: object[] }} each entry
- *   `{ key, label, labelEn, icon, scope, slot, sharedSlot, providers: specKey[], beneficiaries: specKey[] }`
+ *   `{ key, label, labelEn, icon, scope, slot, providers: specKey[], beneficiaries: specKey[] }`
  */
 function buildBuffs(classes, options = {}) {
     const exclude = new Set(options.exclude || []);
     const scopes = options.scopes || {};
-    const sharedSlots = new Set(options.sharedSlots || []);
+    const looks = options.looks || {};
     const talents = { ...SPEC_PROVIDERS, ...(options.specProviders || {}) };
     const specs = classes.flatMap((c) => c.specs);
     const entries = allBuffs()
@@ -118,13 +116,13 @@ function buildBuffs(classes, options = {}) {
             // One buff per provider per slot: a totem's element (a shaman drops
             // one air totem), a warrior's shout. "" for everything else.
             slot: b.slot || "",
-            sharedSlot: Boolean(b.slot) && sharedSlots.has(b.slot),
             providers: talents[b.key]
                 ? talents[b.key].filter((key) => specs.some((s) => s.key === key))
                 : specs.filter((s) => s.classId === b.providerClass).map((s) => s.key),
             beneficiaries: specs
                 .filter((s) => b.roles.includes(s.buffRole) || b.classes.includes(s.classId))
                 .map((s) => s.key),
+            ...looks[b.key],
         }))
         .filter((b) => b.providers.length > 0);
     return {

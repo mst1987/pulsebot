@@ -43,12 +43,13 @@ const BY_KEY = new Map(DEBUFFS.map((d) => [d.key, d]));
  * The boss debuffs of a rule set.
  *
  * @param {object[]} classes  buildClasses() output of the version
- * @param {{ exclude?: string[], specs?: Object<string, string[]> }} [options]
+ * @param {{ exclude?: string[], specs?: Object<string, string[]>, looks?: Object<string, { label?: string, icon?: string }> }} [options]
  *   `exclude`: keys the version does not have. `specs`: spec ids per key where the
- *   talent sits in another tree than in TBC.
+ *   talent sits in another tree than in TBC. `looks`: the name or icon where the
+ *   version's client has another one.
  * @returns {{ key: string, label: string, labelEn: string, icon: string, providers: string[] }[]}
  */
-function buildDebuffs(classes, { exclude = [], specs: trees = {} } = {}) {
+function buildDebuffs(classes, { exclude = [], specs: trees = {}, looks = {} } = {}) {
     const specs = classes.flatMap((c) => c.specs);
     return SETUP_DEBUFFS
         .filter((d) => !exclude.includes(d.key))
@@ -64,6 +65,7 @@ function buildDebuffs(classes, { exclude = [], specs: trees = {} } = {}) {
                 providers: specs
                     .filter((s) => classIds.includes(s.classId) && (!only || only.includes(s.id)))
                     .map((s) => s.key),
+                ...looks[d.key],
             };
         });
 }

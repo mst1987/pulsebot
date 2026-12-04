@@ -28,7 +28,8 @@ export function BuffIcons({ title, tip, list, calm = false, shortNames }: {
             <span className="se-cover-title" data-tip={title} data-tip-sub={tip}>{title} <b>{there}/{list.length}</b></span>
             <ul className="se-cover-icons" aria-label={title}>
                 {list.map((b) => {
-                    const from = t("setup.buffs.from", { list: b.from.join(", ") });
+                    // missing although somebody has it: they are busy with the other totem
+                    const from = t(b.by.length > 0 ? "setup.buffs.oneMore" : "setup.buffs.from", { list: b.from.join(", ") });
                     const sub = b.present
                         ? t("setup.buffs.by", { list: names(b.by) })
                         : [from, b.waiting.length ? t("setup.buffs.waiting", { list: names(b.waiting) }) : ""].filter(Boolean).join("\n");
@@ -85,11 +86,9 @@ export function BuffList({ title, tip, list, calm = false, shortNames }: {
                                 <>
                                     <b className="se-blist-miss">{t("setup.buffs.missing")}</b>
                                     {" · "}
-                                    {b.by.length > 0
-                                        ? <>{t("setup.buffs.notBoth")} <Names people={b.by} max={MAX_WAITING} shortNames={shortNames} /></>
-                                        : b.waiting.length > 0
-                                            ? <>{t("setup.buffs.signed")} <Names people={b.waiting} max={MAX_WAITING} shortNames={shortNames} /></>
-                                            : b.from.join(", ")}
+                                    {b.waiting.length > 0
+                                        ? <>{t("setup.buffs.signed")} <Names people={b.waiting} max={MAX_WAITING} shortNames={shortNames} /></>
+                                        : b.by.length > 0 ? t("setup.buffs.oneMore", { list: b.from.join(", ") }) : b.from.join(", ")}
                                 </>
                             )}
                         </span>

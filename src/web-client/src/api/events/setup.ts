@@ -212,7 +212,8 @@ export type ApprovedSetup = { version: number; approvedAt: number; approvedBy: s
 export type SetupJob = { status: "running" | "done" | "error"; error: string } | null;
 
 /** A buff or boss debuff of the version with the specs that bring it; `label` German, `labelEn` English. */
-export type SetupBuffDef = { key: string; label: string; labelEn: string; icon: string; providers: string[] };
+/** `slot`: what one raider brings only once at a time (a shaman's air totem). */
+export type SetupBuffDef = { key: string; label: string; labelEn: string; icon: string; providers: string[]; slot?: string };
 
 export type SetupEditorData = {
     eventId: string;

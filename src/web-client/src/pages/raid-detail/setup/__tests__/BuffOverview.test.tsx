@@ -43,10 +43,10 @@ describe("BuffList", () => {
         expect(rows[1]).toHaveTextContent("Arkane BrillanzIgnis");
     });
 
-    it("names the class when nobody signed up brings it, and says when one person cannot bring both", () => {
+    it("names the class when nobody signed up brings it, and asks for another one when the one in the groups cannot bring both", () => {
         renderPage(<BuffList title="x" tip="" list={[buff("A", { present: false, by: [] }), buff("B", { present: false, required: true })]} />);
         const [both, none] = screen.getAllByRole("listitem");
-        expect(both).toHaveTextContent(t("setup.buffs.notBoth"));
+        expect(both).toHaveTextContent("fehlt · braucht noch: Druide");
         expect(both).toHaveTextContent(t("setup.buffs.required"));
         expect(none).toHaveTextContent("fehlt · Druide");
     });

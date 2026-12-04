@@ -439,7 +439,7 @@ non-destructive). The sizes are those of the planner version's instances (`kader
 players in `roster`, `provisional`, `bench` or `tentative` may stand in a setup, each once; a setup **never changes a
 state**. "Automatisch verteilen" (sources: roster + provisional by default, bench/tentative switchable) fills the
 visible groups — roster before provisional, then by attendance over the Kader's raid categories — with the heuristic of `kaderAutoAssign.js` (tanks
-one per group, healers and classes with totems spread, melee to a group with a supporting class, casters to a healer or such a class; which classes spread/support comes from the rule set's party buffs, `supportOf()` — Shaman and Warrior in Classic-like versions).
+one per group, healers and classes with totems spread, melee to a group with a supporting class, casters to a healer or such a class; which classes spread/support comes from the rule set's party buffs, `supportOf()` — Shaman and Warrior in Classic and TBC, only the Shaman in Forever, where Battle Shout reaches the raid).
 
 ## Live: changes, presence, conflicts
 

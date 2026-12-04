@@ -37,14 +37,20 @@ describe("services/kader/kaderAutoAssign supportOf (#751)", () => {
     const { supportOf, SPREAD_CLASSES } = require("../../../src/services/kader/kaderAutoAssign");
     const { rulesFor } = require("../../../src/config/gameVersions");
     const classes = rulesFor("forever").classes.map((c) => ({ key: c.id, specs: c.specs.map((s) => ({ key: s.key, role: s.role })) }));
-    const party = rulesFor("forever").partyBuffs.map((b) => ({ ...b, important: ["windfury", "battleShout", "manaSpring"].includes(b.key) }));
+    const partyOf = (version) => rulesFor(version).partyBuffs.map((b) => ({ ...b, important: ["windfury", "battleShout", "manaSpring"].includes(b.key) }));
+    const party = partyOf("forever");
 
     it("reads the supporting classes from the rule set's party buffs", () => {
-        const s = supportOf(party, classes);
+        const s = supportOf(partyOf("classic"), classes);
         expect(s.spread).toContain("Shaman");
         expect(s.spread).not.toContain("Warrior");
         expect(s.melee.sort()).toEqual(["Shaman", "Warrior"]);
         expect(s.caster).toContain("Shaman");
+    });
+
+    it("needs no warrior per melee group in Forever, where the shout reaches the raid", () => {
+        const s = supportOf(party, classes);
+        expect(s).toEqual({ spread: ["Shaman"], melee: ["Shaman"], caster: ["Shaman"] });
     });
 
     it("falls back to the Classic/TBC answer without buffs", () => {

@@ -480,18 +480,13 @@ describe("editorView's buff info and attendance", () => {
         expect(view.setup.pool[0].brings.some((b) => b.scope === "raid")).toBe(true);
     });
 
-    it("counts the air totems once per party in Forever, where they no longer stack (#751), and per shaman in TBC", () => {
-        const two = (versionId) => ({
-            ...draft(),
-            versionId,
-            setup: { ...draft().setup, groups: [
-                { index: 1, slots: [slot("sham", "Shaman-Enhancement", "melee"), slot("sham2", "Shaman-Elemental", "ranged"), slot("rogue", "Rogue-Combat", "melee")] },
-                { index: 2, slots: [slot("fury", "Warrior-Fury", "melee")] },
-            ] },
-        });
-        const airOf = (versionId) => editor.editorView(two(versionId), { canWrite: true, signups: [] }).setup.groups[0].slots[0].brings.filter((b) => b.scope === "party" && ["windfury", "graceOfAir"].includes(b.key));
-        expect(airOf("tbc").length).toBe(1);
-        expect(airOf("forever")).toEqual([]);
+    it("counts Windfury for the group in TBC and for the whole raid in Forever", () => {
+        const scopeOf = (versionId) => editor.editorView({ ...draft(), versionId }, { canWrite: true, signups: [] })
+            .setup.groups[0].slots[0].brings.filter((b) => b.key === "windfury").map((b) => b.scope);
+        expect(scopeOf("tbc")).toEqual(["party"]);
+        expect(scopeOf("forever")).toEqual(["raid"]);
+        const { buffTable } = editor.editorView({ ...draft(), versionId: "forever" }, { canWrite: true, signups: [] });
+        expect(buffTable.raid.filter((b) => b.slot === "air").map((b) => b.key)).toEqual(["windfury", "graceOfAir"]);
     });
 
     it("gives every raider the groups where they would help more — the drag glow — but never their own", () => {

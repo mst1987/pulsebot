@@ -205,6 +205,23 @@ function groupBuffValue(model, members, credit) {
 }
 
 /**
+ * Turns "how many bring it" per raid buff into "is it there" (1 / 0). A provider
+ * fills a slot once: one shaman in the raid is Windfury or Grace of Air, not both.
+ * Whoever has one buff of such a slot can bring the others too, so counting them is
+ * enough. A required buff goes first, then the version's order.
+ */
+function settleRaidBuffs(model, event, raid) {
+    for (const slot of model.raidSlots) {
+        let free = 0;
+        for (const b of slot) free = Math.max(free, raid[b]);
+        if (free >= slot.length) continue;
+        const order = [...slot.filter((b) => event.requiredRaid.includes(b)), ...slot.filter((b) => !event.requiredRaid.includes(b))];
+        for (const b of order) raid[b] = free-- > 0 ? 1 : 0;
+    }
+    for (let b = 0; b < raid.length; b++) if (raid[b] > 1) raid[b] = 1;
+}
+
+/**
  * A scorer bound to one model. `evaluate(opt, grp)` takes the two state arrays
  * (option index / group index per candidate, -1 = not placed) and returns the
  * total, or -Infinity when a hard rule is broken. `breakdown(opt, grp)` returns
@@ -301,7 +318,7 @@ function makeScorer(model) {
             }
             if (cands[c].leadsIn && cands[c].leadsIn.has(option.eventIdx)) s.leaders++;
             s.groups[grp[c]].push({ cand: cands[c], opt: option });
-            for (const b of option.data.raid) s.raid[b] = 1;
+            for (const b of option.data.raid) s.raid[b]++;
             for (const b of option.data.party) s.party[b] = 1;
             for (const b of option.data.slotted) s.party[b] = 1;
         }
@@ -321,6 +338,7 @@ function makeScorer(model) {
                 total -= missing;
                 if (detail) parts.leader -= missing;
             }
+            settleRaidBuffs(model, event, s.raid);
             let raid = 0;
             for (const v of s.raid) raid += v;
             total += raid * weights.raidBuffs;
