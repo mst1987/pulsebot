@@ -19,7 +19,7 @@ import { refreshWowheadLinks } from "../../../lib/wow/wowheadTooltips";
 import { wowIconUrl } from "../../../lib/wow/wowIcon";
 import { classLabel } from "../../../lib/wow/wowNames";
 import { useT } from "../../../i18n";
-import { Button, IconButton } from "../../../components/ui/Button";
+import { Button } from "../../../components/ui/Button";
 import { EditIcon, ExternalIcon } from "../../../components/ui/icons/icons";
 import { GEAR_BOTTOM, GEAR_LEFT, GEAR_RIGHT, gearWowheadUrl } from "../../history/charGear";
 
@@ -72,8 +72,10 @@ function Found({ data, p, otherClass }: { data: SetupGear; p: SetupPerson; other
     );
 }
 
-export function GearBlock({ eventId, p, onRename }: {
+export function GearBlock({ eventId, p, onRename, onProfileKey }: {
     eventId: string; p: SetupPerson;
+    /** the character in the raider's profile ("" = it only stands in the signup), for the pencil beside the name */
+    onProfileKey?: (profileKey: string) => void;
     /** "Namen korrigieren" with the character's profile key — only for who may change profiles */
     onRename?: (profileKey: string) => void;
 }) {
@@ -87,6 +89,12 @@ export function GearBlock({ eventId, p, onRename }: {
         refreshWowheadLinks();
     }, [data, key]);
 
+    const profileKey = data?.profileKey;
+    useEffect(() => {
+        if (profileKey !== undefined) onProfileKey?.(profileKey);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- once per answer, the callback is new on every render
+    }, [profileKey]);
+
     const rename = onRename && data?.profileKey ? () => onRename(data.profileKey) : undefined;
     const otherClass = data?.state === "found" && data.summary?.className && data.summary.className.toLowerCase() !== (p.classId || "").toLowerCase()
         ? classLabel(data.summary.className, data.summary.className) : "";
@@ -96,7 +104,6 @@ export function GearBlock({ eventId, p, onRename }: {
         <section className={`se-gear${data?.state === "not_configured" ? " se-gear-off" : ""}`} aria-label={t("setup.gear.title")} aria-busy={!data && !error}>
             <span className="se-gear-head">
                 <span className="se-tip-k">{t("setup.gear.title")}</span>
-                {data?.state === "found" && rename && <IconButton size="sm" icon={<EditIcon />} tip={t("setup.gear.rename")} tipSub={t("setup.gear.renameSub")} onClick={rename} />}
                 {data?.armoryUrl && data.state !== "not_found" && (
                     <a className="se-gear-link" href={data.armoryUrl} target="_blank" rel="noopener noreferrer">{t("setup.gear.armory")}<ExternalIcon /></a>
                 )}

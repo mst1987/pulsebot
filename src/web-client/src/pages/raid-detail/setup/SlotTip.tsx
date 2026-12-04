@@ -5,6 +5,7 @@ import { wowIconUrl } from "../../../lib/wow/wowIcon";
 import { roleLabel, specLabel } from "../../../lib/wow/wowNames";
 import { useT } from "../../../i18n";
 import WowIcon from "../../../components/ui/icons/WowIcon";
+import { IconButton } from "../../../components/ui/Button";
 import { BenchIcon, CheckIcon, CrownIcon, EditIcon, LockIcon, SignedIcon, UnlockIcon, XIcon } from "../../../components/ui/icons/icons";
 import { classColorProps } from "../../../components/character/ClassSpec";
 import SpecTile from "../SpecTile";
@@ -160,7 +161,7 @@ function ActionRow({ a }: { a: SlotActions }) {
  */
 export type SlotLead = { instances: LeadInstance[]; ids: string[]; onChange?: (next: string[]) => void; busy?: boolean; editable?: string[] };
 
-export function SlotTip({ p, attendance, extra, onSpec, onExtra, onCharacter, actions = {}, pinned = false, peek = false, removable = false, vermerk, canOpenVermerke = false, lead, gear }: {
+export function SlotTip({ p, attendance, extra, onSpec, onExtra, onCharacter, actions = {}, pinned = false, peek = false, removable = false, vermerk, canOpenVermerke = false, lead, gear, rename }: {
     p: SetupPerson; attendance: SetupAttendance | undefined | null; extra: string[];
     onSpec?: (specKey: string) => void; onExtra?: (role: "tank" | "healer", on: boolean) => void;
     /** "Charakter wechseln" (#293): play another character they signed up with — groups and bench, not "Angemeldet". */
@@ -169,6 +170,8 @@ export function SlotTip({ p, attendance, extra, onSpec, onExtra, onCharacter, ac
     /** the person's note in short (#981) - only in an answer past maySeeShort; the link to /vermerke with read access, never in the peek */
     vermerk?: VermerkShort; canOpenVermerke?: boolean;
     lead?: SlotLead; gear?: ReactNode;
+    /** the pencil beside the name: `known` once the profile was looked up, without `onClick` there is no character to change in it */
+    rename?: { known: boolean; onClick?: () => void };
 }) {
     const t = useT();
     // the other characters they signed up with, in their order
@@ -197,6 +200,13 @@ export function SlotTip({ p, attendance, extra, onSpec, onExtra, onCharacter, ac
                 <div className="se-tip-who">
                     <span className="se-tip-nameline">
                         <span className={`se-tip-name ${color.className || ""}`} style={color.style}>{p.character}</span>
+                        {rename && (
+                            <IconButton
+                                size="sm" className="se-tip-rename" icon={<EditIcon />} tip={t("setup.gear.rename")}
+                                tipSub={rename.known && !rename.onClick ? t("setup.gear.notInProfile") : t("setup.gear.renameSub")}
+                                disabled={!rename.onClick} onClick={rename.onClick}
+                            />
+                        )}
                         {p.leader && <span className="se-tip-lead" role="img" aria-label={t("setup.leader.is")} data-tip={t("setup.leader.is")} data-tip-sub={t("setup.leader.isSub")}><CrownIcon /></span>}
                         {pinned && <span className="se-tip-pin" data-tip={t("setup.person.tip.pinnedSub")}>{t("setup.person.tip.pinned")}</span>}
                     </span>
