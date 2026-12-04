@@ -12,7 +12,7 @@ import { SIGNUP_STATUS } from "../../../../lib/signups/status";
 import { specLabel } from "../../../../lib/wow/wowNames";
 import { inLang } from "../../../../test/i18n";
 import { renderPage } from "../../../../test/render";
-import { EVENT_ID, MAGE, PRIEST, ROGUE, TANK, editorData, person, setupCtx } from "../../../../test/fixtures/setupEditor";
+import { raiderAnswer, EVENT_ID, MAGE, PRIEST, ROGUE, TANK, editorData, person, setupCtx } from "../../../../test/fixtures/setupEditor";
 import SetupEditor from "../SetupEditor";
 
 vi.mock("../../../../api/client", async (orig) => ({ ...(await orig<typeof import("../../../../api/client")>()), get: vi.fn(), send: vi.fn() }));
@@ -56,7 +56,7 @@ function withPool(people: Partial<Record<string, Partial<typeof MAGE>>> = {}): S
 beforeEach(() => {
     page = withPool();
     edit = IGNIS_EDIT;
-    vi.mocked(client.get).mockImplementation((path: string) => Promise.resolve(path.startsWith("/api/raids/setup/signup") ? edit : page));
+    vi.mocked(client.get).mockImplementation((path: string) => Promise.resolve(path.startsWith("/api/raids/setup/signup") ? edit : raiderAnswer(path) ?? page));
     vi.mocked(client.send).mockImplementation(() => Promise.resolve(page));
 });
 

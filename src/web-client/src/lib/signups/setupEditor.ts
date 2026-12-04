@@ -106,7 +106,7 @@ export function characterNamed(p: SetupPerson | undefined, name: string | undefi
 
 /** The raider drawn as one of their characters: its name, spec, role, class colour and own status. */
 export function asCharacter(p: SetupPerson, c: SetupCharacter): SetupPerson {
-    return { ...p, character: c.character, spec: c.spec, role: c.role, classId: c.classId, classColor: c.classColor, classLabel: c.classLabel, specLabel: c.specLabel, specIcon: c.specIcon, status: c.status, main: true, raidIdTaken: c.raidIdTaken };
+    return { ...p, character: c.character, spec: c.spec, role: c.role, classId: c.classId, classColor: c.classColor, classLabel: c.classLabel, specLabel: c.specLabel, specIcon: c.specIcon, status: c.status, main: true, raidIdTaken: c.raidIdTaken, brings: c.brings ?? p.brings, fit: c.fit ?? p.fit };
 }
 
 /** "Angemeldet"'s role blocks: tank, healer, melee — anything else goes with the ranged. */
@@ -441,6 +441,11 @@ export function suggestGroup(person: SetupPerson, groups: SetupEditorGroup[]): n
         }
     }
     return best;
+}
+
+/** Where "Einteilen" puts a raider: the group they help most, else the first with a free place; null = all full. */
+export function freeGroupFor(person: SetupPerson, groups: SetupEditorGroup[]): number | null {
+    return suggestGroup(person, groups) ?? groups.find((g) => g.slots.length < GROUP_SIZE)?.index ?? null;
 }
 
 /**

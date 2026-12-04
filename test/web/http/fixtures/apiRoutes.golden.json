@@ -97,6 +97,7 @@
   "GET /api/raids/setup",
   "GET /api/raids/setup/explain",
   "GET /api/raids/setup/gear",
+  "GET /api/raids/setup/history",
   "GET /api/raids/setup/signup",
   "GET /api/raids/softres/item-search",
   "GET /api/raids/voice",

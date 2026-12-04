@@ -1,4 +1,4 @@
-// "Ausrüstung" in the raider panel (GearBlock) and "Namen korrigieren" from there
+// The character window in the raider panel (raider/Paperdoll) and "Namen korrigieren" from there
 // (RenameCharacter): what each answer of the armory shows, who may rename, and
 // that a rename fetches the setup again. The API is mocked at its transport.
 import { screen, waitFor, within } from "@testing-library/react";
@@ -9,7 +9,7 @@ import type { SetupEditorData, SetupGear } from "../../../../api";
 import type { RaidCtx } from "../../meta";
 import { t } from "../../../../i18n";
 import { renderPage } from "../../../../test/render";
-import { EVENT_ID, editorData, setupCtx } from "../../../../test/fixtures/setupEditor";
+import { raiderAnswer, EVENT_ID, editorData, setupCtx } from "../../../../test/fixtures/setupEditor";
 import SetupEditor from "../SetupEditor";
 
 vi.mock("../../../../api/client", async (orig) => ({ ...(await orig<typeof import("../../../../api/client")>()), get: vi.fn(), send: vi.fn() }));
@@ -37,6 +37,7 @@ beforeEach(() => {
         const url = new URL(path, "http://x");
         if (url.pathname === "/api/raids/setup") return Promise.resolve(page);
         if (url.pathname === "/api/raids/setup/gear") return Promise.resolve(gear(url.searchParams.get("character") || ""));
+        if (url.pathname === "/api/raids/setup/history") return Promise.resolve(raiderAnswer(path));
         if (url.pathname === "/api/characters/one") {
             return Promise.resolve({
                 owner: "Bru", lastName: false, classes: [{ id: "warrior", label: "Krieger", color: "#c69b6d", icon: "x", specs: [] }],
@@ -66,7 +67,7 @@ describe("the raider panel's gear", () => {
     it("shows item level, the items with their Wowhead links and the numbers of the role", async () => {
         gear = (c) => gearOf(c);
         const { block, id } = await open("Bruno");
-        expect(vi.mocked(client.get)).toHaveBeenCalledWith(`/api/raids/setup/gear?event=${id}&user=u-tank&character=Bruno`);
+        expect(vi.mocked(client.get)).toHaveBeenCalledWith(`/api/raids/setup/gear?event=${id}&user=u-tank&character=Bruno&spec=warrior-protection`);
         expect(within(block).getByText("115")).toBeInTheDocument();
         expect(within(block).getByRole("link", { name: /Kriegshelm/ })).toHaveAttribute("href", expect.stringContaining("wowhead.com/tbc/item=1"));
         // an item Wowhead does not know has no link, only our own tooltip
@@ -101,8 +102,8 @@ describe("the raider panel's gear", () => {
 
     it("warns when the armory's character has another class", async () => {
         gear = (c) => gearOf(c, { summary: { ...gearOf(c).summary!, className: "Mage" } });
-        const { block } = await open("Bruno");
-        expect(within(block).getByText(/In der Armory:/)).toBeInTheDocument();
+        await open("Bruno");
+        expect(screen.getByText(/In der Armory:/)).toBeInTheDocument();
     });
 
     it("asks again after a silent armory", async () => {

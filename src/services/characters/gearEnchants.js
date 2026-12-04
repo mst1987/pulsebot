@@ -7,12 +7,15 @@ const { checkEnchant, enchantInfo } = require("../../utils/gear/enchantCheck");
 
 const TO_DO = new Set(["missing", "weak"]);
 
+/** Two enchants with the same effect (an old and a new recipe) are one recommendation. */
+const oncePerLabel = (list) => list.filter((e, i) => list.findIndex((o) => o.label === e.label) === i);
+
 /**
  * @param {object[]} gear  blizzard.getEquipment's items
  * @param {string} versionId
  * @param {string} specKey  "Rogue-Combat"
  * @returns {{ items: object[], missing: number, weak: number, good: number } | null} one entry per judged item in
- *   the gear's order: `{ slot, status, extra, name, better: [{ id, label, labelEn }] }`;
+ *   the gear's order: `{ slot, status, extra, name, worn, better: [{ id, label, labelEn }] }`;
  *   null without enchant data for the version or gear to judge
  */
 function gearEnchants(gear, versionId, specKey) {
@@ -26,9 +29,10 @@ function gearEnchants(gear, versionId, specKey) {
         if (r.status === "na") continue;
         items.push({
             slot: g.slot, status: r.status, extra: r.extra,
-            // the armory's own words for what is on it
+            // what is on it: the armory's own words, and the table's in both languages (null = not in it)
             name: r.enchantId ? (g.enchants && g.enchants[0]) || "" : "",
-            better: TO_DO.has(r.status) ? r.better.map((id) => enchantInfo(table, id)).filter(Boolean) : [],
+            worn: r.enchantId ? enchantInfo(table, r.enchantId) : null,
+            better: TO_DO.has(r.status) ? oncePerLabel(r.better.map((id) => enchantInfo(table, id)).filter(Boolean)) : [],
         });
     }
     if (!items.length) return null;

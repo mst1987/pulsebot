@@ -12,7 +12,7 @@ import { t } from "../../../../i18n";
 import { roleLabel, specLabel } from "../../../../lib/wow/wowNames";
 import { inLang } from "../../../../test/i18n";
 import { renderPage } from "../../../../test/render";
-import { EVENT_ID, MAGE, PRIEST, ROGUE, TANK, editorData, person, setupCtx } from "../../../../test/fixtures/setupEditor";
+import { raiderAnswer, EVENT_ID, MAGE, PRIEST, ROGUE, TANK, editorData, person, setupCtx } from "../../../../test/fixtures/setupEditor";
 import SetupEditor from "../SetupEditor";
 
 vi.mock("../../../../api/client", async (orig) => ({ ...(await orig<typeof import("../../../../api/client")>()), get: vi.fn(), send: vi.fn() }));
@@ -33,7 +33,7 @@ let page: SetupEditorData;
 
 beforeEach(() => {
     page = editorData();
-    vi.mocked(client.get).mockImplementation(() => Promise.resolve(page));
+    vi.mocked(client.get).mockImplementation((path: string) => Promise.resolve(raiderAnswer(path) ?? page));
     vi.mocked(client.send).mockImplementation(() => Promise.resolve(page));
 });
 
@@ -139,18 +139,21 @@ describe("the raider panel", () => {
         const row = within(panel()).getByText("12.09.2026").closest<HTMLElement>("[data-tip]");
         expect(row).toHaveAttribute("data-tip", "Zuletzt auf der Bank: 12.09.2026");
         // the character link: the Auto badge with its sentence as tooltip, never a line of text
-        const auto = within(panel()).getAllByText(t("setup.person.tip.autoBadge")).find((e) => e.getAttribute("data-tip"));
+        const auto = within(panel()).getByText(t("setup.person.tip.autoBadge")).closest("[data-tip]");
         expect(auto).toHaveAttribute("data-tip", t("setup.person.tip.linkAuto"));
         expect(within(panel()).queryByText(t("setup.person.tip.linkAuto"))).not.toBeInTheDocument();
 
         // not on the bench in the nights looked at: a dash, the count in the tooltip
+        const lastBenched = () => within(panel()).getByText(t("setup.panel.lastBench")).parentElement!;
         await inspect(user, slot("Bruno"));
-        expect(within(panel()).getByText("–").closest("[data-tip]")).toHaveAttribute("data-tip", t("setup.person.tip.benchNever", { count: 10 }));
+        expect(lastBenched()).toHaveTextContent("–");
+        expect(lastBenched()).toHaveAttribute("data-tip", t("setup.person.tip.benchNever", { count: 10 }));
         expect(await inLang("en", () => t("setup.person.tip.benchNever", { count: 10 }))).toBe("Not on the bench in the last 10 raids");
 
-        // no earlier night at all: nothing to say
+        // no earlier night at all: the dash alone
         await inspect(user, slot("Lumen"));
-        expect(within(panel()).queryByText("–")).not.toBeInTheDocument();
+        expect(lastBenched()).toHaveTextContent("–");
+        expect(lastBenched()).not.toHaveAttribute("data-tip");
     });
 });
 
@@ -197,6 +200,7 @@ describe("Extra tank / healer", () => {
             : page));
         await show(withDruid());
         await inspect(user, slot("Fell"));
+        await user.click(within(panel()).getByRole("button", { name: new RegExp(`^${t("setup.panel.role")}`) }));
         const tank = within(panel()).getByRole("button", { name: t("wow.role.tank") });
         expect(within(panel()).getByRole("button", { name: t("wow.role.healer") })).toBeInTheDocument();
         // the role played in the setup is not offered again

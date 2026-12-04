@@ -10,7 +10,7 @@ import type { SetupAttendance, SetupCharacter, SetupEditorData } from "../../../
 import { t } from "../../../../i18n";
 import { switchLang } from "../../../../test/i18n";
 import { renderPage } from "../../../../test/render";
-import { MAGE, editorData, person, setupCtx } from "../../../../test/fixtures/setupEditor";
+import { raiderAnswer, MAGE, editorData, person, setupCtx } from "../../../../test/fixtures/setupEditor";
 import { PEEK_DELAY_MS } from "../peek";
 import SetupEditor from "../SetupEditor";
 
@@ -30,7 +30,7 @@ let page: SetupEditorData;
 
 beforeEach(() => {
     page = editorData({ attendance: { [MAGE.userId]: ATTENDANCE } }, { pool: [ZIBBO] });
-    vi.mocked(client.get).mockImplementation(() => Promise.resolve(page));
+    vi.mocked(client.get).mockImplementation((path: string) => Promise.resolve(raiderAnswer(path) ?? page));
     vi.mocked(client.send).mockImplementation(() => Promise.resolve(page));
 });
 

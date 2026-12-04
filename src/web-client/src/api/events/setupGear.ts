@@ -1,8 +1,9 @@
-// What a raider wears, for the setup editor's panel (src/web/apiRoutes/events/setupGear.js),
+// What a raider wears and how it went lately, for the setup editor's panel (src/web/apiRoutes/events/setupGear.js),
 // and setting a wrong character name right through the armory (apiRoutes/roster/characters.js).
 import { get } from "../client";
 import type { GearItem } from "../loot/history";
 import type { ProfileCharacter } from "../roster/profile";
+import type { AttendanceStatus } from "../roster/roster";
 import type { GameClass } from "./raidTemplates";
 
 /** found = the armory knows the character; not_found = it does not; unavailable = no answer; not_configured = no access for this version. */
@@ -15,7 +16,28 @@ export type CharStatKey =
 
 export type CharStats = Partial<Record<CharStatKey, number>>;
 
+/** An enchant in both languages; the page picks (raiderInfo.enchantText). */
+export type EnchantLabel = { id: string; label: string; labelEn: string };
+
+/** One judged item: best / ok = fine, weak = there is a better one for the spec, missing = none on it. */
+export type EnchantItem = {
+    slot: string;
+    status: "best" | "ok" | "weak" | "missing";
+    /** Head and legs: an arcanum behind a quest, missing it weighs less. */
+    extra: boolean;
+    /** The armory's own words for what is on it, "" = nothing. */
+    name: string;
+    /** The same from the version's table, null = not in it. */
+    worn: EnchantLabel | null;
+    /** What to take instead - only for weak and missing. */
+    better: EnchantLabel[];
+};
+
+export type GearEnchants = { items: EnchantItem[]; missing: number; weak: number; good: number };
+
 export type SetupGear = {
+    /** the spec the enchants were judged for */
+    spec: string;
     userId: string;
     character: string;
     versionId: string;
@@ -29,10 +51,32 @@ export type SetupGear = {
     stats: CharStats;
     /** sheet = the character's own numbers; items = only what the gear adds up to; "" = none */
     statsFrom: "sheet" | "items" | "";
+    /** The enchant check for the spec asked for; null (or missing) where the version has no enchant data. */
+    enchants?: GearEnchants | null;
 };
 
-export function getSetupGear(eventId: string, userId: string, character: string): Promise<SetupGear> {
-    return get(`/api/raids/setup/gear?event=${encodeURIComponent(eventId)}&user=${encodeURIComponent(userId)}&character=${encodeURIComponent(character)}`);
+const ofRaider = (eventId: string, userId: string, character: string) =>
+    `event=${encodeURIComponent(eventId)}&user=${encodeURIComponent(userId)}&character=${encodeURIComponent(character)}`;
+
+/** `spec`: what the raider plays in this raid, for the enchant check. */
+export function getSetupGear(eventId: string, userId: string, character: string, spec: string): Promise<SetupGear> {
+    return get(`/api/raids/setup/gear?${ofRaider(eventId, userId, character)}&spec=${encodeURIComponent(spec)}`);
+}
+
+/** The last raids and loot of a raider; `loot` / `signoffs` are null without the right to see them. */
+export type SetupHistory = {
+    userId: string;
+    character: string;
+    nights: { eventId: string; title: string; startTime: number; status: AttendanceStatus; attended: boolean }[];
+    loot: {
+        count: number;
+        items: { itemId: number; name: string; iconUrl: string; quality: number | null; link: string; awardedAt: number; reasonLabel: string; offspec: boolean }[];
+    } | null;
+    signoffs: { title: string; startTime: number; afterSetup: boolean; hoursBefore: number | null }[] | null;
+};
+
+export function getSetupHistory(eventId: string, userId: string, character: string): Promise<SetupHistory> {
+    return get(`/api/raids/setup/history?${ofRaider(eventId, userId, character)}`);
 }
 
 /** One profile character with what its edit dialog needs (the setup editor opens it without the list). */

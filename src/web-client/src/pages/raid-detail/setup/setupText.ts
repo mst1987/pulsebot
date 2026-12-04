@@ -2,6 +2,7 @@ import type { SetupActivity, SetupAttendance, SetupBalanceCheck, SetupPerson, Se
 import { specLabel } from "../../../lib/wow/wowNames";
 import { t } from "../../../i18n";
 import { formatDayDate, formatWith } from "../../../lib/format";
+import { tipReasons } from "../../../lib/signups/setupEditor";
 import { SIGNUP_STATUS } from "../../../lib/signups/status";
 
 /**
@@ -231,6 +232,19 @@ export function raidIdText(taken: SetupRaidIdTaken | undefined): string {
     // Server time zone (DISPLAY_TZ), like the raid ID itself: a raid at 00:30 shows its server day.
     const day = taken.startTime ? formatDayDate(taken.startTime * 1000) : "";
     return day ? `${base} (${day})` : base;
+}
+
+/**
+ * Why the proposal put a raider where they are, in the page's words: nothing that only repeats
+ * a fact shown beside it - the raid ID has its own line, so the server's German reason for it goes -
+ * and the loot reason (#1037, German from the server) in the page's language at its place.
+ */
+export function reasonsOf(p: SetupPerson): string[] {
+    const loot = p.lootReason;
+    const raidId = raidIdText(p.raidIdTaken);
+    return [...new Set(tipReasons(p.reasons))]
+        .filter((r) => !(raidId && r === "Schon in einem anderen Raid dieser ID"))
+        .map((r) => (loot && r === loot.text ? t(`setup.loot.reason.${loot.kind}`, loot) : r));
 }
 
 /**

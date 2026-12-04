@@ -629,6 +629,15 @@ describe("Vermerke in the editor (#981)", () => {
     beforeEach(() => notes.useFile(tempStoreFile("user-notes.json")));
     afterAll(() => notes.useFile(null));
 
+    it("gives the orga alone what a raider wrote to the signup", async () => {
+        mockSignups[0] = { ...mockSignups[0], at: 1700, comment: "Komme später" };
+        const view = body(await call(route.getSetup, ORGA, null, `event=${ID}`));
+        expect(view.signupNotes[mockSignups[0].userId]).toEqual({ at: 1700, comment: "Komme später" });
+        const reader = body(await call(route.getSetup, READER, null, `event=${ID}`));
+        expect(reader).not.toHaveProperty("signupNotes");
+        expect(JSON.stringify(reader)).not.toContain("Komme später");
+    });
+
     it("keeps a shadowbanned signup out of the proposal and names the person for the orga only", async () => {
         notes.addEntry("g1", "mage", { level: "shadowban", reason: "behavior", text: "SECRET-TEXT" }, by);
         notes.addEntry("g1", "rogue", { level: "warning", reason: "no_show", text: "SECRET-TEXT" }, by);

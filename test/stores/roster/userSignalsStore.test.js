@@ -134,9 +134,10 @@ describe("userSignalsStore - who loads it", () => {
         return out.sort();
     }
 
-    it("is required by the recorder, the read side and the Vermerke routes alone", () => {
+    // services/setup/raiderHistory.js: the sign-offs in the raider panel, only for who may see the Vermerke in short
+    it("is required by the recorder, the read side, the raider panel and the Vermerke routes alone", () => {
         expect(modulesMatching(/require\(\s*["'][^"']*userSignalsStore["']\s*\)/))
-            .toEqual(["services/vermerke/signalRecorder.js", "services/vermerke/userSignals.js", "web/apiRoutes/roster/vermerke.js"]);
+            .toEqual(["services/setup/raiderHistory.js", "services/vermerke/signalRecorder.js", "services/vermerke/userSignals.js", "web/apiRoutes/roster/vermerke.js"]);
     });
 
     // web/roster/rosterView.js only reads the threshold "leftEarlyBosses" (thresholdsOf) for the log's suggestion (#990)
