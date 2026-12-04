@@ -35,7 +35,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { addGroupRaid, moveToGroupRaid, removeGroupRaid, removeSetupSignup, approveRaidSetup, getRaidSetup, loadSetupLoot, pingSetup, previewSetupPing, proposeRaidSetup, publishRaidSetup, saveRaidSetup, saveSetupExtraRole, saveSetupPingText, saveSetupSignup, setSetupConfirmation, confirmAllSetup, updateRaidSize, setLeads, type ApiError, type SetupConfirmation, type SetupEditorData, type SetupPerson, type SetupPlacementInput, type SetupSignupInput, type SetupActivity, type SetupCharacter, type SetupPresenceAction, type StoredSetup } from "../../../api";
 import { useApi } from "../../../hooks/useApi";
-import { applyLocal, asCharacter, moveRaider, peopleOf, publishHint, resizeLineup, respecRaider, setupState, suggestGroup, switchCharacter, toInput, toggleLock, withAllGroups, withSetupDefaults, GROUP_SIZE, type CharacterChoice, type SetupTarget } from "../../../lib/signups/setupEditor";
+import { applyLocal, asCharacter, characterNamed, freeGroupFor, moveRaider, peopleOf, publishHint, resizeLineup, respecRaider, setupState, suggestGroup, switchCharacter, toInput, toggleLock, withAllGroups, withSetupDefaults, GROUP_SIZE, type CharacterChoice, type SetupTarget } from "../../../lib/signups/setupEditor";
+import { formatDayDate } from "../../../lib/format";
 import { useT } from "../../../i18n";
 import { Button, IconButton } from "../../../components/ui/Button";
 import Badge from "../../../components/ui/Badge";
@@ -47,6 +48,7 @@ import VoiceChannelRow from "./VoiceChannelRow";
 import { CrownIcon, LockIcon, XIcon } from "../../../components/ui/icons/icons";
 import type { RaidCtx } from "../meta";
 import "../../../styles/setup-editor.css";
+import "../../../styles/setup-raider.css";
 import { clock, readBenchColumn, readCompact, readPoolSidebar, storeBenchColumn, storeCompact, storePoolSidebar } from "./setupText";
 import { BenchCard, GroupCard, GroupGrid, type Interaction, ReadOnly } from "./Board";
 import { PoolPanel } from "./pool/PoolPanel";
@@ -59,8 +61,9 @@ import { besidePlacement } from "../../../lib/ui/popoverPosition";
 import { wowIconUrl } from "../../../lib/wow/wowIcon";
 import { BuffBar, Summary, SummaryLine } from "./Summary";
 import { leaderFigure, roleFigures, summaryOptions } from "./summaryFigures";
-import { SlotTip, type SlotActions, type SlotLead } from "./SlotTip";
-import { GearBlock } from "./GearBlock";
+import { SlotTip, type SlotLead } from "./SlotTip";
+import { RaiderPanel } from "./raider/RaiderPanel";
+import type { RaiderActionSet } from "./raider/RaiderActions";
 import { RenameCharacter } from "./RenameCharacter";
 import { EditorDialog, ExplainModal, FillModal, WeightsModal } from "./SetupModals";
 import { SearchModal } from "./SearchModal";
@@ -97,8 +100,6 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
     const [editing, setEditing] = useState<string | null>(null);
     // "Namen korrigieren": the profile character whose name is set right, for every raid and roster
     const [renaming, setRenaming] = useState<{ userId: string; key: string } | null>(null);
-    // the profile's character behind the raider shown in the drawer, as the gear's answer named it
-    const [profileOf, setProfileOf] = useState<{ who: string; key: string } | null>(null);
     // counts the corrected characters: the gear is asked again even when only the realm changed
     const [corrected, setCorrected] = useState(0);
     // "Bench mitposten" (#517): null = what the event remembered from the last post (off by default)
@@ -134,6 +135,8 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
     // drop the pick, the drawer stays, and the next click on a raider just picks
     // that one. Esc or its close button lets go.
     const [pinned, setPinned] = useState<string | null>(null);
+    // the line in "Angemeldet" that was clicked: the panel shows that character, and its actions place it (#293)
+    const [pinnedCharacter, setPinnedCharacter] = useState<string | null>(null);
     // a phone: the sheet stays one slim line while a raider is picked, until "Details" opens it — closed again at every new pick
     const [sheetOpen, setSheetOpen] = useState(false);
     useEffect(() => setSheetOpen(false), [selected]);
@@ -426,6 +429,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
         unpeek();
         if (!selected) {
             setPinned(userId);
+            setPinnedCharacter(character || null);
             choice.current = character ? { userId, character } : null;
             setSelectedCharacter(character || null);
             return setSelected(userId);
@@ -434,6 +438,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
             // another of the same raider's lines: the pick moves to that character
             if ((character || "") !== (selectedCharacter || "")) {
                 choice.current = character ? { userId, character } : null;
+                setPinnedCharacter(character || null);
                 return setSelectedCharacter(character || null);
             }
             setPinned(null);
@@ -454,6 +459,8 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
     /** A panel action on the raider shown: done, the pick is dropped (no swap on the next click), the panel stays. */
     const act = (fn: () => void) => () => {
         setSelected(null);
+        setSelectedCharacter(null);
+        choice.current = null;
         fn();
     };
 
@@ -820,11 +827,13 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
     // The drawer shows the raider clicked last (`pinned`) — looked up fresh every
     // render, so a move redraws its group and buffs. Nothing stands open before a click.
     const shownId = pinned && peopleOf(setup).has(pinned) ? pinned : null;
-    const inspectedPerson = shownId ? peopleOf(setup).get(shownId) : undefined;
+    const inspectedBase = shownId ? peopleOf(setup).get(shownId) : undefined;
     const editPerson = editing ? peopleOf(setup).get(editing) : undefined;
     // on the bench or in the pool: no slot yet, so no "im Setup als" and no extra role
-    const inspectedIsBench = !!inspectedPerson && [...setup.bench, ...(setup.pool || [])].some((b) => b.userId === inspectedPerson.userId);
-    const inspectedInPool = !!inspectedPerson && (setup.pool || []).some((b) => b.userId === inspectedPerson.userId);
+    const inspectedIsBench = !!shownId && [...setup.bench, ...(setup.pool || [])].some((b) => b.userId === shownId);
+    const inspectedInPool = !!shownId && (setup.pool || []).some((b) => b.userId === shownId);
+    const inspectedChar = inspectedInPool ? characterNamed(inspectedBase, pinnedCharacter || undefined) : undefined;
+    const inspectedPerson = inspectedBase && inspectedChar ? asCharacter(inspectedBase, inspectedChar) : inspectedBase;
     const inspectedInGroup = !!inspectedPerson && setup.groups.some((g) => g.slots.some((s) => s.userId === inspectedPerson.userId));
     const confirmations = data.confirmations || {};
     // what the others hold right now, by raider — ringed in their colour, not to be taken meanwhile
@@ -837,7 +846,6 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
     };
     const ui: Interaction = { held, flash, onHeld, editable: !busy, selected, selectedCharacter, dragging, attendance: data.attendance || {}, extraRoles: data.extraRoles || {}, suggest, onInspect: peekAt, onLeave: unpeek, onPick: pick, onDrop: move, onDrag: drag, onEdit: setEditing, confirmations, pinned: shownId, vermerke: data.vermerke, shortNames: data.lastNames };
     // the profile is the orga's with write access to the roster (POST /api/characters/edit), not every setup editor's
-    const inspectedWho = inspectedPerson ? `${inspectedPerson.userId}|${inspectedPerson.character}` : "";
     const mayRename = !!ctx.user && isOrga(ctx.user) && canAccess(ctx.user, "roster", "write");
     const closeDrawer = () => {
         setPinned(null);
@@ -848,8 +856,19 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
     const peekBase = peek && !dragging && peek.userId !== shownId && peek.el.isConnected ? peopleOf(setup).get(peek.userId) : undefined;
     const peekChar = peekBase && peek?.character ? (peekBase.characters || []).find((c) => c.character === peek.character) : undefined;
     const peekPerson = peekBase && peekChar ? asCharacter(peekBase, peekChar) : peekBase;
-    // the actions on the raider shown (SlotTip) — the check only for a group place of a posted (= approved) setup
-    const actions: SlotActions = inspectedPerson && !busy ? {
+    // the actions on the raider shown (raider/RaiderActions) — the check only for a group place of a posted (= approved) setup
+    const placeGroup = inspectedPerson && !inspectedInGroup && !busy ? freeGroupFor(inspectedPerson, withAllGroups(setup.groups, data.groupCount || 1)) : null;
+    /** The panel's own moves take the character it shows, whatever was picked or dragged before. */
+    const moveShown = (target: SetupTarget) => {
+        if (!inspectedPerson) return;
+        choice.current = inspectedChar ? { userId: inspectedPerson.userId, character: inspectedChar.character } : null;
+        move(target, inspectedPerson.userId);
+    };
+    const actions: RaiderActionSet = inspectedPerson ? {
+        busy,
+        onPlace: inspectedInGroup ? undefined : () => { if (placeGroup) moveShown({ group: placeGroup }); },
+        full: !placeGroup,
+        onBench: inspectedInGroup || inspectedInPool ? () => moveShown({ bench: true }) : undefined,
         confirmation: inspectedInGroup ? confirmations[inspectedPerson.userId] : undefined,
         onConfirm: inspectedInGroup && setup.status === "approved" ? act(() => toggleConfirm(inspectedPerson.userId)) : undefined,
         locked: !!inspectedPerson.locked,
@@ -1109,23 +1128,20 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
                         )}
                         <IconButton icon={<XIcon />} tip={t("common.close")} size="sm" className="se-drawer-x" onClick={closeDrawer} />
                     </div>
-                    <SlotTip
-                        p={inspectedPerson} attendance={data.attendance ? data.attendance[inspectedPerson.userId] : undefined}
+                    <RaiderPanel
+                        version={corrected} eventId={eventId} raid={[data.event.startTime ? formatDayDate(data.event.startTime * 1000) : "", data.event.title].filter(Boolean).join(", ")}
+                        p={inspectedPerson} setup={setup}
+                        place={inspectedInPool ? "pool" : inspectedInGroup ? { group: setup.groups.find((g) => g.slots.some((s) => s.userId === inspectedPerson.userId))!.index } : "bench"}
+                        attendance={data.attendance?.[inspectedPerson.userId]} signup={data.signupNotes?.[inspectedPerson.userId]}
                         extra={(data.extraRoles || {})[inspectedPerson.userId] || []}
                         onExtra={inspectedIsBench ? undefined : (role, on) => void toggleExtra(inspectedPerson.userId, role, on)}
                         onSpec={busy || inspectedIsBench ? undefined : (key) => respec(inspectedPerson.userId, key)}
                         onCharacter={busy || inspectedInPool ? undefined : (c) => switchTo(inspectedPerson.userId, c)}
                         actions={actions} pinned={selected === shownId}
-                        vermerk={data.vermerke?.[inspectedPerson.userId]} canOpenVermerke={canAccess(ctx.user ?? null, "vermerke", "read")}
+                        vermerk={data.vermerke?.[inspectedPerson.userId]} mayVermerke={!!data.vermerke} canOpenVermerke={canAccess(ctx.user ?? null, "vermerke", "read")}
                         lead={leadOf(inspectedPerson.userId, true)}
-                        rename={mayRename ? { known: profileOf?.who === inspectedWho, onClick: profileOf?.who === inspectedWho && profileOf.key ? () => setRenaming({ userId: inspectedPerson.userId, key: profileOf.key }) : undefined } : undefined}
-                        gear={(
-                            <GearBlock
-                                key={`${inspectedWho}|${corrected}`} eventId={eventId} p={inspectedPerson}
-                                onProfileKey={(key) => setProfileOf({ who: inspectedWho, key })}
-                                onRename={mayRename ? (key) => setRenaming({ userId: inspectedPerson.userId, key }) : undefined}
-                            />
-                        )}
+                        mayRename={mayRename} onRename={(key) => setRenaming({ userId: inspectedPerson.userId, key })}
+                        onCopied={(ok) => jobs.notify(t(ok ? "setup.panel.copied" : "setup.panel.copyFailed"), ok ? undefined : "err")}
                     />
                 </div>
             )}
@@ -1135,7 +1151,6 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
                 <Popover anchor={peek.el} place={besidePlacement()} dismiss={false} onClose={unpeek} className="se-peek" role="tooltip">
                     <SlotTip
                         p={peekPerson} attendance={data.attendance ? data.attendance[peekPerson.userId] : undefined}
-                        extra={(data.extraRoles || {})[peekPerson.userId] || []} peek
                         removable={!(setup.pool || []).some((x) => x.userId === peekPerson.userId)}
                         vermerk={data.vermerke?.[peekPerson.userId]} lead={leadOf(peekPerson.userId, false)}
                     />

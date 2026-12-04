@@ -8,7 +8,7 @@ import type { RaidGroup, SetupBalanceCheck, SetupEditorData } from "../../../../
 import { t } from "../../../../i18n";
 import { switchLang } from "../../../../test/i18n";
 import { renderPage } from "../../../../test/render";
-import { EVENT_ID, editorData, setupCtx } from "../../../../test/fixtures/setupEditor";
+import { raiderAnswer, EVENT_ID, editorData, setupCtx } from "../../../../test/fixtures/setupEditor";
 import SetupEditor from "../SetupEditor";
 import { WEAKER_BY, raidBalance, underfilledRaid, weightLabels } from "../setupText";
 
@@ -30,7 +30,7 @@ const full = (eventId: string, strength: number) => ({ eventId, strength, placed
 
 let page: SetupEditorData;
 beforeEach(() => {
-    vi.mocked(client.get).mockImplementation(() => Promise.resolve(page));
+    vi.mocked(client.get).mockImplementation((path: string) => Promise.resolve(raiderAnswer(path) ?? page));
     vi.mocked(client.send).mockImplementation(() => Promise.resolve(page));
 });
 

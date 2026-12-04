@@ -13,7 +13,7 @@ import type { RaidGroup, SetupEditorData } from "../../../../api";
 import { t } from "../../../../i18n";
 import { switchLang } from "../../../../test/i18n";
 import { renderPage } from "../../../../test/render";
-import { EVENT_ID, ROGUE, editorData, setupCtx } from "../../../../test/fixtures/setupEditor";
+import { raiderAnswer, EVENT_ID, ROGUE, editorData, setupCtx } from "../../../../test/fixtures/setupEditor";
 import SetupEditor from "../SetupEditor";
 
 vi.mock("../../../../api/client", async (orig) => ({ ...(await orig<typeof import("../../../../api/client")>()), get: vi.fn(), send: vi.fn() }));
@@ -29,7 +29,7 @@ const GROUP: RaidGroup = {
 let page: SetupEditorData;
 beforeEach(() => {
     page = editorData({ raidGroup: GROUP, placedElsewhere: 2 }, { pool: [ROGUE] });
-    vi.mocked(client.get).mockImplementation(() => Promise.resolve(page));
+    vi.mocked(client.get).mockImplementation((path: string) => Promise.resolve(raiderAnswer(path) ?? page));
     vi.mocked(client.send).mockImplementation((_m, path) => {
         if (path === "/api/raids/setup/raid-add") return Promise.resolve({ event: "ev3", title: "Kara 3", raidGroup: GROUP, message: "Kara 3 angelegt" });
         if (path === "/api/raids/setup/raid-remove") return Promise.resolve({ event: EVENT_ID, raidGroup: null, message: "aufgeloest" });

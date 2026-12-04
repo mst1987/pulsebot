@@ -12,7 +12,7 @@ import type { SetupCharacter, SetupEditorData, SetupPlacementInput } from "../..
 import { t } from "../../../../i18n";
 import { switchLang } from "../../../../test/i18n";
 import { renderPage } from "../../../../test/render";
-import { MAGE, PRIEST, TANK, editorData, person, setupCtx } from "../../../../test/fixtures/setupEditor";
+import { raiderAnswer, MAGE, PRIEST, TANK, editorData, person, setupCtx } from "../../../../test/fixtures/setupEditor";
 import SetupEditor from "../SetupEditor";
 
 vi.mock("../../../../api/client", async (orig) => ({ ...(await orig<typeof import("../../../../api/client")>()), get: vi.fn(), send: vi.fn() }));
@@ -34,7 +34,7 @@ let page: SetupEditorData;
 
 beforeEach(() => {
     page = editorData();
-    vi.mocked(client.get).mockImplementation(() => Promise.resolve(page));
+    vi.mocked(client.get).mockImplementation((path: string) => Promise.resolve(raiderAnswer(path) ?? page));
     vi.mocked(client.send).mockImplementation(() => Promise.resolve({ ...page, setup: page.setup && { ...page.setup, version: page.setup.version + 1 } }));
 });
 
@@ -182,5 +182,39 @@ describe("in English", () => {
         expect(within(panel()).getByText("Switch character")).toBeInTheDocument();
         expect(within(panel()).getByRole("button", { name: "Play Zibbowar (Schutz)" })).toBeInTheDocument();
         expect(t("setup.chars.also", { n: 2 })).toBe("Can also come with – choice 2");
+    });
+});
+
+describe("the raider panel of a further character", () => {
+    const WAR = { ...ZIBBO_CHARS[1], brings: [{ key: "shout", label: "Schlachtruf", icon: "x", scope: "raid" as const, count: 0 }], fit: { 1: 4 } };
+    const zibbo = { ...ZIBBO, fit: { 2: 9 }, brings: [{ key: "spirit", label: "Willenskraft", icon: "x", scope: "raid" as const, count: 0 }], characters: [ZIBBO_CHARS[0], WAR, ZIBBO_CHARS[2]] };
+
+    it("shows the character whose line was clicked, with its own buffs and gear", async () => {
+        await show(editorData({}, { pool: [zibbo, ROGUE] }));
+        await userEvent.setup().click(line("Zibbowar", block("tank")));
+        expect(within(panel()).getByRole("heading", { name: /Zibbowar/ })).toBeInTheDocument();
+        expect(within(panel()).getByText("Schlachtruf")).toBeInTheDocument();
+        expect(within(panel()).queryByText("Willenskraft")).not.toBeInTheDocument();
+        expect(vi.mocked(client.get).mock.calls.some(([p]) => p.startsWith("/api/raids/setup/gear") && p.includes("character=Zibbowar") && p.endsWith("spec=warrior-protection"))).toBe(true);
+    });
+
+    it("places exactly that one, into the group it helps most - also after another action dropped the pick", async () => {
+        const user = userEvent.setup();
+        await show(editorData({}, { pool: [zibbo, ROGUE] }));
+        await user.click(line("Zibbowar", block("tank")));
+        await user.keyboard("{Escape}");
+        await user.click(line("Zibbowar", block("tank")));
+        await user.click(within(panel()).getByRole("button", { name: t("setup.panel.placeIn") }));
+        await waitFor(() => expect(slotOf(saved(), "u-zibbo")).toMatchObject({ character: "Zibbowar", spec: "warrior-protection" }));
+        expect(saved().groups.find((g) => g.slots.some((s) => s.userId === "u-zibbo"))?.index).toBe(1);
+    });
+
+    it("places the first character when its line was clicked", async () => {
+        const user = userEvent.setup();
+        await show(editorData({}, { pool: [zibbo, ROGUE] }));
+        await user.click(within(block("healer")).getByText("Zibbo"));
+        await user.click(within(panel()).getByRole("button", { name: t("setup.panel.placeIn") }));
+        await waitFor(() => expect(slotOf(saved(), "u-zibbo")).toMatchObject({ character: "Zibbo" }));
+        expect(saved().groups.find((g) => g.slots.some((s) => s.userId === "u-zibbo"))?.index).toBe(2);
     });
 });

@@ -135,6 +135,8 @@ async function view(event, user, { names = true, req = null } = {}) {
         blank: true,
     });
     if (write) {
+        // what the raider panel says about the signup itself: since when, and the raider's own words
+        out.signupNotes = Object.fromEntries(signups.map((s) => [s.userId, { at: Number(s.at) || 0, comment: s.comment || "" }]));
         out.publish = setupMessage.publishView(fresh, { config: getConfig(), channelName: channelNameOf(fresh) });
         // the short form only through the one rule (vermerkeAccess.js) - the setup's own write right is not enough
         if (await maySeeShort(user, fresh.guildId, { req })) Object.assign(out, await vermerkeOf(fresh, signups, out.setup));

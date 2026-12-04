@@ -101,7 +101,7 @@ export function CharacterNumber({ order }: { order: number }) {
 /**
  * One raider line — nothing on it to click but the line itself (pick, drag,
  * double click out of the raid, right click): fixing, the check and "Anmeldung bearbeiten" are buttons in the
- * raider panel (SlotTip), so they can never sit under the name or the mark.
+ * raider panel (raider/RaiderActions), so they can never sit under the name or the mark.
  * `inPool` (#517): signed up, not in the setup, a "Bank" signup marked.
  * `inGroup`: a place in a group — only there a Confirm/Cancel is drawn (green resp. red, the mark as a big icon behind the line).
  * `as` (#293): the character this line stands for when it is not the one the raider stands as — a drag or pick takes it.
@@ -172,7 +172,7 @@ export function Slot({ p, ui, inPool = false, inGroup = false, as, order, why = 
             </span>
             <span className="se-slot-text">
                 {/* the note's mark (#981) right after the name - the line is a button, so no link;
-                    that is in the drawer (SlotTip). In "Angemeldet" both hints stand under the name, in words */}
+                    that is in the panel (raider/). In "Angemeldet" both hints stand under the name, in words */}
                 <span className="se-nameline">
                     <span className={`se-name ${color.className || ""}`} style={color.style} data-tip={nameTip}>{shownName}</span>
                     {!inPool && <VermerkMark short={ui.vermerke?.[p.userId]} userId={p.userId} link={false} className="se-vmark" />}

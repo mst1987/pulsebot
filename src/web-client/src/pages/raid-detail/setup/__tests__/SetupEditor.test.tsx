@@ -39,7 +39,7 @@ async function show(data: SetupEditorData = page) {
 
 const group = (index: number) => screen.getByRole("region", { name: t("setup.group.title", { index }) });
 
-/** The raider panel in the side drawer a click opens (SlotTip). */
+/** The raider panel in the side drawer a click opens (raider/RaiderPanel). */
 const panel = () => screen.getByRole("complementary", { name: t("setup.person.tip.aria") });
 const noPanel = () => expect(screen.queryByRole("complementary", { name: t("setup.person.tip.aria") })).not.toBeInTheDocument();
 
@@ -610,6 +610,7 @@ describe("the setup editor: the bar", () => {
         expect(screen.queryByText("Bringt Arkane Brillanz")).not.toBeInTheDocument();
         await user.click(slot("Ignis"));
         const panel = screen.getByRole("complementary", { name: t("setup.person.tip.aria") });
+        await user.click(within(panel).getByRole("button", { name: new RegExp(`^${t("setup.panel.role")}`) }));
         expect(within(panel).getByText(t("setup.person.tip.why"))).toBeInTheDocument();
         expect(within(panel).getByText("Bringt Arkane Brillanz")).toBeInTheDocument();
         expect(within(slot("Ignis")).queryByText("Bringt Arkane Brillanz")).not.toBeInTheDocument();

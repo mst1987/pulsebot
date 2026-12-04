@@ -1,5 +1,5 @@
-// GET /api/raids/setup/gear — the gear of a raider in the setup panel: orga of the
-// raid only, signed-up characters only; what the armory answers has its own suite
+// GET /api/raids/setup/gear and /history — the gear and the last raids of a raider in the setup
+// panel: orga of the raid only, signed-up characters only; what the armory answers has its own suite
 // (test/services/characters/characterArmory.test.js).
 let mockUser = null;
 jest.mock("../../../../src/web/http/apiMiddleware", () => require("../../../helpers/http").apiMiddlewareMock({ user: () => mockUser }));
@@ -17,7 +17,13 @@ jest.mock("../../../../src/services/characters/characterArmory", () => ({
     ...jest.requireActual("../../../../src/services/characters/characterArmory"),
     characterSheet: jest.fn(async () => ({ state: "found", gear: [], stats: {} })),
 }));
+jest.mock("../../../../src/web/setup/setupAttendance", () => ({ setupAttendance: jest.fn(() => ({})) }));
+jest.mock("../../../../src/services/setup/raiderHistory", () => ({ raiderHistory: jest.fn(() => ({ nights: [], loot: null, signoffs: null })) }));
+jest.mock("../../../../src/services/vermerke/vermerkeAccess", () => ({ maySeeShort: jest.fn(async () => false) }));
 
+const { setupAttendance } = require("../../../../src/web/setup/setupAttendance");
+const { raiderHistory } = require("../../../../src/services/setup/raiderHistory");
+const { maySeeShort } = require("../../../../src/services/vermerke/vermerkeAccess");
 const { characterSheet } = require("../../../../src/services/characters/characterArmory");
 const profiles = require("../../../../src/stores/roster/raiderProfileStore");
 const route = require("../../../../src/web/apiRoutes/events/setupGear");
@@ -31,10 +37,10 @@ const U = "100000000000000001";
 const ORGA = { id: "orga", name: "Orga", isAdmin: false, isOrga: true, access: { raids: { read: true, write: true } } };
 const READER = { id: "reader", isAdmin: false, access: { raids: { read: true, write: false } } };
 
-async function call(user, query) {
+async function call(user, query, handler = route.getSetupGear) {
     mockUser = user;
     const r = mockRes();
-    await route.getSetupGear({ headers: {} }, r, new URL(`http://x/api/raids/setup/gear?${new URLSearchParams(query)}`));
+    await handler({ headers: {} }, r, new URL(`http://x/api/raids/setup/gear?${new URLSearchParams(query)}`));
     return r;
 }
 
@@ -74,5 +80,48 @@ describe("GET /api/raids/setup/gear", () => {
         }
         expect(status(await call(ORGA, { event: "eh-weg", user: U, character: "Gentle" }))).toBe(404);
         expect(characterSheet).not.toHaveBeenCalled();
+    });
+});
+
+describe("the enchant check in the answer", () => {
+    it("judges the gear for the spec asked for, only in a version with enchant data", async () => {
+        const gear = [{ slot: "BACK", itemId: 1, enchantId: 849, enchants: ["Agility +3"] }];
+        characterSheet.mockResolvedValue({ state: "found", gear, stats: {} });
+        const ask = () => call(ORGA, { event: ID, user: U, character: "Gentle", spec: "Rogue-Combat" });
+        expect(body(await ask()).enchants).toBeNull();
+        mockEvents.set(ID, { ...mockEvents.get(ID), versionId: "forever" });
+        expect(body(await ask()).enchants).toMatchObject({ weak: 1, items: [{ slot: "BACK", status: "weak", worn: { label: "Beweglichkeit +3" } }] });
+        characterSheet.mockResolvedValue({ state: "found", gear: [], stats: {} });
+    });
+});
+
+describe("GET /api/raids/setup/history", () => {
+    const ask = (user, query = { event: ID, user: U, character: "Gentle" }) => call(user, query, route.getSetupHistory);
+    beforeEach(() => route.forgetNights());
+
+    it("is for who may edit the setup, about who is signed up", async () => {
+        expect(checkAccess("/api/raids/setup/history", "GET", { id: "m", access: {} })).toMatchObject({ status: 403 });
+        expect(status(await ask(READER))).toBe(403);
+        expect(status(await ask(ORGA, { event: ID, user: U, character: "Fremder" }))).toBe(404);
+        expect(status(await ask(ORGA, { event: "eh-weg", user: U, character: "Gentle" }))).toBe(404);
+        expect(raiderHistory).not.toHaveBeenCalled();
+    });
+
+    it("hands the raider's nights on, loot and sign-offs only with the right to them", async () => {
+        setupAttendance.mockReturnValue({ [U]: { raids: [1] } });
+        expect(status(await ask(ORGA))).toBe(200);
+        expect(setupAttendance).toHaveBeenCalledWith([expect.objectContaining({ id: ID })], { nights: true });
+        expect(raiderHistory).toHaveBeenLastCalledWith(expect.objectContaining({ id: ID }), { userId: U, character: "Gentle" }, { attendance: { raids: [1] }, loot: false, signoffs: false });
+        maySeeShort.mockResolvedValueOnce(true);
+        await ask({ ...ORGA, access: { ...ORGA.access, loot: { read: true } } });
+        expect(raiderHistory).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), { attendance: { raids: [1] }, loot: true, signoffs: true });
+        // worked out once for the whole raid, not per raider opened
+        expect(setupAttendance).toHaveBeenCalledTimes(1);
+    });
+
+    it("answers without the nights when the attendance cannot be read", async () => {
+        setupAttendance.mockImplementationOnce(() => { throw new Error("kaputt"); });
+        expect(status(await ask(ORGA))).toBe(200);
+        expect(raiderHistory.mock.calls[0][2].attendance).toBeNull();
     });
 });
