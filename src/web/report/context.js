@@ -1,7 +1,7 @@
 // What the three views of the report page share, computed once per request:
 // links, review rights, the reviewed recommendations, roles and per-raider slices.
 const { applyReview } = require("../../utils/logcheck/recommendations/recommendations");
-const { analyzersFor } = require("../../utils/logcheck/rules");
+const { analyzersFor, logcheckRules } = require("../../utils/logcheck/rules");
 const { recordVersion } = require("../../services/logcheck/logVersion");
 const { canReview } = require("./recommendations");
 
@@ -12,6 +12,14 @@ const { canReview } = require("./recommendations");
  */
 function analyzersRan(report) {
     return new Set(analyzersFor(recordVersion(report)));
+}
+
+/** What the gear check of the report's version looks at: a version judged by its own enchants has no sockets and metas. */
+function gearChecks(report) {
+    const rules = logcheckRules(recordVersion(report));
+    return rules && rules.data.gear && rules.data.gear.enchants
+        ? { short: "Verzauberungen, leere Slots", how: "Fehlende oder schwache Verzauberungen und leere Slots" }
+        : { short: "Verzauberungen, Sockel, Meta-Gem", how: "Fehlende oder schwache Verzauberungen, leere Sockel und inaktive Meta-Gems" };
 }
 
 function byName(list) {
@@ -69,5 +77,5 @@ function reportContext(report, user) {
 }
 
 module.exports = {
-    ROLE_LABEL, reportContext, analyzersRan,
+    ROLE_LABEL, reportContext, analyzersRan, gearChecks,
 };

@@ -118,3 +118,23 @@ describe("logcheck/potions potionsByName", () => {
         expect(potionsByName({ players: [] })).toEqual({});
     });
 });
+
+describe("logcheck/potions with a version's own potions", () => {
+    const { noPotions } = require("../../../../src/utils/logcheck/consumables/potions");
+    const { logcheckRules } = require("../../../../src/utils/logcheck/rules");
+    const rules = logcheckRules("forever");
+
+    test("who drank nothing stands at 0 in the version's own groups", () => {
+        expect(noPotions(logcheckRules("tbc"))).toEqual({ destruction: 0, haste: 0, mana: 0 });
+        expect(noPotions(rules)).toEqual({ combat: 0, mana: 0, healing: 0, protection: 0 });
+    });
+
+    test("counts Forever's potions per group", async () => {
+        const wcl = makeWcl({ entries: [{ name: "Brokk", type: "Warrior", abilities: [
+            { guid: 17528, total: 2 }, { guid: 6613, total: 1 }, { guid: 17543, total: 1 }, { guid: 17534, total: 3 },
+        ] }] });
+        const { players } = await analyzePotions(wcl, "rep", fights, rules);
+        expect(players).toHaveLength(1);
+        expect(players[0]).toMatchObject({ name: "Brokk", combat: 3, mana: 0, healing: 3, protection: 1, total: 7 });
+    });
+});

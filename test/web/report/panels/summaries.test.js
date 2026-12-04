@@ -1,17 +1,15 @@
 // The raid-wide CLA summaries of the Raid view's dialogs (src/web/report/panels/summaries.js).
 const { AREA_HOW, renderCooldownSummary, renderActivitySummary, renderTotemSummary, renderMechanicsSummary } = require("../../../../src/web/report/panels/summaries");
-const { CONS_HOW } = require("../../../../src/web/report/panels/consumables");
 const { SPELLS_HOW } = require("../../../../src/web/report/panels/rpb");
 
 const linkFor = (name) => (name === "Brokk" ? "/r/x/p/0" : null);
 
 describe("web/report/panels/summaries", () => {
-    it("explains every area, reusing the panels' own explanations", () => {
+    it("explains every area whose words are the same in every version, reusing the panels' own explanations", () => {
         expect(Object.keys(AREA_HOW).sort()).toEqual([
-            "activity", "bosses", "consumables", "cooldowns", "drums", "gear", "healers", "mechanics", "potions",
+            "activity", "bosses", "cooldowns", "drums", "healers", "mechanics",
             "raidbuffs", "raiddebuffs", "rpbdamage", "rpbinterrupts", "rpbspells", "rpbvalidate", "shadowresi", "sunder", "totems",
         ]);
-        expect(AREA_HOW.consumables.startsWith(CONS_HOW)).toBe(true);
         expect(AREA_HOW.rpbspells).toBe(SPELLS_HOW);
     });
 

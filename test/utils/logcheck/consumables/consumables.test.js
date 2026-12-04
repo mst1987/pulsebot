@@ -115,3 +115,16 @@ describe("logcheck/consumables analyzeConsumables", () => {
         expect(out.players).toEqual([]);
     });
 });
+
+describe("logcheck/consumables with a version whose elixirs stack", () => {
+    const { logcheckRules } = require("../../../../src/utils/logcheck/rules");
+
+    it("uses the version's own tables and marks the result", async () => {
+        const wcl = makeWcl({ 1: { auras: [{ guid: 11405, bands: [band(0, 50)] }, { guid: Number(FLASK), bands: [band(0, 100)] }] } });
+        const entry = { id: 1, name: "Brokk", type: "Warrior", icon: "Warrior-Fury", gear: [] };
+        const result = await analyzeConsumables(wcl, "rep", fights, [entry], logcheckRules("forever"));
+        expect(result.stacking).toBe(true);
+        // TBC's flask is none of Forever's; the one elixir counts as buffed
+        expect(result.players[0]).toMatchObject({ name: "Brokk", flask: 0, elixir: 100, buffed: 100, food: 0 });
+    });
+});

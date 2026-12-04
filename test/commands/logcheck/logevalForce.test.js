@@ -140,6 +140,19 @@ describe("commands/logcheck/logevalForce — the submitted modal", () => {
         expect(cardText(viaId.editReply.mock.calls[0][0])).toContain("Logs von WoW Forever werden noch nicht ausgewertet.");
     });
 
+    it("says on both forced paths that Warcraft Logs does not give the version's logs out yet", async () => {
+        const expected = "Warcraft Logs gibt Logs von WoW Forever noch nicht über die Schnittstelle heraus.";
+        evaluateLog.mockResolvedValue({ ok: false, unsupported: true, apiClosed: true, versionId: "forever", error: "x" });
+        const viaLog = submit("logcheck-force:log:log1:cla", "JA");
+        await command.execute(viaLog);
+        expect(cardText(viaLog.editReply.mock.calls[0][0])).toContain(expected);
+
+        buildReport.mockRejectedValue(Object.assign(new Error("x"), { unsupported: true, apiClosed: true, versionId: "forever" }));
+        const viaId = submit("logcheck-force:id:RPT123:all", "JA");
+        await command.execute(viaId);
+        expect(cardText(viaId.editReply.mock.calls[0][0])).toContain(expected);
+    });
+
     it("reads a host from the customId only when it is a Warcraft-Logs one", () => {
         expect(command.forceCustomId("id", "R1", "all", "fresh.warcraftlogs.com")).toBe("logcheck-force:id:R1:all:fresh.warcraftlogs.com");
         expect(command.forceCustomId("id", "R1", "all", "evil.example.com")).toBe("logcheck-force:id:R1:all");

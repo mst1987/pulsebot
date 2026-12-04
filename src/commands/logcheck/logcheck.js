@@ -34,7 +34,7 @@ module.exports = {
                 }));
             }
             // A version the log check has no rules for yet (#746): in the reader's language.
-            if (e && e.unsupported) return interaction.editReply(unsupportedCard(interaction, e.versionId));
+            if (e && e.unsupported) return interaction.editReply(unsupportedCard(interaction, e));
             if (e instanceof ReportError) return botEditReply(interaction, "Fehler", e.message);
             console.error("logcheck failed:", e);
             return botEditReply(interaction, "Fehler", "Unerwarteter Fehler beim Erstellen der Auswertung.");

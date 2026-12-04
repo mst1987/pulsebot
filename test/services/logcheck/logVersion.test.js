@@ -161,15 +161,15 @@ describe("services/logcheck/logVersion — the version of a report", () => {
 });
 
 describe("services/logcheck/logVersion — what the log check reads", () => {
-    it("evaluates TBC only until the other versions have their rules (#747)", () => {
+    it("evaluates TBC; Forever has rules but no Warcraft-Logs site by default, Classic has no rules", () => {
         expect(lv.logcheckSupported("tbc")).toBe(true);
         expect(lv.logcheckSupported("forever")).toBe(false);
         expect(lv.logcheckSupported("classic")).toBe(false);
         expect(lv.logcheckSupported("")).toBe(false);
     });
 
-    it("keeps Forever refused even with a Warcraft-Logs site set: its rules are not ready", () => {
-        expect(lv.logcheckSupported("forever", { config })).toBe(false);
+    it("reads Forever once a Warcraft-Logs site is set", () => {
+        expect(lv.logcheckSupported("forever", { config })).toBe(true);
     });
 
     describe("logcheckCapability — the hook of the per-version feature matrix (#761)", () => {
@@ -177,10 +177,9 @@ describe("services/logcheck/logVersion — what the log check reads", () => {
             expect(lv.logcheckCapability("tbc")).toEqual({ possible: true, reason: "", message: "", missing: [] });
         });
 
-        it("names why Forever is not: rules not ready, with what they lack", () => {
-            const cap = lv.logcheckCapability("forever", { config });
-            expect(cap).toMatchObject({ possible: false, reason: "rules_not_ready", message: "Die Logcheck-Regeln für WoW Forever sind noch nicht fertig." });
-            expect(cap.missing.length).toBeGreaterThan(0);
+        it("says Forever is possible with a site, and names the missing site without one", () => {
+            expect(lv.logcheckCapability("forever", { config })).toMatchObject({ possible: true, reason: "", message: "" });
+            expect(lv.logcheckCapability("forever", { config: {} })).toMatchObject({ possible: false, reason: "no_site" });
         });
 
         it("names a version without rules and an unknown one", () => {

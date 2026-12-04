@@ -77,6 +77,12 @@ describe("services/logcheck/wclGuildSync (#922)", () => {
             expect(sync.errorMessage({ code: "no_site" })).toMatch(/keine Warcraft-Logs-Seite/);
             expect(sync.errorMessage(new Error("ECONNRESET"))).toBe("Warcraft Logs nicht erreichbar.");
         });
+
+        it("says that Warcraft Logs does not give out Forever logs yet, for Forever only", () => {
+            const closed = { response: { status: 404, data: { message: "" } } };
+            expect(sync.errorMessage(closed, "forever")).toBe("Warcraft Logs gibt Forever-Logs noch nicht über die Schnittstelle heraus.");
+            expect(sync.errorMessage(closed, "tbc")).not.toMatch(/Schnittstelle/);
+        });
     });
 
     describe("fetchEntry", () => {

@@ -77,7 +77,7 @@ async function resolveSituationalGear(wcl, reportId, fights, roster, { rules } =
             const { entry, want } = pending;
             // The same builder the report itself uses, so an alternative
             // carries its gems and enchant status like any other piece.
-            const armory = buildArmory(player, { gemsToConsider: 3 });
+            const armory = buildArmory(player, { gemsToConsider: 3, rules });
             for (const [slot, worn] of [...want]) {
                 const found = armory.find((it) => Number(it.slot) === slot);
                 if (!found || String(found.itemId) === String(worn.itemId)) continue;

@@ -456,7 +456,7 @@ describe("web/apiRoutes/settings", () => {
                 expect(Object.keys(data.versionCapabilities.versions)).toEqual(["tbc", "classic", "forever"]);
                 expect(data.versionCapabilities.versions.tbc.raidSheet).toMatchObject({ possible: true, enabled: true, on: true, reason: "" });
                 expect(data.versionCapabilities.versions.forever.wowheadLinks).toMatchObject({ on: true });
-                expect(data.versionCapabilities.versions.forever.logcheck).toMatchObject({ possible: false, reason: "rules_not_ready" });
+                expect(data.versionCapabilities.versions.forever.logcheck).toMatchObject({ possible: false, reason: "no_site" });
                 expect(data.versionCapabilities.versions.forever.raidSheet).toMatchObject({ possible: false, reason: "no_sheet_layout" });
             });
 

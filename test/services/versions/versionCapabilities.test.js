@@ -41,7 +41,8 @@ describe("services/versions/versionCapabilities — the matrix", () => {
 
     it("has Forever do only the BiS hand lists, the Wowhead links and the dungeon best times today, each other feature with its reason", () => {
         expect(states("forever", config())).toEqual({
-            logcheck: "nicht möglich (rules_not_ready)",
+            // its rules stand, its Warcraft-Logs site is the orga's to set
+            logcheck: "nicht möglich (no_site)",
             // no BiS data of its own: the orga's hand lists (#760)
             lootCouncilBis: "an",
             simulation: "nicht möglich (no_sim_data)",
@@ -54,8 +55,7 @@ describe("services/versions/versionCapabilities — the matrix", () => {
             dungeonTimes: "an",
         });
         const logcheck = caps.featureState("forever", "logcheck", { config: config() });
-        expect(logcheck.message).toBe("Die Logcheck-Regeln für WoW Forever sind noch nicht fertig.");
-        expect(logcheck.missing.length).toBeGreaterThan(0);
+        expect(logcheck.message).toBe("Für WoW Forever ist keine Warcraft-Logs-Seite eingetragen.");
         expect(caps.featureState("forever", "lootCouncilBis", { config: config({}, { disabled: ["lootCouncilBis"] }) }))
             .toMatchObject({ possible: true, on: false, reason: "disabled" });
     });
@@ -121,7 +121,7 @@ describe("services/versions/versionCapabilities — the matrix", () => {
         expect(m.features).toEqual([...VERSION_FEATURES]);
         expect(Object.keys(m.versions)).toEqual(["tbc", "classic", "forever"]);
         expect(m.versions.tbc.logcheck).toEqual({ possible: true, enabled: true, on: true, reason: "", message: "", missing: [], also: [] });
-        expect(m.versions.forever.logcheck).toMatchObject({ reason: "rules_not_ready", also: ["no_site"] });
+        expect(m.versions.forever.logcheck).toMatchObject({ reason: "no_site", also: [] });
         expect(Object.keys(m.versions.forever)).toEqual([...VERSION_FEATURES]);
     });
 

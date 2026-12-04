@@ -1,9 +1,11 @@
 // The log check's rule sets per version (#747): TBC wraps today's modules
-// unchanged, Forever is a Classic-derived set that is not ready yet.
+// unchanged, Forever evaluates gear, consumables and potions with tables of its own.
 const rules = require("../../../src/utils/logcheck/rules");
 const { CLA_ANALYZERS } = require("../../../src/utils/logcheck/report");
 const claData = require("../../../src/config/data/claData");
 const rpbData = require("../../../src/config/data/rpbData");
+const { consumableTable } = require("../../../src/config/data/consumables");
+const { enchantTable } = require("../../../src/config/data/enchants");
 const raidBuffs = require("../../../src/config/data/raidBuffs");
 const raidDebuffs = require("../../../src/config/data/raidDebuffs");
 const totems = require("../../../src/config/data/totems");
@@ -16,7 +18,7 @@ const { ZONE_TAGS } = require("../../../src/utils/logcheck/rpb/validate");
 const gameVersions = require("../../../src/config/gameVersions");
 
 const NINE = ["Druid", "Hunter", "Mage", "Paladin", "Priest", "Rogue", "Shaman", "Warlock", "Warrior"];
-const TBC_ONLY = ["drums", "totems", "shadowResi", "rpb"];
+const FOREVER_RUNS = ["consumables", "potions"];
 
 describe("utils/logcheck/rules — the rule sets", () => {
     it("names the CLA analyzers report.js runs, in its order", () => {
@@ -70,24 +72,27 @@ describe("utils/logcheck/rules — TBC is today's modules, unchanged", () => {
     });
 });
 
-describe("utils/logcheck/rules — Forever, prepared but not ready", () => {
+describe("utils/logcheck/rules — Forever: gear, consumables and potions", () => {
     const forever = rules.logcheckRules("forever");
 
-    it("is not ready and says what is missing", () => {
-        expect(forever.ready).toBe(false);
+    it("is ready and says what is still missing", () => {
+        expect(forever.ready).toBe(true);
         expect(forever.missing.length).toBeGreaterThan(0);
     });
 
-    it("leaves out the TBC-only analyzers, each with its reason", () => {
-        const list = rules.analyzersFor("forever");
-        for (const key of TBC_ONLY) expect(list).not.toContain(key);
-        expect(Object.keys(rules.FOREVER_LEFT_OUT).sort()).toEqual([...TBC_ONLY].sort());
+    it("runs consumables and potions, and leaves out every other analyzer with its reason", () => {
+        expect(rules.analyzersFor("forever")).toEqual(FOREVER_RUNS);
+        expect(Object.keys(rules.FOREVER_LEFT_OUT).sort()).toEqual(rules.ALL_ANALYZERS.filter((k) => !FOREVER_RUNS.includes(k)).sort());
+        for (const reason of Object.values(rules.FOREVER_LEFT_OUT)) expect(reason).toEqual(expect.any(String));
         expect(forever.leftOut).toBe(rules.FOREVER_LEFT_OUT);
     });
 
-    it("keeps the analyzers whose logic Classic shares, in run order", () => {
-        expect(rules.analyzersFor("forever")).toEqual(rules.ALL_ANALYZERS.filter((k) => !TBC_ONLY.includes(k)));
-        expect(rules.analyzersFor("forever")).toEqual(expect.arrayContaining(["sunder", "consumables", "potions", "raidBuffs", "timeline"]));
+    it("reads its own consumables, enchants and potions, never TBC's", () => {
+        expect(forever.data.consumables).toBe(consumableTable("forever"));
+        expect(forever.data.potions).toBe(consumableTable("forever").potions);
+        expect(forever.data.potions).not.toBe(POTION_TYPES);
+        // no gems, no metas, no sockets
+        expect(forever.data.gear).toEqual({ enchants: enchantTable("forever") });
     });
 
     it("knows Classic's nine classes and the facts Classic settles, and no TBC table", () => {
@@ -95,7 +100,7 @@ describe("utils/logcheck/rules — Forever, prepared but not ready", () => {
         expect(forever.data.excludedEncounterIds).toEqual([]);
         expect(forever.data.hasteRatingPerPercent).toBeNull();
         expect(forever.data.bloodlust).toBeNull();
-        for (const key of ["consumables", "gear", "raidBuffs", "raidDebuffs", "totems", "healerSpells", "rpb", "potions", "drums", "shadowResistance", "zoneTags"]) {
+        for (const key of ["raidBuffs", "raidDebuffs", "totems", "healerSpells", "rpb", "drums", "shadowResistance", "zoneTags"]) {
             expect([key, forever.data[key]]).toEqual([key, null]);
         }
     });

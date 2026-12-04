@@ -34,7 +34,7 @@ module.exports = {
                 }));
             }
             // A version the log check has no rules for yet (#746): in the reader's language.
-            if (res.unsupported) return interaction.editReply(unsupportedCard(interaction, res.versionId));
+            if (res.unsupported) return interaction.editReply(unsupportedCard(interaction, res));
             return interaction.editReply(refusalCard(res));
         }
 

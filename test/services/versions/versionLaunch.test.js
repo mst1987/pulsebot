@@ -132,12 +132,12 @@ describe("buildChecklist (pure)", () => {
 });
 
 describe("fieldStates", () => {
-    it("Forever today: Wowhead set, realm, armory and softres needed, logs and raidsheet not possible", () => {
+    it("Forever today: Wowhead set, realm, armory, logs and softres needed, raidsheet not possible", () => {
         const states = Object.fromEntries(launch.fieldStates("forever", mockConfig).map((f) => [f.field, [f.state, f.reason]]));
         expect(states).toEqual({
             armoryApi: ["missing", ""],
             armory: ["missing", ""],
-            wcl: ["notNeeded", "rules_not_ready"],
+            wcl: ["missing", ""],
             wowhead: ["set", ""],
             softres: ["missing", ""],
             raidsheet: ["notNeeded", "no_sheet_layout"],
@@ -194,6 +194,7 @@ describe("loadChecklist", () => {
         mockRosters = { "c2|forever": { id: "r2", roleIds: ["role"], managers: { roleIds: ["m"], userIds: [] }, closedAt: null } };
         mockBanks = [{ key: "forever:r:g", gameVersion: "forever", guild: "Gilde", realm: "Realm", guildId: "g1" }];
         mockConfig.versionSettings.forever.disabled = ["armory", "softres"];
+        mockConfig.versionSettings.forever.wclUrlTemplate = "https://forever.warcraftlogs.com/character/{char}";
         const list = launch.loadChecklist("forever");
         for (const id of ["categories", "versionSettings", "templates", "series", "rosters", "guildBank"]) expect([id, itemOf(list, id).status]).toEqual([id, "done"]);
     });
