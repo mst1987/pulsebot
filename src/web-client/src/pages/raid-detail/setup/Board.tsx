@@ -5,6 +5,7 @@ import type { SetupAttendance, SetupConfirmation, SetupEditorData, SetupEditorGr
 import type { VermerkShortMap } from "../../../api/roster/vermerke";
 import VermerkMark from "../../../components/vermerke/VermerkMark";
 import { balancedColumns, placeGrid, withAllGroups, GROUP_SIZE, type SetupTarget } from "../../../lib/signups/setupEditor";
+import { shownCharacterName } from "../../../lib/signups/characterName";
 import { wowIconUrl } from "../../../lib/wow/wowIcon";
 import { roleLabel } from "../../../lib/wow/wowNames";
 import { useT } from "../../../i18n";
@@ -81,6 +82,8 @@ export type Interaction = {
     onHeld?: (userId: string) => void;
     /** Vermerke (#981): the short form by user id - only in an answer past maySeeShort, else absent and no mark drawn. */
     vermerke?: VermerkShortMap;
+    /** Characters have a last name (WoW Forever): a long one is shortened on the line, the whole name stays in the tooltip. */
+    shortNames?: boolean;
 };
 
 /** A raider's order number for one of their characters (#293): 1 = their choice, 2 and up (as many as the category allows, at most 8) = "kann auch mit". */
@@ -100,14 +103,18 @@ export function CharacterNumber({ order }: { order: number }) {
  * `inPool` (#517): signed up, not in the setup, a "Bank" signup marked.
  * `inGroup`: a place in a group — only there a Confirm/Cancel is drawn (green resp. red, the mark as a big icon behind the line).
  * `as` (#293): the character this line stands for when it is not the one the raider stands as — a drag or pick takes it.
- * `note`: a short line instead of the spec text, e.g. "2. Char von <first char>" for a further character in "Angemeldet".
+ * `note`: a short line instead of the spec text, e.g. "2. Char von <first char>" for a further character in "Angemeldet";
+ * `noteTip` its tooltip, where the note shortens a name.
  * `order`: their order number (1 = their choice, 2 and up = "kann auch mit"), drawn for somebody with several characters.
  */
-export function Slot({ p, ui, inPool = false, inGroup = false, as, order, note, label }: { p: SetupPerson; ui: Interaction; inPool?: boolean; inGroup?: boolean; as?: string; order?: number; note?: string; label?: string }) {
+export function Slot({ p, ui, inPool = false, inGroup = false, as, order, note, noteTip, label }: { p: SetupPerson; ui: Interaction; inPool?: boolean; inGroup?: boolean; as?: string; order?: number; note?: string; noteTip?: string; label?: string }) {
     const t = useT();
     // late, tentative or bench: a labelled square field on the line (#setup-bar), not a dot
     const sig = markedStatus(p.status);
     const color = classColorProps(p.classColor);
+    const shownName = shownCharacterName(p.character, ui.shortNames);
+    // a shortened name needs its whole form somewhere: the editor's peek shows it (onLeave: there is a peek), else a tooltip
+    const nameTip = shownName !== p.character && !ui.onLeave ? p.character : undefined;
     const selected = ui.selected === p.userId && (ui.selectedCharacter || "") === (as || "");
     const confirmation = inGroup ? (ui.confirmations || {})[p.userId] : undefined;
     // another orga member holds this raider: drawn in their colour, nobody else takes them meanwhile
@@ -162,13 +169,13 @@ export function Slot({ p, ui, inPool = false, inGroup = false, as, order, note, 
                 )}
             </span>
             <span className="se-slot-text">
-                {/* the note's mark (#981) right after the name - the line is a button, so the symbol only;
-                    the link to the notes is in the drawer (SlotTip) */}
+                {/* the note's mark (#981) right after the name - the line is a button, so no link;
+                    that is in the drawer (SlotTip). "Angemeldet" has the room for the level's word */}
                 <span className="se-nameline">
-                    <span className={`se-name ${color.className || ""}`} style={color.style}>{p.character}</span>
-                    <VermerkMark short={ui.vermerke?.[p.userId]} userId={p.userId} link={false} size={13} className="se-vmark" />
+                    <span className={`se-name ${color.className || ""}`} style={color.style} data-tip={nameTip}>{shownName}</span>
+                    <VermerkMark short={ui.vermerke?.[p.userId]} userId={p.userId} link={false} word={inPool} className="se-vmark" />
                     {/* one instance per raid ID: already in another raid of this ID - a hint, the line stays movable */}
-                    <RaidIdMark taken={p.raidIdTaken} />
+                    <RaidIdMark taken={p.raidIdTaken} word={inPool} />
                 </span>
                 <span className="se-sub">
                     {/* their order number (#293), first: which of their characters this is */}
@@ -178,7 +185,7 @@ export function Slot({ p, ui, inPool = false, inGroup = false, as, order, note, 
                     {/* the role only where the spec does not say it on its own: tank and healer, never melee/ranged.
                         An off-spec is tinted — the role where it is shown, else the spec; "Zweitspec" itself is in the tooltip */}
                     {note
-                        ? <span className="se-note">{note}</span>
+                        ? <span className="se-note" data-tip={noteTip}>{note}</span>
                         : showsRole(p.role)
                         ? <>{specText(p)} · <span className={p.main === false ? "se-offrole" : undefined}>{roleLabel(p.role)}</span></>
                         : <span className={p.main === false ? "se-offrole" : undefined}>{specText(p)}</span>}
@@ -353,14 +360,14 @@ function SlotRow({ people, ui, layout, posted }: { people: SetupPerson[]; ui: In
                 {canTake && (
                     <button type="button" className="se-ph se-ph-take" onClick={() => ui.onDrop(target)}>{t("setup.group.here")}</button>
                 )}
-                {ui.editable && !canTake && (
+                {(ui.editable || posted !== undefined) && !canTake && (
                     <span className={`se-bench-drop${!people.length ? " se-empty" : ""}`} aria-hidden="true">
                         {column && !people.length
                             ? <>{t("setup.bench.dropHere")}{reach && <small>{reach}</small>}</>
                             : t("setup.bench.drop")}
                     </span>
                 )}
-                {!ui.editable && !people.length && <span className="se-row-empty">{t("setup.bench.nobody")}</span>}
+                {!ui.editable && posted === undefined && !people.length && <span className="se-row-empty">{t("setup.bench.nobody")}</span>}
             </div>
         </section>
     );
@@ -374,7 +381,7 @@ export function BenchCard({ bench, ui, layout = "row", posted }: { bench: SetupP
 export function ReadOnly({ data }: { data: SetupEditorData }) {
     const t = useT();
     const approved = data.approved;
-    const ui: Interaction = { editable: false, selected: null, dragging: null, attendance: {}, extraRoles: {}, suggest: null, onInspect: () => {}, onPick: () => {}, onDrop: () => {}, onDrag: () => {}, vermerke: data.vermerke };
+    const ui: Interaction = { editable: false, selected: null, dragging: null, attendance: {}, extraRoles: {}, suggest: null, onInspect: () => {}, onPick: () => {}, onDrop: () => {}, onDrag: () => {}, vermerke: data.vermerke, shortNames: data.lastNames };
     if (!approved) return <p className="rd-empty">{t("setup.readOnly.notApproved")}</p>;
     const groupCount = Math.max(1, Math.ceil((data.event.size || 0) / GROUP_SIZE));
     return (

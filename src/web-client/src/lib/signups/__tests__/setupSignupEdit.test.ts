@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SetupSignupEdit } from "../../../api";
-import { canSave, initialPick, optionOf, otherProblem, outsideProfile, pickChanged, pickCharacter, pickClass, pickOther, signupEditInput } from "../setupSignupEdit";
+import { canSave, characterRows, initialPick, isSigned, optionOf, otherProblem, outsideProfile, pickChanged, pickCharacter, pickClass, pickOther, signupEditInput } from "../setupSignupEdit";
 
 const spec = (key: string, role: "tank" | "healer" | "melee" | "ranged", inProfile: boolean) => ({ key, label: key, icon: "", role, inProfile, gear: "" });
 
@@ -32,6 +32,15 @@ describe("setupSignupEdit", () => {
         expect(initialPick(data(), "Zibbowar")).toEqual({ status: "bench", character: "Zibbowar", spec: "Warrior-Protection" });
         // a name the dialog does not know falls back to the signup's first character
         expect(initialPick(data(), "Niemand")).toEqual({ status: "bench", character: "Zibbo", spec: "Shaman-Enhancement" });
+    });
+
+    it("lists the signup's characters in the raider's order, and starts on the next one after the shown was taken out", () => {
+        expect(characterRows(data()).map((c) => [c.character, c.specLabel])).toEqual([["Zibbo", "Shaman-Enhancement"], ["Zibbowar", "Warrior-Protection"]]);
+        const left = data({ characters: [{ character: "Zibbowar", spec: "Warrior-Protection", status: "bench" }] });
+        expect(isSigned(left, "Zibbo")).toBe(false);
+        expect(isSigned(left, " zibbowar ")).toBe(true);
+        // Zibbo stays an option (the profile knows him), but the dialog edits what is signed up
+        expect(initialPick(left, "Zibbo")).toMatchObject({ character: "Zibbowar", spec: "Warrior-Protection" });
     });
 
     it("keeps the role where it can when another character is picked", () => {

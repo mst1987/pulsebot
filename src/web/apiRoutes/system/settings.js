@@ -4,13 +4,14 @@ const { withUser } = require("../../http/apiHandler");
 const { activeGuildFor } = require("../../http/activeGuild");
 const { maskedRaidhelper, raidhelperSettingOf, raidhelperActive } = require("../../../utils/raidhelper/servers");
 const { firstServerId, storedCategoryGuilds } = require("../../../services/discord/servers/serverOf");
-const { mayUseServer, mayUseChannel, guildOfChannel, OTHER_SERVER } = require("../../http/serverQuery");
+const { guildOfCategory } = require("../../../services/events/eventServer");
+const { mayUseServer, mayUseChannel, guildOfChannel, onlyByRank, OTHER_SERVER } = require("../../http/serverQuery");
 const {
     getConfig, saveConfig, listRaidsheets, saveRaidsheet, deleteRaidsheet, listRaidTemplates, getRaidTemplate,
 } = require("../../../stores/settings/settingsStore");
 const {
     normalizeCategoryLanguagePatch, attendanceSettings, tempVoiceSettings, normalizeCategoryVersion, MAX_SERVERS,
-    normalizeCategoryAttendance, normalizeCategoryTempVoice, normalizeCategoryAnnounce: storedCategoryAnnounce,
+    normalizeCategoryRoles, normalizeCategoryAttendance, normalizeCategoryTempVoice, normalizeCategoryAnnounce: storedCategoryAnnounce,
     EVENT_GUILD_LABEL_MAX, mergeServerSettings, serverSettingGuildIds,
 } = require("../../../stores/settings/configSchema");
 const { accessSettings, ACCESS_KEYS: SERVER_ACCESS_KEYS } = require("../../../services/discord/servers/serverAccess");
@@ -33,30 +34,34 @@ const pugRoleGuard = require("../../../services/discord/pug/pugRoleGuard");
 const languageChange = require("../../../services/discord/languageChange");
 const availabilityPanel = require("../../../services/signups/availabilityPanel");
 const raidOverview = require("../../../services/events/overview/raidOverview");
+const addonCenter = require("../../../services/addons/addonCenter");
 const { listKnownCategories } = require("../../../services/categories/categoryNames");
 const { normalizeLootSystem } = require("../../../services/loot/lootSystem");
 const { normalizeCategoryMessageLook } = require("../../../services/events/embedLook");
 const { lastReminderRun } = require("../../events/reminders");
 const wowhead = require("../../../utils/loot/wowhead");
 const {
-    AREAS, normalizeRolePermissions, normalizeUserPermissions, normalizeAreaAccess,
+    AREAS, normalizeRolePermissions, normalizeUserPermissions, normalizeAreaAccess, userCan,
 } = require("../../../config/permissions");
 const { normalizeBotCommandAccess } = require("../../../config/botCommands");
 const { normalizeAddonList, defaultAddons } = require("../../../services/addons/addonConfig");
-const { VERSIONS } = require("../../../config/gameVersions");
+const { VERSIONS, hasRealms } = require("../../../config/gameVersions");
 const versionSettings = require("../../../services/versions/versionSettings");
 const { capabilityMatrix } = require("../../../services/versions/versionCapabilities");
 const { isVersionFeature, normalizeDisabled } = require("../../../config/versionFeatures");
 const { mainVersionFor, knownVersion } = require("../../../services/versions/mainVersion");
 const { logChannelsOf, logChannelsFromBody } = require("../../../services/logcheck/logChannelSettings");
 const { wclGuildsOf, wclGuildsFromBody } = require("../../../services/logcheck/wclGuildSettings");
+const { allTwitchStreamers } = require("../../../services/twitch/twitchSettings");
+const { twitchCredentialsRejected } = require("../../../services/twitch/twitchJob");
+const { openRequests: openTwitchRequests } = require("../../../services/twitch/twitchRequests");
 const { normalizeCategoryPlanning } = require("../../../services/events/planning");
 const { normalizeCategorySignupCharacters } = require("../../../services/signups/signupCharacters");
 const { upcomingByVersion, archiveExport, archiveCsv, versionsWithData } = require("../../../services/versions/contentVersions");
 // Makes Excel read the umlauts of an archive CSV as UTF-8.
 const BOM = String.fromCharCode(0xfeff);
 const { defaultVersionSettings, defaultColorOf, normalizeVersionOverrides, overrideProblems } = require("../../../stores/settings/versionSettingsSchema");
-const { expectedRoleIds, syncRosterRoleIds } = require("../../../services/roster/categoryRoles");
+const { expectedRoleIds, syncRosterRoleIds, rolesOfOtherRosters } = require("../../../services/roster/categoryRoles");
 const { switchRosterPreview, rostersAfterSwitches } = require("../../../services/roster/rosterVersionSwitch");
 
 const asStringArray = (v) => (Array.isArray(v) ? v.map((s) => String(s).trim()).filter(Boolean) : []);
@@ -214,7 +219,10 @@ const ACCESS_KEYS = ["adminRoleIds", "rolePermissions", "baseAccess", "userPermi
 // can replace it with their own. The client mirrors this with `adminOnly` on
 // the section (src/web-client/src/lib/settings/settingsSections.ts).
 // The GitHub token (#818) reads the private addon repos.
-const CREDENTIAL_KEYS = ["anthropic", "warcraftlogsV2", "github"];
+// One yes or no is the exception: GET /api/settings/twitch tells a limited settings
+// user whether the Twitch credentials are set (`hasCredentials`), the streamer list needs
+// it to explain why nothing is announced. Their values and writing them stay full-admin.
+const CREDENTIAL_KEYS = ["anthropic", "warcraftlogsV2", "github", "twitch"];
 
 // The addon downloads (#818): which repos the server fetches files from with
 // the GitHub token and hands to every member — guarded like the token itself.
@@ -236,21 +244,79 @@ const ROLE_SYNC_KEYS = ["roleSync"];
 // `raidhelper` is no config key, only the body's block for the active server.
 const RAIDHELPER_KEYS = ["raidhelper"];
 
-// The reminder rules of every server's categories (#957): edited under
-// Alle Server › Einstellungen, which is full admins only — and the rules ping
-// members on every server, so a settings writer of one server must not change
-// those of another.
+// The reminder rules of every server's categories (#957): the rules ping members, so a settings
+// writer of one server must not change those of another. A full admin edits all of them; the
+// server-admin rank itself those of its active server's categories (#1073 part B), nobody else.
 const REMINDER_KEYS = ["categoryReminders"];
 
+// The mark "trusted" of a server (#1073): no config key, only the body's `{ [guildId]: boolean }`.
+// A key of its own, not a field of `discordServers`: it stays with full admins even if the server
+// list opens to the server-admin rank one day (#1073 part B), and a sent list never changes the mark.
+const TRUSTED_KEYS = ["trustedServers"];
+
 // Everything a non-admin settings user may neither read nor write.
-const FULL_ADMIN_KEYS = [...ACCESS_KEYS, ...CREDENTIAL_KEYS, ...GUILD_KEYS, ...ROLE_SYNC_KEYS, ...ADDON_KEYS, ...RAIDHELPER_KEYS, ...REMINDER_KEYS];
+const FULL_ADMIN_KEYS = [...ACCESS_KEYS, ...CREDENTIAL_KEYS, ...GUILD_KEYS, ...TRUSTED_KEYS, ...ROLE_SYNC_KEYS, ...ADDON_KEYS, ...RAIDHELPER_KEYS, ...REMINDER_KEYS];
 
 // #957: what every server shares and only Alle Server › Einstellungen edits - the
 // Battle.net connection, the main version (and hiding the others), the settings
 // per version, the dungeon record post. Every settings user reads them (the pages
 // need the versions), but only a full admin writes them: one server's orga must
 // not change what all servers use. The client leaves them out on System › Einstellungen.
-const SHARED_WRITE_KEYS = ["blizzard", "mainVersion", "hideOtherVersions", "versionSettings", "dungeonRecords"];
+// `guildId` (#1072): the fallback home server, which no page sends; whoever moves it
+// decides which server counts as the home of everything without a server of its own.
+const SHARED_WRITE_KEYS = ["blizzard", "mainVersion", "hideOtherVersions", "versionSettings", "dungeonRecords", "guildId"];
+
+// #1073 part B: what a settings writer bound to the active server (settingsBound: the server-admin
+// rank, anybody on a server without the mark) may send in a PATCH. A list of what is allowed,
+// written out on purpose: a key added to this route later stays closed until somebody decides
+// otherwise. The rank comes from Discord and anyone can create a Discord server, so nothing here
+// reaches past that server: every key is stored in that server's block, or per category behind
+// foreignCategoryEdits(). Left out for that reason: raidhelperServerId, wclGuilds, roleSync,
+// addonDownloads, every credential and SHARED_WRITE_KEYS. Two parts are narrower still:
+// SERVER_RIGHTS_KEYS for the rank itself on a server surely without the mark (mayGrantRights),
+// REMINDER_KEYS for the rank itself. docs/permissions.md has the table.
+const SERVER_RIGHTS_KEYS = ["baseAccess", "userPermissions", "rolePermissions", "botCommandAccess", "orgaRoleIds"];
+const SERVER_RANK_KEYS = new Set([
+    ...SERVER_RIGHTS_KEYS,
+    "applicationChannelId", "officerRoleId", "raidDefaults", "botLanguage", "discordVisuals", "logChannels", "versionOverrides",
+    "categoryIds", "categoryRoles", "categoryLootTool", "categoryLootSystem", "categorySignupSource", "categorySetupDms",
+    "categoryLanguage", "categoryAttendance", "categoryDiscordEvent", "categoryServerOverview", "categoryVoiceChannel",
+    "categoryTempVoice", "categoryMessageLook", "categoryAnnounce", "categorySignupNotes", "categorySignupNoteChannel",
+    "categorySignupCharacters", "categorySheets", "categoryPlanning", "categoryRaidTemplate", "categoryVersion",
+    "categoryReminders", "categorySwitchFixes", "serverSettingsGuildId",
+]);
+// What a rank's list may hold: Discord has at most 250 roles per server; the accounts with a grant have no such limit.
+const SERVER_RANK_MAX_ACCOUNTS = 500;
+const SERVER_RANK_MAX_LIST = 250;
+// The top-level fields of the rank's config besides its rights and its own categories: the active
+// server's values (serverDefaultsOf) and the read-only version settings the pages need.
+const SERVER_RANK_VIEW_KEYS = [
+    "applicationChannelId", "officerRoleId", "raidDefaults", "botLanguage", "botLanguageDefault", "botLanguageOwn",
+    "discordVisuals", "discordVisualsDefault", "discordVisualsOwn",
+    "versionSettings", "mainVersion", "hideOtherVersions", "signupSourceDefault", "versionDefaultsApplied",
+];
+
+/**
+ * Whether a bound PATCH holds a key it may not send. `rights`: the rank may grant rights here
+ * (mayGrantRights); `reminders`: it is the rank itself. A `null` on a default key only removes the
+ * active server's own value (serverSettingsTarget refuses it without an active server).
+ */
+function boundRefuses(body, { rights, reminders }) {
+    return Object.keys(body).some((key) => body[key] !== undefined && (!SERVER_RANK_KEYS.has(key)
+        || (!rights && SERVER_RIGHTS_KEYS.includes(key))
+        || (!reminders && REMINDER_KEYS.includes(key))));
+}
+
+const isPlainMap = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * The category maps of a PATCH that are no plain object (#1073 part B): `null` or a list would count
+ * as "every category emptied" further down, and the roster sync would take the roles of every
+ * server's rosters. The client always sends a map; refused for everybody, a full admin too.
+ */
+function badCategoryMaps(body) {
+    return Object.keys(body).filter((key) => /^category[A-Z]/.test(key) && key !== "categoryIds" && body[key] !== undefined && !isPlainMap(body[key]));
+}
 
 // #924: the two signup channels of a server ("Vielleicht"/"Absagen" notes, guild bank requests).
 const SERVER_CHANNEL_FIELDS = ["signupNoteChannelId", "guildBankChannelId"];
@@ -421,7 +487,12 @@ const getSettings = withUser({}, async ({ user, req, res }) => {
     // anyone the settings page, since the ids alone still work.
     let userNames = {};
     let userAvatars = {};
-    if (user.isAdmin) {
+    // #1073 part B: bound = what this request may read stays on the active server (settingsBound);
+    // rights = the rank itself on a server surely without the mark
+    const bound = settingsBound(user, req, "read");
+    const rights = mayGrantRights(user, req);
+    const reminders = isServerRankOnly(user);
+    if (user.isAdmin || rights) {
         // the accounts with a grant on the active server (#925)
         const accountIds = Object.keys(accessSettings(guildId, config).userPermissions);
         try {
@@ -439,24 +510,30 @@ const getSettings = withUser({}, async ({ user, req, res }) => {
         // settings user never sees (nor can save) them.
         // #924: the per-server fields as the active server holds them, flat like before; #925 the rights
         // of the active server for a full admin only.
-        config: viewWithDefaults(config, { isAdmin: !!user.isAdmin, guildId }),
+        config: viewWithDefaults(config, { isAdmin: !!user.isAdmin, bound, rights, reminders, guildId }),
         canManageAccess: !!user.isAdmin,
+        // #1073 part B: the rights of the active server only, for the rank on a server without the mark -
+        // canManageAccess keeps meaning "full admin" on the page
+        canManageServerAccess: !!user.isAdmin || rights,
         areas: AREAS,
         userNames,
         userAvatars,
-        raidsheets: listRaidsheets(),
+        // a global record until #1097: empty on a server without the mark (#1073), its save routes are `sharedData`
+        raidsheets: bound ? [] : listRaidsheets(),
         // For the default-template select per category — names only, so a
         // settings user needs no raid rights to pick one.
-        raidTemplates: listRaidTemplates().map((t) => ({ id: t.id, name: t.name, versionId: t.versionId, size: t.size })),
+        raidTemplates: listRaidTemplates(guildId).map((t) => ({ id: t.id, name: t.name, versionId: t.versionId, size: t.size })),
         // Einstellungen → Spielversion (#541): the versions to pick from, names only.
-        gameVersions: VERSIONS.map((v) => ({ id: v.id, label: v.label, short: v.short, icon: v.icon || "", color: defaultColorOf(v.id) })),
+        // `realms: false` = the version has no realms (Forever): the pages say so instead of asking for one.
+        gameVersions: VERSIONS.map((v) => ({ id: v.id, label: v.label, short: v.short, icon: v.icon || "", color: defaultColorOf(v.id), realms: hasRealms(v.id) })),
         // The standard values per version (#553) for "Standardwerte übernehmen";
         // an all-empty block = the version has none yet (Forever).
         versionDefaults: defaultVersionSettings(config.versionSettings),
         // "Funktionen je Version" (#761): per version and feature: possible, switched on, why not.
         versionCapabilities: capabilityMatrix({ config }),
         // "Andere Versionen ausblenden" (#563): the coming raids per version, for the warning.
-        upcomingByVersion: upcomingByVersion({ config }),
+        // counted over every server, and the rank cannot hide a version anyway (SHARED_WRITE_KEYS)
+        upcomingByVersion: bound ? {} : upcomingByVersion({ config }),
         // The versions with data (#563): the archive export names only those.
         dataVersions: [...versionsWithData(config)],
         roles: discord.listRoles(guildId),
@@ -467,7 +544,7 @@ const getSettings = withUser({}, async ({ user, req, res }) => {
         // The voice channel a category's raids meet in (#305); empty = bot offline.
         voiceChannels: typeof discord.listVoiceChannels === "function" ? discord.listVoiceChannels(guildId) : [],
         // The channel picker of "Nachricht bei Vielleicht/Absage" per category (#335).
-        noteChannels: noteChannels(config, guildId),
+        noteChannels: noteChannels(config, guildId, { onlyActive: bound }),
         bot: botStatus(guildId),
         // "Sprachkanal je Raid": what the bot lacks for temporary channels, per Discord category
         // they can go under ("" = none); null while the bot cannot tell.
@@ -476,7 +553,7 @@ const getSettings = withUser({}, async ({ user, req, res }) => {
         // every server), each with what "Kategorie abschließen" would remove.
         // #926: only the active server's part of config.categoryIds, plus those
         // without a proven configured server (shown on the first server, never closable).
-        ...serverCategoriesOf(config, guildId),
+        ...serverCategoriesFor(config, guildId, bound),
         // One card per server (cheap: names, member counts, rights). The member
         // overlap needs a full member fetch and loads with the section itself.
         servers: user.isAdmin ? serverCards(config) : null,
@@ -487,6 +564,8 @@ const getSettings = withUser({}, async ({ user, req, res }) => {
         // another server reads "role · server" there, not "unknown". Full admins only.
         roleOrigins: user.isAdmin ? roleOriginsOf(config, guildId) : {},
         activeGuildId: guildId,
+        // the mark at the section Twitch: open raider requests of this server, a number only
+        twitchRequestsOpen: openTwitchRequests(guildId).length,
         // Einstellungen → Server → Raid-Helper (#927): the active server's block, masked (never the key).
         raidhelper: user.isAdmin ? maskedRaidhelper(raidhelperGuildOf(req, config), config) : null,
         // whether the active server reads Raid-Helper at all - without it a category offers only EventHelper
@@ -501,10 +580,11 @@ const getSettings = withUser({}, async ({ user, req, res }) => {
  * (#924: one per server) — a limited settings user does not see the server
  * blocks, the card still names it.
  * An empty list means the bot is offline (the card then marks nothing).
+ * `onlyActive` (#1073 part B): the server-admin rank gets its own server's channels only.
  */
-function noteChannels(config, activeGuildId = "") {
+function noteChannels(config, activeGuildId = "", { onlyActive = false } = {}) {
     try {
-        const guildIds = guildRoles.configuredGuildIds(config);
+        const guildIds = onlyActive ? [activeGuildId] : guildRoles.configuredGuildIds(config);
         const list = typeof discord.listTextChannels === "function" ? discord.listTextChannels : () => [];
         const names = new Map((typeof discord.listGuilds === "function" ? discord.listGuilds() || [] : []).map((g) => [g.id, g.name]));
         const channels = guildIds.flatMap((id) => (list(id) || []).map((c) => ({
@@ -628,6 +708,21 @@ const getDiscordServers = withUser({ full: true }, ({ res }) => {
 });
 
 /**
+ * The body's `trustedServers` (#1073): `{ [guildId]: boolean }` for servers on the stored list. A server
+ * entered in the same save is not one: it starts without the mark.
+ * @returns {{ changes: object } | { error: string }}
+ */
+function checkTrustedServers(sent, stored) {
+    if (!sent || typeof sent !== "object" || Array.isArray(sent)) return { error: "Ungültige Angabe." };
+    const listed = new Set((stored.servers || []).map((server) => String(server.guildId)));
+    for (const [guildId, on] of Object.entries(sent)) {
+        if (typeof on !== "boolean") return { error: "Ungültige Angabe." };
+        if (!listed.has(guildId)) return { error: "Diesen Server gibt es in der Serverliste nicht." };
+    }
+    return { changes: sent };
+}
+
+/**
  * Check the servers/links of a PATCH (#891) and return them cleaned, or
  * `{ error }` with the reason. Unlike normalizeLinks(), which silently drops a
  * bad link on read, a save says what is wrong: an unknown source server, a
@@ -679,7 +774,12 @@ function checkServersAndLinks(sent, stored) {
             if (!["", "de", "en"].includes(lang)) return { error: "Unbekannte Sprache." };
             const versions = link.versions === undefined ? [] : link.versions;
             if (!Array.isArray(versions) || versions.some((v) => !versionIds.has(String(v)))) return { error: "Unbekannte Spielversion." };
-            out.links.push({ from, to, channelId, lang, versions: [...new Set(versions.map(String))] });
+            const entry = { from, to, channelId, lang, versions: [...new Set(versions.map(String))] };
+            // The switch "share Vermerke" (#1078): stored only when on. normalizeLinks() drops it for a
+            // partner off the list and for a link onto its own server: only there the list after this
+            // save is known, also when a save sends the servers alone.
+            if (link.shareNotes === true) entry.shareNotes = true;
+            out.links.push(entry);
         }
     }
     return out;
@@ -698,10 +798,23 @@ const getRoleSync = withUser({ full: true }, async ({ res }) => {
 /**
  * GET /api/settings/reminders — the reminder block: the stored rules, every
  * configured server's raid categories with names and the last sweep.
- * Full admins only (#957): it lists the categories of every server.
+ * Full admins see every server (#957); the server-admin rank (#1073 part B) the rules and categories
+ * of its active server and only when the last sweep ran - its counts and error span every server.
  */
-const getReminders = withUser({ full: true }, async ({ res }) => {
+const getReminders = withUser({ serverAdmin: true }, async ({ user, req, res }) => {
     const config = getConfig();
+    if (!user.isAdmin) {
+        const ownIds = new Set([...(config.categoryIds || []), ...Object.keys(config.categoryReminders || {})].filter((id) => mayEditCategory(user, req, id)));
+        const view = reminderView(config, ownIds);
+        const run = lastReminderRun();
+        ok(res, { ...view, lastRun: run ? { at: run.at } : null });
+        return;
+    }
+    ok(res, { ...reminderView(config, null), lastRun: lastReminderRun() });
+});
+
+/** The rules and categories of the reminder block; `only` limits both to those ids (null = all). */
+function reminderView(config, only) {
     // Names from the live list backed by earlier snapshots, so a category the
     // bot cannot see right now still reads as a name rather than an id — and a
     // category that only exists on a secondary server still gets one.
@@ -709,14 +822,14 @@ const getReminders = withUser({ full: true }, async ({ res }) => {
     for (const guildId of guildRoles.eventGuildIds(config)) {
         for (const c of listKnownCategories(guildId) || []) if (!names.has(c.id)) names.set(c.id, c.name);
     }
-    const ids = [...new Set([...(config.categoryIds || []), ...Object.keys(config.categoryReminders || {})])];
-    ok(res, {
-        categoryReminders: config.categoryReminders || {},
+    const ids = [...new Set([...(config.categoryIds || []), ...Object.keys(config.categoryReminders || {})])].filter((id) => !only || only.has(id));
+    const rules = config.categoryReminders || {};
+    return {
+        categoryReminders: only ? Object.fromEntries(Object.entries(rules).filter(([id]) => only.has(id))) : rules,
         // `active: false`: a deactivated category (#744) — its rule stays, but it reminds nobody.
         categories: ids.map((id) => ({ id, name: names.get(id) || "", roleCount: expectedRoleIds(id, config).length, active: categoryLifecycle.isCategoryActive(id, config) })),
-        lastRun: lastReminderRun(),
-    });
-});
+    };
+}
 
 /**
  * Whether the bot is logged in and which guild the settings run against — the
@@ -780,7 +893,8 @@ function serverSettingsWithoutAccess(serverSettings) {
  * serverSettings: a full admin gets every server's block, anybody else only
  * the active server's - the settings of another server are not theirs (#925).
  */
-function viewConfig(config, { isAdmin, guildId }) {
+function viewConfig(config, { isAdmin, bound = false, rights = false, reminders = false, guildId }) {
+    if (bound) return serverRankView(config, guildId, { rights, reminders });
     const base = { ...config };
     if (base.serverSettings !== undefined) {
         const blocks = serverSettingsWithoutAccess(base.serverSettings);
@@ -789,6 +903,48 @@ function viewConfig(config, { isAdmin, guildId }) {
     }
     const view = isAdmin ? { ...base, ...accessSettings(guildId, config) } : omit(base, FULL_ADMIN_KEYS);
     return publicConfig(view);
+}
+
+/** The server-admin rank (#1073 part B): the rank of the active server, without being a full admin. */
+const isServerRankOnly = (user) => !!(user && user.isServerAdmin && !user.isAdmin);
+
+/**
+ * Whether the settings `user` reaches from this request stay on the active server (#1073 part B):
+ * bound like onlyByRank - the rank, and everybody but a full admin on a server without the mark,
+ * whether `settings` came from the rank or from a role. A role on a marked server is not bound.
+ */
+const settingsBound = (user, req, level) => onlyByRank(user, req, (roles) => userCan(roles, "settings", level));
+
+/**
+ * Whether `user` may read and grant the rights of the active server (#1073 part B): the rank itself,
+ * and only on a server surely without the mark - on a marked server the rights stay with the full
+ * admins, and a server off the list or settings that cannot be read count as marked (fail closed).
+ * A `settings` grant does not carry this on: it never grants rights again.
+ */
+const mayGrantRights = (user, req) => isServerRankOnly(user) && guildRoles.serverIsSurelyUnmarked(activeGuildFor(req));
+
+/**
+ * The config a bound reader gets (settingsBound): built from a list instead of cut down from the
+ * whole, so a key added later stays hidden from it. The settings of the active server, the category
+ * settings of its categories only - nothing of another server and no global value but the version
+ * settings. `rights` adds the rights of the active server (mayGrantRights), `reminders` the reminder
+ * rules of its categories (the rank itself). `blizzard` stays an empty block: the connection card
+ * reads it without a guard, and its clientId is no business of one server.
+ */
+function serverRankView(config, guildId, { rights = false, reminders = false } = {}) {
+    const gid = String(guildId || "");
+    const base = {};
+    for (const key of SERVER_RANK_VIEW_KEYS) if (config[key] !== undefined) base[key] = config[key];
+    const blocks = serverSettingsWithoutAccess(config.serverSettings);
+    base.serverSettings = gid && blocks[gid] ? { [gid]: blocks[gid] } : {};
+    const own = serverCategoriesOf(config, gid).serverCategoryIds;
+    const shown = new Set(own);
+    for (const [key, map] of Object.entries(config)) {
+        if (!/^category[A-Z]/.test(key) || (key === "categoryReminders" && !reminders) || !isPlainMap(map)) continue;
+        base[key] = Object.fromEntries(Object.entries(map).filter(([id]) => shown.has(id) || categoryGuildOf(id) === gid));
+    }
+    base.categoryIds = own;
+    return { ...publicConfig(rights ? { ...base, ...accessSettings(gid, config) } : base), blizzard: {} };
 }
 
 /** Whether a body's serverSettings touches a rights key of any server (#925). */
@@ -821,9 +977,21 @@ function publicConfig(config) {
     if (config.github !== undefined) {
         out.github = { hasToken: !!(config.github && config.github.token) };
     }
+    if (config.twitch !== undefined) {
+        const twitch = config.twitch || {};
+        // inUse: this block only reaches a full admin, whose view holds every server's list
+        out.twitch = {
+            clientId: twitch.clientId || "",
+            hasClientSecret: !!twitch.clientSecret,
+            inUse: allTwitchStreamers({ config }).length > 0,
+            credentialsRejected: twitchCredentialsRejected(config),
+        };
+    }
     if (config.serverSettings !== undefined) out.serverSettings = publicServerSettings(config.serverSettings);
     // #952: the old global list is kept for the server only, the browser reads the lists per server
     delete out.topItemsLegacy;
+    // #1073: a note of the start-up migration, nothing a browser reads or sends back
+    delete out.trustedServersMigrated;
     return out;
 }
 
@@ -955,6 +1123,33 @@ function addonListPatch(body) {
     return { partial: { addonDownloads: list, addonDownloadsCustomized: true } };
 }
 
+/** The server whose raid templates a category picks from (#1076): its own, a category of unknown server the active one's. */
+function templateServerOf(categoryId, req) {
+    return guildOfCategory(categoryId) || activeGuildFor(req);
+}
+
+/**
+ * The default template per category, sent whole (the store normalises the rest). An entry as stored stays as it is:
+ * the map holds the other servers' categories too, and their guard (foreignCategoryEdits) comes after this. A changed
+ * entry must name a template of the category's server, a copy's old id becomes the copy's own, anything else is
+ * dropped - so a category can never point at a template that is not there or belongs to another server.
+ */
+function categoryTemplatesOf(sent, config, req) {
+    const raw = sent && typeof sent === "object" ? sent : {};
+    const stored = config.categoryRaidTemplate || {};
+    const out = {};
+    for (const [categoryId, value] of Object.entries(raw)) {
+        const id = String(value || "");
+        if (id && id === stored[categoryId]) {
+            out[categoryId] = id;
+            continue;
+        }
+        const template = id ? getRaidTemplate(templateServerOf(categoryId, req), id) : null;
+        if (template) out[categoryId] = template.id;
+    }
+    return out;
+}
+
 /**
  * PATCH /api/settings — merge-updates the admin config. Only keys present in
  * the body are changed (saveConfig() itself merges serverSettings/blizzard).
@@ -967,8 +1162,19 @@ function addonListPatch(body) {
 const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, res, user }) => {
     // #952: the top items live per server and version now (PUT /api/top-items) - a stale tab is told so
     if (body.topItems !== undefined) return error(res, 400, "moved", "Die Top-Items stehen jetzt je Server und Version – bitte die Seite neu laden.");
-    const touchesGuarded = [...FULL_ADMIN_KEYS, ...SHARED_WRITE_KEYS].some((k) => body[k] !== undefined) || touchesServerAccess(body.serverSettings);
-    if (touchesGuarded && !requireFullAdmin(req, res)) return;
+    // #1073 part B: a malformed body changes nothing, whoever sends it
+    const badMaps = badCategoryMaps(body);
+    if (badMaps.length) return error(res, 400, "invalid_category_map", `Erwartet wird je Kategorie ein Eintrag: ${badMaps.join(", ")}.`);
+    if (body.serverSettingsGuildId !== undefined && typeof body.serverSettingsGuildId !== "string") return error(res, 400, "invalid_server", "Unbekannte Server-Angabe.");
+    const rankSelf = isServerRankOnly(user);
+    const bound = settingsBound(user, req, "write");
+    // the rank's own reminders (#1073 part B) are no full-admin key for it, on a marked server too
+    const guarded = [...FULL_ADMIN_KEYS, ...SHARED_WRITE_KEYS].filter((k) => !(rankSelf && REMINDER_KEYS.includes(k)));
+    const touchesGuarded = guarded.some((k) => body[k] !== undefined) || touchesServerAccess(body.serverSettings);
+    // #1073 part B: one key a bound writer may not send refuses the whole request, nothing is saved in part
+    if (bound) {
+        if (boundRefuses(body, { rights: mayGrantRights(user, req), reminders: rankSelf })) return error(res, 403, "forbidden", "Nur Voll-Admins dürfen das ändern.");
+    } else if (touchesGuarded && !requireFullAdmin(req, res)) return;
     // checked before anything else, so a stale tab changes nothing at all
     const server = serverSettingsTarget(req, body, getConfig());
     if (server && server.status) return error(res, server.status, server.code, server.message);
@@ -1021,6 +1227,11 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
             partial.serverSettings = servers;
         }
         if (!Object.keys(partial.discordServers).length) delete partial.discordServers;
+    }
+    if (body.trustedServers !== undefined) {
+        const trusted = checkTrustedServers(body.trustedServers, getConfig().discordServers || {});
+        if (trusted.error) return error(res, 400, "invalid_trusted_servers", trusted.error);
+        partial.discordServers = { ...(partial.discordServers || {}), trustedChanges: trusted.changes };
     }
     if (body.raidhelperServerId !== undefined) partial.raidhelperServerId = String(body.raidhelperServerId).trim();
     // #924: application channel, officer role, raid defaults and bot language belong to the active
@@ -1102,6 +1313,12 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
         if (body.warcraftlogsV2.clientId !== undefined) partial.warcraftlogsV2.clientId = String(body.warcraftlogsV2.clientId || "").trim();
         if (body.warcraftlogsV2.clientSecret !== undefined) partial.warcraftlogsV2.clientSecret = String(body.warcraftlogsV2.clientSecret || "").trim();
     }
+    // twitch.clientSecret: the same contract — omit = keep, "" = clear.
+    if (body.twitch !== undefined && body.twitch && typeof body.twitch === "object") {
+        partial.twitch = {};
+        if (body.twitch.clientId !== undefined) partial.twitch.clientId = String(body.twitch.clientId || "").trim();
+        if (body.twitch.clientSecret !== undefined) partial.twitch.clientSecret = String(body.twitch.clientSecret || "").trim();
+    }
     // github.token (#818): the same contract — omit = keep, "" = clear.
     if (body.github !== undefined && body.github && typeof body.github === "object" && body.github.token !== undefined) {
         partial.github = { token: String(body.github.token || "").trim() };
@@ -1144,13 +1361,7 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     if (body.categorySheets !== undefined) partial.categorySheets = normalizeCategorySheets(body.categorySheets);
     // Raid plan or sheet per category: merged by the store, an unknown mode drops out.
     if (body.categoryPlanning !== undefined) partial.categoryPlanning = normalizeCategoryPlanning(body.categoryPlanning);
-    // Sent whole; an id no template has is dropped, so a category can never
-    // point at a template that is not there (the store normalises the rest).
-    if (body.categoryRaidTemplate !== undefined) {
-        const known = new Set(listRaidTemplates().map((t) => t.id));
-        const raw = body.categoryRaidTemplate && typeof body.categoryRaidTemplate === "object" ? body.categoryRaidTemplate : {};
-        partial.categoryRaidTemplate = Object.fromEntries(Object.entries(raw).filter(([, id]) => known.has(String(id || ""))));
-    }
+    if (body.categoryRaidTemplate !== undefined) partial.categoryRaidTemplate = categoryTemplatesOf(body.categoryRaidTemplate, getConfig(), req);
     // The main version and the categories that play another one (#541): the
     // store keeps only known version ids, the map is sent whole.
     if (body.mainVersion !== undefined) partial.mainVersion = String(body.mainVersion || "").trim();
@@ -1185,6 +1396,9 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
         partial.categoryReminders = body.categoryReminders && typeof body.categoryReminders === "object" ? body.categoryReminders : {};
     }
     const before = getConfig();
+    // #1073 part B: a bound writer does not see other servers' entries, so it cannot send them back
+    if (bound) keepForeignCategoryEntries(partial, before, { user, req });
+    else if (rankSelf) keepForeignCategoryEntries(partial, before, { user, req, keys: ["categoryReminders"] });
     // #926: a save on one server never adds or removes a category of another one.
     // The server is the tab's (checked by serverSettingsTarget()), never the session's alone:
     // a tab on A saving after another tab switched to B would otherwise empty B's part.
@@ -1194,14 +1408,28 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     if (foreignCategoryEdits(partial, before, { user, req }).length) return error(res, 403, "other_server", OTHER_SERVER);
     // the parent category of the temporary voice channels: a newly picked one only of the active server
     if (foreignVoiceParents(partial, before, { user, req }).length) return error(res, 403, "other_server", OTHER_SERVER);
+    // #1073 part B: a role, account or channel the rank newly names has to be one of its server
+    if (bound) {
+        const problem = serverRankInputProblem(partial, before, { user, req, fixes: body.categorySwitchFixes });
+        if (problem) return error(res, problem.status, problem.code, problem.message);
+    }
     // #744: no active category at all would read as "every category" — refused while raids exist.
     if (emptiesActiveCategories(partial, before)) return error(res, 400, "categories_empty", categoryLifecycle.EMPTY_LIST_MESSAGE);
     // #738: every active category plays an explicit version; a changed one starts a new section.
-    const versions = categoryVersionPatch(body, partial, before);
+    const versions = categoryVersionPatch(body, partial, before, bound ? { mayName: (id) => mayEditCategory(user, req, id) } : {});
     if (versions.error) return error(res, 400, "category_version_missing", versions.error);
     // #930: a role of the PuG onboarding (everyone takes it) must not gain a right here.
     const pugGrants = pugGrantsOf(before, partial, versions.switches, body.categorySwitchFixes);
     if (pugGrants.found.length) return error(res, 409, "pug_onboarding_role", pugRoleGuard.refusalMessage(pugGrants.found, { reopened: pugGrants.reopened }));
+    // A role belongs to one open roster: the raider roles of a category are its roster's roles.
+    const switchedIds = new Set(versions.switches.map((sw) => sw.categoryId));
+    const takenRole = partial.categoryRoles === undefined ? null : rolesOfOtherRosters(normalizeCategoryRoles(partial.categoryRoles), {
+        before: before.categoryRoles || {}, config: { ...before, ...partial }, skip: switchedIds, guildOf: categoryGuildOf,
+    })[0];
+    if (takenRole) {
+        const holder = takenRole.otherName ? `zum Roster „${takenRole.otherName}“` : "zu einem anderen Roster";
+        return error(res, 409, "role_taken", `Roster „${takenRole.rosterName}“: Diese Rolle gehört schon ${holder} – eine Rolle kann nur zu einem offenen Roster gehören.`);
+    }
     // #962: a block for a server that is not entered would be dropped silently - refused instead
     if (unknownServerBlocks(partial, before).length) return error(res, 400, "unknown_server", UNKNOWN_SERVER);
     const langBefore = serverLangsOf(before);
@@ -1210,11 +1438,11 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     const saved = saveConfig(partial);
     // The settings still edit a category's raider roles; the roster of the version a category plays
     // follows them (#653) - not for a category switched just now: its roster changes below (#739).
-    const switchedIds = new Set(versions.switches.map((sw) => sw.categoryId));
-    if (partial.categoryRoles !== undefined) syncRosterRoleIds(saved.categoryRoles, { actor: String((user && user.id) || ""), config: saved, skip: switchedIds });
+    // #1073 part B: only the categories the request names - a rest of the map must not reach other servers
+    if (partial.categoryRoles !== undefined) syncRosterRoleIds(saved.categoryRoles, { actor: String((user && user.id) || ""), config: saved, skip: switchedIds, guildOf: categoryGuildOf, only: new Set(Object.keys(body.categoryRoles || {})) });
     // #739: the listeners (the roster: close the old one, maybe a new one) get the dialog's choices
     const switchedCategories = await notifyCategoryVersionSwitch(
-        afterCategorySwitches(versions.switches, body.categorySwitchFixes, { user }),
+        afterCategorySwitches(versions.switches, body.categorySwitchFixes, { user, req, before }),
         { config: saved, user, fixes: body.categorySwitchFixes && typeof body.categorySwitchFixes === "object" ? body.categorySwitchFixes : {} },
     );
     // A new server language (#924: of any server), or a category's own, redraws the bot's public messages (not awaited).
@@ -1227,16 +1455,21 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     // A category taken into or out of the server overview: the overviews are redrawn after the
     // usual short pause (the same nudge an event change gives), not at the next sweep.
     if (stableJson(saved.categoryServerOverview || {}) !== stableJson(before.categoryServerOverview || {})) raidOverview.scheduleRefresh();
+    // A saved addon list (or its reset): the icon emoji of an addon added there is uploaded and the
+    // download centre redrawn with it - in the background, the save never waits for Discord.
+    if (partial.addonDownloads !== undefined) {
+        void Promise.resolve().then(() => addonCenter.afterAddonListSaved({ config: saved })).catch(() => {});
+    }
     // a switch may have changed the raider roles (#739: they mirror the new roster) - answer what is stored now
     const after = switchedCategories.length ? getConfig() : saved;
     ok(res, {
-        config: viewWithDefaults(after, { isAdmin: !!(user && user.isAdmin), guildId: activeGuildFor(req) }),
+        config: viewWithDefaults(after, { isAdmin: !!(user && user.isAdmin), bound, rights: mayGrantRights(user, req), reminders: rankSelf, guildId: activeGuildFor(req) }),
         switchedCategories,
         deactivatedCategories: deactivated,
         ...(raidhelperGuild ? { raidhelper: maskedRaidhelper(raidhelperGuild, saved) } : {}),
         ...(body.wclGuilds !== undefined && server ? { wclGuilds: wclGuildsOf(server.guildId, { config: saved }) } : {}),
         // #926: with the active server's part of categoryIds, so the page keeps showing only its own
-        ...serverCategoriesOf(after, server ? server.guildId : activeGuildFor(req)),
+        ...serverCategoriesFor(after, server ? server.guildId : activeGuildFor(req), bound),
     });
 });
 
@@ -1314,12 +1547,105 @@ function foreignVoiceParents(partial, before, { user, req }) {
         .map(([parentId]) => parentId);
 }
 
+/**
+ * A save of a map the store replaces whole by somebody but a full admin: the entries of other
+ * servers, which a bound view leaves out, stay as stored (#1073 part B) - an empty map too. One it
+ * does send differently is still refused by foreignCategoryEdits(). `categoryRoles` goes with these:
+ * the store replaces it whole as well. `keys` narrows which maps: the rank with a role on a marked
+ * server sees every category's settings but only its own reminder rules.
+ */
+function keepForeignCategoryEntries(partial, before, { user, req, keys = [...WHOLE_CATEGORY_MAPS, "categoryRoles"] }) {
+    if (user && user.isAdmin) return;
+    for (const key of keys) {
+        const sent = partial[key];
+        if (!isPlainMap(sent)) continue;
+        const stored = before[key] && typeof before[key] === "object" ? before[key] : {};
+        const kept = Object.entries(stored).filter(([id]) => !Object.hasOwn(sent, id) && !mayEditCategory(user, req, id));
+        if (kept.length) partial[key] = { ...Object.fromEntries(kept), ...sent };
+    }
+}
+
+/** The ids of `now` that `was` does not hold: only a newly named id is checked. */
+function newIds(now, was) {
+    const known = new Set((was || []).map(String));
+    return (now || []).map(String).filter((id) => id && !known.has(id));
+}
+
+/**
+ * What the server-admin rank may not name in its PATCH (#1073 part B), or null. Rights and channels
+ * of another server would reach past its own: a foreign role counts as "holds rights" there (self
+ * roles), and a foreign channel makes the bot post into, or read logs from, another server. Only a
+ * newly named id is checked, so a role deleted since, or a bot gone offline, does not block saving
+ * what is stored already. A newly named one that cannot be checked is refused.
+ */
+function serverRankInputProblem(partial, before, { user, req, fixes }) {
+    const guildId = String(activeGuildFor(req) || "");
+    const block = (partial.serverSettings || {})[guildId] || {};
+    const stored = accessSettings(guildId, before);
+    const defaults = serverDefaultsOf(before, guildId);
+    const asList = (value) => (Array.isArray(value) ? value.map(String) : []);
+    const rolesOfRules = (rules) => Object.values(rules || {}).flatMap((rule) => asList(rule && rule.roleIds));
+    // the roles a version switch's dialog gives the new roster (rosterVersionSwitch.cleanChoice): all checked
+    const fixRoles = Object.values(isPlainMap(fixes) ? fixes : {})
+        .map((fix) => asList(fix && fix.roster && typeof fix.roster === "object" ? fix.roster.roleIds : null));
+
+    const tooMany = { status: 400, code: "too_many", message: "Diese Liste ist zu lang." };
+    const accounts = block.userPermissions ? Object.keys(block.userPermissions) : [];
+    if (accounts.length > SERVER_RANK_MAX_ACCOUNTS) return tooMany;
+    const lists = [
+        asList(block.orgaRoleIds), Object.keys(block.botCommandAccess || {}), asList(block.logChannels),
+        ...Object.values(block.botCommandAccess || {}).map((rule) => asList(rule && rule.roleIds)),
+        ...Object.values(partial.categoryRoles || {}).map(asList),
+        ...fixRoles,
+    ];
+    if (lists.some((list) => list.length > SERVER_RANK_MAX_LIST)) return tooMany;
+
+    if (newIds(accounts, Object.keys(stored.userPermissions || {})).some((id) => !isSnowflake(id))) {
+        return { status: 400, code: "invalid_account", message: "Das ist keine gültige Discord-Konto-ID." };
+    }
+
+    const storedCategoryRoles = before.categoryRoles || {};
+    const newRoles = [
+        ...newIds(block.orgaRoleIds, stored.orgaRoleIds),
+        ...newIds(Object.keys(block.rolePermissions || {}), Object.keys(stored.rolePermissions || {})),
+        ...newIds(rolesOfRules(block.botCommandAccess), rolesOfRules(stored.botCommandAccess)),
+        ...(block.officerRoleId ? newIds([block.officerRoleId], [defaults.officerRoleId]) : []),
+        ...Object.entries(partial.categoryRoles || {}).flatMap(([id, roles]) => newIds(asList(roles), asList(storedCategoryRoles[id]))),
+        ...fixRoles.flat(),
+    ];
+    if (newRoles.length) {
+        const own = new Set((discord.listRoles(guildId) || []).map((role) => String(role.id)));
+        if (newRoles.some((id) => !own.has(id))) {
+            return { status: 400, code: "unknown_role", message: "Diese Rolle gibt es auf diesem Discord-Server nicht." };
+        }
+    }
+
+    const logChannels = (list) => (Array.isArray(list) ? list : []).map((entry) => (entry && entry.channelId) || "");
+    const storedNotes = before.categorySignupNoteChannel || {};
+    const storedVoice = before.categoryVoiceChannel || {};
+    const newChannels = [
+        ...newIds([block.applicationChannelId], [defaults.applicationChannelId]),
+        ...newIds([block.raidDefaults && block.raidDefaults.channelId], [defaults.raidDefaults && defaults.raidDefaults.channelId]),
+        ...newIds(logChannels(block.logChannels), logChannels(logChannelsOf(guildId, { config: before }))),
+        ...Object.entries(partial.categorySignupNoteChannel || {}).flatMap(([id, channelId]) => newIds([channelId], [storedNotes[id]])),
+        ...Object.entries(partial.categoryVoiceChannel || {}).flatMap(([id, channelId]) => newIds([channelId], [storedVoice[id]])),
+    ].filter((id) => id && id !== "undefined" && id !== "null");
+    if (newChannels.some((id) => !mayUseChannel(user, req, id))) return { status: 403, code: "other_server", message: OTHER_SERVER };
+    return null;
+}
+
+/** The categories of a server for the page; `otherServerCategoryIds` names what another server holds, not for the rank (#1073 part B). */
+function serverCategoriesFor(config, guildId, serverRank) {
+    const categories = serverCategoriesOf(config, guildId);
+    return serverRank ? { ...categories, otherServerCategoryIds: [] } : categories;
+}
+
 /** The categories a PATCH takes out of the active list, with what pauses (#744) — logged once. */
 function deactivationOf(partial, before) {
     if (partial.categoryIds === undefined) return [];
     const list = categoryLifecycle.deactivationPreview({ config: before, nextIds: partial.categoryIds }).categories;
     for (const d of list) {
-        const paused = [d.series && d.series.enabled ? "Serie" : "", d.reminders ? "Erinnerungen" : ""].filter(Boolean).join(", ");
+        const paused = [d.series.some((s) => s.enabled) ? "Serien" : "", d.reminders ? "Erinnerungen" : ""].filter(Boolean).join(", ");
         console.log(`[settings] Kategorie ${d.categoryId} deaktiviert (#744)${paused ? `, pausiert: ${paused}` : ""}`);
     }
     return list;
@@ -1445,7 +1771,9 @@ const closeCategoryHandler = withUser({ csrf: true, body: true }, async ({ body,
     const result = categoryLifecycle.closeCategory(categoryId, { config, actor: String((user && user.id) || ""), guildId: activeGuildFor(req) });
     if (result.error) return error(res, result.error.status, result.error.code, result.error.message);
     console.log(`[settings] Kategorie ${name || categoryId} abgeschlossen (#744) von ${(user && (user.name || user.id)) || "?"}`);
-    ok(res, { ...result, name, config: viewConfig(getConfig(), { isAdmin: !!(user && user.isAdmin), guildId: activeGuildFor(req) }), ...serverCategoriesOf(getConfig(), activeGuildFor(req)) });
+    const bound = settingsBound(user, req, "write");
+    const view = { isAdmin: !!(user && user.isAdmin), bound, rights: mayGrantRights(user, req), reminders: isServerRankOnly(user), guildId: activeGuildFor(req) };
+    ok(res, { ...result, name, config: viewConfig(getConfig(), view), ...serverCategoriesFor(getConfig(), activeGuildFor(req), bound) });
 });
 
 /** Category id → name over every server (live list backed by the snapshot); "" when unknown. */
@@ -1468,14 +1796,18 @@ function categoryNamesOf(config) {
  * gets the history after the switch.
  * @returns {{ error?: string, switches: object[] }}
  */
-function categoryVersionPatch(body, partial, before) {
+function categoryVersionPatch(body, partial, before, { mayName = () => true } = {}) {
     if (body.categoryIds === undefined && body.categoryVersion === undefined) return { switches: [] };
     const ids = partial.categoryIds !== undefined ? partial.categoryIds : (before.categoryIds || []);
     const map = normalizeCategoryVersion(partial.categoryVersion !== undefined ? partial.categoryVersion : before.categoryVersion);
     const missing = ids.filter((id) => !map[id]);
     const names = categoryNamesOf(before);
     if (missing.length) {
-        return { error: `Jede aktive Kategorie braucht eine Spielversion: ${missing.map((id) => names.get(id) || id).join(", ")}.`, switches: [] };
+        // #1073 part B: a category of another server stays unnamed for whoever may not see it
+        const shown = missing.filter(mayName).map((id) => names.get(id) || id);
+        const hidden = missing.length - shown.length;
+        const listed = [...shown, ...(hidden ? [`${hidden} ${hidden === 1 ? "Kategorie" : "Kategorien"} eines anderen Servers`] : [])];
+        return { error: `Jede aktive Kategorie braucht eine Spielversion: ${listed.join(", ")}.`, switches: [] };
     }
     if (partial.categoryVersion === undefined) return { switches: [] };
     const { switches, categoryEras } = versionSwitches({ before, categoryVersion: map, nameOf: (id) => names.get(id) || "" });
@@ -1488,11 +1820,13 @@ function categoryVersionPatch(body, partial, before) {
  * = `{ [categoryId]: { series: "pause" | templateId } }`), applied once the
  * switch is saved. Returns the switches with what happened to the series.
  */
-function afterCategorySwitches(switches, fixes, { user }) {
+function afterCategorySwitches(switches, fixes, { user, req, before }) {
     const src = fixes && typeof fixes === "object" && !Array.isArray(fixes) ? fixes : {};
     return (switches || []).map((sw) => {
         const fix = src[sw.categoryId] && typeof src[sw.categoryId] === "object" ? src[sw.categoryId].series : "";
-        const series = applySeriesFix({ categoryId: sw.categoryId, fix, toVersion: sw.toVersion, getTemplate: getRaidTemplate, user });
+        const getTemplate = (id) => getRaidTemplate(templateServerOf(sw.categoryId, req), id);
+        const defaultId = String((before.categoryRaidTemplate || {})[sw.categoryId] || "");
+        const series = applySeriesFix({ categoryId: sw.categoryId, fix, toVersion: sw.toVersion, getTemplate, defaultId, user });
         console.log(`[settings] Kategorie ${sw.name || sw.categoryId}: Spielversion ${sw.fromVersion} → ${sw.toVersion}, neuer Abschnitt (#738)${series ? `, Serie ${series === "paused" ? "pausiert" : "mit neuer Vorlage"}` : ""}`);
         return { ...sw, series };
     });
@@ -1512,7 +1846,7 @@ const getCategorySwitch = withUser({}, async ({ user, req, res, url }) => {
     if (!mayEditCategory(user, req, categoryId)) return error(res, 404, "not_found", "Kategorie nicht gefunden.");
     if (!VERSIONS.some((v) => v.id === versionId)) return error(res, 400, "invalid", "Unbekannte Spielversion.");
     const config = getConfig();
-    const preview = switchPreview({ categoryId, versionId, config, listTemplates: listRaidTemplates });
+    const preview = switchPreview({ categoryId, versionId, config, listTemplates: () => listRaidTemplates(templateServerOf(categoryId, req)) });
     // #739: the roster that is closed, the one of the new version, whether one can be created
     const roster = switchRosterPreview(categoryId, { fromVersion: preview.from.id, toVersion: preview.switching ? preview.to.id : "" });
     ok(res, { ...preview, roster, name: categoryNamesOf(config).get(categoryId) || "" });
@@ -1666,8 +2000,8 @@ const routes = [
     { method: "GET", path: "/api/settings/category-switch", handler: getCategorySwitch, area: "settings" },
     { method: "GET", path: "/api/settings/category-deactivate", handler: getCategoryDeactivate, area: "settings" },
     { method: "POST", path: "/api/settings/category-close", handler: closeCategoryHandler, area: "settings" },
-    { method: "POST", path: "/api/settings/raidsheets", handler: saveRaidsheetHandler, area: "settings" },
-    { method: "POST", path: "/api/settings/raidsheets/delete", handler: deleteRaidsheetHandler, area: "settings" },
+    { method: "POST", path: "/api/settings/raidsheets", handler: saveRaidsheetHandler, area: "settings", sharedData: true },
+    { method: "POST", path: "/api/settings/raidsheets/delete", handler: deleteRaidsheetHandler, area: "settings", sharedData: true },
     { method: "GET", path: "/api/settings/discord-servers", handler: getDiscordServers, area: "settings" },
     { method: "GET", path: "/api/settings/role-sync", handler: getRoleSync, area: "settings" },
     { method: "GET", path: "/api/settings/reminders", handler: getReminders, area: "settings" },
@@ -1682,5 +2016,6 @@ module.exports = {
     getIngestTokens, createIngestTokenHandler, deleteIngestTokenHandler, assignIngestTokenHandler, getDiscordServers,
     getRoleSync, getReminders,
     publicConfig, viewConfig, ACCESS_KEYS, CREDENTIAL_KEYS, GUILD_KEYS, ROLE_SYNC_KEYS, ADDON_KEYS, REMINDER_KEYS, FULL_ADMIN_KEYS, SHARED_WRITE_KEYS, SERVER_SCOPED_KEYS,
+    SERVER_RANK_KEYS, SERVER_RIGHTS_KEYS,
     routes,
 };

@@ -65,13 +65,13 @@ export default function CategoryDeactivateDialog({ next, guildId = "", names, on
                     {preview.emptyBlocked && <div className="empty is-bad" role="alert">{t("settings.categoryDeactivate.emptyBlocked")}</div>}
                     <p className="csw-intro">{t("settings.categoryDeactivate.intro")}</p>
                     {preview.categories.map((c) => {
-                        const when = seriesWhen(c.series);
+                        const on = c.series.filter((s) => s.enabled);
                         return (
                             <section key={c.categoryId} className="csw-part" aria-label={nameOf(c)}>
                                 <h3 className="csw-head">{nameOf(c)}</h3>
                                 <ul className="csw-facts">
-                                    <li>{c.series
-                                        ? (c.series.enabled ? t("settings.categoryDeactivate.series", { when }) : t("settings.categoryDeactivate.seriesOff"))
+                                    <li>{c.series.length
+                                        ? (on.length ? t("settings.categoryDeactivate.series", { count: on.length, when: seriesWhen(on) }) : t("settings.categoryDeactivate.seriesOff", { count: c.series.length }))
                                         : t("settings.categoryDeactivate.noSeries")}</li>
                                     <li>{c.reminders ? t("settings.categoryDeactivate.reminders") : t("settings.categoryDeactivate.noReminders")}</li>
                                     {c.upcoming > 0 && <li>{t("settings.categoryDeactivate.upcoming", { count: c.upcoming })}</li>}

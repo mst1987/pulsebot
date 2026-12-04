@@ -8,6 +8,8 @@ jest.mock("../../../../src/web/http/auth", () => ({
     csrfToken: jest.fn(),
     checkCsrf: jest.fn(),
     setActiveGuild: jest.fn(),
+    // whose servers the switcher lists (#1074): a full admin unless a test says otherwise
+    guildViewerOf: jest.fn(() => ({ id: "1", guildAccess: { isAdmin: true, guilds: {} } })),
 }));
 jest.mock("../../../../src/stores/loot/reportStore", () => ({
     listReports: jest.fn(() => []),
@@ -30,6 +32,7 @@ jest.mock("../../../../src/stores/settings/settingsStore", () => ({
     saveRaidsheet: jest.fn(),
     deleteRaidsheet: jest.fn(),
     listRaidTemplates: jest.fn(() => []),
+    allRaidTemplates: jest.fn(() => []),
     getRaidTemplate: jest.fn(),
     saveRaidTemplate: jest.fn(),
     saveRaidTemplates: jest.fn(),
@@ -262,7 +265,13 @@ jest.mock("../../../../src/services/setup/setupEditor", () => ({
     ...jest.requireActual("../../../../src/services/setup/setupEditor"),
     raidHelperSlots: (...args) => mockRaidHelperSlots(...args),
 }));
+jest.mock("../../../../src/services/plans/serverPlan", () => {
+    const actual = jest.requireActual("../../../../src/services/plans/serverPlan");
+    return { ...actual, serverFeatures: jest.fn(actual.serverFeatures) };
+});
+
 const auth = require("../../../../src/web/http/auth");
+const { serverFeatures } = require("../../../../src/services/plans/serverPlan");
 const settingsStore = require("../../../../src/stores/settings/settingsStore");
 const { activeGuildFor } = require("../../../../src/web/http/activeGuild");
 const discord = require("../../../../src/services/discord/discord");
@@ -283,13 +292,51 @@ describe("web/apiRoutes/session", () => {
             expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
             const data = json(res).data;
             // a full admin may look at the menu as a role ("Ansicht als Rolle")
-            expect(data.user).toEqual({ id: "42", name: "Anna", isAdmin: true, isOrga: true, orgaCategories: [], access: fullAccess(), allAccess: fullAccess(), canViewAs: true, audience: expect.any(Object), orgaRoles: [] });
+            expect(data.user).toEqual({ id: "42", name: "Anna", isAdmin: true, isServerAdmin: false, isOrga: true, orgaCategories: [], planFeatures: [], versionFeatures: ["dungeonTimes"], access: fullAccess(), allAccess: fullAccess(), canViewAs: true, audience: expect.any(Object), orgaRoles: [] });
             // a full admin gets who sees every area
             expect(Object.keys(data.user.audience)).toEqual(AREA_IDS);
             expect(data.csrfToken).toBe("csrf-abc");
             expect(data.guilds).toEqual([{ id: "g1", name: "Meine Gilde", role: "", label: "", iconUrl: "" }]);
             expect(data.activeGuildId).toBe("g1");
             expect(data.areas.map((a) => a.id)).toEqual(AREA_IDS);
+        });
+
+        it("names the features of the active server's plan (#1080)", async () => {
+            auth.getUser.mockReturnValue({ id: "42", name: "Anna", isAdmin: true });
+            activeGuildFor.mockReturnValue("g7");
+            serverFeatures.mockReturnValueOnce(["test"]);
+            const res = mockRes();
+            await handle("/api/session", { method: "GET" }, res);
+            expect(serverFeatures).toHaveBeenCalledWith("g7");
+            expect(json(res).data.user.planFeatures).toEqual(["test"]);
+        });
+
+        it("names the version features of the menu that are on for some version, none while switched off", async () => {
+            auth.getUser.mockReturnValue({ id: "42", name: "Anna", isAdmin: true });
+            let res = mockRes();
+            await handle("/api/session", { method: "GET" }, res);
+            expect(json(res).data.user.versionFeatures).toEqual(["dungeonTimes"]);
+            try {
+                settingsStore.getConfig.mockReturnValue({ versionSettings: { forever: { disabled: ["dungeonTimes"] } } });
+                res = mockRes();
+                await handle("/api/session", { method: "GET" }, res);
+                expect(json(res).data.user.versionFeatures).toEqual([]);
+            } finally {
+                settingsStore.getConfig.mockReturnValue({});
+            }
+        });
+
+        it("counts only the versions shown: on for a hidden version only, the entry stays hidden", async () => {
+            auth.getUser.mockReturnValue({ id: "42", name: "Anna", isAdmin: true });
+            try {
+                // Forever has the dungeon best times on, but only TBC is shown
+                settingsStore.getConfig.mockReturnValue({ mainVersion: "tbc", hideOtherVersions: true });
+                const res = mockRes();
+                await handle("/api/session", { method: "GET" }, res);
+                expect(json(res).data.user.versionFeatures).toEqual([]);
+            } finally {
+                settingsStore.getConfig.mockReturnValue({});
+            }
         });
 
         it("sends the Discord picture of the login, else the one the bot knows", async () => {
@@ -316,7 +363,10 @@ describe("web/apiRoutes/session", () => {
             await handle("/api/session", { method: "GET" }, res);
             expect(json(res).data.content).toEqual({
                 mainVersion: "forever", hideOtherVersions: true,
-                versions: [{ id: "forever", label: "WoW Forever", short: "Forever", icon: "/versions/forever.png", color: "#4da3ff", custom: false }],
+                versions: [{
+                    id: "forever", label: "WoW Forever", short: "Forever", icon: "/versions/forever.png", color: "#4da3ff", custom: false,
+                    examples: expect.objectContaining({ short: "Barrow" }),
+                }],
             });
             auth.getUser.mockReturnValue(null);
             const anon = mockRes();
@@ -353,9 +403,19 @@ describe("web/apiRoutes/session", () => {
             const res = mockRes();
             await handle("/api/session", { method: "GET" }, res);
             const data = json(res).data;
-            expect(data.user).toEqual({ id: "7", name: "Bob", isAdmin: false, isOrga: false, orgaCategories: [], access: emptyAccess(), allAccess: emptyAccess(), canViewAs: false, audience: {}, orgaRoles: [] });
+            expect(data.user).toEqual({ id: "7", name: "Bob", isAdmin: false, isServerAdmin: false, isOrga: false, orgaCategories: [], access: emptyAccess(), allAccess: emptyAccess(), canViewAs: false, audience: {}, orgaRoles: [] });
             expect(data.guilds).toEqual([]);
             expect(data.activeGuildId).toBe("");
+        });
+
+        // #1072: the client's only sign of the rank; it stays no full admin
+        it("delivers isServerAdmin for the rank on the active server, without the rights of a full admin", async () => {
+            const rank = { id: "7", name: "Bob", isAdmin: false, isServerAdmin: true, isOrga: true, access: fullAccess() };
+            auth.getUser.mockReturnValue(rank);
+            auth.getRealUser.mockReturnValue(rank);
+            const res = mockRes();
+            await handle("/api/session", { method: "GET" }, res);
+            expect(json(res).data.user).toMatchObject({ isAdmin: false, isServerAdmin: true, isOrga: true, canViewAs: false, access: fullAccess() });
         });
 
         // #729: the orga of a category - the client shows them the orga's parts of their raids
@@ -426,6 +486,7 @@ describe("web/apiRoutes/session", () => {
                 id: "7", name: "Bob", isAdmin: false, access: { ...emptyAccess(), raids: { read: true, write: false } },
             });
             auth.csrfToken.mockReturnValue("csrf-bob");
+            auth.guildViewerOf.mockReturnValueOnce({ id: "7", guildAccess: { isAdmin: false, guilds: { g1: { isMember: true } } } });
             discord.listGuilds.mockReturnValue([{ id: "g1", name: "Meine Gilde" }]);
             activeGuildFor.mockReturnValue("g1");
             const res = mockRes();
@@ -435,9 +496,87 @@ describe("web/apiRoutes/session", () => {
             expect(data.activeGuildId).toBe("g1");
             expect(data.user.access.raids).toEqual({ read: true, write: false });
         });
+
+        // #1074: nobody reads the name of a server that is not theirs
+        describe("the servers it lists", () => {
+            const bob = { id: "7", name: "Bob", isAdmin: false, access: { ...emptyAccess(), raids: { read: true, write: false } } };
+            const listed = async () => {
+                const res = mockRes();
+                await handle("/api/session", { method: "GET" }, res);
+                return json(res).data.guilds.map((g) => g.id);
+            };
+
+            beforeEach(() => {
+                auth.getUser.mockReturnValue(bob);
+                discord.listGuilds.mockReturnValue([{ id: "g1", name: "Meine Gilde" }, { id: "g2", name: "Fremde Gilde" }]);
+            });
+
+            afterEach(() => {
+                auth.guildViewerOf.mockReturnValue({ id: "1", guildAccess: { isAdmin: true, guilds: {} } });
+                settingsStore.getConfig.mockReturnValue({});
+            });
+
+            it("shows a member their server and not the foreign one", async () => {
+                auth.guildViewerOf.mockReturnValue({ id: "7", guildAccess: { isAdmin: false, guilds: { g1: { isMember: true } } } });
+                expect(await listed()).toEqual(["g1"]);
+            });
+
+            it("lists nothing for the base access alone", async () => {
+                settingsStore.getConfig.mockReturnValue({ serverSettings: { g1: { baseAccess: { raids: { read: true, write: false } } } } });
+                auth.guildViewerOf.mockReturnValue({ id: "7", guildAccess: { isAdmin: false, guilds: { g1: { access: bob.access } } } });
+                expect(await listed()).toEqual([]);
+            });
+
+            it("lists a server where the account holds a grant of its own", async () => {
+                settingsStore.getConfig.mockReturnValue({ serverSettings: { g2: { userPermissions: { 7: { raids: { read: true, write: false } } } } } });
+                auth.guildViewerOf.mockReturnValue({ id: "7", guildAccess: { isAdmin: false, guilds: {} } });
+                expect(await listed()).toEqual(["g2"]);
+            });
+
+            it("still shows a full admin every server of the bot", async () => {
+                auth.guildViewerOf.mockReturnValue({ id: "1", guildAccess: { isAdmin: true, guilds: {} } });
+                expect(await listed()).toEqual(["g1", "g2"]);
+            });
+        });
     });
 
     describe("POST /api/session/guild", () => {
+        // #1074: the rule of the list holds for the switch as well
+        describe("for someone who is no full admin", () => {
+            const memberOfG1 = { id: "7", guildAccess: { isAdmin: false, guilds: { g1: { isMember: true }, g2: { access: {} } } } };
+
+            beforeEach(() => {
+                auth.setActiveGuild.mockClear();
+                auth.getUser.mockReturnValue({ id: "7", name: "Bob", isAdmin: false, access: { ...emptyAccess(), raids: { read: true, write: false } } });
+                auth.checkCsrf.mockReturnValue(true);
+                auth.guildViewerOf.mockReturnValue(memberOfG1);
+                discord.listGuilds.mockReturnValue([{ id: "g1", name: "Meine Gilde" }, { id: "g2", name: "Fremde Gilde" }]);
+            });
+
+            afterEach(() => {
+                auth.guildViewerOf.mockReturnValue({ id: "1", guildAccess: { isAdmin: true, guilds: {} } });
+            });
+
+            it("switches to their own server", async () => {
+                const res = await post("/api/session/guild", { guildId: "g1" });
+                expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                expect(auth.setActiveGuild).toHaveBeenCalledWith(expect.any(Object), "g1");
+            });
+
+            it("refuses a foreign server with 403 and stays where it is", async () => {
+                const res = await post("/api/session/guild", { guildId: "g2" });
+                expect(res.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
+                expect(json(res).error.code).toBe("other_server");
+                expect(auth.setActiveGuild).not.toHaveBeenCalled();
+            });
+
+            it("may still clear the selection", async () => {
+                const res = await post("/api/session/guild", { guildId: "" });
+                expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                expect(auth.setActiveGuild).toHaveBeenCalledWith(expect.any(Object), "");
+            });
+        });
+
         it("returns 403 when the CSRF token is invalid", async () => {
             auth.getUser.mockReturnValue({ id: "1", name: "Admin", isAdmin: true });
             auth.checkCsrf.mockReturnValue(false);

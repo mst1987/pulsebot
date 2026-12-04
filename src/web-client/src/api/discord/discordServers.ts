@@ -8,10 +8,20 @@ export type ServerEntry = {
     label: string;
     /** The switch "PuG-Server" (#906): only then "Rollen & Onboarding" works there; missing = off. */
     pug?: boolean;
+    /** #1073: only here roles count for what every server shares; a full admin switches it, missing = off. */
+    trusted?: boolean;
 };
 
 /** One link (#890): the raid list of `from` is posted to `channelId` on `to`; lang "" = the target's server language, versions [] = all. */
-export type ServerLink = { from: string; to: string; channelId: string; lang: "de" | "en" | ""; versions: string[] };
+export type ServerLink = {
+    from: string;
+    to: string;
+    channelId: string;
+    lang: "de" | "en" | "";
+    versions: string[];
+    /** The switch "Vermerke teilen" (#1078): both servers see each other's shared notes; missing = off. */
+    shareNotes?: boolean;
+};
 
 export type DiscordServers = {
     servers: ServerEntry[];

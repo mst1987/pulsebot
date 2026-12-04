@@ -33,7 +33,7 @@
 // and "Freie Plätze füllen" run over every raid; approving and posting stay per raid.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { addGroupRaid, moveToGroupRaid, removeGroupRaid, approveRaidSetup, getRaidSetup, loadSetupLoot, pingSetup, previewSetupPing, proposeRaidSetup, publishRaidSetup, saveRaidSetup, saveSetupExtraRole, saveSetupPingText, saveSetupSignup, setSetupConfirmation, confirmAllSetup, updateRaidSize, setLeads, type ApiError, type SetupConfirmation, type SetupEditorData, type SetupPerson, type SetupPlacementInput, type SetupSignupInput, type SetupActivity, type SetupCharacter, type SetupPresenceAction, type StoredSetup } from "../../../api";
+import { addGroupRaid, moveToGroupRaid, removeGroupRaid, removeSetupSignup, approveRaidSetup, getRaidSetup, loadSetupLoot, pingSetup, previewSetupPing, proposeRaidSetup, publishRaidSetup, saveRaidSetup, saveSetupExtraRole, saveSetupPingText, saveSetupSignup, setSetupConfirmation, confirmAllSetup, updateRaidSize, setLeads, type ApiError, type SetupConfirmation, type SetupEditorData, type SetupPerson, type SetupPlacementInput, type SetupSignupInput, type SetupActivity, type SetupCharacter, type SetupPresenceAction, type StoredSetup } from "../../../api";
 import { useApi } from "../../../hooks/useApi";
 import { applyLocal, asCharacter, moveRaider, peopleOf, publishHint, resizeLineup, respecRaider, setupState, suggestGroup, switchCharacter, toInput, toggleLock, withAllGroups, withSetupDefaults, GROUP_SIZE, type CharacterChoice, type SetupTarget } from "../../../lib/signups/setupEditor";
 import { useT } from "../../../i18n";
@@ -56,6 +56,7 @@ import { BarCounts, MoreMenu, PingTextField, PostSplit, SizeControl, StatusBadge
 import { PEEK_DELAY_MS } from "./peek";
 import Popover from "../../../components/ui/overlay/Popover";
 import { besidePlacement } from "../../../lib/ui/popoverPosition";
+import { wowIconUrl } from "../../../lib/wow/wowIcon";
 import { Summary, SummaryLine } from "./Summary";
 import { leaderFigure, roleFigures, summaryOptions } from "./summaryFigures";
 import { SlotTip, type SlotActions, type SlotLead } from "./SlotTip";
@@ -764,6 +765,13 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
         setEditing(null);
     };
 
+    /** One character out of the signup (the dialog stays) or the whole signup — the same way round. */
+    const removeSignup = async (input: { userId: string; character?: string }) => {
+        await chain.current;
+        const next = await removeSetupSignup(eventId, input);
+        accept(next, next.message);
+    };
+
     const savePingText = async (text: string) => {
         try {
             const next = await saveSetupPingText(eventId, text);
@@ -818,7 +826,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
         const h = held[userId];
         if (h) jobs.notify(t(h.kind === "edit" ? "setup.live.editsMsg" : "setup.live.holdsMsg", { name: h.name, character: characters.get(userId) || "?" }));
     };
-    const ui: Interaction = { held, flash, onHeld, editable: !busy, selected, selectedCharacter, dragging, attendance: data.attendance || {}, extraRoles: data.extraRoles || {}, suggest, onInspect: peekAt, onLeave: unpeek, onPick: pick, onDrop: move, onDrag: drag, onEdit: setEditing, confirmations, pinned: shownId, vermerke: data.vermerke };
+    const ui: Interaction = { held, flash, onHeld, editable: !busy, selected, selectedCharacter, dragging, attendance: data.attendance || {}, extraRoles: data.extraRoles || {}, suggest, onInspect: peekAt, onLeave: unpeek, onPick: pick, onDrop: move, onDrag: drag, onEdit: setEditing, confirmations, pinned: shownId, vermerke: data.vermerke, shortNames: data.lastNames };
     const closeDrawer = () => {
         setPinned(null);
         setSelected(null);
@@ -1001,7 +1009,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
             {group && (
                 <RaidTabs
                     group={group} current={eventId} moving={!!(dragging || selected)} editable={!busy}
-                    elsewhere={data.placedElsewhere || 0}
+                    elsewhere={data.placedElsewhere || 0} balance={setup.checks.balance}
                     onSwitch={(id) => { if (id !== eventId && onSwitchRaid) onSwitchRaid(id); }}
                     onMove={(id, userId) => void moveRaid(id, userId)}
                 />
@@ -1011,10 +1019,12 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
                 <div className="se-bar-info">
                     <StatusBadge setup={setup} publish={data.publish} />
                     <PresenceChip editors={presence.editors} names={characters} />
-                    {/* while a raider is picked the counts make room for where to click next */}
-                    {selected
-                        ? <span className="se-bar-pick">{t("setup.editor.pickTarget")}</span>
-                        : <BarCounts counts={counts} />}
+                    {/* while a raider is picked the counts make room for where to click next — they keep their place,
+                        unseen, so the bar stays as high as it is and the groups under it do not move */}
+                    <span className={`se-bar-swap${selected ? " se-swapped" : ""}`}>
+                        <BarCounts counts={counts} />
+                        {selected && <span className="se-bar-pick">{t("setup.editor.pickTarget")}</span>}
+                    </span>
                     {lockedCount > 0 && (
                         <Badge tone="accent" icon={<LockIcon />} tip={t("setup.editor.lockedTip")} tipSub={t("setup.editor.lockedSub")}>
                             {t("setup.editor.locked", { count: lockedCount })}
@@ -1117,7 +1127,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
             <EditorDialog open={dialog === "ping"} onClose={() => setDialog(null)} icon="notify" title={t("setup.pingText.title")}>
                 <PingTextField value={data.pingText || ""} disabled={busy} onSave={savePingText} />
             </EditorDialog>
-            <EditorDialog open={dialog === "details"} onClose={() => setDialog(null)} icon="home" title={t("setup.line.detailsTitle")} width={640}>
+            <EditorDialog open={dialog === "details"} onClose={() => setDialog(null)} icon="home" title={t("setup.line.detailsTitle")} width={960}>
                 <Summary
                     data={data} setup={setup} busy={busy}
                     onFairness={(on) => save(keep(), { fairness: on })}
@@ -1135,7 +1145,12 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
                 current={raidCount} initialTotal={splitTotal || raidCount + 1} max={MAX_GROUP_RAIDS} running={grouping}
                 onCreate={(title, count, fill) => void addRaid(title, count, fill)}
             />
-            {editPerson && <SignupEditModal key={editPerson.userId} eventId={eventId} person={editPerson} onClose={() => setEditing(null)} onSave={saveSignup} />}
+            {editPerson && (
+                <SignupEditModal
+                    key={editPerson.userId} eventId={eventId} onClose={() => setEditing(null)} onSave={saveSignup} onRemove={removeSignup}
+                    person={{ userId: editPerson.userId, character: editPerson.character, classColor: editPerson.classColor, iconUrl: editPerson.specIcon ? wowIconUrl(editPerson.specIcon, 36) : undefined }}
+                />
+            )}
             <ExplainModal open={dialog === "explain"} onClose={() => setDialog(null)} ctx={raidCtx} data={data} setup={setup} onDone={load} />
         </div>
     );

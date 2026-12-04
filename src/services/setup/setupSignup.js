@@ -18,6 +18,12 @@
 //     is in no part of the setup, not even "Angemeldet"). The save goes through
 //     setupEditor.saveEventSetup, so checks, reasons, the pool and the version
 //     (a changed lineup turns an approval back into a draft) follow its rules.
+//     In a raid group (#811) the raider may stand in another raid than the one
+//     the orga has open: that raid's setup follows as well.
+//
+// The orga also takes things away here (removeSignupFromSetup): one character of
+// a signup with several, or the whole signup — unlike an absence nothing is left
+// of it, the raider counts as "no reaction" again and may sign up anew.
 const eventStore = require("../../stores/events/eventStore");
 const signupStore = require("../../stores/events/signupStore");
 const profiles = require("../../stores/roster/raiderProfileStore");
@@ -30,6 +36,7 @@ const { signupCharacters } = require("../../utils/setup/model");
 const { SIGNUP_STATUSES } = require("../../utils/attendance");
 const { str } = require("../../utils/text");
 const { signupEventIdOf } = require("../../utils/raidGroup");
+const { groupEvents, lineupMembers } = require("../events/raidGroup");
 
 const fail = (status, code, error) => ({ status, code, error });
 
@@ -130,7 +137,12 @@ function placementAfter(setup, uid, { absent, from, to, playChanged }) {
             return slot;
         }),
     }));
-    const bench = benchAndPool(setup).bench.filter((b) => keep(str(b.userId))).map((b) => ({ userId: str(b.userId), locked: b.locked === true }));
+    // the bench keeps the character the orga chose (#293): without it everybody there would fall back to their first one
+    const bench = benchAndPool(setup).bench.filter((b) => keep(str(b.userId))).map((b) => {
+        const swapped = str(b.userId) === uid && playChanged && keyOf(b.character) === keyOf(from.character);
+        const character = b.character && swapped ? to.character : b.character;
+        return { userId: str(b.userId), ...(character ? { character } : {}), locked: b.locked === true };
+    });
     return { groups, bench, signups };
 }
 
@@ -143,6 +155,38 @@ function withoutGone(placement) {
         groups: placement.groups.map((g) => ({ ...g, slots: g.slots.filter((s) => present(s.userId)) })),
         bench: placement.bench.filter((b) => present(b.userId)),
     };
+}
+
+/**
+ * Save the setups again after a raider's signup changed: the raid the orga has
+ * open and, in a raid group, the one the raider stands in.
+ * `change` = `{ absent, from, to, playChanged }` (placementAfter).
+ * @returns {{ event: object, warning: string, live: boolean, others: { event: object, live: boolean }[] }}
+ *   `live`: the posted setup changed with it (setupEditor.storeSetup) — the caller brings its message up to date
+ */
+function followSetups(event, uid, change, { user, now }) {
+    const out = { event, warning: "", live: false, others: [] };
+    const raids = groupEvents(eventStore.getEvent(event.id) || event).filter((e) => e.setup && (e.id === event.id || lineupMembers(e.setup).has(uid)));
+    for (const raid of raids) {
+        const placement = withoutGone(placementAfter({ ...raid.setup, eventId: raid.id, signupEventId: signupEventIdOf(raid) }, uid, change));
+        const saved = setupEditor.saveEventSetup(raid.id, placement, { userId: str(user && user.id), now });
+        if (saved.error) out.warning = [out.warning, `Setup${raid.id === event.id ? "" : ` von „${raid.title}“`} nicht angepasst: ${saved.error}`].filter(Boolean).join(" ");
+        if (raid.id === event.id) out.live = !!saved.live;
+        else if (saved.live) out.others.push({ event: eventStore.getEvent(raid.id) || raid, live: true });
+    }
+    out.event = eventStore.getEvent(event.id) || event;
+    return out;
+}
+
+/** One entry in the event log, by the orga member. */
+function logAs(eventId, action, detail, { user, byName, now }) {
+    eventStore.appendEventLog(eventId, {
+        action,
+        by: str(user && user.id),
+        byName: str(byName || (user && (user.name || user.username))),
+        detail,
+        at: now,
+    });
 }
 
 /**
@@ -196,33 +240,57 @@ async function changeSignupFromSetup(eventId, userId, body = {}, { user = null, 
     if (savedAs) to.character = str(savedAs.character);
     delete to.className;
 
-    eventStore.appendEventLog(event.id, {
-        action: "signupEdit",
-        by: str(user && user.id),
-        byName: str(byName || (user && (user.name || user.username))),
-        detail: changeLine(before, after, from, to),
-        at: now,
-    });
-
-    let warning = "";
-    let live = false;
-    const fresh = eventStore.getEvent(event.id) || event;
-    if (fresh.setup) {
-        const playChanged = keyOf(from.character) !== keyOf(to.character) || from.spec !== to.spec;
-        const placement = withoutGone(placementAfter({ ...fresh.setup, eventId: fresh.id, signupEventId: signupEventIdOf(fresh) }, uid, { absent: after.status === "absence", from, to, playChanged }));
-        const saved = setupEditor.saveEventSetup(fresh.id, placement, { userId: str(user && user.id), now });
-        if (saved.error) warning = `Setup nicht angepasst: ${saved.error}`;
-        live = !!saved.live;
-    }
+    logAs(event.id, "signupEdit", changeLine(before, after, from, to), { user, byName, now });
+    const playChanged = keyOf(from.character) !== keyOf(to.character) || from.spec !== to.spec;
+    const followed = followSetups(event, uid, { absent: after.status === "absence", from, to, playChanged }, { user, now });
     const who = after.character || to.character || uid;
     return {
-        event: eventStore.getEvent(event.id) || fresh,
+        ...followed,
         signup: after,
-        message: `Anmeldung von ${who} geändert.${warning ? ` ${warning}` : ""}`,
-        warning,
-        // the posted setup changed with it (setupEditor.storeSetup): the caller brings its message up to date
-        live,
+        message: `Anmeldung von ${who} geändert.${followed.warning ? ` ${followed.warning}` : ""}`,
     };
 }
 
-module.exports = { signupEditView, changeSignupFromSetup };
+/**
+ * Take one character out of a raider's signup (`character` named), or the whole
+ * signup (`character` undefined). The last character is refused: without one
+ * there is no signup left, and that is the other question. A raider placed with
+ * the removed character keeps the place and plays the first of the remaining ones;
+ * without a signup they leave groups and bench of every raid of the group.
+ * @returns {Promise<{ status?: number, code?: string, error?: string, event?: object, signup?: object|null, message?: string, warning?: string, live?: boolean, others?: object[] }>}
+ */
+async function removeSignupFromSetup(eventId, userId, { character } = {}, { user = null, byName = "", now = Date.now() } = {}) {
+    const uid = str(userId);
+    const { event, signup: before, failed } = signupOf(eventId, uid);
+    if (failed) return failed;
+    const ctx = { user, byName, now };
+
+    if (character === undefined || character === null) {
+        signupStore.removeSignup(signupEventIdOf(event), uid);
+        const who = before.character || uid;
+        logAs(event.id, "remove", who, ctx);
+        const followed = followSetups(event, uid, { absent: true }, ctx);
+        return { ...followed, signup: null, message: `Anmeldung von ${who} entfernt.${followed.warning ? ` ${followed.warning}` : ""}` };
+    }
+
+    const entries = signupCharacters(before).map((c) => ({ character: str(c.character), spec: str(c.spec), status: str(c.status) }));
+    const from = entries.find((c) => keyOf(c.character) === keyOf(character));
+    if (!from) return fail(404, "character", "Dieser Charakter steht nicht in der Anmeldung.");
+    const rest = entries.filter((c) => c !== from);
+    if (!rest.length) return fail(409, "last_character", "Das ist der einzige Charakter – entferne stattdessen die ganze Anmeldung.");
+
+    const result = await signupService.submitSignup(signupEventIdOf(event), uid, {
+        characters: rest,
+        // the signup's status is its first character's
+        status: before.status === "absence" ? before.status : rest[0].status || before.status,
+        canAlso: Array.isArray(before.canAlso) ? before.canAlso : undefined,
+        comment: before.comment || "",
+    }, { byOrga: true, offProfile: true, actorId: str(user && user.id), now });
+    if (result.error) return fail(signupService.httpStatusFor(result.code), result.code, result.error);
+    const after = result.signup;
+    logAs(event.id, "signupEdit", `${after.character} · ohne ${from.character}`, ctx);
+    const followed = followSetups(event, uid, { absent: false, from, to: signupCharacters(after)[0] || rest[0], playChanged: true }, ctx);
+    return { ...followed, signup: after, message: `${from.character} aus der Anmeldung entfernt.${followed.warning ? ` ${followed.warning}` : ""}` };
+}
+
+module.exports = { signupEditView, changeSignupFromSetup, removeSignupFromSetup };

@@ -14,6 +14,7 @@ import SectionRail, { RailLayout } from "../../components/ui/layout/SectionRail"
 import CategoryMatrix from "./categories/CategoryMatrix";
 import ConnectionsSection from "./connections/SettingsConnections";
 import AddonsSection from "./connections/AddonsSection";
+import ServerPlansSection from "./connections/ServerPlansSection";
 import DiscordServersSection from "./discord/SettingsDiscordServers";
 import RaidhelperServerSection from "./connections/SettingsRaidhelperServer";
 import WclGuildsSection from "./connections/SettingsWclGuilds";
@@ -34,7 +35,7 @@ import RaidLoader from "../../components/ui/layout/RaidLoader";
 import { type Draft, toDraft, serverDefaultsChanges } from "./settingsDraft";
 import { RaidsheetsSection } from "./RaidsheetsSection";
 import { LogChannelsField } from "./SettingsFields";
-import GameVersionSection, { CategoryVersionSection, VersionSettingsCard } from "./versions/SettingsGameVersion";
+import GameVersionSection, { VersionSettingsCard } from "./versions/SettingsGameVersion";
 import CategorySwitchDialog, { type CategorySwitchChoice } from "./categories/CategorySwitchDialog";
 import CategoryDeactivateDialog from "./categories/CategoryDeactivateDialog";
 import CategoryCloseDialog from "./categories/CategoryCloseDialog";
@@ -49,7 +50,8 @@ import VersionFeaturesCard from "./versions/VersionFeaturesCard";
 import VersionLaunchCard from "./versions/VersionLaunchCard";
 import ServerVersionLinksSection from "./versions/ServerVersionLinksSection";
 import TopItemsSection from "./versions/TopItemsSection";
-import { withDisabled } from "../../lib/settings/versionFeatures";
+import SettingsTwitch from "./discord/SettingsTwitch";
+import { featureOffInDraft, withDisabled } from "../../lib/settings/versionFeatures";
 import { useContentVersion } from "../../hooks/useContentVersion";
 import { XIcon, SaveIcon } from "../../components/ui/icons/icons";
 
@@ -431,6 +433,14 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                     categories={data.categories}
                     roles={data.roles}
                     categoryIds={draft.categoryIds}
+                    versions={{
+                        options: data.gameVersions || [],
+                        mainVersion: draft.mainVersion,
+                        value: draft.categoryVersion,
+                        savedIds: data.config.categoryIds || [],
+                        eras: data.config.categoryEras || {},
+                        onChange: setCategoryVersion,
+                    }}
                     missing={data.missingCategories || []}
                     unproven={data.unprovenCategoryIds || []}
                     otherServer={data.otherServerCategoryIds || []}
@@ -493,7 +503,8 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                         panels: panelsData.data.panels,
                         links: panelsData.data.links,
                         maxLinks: panelsData.data.maxLinks,
-                        channels: data.noteChannels ? data.noteChannels.channels : [],
+                        // this server's channels only: a category's fixed messages stay on its server
+                        channels: data.channels || [],
                         onChange: setPanel,
                         onLinks: setLinks,
                         features: panelsData.data.features,
@@ -504,7 +515,7 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                         hubs: hubsData.data.hubs,
                         links: hubsData.data.links,
                         maxLinks: hubsData.data.maxLinks,
-                        channels: data.noteChannels ? data.noteChannels.channels : [],
+                        channels: data.channels || [],
                         onChange: setHub,
                         onLinks: setOrgaLinks,
                         features: hubsData.data.features,
@@ -515,33 +526,16 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                     crumb={activeCrumb}
                 />
                 {closing && <CategoryCloseDialog category={closing} onCancel={() => setClosing(null)} onClosed={afterClose} />}
-                </>
-            );
-
-            // #957 review: the server's categories and their version - settings writers switch it here
-            case "kategorieversion": return (
-                <>
-                    {head(activeSection)}
-                    <CategoryVersionSection
-                        versions={data.gameVersions || []}
-                        categories={data.categories}
-                        activeIds={draft.categoryIds}
-                        mainVersion={draft.mainVersion}
-                        categoryVersion={draft.categoryVersion}
-                        savedIds={data.config.categoryIds || []}
-                        categoryEras={data.config.categoryEras}
-                        onCategoryVersion={setCategoryVersion}
+                {switching && (
+                    <CategorySwitchDialog
+                        categoryId={switching.id}
+                        categoryName={categoryNames.get(switching.id) || ""}
+                        versionId={switching.versionId}
+                        roles={data.roles}
+                        onCancel={() => setSwitching(null)}
+                        onConfirm={confirmSwitch}
                     />
-                    {switching && (
-                        <CategorySwitchDialog
-                            categoryId={switching.id}
-                            categoryName={categoryNames.get(switching.id) || ""}
-                            versionId={switching.versionId}
-                            roles={data.roles}
-                            onCancel={() => setSwitching(null)}
-                            onConfirm={confirmSwitch}
-                        />
-                    )}
+                )}
                 </>
             );
 
@@ -639,6 +633,19 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                 </>
             );
 
+            case "twitch": return (
+                <>
+                    {head(activeSection, undefined, sectionLabel(activeSection), t("settings.twitch.sub"))}
+                    <SettingsTwitch
+                        key={data.activeGuildId}
+                        guildId={data.activeGuildId || ""}
+                        channels={channels}
+                        roles={data.roles || []}
+                        onRequestsChange={(count) => setData((cur) => (cur && cur.twitchRequestsOpen !== count ? { ...cur, twitchRequestsOpen: count } : cur))}
+                    />
+                </>
+            );
+
             case "logs": return (
                 <>
                     {head(activeSection)}
@@ -705,6 +712,13 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                 </>
             );
 
+            case "serverplans": return (
+                <>
+                    {head(activeSection, undefined, sectionLabel(activeSection), t("settings.serverPlans.sectionSub"))}
+                    <ServerPlansSection />
+                </>
+            );
+
             case "raidhelper": return (
                 <>
                     {head(activeSection, undefined, sectionLabel(activeSection), t("settings.raidhelperServer.sectionSub"))}
@@ -719,7 +733,12 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
             case "dungeons": return (
                 <>
                     {head(activeSection)}
-                    <DungeonRecordsCard value={draft.dungeonRecords} channels={channels} onChange={(dungeonRecords) => patch({ dungeonRecords })} />
+                    <DungeonRecordsCard
+                        value={draft.dungeonRecords}
+                        channels={channels}
+                        onChange={(dungeonRecords) => patch({ dungeonRecords })}
+                        featureOff={featureOffInDraft(data.versionCapabilities, "dungeonTimes", draft)}
+                    />
                 </>
             );
 

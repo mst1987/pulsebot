@@ -23,8 +23,11 @@
 .se-count-chip.se-tone-ok { --se-tone-line: color-mix(in srgb, var(--good) 45%, transparent); --se-tone-bg: var(--good-bg); --se-tone-ink: var(--good); }
 .se-count-chip.se-tone-mid { --se-tone-line: color-mix(in srgb, var(--medium) 50%, transparent); --se-tone-bg: var(--medium-bg); --se-tone-ink: var(--medium); }
 .se-count-chip.se-tone-bad { --se-tone-line: color-mix(in srgb, var(--high) 50%, transparent); --se-tone-bg: var(--high-bg); --se-tone-ink: var(--high); }
-/* while a raider is picked: where to click next */
-.se-bar-pick { flex: 1 1 auto; min-width: 0; font-size: 12.5px; font-weight: 700; color: var(--accent); }
+/* while a raider is picked: where to click next, laid over the counts (unseen, but in their place) */
+.se-bar-swap, .se-raidtab-swap { display: inline-grid; align-items: center; min-width: 0; }
+.se-bar-swap > *, .se-raidtab-swap > * { grid-area: 1 / 1; }
+.se-swapped > :first-child { visibility: hidden; }
+.se-bar-pick { min-width: 0; font-size: 12.5px; font-weight: 700; color: var(--accent); }
 .se-bar-act .btn { min-height: 36px; padding-left: 12px; padding-right: 12px; font-size: 14px; }
 /* the buttons must read as buttons: a visible fill and outline even for the quiet ones, the accent on hover */
 .se-bar-act .btn[class*="ghost"] { background: var(--panel2); border: 1px solid color-mix(in srgb, var(--text) 26%, transparent); color: var(--text); }
@@ -46,14 +49,24 @@
 .se-pingtext-input:disabled { opacity: .6; }
 .se-pingtext-hint { color: var(--muted); font-size: 13px; }
 
-/* the one summary line under the bench: buffs · fairness · wishes, "Details" opens the tiles and switches */
+/* the strip under the bench: what the raid has as icons, then fairness · wishes, "Details" opens the lists and switches */
 .se-sumline { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; color: var(--muted); }
 .se-sumline b { color: var(--text); font-weight: 700; }
-.se-sumline-buffs { display: inline-flex; align-items: center; gap: 6px; }
-.se-sumline-buffs.se-tone-mid b { color: var(--medium); }
-.se-sumline-buffs.se-tone-bad b { color: var(--high); }
-.se-sumline-ok { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--good-bg); color: var(--good); }
-.se-sumline-ok svg { width: 11px; height: 11px; }
+/* one kind of buff: "Raid-Buffs 8/11" and its icons, always in the same order — there in colour, missing grey in a frame */
+.se-covers { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 10px 28px; padding-bottom: 8px; border-bottom: 1px solid var(--line-soft); }
+.se-covers:empty { display: none; }
+.se-cover { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.se-cover-title { font-weight: 700; font-size: 13px; color: var(--muted); cursor: help; }
+.se-cover-mid .se-cover-title b { color: var(--medium); }
+.se-cover-bad .se-cover-title b { color: var(--high); }
+.se-cover-ok .se-cover-title b { color: var(--good); }
+.se-cover-icons { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.se-cover-icon { display: flex; box-sizing: border-box; width: 28px; height: 28px; align-items: center; justify-content: center; border: 2px solid transparent; border-radius: 5px; cursor: help; }
+.se-cover-icon .wi { border-radius: 3px; }
+.se-cover-icon.se-miss { border-color: var(--medium); }
+.se-cover-calm .se-cover-icon.se-miss { border: 1px dashed var(--line); }
+.se-cover-icon.se-miss.se-req { border: 2px solid var(--high); }
+.se-miss > .wi { filter: grayscale(1); opacity: .4; }
 .se-sumline-btn { margin-left: auto; }
 
 /* the raider's details: a drawer at the right edge that a click on a raider opens (Esc or X closes it) — never over
@@ -194,7 +207,7 @@
 .se-bench.se-col .se-bench-head { flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; padding: 8px 2px 4px; min-height: 0; }
 .se-bench.se-col .se-row-slots { display: flex; flex-direction: column; gap: 4px; }
 .se-bench.se-col .se-slot .se-sub { display: none; }
-.se-bench.se-col .se-bench-drop.se-empty { min-height: 150px; }
+.se-bench.se-col .se-bench-drop.se-empty, .se-bench.se-col .se-ph-take:first-child { min-height: 150px; }
 .se-bench.se-col.se-target .se-row-slots, .se-bench.se-col.se-over .se-row-slots { box-shadow: none; }
 .se-bench.se-col.se-over { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 @media (max-width: 900px) {
@@ -202,7 +215,7 @@
     .se-main.se-bench-col { display: flex; flex-direction: column; }
     .se-main.se-bench-col > .se-bench { grid-row: auto; }
     .se-bench.se-col .se-row-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
-    .se-bench.se-col .se-bench-drop.se-empty { min-height: var(--se-row); }
+    .se-bench.se-col .se-bench-drop.se-empty, .se-bench.se-col .se-ph-take:first-child { min-height: var(--se-row); }
 }
 
 /* a free place: an empty box as high as a raider line */
@@ -220,7 +233,7 @@
 .se-group-head { display: flex; flex-direction: column; border-bottom: 1px solid var(--line-soft); }
 .se-group-head-top { position: relative; display: flex; align-items: center; justify-content: center; min-height: 34px; padding: 8px 46px; }
 .se-group-title { font-weight: 800; font-size: 15px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.se-group-buffs-row { display: flex; padding: 0 10px 8px; min-height: 24px; }
+.se-group-buffs-row { display: flex; padding: 0 10px 8px; min-height: 26px; }
 .se-group-buffs { display: flex; gap: 3px; flex-wrap: wrap; align-content: flex-start; min-width: 0; }
 .se-buff { display: inline-flex; }
 .se-buff .wi { border-radius: 4px; }
@@ -249,7 +262,7 @@
 .se-nameline .se-name { min-width: 0; }
 .se-nameline .se-vmark { margin-left: 5px; }
 /* one instance per raid ID: a short word in the warning tone after the name, the hint in its tooltip; it never gives way */
-.se-raidid { flex: none; margin-left: 5px; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: var(--medium); cursor: default; }
+.se-raidid { flex: none; margin-left: 5px; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: var(--medium); white-space: nowrap; cursor: default; }
 .se-sub { font-size: var(--fs-label); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .se-offrole { color: var(--medium); font-weight: 700; }
 /* a fixed place: a small lock in the corner, only a sign — the raider panel's button changes it; it takes no width from the name */
@@ -263,17 +276,41 @@
 .se-tip-lead { display: inline-flex; flex: none; align-items: center; color: var(--accent); cursor: default; }
 .se-tip-lead svg { width: 16px; height: 16px; }
 
-/* the summary column */
-.se-side { display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
-.se-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line-soft); }
-.se-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+/* "Details": the roles in one line, the lists, the switches */
+.se-side { display: flex; flex-direction: column; gap: 18px; }
+/* on the same left edge as the lists under them */
+.se-stats { display: flex; flex-wrap: wrap; gap: 6px 32px; }
+.se-stat { display: flex; align-items: baseline; gap: 7px; }
 .se-stat-v { font-size: 24px; font-weight: 800; line-height: 1.1; color: var(--good); }
 .se-stat-v small { font-size: 13px; font-weight: 700; color: var(--muted); margin-left: 1px; }
 .se-stat.se-off .se-stat-v { color: var(--high); }
 .se-side-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
-.se-side-v { font-size: 18px; font-weight: 800; }
-.se-side-v small { font-size: 12px; color: var(--muted); font-weight: 700; }
-.se-side-off { color: var(--muted); font-size: 13px; }
+/* "Details": two columns of lists, every row icon | buff | who brings it on the same lines */
+.se-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 32px; }
+.se-details-col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.se-blist-head { margin: 0 0 4px; padding-bottom: 5px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 700; }
+.se-blist-head b { margin-left: 4px; color: var(--muted); }
+.se-blist ul { list-style: none; margin: 0; padding: 0; }
+.se-blist li { display: grid; grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 0 10px; min-height: 30px; font-size: 13.5px; }
+.se-blist li .wi { border-radius: 3px; }
+.se-blist-buff, .se-blist-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.se-blist-buff small { color: var(--muted); }
+.se-blist-who, .se-blist .se-miss .se-blist-buff { color: var(--muted); }
+.se-blist-name { font-weight: 600; }
+.se-blist-miss { color: var(--medium); }
+.se-blist-calm .se-blist-miss { color: var(--muted); }
+.se-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; }
+.se-opt + .se-opt { border-top: 1px solid var(--line-soft); }
+.se-opt-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; align-items: flex-start; }
+.se-opt-label { cursor: help; font-size: 14px; font-weight: 600; }
+.se-opt-text small { color: var(--muted); font-size: 12.5px; }
+@media (max-width: 760px) {
+    .se-details { grid-template-columns: minmax(0, 1fr); }
+    /* the names under the buff, beside its icon */
+    .se-blist li { grid-template-columns: 22px minmax(0, 1fr); padding: 5px 0; }
+    .se-blist li > .wi { grid-row: 1 / span 2; }
+    .se-blist-who { grid-column: 2; }
+}
 /* "Loot verteilen" (#1037): a list with dividers, colour only for good/needs a look */
 .se-loot { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
 /* the load button drops below label and count when the dialog is narrow (390 px) */
@@ -376,7 +413,7 @@
 .se-poolpanel { display: flex; flex-direction: column; gap: 10px; min-width: 0; box-sizing: border-box; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; transition: box-shadow .12s ease; }
 .se-poolpanel.se-over, .se-poolpanel.se-target { box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
 /* the head: one line — the title and its count, the status segment, "Nur Leader", the search, the fold arrow */
-.se-pp-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.se-pp-head { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
 .se-pp-title { font-weight: 800; font-size: 16px; cursor: help; white-space: nowrap; }
 .se-pp-count { margin-left: 4px; font-size: 20px; color: var(--accent); }
 .se-pp-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; flex: 1 1 auto; min-width: 0; }
@@ -394,17 +431,24 @@
 .se-pp-search:focus-within { border-color: var(--accent); }
 .se-pp-search svg { width: 15px; height: 15px; flex: 0 0 auto; }
 .se-pp-search input { flex: 1 1 auto; min-width: 0; background: none; border: 0; outline: none; color: var(--text); font: inherit; font-size: 13.5px; }
-.se-pp-take { height: 32px; padding: 0 12px; }
+/* over the search (260px, left of the fold arrow): a button that comes and goes must not break the head into two lines */
+.se-pp-take { position: absolute; z-index: 1; top: 0; right: 46px; width: 260px; height: 32px; padding: 0 12px; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+.se-pp-none .se-pp-take { right: 0; }
 .se-pp-toggle { display: inline-flex; flex: 0 0 auto; width: 32px; height: 32px; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); cursor: pointer; }
 .se-pp-toggle:hover { border-color: var(--accent); }
 .se-pp-toggle svg { width: 16px; height: 16px; transition: transform .15s ease; }
 .se-poolpanel.se-pp-collapsed .se-pp-toggle svg { transform: rotate(180deg); }
 .se-pp-none .se-pp-toggle { display: none; }
-.se-pp-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-/* folded by its arrow, and by itself while one of its raiders is dragged: only the head line stays, so the free
-   places stay in view. max-height, never display: none — the dragged line must stay in the page (the drag ends else) */
-.se-poolpanel.se-pp-collapsed .se-pp-body,
-.se-poolpanel.se-pp-dragging:not(.se-pp-side) .se-pp-body { max-height: 0; overflow: hidden; margin-top: -10px; }
+/* the list scrolls in itself, so groups, bench and list fit into one window (--se-pp-fit), and keeps its height while
+   raiders are taken out one by one (--se-pp-keep; both from usePoolHeights). The margin leaves room for a line's frame. */
+.se-pp-body {
+    display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; margin: 0 -4px; padding: 0 4px 3px;
+    min-height: min(var(--se-pp-keep, 0px), var(--se-pp-fit, 100vh)); max-height: var(--se-pp-fit, none); overflow-y: auto; overscroll-behavior: contain;
+}
+.se-pp-body > * { flex: 0 0 auto; }
+/* folded, and only by its arrow: only the head line stays. Never by itself while a raider is dragged — the page got
+   shorter under the pointer and jumped */
+.se-poolpanel.se-pp-collapsed .se-pp-body { min-height: 0; max-height: 0; overflow: hidden; margin-top: -10px; padding-bottom: 0; }
 
 /* the role tabs exist on a phone only (below) */
 .se-pp-tabs { display: none; }
@@ -417,7 +461,7 @@
 .se-pp-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0 12px; border-left: 1px solid var(--line-soft); }
 .se-pp-col:first-child { padding-left: 0; border-left: 0; }
 .se-pp-col:last-child { padding-right: 0; }
-.se-pp-col-head { display: flex; align-items: baseline; gap: 6px; padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid var(--line-soft); font-size: 13px; font-weight: 700; color: var(--muted); }
+.se-pp-col-head { position: sticky; top: 0; z-index: 1; background: var(--panel); display: flex; align-items: baseline; gap: 6px; padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid var(--line-soft); font-size: 13px; font-weight: 700; color: var(--muted); }
 .se-pp-col-head b { font-size: 15px; color: var(--text); }
 .se-pp-alts { margin-left: auto; font-size: 12px; font-weight: 600; cursor: help; white-space: nowrap; }
 .se-pp-col-empty { padding: 6px 0; color: var(--muted); font-size: 14px; }
@@ -430,6 +474,11 @@
 .se-pp-col .se-name { font-size: 14px; }
 .se-pp-col .se-sub { flex: 1 1 0; min-width: 0; }
 .se-pp-col .se-sub .se-sig { display: none; }
+/* four narrow columns: a note's mark without its word, the name needs the width */
+@container se-stage (min-width: 900px) and (max-width: 1040px) {
+    .se-pp-col .se-vmark { --vm-word: none; }
+    .se-pp-col .se-raidid-word { display: none; }
+}
 .se-pp-col .se-slot.se-has-sig::before { display: none; }
 .se-note { color: var(--muted); font-style: italic; }
 /* a word section where late / tentative / reserve begin */
@@ -450,8 +499,9 @@
     .se-pp-col:nth-child(odd) { padding-left: 0; border-left: 0; }
     .se-pp-col:nth-child(even) { padding-right: 0; }
 }
-/* narrow (a phone): docked at the bottom of the window, one role at a time behind its tab; folded while one of its
-   raiders is picked — the drawer's pick line says what to do */
+/* narrow (a phone): docked at the bottom of the window, one role at a time behind its tab; while one of its raiders is
+   picked or dragged it slides down to its title line — moved, not folded, so the page keeps its length and does not
+   jump. The drawer's pick line says what to do */
 @container se-stage (max-width: 719.98px) {
     .se-poolpanel { position: sticky; bottom: 0; z-index: 20; padding: 10px 12px; box-shadow: 0 -14px 32px -18px var(--shade-55); }
     .se-poolpanel.se-pp-none { position: static; box-shadow: none; }
@@ -465,13 +515,14 @@
     .se-pp-search { flex: 1 1 150px; min-width: 0; margin-left: 0; }
     .se-pp-collapsed .se-pp-tools { display: none; }
     .se-pp-tabs { display: flex; border-bottom: 1px solid var(--line-soft); }
-    .se-pp-body { max-height: 46vh; }
-    .se-pp-cols { display: block; overflow-y: auto; min-height: 0; }
+    .se-pp-body { min-height: 0; max-height: 46vh; overflow: hidden; }
+    .se-pp-body > .se-pp-cols { display: block; flex: 0 1 auto; overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+    .se-pp-take { right: 40px; width: auto; }
     .se-pp-col, .se-pp-col:nth-child(odd), .se-pp-col:nth-child(even) { display: none; padding: 0; border: 0; }
     .se-pp-col.se-tab { display: flex; }
     .se-pp-col-head { display: none; }
     .se-pp-col .se-slot { --se-row: 40px; }
-    .se-poolpanel.se-pp-picking .se-pp-body { max-height: 0; overflow: hidden; margin-top: -10px; }
+    .se-poolpanel:is(.se-pp-picking, .se-pp-dragging):not(.se-pp-collapsed) { transform: translateY(calc(100% - 52px)); }
 }
 
 /* B: the sidebar left of the groups — wide screens only, else it stays A */
@@ -486,12 +537,16 @@
     .se-pp-side .se-pp-segbtn { flex: 1 1 auto; justify-content: center; padding: 0 5px; font-size: 12.5px; }
     .se-pp-side .se-pp-search { flex: 0 0 auto; margin-left: 0; }
     .se-pp-side .se-pp-toggle { margin-left: auto; }
-    .se-pp-side .se-pp-body { overflow-y: auto; }
+    .se-pp-side .se-pp-body { flex: 0 1 auto; min-height: 0; max-height: none; }
+    .se-pp-side .se-pp-take { width: auto; }
     .se-pp-side .se-pp-cols { display: flex; flex-direction: column; gap: 12px; }
     .se-pp-side .se-pp-col, .se-pp-side .se-pp-col:nth-child(n) { padding: 0; border: 0; }
     .se-pp-side .se-pp-divider { display: none; }
     /* the status word on each line instead of the sections */
     .se-pp-side .se-pp-col .se-sub .se-sig { display: inline-flex; }
+    /* 300 px: a note's mark without its word, the name needs the width */
+    .se-pp-side .se-vmark { --vm-word: none; }
+    .se-pp-side .se-raidid-word { display: none; }
 }
 
 /* who else is in the editor (setupPresence): avatars in the bar, a ring and a name tag on the raider somebody
@@ -687,6 +742,12 @@
 .se-slot.se-pinned, .se-slot.se-pinned.se-confirmed, .se-slot.se-pinned.se-declined { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .se-edit { display: flex; flex-direction: column; gap: 14px; }
 .se-edit-row { display: flex; flex-wrap: wrap; gap: 6px; }
+/* "Angemeldet mit": one line per character of the signup, the bin at its end */
+.se-edit-chars { list-style: none; margin: 0; padding: 0; }
+.se-edit-chars li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.se-edit-chars .wi { border-radius: 3px; }
+.se-edit-char { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.se-edit-char-spec { flex: 1; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .se-edit-opt { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .se-edit-opt:hover { border-color: var(--accent); }
 .se-edit-opt.is-on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
@@ -716,15 +777,18 @@
 .se-raidtab-state.se-st-draft { color: var(--medium); }
 .se-raidtab-target { border-style: dashed; border-color: var(--accent); color: var(--text); }
 .se-raidtab-target.se-over { background: var(--accent-bg, var(--panel2)); border-style: solid; }
-.se-raidtab-here { font-size: 12px; font-weight: 700; color: var(--accent); }
+.se-raidtab-here { justify-self: center; font-size: 12px; font-weight: 700; color: var(--accent); }
 .se-raidtab-primary { font-size: var(--fs-label); }
 .se-raidtabs-meta { align-self: center; margin-left: auto; font-size: 13px; color: var(--muted); }
+/* #1038 even raids: a calm number per raid, red only for the clearly weaker raid */
+.se-raidtab-strength { font-family: var(--font-mono); font-size: var(--fs-label); color: var(--muted); }
+.se-raidtab-strength.se-weak, .se-raidtabs-balance.se-weak { color: var(--high); font-weight: 600; }
 .se-addraid input { width: 100%; }
 /* several raids at once (#1035): number, then the title or the titles, then the fill switch */
 .se-addraid-form { display: grid; gap: 14px; }
 .se-addraid-preview { margin: 0; color: var(--text); font-weight: 600; }
 @media (max-width: 640px) {
-    .se-raidtab { flex: 1 1 100%; }
+    .se-raidtab { flex: 1 1 100%; flex-wrap: wrap; row-gap: 2px; min-width: 0; }
     .se-raidtab-title { max-width: none; flex: 1 1 auto; }
     .se-raidtabs-meta { margin-left: 0; }
 }

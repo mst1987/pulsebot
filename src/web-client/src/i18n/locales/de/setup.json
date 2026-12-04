@@ -47,7 +47,8 @@
         "attendance": { "label": "Anwesenheit", "tip": "Anwesenheit in dieser Kategorie." },
         "roster": { "label": "Roster-Status", "tip": "Stamm vor Probe vor Ersatz, wer nicht im Roster ist, danach. Nur wenn die Kategorie ein Roster hat." },
         "gear": { "label": "Gear", "tip": "„Bereit“ vor „brauchbar“ laut Profil." },
-        "loot": { "label": "Loot verteilen", "tip": "Nur bei mehreren Raids gleichzeitig: wer dieselben Items will, kommt in verschiedene Raids. Softres zählt voll, BiS halb, die Spec ein Viertel. Braucht „Loot-Daten laden“." }
+        "loot": { "label": "Loot verteilen", "tip": "Nur bei mehreren Raids gleichzeitig: wer dieselben Items will, kommt in verschiedene Raids. Softres zählt voll, BiS halb, die Spec ein Viertel. Braucht „Loot-Daten laden“." },
+        "balance": { "label": "Raids gleich stark", "tip": "Nur bei mehreren Raids gleichzeitig: tauscht Raider so, dass alle Raids ähnlich stark sind – aus Gear (Item-Level aus „Loot-Daten laden“) und Anwesenheit. Tanks und Heiler zählen mehr. Entscheidet nie, wer einen Platz bekommt." }
     },
     "status": {
         "approvedSubSince": "Raider sehen dieses Setup · seit {time}. Jede Änderung geht sofort in die Nachricht.",
@@ -109,15 +110,6 @@
         "planTip": "Soll aus dem Event-Plan.",
         "dps": "DD",
         "dpsTip": "Nahkampf {melee} · Fernkampf {ranged}",
-        "required": "Pflicht: {list}",
-        "noRequired": "Keine Pflicht-Buffs in der Raid-Vorlage.",
-        "missingRaid": "Bringt niemand mit: {list}",
-        "allRaid": "Alle Raid-Buffs sind da.",
-        "buffs": "Buffs",
-        "requiredMissingTip": "Pflicht-Buff fehlt",
-        "requiredMissing": "{count} Pflicht fehlt",
-        "raidMissing": "{count} Raid-Buff fehlt",
-        "complete": "vollständig",
         "fairness": "Fairness",
         "fairnessSub": "Wer zuletzt auf der Bank saß, kommt beim nächsten Vorschlag eher mit.",
         "fairnessAria": "Fairness beim Vorschlag berücksichtigen",
@@ -139,6 +131,23 @@
         "weights": "Gewichte…",
         "hintsTip": "Hinweise",
         "hints": { "one": "{count} Hinweis", "other": "{count} Hinweise" }
+    },
+    "buffs": {
+        "raid": "Raid-Buffs",
+        "raidTip": "Wirken auf den ganzen Raid. Farbig = jemand in den Gruppen bringt ihn mit, grau = fehlt. Jeder Paladin gibt einem Spieler nur einen Segen.",
+        "party": "Gruppen-Buffs",
+        "partyTip": "Wirken nur in der eigenen Gruppe. Wo sie stehen, zeigen die Icons über den Gruppen. Je Totem-Element und je Krieger läuft nur einer.",
+        "debuffs": "Debuffs",
+        "debuffsTip": "Schwächen den Boss. Farbig = jemand in den Gruppen kann ihn setzen. Ein Hexenmeister hält nur einen Fluch, ein Paladin nur ein Richturteil.",
+        "by": "Bringt: {list}",
+        "from": "Kommt von: {list}",
+        "waiting": "Angemeldet: {list}",
+        "missingName": "{name} fehlt",
+        "missing": "fehlt",
+        "signed": "frei:",
+        "notBoth": "nicht beides zugleich:",
+        "required": "Pflicht",
+        "options": "Für den Vorschlag"
     },
     "avoid": {
         "askTitle": "„Nicht zusammen“ berücksichtigen?",
@@ -255,7 +264,6 @@
     },
     "line": {
         "aria": "Kurz zusammengefasst",
-        "buffsComplete": "Buffs vollständig",
         "on": "an",
         "off": "aus",
         "wishesMet": "{met} von {total} Wünschen erfüllt",
@@ -438,6 +446,7 @@
     },
     "raidId": {
         "short": "ID",
+        "taken": "vergeben",
         "local": "ID: schon in {title}",
         "localRaid": "ID: schon in {title} · Raid {n}",
         "log": "ID: laut Log schon in {title}",
@@ -517,7 +526,15 @@
         "otherBadName": "Nur Buchstaben, 2–12 Zeichen.",
         "loading": "Lade Anmeldung …",
         "loadFailed": "Anmeldung nicht geladen: {message}",
-        "failed": "Anmeldung nicht gespeichert."
+        "failed": "Anmeldung nicht gespeichert.",
+        "signedWith": "Angemeldet mit",
+        "removeChar": "{character} aus der Anmeldung entfernen",
+        "removeCharTitle": "{character} aus der Anmeldung entfernen?",
+        "removeCharText": "Die anderen Charaktere bleiben angemeldet. Steht {character} im Setup, spielt dort der nächste aus der Anmeldung.",
+        "remove": "Anmeldung entfernen",
+        "removeTitle": "Anmeldung von {character} entfernen?",
+        "removeText": "Alle Charaktere dieser Anmeldung gehen raus, auch aus dem Setup. Der Raider bekommt keine Nachricht und kann sich neu anmelden. Zum Abmelden wähle stattdessen „Abmelden“.",
+        "removeFailed": "Nicht entfernt."
     },
     "raidGroup": {
         "aria": "Raids dieser Gruppe",
@@ -554,6 +571,12 @@
         "removeFailed": "Raid nicht aufgelöst.",
         "moveFailed": "Nicht verschoben.",
         "elsewhere": { "one": "{count} steht in einem anderen Raid der Gruppe", "other": "{count} stehen in anderen Raids der Gruppe" },
+        "strength": "Stärke {value}",
+        "balanced": "Raids ausgeglichen",
+        "weaker": "{name} deutlich schwächer",
+        "underfilled": "{name}: {placed}/{size} besetzt",
+        "strengthTip": "Stärke 0–100 aus Gear und Anwesenheit der Eingeteilten",
+        "balanceTip": "Stärke je Raid 0–100 aus Gear und Anwesenheit, Abstand {spread} Punkte",
         "places": "{count} Raids · {places} Plätze",
         "head": "Raid {index} von {count}",
         "headTip": "Die Raids dieses Abends teilen sich eine Anmeldung; jeder hat sein eigenes Setup.",

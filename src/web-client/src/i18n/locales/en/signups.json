@@ -37,6 +37,12 @@
     },
     "bulkTitle": "Sign up for all selected",
     "statusForAll": "Status for all",
+    "raidLink": {
+        "unavailable": "This raid is not available to you. The link may be out of date, or the raid's server does not accept your signup.",
+        "backToList": "Back to your signups",
+        "notSignedUp": "You have not signed up for this raid yet.",
+        "yours": "Your signup: {status}"
+    },
     "page": {
         "title": "Signups",
         "loadError": "Could not load signups: {message}",
@@ -246,7 +252,12 @@
             "applied": "done",
             "appliedTip": "This entry already changed the raid – that stays.",
             "absentFixed": "absent",
-            "absentTip": "An absence covers this raid – the attendance leaves it out."
+            "absentTip": "An absence covers this raid – the attendance leaves it out.",
+            "weekdays": "Raid days",
+            "leaders": "Raid leader or series",
+            "filterAll": "all",
+            "noRaidsFit": "No raid that fits in this period yet.",
+            "laterFit": "Raids posted later only count when they fit: {filter}"
         },
         "result": {
             "signedOff": {
@@ -269,7 +280,9 @@
             "already_absent": "was already signed off",
             "already_signed": "was already signed up",
             "absent": "an absence covers it"
-        }
+        },
+        "series": "Series",
+        "seriesNamed": "Series {name}"
     },
     "pug": {
         "label": "PuG",
@@ -282,6 +295,8 @@
         "class": "Class",
         "spec": "Spec",
         "name": "In-game name",
-        "nameHint": "Prefilled with your Discord name – change it if your character is named differently."
+        "nameHint": "Prefilled with your Discord name – change it if your character is named differently.",
+        "fullName": "In-game first and last name",
+        "fullNameHint": "Exactly as in the game, at most 12 letters each, e.g. Aldric Sturmwind."
     }
 }

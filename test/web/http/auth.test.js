@@ -16,7 +16,11 @@ jest.mock("../../../src/stores/settings/settingsStore", () => ({
 // settingsStore.getConfig()) — the mocked getConfig() above does not
 // replicate that, so this file mocks guildRoles directly instead, matching
 // every other test's single configured event server ("guild-1").
-jest.mock("../../../src/services/discord/roles/guildRoles", () => ({ eventGuildIds: jest.fn(() => ["guild-1"]) }));
+jest.mock("../../../src/services/discord/roles/guildRoles", () => ({
+    eventGuildIds: jest.fn(() => ["guild-1"]),
+    listedServerIds: jest.fn(() => ["guild-1"]),
+    serverIsTrusted: jest.fn(() => true),
+}));
 
 const axios = require("axios");
 const { getConfig } = require("../../../src/stores/settings/settingsStore");
@@ -449,21 +453,27 @@ describe("web/http/auth", () => {
             expect(user.access.raids).toEqual({ read: false, write: false });
         });
 
-        it("skips the Discord lookup entirely when nothing is configured", async () => {
+        // #1072: the server-admin rank comes from Discord, not from the settings
+        it("asks Discord even when nothing is configured", async () => {
             getConfig.mockImplementation(() => onServer({ adminRoleIds: [], rolePermissions: {} }));
             const fetch = jest.fn();
             discord.setClient(fakeClient(fetch).client);
 
             const { req } = await loginAs("604");
 
-            expect(fetch).not.toHaveBeenCalled();
+            expect(fetch).toHaveBeenCalledWith("604");
             expect(auth.getUser(req).isAdmin).toBe(false);
         });
 
         // config.baseAccess: what every logged-in account holds without any role.
         // Deliberately independent of Discord, so it also survives "not a member
-        // of the guild" and a lookup that fails outright.
+        // of the guild" and a lookup that fails outright - on the pages under
+        // "Alle Server" (allAccess). A server it does not make theirs (#1074): someone
+        // who may enter none has no active server, so nothing bound to one opens.
         describe("base access", () => {
+            const BASE_LOOT = { read: true, write: false };
+            const NOTHING = { read: false, write: false };
+
             it("grants it without any role and unions the role grants on top", async () => {
                 getConfig.mockImplementation(() => onServer({
                     adminRoleIds: [],
@@ -481,17 +491,18 @@ describe("web/http/auth", () => {
                 expect(user.access.settings).toEqual({ read: false, write: false });
             });
 
-            it("still applies when nothing else is configured — without a Discord lookup", async () => {
+            it("still applies when nothing else is configured — whatever Discord answers", async () => {
                 getConfig.mockImplementation(() => onServer({
                     adminRoleIds: [], rolePermissions: {}, baseAccess: { loot: { read: true, write: false } },
                 }));
-                const fetch = jest.fn();
-                discord.setClient(fakeClient(fetch).client);
+                discord.setClient(fakeClient(jest.fn().mockRejectedValue(new Error("Discord down"))).client);
 
                 const { req } = await loginAs("607");
+                const user = auth.getUser(req);
 
-                expect(fetch).not.toHaveBeenCalled();
-                expect(auth.getUser(req).access.loot).toEqual({ read: true, write: false });
+                expect(user.allAccess.loot).toEqual(BASE_LOOT);
+                expect(user.access.loot).toEqual(NOTHING);
+                expect(user.guildId).toBe("");
             });
 
             it("applies to someone who is not a member of the guild", async () => {
@@ -505,7 +516,9 @@ describe("web/http/auth", () => {
                 const user = auth.getUser(req);
 
                 expect(user.isAdmin).toBe(false);
-                expect(user.access.loot).toEqual({ read: true, write: false });
+                expect(user.allAccess.loot).toEqual(BASE_LOOT);
+                expect(user.access.loot).toEqual(NOTHING);
+                expect(user.guildId).toBe("");
             });
 
             it("falls back to it when the role lookup fails outright", async () => {
@@ -519,7 +532,69 @@ describe("web/http/auth", () => {
                 const user = auth.getUser(req);
 
                 expect(user.isAdmin).toBe(false);
-                expect(user.access.loot).toEqual({ read: true, write: false });
+                expect(user.allAccess.loot).toEqual(BASE_LOOT);
+                expect(user.access.loot).toEqual(NOTHING);
+                expect(user.guildId).toBe("");
+            });
+
+            // #1073 part B: an unmarked server's own admin sets its base access, so in the union over
+            // every server it counts for the members of that server only - an unknown membership counts
+            // as none. The account's own grant there still counts; a trusted server stays as it was.
+            describe("of a server without the mark", () => {
+                beforeEach(() => guildRoles.serverIsTrusted.mockReturnValue(false));
+                afterEach(() => guildRoles.serverIsTrusted.mockReturnValue(true));
+
+                it("does not reach someone who is not a member of it", async () => {
+                    getConfig.mockImplementation(() => onServer({
+                        adminRoleIds: ["role-admin"],
+                        baseAccess: { loot: { read: true, write: false }, signup: { read: true, write: true } },
+                    }));
+                    discord.setClient(fakeClient(jest.fn().mockRejectedValue(NOT_A_MEMBER)).client);
+
+                    const { req } = await loginAs("651");
+                    const user = auth.getUser(req);
+
+                    expect(user.allAccess.loot).toEqual(NOTHING);
+                    expect(user.allAccess.signup).toEqual(NOTHING);
+                    expect(guildRoles.serverIsTrusted).toHaveBeenCalledWith("guild-1", undefined);
+                });
+
+                it("still reaches its members", async () => {
+                    getConfig.mockImplementation(() => onServer({
+                        adminRoleIds: ["role-admin"], baseAccess: { loot: { read: true, write: false } },
+                    }, ["guild-1"]));
+                    discord.setClient(fakeClient(jest.fn().mockResolvedValue(memberWithRoles())).client);
+
+                    const { req } = await loginAs("652");
+
+                    expect(auth.getUser(req).allAccess.loot).toEqual(BASE_LOOT);
+                });
+
+                it("fails closed when Discord gave no answer about the membership", async () => {
+                    getConfig.mockImplementation(() => onServer({
+                        adminRoleIds: ["role-admin"], baseAccess: { loot: { read: true, write: false } },
+                    }));
+                    discord.setClient(fakeClient(jest.fn().mockRejectedValue(new Error("Discord down"))).client);
+
+                    const { req } = await loginAs("653");
+
+                    expect(auth.getUser(req).allAccess.loot).toEqual(NOTHING);
+                });
+
+                it("keeps the account's own grant there", async () => {
+                    getConfig.mockImplementation(() => onServer({
+                        adminRoleIds: ["role-admin"],
+                        baseAccess: { signup: { read: true, write: true } },
+                        userPermissions: { "654": { loot: { read: true, write: false } } },
+                    }));
+                    discord.setClient(fakeClient(jest.fn().mockRejectedValue(NOT_A_MEMBER)).client);
+
+                    const { req } = await loginAs("654");
+                    const user = auth.getUser(req);
+
+                    expect(user.allAccess.loot).toEqual(BASE_LOOT);
+                    expect(user.allAccess.signup).toEqual(NOTHING);
+                });
             });
 
             it("leaves an unconfigured base access closed", async () => {
@@ -557,14 +632,12 @@ describe("web/http/auth", () => {
                 expect(user.access.history).toEqual({ read: false, write: false });
             });
 
-            it("needs no Discord lookup when nothing role-based is configured", async () => {
+            it("needs no answer from Discord when nothing role-based is configured", async () => {
                 getConfig.mockImplementation(() => councilFor("614"));
-                const fetch = jest.fn();
-                discord.setClient(fakeClient(fetch).client);
+                discord.setClient(fakeClient(jest.fn().mockRejectedValue(new Error("Discord down"))).client);
 
                 const { req } = await loginAs("614");
 
-                expect(fetch).not.toHaveBeenCalled();
                 expect(auth.getUser(req).access.lootcouncil.write).toBe(true);
             });
 
@@ -736,6 +809,568 @@ describe("web/http/auth", () => {
         });
     });
 
+    describe("server-admin rank (#1072)", () => {
+        const FIVE_MIN = 5 * 60 * 1000;
+        const RIGHTS = { "role-b": { raids: { read: true, write: true } } };
+        let now;
+        let nowSpy;
+
+        const asAdministrator = (member = memberWithRoles()) => ({ ...member, permissions: { has: () => true } });
+        const asPlainMember = (member = memberWithRoles()) => ({ ...member, permissions: { has: () => false } });
+
+        beforeEach(() => {
+            axios.post.mockResolvedValue({ data: { access_token: "tok" } });
+            now = Date.now();
+            nowSpy = jest.spyOn(Date, "now").mockImplementation(() => now);
+            guildRoles.eventGuildIds.mockReturnValue(["guild-1", "guild-2"]);
+            guildRoles.listedServerIds.mockReturnValue(["guild-1", "guild-2"]);
+        });
+
+        afterEach(() => {
+            nowSpy.mockRestore();
+            discord.setClient(null);
+            getConfig.mockImplementation(() => onServer({ adminRoleIds: [] }));
+            guildRoles.eventGuildIds.mockReturnValue(["guild-1"]);
+            guildRoles.listedServerIds.mockReturnValue(["guild-1"]);
+        });
+
+        async function loginAs(id) {
+            axios.get.mockResolvedValue({ data: { id, username: `user-${id}` } });
+            const sid = await auth.completeLogin(`code-${id}`);
+            return { sid, req: { headers: { cookie: `sid=${sid}` } } };
+        }
+
+        const userOn = (req, guildId) => {
+            auth.setActiveGuild(req, guildId);
+            return auth.getUser(req);
+        };
+
+        it("shows the rank on its server only, without isAdmin, and keeps it inside guildAccess", async () => {
+            getConfig.mockImplementation(() => ({ adminRoleIds: [] }));
+            discord.setClient(fakeMultiGuildClient({
+                "guild-1": jest.fn().mockResolvedValue(asAdministrator()),
+                "guild-2": jest.fn().mockResolvedValue(asPlainMember()),
+            }));
+            const { sid, req } = await loginAs("801");
+            const onOne = userOn(req, "guild-1");
+            expect(onOne).toMatchObject({ isAdmin: false, isOrga: true, isServerAdmin: true });
+            expect(onOne.access.settings).toEqual({ read: true, write: true });
+            const onTwo = userOn(req, "guild-2");
+            expect(onTwo.isAdmin).toBe(false);
+            expect(onTwo.isServerAdmin).toBeUndefined();
+            expect(onTwo.isOrga).toBeUndefined();
+            expect(onTwo.access.settings).toEqual({ read: false, write: false });
+            // no second field on the stored session that could go stale
+            expect(storedSessions()[sid]).not.toHaveProperty("isServerAdmin");
+            expect(storedSessions()[sid].guildAccess.guilds["guild-1"].isServerAdmin).toBe(true);
+        });
+
+        it("a failed re-check removes the rank, the other servers stay as last known", async () => {
+            getConfig.mockImplementation(() => ({ adminRoleIds: [], serverSettings: { "guild-2": { rolePermissions: RIGHTS, orgaRoleIds: ["role-b"] } } }));
+            const fetchOne = jest.fn().mockResolvedValue(asAdministrator());
+            const fetchTwo = jest.fn().mockResolvedValue(asPlainMember(memberWithRoles("role-b")));
+            discord.setClient(fakeMultiGuildClient({ "guild-1": fetchOne, "guild-2": fetchTwo }));
+            const { req } = await loginAs("802");
+            expect(userOn(req, "guild-1").isServerAdmin).toBe(true);
+
+            fetchOne.mockRejectedValue(new Error("network down"));
+            now += FIVE_MIN + 1000;
+            auth.getUser(req);
+            await flush();
+
+            const onOne = userOn(req, "guild-1");
+            expect(onOne.isServerAdmin).toBeUndefined();
+            expect(onOne.isOrga).toBeUndefined();
+            expect(onOne.access.settings).toEqual({ read: false, write: false });
+            expect(userOn(req, "guild-2")).toMatchObject({ isOrga: true, access: { raids: { read: true, write: true } } });
+        });
+
+        it("a re-check without an answer removes the rank with nothing role-based configured too", async () => {
+            getConfig.mockImplementation(() => ({ adminRoleIds: [] }));
+            const fetch = jest.fn().mockResolvedValue(asAdministrator());
+            discord.setClient(fakeMultiGuildClient({ "guild-1": fetch, "guild-2": jest.fn().mockRejectedValue(NOT_A_MEMBER) }));
+            const { req } = await loginAs("803");
+            expect(userOn(req, "guild-1").isServerAdmin).toBe(true);
+
+            fetch.mockRejectedValue(new Error("network down"));
+            now += FIVE_MIN + 1000;
+            auth.getUser(req);
+            await flush();
+            expect(userOn(req, "guild-1").isServerAdmin).toBeUndefined();
+        });
+
+        it("a re-check that finds the right taken away removes the rank", async () => {
+            getConfig.mockImplementation(() => ({ adminRoleIds: [] }));
+            const fetch = jest.fn().mockResolvedValue(asAdministrator());
+            discord.setClient(fakeMultiGuildClient({ "guild-1": fetch, "guild-2": jest.fn().mockRejectedValue(NOT_A_MEMBER) }));
+            const { req } = await loginAs("804");
+            expect(userOn(req, "guild-1").isServerAdmin).toBe(true);
+
+            fetch.mockResolvedValue(asPlainMember());
+            now += FIVE_MIN + 1000;
+            auth.getUser(req);
+            await flush();
+            const after = userOn(req, "guild-1");
+            expect(after.isServerAdmin).toBeUndefined();
+            expect(after.access.settings).toEqual({ read: false, write: false });
+        });
+
+        it("may not start a view as a role: the rank is no full admin", async () => {
+            getConfig.mockImplementation(() => ({ adminRoleIds: [] }));
+            discord.setClient(fakeMultiGuildClient({ "guild-1": jest.fn().mockResolvedValue(asAdministrator()), "guild-2": jest.fn().mockRejectedValue(NOT_A_MEMBER) }));
+            const { req } = await loginAs("805");
+            userOn(req, "guild-1");
+            auth.setViewAs(req, ["111111111111111111"]);
+            const user = auth.getUser(req);
+            expect(user.isAdmin).toBe(false);
+            expect(user.isServerAdmin).toBe(true);
+            expect(user.access.settings).toEqual({ read: true, write: true });
+        });
+
+        it("ignores a stray isServerAdmin on a stored session: only guildAccess carries the rank", () => {
+            const stored = {
+                id: "806",
+                createdAt: Date.now(),
+                adminCheckedAt: Date.now(),
+                isServerAdmin: true,
+                guildAccess: { isAdmin: false, guilds: { "guild-1": { access: {} } } },
+            };
+            fs.mkdirSync(DATA_DIR, { recursive: true });
+            fs.writeFileSync(dataPath("sessions.json"), JSON.stringify({ "stray-sid": stored }));
+            jest.isolateModules(() => {
+                const fresh = require("../../../src/web/http/auth.js");
+                const req = { headers: { cookie: "sid=stray-sid" } };
+                fresh.setActiveGuild(req, "guild-1");
+                expect(fresh.getUser(req).isServerAdmin).toBeUndefined();
+            });
+        });
+
+        // #1074: a login from before the servers were limited knows its rights, not its memberships.
+        describe("a session that never learned its memberships", () => {
+            const OLD = "old-sid";
+            const req = { headers: { cookie: `sid=${OLD}` } };
+
+            /** A fresh auth.js over a stored session without `membershipChecked`, its bot answering with `memberFetch`. */
+            function oldSession(memberFetch) {
+                getConfig.mockImplementation(() => ({ adminRoleIds: [] }));
+                const stored = {
+                    id: "820",
+                    createdAt: Date.now(),
+                    adminCheckedAt: Date.now(),
+                    guildAccess: { isAdmin: false, guilds: { "guild-1": { access: {} } } },
+                };
+                fs.mkdirSync(DATA_DIR, { recursive: true });
+                fs.writeFileSync(dataPath("sessions.json"), JSON.stringify({ [OLD]: stored }));
+                let fresh;
+                jest.isolateModules(() => {
+                    require("../../../src/services/discord/discord").setClient(makeClient({ guilds: [guildWith("guild-1", memberFetch)] }));
+                    fresh = require("../../../src/web/http/auth.js");
+                });
+                return fresh;
+            }
+
+            const memberships = (fresh) => fresh.guildViewerOf(req).guildAccess.guilds["guild-1"];
+
+            it("asks Discord on its first request and knows the server from then on", async () => {
+                const fetch = jest.fn().mockResolvedValue(memberWithRoles());
+                const fresh = oldSession(fetch);
+                expect(memberships(fresh).isMember).toBeUndefined();
+                await fresh.ensureAccess(req);
+                expect(fetch).toHaveBeenCalledTimes(1);
+                expect(memberships(fresh).isMember).toBe(true);
+                // asked and answered: the next requests leave Discord alone
+                await fresh.ensureAccess(req);
+                expect(fetch).toHaveBeenCalledTimes(1);
+            });
+
+            it("waits out the retry time when Discord does not answer, then asks again", async () => {
+                const fetch = jest.fn().mockRejectedValue(new Error("network down"));
+                const fresh = oldSession(fetch);
+                await fresh.ensureAccess(req);
+                await fresh.ensureAccess(req);
+                expect(fetch).toHaveBeenCalledTimes(1);
+                expect(memberships(fresh).isMember).toBeUndefined();
+
+                fetch.mockResolvedValue(memberWithRoles());
+                const realNow = Date.now();
+                const clock = jest.spyOn(Date, "now").mockReturnValue(realNow + fresh.MEMBERSHIP_RETRY_MS + 1);
+                await fresh.ensureAccess(req);
+                clock.mockRestore();
+                expect(fetch).toHaveBeenCalledTimes(2);
+                expect(memberships(fresh).isMember).toBe(true);
+            });
+        });
+
+        describe("what is left without the rank", () => {
+            const withLeadRole = () => getConfig.mockImplementation(() => ({
+                adminRoleIds: [],
+                serverSettings: { "guild-1": { rolePermissions: RIGHTS, orgaRoleIds: ["role-b"] } },
+            }));
+
+            /** Logs in a Discord admin who also holds the orga role role-b on guild-1. */
+            async function adminWithRole(id, fetch = jest.fn().mockResolvedValue(asAdministrator(memberWithRoles("role-b")))) {
+                withLeadRole();
+                discord.setClient(fakeMultiGuildClient({ "guild-1": fetch, "guild-2": jest.fn().mockRejectedValue(NOT_A_MEMBER) }));
+                return { ...(await loginAs(id)), fetch };
+            }
+
+            const expectRoleRightsOnly = (user) => {
+                expect(user.isServerAdmin).toBeUndefined();
+                expect(user.isAdmin).toBe(false);
+                expect(user.isOrga).toBe(true);
+                expect(user.access.raids).toEqual({ read: true, write: true });
+                expect(user.access.settings).toEqual({ read: false, write: false });
+            };
+
+            it("a failed re-check leaves the role rights standing", async () => {
+                const { req, fetch } = await adminWithRole("810");
+                expect(userOn(req, "guild-1").isServerAdmin).toBe(true);
+                fetch.mockRejectedValue(new Error("network down"));
+                now += FIVE_MIN + 1000;
+                auth.getUser(req);
+                await flush();
+                expectRoleRightsOnly(userOn(req, "guild-1"));
+            });
+
+            it("a session idle past two re-check rounds gets the confirmed rank on its first request", async () => {
+                const { req, fetch } = await adminWithRole("811");
+                expect(userOn(req, "guild-1").isServerAdmin).toBe(true);
+                fetch.mockClear();
+                now += 2 * FIVE_MIN + 1000;
+                await auth.ensureAccess(req);
+                expect(fetch).toHaveBeenCalled();
+                expect(auth.getUser(req).isServerAdmin).toBe(true);
+            });
+
+            it("a stale rank Discord took back is gone on the first request", async () => {
+                const { req, fetch } = await adminWithRole("817");
+                expect(userOn(req, "guild-1").isServerAdmin).toBe(true);
+                fetch.mockResolvedValue(memberWithRoles("role-b"));
+                now += 2 * FIVE_MIN + 1000;
+                await auth.ensureAccess(req);
+                expectRoleRightsOnly(auth.getUser(req));
+            });
+
+            it("a stale rank is not answered from before ensureAccess settled it", async () => {
+                const { req } = await adminWithRole("818");
+                expect(userOn(req, "guild-1").isServerAdmin).toBe(true);
+                now += 2 * FIVE_MIN + 1000;
+                expectRoleRightsOnly(auth.getUser(req));
+                await flush();
+            });
+
+            it("a failed lookup while waiting leaves the rank away", async () => {
+                const { req, fetch } = await adminWithRole("819");
+                expect(userOn(req, "guild-1").isServerAdmin).toBe(true);
+                fetch.mockRejectedValue(new Error("network down"));
+                now += 2 * FIVE_MIN + 1000;
+                await auth.ensureAccess(req);
+                expectRoleRightsOnly(auth.getUser(req));
+            });
+
+            it("a session without a rank does not wait for its re-check", async () => {
+                getConfig.mockImplementation(() => ({
+                    adminRoleIds: [],
+                    serverSettings: { "guild-1": { rolePermissions: RIGHTS, orgaRoleIds: ["role-b"] } },
+                }));
+                const fetch = jest.fn().mockResolvedValue(memberWithRoles("role-b"));
+                discord.setClient(fakeMultiGuildClient({ "guild-1": fetch, "guild-2": jest.fn().mockRejectedValue(NOT_A_MEMBER) }));
+                const { req } = await loginAs("820");
+                fetch.mockClear();
+                now += 2 * FIVE_MIN + 1000;
+                await auth.ensureAccess(req);
+                expect(fetch).not.toHaveBeenCalled();
+            });
+
+            describe("with a lookup that never answers", () => {
+                // Date.now stays the spy of this block, the time limit runs on the fake clock
+                beforeEach(() => jest.useFakeTimers({ doNotFake: ["Date", "setImmediate", "nextTick", "queueMicrotask"] }));
+                afterEach(() => jest.useRealTimers());
+
+                it("the waiting request goes on after the time limit, without the rank", async () => {
+                    const { req, fetch } = await adminWithRole("821");
+                    expect(userOn(req, "guild-1").isServerAdmin).toBe(true);
+                    fetch.mockImplementation(() => new Promise(() => {}));
+                    now += 2 * FIVE_MIN + 1000;
+                    let settled = false;
+                    const waiting = auth.ensureAccess(req).then(() => { settled = true; });
+                    await jest.advanceTimersByTimeAsync(auth.RECHECK_TIMEOUT_MS - 1);
+                    expect(settled).toBe(false);
+                    await jest.advanceTimersByTimeAsync(1);
+                    await waiting;
+                    expectRoleRightsOnly(auth.getUser(req));
+                });
+
+                it("a second request joins the same lookup", async () => {
+                    const { req, fetch } = await adminWithRole("822");
+                    expect(userOn(req, "guild-1").isServerAdmin).toBe(true);
+                    fetch.mockClear();
+                    fetch.mockImplementation(() => new Promise(() => {}));
+                    now += 2 * FIVE_MIN + 1000;
+                    const both = Promise.all([auth.ensureAccess(req), auth.ensureAccess(req)]);
+                    await jest.advanceTimersByTimeAsync(auth.RECHECK_TIMEOUT_MS);
+                    await both;
+                    expect(fetch).toHaveBeenCalledTimes(1);
+                });
+
+                it("does not block the next re-check, which can bring the rank back", async () => {
+                    const { req, fetch } = await adminWithRole("823");
+                    expect(userOn(req, "guild-1").isServerAdmin).toBe(true);
+                    fetch.mockImplementation(() => new Promise(() => {}));
+                    now += FIVE_MIN + 1000;
+                    auth.getUser(req); // the background re-check starts and hangs
+                    await jest.advanceTimersByTimeAsync(auth.RECHECK_TIMEOUT_MS);
+                    await flush();
+                    expectRoleRightsOnly(auth.getUser(req));
+                    // the next round: Discord answers again
+                    fetch.mockResolvedValue(asAdministrator(memberWithRoles("role-b")));
+                    now += FIVE_MIN + 1000;
+                    auth.getUser(req);
+                    await flush();
+                    expect(auth.getUser(req).isServerAdmin).toBe(true);
+                });
+
+                it("an answer after the time limit still counts: the rank falls at the limit and Discord brings it back", async () => {
+                    const { req, fetch } = await adminWithRole("824");
+                    expect(userOn(req, "guild-1").isServerAdmin).toBe(true);
+                    let answer;
+                    fetch.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+                    now += 2 * FIVE_MIN + 1000;
+                    const waiting = auth.ensureAccess(req);
+                    await jest.advanceTimersByTimeAsync(auth.RECHECK_TIMEOUT_MS);
+                    await waiting;
+                    expectRoleRightsOnly(auth.getUser(req));
+                    answer(asAdministrator(memberWithRoles("role-b")));
+                    await flush();
+                    expect(auth.getUser(req).isServerAdmin).toBe(true);
+                });
+
+                it("a late failure leaves the rank away and does not reject", async () => {
+                    const { req, fetch } = await adminWithRole("825");
+                    expect(userOn(req, "guild-1").isServerAdmin).toBe(true);
+                    let fail;
+                    fetch.mockImplementation(() => new Promise((_, reject) => { fail = reject; }));
+                    now += 2 * FIVE_MIN + 1000;
+                    const waiting = auth.ensureAccess(req);
+                    await jest.advanceTimersByTimeAsync(auth.RECHECK_TIMEOUT_MS);
+                    await waiting;
+                    fail(new Error("Discord down"));
+                    await flush();
+                    expectRoleRightsOnly(auth.getUser(req));
+                });
+
+                it("a late answer does not undo a newer re-check", async () => {
+                    const { req, fetch } = await adminWithRole("826");
+                    expect(userOn(req, "guild-1").isServerAdmin).toBe(true);
+                    let oldAnswer;
+                    fetch.mockImplementation(() => new Promise((resolve) => { oldAnswer = resolve; }));
+                    now += 2 * FIVE_MIN + 1000;
+                    const waiting = auth.ensureAccess(req);
+                    await jest.advanceTimersByTimeAsync(auth.RECHECK_TIMEOUT_MS);
+                    await waiting;
+                    // the next round says: no administrator any more
+                    fetch.mockResolvedValue(memberWithRoles("role-b"));
+                    now += FIVE_MIN + 1000;
+                    auth.getUser(req);
+                    await flush();
+                    expectRoleRightsOnly(auth.getUser(req));
+                    // the old round's answer comes only now, with the old rank
+                    oldAnswer(asAdministrator(memberWithRoles("role-b")));
+                    await flush();
+                    expectRoleRightsOnly(auth.getUser(req));
+                });
+
+                it("a session without the rank gets an answer after the time limit, as on main", async () => {
+                    const { req, fetch } = await adminWithRole("827", jest.fn().mockResolvedValue(asPlainMember()));
+                    expect(userOn(req, "guild-1").isServerAdmin).toBeUndefined();
+                    expect(auth.getUser(req).access.raids).toEqual({ read: false, write: false });
+                    let answer;
+                    fetch.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+                    now += FIVE_MIN + 1000;
+                    auth.getUser(req); // the background re-check starts and takes its time
+                    await jest.advanceTimersByTimeAsync(auth.RECHECK_TIMEOUT_MS + 1000);
+                    await flush();
+                    answer(asPlainMember(memberWithRoles("role-b")));
+                    await flush();
+                    expectRoleRightsOnly(auth.getUser(req));
+                });
+            });
+
+            it("a session within the two rounds keeps the rank while the re-check runs", async () => {
+                const { req } = await adminWithRole("812");
+                expect(userOn(req, "guild-1").isServerAdmin).toBe(true);
+                now += FIVE_MIN + 1000;
+                expect(auth.getUser(req).isServerAdmin).toBe(true);
+                await flush();
+                expect(auth.getUser(req).isServerAdmin).toBe(true);
+            });
+
+            it("a hanging Discord call cannot hold the rank open", async () => {
+                jest.useFakeTimers({ doNotFake: ["Date", "setImmediate", "nextTick", "queueMicrotask"] });
+                try {
+                    const { req, fetch } = await adminWithRole("813");
+                    expect(userOn(req, "guild-1").isServerAdmin).toBe(true);
+                    fetch.mockImplementation(() => new Promise(() => {}));
+                    now += FIVE_MIN + 1000;
+                    expect(auth.getUser(req).isServerAdmin).toBe(true); // the re-check starts and hangs
+                    await flush();
+                    now += FIVE_MIN;
+                    expectRoleRightsOnly(auth.getUser(req));
+                } finally {
+                    jest.useRealTimers();
+                }
+            });
+
+            it("a server taken off the list gives no rank at once, from the stored session too", async () => {
+                const { sid, req } = await adminWithRole("814");
+                expect(userOn(req, "guild-1").isServerAdmin).toBe(true);
+                guildRoles.listedServerIds.mockReturnValue(["guild-2"]);
+                expectRoleRightsOnly(auth.getUser(req));
+                // no re-check ran: the session on disk still holds it, the answer does not
+                expect(storedSessions()[sid].guildAccess.guilds["guild-1"].isServerAdmin).toBe(true);
+            });
+
+            it("a request on a marked route gets the user without the rank, everything else keeps it", async () => {
+                const { req } = await adminWithRole("815");
+                expect(userOn(req, "guild-1").isServerAdmin).toBe(true);
+                const marked = { ...req, sharedDataRoute: true };
+                expectRoleRightsOnly(auth.getUser(marked));
+                expect(auth.getRealUser(marked).isServerAdmin).toBeUndefined();
+                expect(auth.getUser(req).isServerAdmin).toBe(true);
+            });
+
+            // #1073: the same answer as the rank alone: a role of an unmarked server opens no shared data.
+            it("a role on a server without the mark counts for nothing on a marked route", async () => {
+                const { req } = await adminWithRole("817");
+                guildRoles.serverIsTrusted.mockReturnValue(false);
+                try {
+                    const user = auth.getUser({ ...req, sharedDataRoute: true });
+                    expect(user.isServerAdmin).toBeUndefined();
+                    expect(user.isOrga).toBeUndefined();
+                    expect(user.access.settings).toEqual({ read: false, write: false });
+                    expect(auth.getUser(req).isServerAdmin).toBe(true);
+                } finally {
+                    guildRoles.serverIsTrusted.mockReturnValue(true);
+                }
+            });
+
+            it("a Discord admin without any role has only the base access on a marked route", async () => {
+                getConfig.mockImplementation(() => ({ adminRoleIds: [] }));
+                discord.setClient(fakeMultiGuildClient({
+                    "guild-1": jest.fn().mockResolvedValue(asAdministrator()),
+                    "guild-2": jest.fn().mockRejectedValue(NOT_A_MEMBER),
+                }));
+                const { req } = await loginAs("816");
+                userOn(req, "guild-1");
+                const user = auth.getUser({ ...req, sharedDataRoute: true });
+                expect(user.isServerAdmin).toBeUndefined();
+                expect(user.isOrga).toBeUndefined();
+                expect(user.access.settings).toEqual({ read: false, write: false });
+            });
+        });
+    });
+
+    describe("session lifetime", () => {
+        const DAY = 86400000;
+        const cookieOf = (sid) => ({ headers: { cookie: `sid=${sid}` } });
+        const fakeRes = () => ({ setHeader: jest.fn() });
+        let now;
+
+        async function login(code) {
+            axios.post.mockResolvedValue({ data: { access_token: "t" } });
+            axios.get.mockResolvedValue({ data: { id: code, username: code } });
+            return auth.completeLogin(code);
+        }
+
+        beforeEach(() => {
+            now = Date.now();
+            jest.spyOn(Date, "now").mockImplementation(() => now);
+        });
+
+        afterEach(() => jest.restoreAllMocks());
+
+        it("keeps a session for 30 days from the login", async () => {
+            const sid = await login("life-1");
+            now += 29 * DAY;
+            expect(auth.getUser(cookieOf(sid))).toMatchObject({ id: "life-1" });
+            await flush();
+        });
+
+        it("ends a session that was not used for 30 days and forgets it", async () => {
+            const sid = await login("life-2");
+            now += 31 * DAY;
+            expect(auth.getUser(cookieOf(sid))).toBeNull();
+            expect(storedSessions()).not.toHaveProperty(sid);
+        });
+
+        it("does not renew during the first day", async () => {
+            const sid = await login("life-3");
+            now += DAY - 1000;
+            const res = fakeRes();
+            auth.renewSession(cookieOf(sid), res);
+            expect(res.setHeader).not.toHaveBeenCalled();
+            expect(storedSessions()[sid].renewedAt).toBeUndefined();
+        });
+
+        it("moves the expiry on in the store and the cookie while the session is used", async () => {
+            const sid = await login("life-4");
+            now += 2 * DAY;
+            const res = fakeRes();
+            auth.renewSession(cookieOf(sid), res);
+            expect(res.setHeader).toHaveBeenCalledWith("Set-Cookie", expect.stringContaining(`sid=${sid};`));
+            expect(res.setHeader.mock.calls[0][1]).toContain("Max-Age=2592000");
+            expect(storedSessions()[sid].renewedAt).toBe(now);
+
+            // 31 days after the login, 29 after the renewal: still there
+            now += 29 * DAY;
+            expect(auth.getUser(cookieOf(sid))).toMatchObject({ id: "life-4" });
+            await flush();
+        });
+
+        it("renews at most once a day", async () => {
+            const sid = await login("life-5");
+            now += 2 * DAY;
+            auth.renewSession(cookieOf(sid), fakeRes());
+            now += 1000;
+            const res = fakeRes();
+            auth.renewSession(cookieOf(sid), res);
+            expect(res.setHeader).not.toHaveBeenCalled();
+        });
+
+        it("does not bring an expired session back", async () => {
+            const sid = await login("life-6");
+            now += 31 * DAY;
+            const res = fakeRes();
+            auth.renewSession(cookieOf(sid), res);
+            expect(res.setHeader).not.toHaveBeenCalled();
+            expect(auth.getUser(cookieOf(sid))).toBeNull();
+        });
+
+        it("ignores a request without a session and an unknown sid", () => {
+            const res = fakeRes();
+            auth.renewSession({ headers: {} }, res);
+            auth.renewSession(cookieOf("gibt-es-nicht"), res);
+            expect(res.setHeader).not.toHaveBeenCalled();
+        });
+
+        it("after a restart the renewal counts, not the login", async () => {
+            const renewed = await login("life-7");
+            now += 2 * DAY;
+            auth.renewSession(cookieOf(renewed), fakeRes());
+            const plain = await login("life-8");
+            now += 29 * DAY;
+            let fresh;
+            jest.isolateModules(() => { fresh = require("../../../src/web/http/auth.js"); });
+            expect(fresh.getUser(cookieOf(renewed))).toMatchObject({ id: "life-7" });
+            expect(fresh.getUser(cookieOf(plain))).toMatchObject({ id: "life-8" });
+            await flush();
+            now += 2 * DAY;
+            let later;
+            jest.isolateModules(() => { later = require("../../../src/web/http/auth.js"); });
+            expect(later.getUser(cookieOf(plain))).toBeNull();
+        });
+    });
+
     describe("destroy", () => {
         it("removes a session so getUser no longer resolves it", async () => {
             axios.post.mockResolvedValue({ data: { access_token: "t" } });
@@ -758,6 +1393,22 @@ describe("web/http/auth", () => {
             expect(auth.destroy("")).toBeUndefined();
             expect(storedSessions()).toEqual(before);
             expect(auth.getUser({ headers: { cookie: `sid=${sid}` } })).toMatchObject({ id: "2" });
+        });
+
+        it("still drops the session when the file cannot be written", async () => {
+            axios.post.mockResolvedValue({ data: { access_token: "t" } });
+            axios.get.mockResolvedValue({ data: { id: "3", username: "w" } });
+            const sid = await auth.completeLogin("e");
+            const write = jest.spyOn(fs, "writeFileSync").mockImplementation(() => { throw new Error("disk full"); });
+            const err = jest.spyOn(console, "error").mockImplementation(() => {});
+            try {
+                auth.destroy(sid);
+                expect(auth.getUser({ headers: { cookie: `sid=${sid}` } })).toBeNull();
+                expect(err).toHaveBeenCalledWith("Failed to persist sessions:", "disk full");
+            } finally {
+                write.mockRestore();
+                err.mockRestore();
+            }
         });
     });
 });

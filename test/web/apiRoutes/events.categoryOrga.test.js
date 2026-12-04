@@ -114,13 +114,15 @@ jest.mock("../../../src/services/events/eventCreate", () => {
 });
 jest.mock("../../../src/stores/events/eventSeriesStore", () => ({
     ...jest.requireActual("../../../src/stores/events/eventSeriesStore"),
+    seriesOfCategory: jest.fn((categoryId) => [{ id: `s-${categoryId}`, categoryId }]),
+    getSeries: jest.fn((id) => (String(id).startsWith("s-") ? { id, categoryId: String(id).slice(2) } : null)),
     deleteSeries: jest.fn(() => true),
     getRuns: jest.fn(() => ({})),
     clearRun: jest.fn(),
 }));
 jest.mock("../../../src/web/events/eventSeries", () => ({
     ...jest.requireActual("../../../src/web/events/eventSeries"),
-    seriesOverview: jest.fn(async () => ({ categories: [{ id: "cat1" }, { id: "cat2" }], lastRun: null })),
+    seriesOverview: jest.fn(async () => ({ categories: [{ id: "cat1", series: [] }, { id: "cat2", series: [] }], lastRun: null })),
     previewSeries: jest.fn(async () => ({ error: "", summary: "", upcoming: [] })),
     saveSeriesFor: jest.fn(() => ({ series: { categoryId: "cat1", enabled: true } })),
     runSeries: jest.fn(async () => ({ created: 0, failed: 0, existing: 0, ignored: 0, error: null, results: [] })),
@@ -222,7 +224,7 @@ const callsFor = (event, categoryId) => ({
 
 // the other parts' orgaScoped routes in these files (#726, #727 - their own tests)
 const OTHER_PARTS = new Set([
-    "POST /api/raids/manage/signups", "GET /api/raids/manage/raider", "POST /api/raids/manage/raider", "POST /api/raids/manage/raider/remove",
+    "POST /api/raids/manage/signups", "GET /api/raids/manage/raider", "POST /api/raids/manage/raider", "DELETE /api/raids/setup/signup",
     "POST /api/raids/notify", "POST /api/raids/ping-missing", "POST /api/raids/invite-call", "POST /api/raids/post-raidplan",
 ]);
 
@@ -248,8 +250,8 @@ describe("the orga of a category (a manager of its roster)", () => {
         expect(discord.postLink).toHaveBeenCalled();
         expect(eventCreate.updateEvent).toHaveBeenCalledWith(expect.objectContaining({ body: expect.objectContaining({ id: own.id }) }));
         expect(seriesService.saveSeriesFor).toHaveBeenCalledWith(expect.objectContaining({ input: expect.objectContaining({ categoryId: "cat1" }) }));
-        expect(seriesStore.deleteSeries).toHaveBeenCalledWith("cat1");
-        expect(seriesService.runSeries).toHaveBeenCalledWith({ onlyCategoryId: "cat1" });
+        expect(seriesStore.deleteSeries).toHaveBeenCalledWith("s-cat1");
+        expect(seriesService.runSeries).toHaveBeenCalledWith({ onlyCategoryId: "cat1", onlySeriesId: "" });
     });
 
     it("gets 403 not_category_orga on every route of this part for another category, and nothing changes", async () => {
@@ -365,6 +367,11 @@ describe("the orga of a category (a manager of its roster)", () => {
         expect(r.canWrite).toBe(true);
         // "Jetzt prüfen" sweeps every series (run without categoryId): not offered, the gate refuses it
         expect(r.canRunAll).toBe(false);
+        // a foreign series is not theirs because the request names their own category
+        expect(status(await send("DELETE", "/api/raids/series", { categoryId: "cat1", id: "s-cat2" }))).toBe(404);
+        expect(status(await send("POST", "/api/raids/series/run", { categoryId: "cat1", id: "s-cat2" }))).toBe(404);
+        expect(seriesStore.deleteSeries).not.toHaveBeenCalled();
+        expect(seriesService.runSeries).not.toHaveBeenCalled();
     });
 });
 

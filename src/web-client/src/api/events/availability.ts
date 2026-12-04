@@ -32,11 +32,26 @@ export type AvailabilityEntry = {
      * category has `guildId` "" (that category wherever it is); an older entry for everything an empty list.
      */
     scope?: AvailabilityEntryScope[];
+    /** What it is limited to within its scope; missing or empty lists = every raid there. */
+    filter?: AvailabilityEntryFilter;
     /** Attendance: every character it signs up with, in its order (`character` = the stored name). */
     characters?: AvailabilityEntryCharacter[];
 };
 
 export type AvailabilityEntryScope = { guildId: string; name: string; categories: { id: string; name: string }[] };
+
+/** Only raids on these days (1 = Monday) and by one of these leaders or series; a name may be "". */
+export type AvailabilityEntryFilter = { weekdays: number[]; leaders: { id: string; name: string }[]; series: { id: string; name: string }[] };
+
+/** The same as a body sends it (src/services/signups/availabilityFilter.js); empty lists do not limit. */
+export type AvailabilityFilter = { weekdays: number[]; leaderIds: string[]; seriesIds: string[] };
+
+/** What the raids of a scope can be limited to; `useful` false = nothing to choose between, the dialog does not ask. */
+export type AvailabilityFilterOptions = {
+    useful: boolean;
+    leaders: { id: string; name: string }[];
+    series: { id: string; name: string; weekdays: number[]; time: string }[];
+};
 
 export type AvailabilityEntryCharacter = { character: string; spec: string; versionId: string; specLabel: string };
 
@@ -101,6 +116,8 @@ export type AvailabilityInput = {
     categoryId?: string;
     /** Where it holds: one part per server (replaces `categoryId`). */
     scope?: AvailabilityScopePart[];
+    /** Only raids of the scope that fit (missing: every raid; editing: as it was). */
+    filter?: AvailabilityFilter;
     /** Attendance: the characters (key) with their spec, at most 12. */
     characters?: { character: string; spec: string }[];
     /** Somebody else's account — the orga only. */
@@ -141,7 +158,7 @@ export function getAvailability(userId = ""): Promise<AvailabilityData> {
     return get<AvailabilityData>(userId ? `/api/availability?userId=${encodeURIComponent(userId)}` : "/api/availability");
 }
 
-export function previewAvailability(input: AvailabilityInput): Promise<{ raids: AvailabilityRaid[] }> {
+export function previewAvailability(input: AvailabilityInput): Promise<{ raids: AvailabilityRaid[]; filters?: AvailabilityFilterOptions }> {
     return send("POST", "/api/availability/preview", input);
 }
 
@@ -240,6 +257,8 @@ export type AbsencePeriod = {
     categoryName: string;
     byOrga: boolean;
     state: AbsencePeriodState;
+    /** The raids it is limited to; missing in older answers = every raid. */
+    filter?: AvailabilityEntry["filter"];
 };
 
 /** A single raid signed off from without a period covering it. */
@@ -312,6 +331,7 @@ export type AbsenceRaiderDetail = AbsenceIdentity & {
         done: number; character: string; spec: string;
         /** Servers and categories it covers ([] = every raid), as on /signups. */
         scope?: AvailabilityEntryScope[];
+        filter?: AvailabilityEntryFilter;
         characters?: { character: string; spec: string; versionId: string; specLabel?: string }[];
     })[];
     /** The last raids of their categories, oldest first. */

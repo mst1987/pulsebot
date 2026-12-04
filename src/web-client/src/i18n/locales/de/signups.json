@@ -37,6 +37,12 @@
     },
     "bulkTitle": "Für alle gewählten anmelden",
     "statusForAll": "Status für alle",
+    "raidLink": {
+        "unavailable": "Dieser Raid ist für dich nicht verfügbar. Der Link kann veraltet sein, oder der Server des Raids lässt deine Anmeldung nicht zu.",
+        "backToList": "Zurück zu deinen Anmeldungen",
+        "notSignedUp": "Du bist für diesen Raid noch nicht angemeldet.",
+        "yours": "Deine Anmeldung: {status}"
+    },
     "page": {
         "title": "Anmeldungen",
         "loadError": "Anmeldungen konnten nicht geladen werden: {message}",
@@ -246,7 +252,12 @@
             "applied": "erledigt",
             "appliedTip": "Dieser Eintrag hat den Raid schon geändert – das bleibt so.",
             "absentFixed": "abwesend",
-            "absentTip": "Eine Abwesenheit deckt diesen Raid – die Anwesenheit lässt ihn aus."
+            "absentTip": "Eine Abwesenheit deckt diesen Raid – die Anwesenheit lässt ihn aus.",
+            "weekdays": "Raidtage",
+            "leaders": "Raidleiter oder Serie",
+            "filterAll": "alle",
+            "noRaidsFit": "Im Zeitraum steht noch kein passender Raid an.",
+            "laterFit": "Später eingestellte Raids zählen nur, wenn sie dazu passen: {filter}"
         },
         "result": {
             "signedOff": {
@@ -269,7 +280,9 @@
             "already_absent": "war schon abgemeldet",
             "already_signed": "war schon angemeldet",
             "absent": "dort ist eine Abwesenheit eingetragen"
-        }
+        },
+        "series": "Serie",
+        "seriesNamed": "Serie {name}"
     },
     "pug": {
         "label": "PuG",
@@ -282,6 +295,8 @@
         "class": "Klasse",
         "spec": "Spec",
         "name": "Name im Spiel",
-        "nameHint": "Vorbelegt mit deinem Discord-Namen – ändere ihn, wenn dein Charakter anders heißt."
+        "nameHint": "Vorbelegt mit deinem Discord-Namen – ändere ihn, wenn dein Charakter anders heißt.",
+        "fullName": "Vor- und Nachname im Spiel",
+        "fullNameHint": "Genau wie im Spiel, je höchstens 12 Buchstaben, z. B. Aldric Sturmwind."
     }
 }

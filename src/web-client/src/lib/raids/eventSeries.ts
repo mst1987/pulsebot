@@ -3,7 +3,7 @@
 // 17.09. als #…"), which badge it gets, and how the modal's draft becomes a
 // preview request. No React in here, and strippable (one-line signatures, no
 // types inside bodies), so src/web-client/src/lib/raids/__tests__/eventSeries.test.ts runs it for real.
-import type { EventSeries, EventSeriesInput, SeriesDate, SeriesDateState } from "../../api";
+import type { EventSeries, EventSeriesInput, SeriesCategory, SeriesDate, SeriesDateState, SeriesEntry } from "../../api";
 import { t } from "../../i18n";
 import { formatDayDate, formatTime, isoDay } from "../format";
 
@@ -107,15 +107,36 @@ export function lastCreatedLine(last: { date: string; at: number; channelName: s
     return t("series.line.lastCreated", { day: dayLabel(last.date), channel: channelPart(last.channelName), at: momentDay(last.at) });
 }
 
-/** The modal's starting point: the stored series, else Wednesday 19:30, 6 days before. */
-export function draftOf(series: EventSeries | null, categoryId: string): EventSeriesInput {
+const NEW = "new:";
+
+/** The `?edit=` value of a further series of a category. */
+export function newSeriesKey(categoryId: string): string {
+    return `${NEW}${categoryId}`;
+}
+
+/**
+ * What `?edit=` opens: a series by its id, or a new one of a category (`newSeriesKey`). A category's own id
+ * opens its first series - links of before there were several - or a new one where it has none.
+ */
+export function editTarget(categories: SeriesCategory[], key: string): { category: SeriesCategory; series: SeriesEntry | null } | null {
+    for (const category of categories) {
+        const series = category.series.find((s) => s.id === key);
+        if (series) return { category, series };
+    }
+    const isNew = key.startsWith(NEW);
+    const category = categories.find((c) => c.id === (isNew ? key.slice(NEW.length) : key));
+    return category ? { category, series: (!isNew && category.series[0]) || null } : null;
+}
+
+/** The modal's starting point: the stored series, else Wednesday 19:30, 6 days before, led by `leaderId`. */
+export function draftOf(series: EventSeries | null, categoryId: string, leaderId = ""): EventSeriesInput {
     if (series) {
         return {
-            categoryId, enabled: series.enabled, weekdays: [...series.weekdays], time: series.time, raidTemplateId: series.raidTemplateId,
+            id: series.id, categoryId, leaderId: series.leaderId, enabled: series.enabled, weekdays: [...series.weekdays], time: series.time, raidTemplateId: series.raidTemplateId,
             daysBefore: series.daysBefore, title: series.title || "", skipDates: [...(series.skipDates || [])],
         };
     }
-    return { categoryId, enabled: true, weekdays: [3], time: "19:30", raidTemplateId: "", daysBefore: 6, title: "", skipDates: [] };
+    return { id: "", categoryId, leaderId, enabled: true, weekdays: [3], time: "19:30", raidTemplateId: "", daysBefore: 6, title: "", skipDates: [] };
 }
 
 export function toggleWeekday(draft: EventSeriesInput, day: number): EventSeriesInput {
@@ -134,6 +155,8 @@ export function toggleSkip(draft: EventSeriesInput, date: string): EventSeriesIn
 export function previewQuery(draft: EventSeriesInput): string {
     const params = new URLSearchParams();
     params.set("category", draft.categoryId);
+    params.set("id", draft.id);
+    params.set("leader", draft.leaderId);
     params.set("weekdays", draft.weekdays.join(","));
     params.set("time", draft.time);
     params.set("daysBefore", String(draft.daysBefore));

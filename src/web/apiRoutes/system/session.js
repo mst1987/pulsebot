@@ -2,6 +2,8 @@ const auth = require("../../http/auth");
 const discord = require("../../../services/discord/discord");
 const { guildRole, serverLabel } = require("../../../services/discord/roles/guildRoles");
 const { activeGuildFor } = require("../../http/activeGuild");
+const { enterableGuilds, mayEnterGuild } = require("../../http/guildChoice");
+const { OTHER_SERVER } = require("../../http/serverQuery");
 const { ok, error } = require("../../http/apiResponse");
 const { requireCsrf } = require("../../http/apiMiddleware");
 const { withUser } = require("../../http/apiHandler");
@@ -15,10 +17,14 @@ const { normalizeRoleIds, MAX_ROLES } = require("../../http/viewAs");
 const { contentVersions } = require("../../../services/versions/contentVersions");
 const { areaAudience, orgaRoleNames } = require("../../http/areaAudience");
 const { orgaCategoryIds, requestCache } = require("../../../services/roster/categoryOrga");
+const { serverFeatures } = require("../../../services/plans/serverPlan");
+const { featuresOnAnywhere } = require("../../../services/versions/versionCapabilities");
+const { visibleVersions } = require("../../../services/versions/mainVersion");
+const { MENU } = require("../../../config/menu");
 
 /** GET /api/session — who the caller is (if anyone), their CSRF token, what the
- * caller may see (per-area access) and — for menu users — the guilds the bot is
- * in plus which one they're managing. */
+ * caller may see (per-area access) and — for menu users — the guilds they may
+ * enter plus which one they're managing. */
 async function getSession(req, res) {
     const user = auth.getUser(req);
     const hasMenu = userHasMenuAccess(user);
@@ -47,9 +53,18 @@ async function getSession(req, res) {
                 // Orga (permissions.userIsOrga): a full admin, or holding one of the orga roles
                 // (Einstellungen → Berechtigungen) — sees the orga's parts of the pages.
                 isOrga: userIsOrga(user),
+                // Server-Admin (#1072): Discord administrator or owner of the active server — every
+                // area and the orga rank here, nothing elsewhere. Never true for a full admin.
+                isServerAdmin: !!user.isServerAdmin,
                 // The categories whose current roster the caller manages (#729, categoryOrga.orgaCategoryIds with
                 // `managerOnly`): the orga of those categories - the client shows them the orga's parts there.
                 orgaCategories,
+                // The features the plan of the active server unlocks (docs/server-plans.md), for the
+                // menu's `feature`; the server refuses for real (apiAccess.planRefusal).
+                ...(hasMenu ? { planFeatures: serverFeatures(activeGuildFor(req)) } : {}),
+                // The game-version features the menu asks for (menu.json `versionFeature`) that are on for at
+                // least one version: the client hides an entry whose feature is on nowhere ("Dungeon-Bestzeiten").
+                ...(hasMenu ? { versionFeatures: menuVersionFeatures() } : {}),
                 // Who sees each area the caller may open (areaAudience.js): the client marks an area
                 // only admins and orga roles open as "Orga-Bereich" and names those orga roles.
                 ...audienceFields(user, req),
@@ -58,12 +73,20 @@ async function getSession(req, res) {
         csrfToken: user ? auth.csrfToken(req) : null,
         areas: AREAS,
         // Each with its role ("event" = one of the servers, "" = none), the switcher's badge.
-        guilds: hasMenu ? sessionGuilds() : [],
+        guilds: hasMenu ? sessionGuilds(req) : [],
         activeGuildId: hasMenu ? activeGuildFor(req) : "",
         // The content switch of the menu (#563): main version, whether the others are
         // hidden, and the versions it offers (only those with data or a category).
         content: hasMenu ? contentVersions() : null,
     });
+}
+
+/** The menu's version features (menu.json `versionFeature`) on for at least one version. */
+function menuVersionFeatures() {
+    const asked = [...new Set(MENU.map((e) => e.versionFeature).filter(Boolean))];
+    const config = getConfig();
+    // Only the versions shown: with "Andere Versionen ausblenden" on, a hidden version's feature opens nothing.
+    return featuresOnAnywhere({ config, features: asked, versions: visibleVersions(config) });
 }
 
 /** The category ids the caller is the orga of through a roster; best-effort, [] on failure ("Ansicht als": the viewed roles'). */
@@ -114,18 +137,25 @@ function langField(userId) {
 }
 
 /**
- * The servers the bot is on, each tagged with its role, its own label (#895)
- * from the settings and its Discord icon (empty → the client's crest).
+ * The servers the caller may enter (#1074, guildChoice.mayEnterGuild), each tagged with its
+ * role, its own label (#895) from the settings and its Discord icon (empty → the client's crest).
+ * Goes by the caller's own rights: "Ansicht als Rolle" changes what the menu shows, not this list.
  */
-function sessionGuilds() {
-    return discord.listGuilds().map((g) => ({ ...g, role: guildRole(g.id), label: serverLabel(g.id), iconUrl: discord.guildIconUrl(g.id) }));
+function sessionGuilds(req) {
+    return enterableGuilds(auth.guildViewerOf(req)).map((g) => ({ ...g, role: guildRole(g.id), label: serverLabel(g.id), iconUrl: discord.guildIconUrl(g.id) }));
 }
 
-/** POST /api/session/guild — switch which guild the admin is managing. Body: { guildId }. */
+/**
+ * POST /api/session/guild — switch which guild the admin is managing. Body: { guildId }.
+ * A server the caller may not enter answers 403 (#1074), whether the bot is on it or not says only the 400.
+ */
 const postActiveGuild = withUser({ csrf: true, body: true }, async ({ body, req, res }) => {
     const guildId = String(body.guildId || "").trim();
     if (guildId && !discord.listGuilds().some((g) => g.id === guildId)) {
         return error(res, 400, "unknown_guild", "Unbekannter Server.");
+    }
+    if (guildId && !mayEnterGuild(auth.guildViewerOf(req), guildId)) {
+        return error(res, 403, "other_server", OTHER_SERVER);
     }
     auth.setActiveGuild(req, guildId);
     ok(res, { activeGuildId: guildId });

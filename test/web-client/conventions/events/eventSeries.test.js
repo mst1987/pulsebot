@@ -1,5 +1,5 @@
 // Wiederkehrende Events (#289) in the client: the page's shape checked on the
-// source — one compact line per category, everything else in one modal that
+// source — per category one compact line for each of its series, everything else in one modal that
 // previews the next four dates with their channel names. The rules
 // (lib/raids/eventSeries.ts) run in Vitest (src/web-client/src/lib/raids/__tests__/eventSeries.test.ts).
 const fs = require("fs");
@@ -20,9 +20,10 @@ const says = (src, key, text) => {
 describe("the page", () => {
     const page = read("pages", "EventSeriesPage.tsx");
 
-    it("is one line per category, with the summary and the next date, and a modal for the rest", () => {
-        expect(page).toMatch(/data\.categories\.map\(\(c\) => \(\s*<SeriesRow/);
-        expect(page).toContain("{c.summary}");
+    it("is one line per series, with the summary and the next date, and a modal for the rest", () => {
+        expect(page).toMatch(/data\.categories\.map\(\(c\) => \(\s*<CategoryGroup/);
+        expect(page).toMatch(/c\.series\.map\(\(s\) => \(\s*<SeriesRow/);
+        expect(page).toContain("{s.summary}");
         says(page, "series.row.next", "Nächster Termin");
         expect(page).toContain("dateLine(next)");
         expect(page).toContain("useCollectionEditor(\"edit\")");

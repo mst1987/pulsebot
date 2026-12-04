@@ -17,9 +17,24 @@ const keyOf = (name: string) => String(name || "").trim().toLowerCase();
 const NAME_PART = /^\p{L}{2,12}$/u;
 const cleanName = (name: string) => name.trim().replace(/\s+/g, " ");
 
-/** The character the setup shows (`shown`), else the signup's first — as an option of the dialog. */
+/** Is this character one of those the raider signed up with? */
+export const isSigned = (data: SetupSignupEdit, character: string) => data.characters.some((c) => keyOf(c.character) === keyOf(character));
+
+/** The signup's characters as the dialog lists them: the raider's order, with class colour and spec. */
+export function characterRows(data: SetupSignupEdit) {
+    return data.characters.map((c) => {
+        const option = data.options.find((o) => o.key === keyOf(c.character));
+        const spec = option?.specs.find((s) => s.key === c.spec);
+        return { key: keyOf(c.character) || c.spec, character: c.character, spec: c.spec, specLabel: spec?.label || c.spec, icon: spec?.icon || "", classColor: option?.classColor || "" };
+    });
+}
+
+/**
+ * The character the setup shows (`shown`), else the signup's first — as an option of the dialog.
+ * One that is no longer in a signup with characters of its own (just taken out) is not "shown" any more.
+ */
 export function shownOption(data: SetupSignupEdit, shown: string): SetupSignupOption | undefined {
-    const wanted = keyOf(shown);
+    const wanted = !data.characters.length || isSigned(data, shown) ? keyOf(shown) : keyOf(data.characters[0].character);
     return data.options.find((o) => o.key === wanted)
         || data.options.find((o) => o.key === keyOf(data.characters[0]?.character || ""))
         || data.options[0];

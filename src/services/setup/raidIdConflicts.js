@@ -12,7 +12,8 @@
 // has no raid ID to check, so it neither gets a hint nor counts for one.
 // Another server counts only when it plays on the same realm: region and realm
 // of the raid's version (settingsForVersion with that server's overrides) must
-// match - a guild on another realm has its own lockouts.
+// match - a guild on another realm has its own lockouts. A version without
+// realms (Forever, gameVersions.hasRealms) compares the region only.
 //
 // Logs and loot count too, without any setup entry (raidIdHistory.js): a
 // character in a report or with loot of the instance this raid ID is saved
@@ -35,7 +36,7 @@ const { inRaidGroup, raidIndexOf } = require("../../utils/raidGroup");
 const profileStore = require("../../stores/roster/raiderProfileStore");
 const { versionOfEvent } = require("../versions/mainVersion");
 const { settingsForVersion } = require("../versions/versionSettings");
-const { resetDaysOf, instanceById } = require("../../config/gameVersions");
+const { resetDaysOf, instanceById, hasRealms } = require("../../config/gameVersions");
 const signupStore = require("../../stores/events/signupStore");
 const { signupEventIdOf } = require("../../utils/raidGroup");
 const { historyOfRaidId } = require("./raidIdHistory");
@@ -141,7 +142,8 @@ function takenInRaidId(event, { excludeIds = [] } = {}) {
 /**
  * A reader "same realm?" for one pass: region + realm slug of a version on a
  * server (its overrides win), read once per server and version. Two empty
- * realms are the same (an install without realm settings).
+ * realms are the same (an install without realm settings); a version without
+ * realms has none to compare, whatever is still stored there.
  */
 function realmReader() {
     let config = null;
@@ -157,7 +159,8 @@ function realmReader() {
                 }
             }
             const s = settingsForVersion(versionId, { config, guildId: guildId || undefined });
-            cache.set(k, `${str(s.blizzardRegion).toLowerCase()}|${str(s.blizzardRealmSlug).toLowerCase()}`);
+            const realm = hasRealms(versionId) ? str(s.blizzardRealmSlug).toLowerCase() : "";
+            cache.set(k, `${str(s.blizzardRegion).toLowerCase()}|${realm}`);
         }
         return cache.get(k);
     };

@@ -17,7 +17,7 @@ vi.mock("../../../../api", async (orig) => ({
 
 const GONE: api.MissingCategory = {
     categoryId: "gone", name: "TBC Montag", active: true,
-    series: { enabled: true, weekdays: [1], time: "19:30" }, reminders: true,
+    series: [{ enabled: true, weekdays: [1], time: "19:30" }], reminders: true,
     settings: ["categoryRoles", "categoryRaidTemplate", "categoryReminders"], councilProfile: true,
     kaders: [{ kaderId: "k1", name: "Forever-Kader" }], rosters: [{ id: "ros1", name: "Montag-Roster" }], upcoming: 0,
 };
@@ -31,7 +31,7 @@ describe("CategoryDeactivateDialog (#744)", () => {
     it("lists per category what pauses and saves on confirm", async () => {
         const user = userEvent.setup();
         vi.mocked(api.getCategoryDeactivate).mockResolvedValue({
-            categories: [{ categoryId: "mon", series: { enabled: true, weekdays: [1], time: "19:30" }, reminders: true, upcoming: 2 }],
+            categories: [{ categoryId: "mon", series: [{ enabled: true, weekdays: [1], time: "19:30" }], reminders: true, upcoming: 2 }],
             emptyBlocked: false,
         });
         const onConfirm = vi.fn();
@@ -45,9 +45,20 @@ describe("CategoryDeactivateDialog (#744)", () => {
         expect(onConfirm).toHaveBeenCalled();
     });
 
+    it("names the running series of a category with several, and says when all are off", async () => {
+        const series = [{ enabled: true, weekdays: [1], time: "19:30" }, { enabled: false, weekdays: [2], time: "20:00" }, { enabled: true, weekdays: [6], time: "18:00" }];
+        const of = (categoryId: string, list: typeof series) => ({ categoryId, series: list, reminders: false, upcoming: 0 });
+        vi.mocked(api.getCategoryDeactivate).mockResolvedValue({
+            categories: [of("mon", series), of("thu", [series[1], series[1]])], emptyBlocked: false,
+        });
+        renderPage(<CategoryDeactivateDialog next={["x"]} names={new Map()} onCancel={() => {}} onConfirm={() => {}} />);
+        expect(await screen.findByText("2 Serien (Mo 19:30, Sa 18:00) pausieren – legen keine Events an")).toBeInTheDocument();
+        expect(screen.getByText("Serien sind schon aus")).toBeInTheDocument();
+    });
+
     it("refuses to leave no active category while raids exist", async () => {
         vi.mocked(api.getCategoryDeactivate).mockResolvedValue({
-            categories: [{ categoryId: "mon", series: null, reminders: false, upcoming: 0 }], emptyBlocked: true,
+            categories: [{ categoryId: "mon", series: [], reminders: false, upcoming: 0 }], emptyBlocked: true,
         });
         renderPage(<CategoryDeactivateDialog next={[]} names={new Map()} onCancel={() => {}} onConfirm={() => {}} />);
         expect(await screen.findByRole("alert")).toHaveTextContent("Mindestens eine Raid-Kategorie muss aktiv bleiben");
@@ -97,7 +108,7 @@ describe("CategoryCloseDialog (#744)", () => {
         const user = userEvent.setup();
         vi.mocked(api.closeCategory).mockRejectedValue(Object.assign(new Error("Die Kategorie gibt es in Discord noch."), { status: 409 }));
         const onClosed = vi.fn();
-        renderPage(<CategoryCloseDialog category={{ ...GONE, series: null, reminders: false, settings: [], active: false, councilProfile: false, kaders: [], rosters: [] }} onCancel={() => {}} onClosed={onClosed} />);
+        renderPage(<CategoryCloseDialog category={{ ...GONE, series: [], reminders: false, settings: [], active: false, councilProfile: false, kaders: [], rosters: [] }} onCancel={() => {}} onClosed={onClosed} />);
         expect(screen.getByText("Es ist nichts mehr eingestellt.")).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Abschließen" }));
         expect(await screen.findByText("Die Kategorie gibt es in Discord noch.")).toBeInTheDocument();

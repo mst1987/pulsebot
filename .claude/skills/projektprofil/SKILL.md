@@ -157,6 +157,8 @@ dateigebundene Regeln nach `.claude/rules/` — nicht hierher und nicht in `CLAU
     Discord-Berechtigungen über @everyone hinaus, keine Kanal-Overwrites mit allow
     (`services/discord/roles/selfRole.js`). **Jedes neue rollenbasierte Config-Feld** (Rechte, Pings,
     Freigaben) muss auch in `selfRole.configReason` — sonst kann sich jemand die Rolle selbst holen.
+    Ausnahme: reine Twitch-Ping-Rolle (`twitchPing`) steht in `roleUses` (Rollenseite), sperrt allein aber
+    nicht (`grantingUses`); trägt sie zusätzlich eine andere Verwendung, bleibt die Sperre.
     Rollenfelder entstehen auch als **Nebenwirkung**: der Versionswechsel einer Kategorie legt mit
     `categorySwitchFixes[*].roster.roleIds` ein Roster an (`rosterVersionSwitch`) und
     `mirrorCategoryRoles` spiegelt Roster-Rollen nach `categoryRoles`. Ein Schutz auf Rollenfelder
@@ -185,7 +187,9 @@ dateigebundene Regeln nach `.claude/rules/` — nicht hierher und nicht in `CLAU
     `categoryGuild.categoryState()` → `missing` (Bot online, Server konfiguriert und im Cache) darf
     etwas als gelöscht zeigen oder abschließen lassen; fehlt der Nachweis → `unknown`, nie löschen.
     `config.categoryIds` gilt für alle Server — Einstellungen zeigen und speichern nur den Teil des
-    aktiven Servers (`mergeServerCategoryIds`), nie die globale Liste je Server.
+    aktiven Servers (`mergeServerCategoryIds`), nie die globale Liste je Server. `guildId` an Events
+    und Rostern kann geraten sein und taugt für Einmal-Migrationen nicht allein als Serverbeweis;
+    Vorrang hat der Snapshot `category-names.json`, sonst Snowflake-Plausibilität (#1076).
     Jede serverbezogene Änderung im PATCH (auch der categoryIds-Merge) nimmt den Server aus dem Tab (`serverSettingsGuildId`, geprüft per `serverSettingsTarget`), nie allein aus `activeGuildFor(req)`.
     Ein Server in `client.guilds.cache` beweist nicht, dass seine Kanäle bekannt sind: bei einem
     Discord-Ausfall bleibt er mit `available === false` und ohne Kanäle im Cache
@@ -234,9 +238,65 @@ dateigebundene Regeln nach `.claude/rules/` — nicht hierher und nicht in `CLAU
     Abschnitt Teile je Server enthält (z. B. Spielversion je Kategorie, Server-Schlüssel aus
     `SERVER_SCOPED_KEYS`): die bleiben auf der Server-Seite, sonst kann sie der Einstellungs-Schreiber
     nicht mehr ändern. Das Speichern schickt je Seite nur ihre Schlüssel (`save()` in `SettingsPage`).
-28. Charakter-Abgleich über Server hinweg (Raid-ID-Hinweis): `characterKeyOf` kennt keinen Realm —
+28. Bereichsrechte und `userIsOrga` sagen nichts über den Server der Daten (#1072): Sie gelten für den
+    aktiven Server. Eine Route, die `categoryId`, `userId` oder eine Listen-`id` aus der Anfrage nimmt,
+    braucht eine eigene Serverprüfung (`mayUseServer`, 403 `other_server`). Eine Route auf einem globalen
+    Store braucht die Marke `sharedData: true`, sonst öffnet sie der Rang Server-Admin jedem
+    Discord-Administrator (docs/permissions.md). Die Marke greift nur, wenn die ganze Route global ist:
+    Routen, deren Schlüssel zwischen Server- und globalen Daten wechselt (Raidplan-Karten), oder die einen
+    Serverkontext prüfen, aber global schreiben (`PUT /api/leads`), brauchen eine Prüfung im Handler
+    (`auth.getUserWithoutRank`). Maßstab ist der Store, nicht die Rechteprüfung davor. Baustein im Handler
+    ist `onlyByRank(user, req, rolesMay)` (`web/http/serverQuery.js`): Das Konto bekommt, was es ohne Rang
+    bekäme. Beim Review alle Wege prüfen, auch GET und `auth: "token"`, und auch die, die ein Zielkonto erst
+    in eine Liste bringen (fremde ID als Raider eintragen, danach ihr Profil lesen). Wer eine Route für den
+    Rang öffnet, prüft auch die Massenwege, die Mitglieder ohne die Reichweitenprüfung des Handwegs aufnehmen
+    (`createRosterWithSource`, `syncKaderRoster`, Kader-Übernahme; Baustein `takeInLimit`): `addMember` prüft
+    selbst keinen Server und kopiert den ersten Profilcharakter.
+    `test/docs/rankScope.test.js` ist nur eine Textprüfung und ersetzt das nicht.
+    Welche Server jemand sehen und betreten darf, entscheidet nur `mayEnterGuild` (`web/http/guildChoice.js`,
+    #1074); ein aktiver Server ist für Nicht-Voll-Admins nie fremd, er kann aber fehlen (`""`).
+    Eine `sharedData`-Marke an der Verwaltungsroute reicht nicht: Sammel-Antworten liefern denselben Store mit,
+    also alle Leser von `listX`/`getX` suchen. Eine Route, die globale und eigene Daten mischt, wird nicht als
+    Ganzes markiert, der Handler filtert. `rolesMay` an `onlyByRank` muss alle Rollenwege abdecken, auch den
+    Kategorie-Manager; `onlyByRank` ist synchron, eine async-Funktion öffnet die Sperre. `canOrgaEvent` prüft
+    die Marke nicht.
+29. `discordServers.links` steuert mit dem Schalter `shareNotes` die Sicht auf geteilte Vermerke (#1078),
+    in beiden Richtungen und unabhängig von `versions` (`guildRoles.noteSharingServerIds`). Wer Links
+    schreibt, anlegt oder ihre Rechte ändert (#1075, Selbst-Aktivierung), prüft beide Seiten, auch beim
+    Ändern von `to`, und testet die Vermerke-Sicht mit. Das Feld fehlt, wenn es aus ist: Wer einen Link
+    neu aufbaut, muss es mitnehmen (`normalizeLinks`). `shareNotes` gilt nur zwischen zwei gelisteten Servern:
+    `normalizeLinks` verwirft es sonst und am Selbstlink, Entfernen und Wiederaufnehmen eines Servers teilt
+    also nicht still. Wer die Serverliste öffnet (#1073, #1075, Selbst-Aktivierung), muss das erhalten.
+30. **Links in bereichsgebundene SPA-Seiten:** `/signups?event=…` aus Bot-Nachrichten und `/e/<id>` zeigen auf eine
+    Seite, die einen passenden aktiven Server voraussetzt oder die raidgebundene Ausnahme braucht (`/api/signups/raid`,
+    #1074). Wer den Eintritt oder den aktiven Server ändert, prüft alle Linkquellen und was das Ziel dann zeigt: Grün
+    im Router-Test heißt nicht, dass der Link aus dem Discord noch etwas öffnet.
+31. **Raidgebundene Ausnahmen ohne aktiven Server** (`/api/signups/raid`, #1074): `GET` und `PUT` fragen denselben
+    Sichtbarkeits-Baustein (`raidVisibility`), und unbekannte Rollen heißen dort Ablehnung. `checkRaiderRole` und
+    `checkPugMember` lassen bei `null` durch; das geht nur, wenn der Aufrufer nachweislich Mitglied ist oder eigene
+    Rechte hat. Wer eine weitere solche Route baut, testet Nichtmitglied, Discord-Ausfall, fehlenden Bot und fehlende
+    Guild auf beiden Methoden.
+32. **Rollen und gemeinsame Daten** (#1073, #1105): Ein Server-Admin kann sich jede Rolle selbst geben. Wer Rollen für
+    etwas zählt, das alle Server teilen, fragt die Marke über `serverIsTrusted` oder die Bausteine darauf
+    (`sharedDataAccess`, `rolesCountForSharedData`, `mayWriteSharedData`), nie `roleAccess` direkt. Wer die Serverliste
+    für den Rang öffnet, öffnet damit nicht die Marke: `trustedServers` bleibt in `FULL_ADMIN_KEYS`. Ein Recht, das der
+    Rang vergeben kann, zählt bei gemeinsamen Daten nicht. Umgekehrt vergibt der Rang Rechte nur, wenn der Server
+    sicher keine Marke trägt (`serverIsSurelyUnmarked`): `serverIsTrusted` meldet im Zweifel „nicht markiert“, das wäre
+    hier die offene Richtung. Grenzen für den Rang an den Server binden (`onlyByRank`, `settingsBound`), nicht an
+    `isServerAdmin`, sonst umgeht ein vergebenes Recht sie. Einmal-Migrationen, die Rechte vergeben, tragen ihren Merker
+    im selben atomaren Schreibvorgang wie die Änderung. Teil-Mocks von `guildRoles`, `userAccess` und `auth` ohne die
+    neuen Exporte brechen die Tests der Aufrufer.
+33. **Bot-Befehle mit globalem Ziel** (#1073 Teil B): Der Rang Server-Admin öffnet im Bot jede Regel außer „Jeder“,
+    also „Nur Admins“ und Rollen-Regeln.
+    Ein Befehl mit globalem Konto oder Ziel (`SheetsClient`/`GOOGLE_SPREADSHEET_ID`, `createRaidhelperClient()` ohne
+    `guildId`, Stores über alle Kategorien, WCL/Softres/GitHub mit dem Schlüssel des Betreibers) braucht
+    `sharedData: true`, Knöpfe und Formulare erben es über `accessOf`. Sonst erreicht ein Server-Admin die Daten aller
+    Server. `test/services/discord/botAccess.guard.test.js` prüft die echte Befehlsliste gegen eine geprüfte Liste:
+    ein neuer Befehl, dessen Regel nicht „Jeder“ ist, braucht ohne Marke dort einen Eintrag mit Begründung oder die Marke.
+34. Charakter-Abgleich über Server hinweg (Raid-ID-Hinweis): `characterKeyOf` kennt keinen Realm —
     gleicher Name auf einem anderen Server ist nur derselbe Charakter, wenn Realm und Region der
-    Version dort gleich sind (`settingsForVersion(versionId, { guildId })`, #923). Raid-Resets sind
+    Version dort gleich sind (`settingsForVersion(versionId, { guildId })`, #923); ohne Realms (Forever,
+    `hasRealms`) zählt nur die Region. Raid-Resets sind
     nicht überall wöchentlich (Classic Era ZG/AQ20 3 Tage, Onyxia 5 Tage, TBC Zul'Aman 3 Tage): Rhythmus
     je Instanz aus dem Regelsatz (`resetDays`, `gameVersions.resetDaysOf`), nie pauschal `raidIdOf`.
 

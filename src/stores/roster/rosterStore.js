@@ -20,6 +20,11 @@
 //       lootSystem: "" | "softres" | "lootcouncil" | "gdkp" | "other",  // only read WITHOUT category (#676)
 //       lootProfileId: "",                  // its Loot-Council profile ("" = the default profile, #676)
 //       imageChannelId: null,               // the channel the roster picture went to last (setImageChannel)
+//       imagePost: null | {                 // the posted picture that keeps itself current (web/roster/rosterImageLive.js)
+//         guildId, channelId, messageId,    //   where it is; without channel and message there is none
+//         reserve, chars,                   //   the switches it was posted with
+//         hash,                             //   what it shows now; only for the job, never handed to a reader
+//         text },                           //   the orga's line above it, ≤ 500 ("" = the usual line with name and date)
 //       members: { [userId]: {              // ≤ 500
 //         status: "core" | "trial" | "bench" | "pause", since, by,
 //         chars: [charKey],                 // profile keys (characterKeyOf(name, versionId))
@@ -102,10 +107,14 @@ const LIMITS = Object.freeze({
 const STATUSES = ["core", "trial", "bench", "pause"];
 const SOURCE_KINDS = ["manual", "kader", "migration"];
 const ID_MAX = 32;
+const IMAGE_HASH_MAX = 64;
+const IMAGE_TEXT_MAX = 500;
 
 const isMap = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const str = (v) => (v === null || v === undefined ? "" : String(v)).trim();
 const text = (v, max) => str(v).slice(0, max);
+/** The orga's line above the picture as it is stored: the route hashes this, so a reload must not change it. */
+const imagePostText = (v) => text(v, IMAGE_TEXT_MAX).trim();
 const idOf = (v) => {
     const s = str(v);
     return s && s.length <= ID_MAX ? s : "";
@@ -229,6 +238,23 @@ function normalizeHistory(raw) {
     return list.slice(-LIMITS.history);
 }
 
+/** The posted picture of a roster, or null when it lacks its channel or message. */
+function normalizeImagePost(raw) {
+    if (!isMap(raw)) return null;
+    const channelId = idOf(raw.channelId);
+    const messageId = idOf(raw.messageId);
+    if (!channelId || !messageId) return null;
+    return {
+        guildId: idOf(raw.guildId),
+        channelId,
+        messageId,
+        reserve: raw.reserve === true,
+        chars: raw.chars === true,
+        hash: text(raw.hash, IMAGE_HASH_MAX),
+        text: imagePostText(raw.text),
+    };
+}
+
 /** One roster, or null when it lacks an id. */
 function normalizeRoster(raw, id = raw && raw.id) {
     if (!isMap(raw)) return null;
@@ -261,6 +287,7 @@ function normalizeRoster(raw, id = raw && raw.id) {
         lootSystem: normalizeLootSystem(raw.lootSystem),
         lootProfileId: /^[a-z0-9_-]{1,40}$/i.test(str(raw.lootProfileId)) ? str(raw.lootProfileId) : "",
         imageChannelId: idOf(raw.imageChannelId) || null,
+        imagePost: normalizeImagePost(raw.imagePost),
         members: normalizeMembers(raw.members, multi, versionId),
         history: normalizeHistory(raw.history),
         createdAt: isoOf(raw.createdAt),
@@ -386,6 +413,23 @@ function rosterForKader(kaderId, guildId = "") {
     return Object.values(readAll().rosters).find((r) => r.kaderId === id && (!gid || r.guildId === gid)) || null;
 }
 
+/** The open rosters in `all` holding one of `roleIds` as a member role, without `exceptId`. */
+function holdersOfRoles(all, roleIds, exceptId = "") {
+    const wanted = new Set((Array.isArray(roleIds) ? roleIds : []).map(str).filter(Boolean));
+    if (!wanted.size) return [];
+    return Object.values(all.rosters).filter((r) => r.id !== exceptId && !isClosed(r) && r.roleIds.some((id) => wanted.has(id)));
+}
+
+/**
+ * The open rosters holding one of `roleIds` as a member role (docs/roster-profile.md "Eine Rolle,
+ * ein Roster"). A role id names its server, so no server filter; a closed roster syncs no role and
+ * does not count.
+ * @returns {object[]}
+ */
+function openRostersWithRole(roleIds, { exceptId = "" } = {}) {
+    return holdersOfRoles(readAll(), roleIds, str(exceptId)).map((r) => getRoster(r.id));
+}
+
 /** A short, readable id unique in `taken`: the name as a slug plus a random part. */
 function makeId(name, taken) {
     const slug = str(name).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 20);
@@ -409,7 +453,7 @@ function markMigrated(all, categoryId) {
 }
 
 // closedAt / closedReason only through closeRoster
-const FIXED_FIELDS = ["id", "members", "history", "createdAt", "createdBy", "closedAt", "closedReason", "imageChannelId"];
+const FIXED_FIELDS = ["id", "members", "history", "createdAt", "createdBy", "closedAt", "closedReason", "imageChannelId", "imagePost"];
 
 /**
  * A new roster. `data` as the stored shape (missing fields get their defaults);
@@ -504,6 +548,56 @@ function setImageChannel(rosterId, channelId) {
     roster.imageChannelId = idOf(channelId) || null;
     writeAll(all);
     return true;
+}
+
+/**
+ * The picture that keeps itself current, or null for none: one per roster, a new one
+ * replaces the old. No history line, like setImageChannel.
+ * @returns {boolean} whether the roster exists
+ */
+function setImagePost(rosterId, post) {
+    const all = readAll();
+    const roster = all.rosters[str(rosterId)];
+    if (!roster) return false;
+    roster.imagePost = normalizeImagePost(post);
+    writeAll(all);
+    return true;
+}
+
+/**
+ * The job has drawn this message anew. Does nothing when the roster's picture is another
+ * message by now: a run must not overwrite a post made while it was at work.
+ * @returns {boolean} whether the hash was stored
+ */
+function markImagePostDrawn(rosterId, messageId, hash) {
+    const all = readAll();
+    const roster = all.rosters[str(rosterId)];
+    if (!roster || !roster.imagePost || roster.imagePost.messageId !== str(messageId)) return false;
+    roster.imagePost.hash = text(hash, IMAGE_HASH_MAX);
+    writeAll(all);
+    return true;
+}
+
+/** Forget every picture matching `gone`; returns the ids of their rosters. */
+function forgetImagePosts(gone) {
+    const all = readAll();
+    const hit = Object.values(all.rosters).filter((r) => r.imagePost && gone(r.imagePost));
+    if (!hit.length) return [];
+    for (const roster of hit) roster.imagePost = null;
+    writeAll(all);
+    return hit.map((r) => r.id);
+}
+
+/** The picture's message was deleted: nothing more to keep current. Returns the roster ids. */
+function forgetImagePostByMessage(messageId) {
+    const id = str(messageId);
+    return id ? forgetImagePosts((post) => post.messageId === id) : [];
+}
+
+/** The picture's channel was deleted. Returns the roster ids. */
+function forgetImagePostsInChannel(channelId) {
+    const id = str(channelId);
+    return id ? forgetImagePosts((post) => post.channelId === id) : [];
 }
 
 /**
@@ -735,6 +829,12 @@ function renameMemberChar(userId, fromKey, toKey, toName, { actor = "", now = ne
  * { [userId]: { key, name } } }]) whose category has no roster and was never
  * migrated. An existing roster is never touched. Every handled category is
  * remembered, so the next start finds nothing to do.
+ *
+ * A role belongs to one open roster: a category whose roles another open roster
+ * holds gets no second one - the reconcile would fill it with the same people.
+ * A roster of that version and server without category (one a Kader's takeover
+ * created) takes an active category (`active` not false), the assigned raiders it
+ * lacks join it; otherwise the category stays without roster and keeps its settings roles.
  * @returns {{ id, categoryId, name, members, roleIds }[]} the rosters created
  */
 function migrateCategories(categories = [], { now = new Date().toISOString() } = {}) {
@@ -752,13 +852,28 @@ function migrateCategories(categories = [], { now = new Date().toISOString() } =
         for (const [userId, first] of Object.entries(c.members || {})) {
             members[userId] = { status: "core", since: now, by: "", chars: [first.key], charNames: { [first.key]: first.name }, note: "", trialUntil: null };
         }
+        const versionId = knownVersion(c.versionId) || mainVersionFor({ categoryId });
+        const holders = holdersOfRoles(all, c.roleIds);
+        if (holders.length) {
+            const home = c.active === false ? null : holders.find((r) => !r.categoryId && r.versionId === versionId && r.guildId === str(c.guildId));
+            if (home) {
+                all.rosters[home.id] = normalizeRoster({
+                    ...home,
+                    categoryId,
+                    members: { ...members, ...home.members },
+                    history: [...home.history, { at: now, by: "", what: "settings", detail: "categoryId" }],
+                }, home.id);
+            }
+            logger.info(`Kategorie ${categoryId}: ${home ? `an Roster ${home.name} gehängt` : `kein Roster, die Rolle gehört schon zu ${holders[0].name}`}`);
+            continue;
+        }
         const id = makeId(c.name || categoryId, all.rosters);
         all.rosters[id] = normalizeRoster({
             id,
             guildId: c.guildId,
             name: c.name,
             categoryId,
-            versionId: knownVersion(c.versionId) || mainVersionFor({ categoryId }),
+            versionId,
             roleIds: c.roleIds,
             source: { kind: "migration" },
             members,
@@ -800,8 +915,9 @@ function migrateVersions() {
 }
 
 module.exports = {
-    listRosters, getRoster, rosterForCategory, rostersForCategory, rosterForKader, createRoster, updateRoster, deleteRoster, closeRoster, reopenRoster, isClosed,
+    listRosters, getRoster, rosterForCategory, rostersForCategory, rosterForKader, openRostersWithRole, createRoster, updateRoster, deleteRoster, closeRoster, reopenRoster, isClosed,
     upsertMember, removeMember, appendHistory, setFirstChars, renameMemberChar, migrateCategories, migrateVersions, assignLootProfile, setImageChannel,
+    setImagePost, imagePostText, markImagePostDrawn, forgetImagePostByMessage, forgetImagePostsInChannel,
     normalizeRoster, normalizeFile, RosterError, LIMITS, STATUSES, SOURCE_KINDS, ROSTERS_FILE,
     useFile: store.useFile,
 };

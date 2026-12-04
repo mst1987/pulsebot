@@ -6,6 +6,8 @@ jest.mock("../../../../src/web/http/apiMiddleware", () => require("../../../help
 jest.mock("../../../../src/web/http/apiBody", () => require("../../../helpers/http").apiBodyMock());
 let mockConfig = {};
 jest.mock("../../../../src/stores/settings/settingsStore", () => ({ getConfig: () => mockConfig, getRaidTemplate: () => null }));
+let mockTrusted = true;
+jest.mock("../../../../src/services/discord/roles/guildRoles", () => ({ ...jest.requireActual("../../../../src/services/discord/roles/guildRoles"), serverIsTrusted: () => mockTrusted }));
 const { onSyncedList } = require("../../../helpers/raidhelperList");
 const mockEvents = new Map();
 jest.mock("../../../../src/stores/events/eventStore", () => ({
@@ -139,6 +141,18 @@ describe("access", () => {
         // …but a raider signed up for it sees the approved lineup
         const signedUp = { id: "mage", isAdmin: false, access: { raids: { read: true, write: false } } };
         expect(status(await call(route.getSetup, signedUp, null, `event=${ID}`))).toBe(200);
+    });
+});
+
+describe("names with a last name (WoW Forever)", () => {
+    it("tells orga and reader alike whether the event's version has them", async () => {
+        const forever = { ...mockEvents.get(ID), versionId: "forever" };
+        mockEvents.set(ID, forever);
+        expect(body(await call(route.getSetup, ORGA, null, `event=${ID}`)).lastNames).toBe(true);
+        expect(body(await call(route.getSetup, READER, null, `event=${ID}`)).lastNames).toBe(true);
+        mockEvents.set(ID, { ...forever, versionId: "tbc" });
+        expect(body(await call(route.getSetup, ORGA, null, `event=${ID}`)).lastNames).toBe(false);
+        expect(body(await call(route.getSetup, READER, null, `event=${ID}`)).lastNames).toBe(false);
     });
 });
 
@@ -575,6 +589,27 @@ describe("leader flags in the editor (#1034)", () => {
         expect(view.leaders.switchable).not.toContain("stranger");
     });
 
+    // #1105: the flags hold on every server, PUT /api/leads refuses the role here, so no switch is offered
+    it("offers no switch on a server without the mark, for a full admin as before", async () => {
+        mockEvents.set(ID, { ...mockEvents.get(ID), instanceIds: ["kara"] });
+        mockTrusted = false;
+        try {
+            expect(body(await call(route.getSetup, ORGA, null, `event=${ID}`)).leaders.editable).toEqual([]);
+            const admin = { ...ORGA, isAdmin: true };
+            expect(body(await call(route.getSetup, admin, null, `event=${ID}`)).leaders.editable).toEqual(["kara"]);
+        } finally {
+            mockTrusted = true;
+        }
+    });
+
+    // #1072: PUT /api/leads wants a role or the raid's category on top of the rank, so no switch for the rank alone
+    it("offers the server-admin rank without a role no switch, on a server with the mark", async () => {
+        mockEvents.set(ID, { ...mockEvents.get(ID), instanceIds: ["kara"] });
+        const rank = { ...ORGA, isServerAdmin: true };
+        expect(body(await call(route.getSetup, rank, null, `event=${ID}`)).leaders.editable).toEqual([]);
+        expect(body(await call(route.getSetup, ORGA, null, `event=${ID}`)).leaders.editable).toEqual(["kara"]);
+    });
+
     it("a raid without instance and without known category raids switches nothing (fail closed)", async () => {
         const view = body(await call(route.getSetup, ORGA, null, `event=${ID}`));
         expect(view.leaders.editable).toEqual([]);
@@ -629,7 +664,25 @@ describe("Vermerke in the editor (#981)", () => {
         expect(body(saved).shadowbanInPool).toEqual([]);
     });
 
+    // g9 shares with the raid's server g1 only through a link with the switch on (#1078)
+    const linkedToG9 = (extra = { shareNotes: true }) => ({
+        discordServers: {
+            servers: [{ guildId: "g1", label: "" }, { guildId: "g9", label: "" }],
+            links: [{ from: "g9", to: "g1", channelId: "1400000000000000011", lang: "", versions: [], ...extra }],
+        },
+    });
+
+    it("ignores the shared shadowban of a linked server when the link does not share Vermerke", async () => {
+        mockConfig = linkedToG9({});
+        notes.addEntry("g9", "rogue", { level: "shadowban", reason: "behavior", shared: true }, by);
+        const view = body(await call(route.postPropose, ORGA, { event: ID }));
+        expect(view.setup.groups.flatMap((g) => g.slots.map((s) => s.userId))).toContain("rogue");
+        expect(view.shadowbanInPool).toEqual([]);
+        expect(view.vermerke).toEqual({});
+    });
+
     it("leaves a warning, a hint, an expired and a hidden shadowban out of it", async () => {
+        mockConfig = linkedToG9();
         notes.addEntry("g1", "mage", { level: "shadowban", reason: "behavior", expiresAt: 1 }, by);
         const shared = notes.addEntry("g9", "rogue", { level: "shadowban", reason: "behavior", shared: true }, by);
         notes.hideShared("g1", shared.id, { by: "boss" });
@@ -641,11 +694,20 @@ describe("Vermerke in the editor (#981)", () => {
         expect(view.setup.groups.flatMap((g) => g.slots.map((s) => s.userId))).toEqual(expect.arrayContaining(["rogue", "lock"]));
     });
 
-    it("lets a shared shadowban of another server count", async () => {
-        notes.addEntry("g9", "mage", { level: "shadowban", reason: "behavior", shared: true }, by);
+    it("lets a shared shadowban of a linked server count", async () => {
+        mockConfig = linkedToG9();
+        notes.addEntry("g9", "rogue", { level: "shadowban", reason: "behavior", shared: true }, by);
         const view = body(await call(route.postPropose, ORGA, { event: ID }));
-        expect(view.setup.groups.flatMap((g) => g.slots.map((s) => s.userId))).not.toContain("mage");
-        expect(view.shadowbanInPool.map((p) => p.userId)).toEqual(["mage"]);
+        expect(view.setup.groups.flatMap((g) => g.slots.map((s) => s.userId))).not.toContain("rogue");
+        expect(view.shadowbanInPool.map((p) => p.userId)).toEqual(["rogue"]);
+    });
+
+    it("ignores the shared shadowban of a server that is not linked: the proposal gives nothing away", async () => {
+        notes.addEntry("g9", "rogue", { level: "shadowban", reason: "behavior", shared: true }, by);
+        const view = body(await call(route.postPropose, ORGA, { event: ID }));
+        expect(view.setup.groups.flatMap((g) => g.slots.map((s) => s.userId))).toContain("rogue");
+        expect(view.shadowbanInPool).toEqual([]);
+        expect(view.vermerke).toEqual({});
     });
 
     it("names the person the same on the page load and on a write answer: the cached Discord name first", async () => {

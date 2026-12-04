@@ -20,14 +20,17 @@ jest.mock("../../../../src/services/events/eventMessage", () => ({ refreshEventM
 jest.mock("../../../../src/services/setup/setupMessage", () => ({
     publishSetup: jest.fn(async () => ({ post: { action: "posted" }, dms: null })),
     publishView: jest.fn(() => ({ dmsEnabled: false, recipients: 0 })),
+    refreshLiveSetup: jest.fn(async () => ({})),
 }));
 jest.mock("../../../../src/services/setup/setupSignup", () => ({
     signupEditView: jest.fn(),
     changeSignupFromSetup: jest.fn(),
+    removeSignupFromSetup: jest.fn(),
 }));
 
 const { readJsonBody } = require("../../../../src/web/http/apiBody");
 const setupSignup = require("../../../../src/services/setup/setupSignup");
+const setupMessage = require("../../../../src/services/setup/setupMessage");
 const route = require("../../../../src/web/apiRoutes/events/setup");
 const { checkAccess } = require("../../../../src/web/http/apiAccess");
 const { mockRes, status, body } = require("../../../helpers/http");
@@ -87,6 +90,39 @@ describe("GET /api/raids/setup/signup", () => {
         } finally {
             restore();
         }
+    });
+});
+
+describe("DELETE /api/raids/setup/signup", () => {
+    it("is raids write, like the change", async () => {
+        expect(checkAccess("/api/raids/setup/signup", "DELETE", READER)).toMatchObject({ status: 403 });
+        expect(status(await call(route.deleteSignup, READER, { event: ID, userId: "u1" }))).toBe(403);
+        expect(setupSignup.removeSignupFromSetup).not.toHaveBeenCalled();
+    });
+
+    it("takes one character out, or the whole signup without one, and answers the editor's payload", async () => {
+        setupSignup.removeSignupFromSetup.mockResolvedValue({ event: mockEvents.get(ID), signup: null, message: "Weg.", warning: "" });
+        const r = await call(route.deleteSignup, ORGA, { event: ID, userId: "u1", character: "Zibbo" });
+        expect(status(r)).toBe(200);
+        expect(body(r)).toMatchObject({ eventId: ID, canWrite: true, message: "Weg." });
+        expect(setupSignup.removeSignupFromSetup).toHaveBeenLastCalledWith(ID, "u1", { character: "Zibbo" }, { user: ORGA });
+        await call(route.deleteSignup, ORGA, { event: ID, userId: "u1" });
+        expect(setupSignup.removeSignupFromSetup).toHaveBeenLastCalledWith(ID, "u1", { character: undefined }, { user: ORGA });
+        expect(setupMessage.refreshLiveSetup).not.toHaveBeenCalled();
+    });
+
+    it("brings every posted setup that changed up to date, the other raids of the group too", async () => {
+        const event = mockEvents.get(ID);
+        setupSignup.removeSignupFromSetup.mockResolvedValue({ event, live: true, others: [{ event: { ...event, id: "eh-kara2" }, live: true }], signup: null, message: "Weg.", warning: "" });
+        await call(route.deleteSignup, ORGA, { event: ID, userId: "u1" });
+        expect(setupMessage.refreshLiveSetup.mock.calls.map(([id]) => id)).toEqual([ID, "eh-kara2"]);
+    });
+
+    it("passes the service's refusal on", async () => {
+        setupSignup.removeSignupFromSetup.mockResolvedValue({ status: 409, code: "last_character", error: "Das ist der einzige Charakter." });
+        const r = await call(route.deleteSignup, ORGA, { event: ID, userId: "u1", character: "Zibbo" });
+        expect(status(r)).toBe(409);
+        expect(body(r)).toMatchObject({ error: { code: "last_character" } });
     });
 });
 

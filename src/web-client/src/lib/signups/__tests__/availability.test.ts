@@ -4,9 +4,9 @@ import type { AvailabilityCharacter, AvailabilityResult, AvailabilityServer } fr
 import { t } from "../../../i18n";
 import { switchLang } from "../../../test/i18n";
 import {
-    characterGroups, charactersInput, charsFromEntry, countResults, dayMs, effectiveChars, entryCharacters, firstSpec, initialScope,
-    categoryNames, nextTo, periodLabel, pickedVersions, raidCountLabel, raidFixed, resultSummary, scopeFromEntry, scopeLabel, scopeParts, setCharSpec, skipReason,
-    staysAsIs, toggleCategory, toggleChar, toggleServer,
+    characterGroups, charactersInput, charsFromEntry, countResults, dayMs, effectiveChars, entryCharacters, filterFromEntry, filterLabel, firstSpec, initialScope, isLimited,
+    categoryNames, nextTo, periodLabel, pickedVersions, raidCountLabel, reachLabel, seriesWhen, raidFixed, resultSummary, scopeFromEntry, scopeLabel, scopeParts, setCharSpec, skipReason,
+    staysAsIs, toggleCategory, toggleChar, toggleFilter, toggleServer,
 } from "../availability";
 import { formatDayDate } from "../../format";
 import { specLabel } from "../../wow/wowNames";
@@ -153,6 +153,34 @@ describe("where an entry holds", () => {
         const entry = { categoryName: "", scope: [{ guildId: "g1", name: "Pulse", categories: [{ id: "c1", name: "" }, { id: "c9", name: "" }] }] };
         expect(scopeLabel(entry, names)).toBe("Pulse · Kara, c9");
         expect(scopeLabel(entry)).toBe("Pulse · c1, c9");
+    });
+});
+
+describe("what an entry is limited to", () => {
+    const filter = { weekdays: [4, 6], leaders: [{ id: "l1", name: "Devihra" }, { id: "l2", name: "" }], series: [{ id: "c1", name: "Kara" }, { id: "c2", name: "" }] };
+
+    it("starts with the edited entry's filter, a new entry limits nothing", () => {
+        expect(filterFromEntry(null)).toEqual({ weekdays: [], leaderIds: [], seriesIds: [] });
+        expect(isLimited(filterFromEntry({}))).toBe(false);
+        expect(filterFromEntry({ filter })).toEqual({ weekdays: [4, 6], leaderIds: ["l1", "l2"], seriesIds: ["c1", "c2"] });
+        expect(isLimited(filterFromEntry({ filter }))).toBe(true);
+    });
+
+    it("toggles days in their order and leaders and series one by one", () => {
+        let f = toggleFilter(filterFromEntry(null), "weekdays", 6);
+        f = toggleFilter(f, "weekdays", 4);
+        f = toggleFilter(f, "leaderIds", "l1");
+        f = toggleFilter(f, "seriesIds", "c1");
+        expect(f).toEqual({ weekdays: [4, 6], leaderIds: ["l1"], seriesIds: ["c1"] });
+        expect(toggleFilter(toggleFilter(f, "weekdays", 4), "leaderIds", "l1")).toEqual({ weekdays: [6], leaderIds: [], seriesIds: ["c1"] });
+    });
+
+    it("says it in words, after where the entry holds", () => {
+        expect(filterLabel({})).toBe("");
+        expect(filterLabel({ filter })).toBe("Do, Sa · Devihra, l2, Serie Kara, Serie");
+        expect(reachLabel({ categoryName: "Kara", filter: { weekdays: [4], leaders: [], series: [] } })).toBe("Kara · Do");
+        expect(reachLabel({ categoryName: "Kara" })).toBe("Kara");
+        expect([seriesWhen({ weekdays: [4, 6], time: "19:30" }), seriesWhen({ weekdays: [], time: "" })]).toEqual(["Do, Sa 19:30", ""]);
     });
 });
 

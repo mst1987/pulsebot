@@ -49,7 +49,7 @@ beforeEach(() => {
     archiveStore.getChannelConfig.mockReturnValue({ schemas: {} });
     settings.getConfig.mockReturnValue({ categoryIds: [CAT], categoryRaidTemplate: { [CAT]: T5.id } });
     settings.listRaidTemplates.mockReturnValue([T5]);
-    settings.getRaidTemplate.mockImplementation((id) => (id === T5.id ? T5 : null));
+    settings.getRaidTemplate.mockImplementation((_guildId, id) => (id === T5.id ? T5 : null));
     signupSourceFor.mockReturnValue("eventhelper");
     loadEventGroups.mockResolvedValue({
         groups: [{
@@ -93,6 +93,14 @@ describe("Kanalname anpassen — the button and the modal", () => {
         expect(field.label).toContain("{dd}");
         expect(field.label.length).toBeLessThanOrEqual(45);
         expect(field.placeholder.length).toBeLessThanOrEqual(100);
+    });
+
+    it("gives a raid of the category's game version as example", () => {
+        const hint = () => draft.nameModal(state()).toJSON().components[0].components[0].placeholder;
+        settings.getConfig.mockReturnValue({ categoryIds: [CAT], categoryVersion: { [CAT]: "forever" } });
+        expect(hint()).toContain("{raid} barrow");
+        settings.getConfig.mockReturnValue({ categoryIds: [CAT], categoryVersion: { [CAT]: "tbc" } });
+        expect(hint()).toContain("{raid} ssc-tk");
     });
 
     it("applies the current icon pick to the prefilled pattern (placeholders survive)", async () => {
@@ -214,7 +222,7 @@ describe("Kanalname anpassen — when the channel is created", () => {
 
     it("refuses a pattern that ends up as nothing (no date, only placeholders of the date)", async () => {
         draft.submitNamePattern(USER, state(), "{raid}");
-        settings.getRaidTemplate.mockImplementation((id) => (id === T5.id ? { ...T5, instanceIds: [] } : null));
+        settings.getRaidTemplate.mockImplementation((_guildId, id) => (id === T5.id ? { ...T5, instanceIds: [] } : null));
         expect((await build(state())).error).toContain("kein Kanalname");
     });
 

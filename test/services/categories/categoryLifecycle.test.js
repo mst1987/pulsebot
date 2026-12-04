@@ -3,7 +3,7 @@
 jest.mock("../../../src/services/discord/discord", () => ({ isOnline: jest.fn(() => true), getGuild: jest.fn(), listCategories: jest.fn(), listGuilds: jest.fn() }));
 jest.mock("../../../src/services/discord/roles/guildRoles", () => ({ eventGuildIds: jest.fn(() => ["g1"]) }));
 jest.mock("../../../src/services/discord/servers/serverOf", () => ({ storedCategoryGuilds: jest.fn(() => new Map()), firstServerId: jest.fn(() => "g1") }));
-jest.mock("../../../src/stores/events/eventSeriesStore", () => ({ getSeries: jest.fn(), listSeries: jest.fn(() => ({})), deleteSeries: jest.fn(() => true) }));
+jest.mock("../../../src/stores/events/eventSeriesStore", () => ({ seriesOfCategory: jest.fn(() => []), listSeries: jest.fn(() => ({})), deleteSeriesOfCategory: jest.fn(() => 1) }));
 jest.mock("../../../src/stores/events/eventStore", () => ({ listEvents: jest.fn(() => []) }));
 jest.mock("../../../src/stores/events/raidEventStore", () => ({ listRaidEvents: jest.fn(() => []) }));
 jest.mock("../../../src/stores/roster/rosterStore", () => ({
@@ -42,7 +42,7 @@ beforeEach(() => {
     guildRoles.eventGuildIds.mockReturnValue(["g1"]);
     // the name snapshot proves the server of the categories Discord no longer has
     serverOf.storedCategoryGuilds.mockReturnValue(new Map([["gone", "g1"], ["old", "g1"], ["council", "g1"]]));
-    seriesStore.getSeries.mockImplementation((id) => (id === "mon" ? SERIES : null));
+    seriesStore.seriesOfCategory.mockImplementation((id) => (id === "mon" ? [SERIES] : []));
     seriesStore.listSeries.mockReturnValue({ mon: SERIES });
     eventStore.listEvents.mockReturnValue([]);
     listRaidEvents.mockReturnValue([]);
@@ -83,7 +83,7 @@ describe("services/categories/categoryLifecycle", () => {
             const config = { categoryIds: ["mon", "thu"], categoryReminders: { mon: { missingHours: 24 } } };
             const out = lifecycle.deactivationPreview({ config, nextIds: ["thu"], now: NOW });
             expect(out).toEqual({
-                categories: [{ categoryId: "mon", series: { enabled: true, weekdays: [1], time: "19:30" }, reminders: true, upcoming: 1 }],
+                categories: [{ categoryId: "mon", series: [{ enabled: true, weekdays: [1], time: "19:30" }], reminders: true, upcoming: 1 }],
                 emptyBlocked: false,
             });
             expect(eventStore.listEvents).toHaveBeenCalledWith("", { sinceSeconds: Math.floor(NOW / 1000) });
@@ -114,7 +114,7 @@ describe("services/categories/categoryLifecycle", () => {
             expect(out.map((c) => c.categoryId).sort()).toEqual(["council", "gone", "old"]);
             const gone = out.find((c) => c.categoryId === "gone");
             expect(gone).toMatchObject({
-                name: "TBC Montag", guildId: "g1", active: true, series: null, reminders: true, settings: ["categoryRoles", "categoryReminders"],
+                name: "TBC Montag", guildId: "g1", active: true, series: [], reminders: true, settings: ["categoryRoles", "categoryReminders"],
                 councilProfile: false, kaders: [{ kaderId: "k1", name: "Kader" }], rosters: [{ id: "ros1", name: "Gone-Roster", versionId: "", closed: false }],
             });
         });
@@ -189,7 +189,7 @@ describe("services/categories/categoryLifecycle", () => {
                 const out = lifecycle.closeCategory("catA", { config: prod, actor: "u1" });
                 expect(out.error).toMatchObject({ status: 409, code: "category_server_unknown" });
                 expect(out.error.message).toMatch(/Discord-Server/);
-                expect(seriesStore.deleteSeries).not.toHaveBeenCalled();
+                expect(seriesStore.deleteSeriesOfCategory).not.toHaveBeenCalled();
                 expect(configStore.dropCategoryEntries).not.toHaveBeenCalled();
                 expect(councilProfiles.setCategoryProfile).not.toHaveBeenCalled();
                 expect(kaderCategories.dropAttendanceCategory).not.toHaveBeenCalled();
@@ -207,12 +207,12 @@ describe("services/categories/categoryLifecycle", () => {
             discord.isOnline.mockReturnValue(true);
             serverOf.storedCategoryGuilds.mockReturnValue(new Map());
             expect(lifecycle.closeCategory("gone", { config: {} }).error).toMatchObject({ status: 409, code: "category_server_unknown" });
-            expect(seriesStore.deleteSeries).not.toHaveBeenCalled();
+            expect(seriesStore.deleteSeriesOfCategory).not.toHaveBeenCalled();
             expect(configStore.dropCategoryEntries).not.toHaveBeenCalled();
         });
 
         it("deletes the series, the settings and reminders, the council profile entry and the Kader entries", () => {
-            seriesStore.getSeries.mockReturnValue({ ...SERIES, categoryId: "gone" });
+            seriesStore.seriesOfCategory.mockReturnValue([{ ...SERIES, categoryId: "gone" }]);
             councilProfiles.categoryProfileId.mockReturnValue("p1");
             kaderCategories.dropAttendanceCategory.mockReturnValue(2);
             rosterStore.listRosters.mockReturnValue([
@@ -227,7 +227,7 @@ describe("services/categories/categoryLifecycle", () => {
             expect(rosterStore.closeRoster).toHaveBeenCalledTimes(1);
             expect(rosterStore.closeRoster).toHaveBeenCalledWith("ros1", { reason: "category_closed", actor: "u1" });
 
-            expect(seriesStore.deleteSeries).toHaveBeenCalledWith("gone");
+            expect(seriesStore.deleteSeriesOfCategory).toHaveBeenCalledWith("gone");
             expect(configStore.dropCategoryEntries).toHaveBeenCalledWith("gone", lifecycle.SETTINGS_KEYS);
             expect(councilProfiles.setCategoryProfile).toHaveBeenCalledWith("gone", "");
             expect(kaderCategories.dropAttendanceCategory).toHaveBeenCalledWith("gone");

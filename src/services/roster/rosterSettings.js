@@ -2,7 +2,8 @@
 // anlegen und einstellen"): the checks of every field and who may change which.
 //
 // Permission split:
-//   full admin           everything - name, category, game version, Discord
+//   full admin, the      everything - name, category, game version, Discord
+//   server-admin rank
 //                        roles (roleIds, trialRoleId), managers, slots,
 //                        allowMultipleChars, signupOnly, publicRaids, the linked Kader
 //                        (kaderId); creating and deleting
@@ -21,7 +22,7 @@
 // removals once, as for any changed role list). A roster's roles are mirrored
 // into config.categoryRoles of its category (categoryRoles.mirrorCategoryRoles).
 //
-// The loot system (#676, full admins) has ONE truth: a roster with category
+// The loot system (#676, full admins, the rank) has ONE truth: a roster with category
 // writes config.categoryLootSystem (what Einstellungen → Kategorien shows), a
 // roster without category its own `lootSystem` (services/loot/lootSystem.js
 // rosterLootSystem). The profile (`lootProfileId`, "" = the default profile)
@@ -33,7 +34,8 @@
 // "unknown_role", "invalid_managers", "invalid_slots", "admin_only",
 // "category_taken", "kader_taken", "kader_taken_over", "kader_not_found", "not_found",
 // "invalid_loot_system", "unknown_profile", "roster_closed" (#739, a closed roster),
-// "pug_onboarding_role" (#930, a role of the PuG onboarding as a roster role).
+// "pug_onboarding_role" (#930, a role of the PuG onboarding as a roster role),
+// "role_taken" (a member role another open roster holds: a role belongs to one roster).
 const rosterStore = require("../../stores/roster/rosterStore");
 const councilProfilesStore = require("../../stores/loot/councilProfilesStore");
 const settingsStore = require("../../stores/settings/settingsStore");
@@ -196,8 +198,19 @@ function grantsPugRole(current, fields, config) {
 }
 
 /**
- * Change a roster's settings (POST /api/rosters/update). `isAdmin`: a full
- * admin; anyone else must already be known as a manager of this roster (the
+ * Whether the change gives this roster a member role another open roster holds. Only a role it
+ * does not hold yet counts, so an old double never blocks saving the rest of the form.
+ * `current` null = a new roster.
+ */
+function takesRosterRole(current, fields) {
+    const had = current ? current.roleIds : [];
+    const added = (fields.roleIds || []).filter((id) => !had.includes(id));
+    return rosterStore.openRostersWithRole(added, { exceptId: current ? current.id : "" }).length > 0;
+}
+
+/**
+ * Change a roster's settings (POST /api/rosters/update). `isAdmin`: a full admin
+ * or the rank (rosterAccess.mayAdminRoster); anyone else must already be known as a manager of this roster (the
  * route asks rosterAccess.canManageRosterLive before). `kaderFits(kaderId,
  * versionId)`: whether a Kader plays that game version - a link (new, or kept
  * while the version changes) to a Kader of another one is `version_mismatch`
@@ -209,7 +222,7 @@ function grantsPugRole(current, fields, config) {
 function updateRosterSettings(rosterId, raw, { isAdmin = false, actor = "", knownRoleIds = null, kaderKnown = null, kaderFits = null, kaderLocked = null, config = null, saveConfig = null } = {}) {
     const current = rosterStore.getRoster(rosterId);
     if (!current) return { ok: false, code: "not_found" };
-    // a closed roster (#739) is read only - only a full admin may still delete it
+    // a closed roster (#739) is read only - only a full admin or the rank may still delete it
     if (current.closedAt) return { ok: false, code: "roster_closed" };
     const clean = cleanSettings(raw, { current, knownRoleIds });
     if (clean.code) return { ok: false, code: clean.code };
@@ -228,6 +241,7 @@ function updateRosterSettings(rosterId, raw, { isAdmin = false, actor = "", know
     if (linked && (kaderId !== undefined || clean.fields.versionId !== undefined) && typeof kaderFits === "function" && !kaderFits(linked, versionId)) return { ok: false, code: "version_mismatch" };
     if (clean.fields.versionId !== undefined && clean.fields.versionId !== current.versionId && !isVersionVisible(clean.fields.versionId, config || settingsStore.getConfig())) return { ok: false, code: "version_hidden" };
     if (grantsPugRole(current, clean.fields, config)) return { ok: false, code: "pug_onboarding_role" };
+    if (takesRosterRole(current, clean.fields)) return { ok: false, code: "role_taken" };
     // switching "mehrere Charaktere" off keeps each member's first character only (the store cuts the rest)
     const trimmedChars = clean.fields.allowMultipleChars === false && current.allowMultipleChars
         ? Object.values(current.members).filter((m) => m.chars.length > 1).length
@@ -291,4 +305,4 @@ function writeLootSystem(roster, system, { actor = "", saveConfig }) {
     return rosterStore.updateRoster(roster.id, { lootSystem: system }, { actor });
 }
 
-module.exports = { cleanSettings, cleanLoot, adminOnlyChanges, grantsPugRole, updateRosterSettings, ADMIN_FIELDS, MANAGER_FIELDS, SNOWFLAKE };
+module.exports = { cleanSettings, cleanLoot, adminOnlyChanges, grantsPugRole, takesRosterRole, updateRosterSettings, ADMIN_FIELDS, MANAGER_FIELDS, SNOWFLAKE };

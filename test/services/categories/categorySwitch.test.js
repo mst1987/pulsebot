@@ -44,7 +44,7 @@ describe("services/categories/categorySwitch", () => {
                 to: { id: "forever", label: "WoW Forever" },
                 switching: true,
                 eras: [{ versionId: "tbc", from: 0, name: "" }],
-                series: { enabled: true, usesDefault: true, template: { id: "t-tbc", versionId: "tbc" }, fits: false },
+                series: { enabled: true, usesDefault: true, template: { id: "t-tbc", versionId: "tbc" }, fits: false, count: 1, misfits: 1 },
                 defaultTemplate: { id: "t-tbc", name: "SSC + TK", fits: false },
                 templates: [{ id: "t-fe", name: "Onyxia 40" }, { id: "t-fe2", name: "MC 40" }],
             });
@@ -99,6 +99,31 @@ describe("services/categories/categorySwitch", () => {
         it("gives it a template of the new version", () => {
             expect(applySeriesFix({ categoryId: "mon", fix: "t-fe", toVersion: "forever", getTemplate, now: NOW })).toBe("template");
             expect(seriesStore.getSeries("mon")).toMatchObject({ enabled: true, raidTemplateId: "t-fe" });
+        });
+
+        it("fixes every series of the category whose template does not fit, and only those", () => {
+            const own = seriesStore.saveSeries({ categoryId: "mon", enabled: true, raidTemplateId: "t-fe2", leaderId: "2" });
+            const byDefault = seriesStore.saveSeries({ categoryId: "mon", enabled: false, raidTemplateId: "", leaderId: "3" });
+            expect(switchPreview({ categoryId: "mon", versionId: "forever", config, listTemplates, now: NOW }).series)
+                .toMatchObject({ enabled: true, template: { id: "t-tbc" }, fits: false, count: 3, misfits: 2 });
+            expect(applySeriesFix({ categoryId: "mon", fix: "t-fe", toVersion: "forever", getTemplate, defaultId: "t-tbc", now: NOW })).toBe("template");
+            expect(["mon", own.id, byDefault.id].map((id) => seriesStore.getSeries(id).raidTemplateId)).toEqual(["t-fe", "t-fe2", "t-fe"]);
+            // all of them fit now: nothing to pause any more
+            expect(applySeriesFix({ categoryId: "mon", fix: "pause", toVersion: "forever", getTemplate, now: NOW })).toBe("");
+            expect(seriesStore.getSeries("mon").enabled).toBe(true);
+        });
+
+        it("leaves a series alone whose template is gone, as the dialog did not count it", () => {
+            const lost = seriesStore.saveSeries({ categoryId: "mon", enabled: true, raidTemplateId: "deleted", leaderId: "2" });
+            expect(switchPreview({ categoryId: "mon", versionId: "forever", config, listTemplates, now: NOW }).series).toMatchObject({ count: 2, misfits: 1 });
+            expect(applySeriesFix({ categoryId: "mon", fix: "pause", toVersion: "forever", getTemplate, now: NOW })).toBe("paused");
+            expect(seriesStore.getSeries(lost.id).enabled).toBe(true);
+        });
+
+        it("keeps who leads an older series, known only as who saved it last", () => {
+            seriesStore.saveSeries({ ...seriesStore.getSeries("mon"), updatedBy: "leader" });
+            applySeriesFix({ categoryId: "mon", fix: "pause", toVersion: "forever", getTemplate, user: { id: "7", name: "Orga" }, now: NOW });
+            expect(seriesStore.getSeries("mon")).toMatchObject({ leaderId: "leader", updatedBy: "7" });
         });
 
         it("changes nothing for an unfitting or unknown template, no choice or no series", () => {

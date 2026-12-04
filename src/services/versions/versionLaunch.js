@@ -17,9 +17,9 @@
 //
 // `buildChecklist(inputs)` is pure (the tests drive it item by item);
 // `loadChecklist(versionId)` gathers the inputs, each best-effort.
-const { getConfig, saveConfig, listRaidTemplates } = require("../../stores/settings/settingsStore");
+const { getConfig, saveConfig, allRaidTemplates } = require("../../stores/settings/settingsStore");
 const { VERSION_LAUNCH_MANUAL } = require("../../stores/settings/configSchema");
-const { VERSIONS, rulesFor, instance } = require("../../config/gameVersions");
+const { VERSIONS, rulesFor, instance, hasRealms } = require("../../config/gameVersions");
 const { knownVersion } = require("./mainVersion");
 const { featureState } = require("./versionCapabilities");
 const { normalizeBlock, versionSettingsOf } = require("../../stores/settings/versionSettingsSchema");
@@ -43,7 +43,8 @@ const OPTIONAL = new Set(["mainVersion"]);
  * one serves (config/versionFeatures.js) and when it counts as filled.
  */
 const FIELDS = Object.freeze([
-    { field: "realm", feature: "armory", filled: (b) => !!(b.blizzardRegion && b.blizzardRealmSlug && b.blizzardNamespace) },
+    // a version without realms (Forever, gameVersions.hasRealms) asks the API without one
+    { field: "realm", feature: "armory", filled: (b, id) => !!(b.blizzardRegion && (b.blizzardRealmSlug || !hasRealms(id)) && b.blizzardNamespace) },
     { field: "armory", feature: "armory", filled: (b) => !!b.armoryUrlTemplate },
     { field: "wcl", feature: "logcheck", filled: (b) => !!b.wclUrlTemplate },
     { field: "wowhead", feature: "wowheadLinks", filled: (b) => !!b.wowheadPath },
@@ -53,7 +54,7 @@ const FIELDS = Object.freeze([
 // A feature is "not possible" for one of these only because a field is empty —
 // that field is then still needed. Every other reason (the rule set has no data
 // for it) makes an empty field fine.
-const SETTINGS_REASONS = new Set(["no_site", "no_softres_edition", "armory_not_configured", "no_wowhead_path"]);
+const SETTINGS_REASONS = new Set(["no_site", "no_softres_edition", "armory_not_configured", "armory_not_configured_realmless", "no_wowhead_path"]);
 
 const str = (v) => (v === undefined || v === null ? "" : String(v)).trim();
 const isMap = (v) => v && typeof v === "object" && !Array.isArray(v);
@@ -77,8 +78,10 @@ function safely(read, fallback) {
 function fieldStates(versionId, config) {
     const map = isMap(config.versionSettings) ? config.versionSettings : versionSettingsOf(config);
     const block = normalizeBlock(map[versionId]);
-    return FIELDS.map(({ field, feature, filled }) => {
-        if (filled(block)) return { field, feature, state: "set", reason: "" };
+    return FIELDS.map(({ field: key, feature, filled }) => {
+        // without realms (Forever) the field is the armory lookup's region and namespace — not called "realm"
+        const field = key === "realm" && !hasRealms(versionId) ? "armoryApi" : key;
+        if (filled(block, versionId)) return { field, feature, state: "set", reason: "" };
         const cap = featureState(versionId, feature, { config });
         // switched off: the capability names "disabled" only for a possible feature, `enabled` always says it
         if (cap.reason === "disabled" || (!cap.enabled && !/^unknown_/.test(cap.reason))) return { field, feature, state: "notNeeded", reason: "disabled" };
@@ -286,9 +289,17 @@ function loadChecklist(versionId, { config = getConfig(), withBackup = false } =
         .map((id) => ({ id, name: names.get(id) || "", versionId: knownVersion(catVersions[id]) }));
     const targetCategories = categories.filter((c) => c.versionId === target).map(({ id, name }) => ({ id, name }));
 
-    const allTemplates = safely(() => listRaidTemplates(), []);
+    // The whole bot's checklist: the templates of every server (#1076), a template and its copies counted once.
+    const allTemplates = safely(() => allRaidTemplates(), []);
     const templateById = new Map(allTemplates.map((t) => [t.id, t]));
-    const templates = allTemplates.filter((t) => knownVersion(t.versionId) === target).map((t) => ({
+    const seenTemplates = new Set();
+    const onceAcrossServers = (t) => {
+        const key = t.originId || t.id;
+        if (seenTemplates.has(key)) return false;
+        seenTemplates.add(key);
+        return true;
+    };
+    const templates = allTemplates.filter((t) => knownVersion(t.versionId) === target).filter(onceAcrossServers).map((t) => ({
         id: t.id,
         name: t.name || t.id,
         incomplete: (t.instanceIds || []).map((id) => instance(target, id)).filter((inst) => inst && inst.status === "incomplete").map((inst) => inst.name),
@@ -296,7 +307,7 @@ function loadChecklist(versionId, { config = getConfig(), withBackup = false } =
 
     // Series and default templates of the target's categories (#738): a template of another version creates no event.
     const defaults = isMap(config.categoryRaidTemplate) ? config.categoryRaidTemplate : {};
-    const series = safely(() => seriesStore.listSeries(), {});
+    const series = Object.values(safely(() => seriesStore.listSeries(), {}));
     const misfit = (templateId) => {
         const tpl = templateById.get(str(templateId));
         return tpl && knownVersion(tpl.versionId) && knownVersion(tpl.versionId) !== target ? tpl : null;
@@ -305,8 +316,7 @@ function loadChecklist(versionId, { config = getConfig(), withBackup = false } =
     for (const cat of targetCategories) {
         const def = misfit(defaults[cat.id]);
         if (def) seriesProblems.push({ categoryId: cat.id, name: cat.name, kind: "default", template: def.name || def.id });
-        const s = series[cat.id];
-        if (s && s.enabled !== false) {
+        for (const s of series.filter((x) => x.categoryId === cat.id && x.enabled !== false)) {
             const tpl = misfit(s.raidTemplateId || defaults[cat.id]);
             if (tpl) seriesProblems.push({ categoryId: cat.id, name: cat.name, kind: "series", template: tpl.name || tpl.id });
         }

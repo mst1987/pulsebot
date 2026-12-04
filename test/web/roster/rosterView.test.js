@@ -73,6 +73,11 @@ afterAll(() => {
 const rosterId = () => rosterStore.listRosters(G)[0].id;
 
 describe("buildRosterOverview", () => {
+    it("lets the rank create rosters, a plain reader not (#1073)", async () => {
+        expect((await buildRosterOverview({ guildId: G, user: { ...READER, guildId: G, isServerAdmin: true }, config: CONFIG })).canCreate).toBe(true);
+        expect((await buildRosterOverview({ guildId: G, user: READER, config: CONFIG })).canCreate).toBe(false);
+    });
+
     it("answers one card per roster with places, roles, attendance and the open tasks", async () => {
         const view = await buildRosterOverview({ guildId: G, user: ADMIN, config: CONFIG });
         expect(view.canCreate).toBe(true);
@@ -125,6 +130,14 @@ describe("buildRosterOverview", () => {
         expect(after.categoriesWithoutRoster.map((c) => c.id)).toEqual(["cat2"]);
     });
 
+    it("reads the member list like any page, only the picture's job passes background", async () => {
+        discord.listHumanMembers.mockClear();
+        await buildRosterDetail({ guildId: G, id: rosterId(), user: ADMIN, config: CONFIG });
+        expect(discord.listHumanMembers).toHaveBeenLastCalledWith(G);
+        await buildRosterDetail({ guildId: G, id: rosterId(), user: ADMIN, config: CONFIG, background: true });
+        expect(discord.listHumanMembers).toHaveBeenLastCalledWith(G, { background: true });
+    });
+
     it("keeps working without Discord: role unknown, names from the profile", async () => {
         discord.listHumanMembers.mockResolvedValue({ members: [], error: "offline" });
         discord.listRoles.mockReturnValue([]);
@@ -171,6 +184,9 @@ describe("leader flags (#1034)", () => {
         expect(orga.leaders.editable).toEqual(["kara"]);
         const reader = await buildRosterDetail({ guildId: G, id: rosterId(), user: READER, config: CONFIG });
         expect(reader.leaders.editable).toEqual([]);
+        // #1105: the route says PUT /api/leads would refuse the caller here
+        const closed = await buildRosterDetail({ guildId: G, id: rosterId(), user: ADMIN, config: CONFIG, leadsOpen: false });
+        expect(closed.leaders.editable).toEqual([]);
         eventStore.useFile(null);
     });
 });
@@ -278,6 +294,32 @@ describe("buildRosterDetail", () => {
 
         const dora = view.members.find((m) => m.userId === DORA);
         expect(dora).toMatchObject({ displayName: DORA, onServer: false, hasRole: false, chars: [], role: "", attendance: null });
+    });
+
+    it("gives a member without a character the linked Kader's class, for readers too, and keeps counting them as without character", async () => {
+        const kaderStore = require("../../../src/stores/roster/kaderStore");
+        const spy = jest.spyOn(kaderStore, "readPlanner").mockReturnValue({
+            assignments: {},
+            kaders: [{ id: "k1", players: { [DORA]: { state: "roster", decision: { className: "Mage", spec: "Mage-Frost" }, wishes: [{ className: "Warlock", spec: "Warlock-Destruction" }], interview: { note: "GEHEIM" } } } }],
+        });
+        const id = rosterStore.listRosters(G)[0].id;
+        rosterStore.updateRoster(id, { kaderId: "k1" });
+        rosterStore.upsertMember(id, DORA, { status: "core" });
+        const planned = { className: "Mage", spec: "Mage-Frost", specId: "Frost", classColor: expect.any(String), specLabel: expect.any(String), specIcon: expect.any(String) };
+
+        const admin = await buildRosterDetail({ guildId: G, id, user: ADMIN, config: CONFIG });
+        const row = admin.members.find((m) => m.userId === DORA);
+        expect(row).toMatchObject({ chars: [], role: "dps", planned, resolved: { source: "kader", className: "Mage", reason: "" } });
+        expect(admin.roster.todo.withoutChar).toBe(1);
+        expect(admin.roster.roleCounts.dps).toBeGreaterThan(0);
+        // who has a character carries no plan
+        expect(admin.members.find((m) => m.userId === ANNA)).not.toHaveProperty("planned");
+
+        const reader = await buildRosterDetail({ guildId: G, id, user: READER, config: CONFIG });
+        expect(reader.members.find((m) => m.userId === DORA)).toMatchObject({ chars: [], role: "dps", planned });
+        const text = JSON.stringify(reader);
+        for (const word of ["GEHEIM", "Warlock", "wishes", "decision"]) expect(text).not.toContain(word);
+        spy.mockRestore();
     });
 
     it("suggests 'left early' to the orga from the log's kills, with the server's number of kills (#990)", async () => {
@@ -396,6 +438,24 @@ describe("buildRosterDetail", () => {
         // the orga still reads the notes and the attendance
         expect(view.members.find((m) => m.userId === ANNA).note).toBe("Raidlead");
         expect(view.nights.length).toBeGreaterThan(0);
+    });
+
+    it("treats the rank like an admin on the roster of its own server only (#1073)", async () => {
+        const own = await buildRosterDetail({ guildId: G, id: rosterId(), user: { ...READER, guildId: G, isServerAdmin: true }, config: CONFIG });
+        expect(own).toMatchObject({ isAdmin: true, canManage: true });
+        const foreign = await buildRosterDetail({ guildId: G, id: rosterId(), user: { ...READER, guildId: "g2", isServerAdmin: true }, config: CONFIG });
+        expect(foreign).toMatchObject({ isAdmin: false, canManage: false });
+    });
+
+    it.each([
+        ["answers an error", () => discord.listHumanMembers.mockResolvedValue({ error: "no_intent" }), () => discord.listRoles.mockReturnValue(null)],
+        ["fails", () => discord.listHumanMembers.mockRejectedValue(new Error("offline")), () => discord.listRoles.mockImplementation(() => { throw new Error("offline"); })],
+    ])("knows no members and roles when Discord %s", async (_label, members, roles) => {
+        members();
+        roles();
+        const view = await buildRosterDetail({ guildId: G, id: rosterId(), user: ADMIN, config: CONFIG });
+        expect(view.membersKnown).toBe(false);
+        expect(view.roster.mainRole).toEqual({ id: "role-main", name: "", color: "" });
     });
 
     it("gives a roster without category no attendance", async () => {

@@ -1,5 +1,5 @@
 // The figures behind the setup's summary, pure: the roles against the plan, the
-// switches as they are set, the buffs. The bar's counts, the summary line and
+// switches as they are set. The bar's counts, the summary line and
 // the "Details" tiles all read these (Summary.tsx, SetupEditor.tsx).
 import type { SetupEditorData, StoredSetup } from "../../../api";
 import { dpsCheck, roleTarget } from "../../../lib/signups/setupEditor";
@@ -50,18 +50,4 @@ export function summaryOptions(data: SetupEditorData, setup: StoredSetup) {
         avoid: setup.options?.avoid === true,
         avoidTotal: Math.max(data.avoidPairs || 0, setup.checks.avoid?.total || 0),
     };
-}
-
-/** What the buffs badge says, and its tooltip: required ones ticked or missing, the raid buffs nobody brings. */
-export function buffState(setup: StoredSetup) {
-    const { checks } = setup;
-    const missingRequired = checks.buffs.required.filter((b) => !b.present);
-    const missingRaid = checks.buffs.raid.filter((b) => !b.present);
-    const tip = [
-        checks.buffs.required.length
-            ? t("setup.summary.required", { list: checks.buffs.required.map((b) => `${b.present ? "✓" : "–"} ${b.label}`).join(", ") })
-            : t("setup.summary.noRequired"),
-        missingRaid.length ? t("setup.summary.missingRaid", { list: missingRaid.map((b) => b.label).join(", ") }) : t("setup.summary.allRaid"),
-    ].join("\n");
-    return { missingRequired, missingRaid, tip };
 }

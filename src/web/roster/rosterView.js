@@ -15,9 +15,11 @@
 //     icon), else the character cache the loot and logs fill, else the name.
 //   * class, spec and role of the FIRST character: services/roster/memberSpec.js
 //     (the orga's spec, the last signup in the category, the logs, the profile,
-//     the class alone) - the same answer the Komposition tab counts with. Each
-//     row carries it as `resolved` (with where it came from); a manager also
-//     gets `specChoices`, the specs of the character's class for the drawer.
+//     the linked Kader's plan, the class alone) - the same answer the Komposition
+//     tab counts with. Each row carries it as `resolved` (with where it came
+//     from); a manager also gets `specChoices`, the specs of the character's
+//     class for the drawer. A member without a character the Kader plans a class
+//     for carries `planned`, for readers too: no character, only class and spec.
 //   * attendance per PERSON (rosterAttendance.attendanceForAccounts): a night
 //     counts when any character of the account stands in its log; the window is
 //     the category's own (Einstellungen > Kategorien, categoryAttendance), the
@@ -48,7 +50,7 @@ const { buildAttendanceContext, attendanceForAccounts, categoryInfo, categoryNig
 const { canEditAnyAttendance } = require("../../services/characters/attendanceAccess");
 const { CLASS_COLORS, classSpecIconUrl } = require("../../utils/setup/setupView");
 const { characterKeyOf, nameKeyOf } = require("../../utils/loot/lootImport");
-const { canManageRosterLive, isRosterOrga } = require("../../services/roster/rosterAccess");
+const { canManageRosterLive, isRosterOrga, mayAdminRoster, mayCreateRosters } = require("../../services/roster/rosterAccess");
 const { userIsOrga } = require("../../config/permissions");
 const { trialEnding } = require("../../services/roster/rosterTrials");
 const { resolveMemberSpec, specContext, specChoices } = require("../../services/roster/memberSpec");
@@ -99,13 +101,14 @@ function versionLabel(versionId) {
 /**
  * The server's members and roles, best-effort. `members` is null when the list
  * is not available (bot offline, intent missing) - then nobody's roles are known.
+ * `background`: a job reading it, see discord.fetchGuildMembersCached; a page never passes it.
  */
-async function loadDiscord(guildId) {
+async function loadDiscord(guildId, { background = false } = {}) {
     let members = null;
     let roles = new Map();
     if (!guildId) return { members, roles };
     try {
-        const listed = await discord.listHumanMembers(guildId);
+        const listed = background ? await discord.listHumanMembers(guildId, { background: true }) : await discord.listHumanMembers(guildId);
         if (listed && !listed.error) members = new Map((listed.members || []).map((m) => [String(m.id), m]));
     } catch {
         members = null;
@@ -180,6 +183,13 @@ function resolvedView(resolved) {
         override: resolved.override,
         auto: { className: resolved.auto.className, ...specLook(resolved.auto.spec), source: resolved.auto.source },
     };
+}
+
+/** What a row without a character shows from the linked Kader: `{ planned: { className, classColor, spec, specId, specLabel, specIcon } }`, else nothing. */
+function plannedField(resolved) {
+    if (resolved.character || resolved.source !== "kader") return {};
+    const info = resolved.spec ? profiles.specInfo(resolved.spec) : null;
+    return { planned: { className: resolved.className, classColor: classColor(resolved.className), ...specLook(resolved.spec), specId: info ? info.id : "" } };
 }
 
 /** The profile characters of the version the member does not play in this roster yet, as character views. */
@@ -267,6 +277,7 @@ function memberRows(roster, { ctx, discordData, config, manage = false, orga = t
             since: member.since || "",
             trialUntil: member.trialUntil || null,
             chars,
+            ...plannedField(resolved),
             role: resolved.role,
             resolved: resolvedView(resolved),
             hasRole,
@@ -303,6 +314,7 @@ function slimMember(row) {
         since: "",
         trialUntil: null,
         chars: row.chars,
+        ...(row.planned ? { planned: row.planned } : {}),
         role: row.role,
         hasRole: null,
         heldRoles: null,
@@ -467,18 +479,20 @@ async function buildRosterOverview({ guildId = "", user = null, config = {} } = 
             return { id, name: names.get(id) || eventCategoryName(guildId, id) || id, versionId, versionLabel: versionLabel(versionId) };
         });
     // `isOrga`: the caller is orga in general (the all-characters link); each card has its own, for its roster
-    return { rosters, categoriesWithoutRoster, canCreate: !!(user && user.isAdmin === true), isOrga: userIsOrga(user) };
+    return { rosters, categoriesWithoutRoster, canCreate: mayCreateRosters(user), isOrga: userIsOrga(user) };
 }
 
 /**
  * GET /api/rosters/roster?id=: one roster with its members, or null when it
  * does not exist or belongs to another server.
- * @param {{ guildId: string, id: string, user: object, config: object }} opts
+ * `leadsOpen`: PUT /api/leads lets the caller through at all (apiRoutes/roster/leaderFlags.mayOfferLeads);
+ * this module has no request to ask, so the route says.
+ * @param {{ guildId: string, id: string, user: object, config: object, background?: boolean, leadsOpen?: boolean }} opts
  */
-async function buildRosterDetail({ guildId = "", id = "", user = null, config = {} } = {}) {
+async function buildRosterDetail({ guildId = "", id = "", user = null, config = {}, background = false, leadsOpen = !!(user && user.isAdmin) } = {}) {
     const roster = rosterStore.getRoster(id);
     if (!roster || (guildId && roster.guildId && roster.guildId !== guildId)) return null;
-    const discordData = await loadDiscord(roster.guildId || guildId);
+    const discordData = await loadDiscord(roster.guildId || guildId, { background });
     const ctx = contextCache(roster.guildId || guildId)(roster.versionId);
     const manager = await canManageRosterLive(user, roster).catch(() => false);
     // a closed roster (#739) is read only: its managers still read everything, nobody edits
@@ -492,7 +506,7 @@ async function buildRosterDetail({ guildId = "", id = "", user = null, config = 
     });
     // the leader flags (#1034): no notes about a person, every reader of the roster sees them;
     // `editable` - the instances of the category the orga may switch here (PUT /api/leads), else none
-    const mayLead = await mayOrgaRosterLeads(user, roster, { config }).catch(() => false);
+    const mayLead = leadsOpen && await mayOrgaRosterLeads(user, roster, { config }).catch(() => false);
     const leaders = {
         instances: instanceChoices(roster.versionId), byUser: leadsForVersion(rows.map((r) => r.userId), roster.versionId),
         editable: mayLead ? rosterLeadContext(roster, { config }).instances : [],
@@ -532,7 +546,7 @@ async function buildRosterDetail({ guildId = "", id = "", user = null, config = 
         canEditAttendance: !!roster.categoryId && (canManage || canEditAnyAttendance(user)),
         membersKnown: !!discordData.members,
         canManage,
-        isAdmin: !!(user && user.isAdmin === true),
+        isAdmin: mayAdminRoster(user, roster),
         settings: canManage ? rosterSettingsView(roster, discordData, config) : null,
     };
 }

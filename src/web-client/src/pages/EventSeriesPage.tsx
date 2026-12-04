@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
     deleteEventSeries, getEventSeries, previewEventSeries, runEventSeries, saveEventSeries,
-    type ApiError, type EventSeriesData, type EventSeriesInput, type SeriesCategory, type SeriesDate, type SeriesPreview } from "../api";
+    type ApiError, type EventSeriesData, type EventSeriesInput, type SeriesCategory, type SeriesDate, type SeriesEntry, type SeriesPreview } from "../api";
 import { useApi } from "../hooks/useApi";
 import { useContentVersion } from "../hooks/useContentVersion";
 import AsyncView from "../components/ui/layout/AsyncView";
 import { useCollectionEditor } from "../lib/ui/collectionEditor";
 import {
-    WEEKDAYS, channelOf, dateLine, dayLabel, draftOf, lastCreatedLine, nextDate, previewQuery, stateBadge, toggleSkip, toggleWeekday, weekdayLong, weekdayShort } from "../lib/raids/eventSeries";
+    WEEKDAYS, channelOf, dateLine, dayLabel, draftOf, editTarget, lastCreatedLine, newSeriesKey, nextDate, previewQuery, stateBadge, toggleSkip, toggleWeekday, weekdayLong, weekdayShort } from "../lib/raids/eventSeries";
 import { tParts, useT } from "../i18n";
 import { useToast } from "../components/shell/Jobs";
 import { Modal, useConfirm } from "../components/ui/overlay/Modal";
@@ -19,17 +19,21 @@ import RaidLoader from "../components/ui/layout/RaidLoader";
 import NamingBadge from "../components/channels/NamingBadge";
 import { SwitchRow } from "../components/raid/RaidFields";
 import Switch from "../components/ui/form/Switch";
-import { PenIcon, RefreshIcon, SaveIcon, TrashIcon, WarnIcon } from "../components/ui/icons/icons";
+import { PenIcon, PlusIcon, RefreshIcon, SaveIcon, TrashIcon, WarnIcon } from "../components/ui/icons/icons";
 import "../styles/series.css";
 
-// Wiederkehrende Events (#289): one compact line per event category —
-// "Mi 19:30 · SSC + TK 25er · 6 Tage vorher" and, on the right, the next date
-// with what will happen to it ("wird am Do 17.09. um 19:30 angelegt" or
-// "angelegt am … als #…"). Everything else sits in the modal (?edit=<category>),
+// Wiederkehrende Events (#289): per event category its series — several raid
+// leaders may each have their own —, one compact line each:
+// "Mi 19:30 · SSC + TK 25er · 6 Tage vorher", who leads it and, on the right, the
+// next date with what will happen to it ("wird am Do 17.09. um 19:30 angelegt" or
+// "angelegt am … als #…"). Everything else sits in the modal (?edit=<series>),
 // which previews the next four dates with the channel each would get, so the
-// logic is visible before anything is saved. The scheduler is src/web/eventSeries.js.
+// logic is visible before anything is saved. The scheduler is src/web/events/eventSeries.js.
 
 const ICON = "raids";
+
+/** The name of a leader as the page lists them, else the id. */
+const leaderName = (data: EventSeriesData, id: string) => (data.leaders.find((l) => l.id === id) || { name: "" }).name || id;
 
 function DateRow({ o, draft, canWrite, onSkip, onRetry }: {
     o: SeriesDate;
@@ -68,8 +72,10 @@ function DateRow({ o, draft, canWrite, onSkip, onRetry }: {
     );
 }
 
-function SeriesModal({ category, data, canWrite, onChanged, onClose }: {
+function SeriesModal({ category, series, data, canWrite, onChanged, onClose }: {
     category: SeriesCategory;
+    /** null = a new series */
+    series: SeriesEntry | null;
     data: EventSeriesData;
     canWrite: boolean;
     onChanged: (msg: string, close: boolean) => void;
@@ -78,7 +84,7 @@ function SeriesModal({ category, data, canWrite, onChanged, onClose }: {
     const t = useT();
     const toast = useToast();
     const ask = useConfirm();
-    const [draft, setDraft] = useState<EventSeriesInput>(() => draftOf(category.series, category.id));
+    const [draft, setDraft] = useState<EventSeriesInput>(() => draftOf(series, category.id, data.leaders.length ? data.leaders[0].id : ""));
     const [preview, setPreview] = useState<SeriesPreview | null>(null);
     const [saving, setSaving] = useState(false);
     const [reload, setReload] = useState(0);
@@ -95,7 +101,8 @@ function SeriesModal({ category, data, canWrite, onChanged, onClose }: {
     }, [query, reload]);
 
     const patch = (fields: Partial<EventSeriesInput>) => setDraft((d) => ({ ...d, ...fields }));
-    const defaultTemplate = category.template && (!category.series || !category.series.raidTemplateId) ? category.template : null;
+    const defaultTemplate = category.template;
+    const leaders = data.leaders.some((l) => l.id === draft.leaderId) ? data.leaders : [{ id: draft.leaderId, name: "" }, ...data.leaders];
     const raidHelper = category.source !== "eventhelper";
 
     const save = async () => {
@@ -111,9 +118,10 @@ function SeriesModal({ category, data, canWrite, onChanged, onClose }: {
     };
 
     const remove = async () => {
+        if (!series) return;
         if (!(await ask({ title: t("series.modal.deleteTitle"), text: t("series.modal.deleteText"), action: t("common.delete") }))) return;
         try {
-            const r = await deleteEventSeries(category.id);
+            const r = await deleteEventSeries(category.id, series.id);
             onChanged(r.message, true);
         } catch (err) {
             toast((err as ApiError).message, "err");
@@ -121,8 +129,9 @@ function SeriesModal({ category, data, canWrite, onChanged, onClose }: {
     };
 
     const retry = async (date: string) => {
+        if (!series) return;
         try {
-            const r = await runEventSeries(category.id, date);
+            const r = await runEventSeries({ categoryId: category.id, id: series.id, retryDate: date });
             onChanged(r.message, false);
             setPreview(null);
             setReload((n) => n + 1);
@@ -139,10 +148,10 @@ function SeriesModal({ category, data, canWrite, onChanged, onClose }: {
             onClose={onClose}
             icon={ICON}
             tone="raids"
-            kicker={t("series.modal.kicker")}
+            kicker={t(series ? "series.modal.kicker" : "series.modal.kickerNew")}
             title={category.name || t("series.row.unknownCategory")}
             width={720}
-            hint={category.series && canWrite ? <Button variant="danger" size="sm" icon={<TrashIcon />} onClick={remove}>{t("common.delete")}</Button> : undefined}
+            hint={series && canWrite ? <Button variant="danger" size="sm" icon={<TrashIcon />} onClick={remove}>{t("common.delete")}</Button> : undefined}
             footer={(
                 <>
                     <Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
@@ -191,10 +200,18 @@ function SeriesModal({ category, data, canWrite, onChanged, onClose }: {
                     </select>
                 </div>
             </div>
-            <div className="sr-field">
-                <label className="sr-label" htmlFor="sr-title" data-tip={t("series.modal.title")} data-tip-sub={t("series.modal.titleSub")}>{t("series.modal.title")}</label>
-                <input id="sr-title" className="inp-sm" type="text" value={draft.title} placeholder={(preview && preview.template && preview.template.name) || t("series.modal.titlePlaceholder")}
-                    onChange={(e) => patch({ title: e.target.value })} disabled={!canWrite} />
+            <div className="sr-grid sr-who">
+                <div className="sr-field">
+                    <label className="sr-label" htmlFor="sr-leader" data-tip={t("series.modal.leader")} data-tip-sub={t("series.modal.leaderSub")}>{t("series.modal.leader")}</label>
+                    <select id="sr-leader" value={draft.leaderId} onChange={(e) => patch({ leaderId: e.target.value })} disabled={!canWrite}>
+                        {leaders.map((l) => <option key={l.id} value={l.id}>{l.name || l.id || t("series.modal.templatePick")}</option>)}
+                    </select>
+                </div>
+                <div className="sr-field">
+                    <label className="sr-label" htmlFor="sr-title" data-tip={t("series.modal.title")} data-tip-sub={t("series.modal.titleSub")}>{t("series.modal.title")}</label>
+                    <input id="sr-title" className="inp-sm" type="text" value={draft.title} placeholder={(preview && preview.template && preview.template.name) || t("series.modal.titlePlaceholder")}
+                        onChange={(e) => patch({ title: e.target.value })} disabled={!canWrite} />
+                </div>
             </div>
 
             <div className="sr-part">
@@ -208,7 +225,7 @@ function SeriesModal({ category, data, canWrite, onChanged, onClose }: {
                     <ul className="sr-dates">
                         {preview.upcoming.map((o) => (
                             <DateRow key={o.date} o={o} draft={draft} canWrite={canWrite}
-                                onSkip={(date) => setDraft((x) => toggleSkip(x, date))} onRetry={retry} />
+                                onSkip={(date) => setDraft((x) => toggleSkip(x, date))} onRetry={series ? retry : undefined} />
                         ))}
                     </ul>
                 )}
@@ -217,41 +234,22 @@ function SeriesModal({ category, data, canWrite, onChanged, onClose }: {
     );
 }
 
-function SeriesRow({ c, canWrite, onOpen }: { c: SeriesCategory; canWrite: boolean; onOpen: () => void }) {
+function SeriesRow({ c, s, leader, canWrite, onOpen }: { c: SeriesCategory; s: SeriesEntry; leader: string; canWrite: boolean; onOpen: () => void }) {
     const t = useT();
-    const next = nextDate(c.upcoming);
-    const raidHelper = c.source !== "eventhelper";
-    const failed = c.upcoming.filter((o) => o.state === "failed" || o.state === "interrupted").length;
-    const name = c.name || t("series.row.unknownCategory");
-
-    if (!c.series) {
-        return (
-            <li className="sr-row sr-empty" data-category={c.id}>
-                <div className="sr-main">
-                    <div className="sr-name">{name}</div>
-                    <div className="sr-sub">
-                        {raidHelper
-                            ? <span className="sr-muted">{t("series.row.raidHelperBefore")}<Link to="/settings?section=kategorien">{t("series.row.raidHelperLink")}</Link>{t("series.row.raidHelperAfter")}</span>
-                            : <span className="sr-muted">{t("series.row.none")}</span>}
-                    </div>
-                </div>
-                {!raidHelper && canWrite && <Button size="sm" variant="ghost" icon={ICON} onClick={onOpen}>{t("series.row.setUp")}</Button>}
-            </li>
-        );
-    }
+    const next = nextDate(s.upcoming);
+    const failed = s.upcoming.filter((o) => o.state === "failed" || o.state === "interrupted").length;
+    const about = [s.title, leader ? t("series.row.leader", { name: leader }) : ""].filter(Boolean).join(" · ");
 
     return (
-        <li className={`sr-row${c.series.enabled && !raidHelper && !c.inactive ? "" : " sr-off"}`} data-category={c.id}>
-            <button type="button" className="sr-open" onClick={onOpen} aria-label={t("series.row.openAria", { name })} />
+        <li className={`sr-row${s.enabled && c.source === "eventhelper" && !c.inactive ? "" : " sr-off"}`} data-series={s.id}>
+            <button type="button" className="sr-open" onClick={onOpen} aria-label={t("series.row.openAria", { name: s.title || s.summary })} />
             <div className="sr-main">
-                <div className="sr-name">
-                    {name}
-                    {!c.series.enabled && <Badge>{t("series.row.off")}</Badge>}
-                    {c.inactive && c.series.enabled && <Badge tone="mid" icon={<WarnIcon />} tip={t("series.row.inactiveTip")} tipSub={t("series.row.inactiveSub")}>{t("series.row.inactive")}</Badge>}
-                    {raidHelper && <Badge tone="mid" icon={<WarnIcon />} tip={t("series.row.restingTip")} tipSub={t("series.row.restingSub")}>Raid-Helper</Badge>}
+                <div className="sr-sum">
+                    {s.summary}
+                    {!s.enabled && <Badge>{t("series.row.off")}</Badge>}
                     {failed > 0 && <Badge tone="bad" icon={<WarnIcon />}>{t("series.row.errors", { count: failed })}</Badge>}
                 </div>
-                <div className="sr-sub mono">{c.summary}</div>
+                {about && <div className="sr-sub">{about}</div>}
             </div>
             <div className="sr-next">
                 {next ? (
@@ -264,11 +262,46 @@ function SeriesRow({ c, canWrite, onOpen }: { c: SeriesCategory; canWrite: boole
                         <div className="sr-line">{dateLine(next)}</div>
                     </>
                 ) : <div className="sr-line">{t("series.row.noDate")}</div>}
-                {c.lastCreated && next && next.date !== c.lastCreated.date && (
-                    <div className="sr-line sr-muted">{lastCreatedLine(c.lastCreated)}</div>
+                {s.lastCreated && next && next.date !== s.lastCreated.date && (
+                    <div className="sr-line sr-muted">{lastCreatedLine(s.lastCreated)}</div>
                 )}
             </div>
-            <IconButton size="sm" icon={<PenIcon />} tip={t("series.row.edit")} onClick={onOpen} />
+            {canWrite && <IconButton size="sm" icon={<PenIcon />} tip={t("series.row.edit")} onClick={onOpen} />}
+        </li>
+    );
+}
+
+/** A category with its series; without one it is a single line that says so. */
+function CategoryGroup({ c, data, canWrite, onOpen }: { c: SeriesCategory; data: EventSeriesData; canWrite: boolean; onOpen: (key: string) => void }) {
+    const t = useT();
+    const raidHelper = c.source !== "eventhelper";
+    const running = c.series.some((s) => s.enabled);
+    const add = () => onOpen(newSeriesKey(c.id));
+
+    return (
+        <li className="sr-cat" data-category={c.id}>
+            <div className="sr-cat-head">
+                <h2 className="sr-name">{c.name || t("series.row.unknownCategory")}</h2>
+                {c.inactive && running && <Badge tone="mid" icon={<WarnIcon />} tip={t("series.row.inactiveTip")} tipSub={t("series.row.inactiveSub")}>{t("series.row.inactive")}</Badge>}
+                {raidHelper && c.series.length > 0 && <Badge tone="mid" icon={<WarnIcon />} tip={t("series.row.restingTip")} tipSub={t("series.row.restingSub")}>Raid-Helper</Badge>}
+                {!c.series.length && (
+                    <span className="sr-muted">
+                        {raidHelper
+                            ? <>{t("series.row.raidHelperBefore")}<Link to="/settings?section=kategorien">{t("series.row.raidHelperLink")}</Link>{t("series.row.raidHelperAfter")}</>
+                            : t("series.row.none")}
+                    </span>
+                )}
+                {!raidHelper && canWrite && (
+                    <Button className="sr-add" size="sm" variant="ghost" icon={<PlusIcon />} onClick={add}>{t(c.series.length ? "series.row.add" : "series.row.setUp")}</Button>
+                )}
+            </div>
+            {c.series.length > 0 && (
+                <ul className="sr-rows">
+                    {c.series.map((s) => (
+                        <SeriesRow key={s.id} c={c} s={s} leader={leaderName(data, s.leaderId)} canWrite={canWrite} onOpen={() => onOpen(s.id)} />
+                    ))}
+                </ul>
+            )}
         </li>
     );
 }
@@ -288,7 +321,7 @@ export default function EventSeriesPage() {
                 const canWrite = data.canWrite;
                 // per row (#728): the global orga reading only sees every series, writes those of its own categories
                 const canWriteRow = (id: string) => canWrite && (!data.writableCategoryIds || data.writableCategoryIds.includes(id));
-                const editing = editor.editId ? data.categories.find((c) => c.id === editor.editId) || null : null;
+                const editing = editor.editId ? editTarget(data.categories, editor.editId) : null;
 
                 const runNow = async () => {
                     setRunning(true);
@@ -322,17 +355,18 @@ export default function EventSeriesPage() {
                             : (
                                 <ul className="sr-list">
                                     {data.categories.map((c) => (
-                                        <SeriesRow key={c.id} c={c} canWrite={canWriteRow(c.id)} onOpen={() => editor.startEdit(c.id)} />
+                                        <CategoryGroup key={c.id} c={c} data={data} canWrite={canWriteRow(c.id)} onOpen={editor.startEdit} />
                                     ))}
                                 </ul>
                             )}
 
                         {editing && (
                             <SeriesModal
-                                key={editing.id}
-                                category={editing}
+                                key={editor.editId}
+                                category={editing.category}
+                                series={editing.series}
                                 data={data}
-                                canWrite={canWriteRow(editing.id)}
+                                canWrite={canWriteRow(editing.category.id)}
                                 onClose={editor.close}
                                 onChanged={(msg, close) => {
                                     toast(msg);

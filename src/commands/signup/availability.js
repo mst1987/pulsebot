@@ -9,6 +9,7 @@
 //   availability:ma|mp:<categoryId>  the submitted modal → the raid picker (a session)
 //   availability:l:<categoryId>      "My entries"; availability:del:<categoryId> deletes one
 //   availability:<token>:c|r|save|x  the picker: character · spec, raids, save, cancel
+//   availability:<token>:d|w         the picker's filter: weekdays, raid leaders and series (availabilityFilter.js)
 //   availability:r:<categoryId>      the organizer's "My raid": the category's next raid and the own signup
 //   availability:o:<categoryId>      the organizer's "Evaluation": the newest evaluation with an own character
 //   availability:b:<categoryId>      the organizer's guild bank: "Make a request" → with stock data the pick card
@@ -31,6 +32,8 @@ const linkCheck = require("../../services/discord/linkCheck");
 const { serverChoices, eventGuildIds } = require("../../services/discord/roles/guildRoles");
 const { categoryContext, displayServerOf } = require("../../services/categories/categoryGuild");
 const { scopeOf } = require("../../services/signups/availabilityScope");
+const { filterOf } = require("../../services/signups/availabilityFilter");
+const { filterOptions, loadFilterOptions, filterText } = require("../../services/signups/availabilityFilterOptions");
 const { specLabel } = require("../../utils/i18n/botText");
 const { myRaidPayload, myReportPayload } = require("../../utils/signup/organizerPanel");
 const { appEmojiMap } = require("../../services/discord/appEmojis");
@@ -42,7 +45,7 @@ const { answerPayload, answerUpdate } = require("../../utils/signup/signupReply"
 const { publicBaseUrl } = require("../../utils/publicUrl");
 const {
     PREFIX, createSession, getSession, saveSession, endSession, parseId, periodModal, characterOptions, defaultCharacter,
-    pickerPayload, listPayload, savedPayload,
+    pickerPayload, listPayload, savedPayload, readWhoValues,
 } = require("../../utils/signup/availabilityDialog");
 const { asEphemeral } = require("../../utils/discord/card");
 const availabilityStore = require("../../stores/events/availabilityStore");
@@ -74,26 +77,29 @@ function versionsFor(categoryId, config) {
 
 /**
  * Where an entry counts, as the list shows it: "Server: Category, Category" per
- * server, "Server" for every category there. An older entry without scope shows
+ * server, "Server" for every category there, then what it is limited to
+ * ("Do, Sa · Devihra"). An older entry without scope shows
  * its category, or nothing (it counts everywhere, as before). Names from the
  * server list and the bot's category cache - no Discord request.
  */
-function placeText(entry, config) {
+function placeText(entry, config, lang) {
+    const limit = filterText(entry, lang, { config });
     const scope = scopeOf(entry);
-    if (!scope) return "";
+    if (!scope) return limit;
     const names = Object.fromEntries(serverChoices(config).map((s) => [s.guildId, String(s.name || s.label || s.guildId)]));
     const catName = (id) => categoryNameFor(id, { config }) || id;
     // scopeOf never yields a part without both server and categories
-    return scope.map((s) => {
+    const places = scope.map((s) => {
         const server = s.guildId ? names[s.guildId] || s.guildId : "";
         const cats = s.categoryIds.map(catName).join(", ");
         return server && cats ? `${server}: ${cats}` : server || cats;
-    }).join(" · ");
+    });
+    return [...places, limit].filter(Boolean).join(" · ");
 }
 
 function listFor(userId, categoryId, lang, notice = "") {
     const config = settingsStore.getConfig();
-    return listPayload(availability.activeEntries(userId), { categoryId, notice, lang, placeOf: (e) => placeText(e, config) });
+    return listPayload(availability.activeEntries(userId), { categoryId, notice, lang, placeOf: (e) => placeText(e, config, lang) });
 }
 
 /** "Enter attendance" without a character of the version: say so and link the profile. */
@@ -155,6 +161,8 @@ async function onModal(interaction, kind, categoryId, lang) {
     // categoryId stays the panel's: the picker's versions and the raid hub's switches hang on it
     const session = { ...checked.value, ...one, categoryId, characterKey: pick ? pick.key : "", hidden };
     const token = createSession(uid, session);
+    // the leaders' names may have to be asked of Discord (bounded); the later steps read them from the cache
+    await loadFilterOptions(session, { config });
     return answer(picker(token, getSession(token, uid), config, lang));
 }
 
@@ -217,7 +225,7 @@ function onGuildBankButton(interaction, categoryId, config, lang) {
     if (!guildBank.guildBankChannelId(config, guildId)) return ephemeral(interaction, answerPayload(tr(lang, "The guild bank is not set up right now."), { lang }));
     const offer = offerOf(interaction, categoryId, config);
     if (offer.bank && offer.groups.length) return interaction.reply(pickPayload({ categoryId, bank: offer.bank, groups: offer.groups, lang }));
-    return interaction.showModal(requestModal(categoryId, lang));
+    return interaction.showModal(requestModal(categoryId, lang, mainVersionFor({ categoryId, config })));
 }
 
 /** An item picked in the pick card: its modal — or a word that it is gone meanwhile. */
@@ -226,7 +234,7 @@ function onGuildBankPick(interaction, categoryId, config, lang) {
     const offer = offerOf(interaction, categoryId, config);
     const item = offer.bank ? offer.groups.flatMap((g) => g.items).find((it) => it.itemId === itemId) : null;
     if (!item) return ephemeral(interaction, answerPayload(`⚠️ ${serviceText(lang, guildBank.NOT_OFFERED)}`, { lang }));
-    return interaction.showModal(itemModal({ categoryId, item, characters: guildBank.charactersFor(interaction.user.id, offer.bank), lang }));
+    return interaction.showModal(itemModal({ categoryId, item, characters: guildBank.charactersFor(interaction.user.id, offer.bank), lang, versionId: mainVersionFor({ categoryId, config }) }));
 }
 
 /** The values of a select in a submitted modal, [] when it is missing (the character select shows only with two or more). */
@@ -312,7 +320,10 @@ function offeredRaids(session, config) {
 function picker(token, session, config, lang, notice = "") {
     const raids = offeredRaids(session, config);
     const versions = versionsFor(session.categoryId, config);
-    return pickerPayload(token, session, raids, { profile: profiles.getProfile(session.userId), versions, notice, lang });
+    return pickerPayload(token, session, raids, {
+        profile: profiles.getProfile(session.userId), versions, notice, lang,
+        filters: filterOptions(session, { config }), filterLabel: filterText(session, lang, { config }),
+    });
 }
 
 /**
@@ -361,6 +372,14 @@ async function onPicker(interaction, token, action, lang) {
     }
     if (action === "r") {
         session.selected = (interaction.values || []).map(String);
+        saveSession(token, session);
+        return interaction.update(picker(token, session, config, lang));
+    }
+    // the filter: other raids are offered, so all of them are picked again
+    if (action === "d" || action === "w") {
+        const patch = action === "d" ? { weekdays: interaction.values || [] } : readWhoValues(interaction.values);
+        session.filter = filterOf({ filter: { ...filterOf(session), ...patch } });
+        session.selected = null;
         saveSession(token, session);
         return interaction.update(picker(token, session, config, lang));
     }

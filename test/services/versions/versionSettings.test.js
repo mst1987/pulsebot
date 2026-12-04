@@ -112,25 +112,55 @@ describe("services/versions/versionSettings", () => {
 
     describe("fillChar", () => {
         it("fills every placeholder and passes the result through the link check", () => {
-            expect(vs.fillChar("https://x.test/{char}/{char}", "A B")).toBe("https://x.test/A%20B/A%20B");
+            expect(vs.fillChar("https://x.test/{char}/{char}", "Nera")).toBe("https://x.test/Nera/Nera");
             expect(vs.fillChar("not a url {char}", "Nera")).toBe("");
             expect(vs.fillChar("", "Nera")).toBe("");
+        });
+
+        it("joins a first and last name with \"-\", the way Blizzard's armory finds them (Forever)", () => {
+            // Blizzard answers "Devi%20Ra" with 404, "Devi-Ra" with the character
+            expect(vs.fillChar("https://x.test/{char}", " Devi Ra ")).toBe("https://x.test/Devi-Ra");
+            expect(vs.fillChar("https://x.test/{char}", "Devi   Ra")).toBe("https://x.test/Devi-Ra");
+            expect(vs.fillChar("https://x.test/{char}", "Bärli Bär")).toBe("https://x.test/B%C3%A4rli-B%C3%A4r");
         });
     });
 
     describe("blizzardFor", () => {
         it("builds a client with the version's region, realm and namespace", () => {
+            const out = vs.blizzardFor("tbc", { config: config() });
+            expect(out.reason).toBe("");
+            expect(Blizzard).toHaveBeenCalledWith({
+                clientId: "id", clientSecret: "secret", region: "eu", realmSlug: "thunderstrike", realmless: false,
+                namespace: "profile-classicann-eu", versionId: "tbc", wowheadPath: "tbc",
+            });
+            expect(out).toMatchObject({ versionId: "tbc", namespace: "profile-classicann-eu", realmSlug: "thunderstrike" });
+        });
+
+        it("builds Forever's client without a realm: its characters have none, a stored realm is ignored", () => {
             const cfg = config({ versionSettings: normalizeVersionSettings({ tbc: TBC, forever: FOREVER }) });
             const out = vs.blizzardFor("forever", { config: cfg });
             expect(out.reason).toBe("");
             expect(Blizzard).toHaveBeenCalledWith({
-                clientId: "id", clientSecret: "secret", region: "eu", realmSlug: "everlook", namespace: "profile-forever-eu",
+                clientId: "id", clientSecret: "secret", region: "eu", realmSlug: "", realmless: true, namespace: "profile-forever-eu",
                 versionId: "forever", wowheadPath: "forever",
             });
-            expect(out).toMatchObject({ versionId: "forever", namespace: "profile-forever-eu", realmSlug: "everlook" });
+            expect(out).toMatchObject({ versionId: "forever", namespace: "profile-forever-eu", realmSlug: "" });
         });
 
-        it("builds no client for a version without a realm, and says which one", () => {
+        it("builds Forever's client from region and namespace alone", () => {
+            const cfg = config({ versionSettings: normalizeVersionSettings({ tbc: TBC, forever: { ...FOREVER, blizzardRealmSlug: "" } }) });
+            const out = vs.blizzardFor("forever", { config: cfg });
+            expect(out.reason).toBe("");
+            expect(Blizzard).toHaveBeenCalledWith(expect.objectContaining({ realmSlug: "", realmless: true, namespace: "profile-forever-eu" }));
+        });
+
+        it("still asks TBC for a realm", () => {
+            const cfg = config({ versionSettings: normalizeVersionSettings({ tbc: { ...TBC, blizzardRealmSlug: "" } }) });
+            expect(vs.blizzardFor("tbc", { config: cfg })).toMatchObject({ client: null, reason: "version_not_configured" });
+            expect(Blizzard).not.toHaveBeenCalled();
+        });
+
+        it("builds no client for a version without a namespace, and says which one", () => {
             const out = vs.blizzardFor("forever", { config: config() });
             expect(out.client).toBeNull();
             expect(out.reason).toBe("version_not_configured");

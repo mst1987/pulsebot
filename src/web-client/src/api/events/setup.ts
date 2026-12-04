@@ -104,6 +104,19 @@ export type SetupChecks = {
     leader?: { count: number; ok: boolean; candidates: string[] };
     /** #1037 "Loot verteilen": only for parallel raids with loaded loot data and the weight above 0. */
     loot?: SetupLootCheck;
+    /**
+     * #1038 even raids: only for parallel raids with strength data (also with the weight at 0,
+     * which only switches the balancing off), the same in every raid of the group. `strength` 0-100
+     * per raid over its placed raiders, `placed`/`size` = how full the raid is, `spread` = strongest
+     * minus weakest, `known` = the raiders with gear or attendance (0 = nobody, every raid neutral).
+     */
+    balance?: SetupBalanceCheck;
+};
+
+export type SetupBalanceCheck = {
+    spread: number;
+    known: number;
+    raids: { eventId: string; strength: number | null; placed: number; size: number }[];
 };
 
 /** Who wants a listed item in one raid (#1037), with where the wish comes from. */
@@ -198,6 +211,9 @@ export type ApprovedSetup = { version: number; approvedAt: number; approvedBy: s
 
 export type SetupJob = { status: "running" | "done" | "error"; error: string } | null;
 
+/** A buff or boss debuff of the version with the specs that bring it; `label` German, `labelEn` English. */
+export type SetupBuffDef = { key: string; label: string; labelEn: string; icon: string; providers: string[] };
+
 export type SetupEditorData = {
     eventId: string;
     event: { id: string; title: string; startTime: number; size: number; composition: Record<GameRole, number>; versionId: string; fairness: boolean; wishes: boolean };
@@ -207,10 +223,14 @@ export type SetupEditorData = {
      * of a category edits the setup but not yet the event (#725, opens with #728). Missing = no.
      */
     canEditEvent?: boolean;
+    /** Characters of this version have a last name (WoW Forever): a long one is shortened on a line. Missing = no. */
+    lastNames?: boolean;
     approved: ApprovedSetup | null;
     /** Only for the orga (raids write) — a reader never receives the draft. */
     setup?: StoredSetup | null;
     groupCount?: number;
+    /** Orga only: what the raid could have, for "what is there, what is missing, who brings it" (lib/signups/setupBuffs.ts). */
+    buffTable?: { raid: SetupBuffDef[]; party: SetupBuffDef[]; debuffs: SetupBuffDef[] };
     /** By user id; only on the page load — the page keeps it across moves. */
     attendance?: Record<string, SetupAttendance>;
     signupCount?: number;
@@ -431,6 +451,11 @@ export function getSetupSignup(eventId: string, userId: string): Promise<SetupSi
 /** Change a raider's signup as the orga — the answer is the editor's payload, the setup already following. */
 export function saveSetupSignup(eventId: string, input: SetupSignupInput): Promise<SetupEditorData & { warning?: string }> {
     return send("PUT", "/api/raids/setup/signup", { event: eventId, ...input });
+}
+
+/** Take one character out of a raider's signup, or (without `character`) the whole signup — answers like saveSetupSignup. */
+export function removeSetupSignup(eventId: string, input: { userId: string; character?: string }): Promise<SetupEditorData & { warning?: string }> {
+    return send("DELETE", "/api/raids/setup/signup", { event: eventId, ...input });
 }
 
 /** What PUT /api/raids/setup takes: who stands where, and what is locked. */

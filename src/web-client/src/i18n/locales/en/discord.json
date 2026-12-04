@@ -157,6 +157,7 @@
             "roleSync": "Role sync ({servers})",
             "roleSyncAny": "Role sync",
             "pugVersion": "PuG version role",
+            "twitchPing": "Twitch ping: {logins}",
             "roster": "Roster {name}: {kinds}",
             "rosterKind": {
                 "member": "member",
@@ -461,9 +462,6 @@
         }
     },
     "server": {
-        "label": "Server",
-        "none": "No server set (Settings › Discord).",
-        "offline": "bot missing",
-        "offlineSub": "The bot is not on this server – there is nothing to show here."
+        "none": "No server set (Settings › Discord)."
     }
 }

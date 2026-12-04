@@ -5,7 +5,8 @@
 //                  raid categories, raid defaults, logs, recruitment, raid
 //                  sheets, top items
 //   Alle Server  — what the whole bot shares: the server list and its links,
-//                  the external connections, game versions, dungeons, addons
+//                  the external connections, game versions, dungeons, addons,
+//                  the plan of each server
 //
 // Each section carries an icon of the app's set (#951), and the two that can be incomplete a count.
 
@@ -39,9 +40,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     // the active server's block
     { id: "berechtigungen", group: "server", icon: "permissions", adminOnly: true },
     { id: "kategorien", group: "server", icon: "categories" },
-    // #957 review: which version each of this server's categories plays (and the switch
-    // dialog, #738) - settings writers change it, so it never moved to "Alle Server"
-    { id: "kategorieversion", group: "server", icon: "catalog" },
     { id: "raids", group: "server", icon: "raids" },
     { id: "logs", group: "server", icon: "warcraftLogs" },
     { id: "recruitment", group: "server", icon: "recruitment" },
@@ -52,6 +50,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     { id: "raidhelper", group: "server", icon: "raidHelper", adminOnly: true, standalone: true },
     // #957: stays with the server - #952 turns it into a setting per server and version
     { id: "topitems", group: "server", icon: "loot", standalone: true },
+    // Twitch stream announcements of this server, saved on their own (docs/twitch.md)
+    { id: "twitch", group: "server", icon: "twitch", standalone: true },
 
     // the block "Alle Server"
     { id: "discordserver", group: "global", icon: "discordServer", adminOnly: true, standalone: true },
@@ -59,11 +59,13 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     { id: "vollAdmins", group: "global", icon: "fullAdmin", adminOnly: true },
     { id: "verbindungen", group: "global", icon: "apiToken", standalone: true },
     // #541: the main game version, hiding the others, version links, features and the launch -
-    // the categories that play another one are the server's (kategorieversion)
+    // which version each category plays is the server's (kategorien)
     { id: "spielversion", group: "global", icon: "catalog" },
     { id: "dungeons", group: "global", icon: "bestTimes" },
     // #818: the addons of the page "Addons" - saved on its own, full admins only (ADDON_KEYS)
     { id: "addons", group: "global", icon: "addons", adminOnly: true, standalone: true },
+    // #1080: which plan each server is on - saved on its own, full admins only
+    { id: "serverplans", group: "global", icon: "settings", adminOnly: true, standalone: true },
 ];
 
 /** Sidebar entry and the part head's title, in the active language. */
@@ -94,6 +96,7 @@ export const LEGACY_SECTIONS: Record<string, string> = {
     warcraftlogs: "verbindungen",
     lootsync: "verbindungen",
     raidchars: "kategorien",
+    kategorieversion: "kategorien",
     loot: "topitems",
 };
 

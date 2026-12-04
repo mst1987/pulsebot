@@ -81,6 +81,18 @@ describe("Einträge", () => {
             { guildId: "g1", categoryIds: [] }, { guildId: "", categoryIds: ["c9", "c8"] },
         ]);
     });
+
+    it("speichert den Filter bereinigt, ohne Angabe schränkt er nichts ein", () => {
+        const NONE = { weekdays: [], leaderIds: [], seriesIds: [] };
+        expect(store.addEntry(entry()).entry.filter).toEqual(NONE);
+        const { id, filter } = store.addEntry(entry({ filter: { weekdays: [6, "4", 9], leaderIds: ["l1", "l1", ""], seriesIds: "x" } })).entry;
+        expect(filter).toEqual({ weekdays: [4, 6], leaderIds: ["l1"], seriesIds: [] });
+        expect(store.updateEntry(id, { comment: "Reise" }).entry.filter).toEqual(filter);
+        expect(store.updateEntry(id, { filter: { seriesIds: ["cat1"] } }).entry.filter).toEqual({ ...NONE, seriesIds: ["cat1"] });
+        expect(store.getEntry(id).filter.seriesIds).toEqual(["cat1"]);
+        const many = Array.from({ length: 40 }, (_, i) => `l${i}`);
+        expect(store.filterValue({ leaderIds: many }).leaderIds).toHaveLength(25);
+    });
 });
 
 describe("Panels", () => {

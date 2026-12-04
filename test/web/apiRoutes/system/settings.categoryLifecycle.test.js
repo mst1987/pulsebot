@@ -4,7 +4,7 @@
 const { json, routerClient } = require("../../../helpers/http");
 
 jest.mock("../../../../src/web/http/auth", () => ({
-    getUser: jest.fn(), getRealUser: jest.fn(), setViewAs: jest.fn(() => true), csrfToken: jest.fn(), checkCsrf: jest.fn(), setActiveGuild: jest.fn(),
+    getUser: jest.fn(), getRealUser: jest.fn(), setViewAs: jest.fn(() => true), csrfToken: jest.fn(), checkCsrf: jest.fn(), setActiveGuild: jest.fn(), getUserWithoutRank: jest.fn(() => null),
 }));
 jest.mock("../../../../src/services/discord/languageChange", () => ({ afterServerLangChange: jest.fn(async () => ({})) }));
 jest.mock("../../../../src/services/signups/availabilityPanel", () => ({ refreshPanels: jest.fn(() => Promise.resolve({})) }));
@@ -32,9 +32,9 @@ jest.mock("../../../../src/services/versions/contentVersions", () => ({
     upcomingByVersion: jest.fn(() => ({})), versionsWithData: jest.fn(() => new Set()), archiveExport: jest.fn(), archiveCsv: jest.fn(),
 }));
 jest.mock("../../../../src/stores/events/eventSeriesStore", () => ({
-    getSeries: jest.fn((id) => (id === "gone" ? { categoryId: "gone", enabled: true, weekdays: [1], time: "19:30" } : null)),
+    seriesOfCategory: jest.fn((id) => (id === "gone" ? [{ id: "gone", categoryId: "gone", enabled: true, weekdays: [1], time: "19:30" }] : [])),
     listSeries: jest.fn(() => ({ gone: { categoryId: "gone", enabled: true } })),
-    deleteSeries: jest.fn(() => true),
+    deleteSeriesOfCategory: jest.fn(() => 1),
 }));
 jest.mock("../../../../src/stores/settings/configStore", () => ({
     ...jest.requireActual("../../../../src/stores/settings/configStore"),
@@ -94,16 +94,23 @@ describe("web/apiRoutes/settings: categories per server (#925)", () => {
             { categoryPlanning: { far: "sheet" } },
             { categoryIds: ["mon", "gone"], serverSettingsGuildId: "g1" },
             { categoryIds: ["mon", "gone", "far", "unknown"], categoryVersion: { ...FOREIGN.categoryVersion, unknown: "tbc" }, serverSettingsGuildId: "g1" },
-            { categoryVersion: { mon: "tbc", gone: "tbc" } },
         ];
+        const seen = [];
         for (const body of tries) {
             const res = await patch("/api/settings", body);
-            expect([res.writeHead.mock.calls[0][0], json(res).error.code]).toEqual([403, "other_server"]);
+            seen.push([res.writeHead.mock.calls[0][0], json(res).error && json(res).error.code]);
         }
+        expect(seen).toEqual(tries.map(() => [403, "other_server"]));
         // #957: the reminder rules are full admins' only - even its own server's
         const reminders = await patch("/api/settings", { categoryReminders: FOREIGN.categoryReminders });
         expect([reminders.writeHead.mock.calls[0][0], json(reminders).error.code]).toEqual([403, "forbidden"]);
         expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+        // #1073 part B: bound to the server like the rank - a map without "far" keeps "far", it removes nothing
+        settingsStore.saveConfig.mockImplementation((cfg) => cfg);
+        const shorter = await patch("/api/settings", { categoryVersion: { mon: "tbc", gone: "tbc" } });
+        expect(shorter.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+        expect(settingsStore.saveConfig.mock.calls[0][0].categoryVersion.far).toBe("tbc");
+        settingsStore.saveConfig.mockClear();
         // its own server's categories - and the whole maps sent back unchanged - are fine
         settingsStore.saveConfig.mockReturnValue(FOREIGN);
         const own = await patch("/api/settings", { categoryPlanning: { mon: "sheet" }, categoryVersion: FOREIGN.categoryVersion });
@@ -246,15 +253,15 @@ describe("web/apiRoutes/settings: a category's life (#744)", () => {
         expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
         expect(settingsStore.saveConfig).toHaveBeenLastCalledWith({ categoryIds: ["mon"] });
         expect(json(res).data.deactivatedCategories).toEqual([
-            { categoryId: "gone", series: { enabled: true, weekdays: [1], time: "19:30" }, reminders: true, upcoming: 0 },
+            { categoryId: "gone", series: [{ enabled: true, weekdays: [1], time: "19:30" }], reminders: true, upcoming: 0 },
         ]);
-        expect(seriesStore.deleteSeries).not.toHaveBeenCalled();
+        expect(seriesStore.deleteSeriesOfCategory).not.toHaveBeenCalled();
     });
 
     it("previews what a save would pause, with names", async () => {
         const res = await get("/api/settings/category-deactivate", { next: "mon", guild: "g1" });
         expect(json(res).data).toEqual({
-            categories: [{ categoryId: "gone", name: "TBC Montag", series: { enabled: true, weekdays: [1], time: "19:30" }, reminders: true, upcoming: 0 }],
+            categories: [{ categoryId: "gone", name: "TBC Montag", series: [{ enabled: true, weekdays: [1], time: "19:30" }], reminders: true, upcoming: 0 }],
             emptyBlocked: false,
         });
         const empty = await get("/api/settings/category-deactivate", { next: "", guild: "g1" });
@@ -265,7 +272,7 @@ describe("web/apiRoutes/settings: a category's life (#744)", () => {
         const res = await get("/api/settings");
         const missing = json(res).data.missingCategories;
         expect(missing.map((c) => [c.categoryId, c.name])).toEqual([["gone", "TBC Montag"]]);
-        expect(missing[0]).toMatchObject({ active: true, reminders: true, series: { enabled: true } });
+        expect(missing[0]).toMatchObject({ active: true, reminders: true, series: [{ enabled: true }] });
         // the bot offline: nothing is marked
         discord.getClient.mockReturnValue(null);
         expect(json(await get("/api/settings")).data.missingCategories).toEqual([]);
@@ -275,7 +282,7 @@ describe("web/apiRoutes/settings: a category's life (#744)", () => {
         const res = await post("/api/settings/category-close", { categoryId: "gone" });
         expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
         expect(json(res).data).toMatchObject({ ok: true, name: "TBC Montag", removed: { series: true, reminders: true, active: true, kaders: 1 } });
-        expect(seriesStore.deleteSeries).toHaveBeenCalledWith("gone");
+        expect(seriesStore.deleteSeriesOfCategory).toHaveBeenCalledWith("gone");
         expect(configStore.dropCategoryEntries).toHaveBeenCalledWith("gone", expect.arrayContaining(["categoryReminders", "categoryRoles"]));
 
         const still = await post("/api/settings/category-close", { categoryId: "mon" });
@@ -334,7 +341,7 @@ describe("web/apiRoutes/settings: a category's life (#744)", () => {
         auth.getUser.mockReturnValue({ id: "7", name: "Bob", isAdmin: false, access: { settings: { read: true, write: false } } });
         const res = await post("/api/settings/category-close", { categoryId: "gone" });
         expect(res.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
-        expect(seriesStore.deleteSeries).not.toHaveBeenCalled();
+        expect(seriesStore.deleteSeriesOfCategory).not.toHaveBeenCalled();
     });
 
     it("never reads a category as deleted without a proven server", async () => {
@@ -345,7 +352,7 @@ describe("web/apiRoutes/settings: a category's life (#744)", () => {
         const res = await post("/api/settings/category-close", { categoryId: "gone" });
         expect(res.writeHead).toHaveBeenCalledWith(409, expect.any(Object));
         expect(json(res).error.code).toBe("category_server_unknown");
-        expect(seriesStore.deleteSeries).not.toHaveBeenCalled();
+        expect(seriesStore.deleteSeriesOfCategory).not.toHaveBeenCalled();
         expect(configStore.dropCategoryEntries).not.toHaveBeenCalled();
     });
 });
@@ -519,7 +526,7 @@ describe("web/apiRoutes/settings: raid categories per server (#926)", () => {
             const known = await post("/api/settings/category-close", { categoryId: "f2" });
             expect(json(known).error.code).toBe("category_server_unknown");
             expect(configStore.dropCategoryEntries).not.toHaveBeenCalled();
-            expect(seriesStore.deleteSeries).not.toHaveBeenCalled();
+            expect(seriesStore.deleteSeriesOfCategory).not.toHaveBeenCalled();
         });
 
         it("bot not on F: still nothing reads as deleted or can be closed", async () => {

@@ -6,6 +6,7 @@ import { itemQualityProps } from "../../../lib/wow/itemQuality";
 import { Modal } from "../../../components/ui/overlay/Modal";
 import { Button, buttonClass } from "../../../components/ui/Button";
 import Badge from "../../../components/ui/Badge";
+import { EditIcon } from "../../../components/ui/icons/icons";
 import WowIcon from "../../../components/ui/icons/WowIcon";
 import { reasonToneClass } from "../../../components/loot/LootBadges";
 import { classColorProps } from "../../../components/character/ClassSpec";
@@ -22,7 +23,11 @@ function daysAgo(ms: number, t: TFunction): string {
     return t("common.relDay.daysAgo", { count: days });
 }
 
-export default function PlayerModal({ ctx, player, onClose }: { ctx: RaidCtx; player: PlayerRef | null; onClose: () => void }) {
+export default function PlayerModal({ ctx, player, onClose, onEditSignup }: {
+    ctx: RaidCtx; player: PlayerRef | null; onClose: () => void;
+    /** "Anmeldung bearbeiten": only where the orga may change this raid's signups */
+    onEditSignup?: (player: PlayerRef) => void;
+}) {
     const t = useT();
     const summary = player ? ctx.data.playerSummaries?.[player.name.trim().toLowerCase()] : undefined;
     const status = player?.status;
@@ -36,6 +41,11 @@ export default function PlayerModal({ ctx, player, onClose }: { ctx: RaidCtx; pl
             footer={player && (
                 <>
                     <Button variant="ghost" onClick={onClose}>{t("common.close")}</Button>
+                    {onEditSignup && player.signupUserId && (
+                        <Button variant="ghost" icon={<EditIcon />} onClick={() => onEditSignup(player)} data-tip={t("raidModals.player.editSignup")} data-tip-sub={t("raidModals.player.editSignupSub")}>
+                            {t("raidModals.player.editSignup")}
+                        </Button>
+                    )}
                     <Link className={buttonClass("primary", "md", true)} to={`/history/char?name=${encodeURIComponent(player.name)}`} onClick={onClose}>
                         <WowIcon name="members" size={22} />{t("raidModals.player.charPage")}
                     </Link>

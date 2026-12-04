@@ -212,6 +212,22 @@ describe("buildOverview", () => {
         expect(ids("")).toEqual(["older", "onG1", "onG2"]);
     });
 
+    it("an absence limited to weekdays counts only on those, a limited one is never a long one", () => {
+        entry("thu", "2030-03-18", "2030-04-30", { filter: { weekdays: [4] } });
+        entry("fri", "2030-03-18", "2030-03-28", { filter: { weekdays: [5] } });
+        entry("sunOnly", "2030-03-21", "2030-03-30", { filter: { weekdays: [7] } });
+        entry("lead", "2030-03-18", "2030-04-30", { filter: { leaderIds: ["l1"] } });
+        entry("all", "2030-03-18", "2030-04-30");
+        const view = overview.buildOverview({ now: NOW });
+        expect(view.tiles.today.sort()).toEqual(["all", "lead", "thu"]); // a Thursday
+        // next week is 25 to 31 March: the Friday entry ends on Thursday, the Sunday one on Saturday
+        expect(view.tiles.nextWeek.sort()).toEqual(["all", "lead", "thu"]);
+        expect(view.tiles.long).toEqual(["all"]);
+        const row = view.raiders.find((r) => r.userId === "thu");
+        expect(row).toMatchObject({ longest: 0, long: false });
+        expect(row.periods[0].filter).toEqual({ weekdays: [4], leaders: [], series: [] });
+    });
+
     it("a server-wide entry whose server has no active category shows only without a filter", () => {
         mockConfig = { categoryIds: ["mon"], guildId: "g1", discordServers: { servers: [{ guildId: "g1" }, { guildId: "g2" }] } };
         mockEvents.set("eh-a", raid("eh-a", "2030-03-25", { guildId: "g1" }));
@@ -233,6 +249,14 @@ describe("buildOverview", () => {
         expect(view.raids.map((r) => r.id)).toEqual(["eh-b"]);
         expect(view.categories.map((c) => c.id)).toEqual(["wed"]);
         expect(overview.buildOverview({ now: NOW, guildId: "g1" }).raiders.map((r) => r.userId).sort()).toEqual(["both", "older", "onG1"]);
+    });
+
+    it("lists with `showEntry` only the entries it lets through, without it all (#1072)", () => {
+        entry("scoped", "2030-03-24", "2030-03-30", { scope: [{ guildId: "g1", categoryIds: [] }] });
+        entry("older", "2030-03-24", "2030-03-30");
+        const shown = overview.buildOverview({ now: NOW, showEntry: (e) => e.userId === "scoped" });
+        expect(shown.raiders.map((r) => r.userId)).toEqual(["scoped"]);
+        expect(overview.buildOverview({ now: NOW }).raiders.map((r) => r.userId).sort()).toEqual(["older", "scoped"]);
     });
 });
 
@@ -268,6 +292,15 @@ describe("raiderDetail", () => {
         expect(older).toMatchObject({ scope: [{ guildId: "", name: "", categories: [{ id: "wed", name: "Mittwoch" }] }], characters: [], categoryName: "Mittwoch" });
     });
 
+    it("says what an entry is limited to", () => {
+        entry("u1", "2030-03-25", "2030-03-30", { filter: { weekdays: [4, 6], leaderIds: ["l1"] } });
+        entry("u1", "2030-04-10", "2030-04-12");
+        expect(overview.raiderDetail("u1", { now: NOW }).entries.map((e) => e.filter).sort((a, b) => b.weekdays.length - a.weekdays.length)).toEqual([
+            { weekdays: [4, 6], leaders: [{ id: "l1", name: "" }], series: [] },
+            { weekdays: [], leaders: [], series: [] },
+        ]);
+    });
+
     it("with `guildId` lists only the entries and last raids of that server", () => {
         mockConfig = { ...mockConfig, guildId: "g1", discordServers: { servers: [{ guildId: "g1" }, { guildId: "g2" }] } };
         mockEvents.set("eh-a", raid("eh-a", "2030-03-11", { guildId: "g1" }));
@@ -279,6 +312,14 @@ describe("raiderDetail", () => {
         const detail = overview.raiderDetail("u1", { now: NOW, guildId: "g2" });
         expect(detail.entries.map((e) => e.from)).toEqual(["2030-04-01"]);
         expect(detail.history.map((h) => h.eventId)).toEqual(["eh-b"]);
+    });
+
+    it("lists with `showEntry` only the entries it lets through, without it all (#1072)", () => {
+        entry("u1", "2030-03-25", "2030-03-30");
+        entry("u1", "2030-04-01", "2030-04-05");
+        const shown = overview.raiderDetail("u1", { now: NOW, showEntry: (e) => e.from === "2030-03-25" });
+        expect(shown.entries.map((e) => e.from)).toEqual(["2030-03-25"]);
+        expect(overview.raiderDetail("u1", { now: NOW }).entries.map((e) => e.from)).toEqual(["2030-04-01", "2030-03-25"]);
     });
 });
 

@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useState } from "react";
+import { Suspense, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import ThemeToggle from "./ThemeToggle";
 import LangToggle from "./LangToggle";
@@ -21,7 +21,11 @@ import { pageAudience } from "../../lib/app/orgaArea";
 import { OrgaChip } from "../ui/layout/OrgaZone";
 import { t as tr, tOr, useLang, useT } from "../../i18n";
 
-export type ShellContext = { user: SessionUser };
+export type ShellContext = {
+    user: SessionUser;
+    /** the server the sidebar names (ServerHeader), the one the API answers for ("" = none chosen) */
+    activeGuildId: string;
+};
 
 // The menu entries come from src/config/menu.json, the one list the SSR chrome
 // of the report pages (src/web/adminChrome.js) renders too. `areas` are the
@@ -136,7 +140,6 @@ function DeployLine({ user }: { user: SessionUser }) {
 
 export default function Shell({ user, guilds, activeGuildId, content }: ShellContext & {
     guilds: SessionGuild[];
-    activeGuildId: string;
     /** The content switch (#563); missing = no switch, the server picks the main version. */
     content?: ContentInfo | null;
 }) {
@@ -159,6 +162,22 @@ export default function Shell({ user, guilds, activeGuildId, content }: ShellCon
     }, [location.pathname]);
     const crumb = subCrumb(location.pathname, new URLSearchParams(location.search))
         ?? (pageCrumb && pageCrumb.path === location.pathname ? pageCrumb.label : null);
+
+    // The topbar wraps on a narrow window, so what sticks under it reads its real height.
+    const topbar = useRef<HTMLElement>(null);
+    useLayoutEffect(() => {
+        const el = topbar.current;
+        if (!el) return undefined;
+        const root = document.documentElement;
+        const measure = () => root.style.setProperty("--topbar-h", `${el.offsetHeight}px`);
+        measure();
+        const seen = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+        seen?.observe(el);
+        return () => {
+            seen?.disconnect();
+            root.style.removeProperty("--topbar-h");
+        };
+    }, []);
 
     return (
         <ContentVersionProvider content={content} neutral={neutral}>
@@ -200,7 +219,7 @@ export default function Shell({ user, guilds, activeGuildId, content }: ShellCon
                 {/* On a phone the open drawer covers the burger: a tap beside it closes it. */}
                 {menuOpen && <button type="button" className="side-scrim" aria-label={t("shell.menuClose")} onClick={() => setMenuOpen(false)} />}
                 <div className="main">
-                    <header className={orgaAudience ? "topbar is-orga" : "topbar"}>
+                    <header ref={topbar} className={orgaAudience ? "topbar is-orga" : "topbar"}>
                         <IconButton className="menu-toggle" icon={<BurgerIcon />} tip={t("shell.menuToggle")} onClick={() => setMenuOpen((o) => !o)} />
                         <div className="crumbs">
                             <Link to="/">{t("shell.crumb.menu")}</Link> <span className="crumb-sep">/</span>{" "}
@@ -233,7 +252,7 @@ export default function Shell({ user, guilds, activeGuildId, content }: ShellCon
                         <PageCrumbContext.Provider value={setCrumb}>
                             <ChunkErrorBoundary resetKey={location.pathname}>
                                 <Suspense fallback={<RaidLoader />}>
-                                    <Outlet context={{ user } satisfies ShellContext} />
+                                    <Outlet context={{ user, activeGuildId } satisfies ShellContext} />
                                 </Suspense>
                             </ChunkErrorBoundary>
                         </PageCrumbContext.Provider>

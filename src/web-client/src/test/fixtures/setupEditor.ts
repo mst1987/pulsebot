@@ -64,6 +64,14 @@ export function editorData(over: Partial<SetupEditorData> = {}, setup: Partial<S
         approved: null,
         setup: storedSetup({ ...lineup(), ...setup }),
         groupCount: 5,
+        buffTable: {
+            raid: [
+                { key: "intellect", label: "Arkane Brillanz", labelEn: "Arcane Intellect", icon: "spell_holy_magicalsentry", providers: ["mage-fire"] },
+                { key: "motw", label: "Gabe der Wildnis", labelEn: "Mark of the Wild", icon: "spell_nature_regeneration", providers: ["druid-feral"] },
+            ],
+            party: [],
+            debuffs: [{ key: "armor", label: "Rüstung zerreißen", labelEn: "Sunder Armor", icon: "ability_warrior_sunder", providers: ["warrior-protection"] }],
+        },
         attendance: {},
         signupCount: 4,
         absent: 0,

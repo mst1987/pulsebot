@@ -23,12 +23,15 @@
 
 const { buildClasses } = require("./classes");
 const { buildBuffs } = require("./buffs");
+const { buildDebuffs } = require("./debuffs");
 const { CLASSIC_PROFESSIONS } = require("./professions");
 
 const classes = buildClasses();
 
 // What 1.12 does not have.
 const EXCLUDED_BUFFS = ["commandingShout", "wrathOfAir", "totemOfWrath", "vampiricTouch"];
+// The debuffs came with TBC talents (no such spell in Wowhead's Classic database, checked 04.12.2026).
+const EXCLUDED_DEBUFFS = ["misery", "exposeWeakness", "bloodFrenzy", "mangle"];
 
 const instances = [
     {
@@ -139,6 +142,13 @@ module.exports = {
     id: "classic",
     label: "Classic Era",
     short: "Classic",
+    // Examples for input hints; see tbc.js.
+    examples: {
+        short: "MC + Ony",
+        tag: "mc-ony",
+        de: { raid: "Geschmolzener Kern", raids: "Geschmolzener Kern + Onyxias Hort", item: "Erheblicher Manatrank" },
+        en: { raid: "Molten Core", raids: "Molten Core + Onyxia's Lair", item: "Major Mana Potion" },
+    },
     // The version's launcher icon, shared with TBC Anniversary; see tbc.js.
     icon: "/versions/classic.png",
     // The version's colour in the web admin (#742, dark theme); see tbc.js. A neutral grey-blue.
@@ -146,13 +156,18 @@ module.exports = {
     // Main professions for "Mein Profil" (Berufe): TBC's without Jewelcrafting, up to 300.
     professions: CLASSIC_PROFESSIONS,
     professionSkillMax: 300,
+    // The level cap; see tbc.js.
+    characterLevelMax: 60,
     // The raid plan's assignment types this version has not (#751, services/raidplan/raidplanConstants.js):
     // Misdirection is new in TBC - Classic's hunter has no such spell.
     raidplanTypesLeftOut: ["md"],
     classes,
     instances,
     ...buildBuffs(classes, { exclude: EXCLUDED_BUFFS }),
+    // Insect Swarm is a Restoration talent in Classic, Balance from TBC on.
+    raidDebuffs: buildDebuffs(classes, { exclude: EXCLUDED_DEBUFFS, specs: { insectSwarm: ["Restoration"] } }),
     EXCLUDED_BUFFS,
+    EXCLUDED_DEBUFFS,
     // The standard values of Einstellungen → Spielversion (#553), only what was
     // checked against the services themselves (Sept 2026):
     //   namespace  profile-classic1x-<region> — Blizzard's namespace of the Era

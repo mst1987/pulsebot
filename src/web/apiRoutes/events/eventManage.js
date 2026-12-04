@@ -9,17 +9,19 @@
 //   POST /api/raids/manage/signups                     { event, open }
 //   GET  /api/raids/manage/raider?event=               who can be signed up, with characters
 //   POST /api/raids/manage/raider                      { event, userId, character, spec, status, comment }
-//   POST /api/raids/manage/raider/remove               { event, userId }
 //   POST /api/raids/manage/cancel                      { event, reason, archiveChannel, notify }
 //   POST /api/raids/manage/reopen                      { event }
 //   POST /api/raids/manage/delete                      { event, archiveChannel, notify, confirmStarted }
 //   POST /api/raids/manage/recreate-channel            { event } — the event's channel was deleted (#537)
-const { ok } = require("../../http/apiResponse");
-const { withUser } = require("../../http/apiHandler");
+const { ok, error: apiError } = require("../../http/apiResponse");
+const { withUser, categoryOrgaOfAll } = require("../../http/apiHandler");
 const { sendResult } = require("../../http/apiResult");
 const { q } = require("../../http/apiParams");
 const { activeGuildFor } = require("../../http/activeGuild");
+const { onlyByRank, rolesCountForSharedData, raiderReachFor, visibleRaidersFor, outsideReach, membersUnavailable, MEMBERS_UNAVAILABLE, OTHER_SERVER } = require("../../http/serverQuery");
+const { userCan, userIsOrga } = require("../../../config/permissions");
 const manage = require("../../../services/events/eventManage");
+const { getSignup } = require("../../../stores/events/signupStore");
 
 // "Event verwalten" is the orga's (permissions.userIsOrga): a raider role that holds `raids`
 // write is still no orga, so every path here wants the orga as well as its right.
@@ -36,6 +38,41 @@ const BY_QUERY = (body, query) => query.get("event");
 const reader = (fn) => withUser({ orgaScoped: BY_QUERY, write: "raids" }, fn);
 /** A write: CSRF, JSON body - the orga with `raids` write, or the orga of the raid's category. */
 const action = (fn) => withUser({ orgaScoped: BY_EVENT, write: "raids", csrf: true, body: true, archived: BY_EVENT }, fn);
+
+/**
+ * Whether only the server-admin rank (#1072) or what a server without the mark gives (#1073) makes
+ * `user` the orga of this raid: neither its roles (the orga with `raids` write) nor its roster (a
+ * manager of the raid's category, named by role too, so only on a trusted server) would. Profiles are
+ * global, so such a caller sees and changes less of them; everybody else keeps what they had.
+ */
+async function raidOnlyByRank(user, req, eventId) {
+    if (!onlyByRank(user, req, (roles) => userIsOrga(roles) && userCan(roles, "raids", "write"))) return false;
+    if (!rolesCountForSharedData(req)) return true;
+    // required here, not at the top: tests of this route mock auth without this export
+    const { getUserWithoutRank } = require("../../http/auth");
+    return !(await categoryOrgaOfAll(getUserWithoutRank(req), eventId, req));
+}
+
+/**
+ * Why the rank alone may not name this account in a raid, "" when it may: a signup shows its
+ * character, class and gear, all global, so only somebody of the active server or already signed up
+ * to the raid. An unknown member list counts as no proof (serverQuery.outsideReach).
+ */
+async function rankRefusal(user, req, eventId, userId) {
+    const uid = String(userId ?? "").trim();
+    if (!uid || uid === String(user.id) || getSignup(eventId, uid)) return "";
+    return outsideReach(await raiderReachFor(user, req, { membersOnly: true }), uid);
+}
+
+/**
+ * Why the orga of this server may not name this account in a raid, "" when it may (#1077): a signup
+ * writes a missing character into the global profile and shows what the profile holds, so only a
+ * raider the server may see. A missing id is left to the service. A full admin reaches everybody.
+ */
+async function orgaRefusal(user, req, userId) {
+    const uid = String(userId ?? "").trim();
+    return uid ? outsideReach(await raiderReachFor(user, req), uid) : "";
+}
 
 const getManage = reader(async ({ req, res, query }) => {
     sendResult(res, await manage.manageInfo({ guildId: activeGuildFor(req), eventId: q.str(query, "event") }));
@@ -58,21 +95,24 @@ const postSignups = action(async ({ user, body, req, res }) => {
     sendResult(res, await manage.setSignupsOpen({ guildId: activeGuildFor(req), eventId: body.event, open: body.open === true, user, byName: user.name }));
 });
 
-const getRaiderCandidates = reader(async ({ req, res, query }) => {
-    sendResult(res, await manage.raiderCandidates({ guildId: activeGuildFor(req), eventId: q.str(query, "event") }));
+const getRaiderCandidates = reader(async ({ user, req, res, query }) => {
+    const eventId = q.str(query, "event");
+    const limit = await raidOnlyByRank(user, req, eventId) ? { ownServerOnly: true } : { visibleIds: await visibleRaidersFor(user, req) };
+    sendResult(res, await manage.raiderCandidates({ guildId: activeGuildFor(req), eventId, ...limit }));
 });
 
 const postRaider = action(async ({ user, body: b, req, res }) => {
+    const onlyRank = await raidOnlyByRank(user, req, b.event);
+    const refusal = onlyRank ? await rankRefusal(user, req, b.event, b.userId) : await orgaRefusal(user, req, b.userId);
+    if (refusal === MEMBERS_UNAVAILABLE) return membersUnavailable(res);
+    if (refusal) return apiError(res, 403, "other_server", OTHER_SERVER);
     sendResult(res, await manage.addRaider({
+        ...(onlyRank ? { keepProfiles: true } : {}),
         guildId: activeGuildFor(req), eventId: b.event, userId: b.userId, character: b.character, spec: b.spec,
         // further own characters, "kann auch mit" (#293)
         alternates: Array.isArray(b.alternates) ? b.alternates : undefined,
         status: b.status || "signed", comment: b.comment, user, byName: user.name,
     }));
-});
-
-const postRaiderRemove = action(async ({ user, body, req, res }) => {
-    sendResult(res, await manage.removeRaider({ guildId: activeGuildFor(req), eventId: body.event, userId: body.userId, user, byName: user.name }));
 });
 
 const postCancel = action(async ({ user, body, req, res }) => {
@@ -108,7 +148,6 @@ const routes = [
     { method: "POST", path: "/api/raids/manage/signups", handler: postSignups, area: "raids" },
     { method: "GET", path: "/api/raids/manage/raider", handler: getRaiderCandidates, area: "raids" },
     { method: "POST", path: "/api/raids/manage/raider", handler: postRaider, area: "raids" },
-    { method: "POST", path: "/api/raids/manage/raider/remove", handler: postRaiderRemove, area: "raids" },
     { method: "POST", path: "/api/raids/manage/cancel", handler: postCancel, area: "raids" },
     { method: "POST", path: "/api/raids/manage/reopen", handler: postReopen, area: "raids" },
     { method: "POST", path: "/api/raids/manage/delete", handler: postDelete, area: "raids" },
@@ -116,6 +155,6 @@ const routes = [
 ];
 
 module.exports = {
-    getManage, getMovePreview, postMove, postSignups, getRaiderCandidates, postRaider, postRaiderRemove, postCancel, postReopen, postDelete, postRecreateChannel,
+    getManage, getMovePreview, postMove, postSignups, getRaiderCandidates, postRaider, postCancel, postReopen, postDelete, postRecreateChannel,
     routes,
 };

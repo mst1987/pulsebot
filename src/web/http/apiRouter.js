@@ -8,7 +8,8 @@
 const { error } = require("./apiResponse");
 const { AppError } = require("./apiResult");
 const auth = require("./auth");
-const { gate } = require("./apiAccess");
+const { gate, planRefusal } = require("./apiAccess");
+const { activeGuildFor } = require("./activeGuild");
 const { find, methodsFor } = require("./routeTable");
 
 /**
@@ -30,12 +31,15 @@ async function handle(pathname, req, res, url) {
     try {
         // a session from before #925 gets its per-server rights before the gate looks at them
         if (typeof auth.ensureAccess === "function") await auth.ensureAccess(req);
+        const route = find(req.method, pathname);
+        // On data of every server the rank of one does not count (routeTable.js): from
+        // here on the gate and the handler read the user without it (auth.getUser).
+        if (route && route.sharedData) req.sharedDataRoute = true;
         const denied = await gate(pathname, req.method, auth.getUser(req), req);
         if (denied) {
             error(res, denied.status, denied.code, denied.message);
             return true;
         }
-        const route = find(req.method, pathname);
         if (!route) {
             const allowed = methodsFor(pathname);
             if (allowed.length) {
@@ -43,6 +47,11 @@ async function handle(pathname, req, res, url) {
             } else {
                 error(res, 404, "not_found", "Unbekannter API-Endpunkt.");
             }
+            return true;
+        }
+        const refused = planRefusal(route, () => activeGuildFor(req));
+        if (refused) {
+            error(res, refused.status, refused.code, refused.message);
             return true;
         }
         await route.handler(req, res, url);

@@ -13,8 +13,9 @@
 // It lives in services/ and not in web/ so the guild bank (services/guildbank)
 // can ask it as well (test/docs/layering.test.js).
 const { getConfig } = require("../../../stores/settings/settingsStore");
-const { eventGuildIds, serverLabel } = require("../roles/guildRoles");
-const { resolveGuildAccess, accessForGuild } = require("../members/userAccess");
+const { eventGuildIds, serverLabel, serverIsTrusted } = require("../roles/guildRoles");
+const { resolveGuildAccess, computeGuildAccess, accessForGuild, sharedDataAccess } = require("../members/userAccess");
+const logger = require("../../../logger").child("ingestServers");
 const categoryOrga = require("../../roster/categoryOrga");
 const discord = require("../discord");
 const { listKnownCategories } = require("../../categories/categoryNames");
@@ -32,12 +33,15 @@ const str = (v) => (v === null || v === undefined ? "" : String(v)).trim();
  *   `guildAccess`: a computeGuildAccess() result to reuse instead of asking Discord. The profile
  *   route (web/apiRoutes/loot/syncKeys.js) passes the session's (auth.sessionGuildAccess), so a page view
  *   never waits on a member lookup; the /api/ingest/* routes leave it out and ask anew.
+ *   `rolesOnly`: what counts for what every server shares (#1072, #1073). For an upload that is tied
+ *   to no server: no server-admin rank, and roles and a category's managers on a trusted server only.
  */
-async function orgaServersOf(userId, { config, guildAccess, cache, memberRoleIds } = {}) {
+async function orgaServersOf(userId, { config, guildAccess, cache, memberRoleIds, rolesOnly = false } = {}) {
     const uid = str(userId);
     if (!uid) return [];
     const cfg = config || getConfig();
-    const access = guildAccess || await resolveGuildAccess(uid);
+    const known = guildAccess || await resolveGuildAccess(uid);
+    const access = rolesOnly ? sharedDataAccess(known, uid, cfg) : known;
     const shared = cache || categoryOrga.createCache();
     const out = [];
     for (const gid of eventGuildIds(cfg)) {
@@ -45,11 +49,12 @@ async function orgaServersOf(userId, { config, guildAccess, cache, memberRoleIds
             out.push({ guildId: gid, role: "admin" });
             continue;
         }
-        const rights = accessForGuild(access, uid, gid);
+        const rights = accessForGuild(access, uid, gid, cfg);
         if (rights.isOrga) {
             out.push({ guildId: gid, role: "orga" });
             continue;
         }
+        if (rolesOnly && !serverIsTrusted(gid, cfg)) continue;
         const user = { id: uid, ...rights };
         if (await categoryOrga.isAnyCategoryManager(user, { config: cfg, guildId: gid, cache: shared, memberRoleIds })) {
             out.push({ guildId: gid, role: "category" });
@@ -76,6 +81,41 @@ async function serversOfToken(token, opts = {}) {
 }
 
 /**
+ * Whether what a sync key uploads for `guildId` may teach the shared character store (the classes
+ * of services/characters/characterInfo.js, which every server reads). The owner of a personal key
+ * may not when only the server-admin rank (#1072) or a role on a server without the mark (#1073) makes
+ * them the orga there. The measure is orgaServersOf with `rolesOnly`, the rule a key's upload had
+ * before. A server key and an old key go on as before. A raid without a known server asks every server
+ * the owner is orga of, except that a server without the mark neither opens nor blocks there: a role on
+ * one must not cost the owner what a role on a marked server gives. A lookup that fails teaches nothing.
+ * @param {object} token
+ * @param {string} guildId the server of the raid, "" when unknown
+ * @param {{ config?: object }} [opts] as orgaServersOf
+ * @returns {Promise<boolean>}
+ */
+async function tokenMayLearnClasses(token, guildId, opts = {}) {
+    if (!isPersonToken(token)) return true;
+    const uid = str(token.ownerId);
+    try {
+        // not resolveGuildAccess: it answers a failed lookup with the base access, which holds no rank
+        const known = await computeGuildAccess(uid);
+        if (known && known.isAdmin) return true;
+        const cfg = opts.config || getConfig();
+        const gid = str(guildId);
+        const works = gid ? [gid] : (await orgaServersOf(uid, { ...opts, guildAccess: known })).map((s) => s.guildId);
+        const limited = works.filter((g) => accessForGuild(known, uid, g).isServerAdmin || !serverIsTrusted(g, cfg));
+        if (!limited.length) return true;
+        const byRoles = (await orgaServersOf(uid, { ...opts, guildAccess: known, rolesOnly: true })).map((s) => s.guildId);
+        // Without a named server, one without the mark says nothing: it neither opens nor blocks.
+        const counted = gid ? limited : limited.filter((g) => serverIsTrusted(g, cfg));
+        return counted.length ? counted.every((g) => byRoles.includes(g)) : byRoles.length > 0;
+    } catch (e) {
+        logger.warn(`Class learning refused for ${uid}, lookup failed: ${e && e.message}`);
+        return false;
+    }
+}
+
+/**
  * A game version as the sync app names it on a server (`{ id, short, realm }`): the short name of
  * its rule set and the Blizzard realm slug of that server's version settings. Shared by
  * `GET /api/ingest/me` and the council data v4 (#1001), so both name a version the same way.
@@ -98,7 +138,7 @@ function versionsOfServer(guildId, config) {
 
 /**
  * What the sync app shows after connecting (`GET /api/ingest/me`): each server with its Discord
- * name, the label of the settings, the owner's role there and its versions.
+ * name and icon, the label of the settings, the owner's role there and its versions.
  * @param {{ guildId: string, role?: string }[]} servers
  */
 function describeServers(servers, { config } = {}) {
@@ -108,9 +148,10 @@ function describeServers(servers, { config } = {}) {
         guildId,
         name: names.get(guildId) || "",
         label: serverLabel(guildId, cfg),
+        iconUrl: discord.guildIconUrl(guildId),
         role: role || "",
         versions: versionsOfServer(guildId, cfg),
     }));
 }
 
-module.exports = { orgaServersOf, isPersonToken, serversOfToken, versionHead, versionsOfServer, describeServers };
+module.exports = { orgaServersOf, isPersonToken, serversOfToken, tokenMayLearnClasses, versionHead, versionsOfServer, describeServers };

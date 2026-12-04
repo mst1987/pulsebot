@@ -19,6 +19,7 @@ const sheetCleanup = require("../../utils/setup/sheetCleanup");
 const raidhelperSync = require("../../services/events/raidhelperSync");
 const logAutoLink = require("../../services/logcheck/logAutoLink");
 const wclGuildSync = require("../../services/logcheck/wclGuildSync");
+const twitchJob = require("../../services/twitch/twitchJob");
 const eventMessage = require("../../services/events/eventMessage");
 const reminders = require("../events/reminders");
 const roleSync = require("../../services/discord/roles/roleSync");
@@ -30,6 +31,7 @@ const availabilityPanel = require("../../services/signups/availabilityPanel");
 const orgaHub = require("../../services/orgaHub/orgaHub");
 const orgaSignupNotice = require("../../services/vermerke/orgaSignupNotice");
 const raidOverview = require("../../services/events/overview/raidOverview");
+const rosterImageLive = require("../roster/rosterImageLive");
 const addonCenter = require("../../services/addons/addonCenter");
 const softresDetect = require("../../services/loot/softresDetect");
 const softresStatus = require("../../services/loot/softresStatus");
@@ -58,6 +60,8 @@ const JOBS = [
     // Every server's Warcraft Logs guild (#922): each minute the due entries ask
     // WCL for new reports, one after another; a new one becomes a log like a posted link.
     { name: "wclGuildSync", start: () => wclGuildSync.startWclGuildSync(), stop: () => wclGuildSync.stopWclGuildSync() },
+    // Twitch stream announcements (docs/twitch.md): one poll every 2 minutes for all servers, live bot only.
+    { name: "twitchJob", start: () => twitchJob.startTwitchJob(), stop: () => twitchJob.stopTwitchJob() },
     // Keep the bot's event messages of EventHelper events current as signups change.
     { name: "eventMessageSync", start: () => eventMessage.startEventMessageSync(), stop: () => eventMessage.stopEventMessageSync() },
     // Automatic reminders per raid category and the role sync between paired
@@ -81,6 +85,8 @@ const JOBS = [
     { name: "orgaSignupNotice", start: () => orgaSignupNotice.startOrgaSignupNotice(), stop: () => orgaSignupNotice.stopOrgaSignupNotice() },
     // The raid overviews /createoverview posted per category: redrawn on every change and swept every 5 minutes; old ones are adopted once.
     { name: "raidOverviews", start: () => raidOverview.startRaidOverviews(), stop: () => raidOverview.stopRaidOverviews() },
+    // The posted roster pictures (docs/roster-profile.md): checked every minute, the same message edited on a change; nothing until one is posted.
+    { name: "rosterImageLive", start: () => rosterImageLive.startRosterImageLive(), stop: () => rosterImageLive.stopRosterImageLive() },
     // The addon download centre in Discord (docs/addons.md): new versions checked every 15 minutes, announced and
     // marked "NEU", the centre redrawn or posted anew; nothing until a centre is posted.
     { name: "addonCenter", start: () => addonCenter.startAddonCenter(), stop: () => addonCenter.stopAddonCenter() },

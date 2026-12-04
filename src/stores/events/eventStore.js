@@ -211,6 +211,9 @@ function complete(e) {
         categoryName: e.categoryName || "",
         channelId: e.channelId || "",
         channelName: e.channelName || "",
+        // What the channel name got behind it because another raid of the day had the name
+        // already (channelNaming.js); "" = nothing. The next channel's name leaves it out.
+        channelSuffix: e.channelSuffix || "",
         // The voice channel the raid meets in (#305): shown on the signup
         // message and used as the place of the Discord event. "" = none.
         voiceChannelId: e.voiceChannelId || "",
@@ -292,6 +295,9 @@ function complete(e) {
         // ("" = none) and the raid's place in it (1 = the primary the raiders sign up at).
         raidGroupId: e.raidGroupId ? String(e.raidGroupId) : "",
         raidGroupIndex: e.raidGroupId ? Math.max(1, Number(e.raidGroupIndex) || 1) : 0,
+        // The series that created it (web/events/eventSeries.js), "" = none; what an
+        // absence or attendance limited to a series goes by (availabilityFilter.js).
+        seriesId: e.seriesId ? String(e.seriesId) : "",
         createdBy: e.createdBy || "",
         createdAt: Number(e.createdAt) || 0,
         updatedAt: Number(e.updatedAt) || 0,
@@ -329,6 +335,13 @@ function listEvents(guildId, opts = {}) {
         .sort((a, b) => b.startTime - a.startTime);
 }
 
+/** The ids of a guild's own events, every record of it and without copying one. "" = none, not every guild. */
+function eventIdsOfGuild(guildId) {
+    const gid = str(guildId);
+    if (!gid) return [];
+    return peekAll().filter((e) => e && e.id && e.guildId === gid).map((e) => e.id);
+}
+
 /** One own event by id, or null. */
 function getEvent(id) {
     const key = str(id);
@@ -364,6 +377,7 @@ function createEvent(input = {}) {
         categoryName: str(input.categoryName),
         channelId,
         channelName: str(input.channelName),
+        channelSuffix: str(input.channelSuffix),
         voiceChannelId: str(input.voiceChannelId),
         voicePlan: normalizeVoicePlan(input.voicePlan),
         title,
@@ -381,6 +395,7 @@ function createEvent(input = {}) {
         raidTemplateId: str(input.raidTemplateId),
         raidGroupId: str(input.raidGroupId),
         raidGroupIndex: int(input.raidGroupIndex),
+        seriesId: str(input.seriesId),
         createdBy: str(input.createdBy),
         createdAt: now,
         updatedAt: now,
@@ -402,7 +417,7 @@ function updateEvent(id, patch = {}) {
     if (idx < 0) return { error: "Event nicht gefunden." };
     const current = complete(events[idx]);
     const next = { ...current };
-    for (const key of ["title", "channelId", "channelName", "voiceChannelId", "categoryId", "categoryName", "leaderId", "raidTemplateId"]) {
+    for (const key of ["title", "channelId", "channelName", "channelSuffix", "voiceChannelId", "categoryId", "categoryName", "leaderId", "raidTemplateId"]) {
         if (patch[key] !== undefined) next[key] = str(patch[key]);
     }
     if (!next.title) return { error: "Das Event braucht einen Titel." };
@@ -713,7 +728,7 @@ if (typeof versionHook === "function") {
 }
 
 module.exports = {
-    listEvents, getEvent, createEvent, updateEvent, setEventMessage, setEventSetup, deleteEvent, saveSetupDraft, setEventState,
+    listEvents, eventIdsOfGuild, getEvent, createEvent, updateEvent, setEventMessage, setEventSetup, deleteEvent, saveSetupDraft, setEventState,
     appendEventLog, setEventRaidGroup, setEventSetupPost, setEventSetupPingText, setEventExtraRole, EXTRA_ROLES, setEventDiscordEvent, setEventAnnounced,
     normalizePlan, isOwnEventId, migrateOverflowModes, onEventsChanged, useFile: store.useFile, eventEndTime, plannedEndOrDefault, durationOf, MIN_DURATION, MAX_DURATION,
     // only for the tests (#424): not part of the module's API

@@ -15,7 +15,7 @@ export default function LevelMark({ level, iconOnly = false, size = 16, tipSub, 
     size?: number;
     /** the tooltip's second line in place of the level's explanation (the reasons beside a name, #981) */
     tipSub?: string;
-    /** the symbol's name in place of the bare word (iconOnly) */
+    /** the mark's name in place of the bare word (it then reads as one image, also with the word) */
     label?: string;
 }) {
     const t = useT();
@@ -33,7 +33,7 @@ export default function LevelMark({ level, iconOnly = false, size = 16, tipSub, 
             data-level={level}
             data-tip={word}
             data-tip-sub={tipSub || t(`vermerke.levelTip.${level}`)}
-            {...(iconOnly ? { role: "img", "aria-label": label || word } : {})}
+            {...(iconOnly || label ? { role: "img", "aria-label": label || word } : {})}
         >
             <Icon name={ICON[level]} size={size} />
             {!iconOnly && <span className="nm-level-word">{word}</span>}

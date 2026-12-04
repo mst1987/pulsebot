@@ -45,7 +45,7 @@ const MAX_SERVERS = 10;
 const SERVER_TABS = ["servers", "links", "roles", "reminders"] as const;
 type ServerTab = (typeof SERVER_TABS)[number];
 
-type LinkSortKey = "link" | "channel" | "status" | "summary" | "invite";
+type LinkSortKey = "link" | "channel" | "status" | "summary" | "shareNotes" | "invite";
 
 /** What an invite cell shows: the invite itself, or why there is none. */
 type InviteView = { code: string; url: string; error: string; deleted: boolean };
@@ -80,6 +80,19 @@ function guildChannels(data: DiscordServersData, id: string): TextChannel[] {
 // The server allows one link per source and target ("from:to"), so the client compares the same way.
 const sameLink = (a: ServerLink, b: ServerLink) => a.from === b.from && a.to === b.to;
 
+/** The link with the switch "Vermerke teilen" set; like `pug`, the field is only stored while on (#1078). */
+function withShareNotes(link: ServerLink, on: boolean): ServerLink {
+    const next = { ...link };
+    if (on) next.shareNotes = true;
+    else delete next.shareNotes;
+    return next;
+}
+
+/** Notes are shared between two different servers of the list only (#1078): the server drops the switch on any other link. */
+function canShareNotes(link: ServerLink, servers: ServerEntry[]): boolean {
+    return link.from !== link.to && servers.some((s) => s.guildId === link.from) && servers.some((s) => s.guildId === link.to);
+}
+
 export default function DiscordServersSection({ onConfig, crumb }: {
     onConfig: (config: AdminConfig) => void;
     crumb: string;
@@ -99,7 +112,7 @@ export default function DiscordServersSection({ onConfig, crumb }: {
     const [invites, setInvites] = useState<PugInvites | null>(null);
     const [inviteBusy, setInviteBusy] = useState("");
     const linkSort = useTableSort<LinkSortKey>("settings-links-sort", {
-        link: "asc", channel: "asc", status: "asc", summary: "asc", invite: "desc",
+        link: "asc", channel: "asc", status: "asc", summary: "asc", shareNotes: "desc", invite: "desc",
     }, "link");
     const serverSort = useTableSort<ServerSortKey>("settings-servers-sort", { server: "asc", status: "desc", categories: "desc", members: "desc" }, "server");
     const channelSort = useTableSort<ChannelSortKey>("settings-signup-channels-sort", { server: "asc", note: "asc", bank: "asc" }, "server");
@@ -113,9 +126,9 @@ export default function DiscordServersSection({ onConfig, crumb }: {
     useEffect(load, []);
 
     /** Saves only the given fields of discordServers; true when it worked. */
-    const save = async (patch: Partial<DiscordServers>, okText: string): Promise<boolean> => {
+    const save = async (patch: Partial<DiscordServers>, okText: string, extra: Record<string, unknown> = {}): Promise<boolean> => {
         try {
-            const { config } = await updateSettings({ discordServers: patch } as Partial<AdminConfig>);
+            const { config } = await updateSettings({ discordServers: patch, ...extra } as Partial<AdminConfig>);
             onConfig(config);
             toast(okText);
             load();
@@ -145,6 +158,8 @@ export default function DiscordServersSection({ onConfig, crumb }: {
     const now = Date.now();
     // #906: the switch "PuG-Server" of a configured server (missing = off).
     const isPug = (guildId: string) => config.servers.some((s) => s.guildId === guildId && s.pug === true);
+    // #1073: the mark of a server. The server list never carries it to the backend, it has its own key.
+    const isTrusted = (guildId: string) => config.servers.some((s) => s.guildId === guildId && s.trusted === true);
 
     const repost = async (link: ServerLink) => {
         const key = linkKey(link);
@@ -171,12 +186,30 @@ export default function DiscordServersSection({ onConfig, crumb }: {
                     channel: channelName(guildChannels(data, link.to), link.channelId),
                 }),
                 inviteOf(link)?.url ? t("settings.discordServers.removeLinkInvite") : "",
+                link.shareNotes ? t("settings.discordServers.removeLinkNotes") : "",
             ].filter(Boolean).join(" "),
             action: t("settings.discordServers.removeLink"),
             tone: "danger",
         });
         if (!ok) return;
         await save({ links: config.links.filter((l) => !sameLink(l, link)) }, t("settings.discordServers.linkRemoved"));
+    };
+
+    // Links can only be added or removed, so an existing one gets its switch in the table. Turning it on opens
+    // notes to another server at once, so that asks first; turning it off closes them and does not (#1078).
+    const setShareNotes = async (link: ServerLink, on: boolean) => {
+        if (on) {
+            const ok = await ask({
+                title: t("settings.discordServers.shareNotesAskTitle"),
+                text: t("settings.discordServers.shareNotesSub"),
+                action: t("settings.discordServers.shareNotes"),
+            });
+            if (!ok) return;
+        }
+        await save(
+            { links: config.links.map((l) => (sameLink(l, link) ? withShareNotes(l, on) : l)) },
+            t(on ? "settings.discordServers.shareNotesTurnedOn" : "settings.discordServers.shareNotesTurnedOff"),
+        );
     };
 
     const removeServer = async (row: ServerRow) => {
@@ -195,9 +228,10 @@ export default function DiscordServersSection({ onConfig, crumb }: {
         });
         if (!ok) return;
         // A link needs its source among the servers (configSchema), so the links from it go with it.
+        // A link onto it stays as a raid list, but loses the switch: listing the server again shares nothing.
         await save({
             servers: config.servers.filter((s) => s.guildId !== row.id),
-            links: config.links.filter((l) => l.from !== row.id),
+            links: config.links.filter((l) => l.from !== row.id).map((l) => (l.to === row.id ? withShareNotes(l, false) : l)),
         }, t("settings.discordServers.serverRemoved"));
     };
 
@@ -274,6 +308,15 @@ export default function DiscordServersSection({ onConfig, crumb }: {
         },
         { id: "summary", label: t("settings.discordServers.colLangVersions"), sortKey: "summary", className: "srv-muted", cell: (l) => linkSummary(l, data.versions) },
         {
+            id: "shareNotes", label: t("settings.discordServers.colShareNotes"), sortKey: "shareNotes",
+            // A link onto its own server has nobody to share with, one onto a server off the list shares nothing.
+            cell: (l) => (!canShareNotes(l, config.servers) ? <span className="srv-muted">—</span> : (
+                <Switch checked={l.shareNotes === true} onChange={(on) => setShareNotes(l, on)}
+                    label={t(l.shareNotes ? "settings.discordServers.shareNotesOn" : "settings.discordServers.shareNotesOff")}
+                    tipHead={t("settings.discordServers.shareNotes")} tip={t("settings.discordServers.shareNotesSub")} />
+            )),
+        },
+        {
             id: "invite", label: t("settings.discordServers.colInvite"), sortKey: "invite",
             cell: (l) => {
                 const inv = inviteOf(l);
@@ -314,6 +357,7 @@ export default function DiscordServersSection({ onConfig, crumb }: {
         if (key === "channel") return channelName(guildChannels(data, l.to), l.channelId).toLowerCase();
         if (key === "status") return linkStatusBadge(statusOf(l), now).label;
         if (key === "summary") return linkSummary(l, data.versions);
+        if (key === "shareNotes") return l.shareNotes ? 1 : 0;
         // By who came through it; a link without an invite after one with nobody yet.
         if (key === "invite") return inviteOf(l)?.url ? inviteOf(l)?.joined ?? 0 : -1;
         return `${guildName(data, l.from)} ${guildName(data, l.to)}`.toLowerCase();
@@ -332,6 +376,8 @@ export default function DiscordServersSection({ onConfig, crumb }: {
                     <span className="srv-server-text">
                         <b className="srv-name">{s.name || s.id}</b>
                         {s.label && <span className="srv-muted">{s.label}</span>}
+                        {/* #1073: on every width, unlike the line below, which wide screens hide. */}
+                        {isTrusted(s.id) && <span className="srv-trust">{t("settings.discordServers.trustedServer")}</span>}
                         {/* Narrow screens hide the categories and members columns; this line carries them
                             instead, with the noun even for none ("0 Raid-Kategorien" rather than a bare "keine"). */}
                         <span className="srv-sub">
@@ -357,7 +403,7 @@ export default function DiscordServersSection({ onConfig, crumb }: {
             cell: (s) => (
                 <span className="row-actions">
                     <IconButton size="sm" icon={<PenIcon />} tip={t("settings.discordServers.editServer")} tipSub={t("settings.discordServers.editServerSub")}
-                        onClick={() => { setEditServer({ guildId: s.id, label: s.label, ...(isPug(s.id) ? { pug: true } : {}) }); setDialog("server"); }} />
+                        onClick={() => { setEditServer({ guildId: s.id, label: s.label, ...(isPug(s.id) ? { pug: true } : {}), ...(isTrusted(s.id) ? { trusted: true } : {}) }); setDialog("server"); }} />
                     <IconButton size="sm" tone="danger" icon={<TrashIcon />} tip={t("settings.discordServers.removeServer")} onClick={() => removeServer(s)} />
                 </span>
             ),
@@ -519,10 +565,11 @@ export default function DiscordServersSection({ onConfig, crumb }: {
                     onCopy={copyInvite}
                     onInvite={(guildId, regenerate) => runInvite({ guildId }, regenerate, `server:${guildId}`)}
                     onInviteChannel={saveInviteChannel}
-                    onSave={async (entry) => {
+                    onSave={async ({ trusted, ...entry }) => {
                         const editing = config.servers.some((s) => s.guildId === entry.guildId);
                         const servers = editing ? config.servers.map((s) => (s.guildId === entry.guildId ? entry : s)) : [...config.servers, entry];
-                        if (await save({ servers }, editing ? t("settings.discordServers.saved") : t("settings.discordServers.serverAdded"))) setDialog(null);
+                        const mark = editing && !!trusted !== isTrusted(entry.guildId) ? { trustedServers: { [entry.guildId]: !!trusted } } : {};
+                        if (await save({ servers }, editing ? t("settings.discordServers.saved") : t("settings.discordServers.serverAdded"), mark)) setDialog(null);
                     }} />
             )}
             {dialog === "channels" && editChannels && (
@@ -587,7 +634,7 @@ function ServerStatus({ row }: { row: ServerRow }) {
     );
 }
 
-/** Creating one link: source, target, channel on the target, language and versions (#891). */
+/** Creating one link: source, target, channel on the target, language, versions (#891) and whether it shares notes (#1078). */
 function LinkModal({ data, onClose, onSave }: {
     data: DiscordServersData;
     onClose: () => void;
@@ -600,6 +647,8 @@ function LinkModal({ data, onClose, onSave }: {
     const sourceRow = data.servers.find((s) => s.id === link.from);
     const exists = data.discordServers.links.some((l) => sameLink(l, link));
     const ready = !!(link.from && link.to && link.channelId) && !exists;
+    // A link onto its own server or onto a server off the list shares nothing, so it has no switch either.
+    const shareable = canShareNotes(link, sources);
 
     // The language follows the target's Discord language as a suggestion; "" = server language.
     const pickTarget = (to: string) => {
@@ -611,7 +660,7 @@ function LinkModal({ data, onClose, onSave }: {
     };
     const submit = async () => {
         setBusy(true);
-        try { await onSave(link); } finally { setBusy(false); }
+        try { await onSave(shareable ? link : withShareNotes(link, false)); } finally { setBusy(false); }
     };
 
     return (
@@ -688,6 +737,13 @@ function LinkModal({ data, onClose, onSave }: {
                             })}
                         </div>
                     </div>
+                )}
+                {shareable && (
+                    <Switch checked={link.shareNotes === true} onChange={(on) => setLink(withShareNotes(link, on))}
+                        label={t("settings.discordServers.shareNotes")} tip={t("settings.discordServers.shareNotesSub")} />
+                )}
+                {shareable && link.shareNotes && (
+                    <div className="conn-status mid srv-hint" role="note"><WarnIcon /><span>{t("settings.discordServers.shareNotesSub")}</span></div>
                 )}
                 {exists && <div className="conn-status mid srv-hint" role="note"><WarnIcon /><span>{t("settings.discordServers.linkExists")}</span></div>}
             </div>
@@ -775,7 +831,7 @@ function ServerModal({ data, entry, invite, inviteBusy, onCopy, onInvite, onInvi
                     return;
                 }
             }
-            await onSave({ guildId: fields.guildId, label: fields.label.trim(), ...(fields.pug ? { pug: true } : {}) });
+            await onSave({ guildId: fields.guildId, label: fields.label.trim(), ...(fields.pug ? { pug: true } : {}), ...(fields.trusted ? { trusted: true } : {}) });
         } finally { setBusy(false); }
     };
 
@@ -828,6 +884,14 @@ function ServerModal({ data, entry, invite, inviteBusy, onCopy, onInvite, onInvi
                         onChange={(on) => setFields({ ...fields, pug: on })} />
                     <InfoTip head={t("settings.discordServers.pugServer")} sub={t("settings.discordServers.pugServerSub")} />
                 </div>
+                {/* #1073: a server added just now starts without the mark, so the switch waits until it is listed. */}
+                {entry && (
+                    <div className="srv-pug">
+                        <Switch checked={!!fields.trusted} label={t("settings.discordServers.trustedServer")}
+                            onChange={(on) => setFields({ ...fields, trusted: on })} />
+                        <InfoTip head={t("settings.discordServers.trustedServer")} sub={t("settings.discordServers.trustedServerSub")} />
+                    </div>
+                )}
                 {withInvites && invite && (
                     <>
                         <div className="dlg-field">

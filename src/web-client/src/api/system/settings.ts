@@ -127,6 +127,9 @@ export type AdminConfig = {
     // of the fight timeline. Same contract as above: the secret never comes
     // back. Read: { clientId, hasClientSecret }. Write: { clientId, clientSecret? }.
     warcraftlogsV2?: { clientId: string; hasClientSecret?: boolean; clientSecret?: string };
+    // The Twitch app of the stream announcements, full admins only. Same contract.
+    // credentialsRejected: the last check got them refused (read only, empty after a restart).
+    twitch?: { clientId: string; hasClientSecret?: boolean; clientSecret?: string; credentialsRejected?: boolean };
     // GitHub token for the private addon repos (#818), full admins only. Same
     // contract: the token never comes back. Read: { hasToken }. Write: { token }.
     github?: { hasToken?: boolean; token?: string };
@@ -248,7 +251,8 @@ export type RemindersData = {
     categoryReminders: Record<string, ReminderRule>;
     /** `active: false`: a deactivated category (#744) — its rule stays but reminds nobody. */
     categories: { id: string; name: string; roleCount: number; active?: boolean }[];
-    lastRun: { at: number; sent: number; failed: number; skipped: number; error: string | null } | null;
+    /** The server-admin rank gets `at` alone: the counts and the error span every server (#1073 part B). */
+    lastRun: { at: number; sent?: number; failed?: number; skipped?: number; error?: string | null } | null;
 };
 
 export function getRoleSync(): Promise<RoleSyncData> {
@@ -335,6 +339,8 @@ export type SettingsData = {
     // False for a non-admin who only holds write access to "Einstellungen":
     // the "Zugang"/"Berechtigungen" tabs stay hidden and the server rejects them.
     canManageAccess: boolean;
+    // A full admin or the server-admin rank: the rights of the active server, nothing beyond it.
+    canManageServerAccess?: boolean;
     areas: Area[];
     // Display names for the accounts holding a per-user grant, so the
     // permissions tab shows people instead of 18-digit ids. Best-effort: an id
@@ -346,7 +352,7 @@ export type SettingsData = {
     // The raid templates, for the default-template select per category.
     raidTemplates?: { id: string; name: string; versionId: string; size: number | null }[];
     /** Einstellungen → Spielversion (#541): the versions to pick from. */
-    gameVersions?: { id: string; label: string; short: string; color?: string; /** the version's launcher icon (#951), a file under public/versions */ icon?: string }[];
+    gameVersions?: { id: string; label: string; short: string; color?: string; /** the version's launcher icon (#951), a file under public/versions */ icon?: string; /** false = no realms (Forever) */ realms?: boolean }[];
     /**
      * The standard values per version (#553) the "Standardwerte übernehmen"
      * button takes over; an all-empty block = the version has none yet.
@@ -378,6 +384,8 @@ export type SettingsData = {
     /** #744: configured categories Discord no longer has (only known while the bot sees every server). */
     missingCategories?: MissingCategory[];
     activeGuildId: string;
+    /** Raiders' waiting Twitch requests of the active server, the section's badge (docs/twitch.md). */
+    twitchRequestsOpen?: number;
     /** Full admins only (#925): the roles of every server, for Alle Server › Voll-Admins; [] for anyone else. */
     adminRoles?: AdminRole[];
     /** Full admins only (#925): the server a listed role lives on, resolved over every server of the bot. */
@@ -478,8 +486,11 @@ export type CategorySwitchPreview = {
     eras: CategoryEra[];
     /** The category's coming raids of another version: they keep it (the orga may cancel them). */
     upcoming: { id: string; title: string; startTime: number; versionId: string; source: EventSource }[];
-    /** The category's series; `fits` = its template (own or the default) is of the new version. */
-    series: { enabled: boolean; usesDefault: boolean; template: { id: string; name: string; versionId: string } | null; fits: boolean } | null;
+    /**
+     * The category's series together: `fits` = the template (own or the default) of every one is of the new version.
+     * `misfits` of the `count` series need a fix; `template` is the first of theirs.
+     */
+    series: { count: number; misfits: number; enabled: boolean; usesDefault: boolean; template: { id: string; name: string; versionId: string } | null; fits: boolean } | null;
     defaultTemplate: { id: string; name: string; versionId: string; fits: boolean } | null;
     /** The templates of the new version, to pick one for the series or as the default. */
     templates: { id: string; name: string }[];
@@ -498,12 +509,12 @@ export function getCategorySwitch(categoryId: string, versionId: string): Promis
     return get<CategorySwitchPreview>(`/api/settings/category-switch?categoryId=${encodeURIComponent(categoryId)}&versionId=${encodeURIComponent(versionId)}`);
 }
 
-/** A category's series as the lifecycle dialogs name it (#744). */
+/** One of a category's series as the lifecycle dialogs name it (#744). */
 export type CategorySeriesInfo = { enabled: boolean; weekdays: number[]; time: string };
 
 /** What deactivating a category pauses (#744): its series and reminders rest, its coming raids stay. */
 export type DeactivatedCategory = {
-    categoryId: string; name?: string; series: CategorySeriesInfo | null; reminders: boolean; upcoming: number;
+    categoryId: string; name?: string; series: CategorySeriesInfo[]; reminders: boolean; upcoming: number;
 };
 
 /**
@@ -521,7 +532,7 @@ export type MissingCategory = {
     /** The Discord server the category was proven on (#926). */
     guildId?: string;
     active: boolean;
-    series: CategorySeriesInfo | null;
+    series: CategorySeriesInfo[];
     reminders: boolean;
     /** The category settings that go (config keys). */
     settings: string[];

@@ -8,7 +8,8 @@
 // TBC block is what the install used before (#542's migration hands the old
 // single values to it); the other versions start with their rule set's
 // standard values (#553, config/gameVersions settingsDefaults — Classic's are
-// checked, Forever has none yet), and only empty fields are ever filled.
+// checked, Forever has its Wowhead path and Blizzard's armory), and only empty
+// fields are ever filled.
 //
 // The Battle.net credentials (client id/secret) stay one pair for all versions
 // in `config.blizzard` — it is one API application.
@@ -18,7 +19,7 @@
 // settingsForVersion), else the main version (mainVersionFor). Every link goes
 // through versionLinks() and linkCheck.externalLink (#539), so a half-filled
 // template yields no link rather than a broken one.
-const { rulesFor } = require("../../config/gameVersions");
+const { rulesFor, hasRealms } = require("../../config/gameVersions");
 const { wowheadItemId } = require("../../config/data/wowheadItemAliases");
 const schema = require("../../stores/settings/versionSettingsSchema");
 const { knownVersion, mainVersionFor } = require("./mainVersion");
@@ -90,13 +91,15 @@ function versionColor(versionId, opts = {}) {
  * Fill a {char} template; "" without template or name, or when the link would
  * not work (#539). {region} and {realm} (#553) take the version's Battle.net
  * region and realm — a template that needs one the version has not set gives
- * no link rather than one with a hole.
+ * no link rather than one with a hole. A name with a space (Forever's first
+ * and last name) goes in with "-": Blizzard's armory finds "devi-ra" but
+ * answers 404 for "Devi%20Ra"; names of the other versions have no space.
  * @param {string} template
  * @param {string} character
  * @param {{ region?: string, realm?: string }} [place]
  */
 function fillChar(template, character, { region = "", realm = "" } = {}) {
-    const name = str(character);
+    const name = str(character).replace(/\s+/g, "-");
     if (!template || !name) return "";
     const text = String(template);
     if ((text.includes("{region}") && !str(region)) || (text.includes("{realm}") && !str(realm))) return "";
@@ -161,6 +164,7 @@ function versionLabel(versionId) {
  * A Battle.net client for a version's realm, or why there is none:
  *   { client, versionId, namespace, realmSlug, region, reason: "" }       ready to ask
  *   { client: null, reason: "version_not_configured", message }          the version has no region/realm/namespace
+ *                                                                        (no realm needed without realms: Forever, gameVersions.hasRealms)
  *   { client: null, reason: "feature_off", message }                     the armory lookup is switched off for it (#761)
  *   { client: null, reason: "not_configured", message }                  no client id/secret
  * Whether the version may ask at all is the feature "armory" of versionCapabilities.js.
@@ -171,7 +175,8 @@ function blizzardFor(versionId, opts = {}) {
     const cfg = configOf(opts.config);
     const s = settingsForVersion(versionId, { config: cfg, guildId: opts.guildId });
     const creds = cfg.blizzard && typeof cfg.blizzard === "object" ? cfg.blizzard : {};
-    const base = { versionId: s.versionId, namespace: s.blizzardNamespace, realmSlug: s.blizzardRealmSlug, region: s.blizzardRegion };
+    const realmless = !hasRealms(s.versionId);
+    const base = { versionId: s.versionId, namespace: s.blizzardNamespace, realmSlug: realmless ? "" : s.blizzardRealmSlug, region: s.blizzardRegion };
     const armory = capabilities.featureState(s.versionId, "armory", { config: cfg });
     if (!armory.possible) {
         return { ...base, client: null, reason: "version_not_configured", message: `Armory für ${versionLabel(s.versionId)} nicht eingerichtet (Einstellungen → Spielversion).` };
@@ -182,7 +187,8 @@ function blizzardFor(versionId, opts = {}) {
         clientId: creds.clientId || "",
         clientSecret: creds.clientSecret || "",
         region: s.blizzardRegion,
-        realmSlug: s.blizzardRealmSlug,
+        realmSlug: base.realmSlug,
+        realmless,
         namespace: s.blizzardNamespace,
         versionId: s.versionId,
         wowheadPath: s.wowheadPath,

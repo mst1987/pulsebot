@@ -6,6 +6,7 @@ const {
     categoryIds,
     guildId, raidhelperServerId,
     blizzardClientId, blizzardClientSecret,
+    twitchClientId, twitchClientSecret,
 } = require("../../config/variables");
 const { normalizeCategoryLootSystem } = require("../../services/loot/lootSystem");
 const { normalizeCategoryMessageLook } = require("../../services/events/embedLook");
@@ -66,6 +67,12 @@ const CONFIG_DEFAULTS = {
     blizzard: {
         clientId: blizzardClientId || "",
         clientSecret: blizzardClientSecret || "",
+    },
+    // Twitch app credentials for the stream announcements (docs/twitch.md): full
+    // admins only, on Einstellungen → Verbindungen. Empty → the job does nothing.
+    twitch: {
+        clientId: twitchClientId || "",
+        clientSecret: twitchClientSecret || "",
     },
     // Per game version (#542, services/versions/versionSettings.js): Battle.net
     // realm, armory and Warcraft Logs templates, Wowhead path, softres edition
@@ -472,7 +479,9 @@ function normalizeEventGuilds(list) {
  * null when the id is no snowflake. `pug` (#906): only a server with the switch "PuG-Server" gets
  * the roles & onboarding of a PuG server (services/discord/pug/pugOnboarding.js); missing or anything
  * but `true` = off. Off is stored as no field at all, so existing configs read unchanged and the
- * start migration has nothing to write.
+ * start migration has nothing to write. `trusted` (#1073): a full admin marked the server, so its
+ * roles count for data every server shares (guildRoles.serverIsTrusted). Who may set it is decided
+ * in configStore.mergeDiscordServers, not here: this only keeps the field through a read.
  */
 function normalizeServerEntry(raw) {
     if (!raw || typeof raw !== "object") return null;
@@ -480,6 +489,7 @@ function normalizeServerEntry(raw) {
     if (!isSnowflake(guildId)) return null;
     const entry = { guildId, label: String(raw.label || "").trim().slice(0, EVENT_GUILD_LABEL_MAX) };
     if (raw.pug === true) entry.pug = true;
+    if (raw.trusted === true) entry.trusted = true;
     return entry;
 }
 
@@ -541,7 +551,12 @@ function normalizeLinks(list, serverIds) {
         const key = `${from}:${to}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        out.push({ from, to, channelId, lang: normalizeLinkLang(raw.lang), versions: normalizeLinkVersions(raw.versions) });
+        const link = { from, to, channelId, lang: normalizeLinkLang(raw.lang), versions: normalizeLinkVersions(raw.versions) };
+        // The switch "share Vermerke" (#1078): stored only when on, like `pug` on a server, and only
+        // between two different servers of the list. Every save passes here with the list after that
+        // save, so a target taken off loses the switch for good: listing it again shares nothing.
+        if (raw.shareNotes === true && from !== to && known.has(to)) link.shareNotes = true;
+        out.push(link);
     }
     return out;
 }
@@ -909,6 +924,13 @@ function blizzardCredentials(raw) {
     return { clientId: pick("clientId"), clientSecret: pick("clientSecret") };
 }
 
+/** The Twitch app credentials, the same way: nothing stored means the env values. */
+function twitchCredentials(raw) {
+    const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const pick = (key) => String(src[key] === undefined || src[key] === null ? CONFIG_DEFAULTS.twitch[key] : src[key]);
+    return { clientId: pick("clientId"), clientSecret: pick("clientSecret") };
+}
+
 /**
  * #924: what used to be one global value and is per server now. The officer
  * role pinged on a new application and the channel it is posted to; the raid
@@ -996,6 +1018,10 @@ const SERVER_SETTING_DEFAULTS = Object.freeze({
     // [{ versionId, guildName, realm, region, interval, lastRunAt, lastSuccessAt, lastResult }];
     // the central job (wclGuildSync.js) fetches the guild's new reports as logs.
     wclGuilds: Object.freeze([]),
+    // Twitch-Ankündigungen (services/twitch/twitchSettings.js, docs/twitch.md):
+    // [{ login, channelId, roleId, text, games, source }]; what the central job
+    // knows about a running stream lives in stores/discord/twitchStateStore.js.
+    twitchStreamers: Object.freeze([]),
     // #952 Top-Items je Server und Version (services/loot/topItems.js):
     // { [versionId]: [{ id, name, iconUrl, quality }] }; the loot views count an
     // award as a top item by the server and version of its raid.
@@ -1107,6 +1133,7 @@ function normalizeConfig(raw) {
         ...legacyLogChannelIds(stored),
         // Only the credentials: the realm fields of before #542 live in versionSettings.
         blizzard: blizzardCredentials(stored.blizzard),
+        twitch: twitchCredentials(stored.twitch),
         versionSettings: versionSettingsOf(stored),
         anthropic: { ...CONFIG_DEFAULTS.anthropic, ...(stored.anthropic || {}) },
         warcraftlogsV2: { ...CONFIG_DEFAULTS.warcraftlogsV2, ...(stored.warcraftlogsV2 || {}) },

@@ -172,16 +172,18 @@ const LEADER_NAMES_WAIT_MS = 400;
  * @param {{ id: string, name?: string }} user  the orga creating the event
  * @param {object|null} editEvent  the own event being edited, if any
  * @param {Set<string>|null} [scope]  only the events of these categories (the orga of a category, #728); null = all
+ * @param {string[]} [extraIds]  people who must be in the list (the leaders of the series, eventSeries.js)
  * @returns {Promise<{ id: string, name: string }[]>}
  */
-async function leaderCandidates(guildId, user, editEvent, scope = null) {
-    const ids = [String(user.id)];
+async function leaderCandidates(guildId, user, editEvent, scope = null, extraIds = []) {
+    const ids = [String(user.id), ...extraIds.filter(Boolean).map(String)];
     // the character a raider signed up with — the label while Discord has no name for them
     const characters = {};
     if (editEvent && editEvent.leaderId) ids.push(String(editEvent.leaderId));
     try {
         const events = (editEvent ? [editEvent] : eventStore.listEvents(guildId, { sinceSeconds: eventLookbackSince() }))
             .filter((ev) => !scope || scope.has(String(ev.categoryId || "")));
+        ids.push(...events.map((ev) => String(ev.leaderId || "")).filter(Boolean));
         for (const ev of events) {
             for (const s of listSignups(ev.id)) {
                 if (!s || !s.userId) continue;
@@ -247,11 +249,12 @@ const getRaidCreateContext = withUser({}, async ({ user, req, res, url }) => {
             contentIds: raidContentIds({ title: ev.title, categoryName: g.categoryName, channelName: ev.channelName, instanceIds: ev.instanceIds, versionId }).contentIds,
         };
     })).filter((ev) => ev.versionId === shownVersion && inScope(ev.categoryId));
-    const templates = listRaidTemplates().filter((t) => (knownVersion(t.versionId) || mainVersionFor({ config })) === shownVersion);
+    const templates = listRaidTemplates(guildId).filter((t) => (knownVersion(t.versionId) || mainVersionFor({ config })) === shownVersion);
     const categoryDefaults = config.categoryRaidTemplate || {};
     // The default template per category, as the Raid-Helper template id the
     // create form sends — a category whose default links none has no entry.
-    const rhById = new Map(templates.map((t) => [t.id, t.raidhelperTemplateId]));
+    // A default the migration could not place still names the id this server's copy came from (#1076).
+    const rhById = new Map(templates.flatMap((t) => [[t.originId, t.raidhelperTemplateId], [t.id, t.raidhelperTemplateId]]).filter(([id]) => id));
     const categoryTemplates = Object.fromEntries(Object.entries(categoryDefaults)
         .map(([catId, tplId]) => [catId, rhById.get(tplId) || ""])
         .filter(([, rhId]) => rhId));
@@ -281,8 +284,9 @@ const getRaidCreateContext = withUser({}, async ({ user, req, res, url }) => {
         categoryTempVoice: Object.fromEntries(safeList(() => discord.listCategories(guildId))
             .filter((c) => inScope(c.id))
             .map((c) => [c.id, { ...categoryTempVoiceFor(config, c.id), lang: categoryLang(c.id, config, guildId) }])),
-        // "Als Vorlage speichern" writes a raid template - global, area `raids` write (#728: not the category's)
+        // "Als Vorlage speichern" writes a raid template of this server (#1076), area `raids` write (#728: not the category's)
         canSaveTemplate: userCan(user, "raids", "write"),
+        guildId,
         templates,
         reusableEvents,
         // Where each category creates its new events, resolved on the server
@@ -308,10 +312,11 @@ const getRaidCreateContext = withUser({}, async ({ user, req, res, url }) => {
 });
 
 /**
- * GET /api/raids/channel-name?categoryId=&date=2026-09-24&instanceIds=ssc,tk[&sourceEventId=]
+ * GET /api/raids/channel-name?categoryId=&date=2026-09-24&instanceIds=ssc,tk[&sourceEventId=][&leaderId=]
  * — the name a new event channel gets and where it comes from (#285): like the
  * category's previous event channel, by its stored schema or the default one.
- * The create dialog shows it as its name suggestion plus one badge.
+ * The create dialog shows it as its name suggestion plus one badge. A name another
+ * raid of the category already has gets the leader's name behind it.
  */
 const getChannelName = withUser({}, async ({ req, res, url }) => {
     const guildId = activeGuildFor(req);
@@ -320,6 +325,7 @@ const getChannelName = withUser({}, async ({ req, res, url }) => {
     const instanceIds = q("instanceIds").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 10);
     const result = await deriveChannelName({
         guildId, categoryId: q("categoryId"), date, instanceIds, fromEventId: q("sourceEventId"),
+        unique: true, leaderId: q("leaderId"),
     });
     const shown = { ...result };
     delete shown.placement; // where Discord sorts it in is the server's business

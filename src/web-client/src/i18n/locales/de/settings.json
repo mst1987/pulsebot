@@ -35,10 +35,6 @@
             "label": "Kategorien",
             "crumb": "Raid-Kategorien · alles, was pro Raidtag gilt"
         },
-        "kategorieversion": {
-            "label": "Spielversion je Kategorie",
-            "crumb": "Raid-Kategorien · welche WoW-Version jede Kategorie spielt"
-        },
         "spielversion": {
             "label": "Spielversion",
             "crumb": "Spielversionen · Hauptversion und was jede Version kann"
@@ -59,6 +55,10 @@
             "label": "Top-Items",
             "crumb": "Module · die großen Drops fürs Dashboard"
         },
+        "twitch": {
+            "label": "Twitch",
+            "crumb": "Server · Stream-Ankündigungen"
+        },
         "logs": {
             "label": "Log-Auswertung",
             "crumb": "Module · wo Logs automatisch gepostet werden"
@@ -78,7 +78,30 @@
         "addons": {
             "label": "Addons",
             "crumb": "Module · Downloads der Addons"
+        },
+        "serverplans": {
+            "label": "Tarife",
+            "crumb": "Module · Tarif je Server"
         }
+    },
+    "serverPlans": {
+        "sectionSub": "Welchen Tarif jeder Server hat. Ohne Eintrag und nach dem Ablaufdatum gilt Free.",
+        "server": "Server",
+        "plan": "Tarif",
+        "until": "Gültig bis",
+        "note": "Notiz",
+        "planOf": "Tarif von {name}",
+        "untilOf": "Gültig bis für {name}",
+        "noteOf": "Notiz zu {name}",
+        "plans": {
+            "free": "Free"
+        },
+        "expired": "abgelaufen",
+        "gone": "Bot nicht mehr dabei ({id})",
+        "unknown": "Discord antwortet nicht ({id})",
+        "empty": "Noch kein Server.",
+        "loadError": "Die Tarife konnten nicht geladen werden.",
+        "saved": "Tarif gespeichert."
     },
     "page": {
         "loadError": "Fehler beim Laden der Einstellungen: {message}",
@@ -87,7 +110,7 @@
         "kickerNoServer": "System · kein Server gewählt",
         "kickerAll": "Alle Server",
         "infoSub": "Alle Werte werden in der Datenbank gespeichert und greifen ohne Bot-Neustart.\nIDs bekommst du in Discord per Rechtsklick → „ID kopieren“ (Entwicklermodus).",
-        "infoSubAll": "Was alle Server teilen: die Server und ihre Verknüpfungen, Verbindungen, Spielversionen, Dungeons und Addons. Nur für Voll-Admins.\nAlle Werte werden in der Datenbank gespeichert und greifen ohne Bot-Neustart.",
+        "infoSubAll": "Was alle Server teilen: die Server und ihre Verknüpfungen, Verbindungen, Spielversionen, Dungeons, Addons und Tarife. Nur für Voll-Admins.\nAlle Werte werden in der Datenbank gespeichert und greifen ohne Bot-Neustart.",
         "navAria": "Einstellungs-Bereiche",
         "permView": {
             "areas": "Bereiche",
@@ -99,7 +122,7 @@
         "raidChannel": "Standard-Kanal",
         "raidChannelSub": "Der Kanal, in dem ein neues Raid-Event angelegt wird, wenn beim Anlegen keiner gewählt ist.",
         "raidsheetsTip": "Raidsheet-Vorlagen",
-        "raidsheetsSub": "Google-Sheets nach Content (Tier 4/5 usw.). Beim Füllen wird anhand der Keywords das passende Sheet vorgeschlagen. Ein festes Sheet für eine ganze Raid-Kategorie wird unter Kategorien zugewiesen.",
+        "raidsheetsSub": "Google-Sheets nach Content. Beim Füllen wird anhand der Keywords das passende Sheet vorgeschlagen. Ein festes Sheet für eine ganze Raid-Kategorie wird unter Kategorien zugewiesen.",
         "topItemsSub": "Die richtig großen Drops — Waffen, Legendary-Teile, alles, was die Gilde als besonders wertet. Vergibt ein Raid eines davon, hebt das Dashboard die Vergabe hervor. Welches Loot-Addon eine Kategorie benutzt, steht unter Kategorien.",
         "logChannels": "Log-Kanäle",
         "logChannelsSub": "Kanäle dieses Servers, in denen Warcraft-Logs gepostet werden. Der Bot hängt dort die Auswertungs-Knöpfe an. Die Spielversion legt fest, wofür ein Log zählt, solange er keinem Raid zugeordnet ist; „Nach Log-Seite“ nimmt die Version der Warcraft-Logs-Seite.",
@@ -120,6 +143,10 @@
             "one": "{count} aktive Raid-Kategorien",
             "other": "{count} aktive Raid-Kategorien"
         },
+        "badgeTwitch": {
+            "one": "{count} offene Twitch-Anfrage",
+            "other": "{count} offene Twitch-Anfragen"
+        },
         "unsaved": {
             "one": "{count} ungespeicherte Änderung",
             "other": "{count} ungespeicherte Änderungen"
@@ -129,10 +156,10 @@
     "gameVersion": {
         "main": "Hauptversion",
         "mainSub": "Vorbelegung für Neues: eine neu aktivierte Kategorie, eine neue Raid-Vorlage und das Raider-Profil starten damit. Bestehende Kategorien, Events und Vorlagen behalten ihre Version.",
+        "categoriesElsewhere": "Welche Version eine Kategorie spielt, legt jeder Server selbst fest:",
         "categories": "Version je Kategorie",
         "categoriesSub": "Jede aktive Kategorie spielt fest eine Version. Umstellen beginnt einen neuen Abschnitt: bisherige Raids, Roster und Quote bleiben in ihrer Version lesbar.",
         "categoryAria": "Spielversion von {name}",
-        "noCategories": "Noch keine aktive Kategorie – aktiviere sie unter Kategorien.",
         "hideOthers": "Andere Versionen ausblenden",
         "hideOthersText": "Alle sehen nur noch {version}. {others} verschwindet aus Listen, Loot, Historie, Roster, Katalog, Vorlagen und Auswahlfeldern. Nichts wird gelöscht, ausschalten holt alles zurück.",
         "hideOthersNone": "andere Versionen",
@@ -165,10 +192,19 @@
         "upcomingNone": "Keine kommenden Raids in einer anderen Version.",
         "more": "… und {count} weitere",
         "templatesTitle": "Serie und Standard-Vorlage",
-        "seriesMismatch": "Die Serie nutzt die Vorlage „{name}“ ({version}). Eine Vorlage einer anderen Version legt keine Events an.",
-        "seriesFits": "Die Serie passt zur neuen Version.",
+        "seriesMismatch": {
+            "one": "Die Serie nutzt die Vorlage „{name}“ ({version}). Eine Vorlage einer anderen Version legt keine Events an.",
+            "other": "{count} Serien nutzen Vorlagen einer anderen Version, z. B. „{name}“ ({version}). Damit legen sie keine Events an."
+        },
+        "seriesFits": {
+            "one": "Die Serie passt zur neuen Version.",
+            "other": "Die Serien passen zur neuen Version."
+        },
         "seriesFix": "Serie",
-        "seriesPause": "Serie pausieren",
+        "seriesPause": {
+            "one": "Serie pausieren",
+            "other": "Diese Serien pausieren"
+        },
         "useTemplate": "Vorlage „{name}“ verwenden",
         "defaultMismatch": "Die Standard-Vorlage „{name}“ ist {version} und passt nicht mehr.",
         "defaultFits": "Die Standard-Vorlage „{name}“ passt.",
@@ -294,6 +330,7 @@
     },
     "state": {
         "connected": "Verbunden",
+        "credentialsRejected": "Zugangsdaten abgelehnt",
         "botOffline": "Bot offline",
         "secretMissing": "Secret fehlt",
         "clientIdMissing": "Client-ID fehlt",
@@ -456,7 +493,7 @@
         "saved": "Raidsheet „{name}“ gespeichert.",
         "created": "Raidsheet „{name}“ angelegt.",
         "name": "Name (Content)",
-        "namePlaceholder": "z. B. Tier 6 / SWP",
+        "namePlaceholder": "z. B. {example}",
         "sheetId": "Spreadsheet-ID",
         "sheetIdSub": "Der lange Teil der Sheet-URL zwischen /d/ und /edit.",
         "sheetIdPlaceholder": "Google-Sheet-ID",
@@ -542,7 +579,7 @@
         "overlapError": "Überschneidung unbekannt"
     },
     "discordServers": {
-        "tipSub": "Alle Server sind gleichwertig. Eine Verknüpfung postet die Raid-Liste eines Servers in einen Kanal auf einem anderen oder demselben Server.",
+        "tipSub": "Alle Server sind gleichwertig. Eine Verknüpfung postet die Raid-Liste eines Servers in einen Kanal auf einem anderen oder demselben Server. Vermerke teilt sie nur, wenn ihr Schalter an ist.",
         "loading": "Server werden geprüft",
         "saved": "Discord-Server gespeichert.",
         "linksTitle": "Verknüpfungen",
@@ -560,6 +597,15 @@
         "removeLinkInvite": "Ihre Einladung wird auf Discord gelöscht.",
         "linkRemoved": "Verknüpfung entfernt.",
         "linkExists": "Diese Verknüpfung gibt es schon.",
+        "colShareNotes": "Vermerke",
+        "shareNotes": "Vermerke teilen",
+        "shareNotesSub": "Gilt in beide Richtungen und auch für schon geteilte Einträge: Beide Server sehen die geteilten Vermerke des anderen. Geteilte Shadowbans wirken im Setup-Vorschlag des anderen Servers.",
+        "shareNotesOn": "Teilt Vermerke",
+        "shareNotesOff": "Teilt nicht",
+        "shareNotesAskTitle": "Vermerke teilen?",
+        "shareNotesTurnedOn": "Vermerke werden jetzt geteilt.",
+        "shareNotesTurnedOff": "Vermerke werden nicht mehr geteilt.",
+        "removeLinkNotes": "Beide Server sehen dann die geteilten Vermerke des anderen nicht mehr.",
         "colInvite": "Einladung",
         "joinedTip": "Mitglieder, die über diese Einladung auf den Server gekommen sind",
         "signedUpTip": "Davon für einen Raid dieses Servers angemeldet (Abwesenheit zählt nicht)",
@@ -631,6 +677,8 @@
         "labelPlaceholder": "PvE, PvP, Allianz …",
         "pugServer": "PuG-Server",
         "pugServerSub": "Nur auf PuG-Servern richtet der Bot Versions- und Klassenrollen und das Onboarding ein (Teil „Rollen & Onboarding“). Offene Kategorien für Anmeldungen gehen auch ohne.",
+        "trustedServer": "Vertrauenswürdiger Server",
+        "trustedServerSub": "Nur hier zählen Discord-Rollen auch für das, was alle Server teilen, zum Beispiel Lead-Marken und Charaktere. Ohne die Marke gelten Rollen nur für die eigenen Daten des Servers. Nur Voll-Admins schalten das um.",
         "editServer": "Server bearbeiten",
         "editServerSub": "Label und Schalter „PuG-Server“",
         "source": "Quelle",
@@ -729,6 +777,14 @@
         "wclLink": "Client anlegen auf warcraftlogs.com",
         "wclClientPlaceholder": "Client-ID von warcraftlogs.com/api/clients",
         "wclSecretSub": "Unter warcraftlogs.com/api/clients einen Client ohne Redirect-URL anlegen, „Public Client“ aus lassen.",
+        "twitchSub": "Ohne diese App prüft der Bot keine Streams. Welche Streamer angekündigt werden, stellt jeder Server selbst ein: Einstellungen › Server › Twitch.",
+        "twitchOn": "Stream-Prüfung möglich",
+        "twitchOff": "keine Stream-Prüfung",
+        "twitchRejected": "Twitch lehnt die Zugangsdaten ab, keine Stream-Prüfung",
+        "twitchMissing": "Ohne Client-ID und Secret gibt es keine Stream-Ankündigungen.",
+        "twitchLink": "App anlegen auf dev.twitch.tv/console",
+        "twitchClientPlaceholder": "Client-ID von dev.twitch.tv/console",
+        "twitchSecretSub": "In der Twitch-Konsole eine App anlegen, Kategorie beliebig, als Redirect-URL http://localhost reicht. Das Secret wird hier nie wieder angezeigt.",
         "aiMissing": "Ohne API-Key bleiben die Empfehlungen bei den Regeltexten.",
         "aiLink": "Key anlegen auf console.anthropic.com",
         "modelSub": "Leer = claude-opus-5. Die Formulierung startet auf der Report-Seite unter „Empfehlungen“.",
@@ -742,6 +798,7 @@
         "keep": "Behalten",
         "secretNote": "Wird nie wieder angezeigt, nur ersetzt oder gelöscht.",
         "realmNotSet": "je Spielversion (Hauptversion ohne Realm)",
+        "noRealms": "keine Realms",
         "githubTitle": "GitHub (Addons)",
         "githubTip": "GitHub-Token für die Addon-Downloads",
         "githubSub": "Liest die Releases der privaten Addon-Repos (LevelHelper, ProfessionKit). Öffentliche Repos gehen auch ohne. Der Token verlässt den Server nie, die Mitglieder laden über den EventHelper.",
@@ -1025,7 +1082,7 @@
         "templateSub": "Die Raid-Vorlage, von der ein neues Event dieser Kategorie ausgeht. Solange sie Standard ist, lässt sie sich nicht löschen. Vorlagen pflegst du unter Raid-Events › Raid-Vorlagen.",
         "noTemplate": "— keine —",
         "fixedSheetSub": "Jeder Raid dieser Kategorie verlinkt dieses Sheet — außer für den Raid selbst wurde eins erstellt. Vorlagen nach Keywords: Module › Raidsheets.",
-        "sheetNamePlaceholder": "Anzeigename, z. B. „T6 Setup – Hyjal/BT“",
+        "sheetNamePlaceholder": "Anzeigename, z. B. „Setup – {example}“",
         "sheetLinkAria": "Link des Sheets",
         "sheetUrlPlaceholder": "https://docs.google.com/spreadsheets/… (leer = keins)",
         "colActive": "Aktiv",
@@ -1079,6 +1136,7 @@
         },
         "tabsAria": "Einstellungen von {name}",
         "colPlanning": "Planung",
+        "colVersion": "Version",
         "planning": "Planung",
         "planningSub": "Womit die Raids dieser Kategorie eingeteilt werden: Raidplan (ein Board je Boss, „Einteilungen“ im Kanal) oder Google-Sheet (das feste Sheet oder je Raid eine Kopie einer Vorlage). Nie beides. Ohne Wahl: festes Sheet eingetragen = Sheet, sonst Raidplan.",
         "planningAria": "Planung {name}",
@@ -1413,7 +1471,7 @@
             "armory": "Ausrüstung und Charakterdaten von Battle.net abrufen.",
             "wowheadLinks": "Links auf Wowhead für Items und Zauber.",
             "raidplanCatalog": "Mobs und Zauber des Katalogs im Raidplan.",
-            "dungeonTimes": "Dungeon-Bestzeiten aus dem Addon LevelHelper je Charakter in „Mein Profil“."
+            "dungeonTimes": "Dungeon-Bestzeiten aus dem Addon LevelHelper: je Charakter in „Mein Profil“, die Seite Dungeon-Bestzeiten, /bestzeiten und die Posts neuer Gildenrekorde. Ausgeschaltet ist all das weg; der Upload aus dem Addon läuft weiter."
         },
         "reason": {
             "disabled": "Für {version} ausgeschaltet.",
@@ -1427,6 +1485,7 @@
             "no_sheet_layout": "Kein Raidsheet-Layout für {version}.",
             "no_softres_edition": "Keine Softres-Edition für {version} eingetragen.",
             "armory_not_configured": "Armory für {version} nicht eingerichtet (Region, Realm, Namespace).",
+            "armory_not_configured_realmless": "Armory für {version} nicht eingerichtet (Region, Namespace).",
             "no_wowhead_path": "Kein Wowhead-Pfad für {version} eingetragen.",
             "no_catalog_entries": "Keine Katalog-Einträge für {version}.",
             "no_dungeon_times": "Keine Dungeon-Bestzeiten für {version} (kein LevelHelper)."
@@ -1548,6 +1607,7 @@
         },
         "fields": {
             "realm": "Realm",
+            "armoryApi": "Armory-Abfrage (Region, Namespace; keine Realms)",
             "armory": "Armory-Link",
             "wcl": "Warcraft Logs",
             "wowhead": "Wowhead",
@@ -1567,7 +1627,7 @@
         "links": {
             "backup": "Systemstatus",
             "export": "CSV laden",
-            "categories": "Spielversion je Kategorie",
+            "categories": "Kategorien",
             "templates": "Raid-Vorlagen",
             "series": "Serien",
             "rosters": "Roster",
@@ -1597,8 +1657,14 @@
             "other": "Was beim Deaktivieren von {count} Kategorien pausiert"
         },
         "intro": "Nichts wird gelöscht. Was automatisch läuft, pausiert, bis die Kategorie wieder aktiv ist.",
-        "series": "Serie ({when}) pausiert – legt keine Events an",
-        "seriesOff": "Serie ist schon aus",
+        "series": {
+            "one": "Serie ({when}) pausiert – legt keine Events an",
+            "other": "{count} Serien ({when}) pausieren – legen keine Events an"
+        },
+        "seriesOff": {
+            "one": "Serie ist schon aus",
+            "other": "Serien sind schon aus"
+        },
         "noSeries": "Keine Serie",
         "reminders": "Erinnerungen pausieren",
         "noReminders": "Keine Erinnerungen",
@@ -1622,7 +1688,10 @@
         "kicker": "Kategorie abschließen",
         "title": "{name} abschließen",
         "intro": "Die Kategorie wurde in Discord gelöscht. Abschließen entfernt, was nur für neue Raids gebraucht wird:",
-        "removeSeries": "Die Serie ({when}) wird gelöscht.",
+        "removeSeries": {
+            "one": "Die Serie ({when}) wird gelöscht.",
+            "other": "{count} Serien ({when}) werden gelöscht."
+        },
         "removeReminders": "Die Erinnerungen werden entfernt.",
         "removeSettings": {
             "one": "1 Kategorie-Einstellung wird entfernt (Rollen, Vorlage, Kanäle …).",
@@ -1665,7 +1734,8 @@
         "postTip": "Ein Gold-Lauf, der jetzt der schnellste seines Dungeons ist, kommt als Karte in den Kanal. Nur Läufe der letzten drei Tage, höchstens drei je Upload.",
         "channel": "Kanal für Gildenrekorde",
         "channelSub": "Hier postet der Bot jeden neuen Gildenrekord, in der Bot-Sprache.",
-        "noChannel": "Ohne Kanal wird nichts gepostet."
+        "noChannel": "Ohne Kanal wird nichts gepostet.",
+        "featureOff": "Dungeon-Bestzeiten sind für keine sichtbare Spielversion eingeschaltet: Seite und /bestzeiten sind aus, gepostet wird nichts. Einschalten unter Einstellungen → Spielversion."
     },
     "wclGuilds": {
         "title": "Warcraft-Logs-Gilde",
@@ -1718,6 +1788,149 @@
         "tooMany": "Höchstens {max} Top-Items je Spielversion.",
         "readOnly": "Nur lesen – Ändern braucht Schreibrecht für Einstellungen."
     },
+    "twitch": {
+        "sub": "Der Bot postet und pingt, sobald ein Streamer auf Twitch live geht.",
+        "loading": "Lade Stream-Ankündigungen …",
+        "add": "Hinzufügen",
+        "check": "Jetzt prüfen",
+        "checking": "Prüfe …",
+        "empty": "Noch kein Streamer eingetragen.",
+        "noCredentials": "Die Twitch-App fehlt, ohne sie prüft der Bot keine Streams.",
+        "noCredentialsLink": "Zugangsdaten eintragen",
+        "badCredentials": "Twitch lehnt die Zugangsdaten ab, der Bot prüft deshalb keine Streams.",
+        "badCredentialsLink": "Zugangsdaten prüfen",
+        "roleNoPingTip": "Wird nicht gepingt: Die Rolle ist nicht erwähnbar, dem Bot fehlt „@everyone, @here und alle Rollen erwähnen“.",
+        "limitReached": "Mehr als {max} Streamer gehen nicht.",
+        "lastRun": "Zuletzt geprüft: {time}",
+        "lastRunFailed": "Letzte Prüfung {time}: {reason}",
+        "lastRunError": {
+            "rate_limited": "Twitch bremst gerade",
+            "twitch_unavailable": "Twitch antwortet nicht",
+            "bad_credentials": "Zugangsdaten abgelehnt",
+            "other": "fehlgeschlagen"
+        },
+        "col": {
+            "streamer": "Streamer",
+            "channel": "Kanal",
+            "role": "Rolle",
+            "filter": "Filter",
+            "status": "Status",
+            "statusTip": "Der Status kann bis zu fünf Minuten alt sein."
+        },
+        "filterAny": "Jedes Spiel",
+        "filterMore": {
+            "one": "{first} und {count} weiteres",
+            "other": "{first} und {count} weitere"
+        },
+        "roleNone": "Kein Ping",
+        "channelUnknown": "Unbekannter Kanal",
+        "roleUnknown": "Unbekannte Rolle",
+        "status": {
+            "liveSince": "Live seit {time}",
+            "live": "Live",
+            "filtered": "Live, Spiel passt nicht zum Filter",
+            "offline": "Offline",
+            "endedAt": "Zuletzt live bis {time}",
+            "title": "Titel: {value}",
+            "game": "Spiel: {value}",
+            "viewers": {
+                "one": "{count} Zuschauer",
+                "other": "{count} Zuschauer"
+            }
+        },
+        "statusError": {
+            "channel_gone": "Kanal gibt es nicht mehr",
+            "no_permission": "Bot darf in diesem Kanal nicht posten",
+            "wrong_guild": "Kanal liegt auf einem anderen Server",
+            "post_failed": "Posten fehlgeschlagen",
+            "end_gave_up": "Nachricht ließ sich nicht als beendet markieren",
+            "unknown": "Fehler beim Posten ({code})"
+        },
+        "movedChannel": "Laufende Nachricht bleibt in {channel}, der nächste Stream erscheint im neuen Kanal.",
+        "messageGone": "Nachricht in Discord gelöscht, für diesen Stream kommt keine neue.",
+        "openOnTwitch": "Auf Twitch öffnen",
+        "editTip": "Bearbeiten",
+        "removeTip": "Entfernen",
+        "removeTitle": "Streamer entfernen",
+        "removeText": "{login} wird nicht mehr angekündigt. Eine laufende Nachricht wird als beendet markiert.",
+        "removeAction": "Entfernen",
+        "removed": "{login} entfernt.",
+        "saved": "{login} gespeichert.",
+        "result": {
+            "checked": {
+                "one": "{count} Streamer geprüft, {live} live.",
+                "other": "{count} Streamer geprüft, {live} live."
+            },
+            "no_credentials": "Nicht geprüft: Die Twitch-App fehlt.",
+            "bot_offline": "Nicht geprüft: Der Bot ist gerade nicht verbunden.",
+            "rate_limited": "Nicht geprüft: Twitch bremst gerade, der nächste Lauf versucht es wieder.",
+            "twitch_unavailable": "Nicht geprüft: Twitch antwortet gerade nicht.",
+            "bad_credentials": "Nicht geprüft: Twitch lehnt die Zugangsdaten ab. Bitte unter Einstellungen › Verbindungen prüfen.",
+            "failed": "Prüfung fehlgeschlagen."
+        },
+        "requests": {
+            "aria": "Offene Anfragen von Raidern",
+            "title": {
+                "one": "{count} offene Anfrage",
+                "other": "{count} offene Anfragen"
+            },
+            "full": "Die Liste ist voll. Freigeben geht erst wieder, wenn ein Eintrag entfernt ist.",
+            "col": {
+                "raider": "Raider",
+                "login": "Twitch-Name",
+                "since": "Seit"
+            },
+            "approve": "Freigeben",
+            "reject": "Ablehnen",
+            "rejectTitle": "Anfrage ablehnen?",
+            "rejectText": "{name} sieht im Profil, dass {login} abgelehnt wurde, und kann erneut anfragen.",
+            "approved": "{login} steht jetzt in der Liste.",
+            "rejected": "Anfrage von {login} abgelehnt.",
+            "gone": "Diese Anfrage gibt es nicht mehr."
+        },
+        "modal": {
+            "addTitle": "Streamer hinzufügen",
+            "editTitle": "Streamer bearbeiten",
+            "approveTitle": "Anfrage freigeben",
+            "approveAction": "Freigeben",
+            "requestedBy": "Angefragt von {name}",
+            "requestLogin": "Twitch-Name",
+            "approveNeedsChannel": "Erst einen Kanal wählen.",
+            "login": "Name oder Link",
+            "loginPlaceholder": "twitch.tv/name",
+            "channel": "Kanal",
+            "channelPlaceholder": "Kanal wählen",
+            "role": "Rolle für den Ping",
+            "rolePlaceholder": "Kein Ping",
+            "roleNoPing": "Diese Rolle wird nicht gepingt: Sie ist in Discord nicht erwähnbar, und dem Bot fehlt das Recht „@everyone, @here und alle Rollen erwähnen“. Stelle die Rolle in Discord erwähnbar oder gib dem Bot dieses Recht.",
+            "text": "Eigener Text",
+            "textHint": "Platzhalter: {placeholders}",
+            "textCount": "{count} von {max} Zeichen",
+            "games": "Spielfilter",
+            "gamesPlaceholder": "Spielname",
+            "gamesAdd": "Spiel hinzufügen",
+            "gamesRemove": "{game} entfernen",
+            "gamesHint": "Leer = jedes Spiel. „World of Warcraft“ trifft auch Kategorien, die den Namen enthalten.",
+            "gamesCount": "{count} von {max} Spielen",
+            "gameTooLong": "Spielnamen haben höchstens {max} Zeichen.",
+            "gameTooMany": "Mehr als {max} Spiele gehen nicht.",
+            "gameDuplicate": "Dieses Spiel steht schon im Filter."
+        },
+        "error": {
+            "invalid_login": "Das ist kein gültiger Twitch-Name oder -Link.",
+            "request_changed": "Diese Anfrage hat sich geändert. Die Liste ist neu geladen, bitte noch einmal prüfen.",
+            "duplicate_streamer": "Dieser Streamer steht schon in der Liste.",
+            "missing_channel": "Bitte einen Kanal wählen.",
+            "invalid_channel": "In diesen Kanal kann der Bot nichts posten. Bitte einen Textkanal wählen.",
+            "invalid_role": "Diese Rolle gibt es auf dem Server nicht.",
+            "text_too_long": "Der eigene Text ist zu lang.",
+            "too_many": "Die Liste ist voll, mehr Streamer gehen nicht.",
+            "too_many_games": "Der Spielfilter ist voll, mehr Spiele gehen nicht.",
+            "invalid_list": "Der Spielfilter ist ungültig.",
+            "not_found": "Diesen Streamer gibt es nicht mehr in der Liste.",
+            "other_server": "Kanal oder Rolle gehört nicht zu diesem Server."
+        }
+    },
     "serverVersionLinks": {
         "sub": "Eigene Armory- und Warcraft-Logs-Links und ein eigener Realm je Spielversion, nur für diesen Server. Ohne eigenen Wert gilt der Standard aus Alle Server › Spielversion. Wowhead, Softres, Raidsheet und Farbe bleiben für alle Server gleich.",
         "hint": "Gilt nur für {server} und {version}. Aus = Standard aller Server.",
@@ -1726,6 +1939,7 @@
         "emptyBlocked": "Speichern geht erst, wenn jeder eingeschaltete Wert gefüllt ist.",
         "placeHint": {
             "blizzardRealmSlug": "In den Links wirkt der Realm nur, wenn die Vorlage {realm} enthält. Die Armory-Abfrage nutzt ihn immer.",
+            "blizzardRealmSlugRealmless": "In den Links wirkt der Realm nur, wenn die Vorlage {realm} enthält. Die Armory-Abfrage dieser Version kommt ohne Realm aus.",
             "blizzardRegion": "In den Links wirkt die Region nur, wenn die Vorlage {region} enthält. Die Armory-Abfrage nutzt sie immer."
         }
     }

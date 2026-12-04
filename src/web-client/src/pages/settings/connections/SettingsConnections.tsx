@@ -50,9 +50,18 @@ function since(ms: number): string {
     return translate("settings.connections.since.days", { count: Math.round(hours / 24) });
 }
 
-/** "eu · thunderstrike" of the main version's block, or "nicht eingerichtet" (#542). */
-function mainRealm(c: SettingsData["config"]): string {
-    const block = (c.versionSettings || {})[c.mainVersion || "tbc"];
+/**
+ * "eu · thunderstrike" of the main version's block, or "nicht eingerichtet" (#542);
+ * a version without realms (Forever, `realms: false` from the server) shows "eu · keine Realms".
+ */
+function mainRealm(data: SettingsData): string {
+    const c = data.config;
+    const versionId = c.mainVersion || "tbc";
+    const block = (c.versionSettings || {})[versionId];
+    const version = (data.gameVersions || []).find((v) => v.id === versionId);
+    if (version && version.realms === false) {
+        return `${block?.blizzardRegion || "?"} · ${translate("settings.connections.noRealms")}`;
+    }
     if (!block || !block.blizzardRealmSlug) return translate("settings.connections.realmNotSet");
     return `${block.blizzardRegion || "?"} · ${block.blizzardRealmSlug}`;
 }
@@ -65,6 +74,7 @@ function cards(data: SettingsData, tokens: IngestToken[] | null): Card[] {
     const lastUsed = (tokens || []).filter((tok) => tok.lastUsedAt).sort((a, b) => b.lastUsedAt - a.lastUsedAt)[0];
     const uploads = (tokens || []).reduce((sum, tok) => sum + (tok.uses || 0), 0);
     const wclOk = connectionState("wcl", connectionInputs(data, tokens)).tone === "ok";
+    const twitchOk = connectionState("twitch", connectionInputs(data, tokens)).tone === "ok";
     const all: Card[] = [
         {
             id: "discord", title: "Discord & Raid-Helper", icon: "discord", adminOnly: true,
@@ -83,7 +93,7 @@ function cards(data: SettingsData, tokens: IngestToken[] | null): Card[] {
             tipSub: t("settings.connections.battlenetSub"),
             rows: [
                 // the realm of the main version (#542); set per version under Spielversion
-                ["Realm", mainRealm(c)],
+                ["Realm", mainRealm(data)],
                 ["Secret", secret(c.blizzard.hasClientSecret)],
             ],
         },
@@ -95,6 +105,16 @@ function cards(data: SettingsData, tokens: IngestToken[] | null): Card[] {
                 [t("settings.connections.clientId"), shortId(c.warcraftlogsV2?.clientId || "")],
                 ["Secret", secret(c.warcraftlogsV2?.hasClientSecret)],
                 [t("settings.connections.effect"), wclOk ? t("settings.connections.curvesOn") : t("settings.connections.curvesOff")],
+            ],
+        },
+        {
+            id: "twitch", title: "Twitch", icon: "twitch", adminOnly: true,
+            tip: "Twitch",
+            tipSub: t("settings.connections.twitchSub"),
+            rows: [
+                [t("settings.connections.clientId"), shortId(c.twitch?.clientId || "")],
+                ["Secret", secret(c.twitch?.hasClientSecret)],
+                [t("settings.connections.effect"), twitchOk ? t("settings.connections.twitchOn") : c.twitch?.credentialsRejected ? t("settings.connections.twitchRejected") : t("settings.connections.twitchOff")],
             ],
         },
         {
@@ -256,6 +276,17 @@ function fieldsOf(id: Exclude<ConnectionId, "lootsync">): FieldsDef {
             secret: { key: "clientSecret", label: secretLabel, tip: secretLabel, tipSub: t("settings.connections.wclSecretSub") },
         };
     }
+    if (id === "twitch") {
+        return {
+            title: "Twitch",
+            missingText: t("settings.connections.twitchMissing"),
+            link: ["https://dev.twitch.tv/console", t("settings.connections.twitchLink")],
+            fields: [
+                { key: "clientId", label: clientId, mono: true, placeholder: t("settings.connections.twitchClientPlaceholder") },
+            ],
+            secret: { key: "clientSecret", label: secretLabel, tip: secretLabel, tipSub: t("settings.connections.twitchSecretSub") },
+        };
+    }
     if (id === "github") {
         return {
             title: t("settings.connections.githubTitle"),
@@ -284,6 +315,7 @@ function initialFields(id: ConnectionId, config: AdminConfig): Record<string, st
         return { clientId: b.clientId || "" };
     }
     if (id === "wcl") return { clientId: config.warcraftlogsV2?.clientId || "" };
+    if (id === "twitch") return { clientId: config.twitch?.clientId || "" };
     if (id === "anthropic") return { model: config.anthropic?.model || "" };
     return {};
 }
@@ -291,6 +323,7 @@ function initialFields(id: ConnectionId, config: AdminConfig): Record<string, st
 function hasStoredSecret(id: ConnectionId, config: AdminConfig): boolean {
     if (id === "battlenet") return !!config.blizzard.hasClientSecret;
     if (id === "wcl") return !!config.warcraftlogsV2?.hasClientSecret;
+    if (id === "twitch") return !!config.twitch?.hasClientSecret;
     if (id === "anthropic") return !!config.anthropic?.hasApiKey;
     if (id === "github") return !!config.github?.hasToken;
     return false;
@@ -367,7 +400,7 @@ function ConnectionModal({ id, card, data, onClose, onSaved }: {
                 {(state.missing || state.tone === "mid") && (
                     <div className="conn-status mid">
                         <Badge tone="mid" icon={<WarnIcon />}>{state.label}</Badge>
-                        <span>{def.missingText}</span>
+                        <span>{id === "twitch" && data.config.twitch?.credentialsRejected ? t("settings.connections.twitchRejected") : def.missingText}</span>
                     </div>
                 )}
                 {def.fields.slice(0, 1).map(input)}

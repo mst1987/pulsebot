@@ -5,7 +5,7 @@ import {
     type NoteLevel, type NoteReason, type PersonHit, type RecentRaid, type VermerkEntry,
 } from "../../api/roster/vermerke";
 import { Button, Chip, Field, IconButton, Modal, Segment, Switch } from "../ui";
-import { SearchIcon, XIcon } from "../ui/icons/icons";
+import { CheckMark, SearchIcon, XIcon } from "../ui/icons/icons";
 import { vermerkErrorText } from "./vermerkError";
 import LevelMark from "./LevelMark";
 import ReasonIcon from "./ReasonIcon";
@@ -16,7 +16,8 @@ import { useT } from "../../i18n";
 // The one window to add or change a note (Dialog A, #980): the person (members
 // and who left, found over earlier signups), the level, the reason, the expiry
 // (default "Nie"), the text, the raids of the last four weeks as toggle chips and
-// "Auf allen Servern zeigen". Changing an entry keeps the person fixed. The
+// "Mit verknüpften Servern teilen" (without a link it says that this reaches
+// nobody yet, #1078). Changing an entry keeps the person fixed. The
 // store keeps 50 notes per person and server, the archive included: the refusal
 // `too_many` is said in plain words.
 
@@ -45,9 +46,11 @@ function expiryOf(choice: Expiry, date: string): number | null {
     return null;
 }
 
-export default function VermerkDialog({ guildId, preset, onClose, onSaved }: {
+export default function VermerkDialog({ guildId, hasSharingServers, preset, onClose, onSaved }: {
     /** the server the page was loaded for: a write from another one is refused (409 server_switched) */
     guildId: string;
+    /** false: no link shares Vermerke with this server, sharing is said to reach nobody yet (unknown: no word) */
+    hasSharingServers?: boolean;
     preset: VermerkDialogPreset;
     onClose: () => void;
     /** after a save, with the person's id */
@@ -71,6 +74,9 @@ export default function VermerkDialog({ guildId, preset, onClose, onSaved }: {
 
     const tooLong = text.length > MAX_NOTE_TEXT;
     const ready = !!person && !!reason && !tooLong && !(expiry === "date" && !date);
+
+    // why the button is still off: the two fields without a default
+    const missing = !person ? t("vermerke.dialog.raidsPick") : !reason ? t("vermerke.dialog.reasonPick") : undefined;
 
     const save = async () => {
         if (!person || !reason || !ready) return;
@@ -99,7 +105,7 @@ export default function VermerkDialog({ guildId, preset, onClose, onSaved }: {
             footer={(
                 <>
                     <Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
-                    <Button variant="go" onClick={save} running={saving} disabled={!ready || saving}>
+                    <Button variant="go" onClick={save} running={saving} disabled={!ready || saving} data-tip={missing}>
                         {entry ? t("vermerke.dialog.save") : t("vermerke.dialog.create")}
                     </Button>
                 </>
@@ -127,7 +133,7 @@ export default function VermerkDialog({ guildId, preset, onClose, onSaved }: {
             <Field label={t("vermerke.dialog.reason")}>
                 <div className="chip-row">
                     {NOTE_REASONS.map((r) => (
-                        <Chip key={r} pressed={reason === r} onClick={() => setReason(r)} icon={<ReasonIcon reason={r} size={15} decorative />}>
+                        <Chip key={r} pressed={reason === r} onClick={() => setReason(r)} icon={reason === r ? <CheckMark /> : <ReasonIcon reason={r} size={15} decorative />}>
                             {t(`vermerke.reason.${r}`)}
                         </Chip>
                     ))}
@@ -166,6 +172,7 @@ export default function VermerkDialog({ guildId, preset, onClose, onSaved }: {
                 {person ? <RaidChips userId={person.userId} picked={eventIds} titles={preset.eventTitles} onChange={setEventIds} /> : <p className="vmk-muted">{t("vermerke.dialog.raidsPick")}</p>}
             </Field>
             <Switch checked={shared} onChange={setShared} label={t("vermerke.dialog.shared")} tip={t("vermerke.dialog.sharedTip")} />
+            {shared && hasSharingServers === false &&<p className="vmk-muted">{t("vermerke.dialog.sharedNoLink")}</p>}
         </Modal>
     );
 }
@@ -250,14 +257,14 @@ function RaidChips({ userId, picked, titles, onChange }: {
         <div className="chip-row">
             {sorted.map((r) => (
                 <Chip
-                    key={r.eventId} pressed={picked.includes(r.eventId)} onClick={() => toggle(r.eventId)}
+                    key={r.eventId} pressed={picked.includes(r.eventId)} icon={picked.includes(r.eventId) ? <CheckMark /> : undefined} onClick={() => toggle(r.eventId)}
                     tip={r.title} tipSub={r.signed ? t("vermerke.dialog.raidSigned") : t("vermerke.dialog.raidNotSigned")}
                 >
                     <span className="vmk-raid-date">{formatDayMonth(r.startTime * 1000)}</span> {r.title}
                 </Chip>
             ))}
             {older.map((id) => (
-                <Chip key={id} pressed={picked.includes(id)} onClick={() => toggle(id)} tip={(titles && titles[id]) || t("vermerke.dialog.raidOlder")} tipSub={t("vermerke.dialog.raidOlder")}>
+                <Chip key={id} pressed={picked.includes(id)} icon={picked.includes(id) ? <CheckMark /> : undefined} onClick={() => toggle(id)} tip={(titles && titles[id]) || t("vermerke.dialog.raidOlder")} tipSub={t("vermerke.dialog.raidOlder")}>
                     {(titles && titles[id]) || t("vermerke.dialog.raidOlder")}
                 </Chip>
             ))}

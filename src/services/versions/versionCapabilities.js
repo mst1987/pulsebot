@@ -19,7 +19,8 @@
 //   simulation       the rule set has no `councilContent.sim` (WoWSims)
 //   raidSheet        the rule set has no `sheetLayout` (the Google raid sheet is TBC's)
 //   softres          no softres edition in the version's settings
-//   armory           region, realm or namespace missing in the version's settings
+//   armory           region, realm or namespace missing in the version's settings (a version
+//                    without realms, gameVersions.hasRealms, needs no realm)
 //   wowheadLinks     no Wowhead path in the version's settings
 //   raidplanCatalog  no mob or spell of the catalog belongs to the version
 //   dungeonTimes     the rule set has no `dungeonTimes` (no LevelHelper addon for its client)
@@ -30,8 +31,10 @@
 // /api/raids/fill, /fillsetup), softres (the raid detail, POST /api/raids/softres),
 // the armory (versionSettings.blizzardFor), the Wowhead links (versionSettings.
 // versionLinks, the guild bank's links), the raid plan catalog (catalogEnabled:
-// the plan's catalog and the assignment suggestions) and the dungeon times of the
-// profile (services/characters/profileRaiding.js). Einstellungen → Spielversion
+// the plan's catalog and the assignment suggestions) and the dungeon times (the
+// profile in services/characters/profileRaiding.js, GET /api/dungeons, /bestzeiten,
+// the record posts in services/dungeons/dungeonRecords.js and, through
+// featuresOnAnywhere, the menu entry "Dungeon-Bestzeiten"). Einstellungen → Spielversion
 // shows the matrix (capabilityMatrix, GET /api/settings).
 //
 // Deliberately low in the require graph (test/web/noCycles.test.js): data, the
@@ -39,7 +42,7 @@
 // never one of its readers. So the settings block is read here from the config
 // directly (the same normaliser settingsForVersion uses), not through versionSettings.js.
 const { VERSION_FEATURES, isVersionFeature } = require("../../config/versionFeatures");
-const { VERSIONS, rulesFor, hasSheetLayout } = require("../../config/gameVersions");
+const { VERSIONS, rulesFor, hasSheetLayout, hasRealms } = require("../../config/gameVersions");
 const { normalizeBlock, versionSettingsOf, wclSiteOf } = require("../../stores/settings/versionSettingsSchema");
 const { logcheckRules } = require("../../utils/logcheck/rules");
 const catalogStore = require("../../stores/raidplan/raidplanCatalogStore");
@@ -158,8 +161,13 @@ const POSSIBLE = {
         ? YES : no("no_softres_edition", `Für ${labelOf(id)} ist keine Softres-Edition eingetragen.`)),
     armory(id, config) {
         const s = blockOf(id, config);
-        return s.blizzardRegion && s.blizzardRealmSlug && s.blizzardNamespace
-            ? YES : no("armory_not_configured", `Armory für ${labelOf(id)} nicht eingerichtet (Region, Realm, Namespace).`);
+        // Forever has rulesets, not realms: its profile path has no realm segment.
+        const realms = hasRealms(id);
+        if (s.blizzardRegion && (s.blizzardRealmSlug || !realms) && s.blizzardNamespace) return YES;
+        // its own code, so the page can name the fields the version really needs
+        return realms
+            ? no("armory_not_configured", `Armory für ${labelOf(id)} nicht eingerichtet (Region, Realm, Namespace).`)
+            : no("armory_not_configured_realmless", `Armory für ${labelOf(id)} nicht eingerichtet (Region, Namespace).`);
     },
     wowheadLinks: (id, config) => (blockOf(id, config).wowheadPath
         ? YES : no("no_wowhead_path", `Für ${labelOf(id)} ist kein Wowhead-Pfad eingetragen.`)),
@@ -182,7 +190,7 @@ function disabledMessage(versionId, feature) {
  *   reason: string, message: string, missing: string[], also: string[] }}
  *   `reason` "" when on, "disabled" when switched off, else why it is not possible
  *   ("unknown_version", "no_rules", "rules_not_ready", "no_site", "no_bis_data", "no_sim_data",
- *   "no_sheet_layout", "no_softres_edition", "armory_not_configured", "no_wowhead_path",
+ *   "no_sheet_layout", "no_softres_edition", "armory_not_configured", "armory_not_configured_realmless", "no_wowhead_path",
  *   "no_catalog_entries", "no_dungeon_times", "unknown_feature"); `message` the German text for it; `also` further reasons
  *   the matrix names beside it (logcheck: rules not ready and no Warcraft-Logs site)
  */
@@ -216,6 +224,22 @@ function versionCapabilities(versionId, opts = {}) {
     const out = {};
     for (const f of VERSION_FEATURES) out[f] = featureState(versionId, f, { config });
     return out;
+}
+
+/**
+ * The features that are on for at least one version of a rule set — the menu's
+ * `versionFeature` (config/menu.json, GET /api/session): an entry whose feature is
+ * on nowhere is hidden.
+ * @param {{ config?: object, features?: string[], versions?: string[] }} [opts]  `features`: only these are asked
+ *   (default every one); `versions`: only these versions count (default every one). The caller hands in
+ *   mainVersion.visibleVersions(), which this module may not require (noCycles), so a hidden version does not count.
+ * @returns {string[]} in VERSION_FEATURES order
+ */
+function featuresOnAnywhere(opts = {}) {
+    const config = configOf(opts.config);
+    const asked = Array.isArray(opts.features) ? VERSION_FEATURES.filter((f) => opts.features.includes(f)) : VERSION_FEATURES;
+    const ids = VERSIONS.map((v) => v.id).filter((id) => !Array.isArray(opts.versions) || opts.versions.includes(id));
+    return asked.filter((f) => ids.some((id) => featureOn(id, f, { config })));
 }
 
 /**
@@ -304,6 +328,6 @@ function catalogEnabled(versionId, opts) {
 
 module.exports = {
     FEATURES: VERSION_FEATURES, FEATURE_NAMES,
-    versionCapabilities, featureState, featureOn, capabilityMatrix,
+    versionCapabilities, featureState, featureOn, featuresOnAnywhere, capabilityMatrix,
     logcheckCapability, wclApiSite, councilContent, sheetOffered, sheetVersionRefusal, catalogEnabled,
 };

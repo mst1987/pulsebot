@@ -22,6 +22,7 @@
 
 const classic = require("./classic");
 const { buildBuffs } = require("./buffs");
+const { buildDebuffs } = require("./debuffs");
 
 // Suggested tanks/healers per size are an ESTIMATE (10.10.2026): the bosses are
 // unknown, so each size takes the curve of the comparable Classic/TBC raid
@@ -57,12 +58,23 @@ const buffs = buildBuffs(classic.classes, {
     sharedSlots: ["air"],
 });
 
+// Boss debuffs: Classic's, with Forever's changes (Wowhead's Forever tooltips and
+// foreverdb.net, checked 04.12.2026 - Blizzard has no notes on them):
+//   * Curse of the Elements covers all magic damage, Curse of Shadow is gone.
+//   * Winter's Chill only helps the mage's own next Cone of Cold, so it is no
+//     raid debuff any more.
+//   * Insect Swarm is a Balance talent again, as in TBC.
+const raidDebuffs = buildDebuffs(classic.classes, { exclude: [...classic.EXCLUDED_DEBUFFS, "cos", "wintersChill"] });
+
 // Lockouts: all weekly (gameVersions.resetDaysOf standard 7) - unconfirmed,
 // check after launch and set `resetDays` per instance where it differs.
 const instances = [
     {
         id: "forever-barrow", name: "Barrow Deeps", short: "Barrow", sizes: [10], defaultSize: 10,
         icon: "spell_shadow_raisedead",
+        // Placeholder: Blizzard's zone art has no "barrow-deeps" yet (403). The Auchenai crypt shares the theme
+        // (a crypt, skulls, the risen dead); swap in the real slug when it exists.
+        art: "auchenai-crypts",
         color: "#5a6f8f",
         zoneNames: ["barrow deeps"],
         bosses: [], finalBoss: "", finalBossNames: [],
@@ -100,6 +112,13 @@ module.exports = {
     id: "forever",
     label: "WoW Forever",
     short: "Forever",
+    // Examples for input hints; see tbc.js. The item stays generic: no Forever potion is confirmed yet.
+    examples: {
+        short: "Barrow",
+        tag: "barrow",
+        de: { raid: "Barrow Deeps", raids: "Barrow Deeps", item: "Manatrank" },
+        en: { raid: "Barrow Deeps", raids: "Barrow Deeps", item: "Mana Potion" },
+    },
     // The version's launcher icon (WoW Forever); see tbc.js.
     icon: "/versions/forever.png",
     // The version's colour in the web admin (#742, dark theme); see tbc.js.
@@ -119,11 +138,26 @@ module.exports = {
     instances,
     partyBuffs: buffs.partyBuffs,
     raidBuffs: buffs.raidBuffs,
+    raidDebuffs,
     // Wowhead has a section of its own for Forever (www.wowhead.com/forever,
-    // #750). The beta's namespace, armory and log sites are not known (Epic
-    // #540 phase 2): once they are, they go here in the shape of classic.js'
-    // settingsDefaults, and the start-up migration fills the empty fields once.
+    // #750). Blizzard's own armory has Forever characters (checked Nov 2026):
+    //   armory  worldofwarcraft.blizzard.com/de-de/forever/<region>/armory/character/<first>-<last>
+    //           — no realm in the path, public without a login, only from
+    //           level 10; the name's space must be a "-" (versionSettings fillChar).
+    // The profile API (checked 26.11.2026): namespace profile-forever-<region>,
+    // GET /profile/wow/character/<first>-<last> — no realm segment (Forever has
+    // rulesets, not realms; the realm index is a 404), the summary has no
+    // `realm` but `surname` and `ruleset`, `name` is the first name only.
+    // /equipment and /professions answer 200, characters from level 10 and
+    // after a logout. The log site is not known yet (Epic #540 phase 2).
+    // Forever was in versionDefaultsApplied before the armory came, so an
+    // existing install takes these with "Standardwerte übernehmen".
     settingsDefaults: {
+        blizzardNamespace: "profile-forever-{region}",
+        armoryUrlTemplate: "https://worldofwarcraft.blizzard.com/de-de/forever/{region}/armory/character/{char}",
         wowheadPath: "forever",
     },
+    // No realms (rulesets instead): the profile API path has no realm segment
+    // and the armory gear lookup needs no realm (gameVersions.hasRealms).
+    realms: false,
 };

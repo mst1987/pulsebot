@@ -30,12 +30,14 @@ const availability = require("../signups/availability");
 const profiles = require("../../stores/roster/raiderProfileStore");
 const reminderStore = require("../../stores/events/reminderStore");
 const seriesStore = require("../../stores/events/eventSeriesStore");
+const { takesDate, withSeries } = require("./seriesDates");
 const logStore = require("../../stores/loot/logStore");
 const lootStore = require("../../stores/loot/lootStore");
 const channelNaming = require("../discord/channelNaming");
 const discordChannels = require("../discord/discordChannels");
 const archiveStore = require("../../stores/discord/channelArchiveStore");
 const discord = require("../discord/discord");
+const { serverMemberIds } = require("../discord/members/serverMembers");
 const linkCheck = require("../discord/linkCheck");
 const { refreshEventMessage } = require("./eventMessage");
 const { refreshSetupMessage, postOrEditSetupMessage } = require("../setup/setupMessage");
@@ -179,7 +181,7 @@ async function channelPlan(event, startTime) {
     if (!event.channelId) return { ...base, reason: "Das Event hat keinen Kanal." };
     const day = isoDay(startTime);
     const oldDay = isoDay(event.startTime);
-    const common = { guildId: event.guildId, categoryId: event.categoryId, instanceIds: event.instanceIds };
+    const common = { guildId: event.guildId, categoryId: event.categoryId, instanceIds: event.instanceIds, unique: true, leaderId: event.leaderId };
     let naming;
     try {
         naming = await channelNaming.deriveChannelName({ ...common, date: day, fromEventId: event.id, excludeChannelId: event.channelId });
@@ -194,7 +196,7 @@ async function channelPlan(event, startTime) {
     } else if (naming.source === "schema") {
         try {
             const before = await channelNaming.deriveChannelName({ ...common, date: oldDay, fromEventId: event.id, excludeChannelId: event.channelId });
-            follows = before.name === current;
+            follows = before.name === current || before.baseName === channelNaming.withoutSuffix(current, event.channelSuffix);
         } catch {
             follows = false;
         }
@@ -203,7 +205,7 @@ async function channelPlan(event, startTime) {
         return { ...base, ...described, reason: "Im Kanalnamen ist kein Datum erkennbar — der Name bleibt." };
     }
     if (naming.name === current) return { ...base, ...described, reason: "Der Name ändert sich nicht." };
-    return { ...base, ...described, next: naming.name, rename: true, placement: naming.placement || null };
+    return { ...base, ...described, next: naming.name, suffix: naming.channelSuffix || "", rename: true, placement: naming.placement || null };
 }
 
 /**
@@ -260,7 +262,7 @@ async function moveEvent({ guildId, eventId, date, time, renameChannel = true, n
         try {
             const edited = await discordChannels.editChannel(plan.channel.id, { name: plan.channel.next });
             renamed = edited.name || plan.channel.next;
-            eventStore.updateEvent(plan.eventId, { channelName: renamed });
+            eventStore.updateEvent(plan.eventId, { channelName: renamed, channelSuffix: plan.channel.suffix || "" });
             if (plan.channel.placement) await discordChannels.placeChannel(plan.channel.id, plan.channel.placement);
         } catch (e) {
             channelError = `Kanal nicht umbenannt: ${discordChannels.discordErrorText(e)}`;
@@ -342,7 +344,7 @@ async function setSignupsOpen({ guildId, eventId, open, user, byName }) {
  * auch mit", in priority order after `character` — each goes through the same
  * profile check. Without it an existing signup keeps its alternates.
  */
-async function addRaider({ guildId, eventId, userId, character, spec, alternates, status = "signed", comment, user, byName }) {
+async function addRaider({ guildId, eventId, userId, character, spec, alternates, status = "signed", comment, user, byName, keepProfiles = false }) {
     const found = ownEvent(guildId, eventId);
     if (found.error) return found;
     const uid = str(userId);
@@ -369,6 +371,10 @@ async function addRaider({ guildId, eventId, userId, character, spec, alternates
         if (existing && existing.className === specInfo.classId && existing.specs.some((s) => s.key === specInfo.key)) return null;
         if (existing && existing.className !== specInfo.classId) {
             return fail(400, "spec", `${existing.name} ist im Profil ${existing.className} — die Spec passt nicht.`);
+        }
+        // a holder of only the rank (#1072) signs up what exists: a profile is global, not theirs to change
+        if (keepProfiles && uid !== str(user && user.id)) {
+            return fail(400, "character", `${charName} steht mit dieser Spec nicht im Profil. Nur vorhandene Charaktere lassen sich eintragen.`);
         }
         const added = profiles.addCharacter(uid, { name: charName, className: specInfo.classId, specs: [{ key: specInfo.key }], source: "manual", versionId });
         if (added.error) return fail(400, "character", added.error);
@@ -601,19 +607,31 @@ function deleteDm(event, lang = "de") {
 
 /**
  * A series (#289) must never create a deleted date anew: its run mark becomes
- * `deleted` — when the series made this event, or when the category has a
- * series at all (a hand-made event on a series date stands for that date too).
- * A mark that belongs to another event of that day stays as it is.
+ * `deleted` — for the series that made this event, else for every series of the
+ * category whose date it stood for (`takesDate`: a hand-made raid of the series'
+ * leader or of nobody). Another leader's raid leaves the date free, as it did
+ * before, and a mark that belongs to another event of that day stays as it is.
  */
 function markSeriesDeleted(event, actor, now) {
     const categoryId = str(event.categoryId);
     if (!categoryId || !event.startTime) return false;
     const date = isoDay(event.startTime);
-    const mark = seriesStore.getRuns(categoryId)[date];
-    if (!mark && !seriesStore.getSeries(categoryId)) return false;
-    if (mark && mark.eventId && mark.eventId !== event.id) return false;
-    seriesStore.setRun(categoryId, date, { status: "deleted", at: now, eventId: event.id, error: "", deletedBy: actor.byName || actor.by });
-    return true;
+    const row = withSeries(event, event);
+    const ids = new Set([
+        ...seriesStore.seriesOfCategory(categoryId).map((s) => s.id),
+        // a deleted series keeps its marks, for a new one to take over
+        ...Object.keys(seriesStore.listRuns()).filter((id) => seriesStore.categoryOfSeries(id) === categoryId),
+    ]);
+    const marked = [...ids].filter((id) => {
+        const mark = seriesStore.getRuns(id)[date];
+        if (mark && mark.eventId) return mark.eventId === event.id;
+        const series = seriesStore.getSeries(id);
+        return !!series && takesDate(series, row);
+    });
+    for (const id of marked) {
+        seriesStore.setRun(id, date, { status: "deleted", at: now, eventId: event.id, error: "", deletedBy: actor.byName || actor.by });
+    }
+    return marked.length > 0;
 }
 
 /**
@@ -760,8 +778,16 @@ async function manageInfo({ guildId, eventId, now = Date.now() }) {
  * holders of the category's raider roles (best-effort) and whoever is signed
  * up — each with their profile characters — plus the rule set's classes, so a
  * character that is not in any profile yet can be typed in.
+ *
+ * `ownServerOnly` (#1072, a holder of only the server-admin rank): the profiles of
+ * the server's members and of whoever is signed up, not of every account. Without
+ * a provable member list only those signed up.
+ *
+ * `visibleIds` (#1077, the orga of a server): the profiles of only these accounts; the
+ * route gets the set from services/characters/profileVisibility.js. Without either
+ * option (a full admin) every profile is offered.
  */
-async function raiderCandidates({ guildId, eventId }) {
+async function raiderCandidates({ guildId, eventId, ownServerOnly = false, visibleIds = null }) {
     const found = ownEvent(guildId, eventId, { allowCancelled: true });
     if (found.error) return found;
     const { event } = found;
@@ -779,7 +805,14 @@ async function raiderCandidates({ guildId, eventId }) {
         byId.set(id, row);
         return row;
     };
+    const signups = signupStore.listSignups(event.id);
+    let shown = visibleIds;
+    if (ownServerOnly) {
+        const members = await serverMemberIds(event.guildId || guildId);
+        shown = new Set([...(members || []), ...signups.map((s) => str(s.userId))]);
+    }
     for (const p of profiles.listProfiles()) {
+        if (shown && !shown.has(str(p.userId))) continue;
         const row = add(p.userId, p.name);
         if (!row) continue;
         row.characters = profiles.charactersOfVersion(p, versionOfEvent(event)).map((c) => ({
@@ -796,7 +829,6 @@ async function raiderCandidates({ guildId, eventId }) {
             // the member list is a convenience; profiles and signups still come
         }
     }
-    const signups = signupStore.listSignups(event.id);
     for (const s of signups) {
         const row = add(s.userId, "");
         if (row) row.signup = { character: s.character, spec: s.spec, status: s.status };
@@ -842,7 +874,7 @@ async function recreateChannel({ guildId, eventId, user, byName }) {
     try {
         naming = await channelNaming.deriveChannelName({
             guildId: gid, categoryId: event.categoryId, date: isoDay(event.startTime), instanceIds: event.instanceIds,
-            excludeChannelId: event.channelId,
+            excludeChannelId: event.channelId, unique: true, leaderId: event.leaderId,
         });
     } catch {
         naming = null;
@@ -862,7 +894,9 @@ async function recreateChannel({ guildId, eventId, user, byName }) {
     }
     linkCheck.channelCreated(created.id);
     const oldName = event.channelName || event.channelId;
-    eventStore.updateEvent(event.id, { channelId: created.id, channelName: created.name || name });
+    eventStore.updateEvent(event.id, {
+        channelId: created.id, channelName: created.name || name, channelSuffix: (naming && naming.channelSuffix) || "",
+    });
     // The old message went with the old channel: the redraw posts it anew.
     eventStore.setEventMessage(event.id, null);
     deleteRaidplanPost(event.id);

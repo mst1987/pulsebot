@@ -29,9 +29,16 @@
 // A read marked `orgaRead` (#729, routeTable.isOrgaRead) does the same for a GET
 // of one raid - the raid plan of a raid, which its category's orga plans.
 // Every other route answers exactly as checkAccess() does.
+//
+// The plan of the server (docs/server-plans.md) is a second question, asked by the
+// router after this gate: a route with `feature` needs that feature on the active
+// server (planRefusal). Full admins are not exempt there - a plan is about the server,
+// not the person, and tests and support should see what the server really gets.
 const { AREAS, userCanAny, userHasMenuAccess } = require("../../config/permissions");
-const { ROUTES, find, areasOf, isOrgaScoped, isOrgaRead } = require("./routeTable");
+const { ROUTES, find, areasOf, isOrgaScoped, isOrgaRead, isServerAdminRoute } = require("./routeTable");
 const categoryOrga = require("../../services/roster/categoryOrga");
+const { hasFeature } = require("../../services/plans/serverPlan");
+const { serverIsTrusted } = require("../../services/discord/roles/guildRoles");
 
 /** `{ [path]: area | [areas] }` — every gated path with its area(s), the shape the tests and the docs know. */
 const AREA_BY_PATH = {};
@@ -54,6 +61,9 @@ const pathsWith = (auth) => new Set(ROUTES.filter((r) => r.auth === auth).map((r
 // (/p/<token>): no session needed, and its handler answers only for the token of
 // a published plan. "/api/addons/name" names one addon (id, name, icon) for the
 // login notice on /addon/<id>: enabled and not orga-only, nothing else.
+// "/api/signups/raid" is the signup link of one raid (`/signups?event=`): it needs no
+// active server, so its handler asks for the session and for the rights on the raid's
+// own server - and answers with that one raid and the caller's own signup, nothing else.
 const UNGATED = pathsWith("none");
 // Needs a menu user, but belongs to no single area (the guild switcher, the
 // account's own menu language).
@@ -93,12 +103,17 @@ function checkAccess(pathname, method, user) {
     }
     if (ANY_AREA.has(pathname)) return null;
     const route = find(method, pathname);
+    // The router takes the server-admin rank off the user on such a route. A user still
+    // holding it got past that: closed rather than opening data of every server.
+    if (route && route.sharedData && user.isServerAdmin) {
+        return { status: 403, code: "forbidden", message: "Kein Zugang zu diesem Bereich." };
+    }
     // The path's areas, so a wrong method on a known path is refused for the
     // same reason as the right one and answered 405 only to those who may.
     const areas = route ? areasOf(route) : areasFor(pathname);
-    // Unknown endpoint (or one nobody listed): admins only.
+    // Unknown endpoint (or one nobody listed): admins only, the rank on a route marked for it.
     if (!areas.length) {
-        return user.isAdmin ? null : { status: 403, code: "forbidden", message: "Kein Zugang zu diesem Bereich." };
+        return user.isAdmin || (user.isServerAdmin && isServerAdminRoute(route)) ? null : { status: 403, code: "forbidden", message: "Kein Zugang zu diesem Bereich." };
     }
     const level = levelFor(method, route);
     // A route under "Alle Server" (#925, `scope: "all"`: Mein Profil, Addons) is
@@ -134,10 +149,23 @@ async function gate(pathname, method, user, req) {
     // an `orgaRead` route only for a read (#729): it never widens a write
     const opens = isOrgaScoped(route) || (isOrgaRead(route) && levelFor(method, route) === "read");
     if (!opens || route.adminOnly || !areasOf(route).length) return denied;
+    // A category's managers can be named by role: on data of every server they count like any role (#1073).
+    if (route.sharedData && !serverIsTrusted(user.guildId)) return denied;
     const cache = categoryOrga.requestCache(req);
     if (!(await categoryOrga.isAnyCategoryManager(user, { cache }))) return denied;
     cache.areaViaCategory = true;
     return null;
 }
 
-module.exports = { checkAccess, gate, areasFor, levelFor, AREA_BY_PATH, UNGATED, ANY_AREA, TOKEN_AUTH };
+/**
+ * The refusal of a route whose `feature` the server's plan does not include, else null.
+ * Asked after gate(), so only somebody who may use the route learns about the plan;
+ * `guildOf` is only called on a route that names a feature.
+ * @returns {null | { status: number, code: string, message: string }}
+ */
+function planRefusal(route, guildOf) {
+    if (!route.feature || hasFeature(guildOf(), route.feature)) return null;
+    return { status: 403, code: "plan_required", message: "Diese Funktion ist im Tarif dieses Servers nicht enthalten." };
+}
+
+module.exports = { checkAccess, gate, planRefusal, areasFor, levelFor, AREA_BY_PATH, UNGATED, ANY_AREA, TOKEN_AUTH };

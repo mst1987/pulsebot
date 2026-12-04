@@ -6,9 +6,13 @@ const fs = require("fs");
 const { status, body, routerClient } = require("../../../helpers/http");
 const { tempStoreFile } = require("../../../helpers/tempStore");
 
+// #1073: roles count for data of every server on a server with the mark only
+let mockTrusted = true;
+jest.mock("../../../../src/services/discord/roles/guildRoles", () => ({ ...jest.requireActual("../../../../src/services/discord/roles/guildRoles"), serverIsTrusted: jest.fn(() => mockTrusted) }));
 jest.mock("../../../../src/web/http/auth", () => ({
     getUser: jest.fn(() => null),
     getRealUser: jest.fn(() => null),
+    getUserWithoutRank: jest.fn(() => null),
     csrfToken: jest.fn(),
     checkCsrf: jest.fn(() => true),
     setActiveGuild: jest.fn(),
@@ -38,7 +42,13 @@ jest.mock("../../../../src/web/characters/profileLogs", () => ({
     ...jest.requireActual("../../../../src/web/characters/profileLogs"),
     logIndex: jest.fn(() => new Map()),
 }));
+// the rule itself has its own suite (services/characters/profileVisibility.test.js)
+jest.mock("../../../../src/services/characters/profileVisibility", () => ({
+    ...jest.requireActual("../../../../src/services/characters/profileVisibility"),
+    signedUpIds: jest.fn(() => new Set()),
+}));
 
+const { signedUpIds } = require("../../../../src/services/characters/profileVisibility");
 const auth = require("../../../../src/web/http/auth");
 const discord = require("../../../../src/services/discord/discord");
 const { listStoredEvents } = require("../../../../src/services/events/eventSources");
@@ -91,6 +101,7 @@ afterAll(() => {
 let storeCount = 0;
 beforeEach(() => {
     jest.clearAllMocks();
+    signedUpIds.mockReturnValue(new Set());
     storeCount += 1;
     kaderStore.useFile(tempStoreFile(`kader-${storeCount}.json`));
     rosterStore.useFile(tempStoreFile(`rosters-${storeCount}.json`));
@@ -177,6 +188,49 @@ describe("web/apiRoutes/kader", () => {
         });
     });
 
+    describe("PUT /api/kader/wishes", () => {
+        const WISHES = [{ className: "Warrior", spec: "Warrior-Fury" }];
+
+        it("needs a login, the write grant and a CSRF token", async () => {
+            const { kaderId } = await kaderWithPlayers();
+            const payload = { kaderId, userId: U2, wishes: WISHES };
+            auth.getUser.mockReturnValue(null);
+            expect(status(await put("/api/kader/wishes", payload))).toBe(401);
+            auth.getUser.mockReturnValue(OUTSIDER);
+            expect(status(await put("/api/kader/wishes", payload))).toBe(403);
+            auth.getUser.mockReturnValue(granted("read"));
+            expect(status(await put("/api/kader/wishes", payload))).toBe(403);
+            auth.getUser.mockReturnValue(ADMIN);
+            auth.checkCsrf.mockReturnValue(false);
+            expect(status(await put("/api/kader/wishes", payload))).toBe(403);
+            expect(kaderStore.readPlanner("g1").kaders[0].players[U2].wishes).toEqual([]);
+        });
+
+        it("saves the wishes, leaves the interview open and tells the activity the truth", async () => {
+            const { kaderId } = await kaderWithPlayers();
+            auth.getUser.mockReturnValue(granted("write"));
+            const res = await put("/api/kader/wishes", { kaderId, userId: U2, wishes: WISHES });
+            expect(status(res)).toBe(200);
+            const e = body(res).kader.players[U2];
+            expect(e.wishes).toEqual(WISHES);
+            expect(e.interview.startedAt).toBe("");
+            expect(e.interview.rev).toBeGreaterThan(0);
+            expect(e.history[e.history.length - 1].type).toBe("wishes");
+            const stored = kaderStore.readPlanner("g1").kaders[0];
+            expect(stored.activity[stored.activity.length - 1]).toMatchObject({ type: "wishes", playerId: U2 });
+        });
+
+        it("takes only specs of the Kader's version and refuses an older revision", async () => {
+            const { kaderId, view } = await kaderWithPlayers();
+            let res = await put("/api/kader/wishes", { kaderId, userId: U2, wishes: [{ className: "Warrior", spec: "Nope" }] });
+            expect(status(res)).toBe(400);
+            const baseRev = view.kader.players[U2].interview.rev;
+            expect(status(await put("/api/kader/wishes", { kaderId, userId: U2, wishes: WISHES, baseRev }))).toBe(200);
+            res = await put("/api/kader/wishes", { kaderId, userId: U2, wishes: [], baseRev });
+            expect([status(res), body(res).error.code]).toEqual([409, "stale"]);
+        });
+    });
+
     describe("GET /api/kader", () => {
         it("answers the server's side and the chosen Kader", async () => {
             const { kaderId } = await kaderWithPlayers();
@@ -220,6 +274,124 @@ describe("web/apiRoutes/kader", () => {
             expect(view.members).toEqual([]);
             expect(view.discordRoles).toEqual([]);
             expect(view.warnings).toEqual([expect.stringContaining("offline")]);
+        });
+    });
+
+    // The profile store is global: its entries are read by Discord account, and
+    // a rank holder can put any account into the planner by hand (#1072).
+    describe("the rank Server-Admin only sees profiles of its own server (#1072)", () => {
+        const RANK = {
+            id: "777777777777777777", name: "Rang", isAdmin: false, isServerAdmin: true, isOrga: true,
+            access: { ...emptyAccess(), kader: { read: true, write: true } },
+        };
+        const onlyBea = () => discord.listHumanMembers.mockResolvedValue({ members: [
+            { id: U2, displayName: "Bea", avatarUrl: null, roleIds: [] },
+        ], error: null });
+
+        afterEach(() => auth.getUserWithoutRank.mockReturnValue(null));
+
+        it("gives the rank plus a role with the right what the role reaches, reading and writing", async () => {
+            onlyBea();
+            signedUpIds.mockReturnValue(new Set([U1]));
+            auth.getUser.mockReturnValue(RANK);
+            auth.getUserWithoutRank.mockReturnValue(granted("write"));
+            expect(JSON.stringify(body(await get("/api/kader", { version: "forever" })))).toContain("Aldric Sturmwind");
+            const { kaderId } = body(await post("/api/kader/kaders", { name: "Beide", version: "forever" }));
+            const res = await post("/api/kader/players/add", { kaderId, players: [{ userId: U1 }] });
+            expect(JSON.stringify(body(res))).toContain("Aldric Sturmwind");
+        });
+
+        it("limits a write when the role only gives reading", async () => {
+            onlyBea();
+            auth.getUser.mockReturnValue(RANK);
+            auth.getUserWithoutRank.mockReturnValue(granted("read"));
+            const { kaderId } = body(await post("/api/kader/kaders", { name: "Lesen", version: "forever" }));
+            const res = await post("/api/kader/players/add", { kaderId, players: [{ userId: U1 }] });
+            expect(JSON.stringify(body(res))).not.toContain("Aldric Sturmwind");
+        });
+
+        it("reveals nothing of an account that is not on the active server", async () => {
+            onlyBea();
+            auth.getUser.mockReturnValue(RANK);
+            expect(JSON.stringify(body(await get("/api/kader", { version: "forever" })))).not.toContain("Aldric Sturmwind");
+        });
+
+        it("reveals nothing of an account typed into the planner by hand", async () => {
+            onlyBea();
+            auth.getUser.mockReturnValue(RANK);
+            const { kaderId } = body(await post("/api/kader/kaders", { name: "Fremd", version: "forever" }));
+            const res = await post("/api/kader/players/add", { kaderId, players: [{ userId: U1 }] });
+            expect(status(res)).toBe(200);
+            expect(JSON.stringify(body(res))).not.toContain("Aldric Sturmwind");
+            expect(JSON.stringify(body(await get("/api/kader", { version: "forever" })))).not.toContain("Aldric Sturmwind");
+        });
+
+        it("reveals nothing when Discord cannot list the members", async () => {
+            discord.listHumanMembers.mockResolvedValue({ members: [], error: "offline" });
+            auth.getUser.mockReturnValue(RANK);
+            expect(JSON.stringify(body(await get("/api/kader", { version: "forever" })))).not.toContain("Aldric Sturmwind");
+        });
+
+        it("still shows the characters of a member of the active server", async () => {
+            auth.getUser.mockReturnValue(RANK);
+            expect(JSON.stringify(body(await get("/api/kader", { version: "forever" })))).toContain("Aldric Sturmwind");
+        });
+
+        it("leaves a full admin as before", async () => {
+            onlyBea();
+            expect(JSON.stringify(body(await get("/api/kader", { version: "forever" })))).toContain("Aldric Sturmwind");
+        });
+
+        it("counts a signup for a real role, not for the rank", async () => {
+            onlyBea();
+            signedUpIds.mockReturnValue(new Set([U1]));
+            auth.getUser.mockReturnValue(granted("read"));
+            expect(JSON.stringify(body(await get("/api/kader", { version: "forever" })))).toContain("Aldric Sturmwind");
+            auth.getUser.mockReturnValue(RANK);
+            expect(JSON.stringify(body(await get("/api/kader", { version: "forever" })))).not.toContain("Aldric Sturmwind");
+        });
+
+        it("does not count a signup for a role on a server without the mark (#1073)", async () => {
+            onlyBea();
+            signedUpIds.mockReturnValue(new Set([U1]));
+            auth.getUser.mockReturnValue(granted("read"));
+            mockTrusted = false;
+            try {
+                expect(JSON.stringify(body(await get("/api/kader", { version: "forever" })))).not.toContain("Aldric Sturmwind");
+            } finally {
+                mockTrusted = true;
+            }
+        });
+    });
+
+    describe("a real role sees the raiders of its own server (#1077)", () => {
+        const onlyBea = () => discord.listHumanMembers.mockResolvedValue({ members: [
+            { id: U2, displayName: "Bea", avatarUrl: null, roleIds: [] },
+        ], error: null });
+
+        it("reveals nothing of a raider neither on the server nor signed up there, also typed in by hand", async () => {
+            onlyBea();
+            auth.getUser.mockReturnValue(granted("write"));
+            expect(JSON.stringify(body(await get("/api/kader", { version: "forever" })))).not.toContain("Aldric Sturmwind");
+            const { kaderId } = body(await post("/api/kader/kaders", { name: "Fremd", version: "forever" }));
+            const res = await post("/api/kader/players/add", { kaderId, players: [{ userId: U1 }] });
+            expect(JSON.stringify(body(res))).not.toContain("Aldric Sturmwind");
+        });
+
+        it("shows him once he signs up on this server", async () => {
+            onlyBea();
+            auth.getUser.mockReturnValue(granted("read"));
+            signedUpIds.mockReturnValue(new Set([U1]));
+            expect(JSON.stringify(body(await get("/api/kader", { version: "forever" })))).toContain("Aldric Sturmwind");
+            expect(signedUpIds).toHaveBeenCalledWith("g1");
+        });
+
+        it("keeps to the signups when Discord cannot list the members", async () => {
+            discord.listHumanMembers.mockResolvedValue({ members: [], error: "offline" });
+            auth.getUser.mockReturnValue(granted("read"));
+            expect(JSON.stringify(body(await get("/api/kader", { version: "forever" })))).not.toContain("Aldric Sturmwind");
+            signedUpIds.mockReturnValue(new Set([U1]));
+            expect(JSON.stringify(body(await get("/api/kader", { version: "forever" })))).toContain("Aldric Sturmwind");
         });
     });
 
@@ -599,7 +771,7 @@ describe("web/apiRoutes/kader the raid roster (#658)", () => {
         const roster = rosterFrom(kaderId);
         const res = await post("/api/kader/roster/sync", { kaderId });
         expect(status(res)).toBe(200);
-        expect(body(res)).toEqual({ rosterId: roster.id, added: 1, skipped: 0, kept: 0, roleFailures: [] });
+        expect(body(res)).toEqual({ rosterId: roster.id, added: 1, skipped: 0, outsideServer: 0, kept: 0, roleFailures: [] });
         expect(rosterStore.getRoster(roster.id).members[U1]).toEqual(expect.objectContaining({ status: "core", chars: ["forever~aldric sturmwind"], by: LEAD }));
         const file = JSON.stringify(rosterStore.getRoster(roster.id));
         for (const marker of [MARK, "PRIVATE-NOTE", "wishes", "votes", "comments"]) expect(file).not.toContain(marker);
@@ -717,7 +889,7 @@ describe("web/apiRoutes/kader the takeover (docs/kaderplaner.md \"Übernahme\")"
         expect(status(await post("/api/kader/takeover/role", { kaderId }))).toBe(404);
         res = await post("/api/kader/takeover", { kaderId, ...START, roster: { name: "Neu", categoryId: "" } });
         expect(status(res)).toBe(200);
-        expect(takeover.start).toHaveBeenCalledWith("g1", kaderId, expect.objectContaining({ roster: { name: "Neu", categoryId: "" } }), { actor: LEAD, createsRoster: true });
+        expect(takeover.start).toHaveBeenCalledWith("g1", kaderId, expect.objectContaining({ roster: { name: "Neu", categoryId: "" } }), { actor: LEAD, createsRoster: true, mayTakeIn: null });
     });
 
     it("a recorded takeover whose roster is gone creates none (404, no admin path)", async () => {
@@ -743,7 +915,7 @@ describe("web/apiRoutes/kader the takeover (docs/kaderplaner.md \"Übernahme\")"
         res = await post("/api/kader/takeover", { kaderId, ...START });
         expect(status(res)).toBe(200);
         expect(body(res)).toEqual({ takeover: { roleId: "role1" }, steps: [], assigning: 1 });
-        expect(takeover.start).toHaveBeenCalledWith("g1", kaderId, expect.objectContaining({ confirm: true, baseRev: 3 }), { actor: writer.id, createsRoster: false });
+        expect(takeover.start).toHaveBeenCalledWith("g1", kaderId, expect.objectContaining({ confirm: true, baseRev: 3 }), { actor: writer.id, createsRoster: false, mayTakeIn: null });
     });
 
     it("the rights follow the roster a recorded takeover writes into, not the one linked now", async () => {
@@ -772,6 +944,16 @@ describe("web/apiRoutes/kader the takeover (docs/kaderplaner.md \"Übernahme\")"
         expect(rosterStore.getRoster(roster.id).kaderId).toBe(kaderId);
     });
 
+    it("a taken-over Kader refuses the sync on the server too (409 kader_taken_over), and nobody joins", async () => {
+        const { kaderId, roster } = await linkedKader();
+        kaderRoster.saveTakeover("g1", kaderId, { rosterId: roster.id, roleId: "role1", roleName: "Raider", categoryId: "", channelIds: [] });
+        const members = rosterStore.getRoster(roster.id).members;
+        const res = await post("/api/kader/roster/sync", { kaderId });
+        expect([status(res), body(res).error.code]).toEqual([409, "kader_taken_over"]);
+        expect(body(res).error.message).toMatch(/Rolle nachziehen/);
+        expect(rosterStore.getRoster(roster.id).members).toEqual(members);
+    });
+
     it("POST: answers a refusal with its code, a stale one with the current rev", async () => {
         const { kaderId } = await linkedKader();
         takeover.start.mockRejectedValueOnce(new AppError("base_rev_required", 400, "baseRev fehlt"));
@@ -793,7 +975,7 @@ describe("web/apiRoutes/kader the takeover (docs/kaderplaner.md \"Übernahme\")"
         const { kaderId } = await linkedKader();
         let res = await post("/api/kader/takeover/role", { kaderId });
         expect([status(res), body(res)]).toEqual([200, { count: 2, away: 0 }]);
-        expect(takeover.pullRole).toHaveBeenCalledWith("g1", kaderId, { actor: LEAD });
+        expect(takeover.pullRole).toHaveBeenCalledWith("g1", kaderId, { actor: LEAD, mayTakeIn: null });
         takeover.pullRole.mockImplementationOnce(async () => { throw new AppError("not_taken", 409, "Noch nicht übernommen."); });
         res = await post("/api/kader/takeover/role", { kaderId });
         expect([status(res), body(res).error.code]).toEqual([409, "not_taken"]);

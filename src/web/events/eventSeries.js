@@ -1,4 +1,4 @@
-// Recurring events per raid category (#289).
+// Recurring events per raid category (#289), several per category (one per raid leader).
 //
 // A series says "every Wednesday (and Saturday) at 19:30, the raid template
 // SSC + TK 25er, created 6 days before". A sweep every few minutes creates each
@@ -17,8 +17,10 @@
 //     failed — shown on the page and as a dashboard task — until the orga asks
 //     for another try. An interrupted one ("creating" and no result) is never
 //     retried on its own: nobody can tell whether its channel exists;
-//   - a date that already has an event in the category (any source, any
-//     status — a cancelled one included, #288) is only marked, never created;
+//   - a date that already has the series' raid in the category (any source, any
+//     status — a cancelled one included, #288) is only marked, never created.
+//     Raids of other raid leaders or another series on that day stand beside it
+//     (`takesDate`);
 //   - a date whose event was deleted (eventManage.deleteEvent) keeps a
 //     "deleted" mark and is never created again;
 //   - a skipped date (holiday) is left alone; nothing happens once the raid
@@ -41,6 +43,7 @@ const { parseClockTime } = require("../../utils/time");
 
 const { TIMEZONE } = require("../../config/timezone");
 const { createEvent } = require("../../services/events/eventCreate");
+const { leaderOf, seriesIdOf, takesDate, withSeries } = require("../../services/events/seriesDates");
 const { templateVersionProblem } = require("../../services/categories/categoryEras");
 const { isCategoryActive } = require("../../services/categories/categoryLifecycle");
 const WEEKDAY_SHORT = ["", "Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
@@ -60,11 +63,11 @@ function todayIn(now) {
 
 /**
  * Validate a series as the page sends it.
- * @param {object} input { categoryId, enabled, weekdays, time, raidTemplateId, daysBefore, title, skipDates }
- * @param {{ now?: number, categoryTemplateId?: string, config?: object }} opts
+ * @param {object} input { categoryId, enabled, weekdays, time, raidTemplateId, daysBefore, title, skipDates, leaderId? }
+ * @param {{ now?: number, categoryTemplateId?: string, config?: object, guildId?: string }} opts  `guildId`: the series' server, whose templates count
  * @returns {{ value?: object, error?: string }}
  */
-function normalizeSeries(input = {}, { now = Date.now(), categoryTemplateId = "", config } = {}) {
+function normalizeSeries(input = {}, { now = Date.now(), categoryTemplateId = "", config, guildId = "" } = {}) {
     const categoryId = String(input.categoryId || "").trim();
     if (!categoryId) return { error: "Keine Kategorie angegeben." };
     const weekdays = [...new Set((Array.isArray(input.weekdays) ? input.weekdays : [])
@@ -77,16 +80,18 @@ function normalizeSeries(input = {}, { now = Date.now(), categoryTemplateId = ""
         return { error: `„Tage vorher“ muss zwischen ${MIN_DAYS_BEFORE} und ${MAX_DAYS_BEFORE} liegen.` };
     }
     const raidTemplateId = String(input.raidTemplateId || "").trim();
-    if (raidTemplateId && !getRaidTemplate(raidTemplateId)) return { error: "Die Raid-Vorlage gibt es nicht mehr." };
+    if (raidTemplateId && !getRaidTemplate(guildId, raidTemplateId)) return { error: "Die Raid-Vorlage gibt es nicht mehr." };
     if (!raidTemplateId && !categoryTemplateId) {
         return { error: "Bitte eine Raid-Vorlage wählen — die Kategorie hat keine Standard-Vorlage." };
     }
     // #738: a running series needs a template of the version the category
     // plays — a paused one may keep its old template until the orga picks one.
     if (input.enabled !== false) {
-        const problem = templateVersionProblem({ template: getRaidTemplate(raidTemplateId || categoryTemplateId), categoryId, config });
+        const problem = templateVersionProblem({ template: getRaidTemplate(guildId, raidTemplateId || categoryTemplateId), categoryId, config });
         if (problem) return { error: `${problem} Bitte eine passende Vorlage wählen oder die Serie pausieren.` };
     }
+    const leaderId = String(input.leaderId || "").trim();
+    if (leaderId && !/^\d+$/.test(leaderId)) return { error: "Ungültige Raidleitung." };
     const today = todayIn(now);
     const skipDates = [...new Set((Array.isArray(input.skipDates) ? input.skipDates : [])
         .map((d) => String(d || "").trim()).filter((d) => ISO_DAY.test(d) && DateTime.fromISO(d).isValid && d >= today))].sort();
@@ -100,6 +105,8 @@ function normalizeSeries(input = {}, { now = Date.now(), categoryTemplateId = ""
             daysBefore,
             title: String(input.title || "").trim().slice(0, MAX_TITLE),
             skipDates,
+            // left out (an older page): the stored one stays
+            ...(leaderId ? { leaderId } : {}),
         },
     };
 }
@@ -152,17 +159,20 @@ function dueDates(series, runs = {}, now = Date.now()) {
         .filter((o) => !runs[o.date] || retryable(runs[o.date], now));
 }
 
+/** Whether a date's mark names this event. */
+const isRun = (mark, ev) => !!mark && !!mark.eventId && String(mark.eventId) === String(ev.id);
+
 /**
  * What the page shows per coming date: `state` is one of
  * planned | due | creating | interrupted | created | existing | cancelled | deleted | failed | skipped,
  * with the mark's details. `events` are the category's events (any source) with
- * `{ id, startTime, status, channelName }`. Pure.
+ * `{ id, startTime, status, channelName, leaderId, seriesId }`. Pure.
  */
 function planSeries(series, runs = {}, { now = Date.now(), count = 4, events = [] } = {}) {
     const byDay = new Map();
     for (const ev of events || []) {
         const day = dayOf(ev);
-        if (day && !byDay.has(day)) byDay.set(day, ev);
+        if (day && !byDay.has(day) && (takesDate(series, ev) || isRun(runs[day], ev))) byDay.set(day, ev);
     }
     return occurrences(series, { now, count }).map((o) => {
         const mark = runs[o.date] || null;
@@ -195,10 +205,13 @@ function planSeries(series, runs = {}, { now = Date.now(), count = 4, events = [
     });
 }
 
-/** "SSC + TK 25er" — the template a series uses: its own, else the category's default. */
-function templateFor(series, config = getConfig()) {
+/**
+ * "SSC + TK 25er" — the template a series uses: its own, else the category's default. Looked up on the
+ * series' server (#1076); `guildId` only counts for a series that has none stored.
+ */
+function templateFor(series, config = getConfig(), guildId = "") {
     const id = (series && series.raidTemplateId) || (config.categoryRaidTemplate || {})[series && series.categoryId] || "";
-    const t = id ? getRaidTemplate(id) : null;
+    const t = id ? getRaidTemplate((series && series.guildId) || guildId, id) : null;
     return t ? { id: t.id, name: t.name || "", instanceIds: t.instanceIds || [], size: t.size || null, isDefault: !series.raidTemplateId } : null;
 }
 
@@ -229,7 +242,7 @@ async function categoryEvents(guildId, categoryId, now = Date.now()) {
     } catch {
         // Raid-Helper down: the own events above still count
     }
-    return out;
+    return out.map((ev) => withSeries(ev));
 }
 
 function categoryName(guildId, categoryId) {
@@ -251,12 +264,13 @@ let running = false;
 
 /**
  * One sweep over every enabled series.
- * @param {{ now?: number, config?: object, createEvent?: Function, onlyCategoryId?: string }} opts
+ * @param {{ now?: number, config?: object, onlyCategoryId?: string, onlySeriesId?: string }} opts
  * @returns {Promise<{ created: number, failed: number, existing: number, ignored: number, error: string|null, results: object[] }>}
  */
-async function runSeries({ now = Date.now(), config = getConfig(), onlyCategoryId = "" } = {}) {
+async function runSeries({ now = Date.now(), config = getConfig(), onlyCategoryId = "", onlySeriesId = "" } = {}) {
     const summary = { created: 0, failed: 0, existing: 0, ignored: 0, inactive: 0, error: null, results: [] };
-    const all = Object.values(store.listSeries()).filter((s) => s && s.enabled && (!onlyCategoryId || s.categoryId === onlyCategoryId));
+    const all = Object.values(store.listSeries()).filter((s) => s.enabled
+        && (!onlyCategoryId || s.categoryId === onlyCategoryId) && (!onlySeriesId || s.id === onlySeriesId));
     if (!all.length) return summary;
     if (running) return { ...summary, error: "läuft bereits" };
     running = true;
@@ -266,37 +280,40 @@ async function runSeries({ now = Date.now(), config = getConfig(), onlyCategoryI
             return summary;
         }
         for (const series of all) {
-            const categoryId = series.categoryId;
+            const { categoryId } = series;
+            const seriesId = seriesIdOf(series);
             if (signupSourceFor(categoryId) !== "eventhelper") { summary.ignored += 1; continue; }
             // A deactivated category (#744): its series rests until the category is active again.
             if (!isCategoryActive(categoryId, config)) { summary.inactive += 1; continue; }
             const guildId = series.guildId || guildRoles.serverIds(config)[0] || "";
             if (!guildId) { summary.error = "Kein Server eingestellt."; continue; }
-            const due = dueDates(series, store.getRuns(categoryId), now);
+            const due = dueDates(series, store.getRuns(seriesId), now);
             if (!due.length) continue;
             const events = await categoryEvents(guildId, categoryId, now);
-            const template = templateFor(series, config);
+            const template = templateFor(series, config, guildId);
             const title = series.title || (template && template.name) || categoryName(guildId, categoryId) || "Raid";
             for (const occ of due) {
-                const existing = events.find((ev) => dayOf(ev) === occ.date);
+                const existing = events.find((ev) => dayOf(ev) === occ.date && takesDate(series, ev));
                 if (existing) {
-                    const runs = store.getRuns(categoryId);
+                    const runs = store.getRuns(seriesId);
                     if (!runs[occ.date] || runs[occ.date].status === "failed") {
-                        store.setRun(categoryId, occ.date, {
+                        store.setRun(seriesId, occ.date, {
                             status: "existing", at: now, eventId: existing.id, channelName: existing.channelName || "", error: "",
                         });
                         summary.existing += 1;
                     }
                     continue;
                 }
-                if (!store.claimDate(categoryId, occ.date, { at: now, retry: (mark) => retryable(mark, now) })) continue;
-                const leader = series.leaderId || series.updatedBy || "";
+                if (!store.claimDate(seriesId, occ.date, { at: now, retry: (mark) => retryable(mark, now) })) continue;
+                const leader = leaderOf(series);
                 let result;
                 try {
                     result = await createEvent({
                         guildId,
                         // a series runs on while its version is hidden (#563 hides, it pauses nothing)
                         allowHidden: true,
+                        // on the event from the start: attendances limited to this series follow it at once
+                        seriesId,
                         user: leader ? { id: leader } : null,
                         body: {
                             title,
@@ -312,16 +329,16 @@ async function runSeries({ now = Date.now(), config = getConfig(), onlyCategoryI
                 }
                 if (result && result.error) {
                     const message = result.error.message || "Event konnte nicht angelegt werden.";
-                    store.setRun(categoryId, occ.date, { status: "failed", at: now, error: message });
+                    store.setRun(seriesId, occ.date, { status: "failed", at: now, error: message });
                     summary.failed += 1;
-                    summary.results.push({ categoryId, date: occ.date, error: message });
+                    summary.results.push({ seriesId, categoryId, date: occ.date, error: message });
                     console.error(`[eventSeries] ${title} ${occ.date}:`, message);
                     continue;
                 }
                 const body = (result && result.body) || {};
                 const event = body.event || {};
                 const channelName = (body.channelNaming && body.channelNaming.name) || event.channelName || "";
-                store.setRun(categoryId, occ.date, {
+                store.setRun(seriesId, occ.date, {
                     status: "created", at: now, eventId: body.id || event.id || "", channelId: event.channelId || "",
                     channelName, error: "", messageError: body.messageError || "",
                 });
@@ -333,9 +350,9 @@ async function runSeries({ now = Date.now(), config = getConfig(), onlyCategoryI
                     }
                 }
                 summary.created += 1;
-                summary.results.push({ categoryId, date: occ.date, eventId: body.id || "", channelName });
+                summary.results.push({ seriesId, categoryId, date: occ.date, eventId: body.id || "", channelName });
                 // The next date's channel is named after this one.
-                events.push({ id: body.id, startTime: occ.startTime, channelName });
+                events.push({ id: body.id, startTime: occ.startTime, channelName, leaderId: leader, seriesId });
             }
         }
         store.pruneRuns(todayIn(now));
@@ -353,12 +370,13 @@ async function runSeries({ now = Date.now(), config = getConfig(), onlyCategoryI
 
 /**
  * The page's rows: one per event category (plus any category that still has a
- * series), each with its series, template, summary line and the next dates with
- * the channel name each would get.
+ * series), each with its default template and its series - every one with its
+ * leader, template, summary line and the next dates with the channel name each
+ * would get.
  */
 async function seriesOverview({ guildId, config = getConfig(), now = Date.now(), count = 4 } = {}) {
-    const stored = store.listSeries();
-    const ids = [...new Set([...(config.categoryIds || []), ...Object.keys(stored)])];
+    const stored = Object.values(store.listSeries());
+    const ids = [...new Set([...(config.categoryIds || []), ...stored.map((s) => s.categoryId)])];
     let names;
     try {
         names = Object.fromEntries((discord.listCategories(guildId) || []).map((c) => [c.id, c.name]));
@@ -368,36 +386,33 @@ async function seriesOverview({ guildId, config = getConfig(), now = Date.now(),
     const inputs = await channelNaming.loadNamingInputs(guildId);
     const categories = [];
     for (const id of ids) {
-        const series = stored[id] || null;
         const source = signupSourceFor(id);
         // #744: the series of a deactivated category rests; its dates read "off".
         const inactive = !isCategoryActive(id, config);
-        const row = { id, name: names[id] || "", source, inactive, series: null, template: null, summary: "", upcoming: [], lastCreated: null };
-        if (series) {
-            const view = await describeSeries(inactive ? { ...series, enabled: false } : series, { guildId, config, now, count, inputs });
-            Object.assign(row, view, { series });
-        } else {
-            const template = templateFor({ categoryId: id, raidTemplateId: "" }, config);
-            row.template = template;
+        const series = [];
+        for (const s of stored.filter((x) => x.categoryId === id)) {
+            const view = await describeSeries(inactive ? { ...s, enabled: false } : s, { guildId, config, now, count, inputs });
+            series.push({ ...s, leaderId: leaderOf(s), ...view });
         }
-        categories.push(row);
+        const template = templateFor({ categoryId: id, raidTemplateId: "", guildId: (series[0] && series[0].guildId) || "" }, config, guildId);
+        categories.push({ id, name: names[id] || "", source, inactive, template, series });
     }
     return { categories, lastRun: store.getLastRun() };
 }
 
-/** Summary line, upcoming dates with naming, and the newest creation of one series. */
-async function describeSeries(series, { guildId, config = getConfig(), now = Date.now(), count = 4, inputs = null } = {}) {
-    const template = templateFor(series, config);
-    const runs = store.getRuns(series.categoryId);
+/** Summary line, upcoming dates with naming, and the newest creation of one series. `runs`: its marks, when they are not stored under it yet. */
+async function describeSeries(series, { guildId, config = getConfig(), now = Date.now(), count = 4, inputs = null, runs = store.getRuns(seriesIdOf(series)) } = {}) {
+    const template = templateFor(series, config, guildId);
     const events = inputs
-        ? inputs.events.filter((ev) => ev.categoryId === series.categoryId)
+        ? inputs.events.filter((ev) => ev.categoryId === series.categoryId).map((ev) => withSeries(ev))
         : await categoryEvents(guildId, series.categoryId, now);
     const naming = inputs || await channelNaming.loadNamingInputs(guildId);
     const raid = template ? channelNaming.raidTagFor(template.instanceIds) : "";
     const ctx = channelNaming.namingContext({ ...naming, categoryId: series.categoryId, raid });
+    const leaderName = await channelNaming.leaderNameOf(guildId, leaderOf(series));
     const upcoming = planSeries(series, runs, { now, count, events }).map((o) => {
         if (o.channelName) return o;
-        const result = channelNaming.describeResult(ctx, o.date, raid);
+        const result = channelNaming.describeResult(ctx, o.date, raid, { unique: true, leaderName });
         return {
             ...o,
             previewName: result.name,
@@ -423,18 +438,25 @@ function seriesFailures({ now = Date.now() } = {}) {
     const today = todayIn(now);
     const stored = store.listSeries();
     const out = [];
-    for (const [categoryId, runs] of Object.entries(store.listRuns())) {
+    const seen = new Set();
+    for (const [seriesId, runs] of Object.entries(store.listRuns())) {
         for (const [date, mark] of Object.entries(runs || {})) {
             if (date < today) continue;
             const interrupted = mark.status === "creating" && now - (Number(mark.at) || 0) > STALE_CREATING_MS;
             if (mark.status !== "failed" && !interrupted) continue;
+            // a mark a new series took over stands under the deleted one too
+            const categoryId = store.categoryOfSeries(seriesId);
+            const key = `${categoryId} ${date} ${mark.at}`;
+            if (interrupted && seen.has(key)) continue;
+            seen.add(key);
             out.push({
+                seriesId,
                 categoryId,
                 date,
                 at: Number(mark.at) || 0,
                 attempts: mark.attempts || 0,
                 error: interrupted ? "Anlage wurde unterbrochen — bitte prüfen, ob Kanal und Event existieren." : (mark.error || "unbekannter Fehler"),
-                hasSeries: !!stored[categoryId],
+                hasSeries: !!stored[seriesId],
             });
         }
     }
@@ -447,32 +469,55 @@ const RAIDHELPER_HINT = "Neue Events dieser Kategorie laufen über Raid-Helper �
  * The page's live preview of an unsaved series: its summary line and next dates
  * (with states and channel names), or the validation error.
  */
-async function previewSeries({ guildId, input = {}, config = getConfig(), now = Date.now(), count = 4 } = {}) {
-    const categoryTemplateId = (config.categoryRaidTemplate || {})[String(input.categoryId || "")] || "";
-    const checked = normalizeSeries(input, { now, categoryTemplateId, config });
+async function previewSeries({ guildId, input = {}, user = null, config = getConfig(), now = Date.now(), count = 4 } = {}) {
+    const categoryId = String(input.categoryId || "").trim();
+    const categoryTemplateId = (config.categoryRaidTemplate || {})[categoryId] || "";
+    const stored = currentSeries(input).series;
+    const checked = normalizeSeries(input, { now, categoryTemplateId, config, guildId: (stored && stored.guildId) || guildId });
     if (checked.error) return { error: checked.error, summary: "", upcoming: [], template: null, lastCreated: null };
-    const series = { ...(store.getSeries(checked.value.categoryId) || {}), ...checked.value };
-    const view = await describeSeries(series, { guildId, config, now, count });
+    const leaderId = checked.value.leaderId || leaderOf(stored) || (user && user.id) || "";
+    // a new one shows the marks it would take over
+    const from = stored ? { id: stored.id, runs: store.getRuns(stored.id) } : store.former({ categoryId, leaderId });
+    const series = { ...stored, ...checked.value, leaderId, id: from.id || "new" };
+    const view = await describeSeries(series, { guildId, config, now, count, runs: from.runs });
     return { error: "", ...view };
 }
 
 /**
- * Save a category's series. A Raid-Helper category takes no new series (an
- * existing one may still be edited or switched off).
+ * The stored series an input means: by its id (one of another category is
+ * `missing`), without any - a page of before there were several - the category's
+ * first; an empty id is a new one.
+ */
+function currentSeries(input) {
+    const categoryId = String(input.categoryId || "").trim();
+    if (input.id === undefined) return { series: store.seriesOfCategory(categoryId)[0] || null, missing: false };
+    const id = String(input.id || "").trim();
+    const series = id ? store.getSeries(id) : null;
+    const mine = !!series && series.categoryId === categoryId;
+    return { series: mine ? series : null, missing: !!id && !mine };
+}
+
+/**
+ * Save a series of a category: the one `input.id` names, "" = a further one. A
+ * Raid-Helper category takes no new series (an existing one may still be edited
+ * or switched off).
  * @returns {{ series?: object, error?: { status: number, code: string, message: string } }}
  */
 function saveSeriesFor({ guildId, input = {}, user = null, config = getConfig(), now = Date.now() } = {}) {
     const categoryId = String(input.categoryId || "").trim();
-    const current = categoryId ? store.getSeries(categoryId) : null;
+    const { series: current, missing } = currentSeries(input);
+    if (missing) return { error: { status: 404, code: "not_found", message: "Serie nicht gefunden." } };
     if (categoryId && !current && signupSourceFor(categoryId) !== "eventhelper") {
         return { error: { status: 409, code: "raidhelper_category", message: RAIDHELPER_HINT } };
     }
-    const checked = normalizeSeries(input, { now, categoryTemplateId: (config.categoryRaidTemplate || {})[categoryId] || "", config });
+    const seriesGuild = (current && current.guildId) || guildId || guildRoles.serverIds(config)[0] || "";
+    const checked = normalizeSeries(input, { now, categoryTemplateId: (config.categoryRaidTemplate || {})[categoryId] || "", config, guildId: seriesGuild });
     if (checked.error) return { error: { status: 400, code: "invalid", message: checked.error } };
     const series = store.saveSeries({
         ...checked.value,
-        guildId: (current && current.guildId) || guildId || guildRoles.serverIds(config)[0] || "",
-        leaderId: (current && current.leaderId) || (user && user.id) || "",
+        id: current ? current.id : "",
+        guildId: seriesGuild,
+        leaderId: checked.value.leaderId || leaderOf(current) || (user && user.id) || "",
         updatedAt: now,
         updatedBy: (user && user.id) || "",
         updatedByName: (user && (user.name || user.username)) || "",

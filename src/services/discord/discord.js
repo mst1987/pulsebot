@@ -271,12 +271,17 @@ function refreshGuildMembers(guildId, guild) {
  * @param {{ fresh?: boolean }} [opts] `fresh` waits for a list fetched now (or
  *   joins the fetch already running): for the background jobs that write roles
  *   from the list, never for a page.
+ * @param {{ background?: boolean }} [opts] `background` takes the list as it is up to
+ *   MEMBERS_STALE_MAX_MS, without a refresh: for a job asking every minute, which would
+ *   otherwise keep a full fetch going around the clock. Names and roles in the list stay
+ *   current anyway (see above), so it only learns later who joined or left.
  */
-async function fetchGuildMembersCached(guildId, guild, { fresh = false } = {}) {
+async function fetchGuildMembersCached(guildId, guild, { fresh = false, background = false } = {}) {
     const key = String(guildId);
     const cached = membersCache.get(key);
     const age = cached ? Date.now() - cached.at : Infinity;
     if (!fresh && age < MEMBERS_CACHE_TTL_MS) return cached.members;
+    if (!fresh && background && age < MEMBERS_STALE_MAX_MS) return cached.members;
     if (!fresh && age < MEMBERS_STALE_MAX_MS) {
         refreshGuildMembers(key, guild).catch((e) => {
             logger.warn(`member list refresh of ${key} failed, keeping the list from ${Math.round(age / 1000)} s ago:`, (e && e.message) || e);
@@ -338,6 +343,32 @@ function botPermissionsIn(guildId) {
 }
 
 /**
+ * What a role ping of the bot can reach on one server, from the caches alone (no
+ * member list is loaded): `botCanMentionAll` = it holds "Mention @everyone, @here and
+ * All Roles", `unmentionableRoleIds` = the roles only that right can ping (without
+ * @everyone and without a role a bot or an integration owns, nobody picks those).
+ * Never throws; `botCanMentionAll: null` when nothing can be known (offline, not on it).
+ * Not part of botPermissionsIn: that list is what the rights page demands of every
+ * server, and this right is optional.
+ */
+function mentionInfoIn(guildId) {
+    const unknown = { botCanMentionAll: null, unmentionableRoleIds: [] };
+    try {
+        const guild = getGuild(guildId);
+        const me = guild && guild.members ? guild.members.me : null;
+        if (!guild || !me || !me.permissions) return unknown;
+        return {
+            botCanMentionAll: !!me.permissions.has(PermissionsBitField.Flags.MentionEveryone),
+            unmentionableRoleIds: [...guild.roles.cache.values()]
+                .filter((r) => r.mentionable === false && r.id !== guild.id && r.managed !== true)
+                .map((r) => r.id),
+        };
+    } catch {
+        return unknown;
+    }
+}
+
+/**
  * Guild members that hold at least one of the given roles, for the event
  * attendance check. Fetching the full member list needs the privileged
  * GuildMembers intent ("Server Members Intent" in the Developer Portal); when it
@@ -378,13 +409,15 @@ function avatarUrlOf(member) {
  * Same cached full fetch as listMembersWithRoles(), so it needs the
  * GuildMembers intent too; a failure comes back as `error` with an empty list,
  * never thrown.
+ * @param {string} guildId
+ * @param {{ background?: boolean }} [opts] see fetchGuildMembersCached
  * @returns {Promise<{ members: {id:string, displayName:string, avatarUrl:string|null, roleIds:string[]}[], error: string|null }>}
  */
-async function listHumanMembers(guildId) {
+async function listHumanMembers(guildId, opts = {}) {
     const guild = getGuild(guildId);
     if (!guild) return { members: [], error: "Server nicht gefunden oder Bot nicht verbunden." };
     try {
-        const all = await fetchGuildMembersCached(guildId, guild);
+        const all = await fetchGuildMembersCached(guildId, guild, opts);
         const members = all
             .filter((m) => m && m.user && !m.user.bot)
             .map((m) => ({
@@ -514,13 +547,15 @@ async function postNotice(channelId, payload, { guildId = "" } = {}) {
  * lives on that server (assertChannelGuild). `silentMentions`: a card that shows raiders by `<@id>` — goes through
  * utils/discord/mentionName.silentMentionSteps: post without the mentions, then the edit with `allowedMentions.users`
  * that lets Discord resolve the names without pinging (checked on the dev server, 31.10.2026). A failed follow-up edit
- * only logs: the card is out.
+ * only logs: the card is out. `pingRoleId`: the one exception to "pings nobody", exactly this role and nothing else a text
+ * may carry (`@everyone` in a streamer's text stays plain text).
  * @returns {Promise<{ guildId, channelId, messageId, url }>}
  */
-async function postPayload(channelId, payload, { guildId = "", silentMentions = false } = {}) {
+async function postPayload(channelId, payload, { guildId = "", silentMentions = false, pingRoleId = "" } = {}) {
     const channel = await fetchTextChannel(channelId, "Channel nicht gefunden oder kein Textkanal.");
     assertChannelGuild(channel, guildId);
-    const steps = silentMentions ? silentMentionSteps(payload) : { first: { ...payload, allowedMentions: { parse: [] } }, then: null };
+    const allowedMentions = pingRoleId ? { parse: [], roles: [String(pingRoleId)] } : { parse: [] };
+    const steps = silentMentions ? silentMentionSteps(payload) : { first: { ...payload, allowedMentions }, then: null };
     const posted = await channel.send(steps.first);
     if (steps.then) {
         try {
@@ -557,6 +592,26 @@ async function editPayload(channelId, messageId, payload, { silentMentions = fal
 }
 
 /**
+ * What a route needs to know about a message before it may touch it, without a Discord object:
+ * whose it is and what hangs on it. `guildId`: only on that server (assertChannelGuild). Discord's
+ * own errors (unknown message, missing access) pass through.
+ * @returns {Promise<{ guildId, channelId, messageId, url, own: boolean, attachments: string[] }>}
+ */
+async function readMessage(channelId, messageId, { guildId = "" } = {}) {
+    const channel = await fetchTextChannel(channelId);
+    assertChannelGuild(channel, guildId);
+    const message = await channel.messages.fetch(String(messageId));
+    return {
+        guildId: channel.guildId,
+        channelId: channel.id,
+        messageId: message.id,
+        url: message.url,
+        own: !!client.user && message.author.id === client.user.id,
+        attachments: [...message.attachments.values()].map((a) => a.name),
+    };
+}
+
+/**
  * Whether the bot sees a text channel it may post in (from the cache, no
  * request): false for a deleted channel, one of a server the bot left, one it
  * lost the rights for — and while the bot is offline.
@@ -569,6 +624,19 @@ function channelVisible(channelId) {
     if (!me || typeof channel.permissionsFor !== "function") return true;
     const perms = channel.permissionsFor(me);
     return !!perms && perms.has(PermissionsBitField.Flags.ViewChannel) && perms.has(PermissionsBitField.Flags.SendMessages);
+}
+
+/**
+ * Whether the bot knows this channel as one that is no place for a post: a voice or a
+ * stage channel (both are text-based to discord.js, so channelVisible lets them pass),
+ * a forum, a category. False for a text channel or a thread, and false when the channel
+ * is unknown or the bot offline: nothing is known then, and that must not block a save.
+ */
+function isNonTextChannel(channelId) {
+    if (!client || !client.channels || !client.channels.cache) return false;
+    const channel = client.channels.cache.get(String(channelId || ""));
+    if (!channel) return false;
+    return !TEXT_CHANNEL_TYPES.includes(channel.type) && !THREAD_TYPES.includes(channel.type);
 }
 
 /** Join mentions with spaces into strings of at most `max` characters (at least one mention each). */
@@ -1574,18 +1642,39 @@ function _resetAbsentNamesForTests() {
  * `absentAs` is what to answer when Discord says the member is surely not on
  * the server (Unknown Member/User) — a signup check passes [] so "not a member"
  * needs no second fetch (#904); by default that stays null like every failure.
+ * `waitMs` bounds the wait for a caller on a page request (no limit without it):
+ * running out answers null, the fetch is not awaited any further.
+ * @param {{ absentAs?: string[]|null, waitMs?: number }} [opts]
  * @returns {Promise<string[]|null>}
  */
-async function memberRoleIds(guildId, userId, { absentAs = null } = {}) {
+async function memberRoleIds(guildId, userId, { absentAs = null, waitMs } = {}) {
     const guild = getGuild(guildId);
     if (!guild || !userId) return null;
+    const uid = String(userId);
+    const lookup = Promise.resolve()
+        .then(() => guild.members.cache.get(uid) || guild.members.fetch(uid))
+        .then((member) => {
+            const cache = member && member.roles && member.roles.cache;
+            return cache && typeof cache.keys === "function" ? [...cache.keys()] : null;
+        })
+        .catch((e) => {
+            const code = e && (e.code || (e.rawError && e.rawError.code));
+            return code === 10007 || code === 10013 ? absentAs : null;
+        });
+    return waitMs === undefined ? lookup : answerWithin(lookup, waitMs);
+}
+
+/** A lookup's answer, or null once `waitMs` ran out; a page request never waits longer. */
+async function answerWithin(lookup, waitMs) {
+    let timer = null;
+    const timeout = new Promise((resolve) => {
+        timer = setTimeout(() => resolve(null), Math.max(0, waitMs));
+        if (timer.unref) timer.unref();
+    });
     try {
-        const member = guild.members.cache.get(String(userId)) || await guild.members.fetch(String(userId));
-        const cache = member && member.roles && member.roles.cache;
-        return cache && typeof cache.keys === "function" ? [...cache.keys()] : null;
-    } catch (e) {
-        const code = e && (e.code || (e.rawError && e.rawError.code));
-        return code === 10007 || code === 10013 ? absentAs : null;
+        return await Promise.race([lookup, timeout]);
+    } finally {
+        clearTimeout(timer);
     }
 }
 
@@ -1612,16 +1701,7 @@ async function guildMembership(guildId, userId, { waitMs = NAME_FETCH_MS } = {})
             logger.warn(`membership lookup of ${uid} on ${guildId} failed:`, (e && e.message) || e);
             return null;
         });
-    let timer = null;
-    const timeout = new Promise((resolve) => {
-        timer = setTimeout(() => resolve(null), Math.max(0, waitMs));
-        if (timer.unref) timer.unref();
-    });
-    try {
-        return await Promise.race([lookup, timeout]);
-    } finally {
-        clearTimeout(timer);
-    }
+    return answerWithin(lookup, waitMs);
 }
 
 /**
@@ -1658,13 +1738,13 @@ module.exports = {
     listCategories, listAllChannels, listVoiceChannels, botCanManageEvents, createChannel, duplicateChannel,
     listRoles, findRolesAnywhere, getChannelCategoryMap, postAnnouncement,
     listMembersWithRoles, listHumanMembers, postMissingPing, editPingMessages, postNotice, channelVisible, mentionChunks, _resetMembersCacheForTests,
-    fetchGuildMembersCached, warmGuildMembers, MEMBERS_CACHE_TTL_MS, MEMBERS_STALE_MAX_MS, botPermissionsIn, REQUIRED_BOT_PERMISSIONS,
+    fetchGuildMembersCached, warmGuildMembers, MEMBERS_CACHE_TTL_MS, MEMBERS_STALE_MAX_MS, botPermissionsIn, REQUIRED_BOT_PERMISSIONS, mentionInfoIn, isNonTextChannel,
     postRecruitment, editRecruitment, deleteMessage, scanRecruitment,
     listRecruitmentTargets, listInviteChannels, createRecruitmentInvite, buildRecruitmentMessage,
     isRecruitmentMessage, extractTemplate,
     listApplications, parseApplicationEmbed,
     postLogButton, finishLogButton, findLogButtonMessage, logButtonExists, LOG_EVAL_PREFIX,
     LOG_SECTIONS, logButtonRow, logButtonEmbed, logButtonPayload, logDayText,
-    postLink, editLink, postPayload, postRolePing, editPayload,
+    postLink, editLink, postPayload, postRolePing, editPayload, readMessage,
     failFastOnRateLimit, setChannelNameFast, isRateLimitError,
 };

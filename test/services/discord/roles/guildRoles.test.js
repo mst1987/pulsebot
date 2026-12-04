@@ -31,6 +31,77 @@ beforeEach(() => {
 });
 
 
+// #1073: the one place that reads the mark. Everything that is not a stored true is "no".
+describe("services/discord/roles/guildRoles serverIsTrusted", () => {
+    const marked = (over = {}) => ({ ...server(E1), trusted: true, ...over });
+    const config = (...servers) => ({ guildId: "", discordServers: block({ servers }) });
+
+    it("answers true for a marked server of the list", () => {
+        expect(guildRoles.serverIsTrusted(E1, config(marked(), server(E2)))).toBe(true);
+    });
+
+    it("reads the settings itself without a config", () => {
+        getConfig.mockReturnValue(config(marked()));
+        expect(guildRoles.serverIsTrusted(E1)).toBe(true);
+        expect(guildRoles.serverIsTrusted(E2)).toBe(false);
+    });
+
+    it("answers false without the mark, off the list and without an id", () => {
+        const cfg = config(marked(), server(E2));
+        expect(guildRoles.serverIsTrusted(E2, cfg)).toBe(false);
+        expect(guildRoles.serverIsTrusted(X, cfg)).toBe(false);
+        expect(guildRoles.serverIsTrusted("", cfg)).toBe(false);
+        expect(guildRoles.serverIsTrusted(null, cfg)).toBe(false);
+    });
+
+    it("takes nothing but a stored true for the mark", () => {
+        for (const trusted of ["true", 1, {}, false, null]) {
+            expect(guildRoles.serverIsTrusted(E1, config(marked({ trusted })))).toBe(false);
+        }
+    });
+
+    it("answers false for settings that cannot be read", () => {
+        getConfig.mockImplementation(() => { throw new Error("broken file"); });
+        expect(guildRoles.serverIsTrusted(E1)).toBe(false);
+        expect(guildRoles.serverIsTrusted(E1, null)).toBe(false);
+        expect(guildRoles.serverIsTrusted(E1, {})).toBe(false);
+    });
+
+    it("does not take the old single guildId for a marked server", () => {
+        expect(guildRoles.serverIsTrusted(HOME, { guildId: HOME, discordServers: block() })).toBe(false);
+    });
+});
+
+// The other direction (#1073 part B): what only an unmarked server may do needs the server surely
+// without the mark, so every doubt answers false here too.
+describe("services/discord/roles/guildRoles serverIsSurelyUnmarked", () => {
+    const config = (...servers) => ({ guildId: "", discordServers: block({ servers }) });
+
+    it("is true for a listed server without the mark", () => {
+        expect(guildRoles.serverIsSurelyUnmarked(E2, config({ ...server(E1), trusted: true }, server(E2)))).toBe(true);
+    });
+
+    it("is false for a marked server, off the list and without an id", () => {
+        const cfg = config({ ...server(E1), trusted: true }, server(E2));
+        expect(guildRoles.serverIsSurelyUnmarked(E1, cfg)).toBe(false);
+        expect(guildRoles.serverIsSurelyUnmarked(X, cfg)).toBe(false);
+        expect(guildRoles.serverIsSurelyUnmarked("", cfg)).toBe(false);
+        expect(guildRoles.serverIsSurelyUnmarked(null, cfg)).toBe(false);
+    });
+
+    it("is false for settings that cannot be read and for the old single guildId", () => {
+        getConfig.mockImplementation(() => { throw new Error("broken file"); });
+        expect(guildRoles.serverIsSurelyUnmarked(E1)).toBe(false);
+        expect(guildRoles.serverIsSurelyUnmarked(E1, null)).toBe(false);
+        expect(guildRoles.serverIsSurelyUnmarked(HOME, { guildId: HOME, discordServers: block() })).toBe(false);
+    });
+
+    it("reads the settings itself without a config", () => {
+        getConfig.mockReturnValue(config(server(E1)));
+        expect(guildRoles.serverIsSurelyUnmarked(E1)).toBe(true);
+    });
+});
+
 describe("services/discord/roles/guildRoles ids", () => {
     it("falls back to the old guildId when no server is set", () => {
         getConfig.mockReturnValue({ guildId: HOME, discordServers: block() });
@@ -44,6 +115,12 @@ describe("services/discord/roles/guildRoles ids", () => {
         expect(guildRoles.eventGuildIds(config)).toEqual([E1, E2]);
         expect(guildRoles.isEventGuild(E2, config)).toBe(true);
         expect(guildRoles.isEventGuild(X, config)).toBe(false);
+    });
+
+    // #1072: the server-admin rank counts only for a server named in the list.
+    it("lists only the servers named in the list, without the old guildId as a fallback", () => {
+        expect(guildRoles.listedServerIds({ guildId: HOME, discordServers: block() })).toEqual([]);
+        expect(guildRoles.listedServerIds({ guildId: HOME, discordServers: block({ servers: [server(E1), server(E2), server(E1)] }) })).toEqual([E1, E2]);
     });
 
     // #897: no talk role any more, every server of the list is an equal one.
@@ -113,6 +190,47 @@ describe("services/discord/roles/guildRoles links", () => {
         expect(guildRoles.linkedTargets(E1, config).map((l) => l.to)).toEqual([T, E1]);
         expect(guildRoles.linkedTargets(T, config)).toEqual([]);
         expect(guildRoles.linkedSources("", config)).toEqual([]);
+    });
+
+    // who may read a shared Vermerk (#1078): the switch on the link, both directions, versions do not narrow it
+    describe("noteSharingServerIds", () => {
+        const shared = (from, to, extra = {}) => ({ from, to, channelId: C1, shareNotes: true, ...extra });
+        const sharing = (links, servers = [E1, E2, T]) => ({ discordServers: block({ servers: servers.map(server), links }) });
+
+        it("names the servers a link with the switch shares with, in both directions", () => {
+            const on = sharing([shared(E1, T), shared(E2, T)]);
+            expect([...guildRoles.noteSharingServerIds(E1, on)]).toEqual([T]);
+            expect([...guildRoles.noteSharingServerIds(T, on)].sort()).toEqual([E1, E2].sort());
+            expect([...guildRoles.noteSharingServerIds(X, on)]).toEqual([]);
+            expect([...guildRoles.noteSharingServerIds("", on)]).toEqual([]);
+            expect([...guildRoles.noteSharingServerIds(E1, { discordServers: block() })]).toEqual([]);
+        });
+
+        it("does not count a link without the switch, whichever side asks", () => {
+            expect([...guildRoles.noteSharingServerIds(E1, config)]).toEqual([]);
+            expect([...guildRoles.noteSharingServerIds(T, config)]).toEqual([]);
+            const mixed = sharing([shared(E1, T), { from: E2, to: T, channelId: C1 }]);
+            expect([...guildRoles.noteSharingServerIds(T, mixed)]).toEqual([E1]);
+            expect([...guildRoles.noteSharingServerIds(E2, mixed)]).toEqual([]);
+        });
+
+        it("counts a link limited to a version like any other", () => {
+            const limited = sharing([shared(E1, T, { versions: ["forever"] })], [E1, T]);
+            expect([...guildRoles.noteSharingServerIds(T, limited)]).toEqual([E1]);
+            expect([...guildRoles.noteSharingServerIds(E1, limited)]).toEqual([T]);
+        });
+
+        it("no longer counts a partner taken off the server list, from either side", () => {
+            const gone = sharing([shared(E1, T), shared(T, E1)], [E1]);
+            expect([...guildRoles.noteSharingServerIds(E1, gone)]).toEqual([]);
+            // the one taken off the list sees nothing any more either
+            expect([...guildRoles.noteSharingServerIds(T, gone)]).toEqual([]);
+        });
+
+        it("never names the server itself for a link onto itself", () => {
+            const self = sharing([shared(E1, E1)]);
+            expect([...guildRoles.noteSharingServerIds(E1, self)]).toEqual([]);
+        });
     });
 });
 

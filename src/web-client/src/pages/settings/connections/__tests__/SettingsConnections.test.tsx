@@ -142,6 +142,99 @@ describe("SettingsConnections — upload keys per server (#994)", () => {
         }
     });
 
+    describe("the Twitch card", () => {
+        function showTwitch(twitch: AdminConfig["twitch"]) {
+            const data = settings();
+            renderPage(
+                <ConnectionsSection
+                    data={{ ...data, config: { ...data.config, twitch } }}
+                    tokens={[]}
+                    tokenServers={SERVERS}
+                    onConfig={vi.fn()}
+                    onTokensChanged={vi.fn()}
+                    icon="settings"
+                    crumb="Einstellungen"
+                />,
+            );
+        }
+        const REFUSED = { clientId: "tw-id", hasClientSecret: true, credentialsRejected: true };
+
+        it("warns instead of saying connected when Twitch refused the credentials", async () => {
+            showTwitch(REFUSED);
+            expect(screen.getByText("Zugangsdaten abgelehnt")).toBeInTheDocument();
+            expect(screen.getByText("Twitch lehnt die Zugangsdaten ab, keine Stream-Prüfung")).toBeInTheDocument();
+            expect(screen.queryByText("Stream-Prüfung möglich")).not.toBeInTheDocument();
+        });
+
+        it("says connected as long as nothing was refused", () => {
+            showTwitch({ clientId: "tw-id", hasClientSecret: true, credentialsRejected: false });
+            expect(screen.getByText("Stream-Prüfung möglich")).toBeInTheDocument();
+            expect(screen.queryByText("Zugangsdaten abgelehnt")).not.toBeInTheDocument();
+        });
+
+        it("names the rejection in the dialog, not missing credentials", async () => {
+            showTwitch(REFUSED);
+            const card = screen.getByText("Zugangsdaten abgelehnt").closest("article, section, li, div.conn-card") as HTMLElement;
+            await userEvent.click(within(card).getByRole("button"));
+            const dlg = within(await screen.findByRole("dialog"));
+            expect(dlg.getByText("Twitch lehnt die Zugangsdaten ab, keine Stream-Prüfung")).toBeInTheDocument();
+            expect(dlg.queryByText(/Ohne Client-ID und Secret/)).not.toBeInTheDocument();
+        });
+
+        it("warns in English too", async () => {
+            await switchLang("en");
+            try {
+                showTwitch(REFUSED);
+                expect(screen.getByText("Credentials rejected")).toBeInTheDocument();
+                expect(screen.getByText("Twitch rejects the credentials, no stream checks")).toBeInTheDocument();
+            } finally {
+                await switchLang("de");
+            }
+        });
+    });
+
+    describe("the Battle.net card's realm", () => {
+        const VERSIONS = [
+            { id: "tbc", label: "TBC", short: "TBC", realms: true },
+            { id: "forever", label: "Forever", short: "Forever", realms: false },
+        ];
+        function showRealm(mainVersion: string, versionSettings: Record<string, unknown>) {
+            const data = settings();
+            renderPage(
+                <ConnectionsSection
+                    data={{ ...data, gameVersions: VERSIONS, config: { ...data.config, mainVersion, versionSettings } as unknown as AdminConfig }}
+                    tokens={[]}
+                    tokenServers={SERVERS}
+                    onConfig={vi.fn()}
+                    onTokensChanged={vi.fn()}
+                    icon="settings"
+                    crumb="Einstellungen"
+                />,
+            );
+        }
+
+        it("names region and realm of a version with realms", () => {
+            showRealm("tbc", { tbc: { blizzardRegion: "eu", blizzardRealmSlug: "thunderstrike" } });
+            expect(screen.getByText("eu · thunderstrike")).toBeInTheDocument();
+        });
+
+        it("says 'keine Realms' for a version without realms (Forever) instead of a missing realm", () => {
+            showRealm("forever", { forever: { blizzardRegion: "eu", blizzardRealmSlug: "" } });
+            expect(screen.getByText("eu · keine Realms")).toBeInTheDocument();
+            expect(screen.queryByText(/Hauptversion ohne Realm/)).not.toBeInTheDocument();
+        });
+
+        it("says it in English too", async () => {
+            await switchLang("en");
+            try {
+                showRealm("forever", { forever: { blizzardRegion: "eu" } });
+                expect(screen.getByText("eu · no realms")).toBeInTheDocument();
+            } finally {
+                await switchLang("de");
+            }
+        });
+    });
+
     describe("in English", () => {
         beforeEach(() => switchLang("en"));
         afterEach(() => switchLang("de"));

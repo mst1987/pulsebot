@@ -42,7 +42,8 @@ const icon = require("./eventIcon");
 const { firstEmojiOf } = require("../../utils/leadEmoji");
 const archiveStore = require("../../stores/discord/channelArchiveStore");
 const { MIN_DURATION, MAX_DURATION } = require("../../stores/events/eventStore");
-const { instanceById } = require("../../config/gameVersions");
+const { instanceById, examplesOf } = require("../../config/gameVersions");
+const { mainVersionFor } = require("../versions/mainVersion");
 const { WEEKDAYS, renderChannelName, unknownPlaceholders, PATTERN_KEYS } = require("../../utils/channelNames");
 const { parseGermanDate, parseClockTime } = require("../../utils/time");
 const { webUrl, clip } = require("../../utils/discord/botLookup");
@@ -162,13 +163,14 @@ function namePrefill(userId, state, now = Date.now()) {
 
 /** The modal of "Kanalname anpassen …": one field, the same customId as the button (event-new:n:<state>). */
 function nameModal(state, prefill = "") {
+    const { tag } = examplesOf(mainVersionFor({ categoryId: state.cat, config: getConfig() }));
     const field = new TextInputBuilder()
         .setCustomId(NAME_FIELD)
         .setLabel("Kanalname ({dd} {mm} {mon} {tag} {raid})")
         .setStyle(TextInputStyle.Short)
         .setRequired(false)
         .setMaxLength(NAME_PATTERN_MAX)
-        .setPlaceholder(clip("Leer = automatisch · {dd} Tag, {mm} Monat, {mon} sep, {tag} mi, {raid} ssc-tk", 100));
+        .setPlaceholder(clip(`Leer = automatisch · {dd} Tag, {mm} Monat, {mon} sep, {tag} mi, {raid} ${tag}`, 100));
     if (prefill) field.setValue(String(prefill).slice(0, NAME_PATTERN_MAX));
     return new ModalBuilder()
         .setCustomId(stepId("n", state))
@@ -224,9 +226,9 @@ function eventCategories(guildId) {
  * (categoryEras.templateVersionProblem), so nothing is offered that would be refused with
  * 409 template_version_mismatch.
  */
-function templatesFor(src, cat = "") {
+function templatesFor(guildId, src, cat = "") {
     const config = getConfig();
-    return listRaidTemplates()
+    return listRaidTemplates(guildId)
         .filter((t) => TEMPLATE_ID.test(t.id))
         .filter((t) => !templateVersionProblem({ template: t, categoryId: cat, config }))
         .filter((t) => (src === "r" ? !!t.raidhelperTemplateId : !!(t.size || (t.instanceIds || []).length)))
@@ -234,25 +236,25 @@ function templatesFor(src, cat = "") {
 }
 
 /** The template chosen, else the category's default, else the first that fits the source. */
-function fitTemplate(state) {
-    const templates = templatesFor(state.src, state.cat);
+function fitTemplate(guildId, state) {
+    const templates = templatesFor(guildId, state.src, state.cat);
     if (templates.some((t) => t.id === state.tpl)) return state;
     const preferred = (getConfig().categoryRaidTemplate || {})[state.cat];
-    const pick = templates.find((t) => t.id === preferred) || templates[0];
+    const pick = templates.find((t) => t.id === preferred) || templates.find((t) => t.originId && t.originId === preferred) || templates[0];
     return { ...state, tpl: pick ? pick.id : "" };
 }
 
 /** A category chosen: its source and default template are proposed again. */
-function withCategory(state, cat) {
+function withCategory(guildId, state, cat) {
     const src = signupSourceFor(cat) === "eventhelper" ? "e" : "r";
-    return fitTemplate({ ...state, cat, src, tpl: "", ref: "", ico: "" });
+    return fitTemplate(guildId, { ...state, cat, src, tpl: "", ref: "", ico: "" });
 }
 
 /** Where /event anlegen starts: the category of the channel it was typed in, if it is one. */
 function initialState(guildId, parentId = "") {
     const categories = eventCategories(guildId);
     const cat = (categories.find((c) => c.id === parentId) || categories[0] || {}).id || "";
-    return withCategory(cleanState({ mode: "n" }), cat);
+    return withCategory(guildId, cleanState({ mode: "n" }), cat);
 }
 
 /** The instance shorts of a template ("SSC + TK"), "" without instances. */
@@ -279,11 +281,12 @@ function templateSummary(template) {
  * like the category's previous event channel, or — duplicating — like the
  * chosen event's channel. `date` "2026-09-24", empty in step 1.
  */
-function channelNamingFor(guildId, state, template, date = "") {
+function channelNamingFor(guildId, state, template, date = "", leaderId = "") {
     return channelNaming.deriveChannelName({
         guildId, categoryId: state.cat, date,
         instanceIds: (template && template.instanceIds) || [],
         fromEventId: state.mode === "d" ? state.ref : "",
+        unique: true, leaderId,
     });
 }
 
@@ -365,12 +368,12 @@ async function stepMessage(guildId, rawState, { userId = "" } = {}) {
             },
         };
     }
-    if (!categories.some((c) => c.id === state.cat)) state = withCategory(state, categories[0].id);
-    if (!state.src) state = fitTemplate({ ...state, src: signupSourceFor(state.cat) === "eventhelper" ? "e" : "r" });
-    state = fitTemplate(state);
+    if (!categories.some((c) => c.id === state.cat)) state = withCategory(guildId, state, categories[0].id);
+    if (!state.src) state = fitTemplate(guildId, { ...state, src: signupSourceFor(state.cat) === "eventhelper" ? "e" : "r" });
+    state = fitTemplate(guildId, state);
 
     const category = categories.find((c) => c.id === state.cat);
-    const templates = templatesFor(state.src, state.cat);
+    const templates = templatesFor(guildId, state.src, state.cat);
     const template = templates.find((t) => t.id === state.tpl) || null;
 
     let candidates = [];
@@ -507,16 +510,16 @@ async function stepMessage(guildId, rawState, { userId = "" } = {}) {
 }
 
 /** The state after a select or button of step 1 (`field` from the customId, `value` the picked one). */
-function applyStep(state, field, value = "") {
+function applyStep(guildId, state, field, value = "") {
     const v = String(value || "");
     switch (field) {
-        case "c": return withCategory(state, isSnowflake(v) ? v : "");
+        case "c": return withCategory(guildId, state, isSnowflake(v) ? v : "");
         // the suggestions "Passt zu <Raid>" belong to the template: its icon pick is over
         case "t": return { ...state, tpl: TEMPLATE_ID.test(v) ? v : "", ico: "" };
         case "i": return { ...state, ico: icon.cleanIcon(v) };
         case "k": return { ...state, mode: MODES.includes(v) ? v : "n", ref: "" };
         case "r": return { ...state, ref: REF_ID.test(v) ? v : "" };
-        case "s": return fitTemplate({ ...state, src: state.src === "e" ? "r" : "e", ico: "" });
+        case "s": return fitTemplate(guildId, { ...state, src: state.src === "e" ? "r" : "e", ico: "" });
         case "a": return { ...state, ann: announceFor(state).enabled ? "0" : "1" };
         default: return state;
     }
@@ -575,7 +578,7 @@ function compositionOf(template) {
  * EventHelper event: Raid-Helper has no place to keep it.
  */
 function formModal(state, { values = null, guildId = "" } = {}) {
-    const template = state.tpl ? getRaidTemplate(state.tpl) : null;
+    const template = state.tpl ? getRaidTemplate(guildId, state.tpl) : null;
     const label = instancesLabel(template) || (template && template.name) || "Event";
     const v = values || {};
     const input = (id, lab, style, { value, placeholder, required = true, max } = {}) => {
@@ -650,7 +653,7 @@ async function buildBody(guildId, rawState, values, { userId, now = Date.now() }
     const fail = (error) => ({ error });
     if (!eventCategories(guildId).some((c) => c.id === state.cat)) return fail("Die Kategorie gibt es nicht mehr oder sie ist keine Event-Kategorie.");
     const src = state.src || (signupSourceFor(state.cat) === "eventhelper" ? "e" : "r");
-    const template = state.tpl ? getRaidTemplate(state.tpl) : null;
+    const template = state.tpl ? getRaidTemplate(guildId, state.tpl) : null;
     if (state.tpl && !template) return fail("Die Raid-Vorlage gibt es nicht mehr.");
     if (src === "r" && !(template && template.raidhelperTemplateId)) {
         return fail("Für Raid-Helper braucht es eine Raid-Vorlage mit verknüpfter Raid-Helper-Vorlage.");
@@ -705,7 +708,7 @@ async function buildBody(guildId, rawState, values, { userId, now = Date.now() }
         body.channelId = state.ref;
     } else {
         if (state.mode === "d" && !state.ref) return fail("Kein Event gewählt, dessen Kanal dupliziert wird.");
-        naming = await channelNamingFor(guildId, state, template, date);
+        naming = await channelNamingFor(guildId, state, template, date, userId);
         // A name typed by hand ("Kanalname anpassen …") is final: filled with this event's date and
         // raid, normalised like Discord does, and the icon pick does not touch it any more.
         const custom = userId ? getNamePattern(userId, state, now) : "";
@@ -717,11 +720,18 @@ async function buildBody(guildId, rawState, values, { userId, now = Date.now() }
         } else {
             if (!naming.name) return fail("Aus dem letzten Kanal und dem Namensschema der Kategorie ergibt sich kein Kanalname.");
             // The icon pick, resolved again against what the category has now.
-            name = icon.applyIcon(naming.name, state.ico, iconsFor(guildId, state, template, naming));
+            const picked = icon.applyIcon(naming.baseName || naming.name, state.ico, iconsFor(guildId, state, template, naming));
+            // free with that icon, too: another raid of the day may have the very same name
+            const source = state.mode === "d" && channels.find((c) => c.id === naming.fromChannelId);
+            const free = await channelNaming.freeChannelName({ guildId, name: picked, parentId: (source && source.parentId) || state.cat, leaderId: userId });
+            name = free.name;
             naming = { ...naming, name };
+            if (free.suffix) body.channelSuffix = free.suffix;
         }
-        if (channels.some((c) => String(c.name).toLowerCase() === name)) {
-            return fail(`Einen Kanal **${name}** gibt es schon (${namingLine(naming)}).${custom ? " Passe den Namen über „Zurück“ und „Kanalname anpassen …“ an." : ""}`);
+        // A derived name is free in its category (the leader's name behind it, channelNaming.js), and
+        // another category may have the same one; a name typed by hand must not exist at all.
+        if (custom && channels.some((c) => String(c.name).toLowerCase() === name)) {
+            return fail(`Einen Kanal **${name}** gibt es schon (${namingLine(naming)}). Passe den Namen über „Zurück“ und „Kanalname anpassen …“ an.`);
         }
         if (state.mode === "d") {
             body.sourceEventId = state.ref;

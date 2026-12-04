@@ -3,7 +3,12 @@
 //   servers — every server, as equals (`discordServers.servers`). Each may hold
 //             raids (event channels, Raid-Helper, the admin-role check).
 //   links   — directed: `{ from, to, channelId }` posts the raid list of `from`
-//             to channelId on `to` (from = to is allowed).
+//             to channelId on `to` (from = to is allowed). A link with the switch
+//             `shareNotes` also opens the shared Vermerke of both servers to each
+//             other (#1078); without it a link only posts.
+//   trusted — a mark of a server, only full admins set it (#1073, docs/permissions.md
+//             "Vertrauenswürdige Server"): only there do roles count for data every
+//             server shares. A link says nothing about it: each server has its own.
 // All come from settingsStore's `discordServers`; no server at all falls back
 // to the old single `guildId`. Since #897 there is one kind of server:
 // each is an ordinary server of the list. The web
@@ -22,11 +27,19 @@ function blockOf(config) {
     return normalizeDiscordServers(block, { fallbackGuildId: (config && config.guildId) || "" });
 }
 
-/** Every configured server's id, in the order they were added (fallback: the old single guildId). */
-function serverIds(config = getConfig()) {
+/**
+ * The servers explicitly entered in `discordServers.servers`, without the bootstrap fallback of
+ * serverIds(): what someone decided to add, which is what the server-admin rank asks for (#1072).
+ */
+function listedServerIds(config = getConfig()) {
     const list = blockOf(config).servers;
     const ids = Array.isArray(list) ? list.map((s) => String((s && s.guildId) || "").trim()) : [];
-    const deduped = [...new Set(ids.filter(Boolean))];
+    return [...new Set(ids.filter(Boolean))];
+}
+
+/** Every configured server's id, in the order they were added (fallback: the old single guildId). */
+function serverIds(config = getConfig()) {
+    const deduped = listedServerIds(config);
     // Bootstrap path for an install that only ever set the env GUILD_ID.
     return deduped.length ? deduped : [String((config && config.guildId) || "").trim()].filter(Boolean);
 }
@@ -38,7 +51,45 @@ function serverLabel(guildId, config = getConfig()) {
     return (entry && entry.label) || "";
 }
 
-/** Every stored link `{ from, to, channelId, lang, versions }` (normalised by configSchema). */
+/**
+ * Whether a full admin marked this server as trusted (#1073). The one place that reads the mark: a
+ * server off the list, a missing mark and settings that cannot be read all answer false (fail closed).
+ * @param {string} guildId
+ * @param {object} [config]
+ * @returns {boolean}
+ */
+function serverIsTrusted(guildId, config) {
+    try {
+        const id = String(guildId || "").trim();
+        if (!id) return false;
+        const list = blockOf(config === undefined ? getConfig() : config).servers;
+        return Array.isArray(list) && list.some((s) => s && String(s.guildId) === id && s.trusted === true);
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Whether the server is surely without the mark: on the list, and its entry has no `trusted`. The
+ * other direction of serverIsTrusted, for what only an unmarked server may do (the rank granting
+ * rights, #1073 part B): off the list, no id or settings that cannot be read all answer false.
+ * @param {string} guildId
+ * @param {object} [config]
+ * @returns {boolean}
+ */
+function serverIsSurelyUnmarked(guildId, config) {
+    try {
+        const id = String(guildId || "").trim();
+        if (!id) return false;
+        // blockOf() always hands over a list; anything else throws below and answers false.
+        const entry = blockOf(config === undefined ? getConfig() : config).servers.find((s) => s && String(s.guildId) === id);
+        return !!entry && entry.trusted !== true;
+    } catch {
+        return false;
+    }
+}
+
+/** Every stored link `{ from, to, channelId, lang, versions, shareNotes? }` (normalised by configSchema). */
 function links(config = getConfig()) {
     const list = blockOf(config).links;
     return Array.isArray(list) ? list.filter((l) => l && l.from && l.to && l.channelId) : [];
@@ -54,6 +105,27 @@ function linkedSources(guildId, config = getConfig()) {
 function linkedTargets(guildId, config = getConfig()) {
     const id = String(guildId || "");
     return id ? links(config).filter((l) => l.from === id) : [];
+}
+
+/**
+ * The other servers `guildId` shares Vermerke with (#1078): a link with `shareNotes`, in either
+ * direction, whatever its `versions` say (those only filter the raid list it posts). Both ends
+ * have to be in the server list: a removed server sees nothing any more and nobody sees its
+ * entries. A Set of ids, never `guildId`.
+ */
+function noteSharingServerIds(guildId, config = getConfig()) {
+    const id = String(guildId || "");
+    const out = new Set();
+    if (!id) return out;
+    const listed = new Set(listedServerIds(config));
+    if (!listed.has(id)) return out;
+    for (const link of links(config)) {
+        if (link.shareNotes !== true) continue;
+        if (link.from === id && listed.has(link.to)) out.add(link.to);
+        if (link.to === id && listed.has(link.from)) out.add(link.from);
+    }
+    out.delete(id);
+    return out;
 }
 
 /** Every server that may hold raids — since #890 simply every server. */
@@ -194,7 +266,7 @@ function roleMessageGuild(entry, config = getConfig()) {
 }
 
 module.exports = {
-    serverIds, serverLabel, resolveServer, serverChoices, roleMessageGuild, links, linkedSources, linkedTargets,
-    eventGuildIds, configuredGuildIds, isEventGuild, guildRole,
+    serverIds, listedServerIds, serverLabel, resolveServer, serverChoices, roleMessageGuild, links, linkedSources, linkedTargets,
+    noteSharingServerIds, serverIsTrusted, serverIsSurelyUnmarked, eventGuildIds, configuredGuildIds, isEventGuild, guildRole,
     eventGuildCards, describeGuild, guildOverlap,
 };

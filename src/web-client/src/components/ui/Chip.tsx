@@ -3,8 +3,9 @@ import { RemoveX, type Tone } from "./Badge";
 
 // A chip: the larger, clickable sibling of a badge (#439) — a value in a list
 // that can be switched on and off (`pressed` + `onClick`, e.g. a raider role of
-// a category) or taken out again (`onRemove`, e.g. a log channel). Several go
-// in a `.chip-row`. A plain label is a Badge, not a chip.
+// a category) or taken out again (`onRemove`, e.g. a log channel). Switched on it
+// wears the accent by itself, a `tone` of the caller's goes first. Several go in a
+// `.chip-row`. A plain label is a Badge, not a chip.
 
 export default function Chip({ tone, icon, pressed, onClick, onRemove, removeLabel, tip, tipSub, disabled, className = "", children }: {
     tone?: Tone;
@@ -22,7 +23,7 @@ export default function Chip({ tone, icon, pressed, onClick, onRemove, removeLab
     className?: string;
     children: ReactNode;
 }) {
-    const cls = ["badge", "chip", tone || "", className].filter(Boolean).join(" ");
+    const cls = ["badge", "chip", tone || (pressed ? "accent" : ""), className].filter(Boolean).join(" ");
     if (onClick) {
         return (
             <button type="button" className={cls} aria-pressed={pressed} disabled={disabled} data-tip={tip} data-tip-sub={tipSub} onClick={onClick}>

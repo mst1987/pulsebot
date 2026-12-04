@@ -9,8 +9,8 @@ describe("lib/settings/categoryLifecycle (#744)", () => {
     });
 
     it("puts a series in one line", () => {
-        expect(seriesWhen({ enabled: true, weekdays: [1, 4], time: "19:30" })).toBe("Mo + Do 19:30");
-        expect(seriesWhen(null)).toBe("");
+        expect(seriesWhen([{ enabled: true, weekdays: [1, 4], time: "19:30" }, { enabled: true, weekdays: [6], time: "20:00" }])).toBe("Mo + Do 19:30, Sa 20:00");
+        expect(seriesWhen([])).toBe("");
     });
 
     it("offers a renamed raider role by id, the roles in use first", () => {

@@ -198,6 +198,21 @@ describe("takenInRaidId", () => {
         expect(takenInRaidId(ev({ id: "eh-x", guildId: "g2" })).has("sylvanas")).toBe(false);
     });
 
+    test("a version without realms (Forever) compares the region only", () => {
+        mockConfig = {
+            versionSettings: { forever: { blizzardRegion: "eu", blizzardRealmSlug: "" } },
+            serverSettings: {
+                g2: { versionOverrides: { forever: { blizzardRealmSlug: "leftover" } } },
+                g3: { versionOverrides: { forever: { blizzardRegion: "us" } } },
+            },
+        };
+        const forever = { versionId: "forever", instanceIds: ["forever-barrow"] };
+        mockEvents.push(ev({ ...forever, id: "eh-b", guildId: "g2", setup: setupOf(["Cosma Rog"]) }));
+        mockEvents.push(ev({ ...forever, id: "eh-c", guildId: "g3", setup: setupOf(["Jaina Proud"]) }));
+        const taken = takenInRaidId(ev(forever));
+        expect([...taken.entries()]).toEqual([["cosma rog", { other: true }]]);
+    });
+
     test("the realm is read once per pass, not per raid", () => {
         for (const g of ["g2", "g3", "g4"]) mockEvents.push(ev({ id: `eh-${g}`, guildId: g, setup: setupOf([`N${g}`]) }));
         takenKeysFor([ev(), ev({ id: "eh-a2", raidGroupId: "rg", raidGroupIndex: 2 })]);

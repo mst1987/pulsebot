@@ -89,9 +89,22 @@ describe("the lines in English", () => {
 
 describe("the modal's draft", () => {
     it("starts from the stored series or from Wednesday 19:30, 6 days before", () => {
-        expect(lib.draftOf(null, "cat")).toEqual({ categoryId: "cat", enabled: true, weekdays: [3], time: "19:30", raidTemplateId: "", daysBefore: 6, title: "", skipDates: [] });
-        const stored = { categoryId: "cat", enabled: false, weekdays: [3, 6], time: "20:00", raidTemplateId: "t", daysBefore: 4, title: "X", skipDates: ["2026-12-23"] };
-        expect(lib.draftOf(stored, "cat")).toEqual(stored);
+        expect(lib.draftOf(null, "cat", "l1")).toEqual({ id: "", categoryId: "cat", leaderId: "l1", enabled: true, weekdays: [3], time: "19:30", raidTemplateId: "", daysBefore: 6, title: "", skipDates: [] });
+        const stored = { id: "s1", categoryId: "cat", leaderId: "l2", enabled: false, weekdays: [3, 6], time: "20:00", raidTemplateId: "t", daysBefore: 4, title: "X", skipDates: ["2026-12-23"] };
+        expect(lib.draftOf(stored, "cat", "l1")).toEqual(stored);
+    });
+
+    it("finds what the address opens: a series, a new one, or a category's first", () => {
+        const a = { id: "cat", series: [{ id: "cat" }, { id: "s2" }] };
+        const b = { id: "empty", series: [] };
+        const open = (key: string) => lib.editTarget([a, b], key);
+        expect(open("s2")).toEqual({ category: a, series: { id: "s2" } });
+        expect(open("cat")).toEqual({ category: a, series: { id: "cat" } });
+        expect(open(lib.newSeriesKey("cat"))).toEqual({ category: a, series: null });
+        expect(open("empty")).toEqual({ category: b, series: null });
+        expect(open("gone")).toBeNull();
+        // the category's first series was deleted: its id still leads to the category
+        expect(lib.editTarget([{ id: "cat", series: [{ id: "s2" }] }], "cat").series).toEqual({ id: "s2" });
     });
 
     it("toggles weekdays and skipped dates, and becomes the preview query", () => {
@@ -103,6 +116,6 @@ describe("the modal's draft", () => {
         expect(d.skipDates).toEqual(["2026-09-23"]);
         expect(lib.toggleSkip(d, "2026-09-23").skipDates).toEqual([]);
         const q = new URLSearchParams(lib.previewQuery(d));
-        expect(Object.fromEntries(q)).toEqual({ category: "cat", weekdays: "1,3,6", time: "19:30", daysBefore: "6", template: "", skip: "2026-09-23", enabled: "1" });
+        expect(Object.fromEntries(q)).toEqual({ category: "cat", id: "", leader: "", weekdays: "1,3,6", time: "19:30", daysBefore: "6", template: "", skip: "2026-09-23", enabled: "1" });
     });
 });

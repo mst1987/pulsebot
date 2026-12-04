@@ -1,10 +1,12 @@
-import { Fragment, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import type { SetupPerson } from "../../../api";
 import { useT } from "../../../i18n";
 import { ChevronDownIcon, SearchIcon } from "../../../components/ui/icons/icons";
 import Switch from "../../../components/ui/form/Switch";
+import { shownCharacterName } from "../../../lib/signups/characterName";
 import { asCharacter, poolRole } from "../../../lib/signups/setupEditor";
 import { SigIcon, Slot, type Interaction } from "./Board";
+import { usePoolHeights } from "./usePoolHeights";
 import { useZone } from "./useZone";
 import { MARKED_STATUSES, markedStatus, matchesQuery, specText, statusLabel, statusRank, type MarkedStatus } from "./setupText";
 
@@ -17,12 +19,14 @@ import { MARKED_STATUSES, markedStatus, matchesQuery, specText, statusLabel, sta
 // raider (spec icon, name in class colour, spec in grey), no cards; the count in
 // the column head, an empty column shows "–". One head line: "Angemeldet" N, the
 // status segment (Alle / Spät / Vielleicht / Ersatz), "Nur Leader", the search and
-// the fold arrow. While a raider of it is dragged or picked the panel folds to that
-// head line, so the free places stay in view.
+// the fold arrow. Nothing here moves while a raider is picked, dragged or placed: the
+// list scrolls in itself, so groups, bench and list fit into one window, and it keeps
+// its height (usePoolHeights). It never folds by itself — the page would jump.
 // B ("Ansicht › Angemeldet als Seitenleiste", `side`): a 300px column left of the
 // groups that scrolls on its own, the status word on each line; below 1280px it
 // falls back to A (setup-editor.css).
-// Narrow (a phone): a sheet docked at the bottom with role tabs ("Tanks 3"); it opens
+// Narrow (a phone): a sheet docked at the bottom with role tabs ("Tanks 3"), out of the
+// way while one of its raiders is picked or dragged (moved, never folded); it opens
 // on the first role somebody stands in (all empty: tanks), a tab picked by hand stays.
 //
 // Status: plain signups first in each column, then Spät, Vielleicht, Ersatz as word
@@ -43,8 +47,8 @@ const sameName = (a: string | undefined, b: string | undefined) => String(a || "
 const hasStatus = (p: SetupPerson, status: MarkedStatus | null) => !status
     || markedStatus(p.status) === status || (p.characters || []).some((c) => markedStatus(c.status) === status);
 
-type Line = { key: string; p: SetupPerson; userId: string; as?: string; note?: string; label?: string; alt: boolean; st: MarkedStatus | "" };
-type AltText = { note: (n: number, character: string) => string; label: (shown: SetupPerson, n: number) => string };
+type Line = { key: string; p: SetupPerson; userId: string; as?: string; note?: string; noteTip?: string; label?: string; alt: boolean; st: MarkedStatus | "" };
+type AltText = { note: (n: number, character: string) => string; noteTip: (n: number, character: string) => string | undefined; label: (shown: SetupPerson, n: number) => string };
 
 /** The lines of one person in one role column: the character they stand as, then each further character of that role. */
 function linesOf(p: SetupPerson, role: Role, alt: AltText): Line[] {
@@ -54,7 +58,7 @@ function linesOf(p: SetupPerson, role: Role, alt: AltText): Line[] {
         if (sameName(c.character, p.character) || poolRole(c.role) !== role) continue;
         const shown = asCharacter(p, c);
         const n = c.priority + 1;
-        lines.push({ key: `${p.userId}:${c.character}`, p: shown, userId: p.userId, as: c.character, note: alt.note(n, p.character), label: alt.label(shown, n), alt: true, st: markedStatus(c.status) });
+        lines.push({ key: `${p.userId}:${c.character}`, p: shown, userId: p.userId, as: c.character, note: alt.note(n, p.character), noteTip: alt.noteTip(n, p.character), label: alt.label(shown, n), alt: true, st: markedStatus(c.status) });
     }
     return lines;
 }
@@ -79,6 +83,9 @@ export function PoolPanel({ pool, ui, absent = 0, absentNames, leaders, side = f
     // the switch only while somebody in the pool may lead; switched on it stays (the count may drop to 0)
     const leadSwitch = !!leaders && (leadCount > 0 || leadOnly);
     const zone = useZone({ pool: true }, ui);
+    const panel = useRef<HTMLElement>(null);
+    const body = useRef<HTMLDivElement>(null);
+    usePoolHeights(panel, body, pool.length);
     const inPool = (userId: string | null | undefined) => !!userId && pool.some((p) => p.userId === userId);
     const canTake = ui.editable && !!ui.selected && !inPool(ui.selected);
     const picking = inPool(ui.selected);
@@ -89,7 +96,9 @@ export function PoolPanel({ pool, ui, absent = 0, absentNames, leaders, side = f
     const shown = pool.filter((p) => matchesQuery(p, query) && (!leadOnly || leadSet.has(p.userId)));
     // a further character's line: "2. Char von Zibbo" where the spec stands, its spec in the button's name
     const alt: AltText = {
-        note: (n, character) => t("setup.poolPanel.altOf", { n, character }),
+        note: (n, character) => t("setup.poolPanel.altOf", { n, character: shownCharacterName(character, ui.shortNames) }),
+        // the name shortened in that line, whole in its tooltip
+        noteTip: (n, character) => (shownCharacterName(character, ui.shortNames) !== character ? t("setup.poolPanel.altOf", { n, character }) : undefined),
         label: (c, n) => t("setup.chars.lineAria", { character: c.character, spec: specText(c), n }),
     };
     // plain signups first, then late, tentative, reserve (stable: the server's order within each)
@@ -106,6 +115,7 @@ export function PoolPanel({ pool, ui, absent = 0, absentNames, leaders, side = f
     const absentList = absentNames || [];
     return (
         <section
+            ref={panel}
             className={`se-poolpanel${side ? " se-pp-side" : ""}${zone.over ? " se-over" : ""}${canTake ? " se-target" : ""}${collapsed ? " se-pp-collapsed" : ""}${picking ? " se-pp-picking" : ""}${dragging ? " se-pp-dragging" : ""}${pool.length ? "" : " se-pp-none"}`}
             {...zone.props}
             aria-label={t("setup.pool.aria")}
@@ -144,6 +154,7 @@ export function PoolPanel({ pool, ui, absent = 0, absentNames, leaders, side = f
                         </label>
                     </div>
                 )}
+                {/* laid over the search, so the head keeps its lines */}
                 {canTake && (
                     <button type="button" className="se-ph se-ph-take se-pp-take" onClick={() => ui.onDrop({ pool: true })}>{t("setup.group.here")}</button>
                 )}
@@ -156,7 +167,7 @@ export function PoolPanel({ pool, ui, absent = 0, absentNames, leaders, side = f
                     <ChevronDownIcon />
                 </button>
             </header>
-            <div className="se-pp-body">
+            <div className="se-pp-body" ref={body}>
                 {pool.length > 0 && (
                     <div className="se-pp-tabs" role="group" aria-label={t("setup.poolPanel.tabs")}>
                         {columns.map((c) => (
@@ -190,7 +201,7 @@ export function PoolPanel({ pool, ui, absent = 0, absentNames, leaders, side = f
                                                     <SigIcon status={l.st} /><span>{label}</span>
                                                 </div>
                                             )}
-                                            <Slot p={l.p} ui={ui} inPool as={l.as} note={l.note} label={l.label} />
+                                            <Slot p={l.p} ui={ui} inPool as={l.as} note={l.note} noteTip={l.noteTip} label={l.label} />
                                         </Fragment>
                                     );
                                 })}

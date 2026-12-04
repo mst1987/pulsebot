@@ -18,7 +18,7 @@ const { loadEventGroups, eventLookbackSince } = require("../../../services/event
 const { addImport: addLootImport, eventsWithLoot } = require("../../../stores/loot/lootStore");
 const { rememberFromLoot } = require("../../../services/characters/characterInfo");
 const { parseEventHelperSessions, LootParseError } = require("../../../utils/loot/lootImport");
-const { linkItemsForImport, enrichForImport } = require("../../../services/loot/lootVersion");
+const { linkItemsForImport, enrichForImport, enrichForUpload } = require("../../../services/loot/lootVersion");
 const { bestDayMatch } = require("../../loot/lootEventMatch");
 const { scoreCandidates, decideCandidates } = require("../../loot/inboxCandidates");
 const { verifyToken, touchToken, bearerFrom } = require("../../../stores/loot/ingestTokenStore");
@@ -31,7 +31,7 @@ const { getConfig } = require("../../../stores/settings/settingsStore");
 const { serverIds, serverLabel } = require("../../../services/discord/roles/guildRoles");
 const { versionOfEvent, mainVersionFor } = require("../../../services/versions/mainVersion");
 const { wclGuildsOf } = require("../../../services/logcheck/wclGuildSettings");
-const { serversOfToken, orgaServersOf, isPersonToken, describeServers, versionHead } = require("../../../services/discord/servers/ingestServers");
+const { serversOfToken, orgaServersOf, isPersonToken, tokenMayLearnClasses, describeServers, versionHead } = require("../../../services/discord/servers/ingestServers");
 const discord = require("../../../services/discord/discord");
 const { serverWithoutSession, serverContext, guildOfLootEvent } = require("../../../services/loot/lootServer");
 const { listKnownCategories } = require("../../../services/categories/categoryNames");
@@ -65,10 +65,11 @@ function requireToken(req, res) {
  * for a personal key (#1000), `[guildId]` for a server key (#994), null for an old key (the rules
  * from before #994). A personal key whose owner is orga nowhere (any more) gets the 403
  * `no_server` and `undefined` back - the caller stops.
+ * `opts` go on to serversOfToken (`rolesOnly`: an upload tied to no server, #1072).
  * @returns {Promise<string[]|null|undefined>}
  */
-async function requireServers(token, res) {
-    const servers = await serversOfToken(token);
+async function requireServers(token, res, opts) {
+    const servers = await (opts ? serversOfToken(token, opts) : serversOfToken(token));
     if (Array.isArray(servers) && !servers.length) {
         error(res, 403, "no_server", "Dieser Schlüssel gilt gerade für keinen Server: Du bist auf keinem Server Orga.");
         return undefined;
@@ -247,13 +248,9 @@ async function ingestLoot(req, res) {
                 continue;
             }
         }
-        // A confirmed session asks the Wowhead section of its event's version;
-        // a pending one has no event yet and asks the main version's (#750).
-        await enrichForImport(session.items, prior && prior.action === "accepted" && prior.eventId
-            ? { eventId: prior.eventId, categoryId: prior.categoryId }
-            : {});
-
         if (prior && prior.action === "accepted" && prior.eventId) {
+            // A confirmed session asks the Wowhead section of its event's version (#750).
+            await enrichForImport(session.items, { eventId: prior.eventId, categoryId: prior.categoryId });
             // Already confirmed once — the rest of the raid needs no second click.
             linkItemsForImport(session.items, { eventId: prior.eventId, categoryId: prior.categoryId });
             const { added, skipped } = addLootImport(prior.eventId, session.items, {
@@ -262,7 +259,8 @@ async function ingestLoot(req, res) {
                 guildId: prior.guildId || "",
             });
             if (added) {
-                rememberFromLoot(session.items);
+                // The classes are shared by every server: the rank of one server does not teach them (#1072).
+                if (await tokenMayLearnClasses(token, guildOfLootEvent(ctx, prior.eventId, prior.categoryId, prior.guildId))) rememberFromLoot(session.items);
                 // Shown as "+n nachgeliefert" in the inbox's linked list.
                 noteAppended(session.sessionId, added);
             }
@@ -279,6 +277,8 @@ async function ingestLoot(req, res) {
 
         const placement = await inboxPlacement(session, servers, meta);
         const match = placement.match;
+        // A pending one has no event yet: the version the upload named, else its suggested raid's.
+        await enrichForUpload(session.items, { gameVersion: meta.gameVersion, match });
         const { entry, added, created } = upsertPending(session, {
             realm: meta.realm,
             reporter: meta.reporter,
@@ -519,7 +519,7 @@ async function councilEntries(guildIds = null) {
     const entries = [];
     for (const id of ids) {
         const { opts, built, profile, roster } = await categoryCouncil(id);
-        entries.push({ id, name: names.get(id) || id, opts, built, instances: categoryInstances(config, id), profile, roster });
+        entries.push({ id, name: names.get(id) || id, opts, built, instances: categoryInstances(config, id, opts.guildId), profile, roster });
     }
     return entries;
 }
@@ -660,8 +660,9 @@ async function ingestHandoutReport(req, res) {
 async function ingestLevelHelperRuns(req, res) {
     const token = requireToken(req, res);
     if (!token) return;
-    // the runs are not tied to a server, but a personal key whose owner is orga nowhere stops here
-    if (await requireServers(token, res) === undefined) return;
+    // the runs are not tied to a server, but a personal key whose owner is orga nowhere stops here;
+    // the server-admin rank does not count: it is no orga role and the runs are every server's (#1072)
+    if (await requireServers(token, res, { rolesOnly: true }) === undefined) return;
     const body = await readJsonBody(req);
     let result;
     try {

@@ -35,10 +35,6 @@
             "label": "Categories",
             "crumb": "Raid categories · everything that applies per raid day"
         },
-        "kategorieversion": {
-            "label": "Game version per category",
-            "crumb": "Raid categories · which WoW version each category plays"
-        },
         "spielversion": {
             "label": "Game version",
             "crumb": "Game versions · main version and what each version offers"
@@ -59,6 +55,10 @@
             "label": "Top items",
             "crumb": "Modules · the big drops for the dashboard"
         },
+        "twitch": {
+            "label": "Twitch",
+            "crumb": "Server · stream announcements"
+        },
         "logs": {
             "label": "Log analysis",
             "crumb": "Modules · where logs are posted automatically"
@@ -78,7 +78,30 @@
         "addons": {
             "label": "Addons",
             "crumb": "Modules · addon downloads"
+        },
+        "serverplans": {
+            "label": "Plans",
+            "crumb": "Modules · plan per server"
         }
+    },
+    "serverPlans": {
+        "sectionSub": "Which plan each server is on. Without an entry and past the end date a server is on Free.",
+        "server": "Server",
+        "plan": "Plan",
+        "until": "Valid until",
+        "note": "Note",
+        "planOf": "Plan of {name}",
+        "untilOf": "Valid until for {name}",
+        "noteOf": "Note on {name}",
+        "plans": {
+            "free": "Free"
+        },
+        "expired": "expired",
+        "gone": "Bot no longer there ({id})",
+        "unknown": "Discord is not answering ({id})",
+        "empty": "No server yet.",
+        "loadError": "Could not load the plans.",
+        "saved": "Plan saved."
     },
     "page": {
         "loadError": "Could not load the settings: {message}",
@@ -87,7 +110,7 @@
         "kickerNoServer": "System · no server chosen",
         "kickerAll": "All servers",
         "infoSub": "All values are stored in the database and apply without a bot restart.\nYou get IDs in Discord with a right-click → \"Copy ID\" (developer mode).",
-        "infoSubAll": "What every server shares: the servers and their links, connections, game versions, dungeons and addons. Full admins only.\nAll values are stored in the database and apply without a bot restart.",
+        "infoSubAll": "What every server shares: the servers and their links, connections, game versions, dungeons, addons and plans. Full admins only.\nAll values are stored in the database and apply without a bot restart.",
         "navAria": "Settings sections",
         "permView": {
             "areas": "Areas",
@@ -99,7 +122,7 @@
         "raidChannel": "Default channel",
         "raidChannelSub": "The channel a new raid event is created in when none is picked while creating it.",
         "raidsheetsTip": "Raidsheet templates",
-        "raidsheetsSub": "Google Sheets by content (tier 4/5 etc.). When filling, the matching sheet is suggested by its keywords. A fixed sheet for a whole raid category is assigned under Categories.",
+        "raidsheetsSub": "Google Sheets by content. When filling, the matching sheet is suggested by its keywords. A fixed sheet for a whole raid category is assigned under Categories.",
         "topItemsSub": "The really big drops — weapons, legendary parts, anything the guild values highly. When a raid awards one of them, the dashboard highlights the award. Which loot addon a category uses is set under Categories.",
         "logChannels": "Log channels",
         "logChannelsSub": "Channels of this server where Warcraft Logs are posted. The bot adds the evaluation buttons there. The game version decides what a log counts for as long as it is not linked to a raid; \"By log site\" takes the version of the Warcraft Logs site.",
@@ -120,6 +143,10 @@
             "one": "{count} active raid category",
             "other": "{count} active raid categories"
         },
+        "badgeTwitch": {
+            "one": "{count} open Twitch request",
+            "other": "{count} open Twitch requests"
+        },
         "unsaved": {
             "one": "{count} unsaved change",
             "other": "{count} unsaved changes"
@@ -129,10 +156,10 @@
     "gameVersion": {
         "main": "Main version",
         "mainSub": "The default for something new: a category switched on, a new raid template and the raider profile start with it. Existing categories, events and templates keep their version.",
+        "categoriesElsewhere": "Which version a category plays is set per server:",
         "categories": "Version per category",
         "categoriesSub": "Every active category plays one fixed version. Switching starts a new section: earlier raids, roster and quota stay readable in their version.",
         "categoryAria": "Game version of {name}",
-        "noCategories": "No active category yet – switch one on under Categories.",
         "hideOthers": "Hide other versions",
         "hideOthersText": "Everybody only sees {version}. {others} disappears from lists, loot, history, roster, catalogue, templates and pickers. Nothing is deleted, switching it off brings everything back.",
         "hideOthersNone": "Other versions",
@@ -165,10 +192,19 @@
         "upcomingNone": "No coming raids of another version.",
         "more": "… and {count} more",
         "templatesTitle": "Series and default template",
-        "seriesMismatch": "The series uses the template “{name}” ({version}). A template of another version creates no events.",
-        "seriesFits": "The series fits the new version.",
+        "seriesMismatch": {
+            "one": "The series uses the template “{name}” ({version}). A template of another version creates no events.",
+            "other": "{count} series use templates of another version, e.g. “{name}” ({version}). They would create no events."
+        },
+        "seriesFits": {
+            "one": "The series fits the new version.",
+            "other": "The series fit the new version."
+        },
         "seriesFix": "Series",
-        "seriesPause": "Pause the series",
+        "seriesPause": {
+            "one": "Pause the series",
+            "other": "Pause these series"
+        },
         "useTemplate": "Use template “{name}”",
         "defaultMismatch": "The default template “{name}” is {version} and no longer fits.",
         "defaultFits": "The default template “{name}” fits.",
@@ -294,6 +330,7 @@
     },
     "state": {
         "connected": "Connected",
+        "credentialsRejected": "Credentials rejected",
         "botOffline": "Bot offline",
         "secretMissing": "Secret missing",
         "clientIdMissing": "Client ID missing",
@@ -456,7 +493,7 @@
         "saved": "Raidsheet \"{name}\" saved.",
         "created": "Raidsheet \"{name}\" created.",
         "name": "Name (content)",
-        "namePlaceholder": "e.g. Tier 6 / SWP",
+        "namePlaceholder": "e.g. {example}",
         "sheetId": "Spreadsheet ID",
         "sheetIdSub": "The long part of the sheet URL between /d/ and /edit.",
         "sheetIdPlaceholder": "Google Sheet ID",
@@ -542,7 +579,7 @@
         "overlapError": "Overlap unknown"
     },
     "discordServers": {
-        "tipSub": "All servers are equal. A link posts one server's raid list to a channel on another server or the same one.",
+        "tipSub": "All servers are equal. A link posts one server's raid list to a channel on another server or the same one. It shares notes only when its switch is on.",
         "loading": "Checking servers",
         "saved": "Discord servers saved.",
         "linksTitle": "Links",
@@ -560,6 +597,15 @@
         "removeLinkInvite": "Its invite is deleted on Discord.",
         "linkRemoved": "Link removed.",
         "linkExists": "This link already exists.",
+        "colShareNotes": "Notes",
+        "shareNotes": "Share notes",
+        "shareNotesSub": "Applies in both directions and also to entries already shared: both servers see each other's shared notes. Shared shadowbans take effect in the other server's setup proposal.",
+        "shareNotesOn": "Shares notes",
+        "shareNotesOff": "Not shared",
+        "shareNotesAskTitle": "Share notes?",
+        "shareNotesTurnedOn": "Notes are now shared.",
+        "shareNotesTurnedOff": "Notes are no longer shared.",
+        "removeLinkNotes": "Neither server will see the other's shared notes any more.",
         "colInvite": "Invite",
         "joinedTip": "Members who came to the server through this invite",
         "signedUpTip": "Of them, signed up for a raid of this server (absence does not count)",
@@ -631,6 +677,8 @@
         "labelPlaceholder": "PvE, PvP, Alliance …",
         "pugServer": "PuG server",
         "pugServerSub": "Only on PuG servers the bot sets up version and class roles and the onboarding (part “Roles & onboarding”). Open categories for signups work without it.",
+        "trustedServer": "Trusted server",
+        "trustedServerSub": "Only here Discord roles also count for what all servers share, such as lead flags and characters. Without the mark, roles only apply to the server's own data. Only full admins can switch this.",
         "editServer": "Edit server",
         "editServerSub": "Label and switch “PuG server”",
         "source": "Source",
@@ -729,6 +777,14 @@
         "wclLink": "Create a client on warcraftlogs.com",
         "wclClientPlaceholder": "Client ID from warcraftlogs.com/api/clients",
         "wclSecretSub": "Create a client without a redirect URL under warcraftlogs.com/api/clients, leave \"Public Client\" off.",
+        "twitchSub": "Without this app the bot checks no streams. Each server sets which streamers it announces itself: Settings › Server › Twitch.",
+        "twitchOn": "stream checks possible",
+        "twitchOff": "no stream checks",
+        "twitchRejected": "Twitch rejects the credentials, no stream checks",
+        "twitchMissing": "Without client ID and secret there are no stream announcements.",
+        "twitchLink": "Create an app on dev.twitch.tv/console",
+        "twitchClientPlaceholder": "Client ID from dev.twitch.tv/console",
+        "twitchSecretSub": "Create an app in the Twitch console, any category, http://localhost is enough as redirect URL. The secret is never shown here again.",
         "aiMissing": "Without an API key the recommendations stay with the rule texts.",
         "aiLink": "Create a key on console.anthropic.com",
         "modelSub": "Empty = claude-opus-5. The wording starts on the report page under \"Recommendations\".",
@@ -742,6 +798,7 @@
         "keep": "Keep",
         "secretNote": "Never shown again, only replaced or deleted.",
         "realmNotSet": "per game version (main version has no realm)",
+        "noRealms": "no realms",
         "githubTitle": "GitHub (addons)",
         "githubTip": "GitHub token for the addon downloads",
         "githubSub": "Reads the releases of the private addon repos (LevelHelper, ProfessionKit). Public repos work without it. The token never leaves the server, members download through the EventHelper.",
@@ -1025,7 +1082,7 @@
         "templateSub": "The raid template a new event of this category starts from. While it is the default it cannot be deleted. You maintain templates under Raid events › Raid templates.",
         "noTemplate": "— none —",
         "fixedSheetSub": "Every raid of this category links this sheet — unless one was created for the raid itself. Templates by keyword: Modules › Raidsheets.",
-        "sheetNamePlaceholder": "Display name, e.g. \"T6 Setup – Hyjal/BT\"",
+        "sheetNamePlaceholder": "Display name, e.g. \"Setup – {example}\"",
         "sheetLinkAria": "Link of the sheet",
         "sheetUrlPlaceholder": "https://docs.google.com/spreadsheets/… (empty = none)",
         "colActive": "Active",
@@ -1079,6 +1136,7 @@
         },
         "tabsAria": "Settings of {name}",
         "colPlanning": "Planning",
+        "colVersion": "Version",
         "planning": "Planning",
         "planningSub": "How the raids of this category are assigned: raid plan (one board per boss, \"Assignments\" in the channel) or Google Sheet (the fixed sheet, or a copy of a template per raid). Never both. Without a pick: a fixed sheet means sheet, otherwise raid plan.",
         "planningAria": "Planning {name}",
@@ -1413,7 +1471,7 @@
             "armory": "Fetching gear and character data from Battle.net.",
             "wowheadLinks": "Links to Wowhead for items and spells.",
             "raidplanCatalog": "The catalog's mobs and spells in the raid plan.",
-            "dungeonTimes": "Dungeon best times from the LevelHelper addon per character in \"My profile\"."
+            "dungeonTimes": "Dungeon best times from the LevelHelper addon: per character in \"My profile\", the Dungeon best times page, /bestzeiten and the posts of new guild records. Switched off, all of that is gone; the upload from the addon keeps running."
         },
         "reason": {
             "disabled": "Switched off for {version}.",
@@ -1427,6 +1485,7 @@
             "no_sheet_layout": "No raid sheet layout for {version}.",
             "no_softres_edition": "No softres edition set for {version}.",
             "armory_not_configured": "Armory for {version} not set up (region, realm, namespace).",
+            "armory_not_configured_realmless": "Armory for {version} not set up (region, namespace).",
             "no_wowhead_path": "No Wowhead path set for {version}.",
             "no_catalog_entries": "No catalog entries for {version}.",
             "no_dungeon_times": "No dungeon best times for {version} (no LevelHelper)."
@@ -1548,6 +1607,7 @@
         },
         "fields": {
             "realm": "Realm",
+            "armoryApi": "Armory lookup (region, namespace; no realms)",
             "armory": "Armory link",
             "wcl": "Warcraft Logs",
             "wowhead": "Wowhead",
@@ -1567,7 +1627,7 @@
         "links": {
             "backup": "System status",
             "export": "Download CSV",
-            "categories": "Game version per category",
+            "categories": "Categories",
             "templates": "Raid templates",
             "series": "Series",
             "rosters": "Rosters",
@@ -1597,8 +1657,14 @@
             "other": "What deactivating {count} categories pauses"
         },
         "intro": "Nothing is deleted. What runs on its own pauses until the category is active again.",
-        "series": "Series ({when}) pauses – creates no events",
-        "seriesOff": "Series is already off",
+        "series": {
+            "one": "Series ({when}) pauses – creates no events",
+            "other": "{count} series ({when}) pause – create no events"
+        },
+        "seriesOff": {
+            "one": "Series is already off",
+            "other": "Series are already off"
+        },
         "noSeries": "No series",
         "reminders": "Reminders pause",
         "noReminders": "No reminders",
@@ -1622,7 +1688,10 @@
         "kicker": "Close category",
         "title": "Close {name}",
         "intro": "The category was deleted in Discord. Closing removes what only new raids need:",
-        "removeSeries": "The series ({when}) is deleted.",
+        "removeSeries": {
+            "one": "The series ({when}) is deleted.",
+            "other": "{count} series ({when}) are deleted."
+        },
         "removeReminders": "The reminders are removed.",
         "removeSettings": {
             "one": "1 category setting is removed (roles, template, channels …).",
@@ -1665,7 +1734,8 @@
         "postTip": "A gold run that is now the fastest of its dungeon goes into the channel as a card. Only runs of the last three days, at most three per upload.",
         "channel": "Channel for guild records",
         "channelSub": "The bot posts every new guild record here, in the bot language.",
-        "noChannel": "Without a channel nothing is posted."
+        "noChannel": "Without a channel nothing is posted.",
+        "featureOff": "Dungeon best times are on for no visible game version: the page and /bestzeiten are off, nothing is posted. Switch them on under Settings → Game version."
     },
     "wclGuilds": {
         "title": "Warcraft Logs guild",
@@ -1718,6 +1788,149 @@
         "tooMany": "At most {max} top items per game version.",
         "readOnly": "Read only – changing needs write access to settings."
     },
+    "twitch": {
+        "sub": "The bot posts and pings as soon as a streamer goes live on Twitch.",
+        "loading": "Loading stream announcements …",
+        "add": "Add",
+        "check": "Check now",
+        "checking": "Checking …",
+        "empty": "No streamer added yet.",
+        "noCredentials": "The Twitch app is missing, without it the bot checks no streams.",
+        "noCredentialsLink": "Enter credentials",
+        "badCredentials": "Twitch rejects the credentials, so the bot checks no streams.",
+        "badCredentialsLink": "Check credentials",
+        "roleNoPingTip": "Won't be pinged: the role can't be mentioned and the bot lacks \"Mention @everyone, @here and all roles\".",
+        "limitReached": "No more than {max} streamers.",
+        "lastRun": "Last checked: {time}",
+        "lastRunFailed": "Last check {time}: {reason}",
+        "lastRunError": {
+            "rate_limited": "Twitch is throttling right now",
+            "twitch_unavailable": "Twitch is not answering",
+            "bad_credentials": "credentials rejected",
+            "other": "failed"
+        },
+        "col": {
+            "streamer": "Streamer",
+            "channel": "Channel",
+            "role": "Role",
+            "filter": "Filter",
+            "status": "Status",
+            "statusTip": "The status can be up to five minutes old."
+        },
+        "filterAny": "Any game",
+        "filterMore": {
+            "one": "{first} and {count} more",
+            "other": "{first} and {count} more"
+        },
+        "roleNone": "No ping",
+        "channelUnknown": "Unknown channel",
+        "roleUnknown": "Unknown role",
+        "status": {
+            "liveSince": "Live since {time}",
+            "live": "Live",
+            "filtered": "Live, game does not match the filter",
+            "offline": "Offline",
+            "endedAt": "Last live until {time}",
+            "title": "Title: {value}",
+            "game": "Game: {value}",
+            "viewers": {
+                "one": "{count} viewer",
+                "other": "{count} viewers"
+            }
+        },
+        "statusError": {
+            "channel_gone": "Channel no longer exists",
+            "no_permission": "Bot may not post in this channel",
+            "wrong_guild": "Channel is on another server",
+            "post_failed": "Posting failed",
+            "end_gave_up": "Message could not be marked as ended",
+            "unknown": "Error while posting ({code})"
+        },
+        "movedChannel": "The running message stays in {channel}, the next stream appears in the new channel.",
+        "messageGone": "Message deleted in Discord, no new one for this stream.",
+        "openOnTwitch": "Open on Twitch",
+        "editTip": "Edit",
+        "removeTip": "Remove",
+        "removeTitle": "Remove streamer",
+        "removeText": "{login} will no longer be announced. A running message gets marked as ended.",
+        "removeAction": "Remove",
+        "removed": "{login} removed.",
+        "saved": "{login} saved.",
+        "result": {
+            "checked": {
+                "one": "{count} streamer checked, {live} live.",
+                "other": "{count} streamers checked, {live} live."
+            },
+            "no_credentials": "Not checked: the Twitch app is missing.",
+            "bot_offline": "Not checked: the bot is not connected right now.",
+            "rate_limited": "Not checked: Twitch is throttling, the next run tries again.",
+            "twitch_unavailable": "Not checked: Twitch is not answering right now.",
+            "bad_credentials": "Not checked: Twitch rejects the credentials. Please check them under Settings › Connections.",
+            "failed": "The check failed."
+        },
+        "requests": {
+            "aria": "Open requests from raiders",
+            "title": {
+                "one": "{count} open request",
+                "other": "{count} open requests"
+            },
+            "full": "The list is full. Approving works again once an entry is removed.",
+            "col": {
+                "raider": "Raider",
+                "login": "Twitch name",
+                "since": "Since"
+            },
+            "approve": "Approve",
+            "reject": "Reject",
+            "rejectTitle": "Reject this request?",
+            "rejectText": "{name} sees in their profile that {login} was rejected and can ask again.",
+            "approved": "{login} is on the list now.",
+            "rejected": "Request from {login} rejected.",
+            "gone": "This request no longer exists."
+        },
+        "modal": {
+            "addTitle": "Add streamer",
+            "editTitle": "Edit streamer",
+            "approveTitle": "Approve request",
+            "approveAction": "Approve",
+            "requestedBy": "Requested by {name}",
+            "requestLogin": "Twitch name",
+            "approveNeedsChannel": "Choose a channel first.",
+            "login": "Name or link",
+            "loginPlaceholder": "twitch.tv/name",
+            "channel": "Channel",
+            "channelPlaceholder": "Pick a channel",
+            "role": "Role for the ping",
+            "rolePlaceholder": "No ping",
+            "roleNoPing": "This role won't be pinged: it can't be mentioned in Discord and the bot lacks the permission \"Mention @everyone, @here and all roles\". Make the role mentionable in Discord or give the bot this permission.",
+            "text": "Own text",
+            "textHint": "Placeholders: {placeholders}",
+            "textCount": "{count} of {max} characters",
+            "games": "Game filter",
+            "gamesPlaceholder": "Game name",
+            "gamesAdd": "Add game",
+            "gamesRemove": "Remove {game}",
+            "gamesHint": "Empty = any game. \"World of Warcraft\" also matches categories that contain the name.",
+            "gamesCount": "{count} of {max} games",
+            "gameTooLong": "Game names have at most {max} characters.",
+            "gameTooMany": "No more than {max} games.",
+            "gameDuplicate": "This game is already in the filter."
+        },
+        "error": {
+            "invalid_login": "That is not a valid Twitch name or link.",
+            "request_changed": "This request has changed. The list has been reloaded, please check it again.",
+            "duplicate_streamer": "This streamer is already on the list.",
+            "missing_channel": "Please pick a channel.",
+            "invalid_channel": "The bot can't post in this channel. Please pick a text channel.",
+            "invalid_role": "This role does not exist on the server.",
+            "text_too_long": "The own text is too long.",
+            "too_many": "The list is full, no more streamers.",
+            "too_many_games": "The game filter is full, no more games.",
+            "invalid_list": "The game filter is invalid.",
+            "not_found": "This streamer is no longer on the list.",
+            "other_server": "Channel or role does not belong to this server."
+        }
+    },
     "serverVersionLinks": {
         "sub": "Own armory and Warcraft Logs links and an own realm per game version, for this server only. Without an own value the standard from All servers › Game version applies. Wowhead, Softres, raid sheet and colour stay the same for every server.",
         "hint": "Only for {server} and {version}. Off = the standard of all servers.",
@@ -1726,6 +1939,7 @@
         "emptyBlocked": "Saving works once every value that is switched on is filled in.",
         "placeHint": {
             "blizzardRealmSlug": "In the links the realm only counts when the template contains {realm}. The armory lookup always uses it.",
+            "blizzardRealmSlugRealmless": "In the links the realm only counts when the template contains {realm}. This version's armory lookup needs no realm.",
             "blizzardRegion": "In the links the region only counts when the template contains {region}. The armory lookup always uses it."
         }
     }

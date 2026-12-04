@@ -102,8 +102,8 @@ async function sourceChannelFor(rh, guildId, sourceEventId) {
  * The values are copied: an event changed afterwards never writes back into
  * its template ("Als Vorlage speichern" in the dialog is the only way there).
  */
-function templateDefaults(templateId, startTime) {
-    const t = templateId ? getRaidTemplate(String(templateId)) : null;
+function templateDefaults(guildId, templateId, startTime) {
+    const t = templateId ? getRaidTemplate(guildId, String(templateId)) : null;
     if (!t) return {};
     const comp = t.composition || {};
     const range = (r) => (r ? { min: r.min || 0, max: r.max === undefined ? null : r.max } : 0);
@@ -219,7 +219,7 @@ function deadlineFrom(body, startTime) {
  * #266), the instances last from the title. Validated as a whole.
  * @returns {{ plan?: object, error?: object }}
  */
-function planFor(body, categoryId, title, startTime) {
+function planFor(guildId, body, categoryId, title, startTime) {
     const config = getConfig();
     const templateId = body.raidTemplateId || (config.categoryRaidTemplate || {})[categoryId];
     // #738: a template of another version than the category plays creates no
@@ -227,10 +227,10 @@ function planFor(body, categoryId, title, startTime) {
     // one (the template used to win). A version the body names (the dialog) is
     // a deliberate choice and wins as before.
     if (templateId && !given(body, "versionId")) {
-        const problem = templateVersionProblem({ template: getRaidTemplate(String(templateId)), categoryId, config });
+        const problem = templateVersionProblem({ template: getRaidTemplate(guildId, String(templateId)), categoryId, config });
         if (problem) return { error: fail(409, "template_version_mismatch", `${problem} Kein Event angelegt – bitte eine passende Vorlage wählen (Serie oder Einstellungen → Kategorien).`) };
     }
-    const template = templateDefaults(templateId, startTime);
+    const template = templateDefaults(guildId, templateId, startTime);
     const merged = { ...template };
     for (const key of PLAN_KEYS) {
         if (given(body, key)) merged[key] = body[key];
@@ -367,11 +367,11 @@ function requestedCategoryId(guildId, body = {}) {
  * orphan channel behind.
  * @returns {{ plan: object, startTime: number } | { error: object }}
  */
-function ownEventPlan(body, date, categoryId, title) {
+function ownEventPlan(guildId, body, date, categoryId, title) {
     if (!title) return fail(400, "invalid_title", "Das Event braucht einen Titel.");
     const startTime = startTimeOf(date, body.time);
     if (!startTime) return fail(400, "invalid_time", "Ungültige Uhrzeit.");
-    const planned = planFor(body, categoryId, title, startTime);
+    const planned = planFor(guildId, body, categoryId, title, startTime);
     if (planned.error) return planned.error;
     return { plan: planned.plan, startTime };
 }
@@ -380,35 +380,44 @@ function ownEventPlan(body, date, categoryId, title) {
  * The Discord side of the channel: clones the source event's channel or creates
  * the new one, both named and designed like the category's previous event
  * channel (#285) — the plain schema only when that cannot be worked out at all.
- * An existing channel is taken as it is.
- * @returns {Promise<{ channelId: string, channelName: string, naming: object|null } | { error: object }>}
+ * An existing channel is taken as it is. Another raid of the day may have the
+ * name already: then it carries the leader's name (`channelSuffix`).
+ * @returns {Promise<{ channelId: string, channelName: string, channelSuffix?: string, naming: object|null } | { error: object }>}
  */
-async function makeChannel({ guildId, categoryId, body, request, sourceChannel, instanceIds }) {
+async function makeChannel({ guildId, categoryId, body, request, sourceChannel, instanceIds, leaderId }) {
     const { sourceEventId, newChannel } = request;
     const isoDate = isoDateOf(body.date);
     const derive = async (extra) => {
         try {
-            return await channelNaming.deriveChannelName({ guildId, categoryId, date: isoDate, instanceIds, ...extra });
+            return await channelNaming.deriveChannelName({ guildId, categoryId, date: isoDate, instanceIds, unique: true, leaderId, ...extra });
         } catch {
             return null;
         }
     };
     const bySchema = () => schemaChannelName(guildId, categoryId, isoDate, instanceIds);
+    // The dialog's suggestion may have been taken while it was open; a name typed by hand stays as it is.
+    const nameOf = (asked, naming) => {
+        const suggested = naming && asked === naming.baseName;
+        return (suggested ? "" : asked) || (naming && naming.name) || bySchema();
+    };
+    // what was put behind the name: by the caller who picked another icon for it (eventDraft.js), else here
+    const suffixIn = (name, naming) => [String(body.channelSuffix || ""), (naming && naming.channelSuffix) || ""]
+        .find((suffix) => suffix && channelNaming.withoutSuffix(name, suffix) !== name) || "";
     try {
         if (sourceChannel) {
             const naming = await derive({ fromEventId: sourceEventId });
-            const cloned = await discord.duplicateChannel(sourceChannel.channelId, String(body.channelName || "").trim() || (naming && naming.name) || bySchema());
+            const cloned = await discord.duplicateChannel(sourceChannel.channelId, nameOf(String(body.channelName || "").trim(), naming));
             if (naming && naming.placement) await discordChannels.placeChannel(cloned.id, naming.placement);
-            return { channelId: cloned.id, channelName: cloned.name || "", naming };
+            return { channelId: cloned.id, channelName: cloned.name || "", channelSuffix: suffixIn(cloned.name || "", naming), naming };
         }
         if (newChannel) {
             const naming = await derive({});
-            const name = newChannel.name || (naming && naming.name) || bySchema();
+            const name = nameOf(newChannel.name, naming);
             const templateChannelId = newChannel.templateChannelId || (naming ? naming.templateChannelId : storedSchema(guildId, categoryId).templateChannelId) || "";
             const created = await discordChannels.createFromTemplate(guildId, {
                 name, parentId: newChannel.categoryId, templateChannelId, ...((naming && naming.placement) || {}),
             });
-            return { channelId: created.id, channelName: created.name || name, naming };
+            return { channelId: created.id, channelName: created.name || name, channelSuffix: suffixIn(created.name || name, naming), naming };
         }
     } catch (e) {
         if (newChannel) return fail(400, "create_failed", `Kanal konnte nicht angelegt werden: ${discordChannels.discordErrorText(e)}`);
@@ -418,8 +427,8 @@ async function makeChannel({ guildId, categoryId, body, request, sourceChannel, 
 }
 
 /** The event at Raid-Helper; a raid template that links a Raid-Helper template stands in for a missing id. */
-async function createAtRaidHelper(rh, { body, date, title, channel }) {
-    const linked = !String(body.templateId || "").trim() && body.raidTemplateId ? getRaidTemplate(String(body.raidTemplateId)) : null;
+async function createAtRaidHelper(rh, { guildId, body, date, title, channel }) {
+    const linked = !String(body.templateId || "").trim() && body.raidTemplateId ? getRaidTemplate(guildId, String(body.raidTemplateId)) : null;
     try {
         const result = await rh.createEvent({
             channelId: channel.channelId,
@@ -445,19 +454,24 @@ async function createAtRaidHelper(rh, { body, date, title, channel }) {
     }
 }
 
+/** Who leads the new raid: whom the body names, else whoever creates it. */
+const leaderOf = (body, user) => String(body.leaderId || "").trim() || (user && user.id) || "";
+
 /** The own event in the store: `{ event }` or `{ error }` (the store's refusal). */
-function createOwnEvent({ guildId, user, body, plan, startTime, title, meta, categoryId, channel }) {
+function createOwnEvent({ guildId, user, body, plan, startTime, title, meta, categoryId, channel, seriesId }) {
     const created = eventStore.createEvent({
         ...plan,
         guildId,
         channelId: channel.channelId,
         channelName: channel.channelName || meta.name || "",
+        channelSuffix: channel.channelSuffix,
         categoryId,
         categoryName: meta.categoryName || "",
         title,
         description: body.description || "",
-        leaderId: String(body.leaderId || "").trim() || (user && user.id) || "",
+        leaderId: leaderOf(body, user),
         startTime,
+        seriesId,
         createdBy: (user && user.id) || "",
     });
     return created.error ? fail(400, "create_failed", created.error) : { event: created.event };
@@ -494,9 +508,11 @@ async function publishOwnEvent(eventId, body) {
     return { messageError, discordEventError, announced };
 }
 
-/** A raid moved into somebody's absence or attendance follows it, like a new one (not awaited). */
+/** A raid that falls into somebody's absence or attendance by its new time or leader follows it, like a new one (not awaited). */
 function followAvailability(id, before, patch) {
-    if (patch.startTime && patch.startTime !== before.startTime) void availability.applyToEvent(id);
+    const moved = patch.startTime && patch.startTime !== before.startTime;
+    const otherLeader = !!patch.leaderId && patch.leaderId !== before.leaderId;
+    if (moved || otherLeader) void availability.applyToEvent(id);
 }
 
 /**
@@ -514,15 +530,16 @@ function followAvailability(id, before, patch) {
  * read from the title. A cloned or new channel without a name is named by the
  * category's schema. An event of a hidden game version (#563: its plan's or
  * its category's) is refused with 409 `version_hidden` before anything is
- * created, unless `allowHidden` (the series sweep).
+ * created, unless `allowHidden` (the series sweep). `seriesId` is the series that
+ * creates it - never from the body.
  *
  * `guard({ categoryId, plan, request, body })` (optional, async): the caller's limits on the category
  * and plan the server worked out - a returned `{ error }` refuses before any channel is made.
  *
- * @param {{ guildId: string, user?: { id: string }, body: object, allowHidden?: boolean, guard?: Function }} input
+ * @param {{ guildId: string, user?: { id: string }, body: object, allowHidden?: boolean, seriesId?: string, guard?: Function }} input
  * @returns {Promise<{ status: number, body: object } | { error: { status: number, code: string, message: string } }>}
  */
-async function createEvent({ guildId, user, body = {}, allowHidden = false, guard = null }) {
+async function createEvent({ guildId, user, body = {}, allowHidden = false, seriesId = "", guard = null }) {
     // validation
     const date = toRaidHelperDate(body.date);
     if (!date) return fail(400, "invalid_date", "Ungültiges Datum.");
@@ -542,7 +559,7 @@ async function createEvent({ guildId, user, body = {}, allowHidden = false, guar
     let plan = null;
     let startTime = 0;
     if (source === "eventhelper") {
-        const own = ownEventPlan(body, date, categoryId, title);
+        const own = ownEventPlan(guildId, body, date, categoryId, title);
         if (own.error) return own;
         ({ plan, startTime } = own);
     }
@@ -558,12 +575,12 @@ async function createEvent({ guildId, user, body = {}, allowHidden = false, guar
     }
 
     // Discord: the channel, only now that everything was checked
-    const channel = await makeChannel({ guildId, categoryId, body, request, sourceChannel, instanceIds: plan ? plan.instanceIds : body.instanceIds });
+    const channel = await makeChannel({ guildId, categoryId, body, request, sourceChannel, instanceIds: plan ? plan.instanceIds : body.instanceIds, leaderId: leaderOf(body, user) });
     if (channel.error) return channel;
 
     // persistence and the Discord side effects
-    if (source === "raidhelper") return createAtRaidHelper(rh, { body, date, title, channel });
-    const created = createOwnEvent({ guildId, user, body, plan, startTime, title, meta, categoryId, channel });
+    if (source === "raidhelper") return createAtRaidHelper(rh, { guildId, body, date, title, channel });
+    const created = createOwnEvent({ guildId, user, body, plan, startTime, title, meta, categoryId, channel, seriesId });
     if (created.error) return created;
     const published = await publishOwnEvent(created.event.id, body);
     const event = eventStore.getEvent(created.event.id) || created.event;

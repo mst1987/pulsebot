@@ -14,9 +14,16 @@ jest.mock("../../../../src/web/http/auth", () => ({
     csrfToken: jest.fn(),
     checkCsrf: jest.fn(),
     setActiveGuild: jest.fn(),
+    // no server here carries the mark (#1073): nothing of the roles counts for what every server shares
+    getUserWithoutRank: jest.fn(() => null),
 }));
 // A new language (the server's or a category's) redraws the public messages; never for real here.
 jest.mock("../../../../src/services/discord/languageChange", () => ({ afterServerLangChange: jest.fn(async () => ({})) }));
+const mockCredentialsRejected = jest.fn(() => false);
+jest.mock("../../../../src/services/twitch/twitchJob", () => ({
+    ...jest.requireActual("../../../../src/services/twitch/twitchJob"),
+    twitchCredentialsRejected: (...args) => mockCredentialsRejected(...args),
+}));
 // The raider organizers redraw when the guild bank channel changes; never for real here.
 jest.mock("../../../../src/services/signups/availabilityPanel", () => ({
     refreshPanels: jest.fn(() => Promise.resolve({ edited: 0, failed: 0, unchanged: 0 })),
@@ -71,6 +78,7 @@ jest.mock("../../../../src/services/categories/categoryNames", () => ({
     rememberCategories: jest.fn(),
 }));
 jest.mock("../../../../src/services/events/overview/raidOverview", () => ({ scheduleRefresh: jest.fn() }));
+jest.mock("../../../../src/services/addons/addonCenter", () => ({ afterAddonListSaved: jest.fn(async () => ({})) }));
 jest.mock("../../../../src/stores/loot/logStore", () => ({
     listLogs: jest.fn(() => []),
     listLogsForEvent: jest.fn(() => []),
@@ -181,6 +189,8 @@ jest.mock("../../../../src/web/http/apiMiddleware", () => {
     return {
         requireAdmin: jest.fn(actual.requireAdmin),
         requireFullAdmin: jest.fn(actual.requireFullAdmin),
+        // GET /api/settings/reminders also lets the server-admin rank in (#1073 part B)
+        requireServerAdmin: jest.fn(actual.requireServerAdmin),
         requireCsrf: jest.fn(actual.requireCsrf),
     };
 });
@@ -203,7 +213,7 @@ const discord = require("../../../../src/services/discord/discord");
 const wowhead = require("../../../../src/utils/loot/wowhead");
 const { AREA_IDS, emptyAccess } = require("../../../../src/config/permissions");
 const { post, patch, get, handle } = routerClient(require("../../../../src/web/apiRoutes/system/settings"));
-const { requireAdmin, requireFullAdmin } = require("../../../../src/web/http/apiMiddleware");
+const { requireAdmin, requireFullAdmin, requireServerAdmin } = require("../../../../src/web/http/apiMiddleware");
 const { readJsonBody } = require("../../../../src/web/http/apiBody");
 const {
     getSettings, updateSettings, getDiscordServers, getRoleSync, getReminders, FULL_ADMIN_KEYS, publicConfig,
@@ -224,6 +234,12 @@ function noActiveServer() {
     activeGuildFor.mockReturnValue("");
     discord.getClient.mockReturnValue(null);
 }
+// #1073 part B: a settings user's roles count for what every server shares (a server with the mark),
+// so the limits of a bound writer (settingsBound) do not apply - the way before part B
+function rolesCount() {
+    auth.getUserWithoutRank.mockImplementation((req) => auth.getUser(req));
+}
+afterEach(() => auth.getUserWithoutRank.mockReset().mockReturnValue(null));
 
 describe("web/apiRoutes/settings", () => {
     describe("through the router", () => {
@@ -421,15 +437,20 @@ describe("web/apiRoutes/settings", () => {
                     roles: [{ id: "role1", name: "Raider" }],
                     categories: [{ id: "cat1", name: "Raids" }],
                     activeGuildId: "guild-1",
+                    twitchRequestsOpen: 0,
                 });
                 expect(data.areas.map((a) => a.id)).toEqual(AREA_IDS);
                 // Einstellungen → Spielversion (#541) picks from these
                 expect(data.gameVersions.map((v) => v.id)).toEqual(["tbc", "classic", "forever"]);
-                expect(data.gameVersions[2]).toEqual({ id: "forever", label: expect.any(String), short: expect.any(String), color: "#4da3ff", icon: "/versions/forever.png" });
+                expect(data.gameVersions[2]).toEqual({ id: "forever", label: expect.any(String), short: expect.any(String), color: "#4da3ff", icon: "/versions/forever.png", realms: false });
+                expect(data.gameVersions[0].realms).toBe(true);
                 // "Standardwerte übernehmen" (#553): Classic has checked values, Forever none yet
                 expect(data.versionDefaults.classic).toMatchObject({ wowheadPath: "classic", softresEdition: "classic", blizzardRealmSlug: "" });
-                // Forever: only its Wowhead section (#750), no realm, armory or log site
-                expect(data.versionDefaults.forever).toMatchObject({ wowheadPath: "forever", blizzardRealmSlug: "", blizzardNamespace: "", armoryUrlTemplate: "", wclUrlTemplate: "" });
+                // Forever: its Wowhead section (#750), Blizzard's armory and profile namespace, no realm or log site
+                expect(data.versionDefaults.forever).toMatchObject({
+                    wowheadPath: "forever", blizzardRealmSlug: "", blizzardNamespace: "profile-forever-eu", wclUrlTemplate: "",
+                    armoryUrlTemplate: "https://worldofwarcraft.blizzard.com/de-de/forever/{region}/armory/character/{char}",
+                });
                 // "Funktionen je Version" (#761): every version with every feature, from the one source
                 expect(data.versionCapabilities.features).toEqual(["logcheck", "lootCouncilBis", "simulation", "raidSheet", "softres", "armory", "wowheadLinks", "raidplanCatalog", "dungeonTimes"]);
                 expect(Object.keys(data.versionCapabilities.versions)).toEqual(["tbc", "classic", "forever"]);
@@ -462,6 +483,7 @@ describe("web/apiRoutes/settings", () => {
                     adminRoleIds: ["r1"], rolePermissions: { role1: { raids: { read: true, write: false } } },
                     baseAccess: { loot: { read: true, write: false } }, guildId: "g1",
                 });
+                rolesCount();
 
                 const res = mockRes();
                 await handle("/api/settings", { method: "GET" }, res);
@@ -484,6 +506,7 @@ describe("web/apiRoutes/settings", () => {
                     warcraftlogsV2: { clientId: "wcl-id", clientSecret: "wcl-secret" },
                     blizzard: { clientId: "bz-id", clientSecret: "bz-secret", region: "eu" },
                 });
+                rolesCount();
 
                 const res = mockRes();
                 await handle("/api/settings", { method: "GET" }, res);
@@ -491,6 +514,13 @@ describe("web/apiRoutes/settings", () => {
                 const data = json(res).data;
                 expect(data.config).toEqual({ guildId: "g1", blizzard: { clientId: "bz-id", region: "eu", hasClientSecret: true }, ...NO_SERVER_VALUES });
                 expect(JSON.stringify(json(res))).not.toContain("secret");
+                // #1073 part B: on a server without the mark the same user is bound - not even the Blizzard client id
+                auth.getUserWithoutRank.mockReturnValue(null);
+                const bound = mockRes();
+                await handle("/api/settings", { method: "GET" }, bound);
+                expect(json(bound).data.config).not.toHaveProperty("blizzard.clientId");
+                expect(json(bound).data.config).not.toHaveProperty("guildId");
+                expect(JSON.stringify(json(bound))).not.toContain("secret");
             });
 
             // The Battle.net secret follows the same contract as the other two: the
@@ -607,8 +637,10 @@ describe("web/apiRoutes/settings", () => {
                 auth.checkCsrf.mockReturnValue(true);
                 await patch("/api/settings", { mainVersion: " forever ", categoryVersion: { cat1: "tbc" } });
                 expect(settingsStore.saveConfig).toHaveBeenLastCalledWith({ mainVersion: "forever", categoryVersion: { cat1: "tbc" } });
-                await patch("/api/settings", { categoryVersion: null });
-                expect(settingsStore.saveConfig).toHaveBeenLastCalledWith({ categoryVersion: {} });
+                // #1073 part B: no map is no map, for a full admin too - nothing is emptied
+                const res = await patch("/api/settings", { categoryVersion: null });
+                expect([res.writeHead.mock.calls[0][0], json(res).error.code]).toEqual([400, "invalid_category_map"]);
+                expect(settingsStore.saveConfig).toHaveBeenCalledTimes(1);
             });
 
             describe("the log channels of the active server (#921)", () => {
@@ -775,6 +807,7 @@ describe("web/apiRoutes/settings", () => {
 
                 it("starts a new section on a switch, applies the series fix and tells the listeners", async () => {
                     seriesStore.saveSeries({ categoryId: "cat1", enabled: true, raidTemplateId: "t-tbc", weekdays: [1], time: "19:30" });
+                    settingsStore.getRaidTemplate.mockImplementation((_guildId, id) => (id === "t-tbc" ? { id, versionId: "tbc" } : null));
                     const seen = [];
                     const off = onCategoryVersionSwitch((sw, ctx) => { seen.push({ sw, user: ctx.user.id }); });
                     try {
@@ -793,6 +826,7 @@ describe("web/apiRoutes/settings", () => {
                         expect(seen).toEqual([{ sw: expect.objectContaining({ categoryId: "cat1", toVersion: "forever" }), user: "1" }]);
                     } finally {
                         off();
+                        settingsStore.getRaidTemplate.mockReset();
                     }
                 });
 
@@ -857,6 +891,54 @@ describe("web/apiRoutes/settings", () => {
                         expect(seen).toEqual(["cat1"]);
                     } finally {
                         off();
+                        rosterStore.useFile(null);
+                    }
+                });
+
+                it("refuses raider roles that give a category's roster the role of another roster, a role without roster takes its roster", async () => {
+                    const rosterStore = require("../../../../src/stores/roster/rosterStore");
+                    const HELD = "500000000000000007";
+                    const FOREIGN = "500000000000000008";
+                    rosterStore.useFile(tempStoreFile("role-taken-rosters.json"));
+                    settingsStore.getConfig.mockReturnValue({ ...BEFORE, categoryIds: ["cat1", "cat2"], categoryVersion: { cat1: "tbc", cat2: "tbc" } });
+                    discord.getClient.mockReturnValue({ channels: { cache: new Map([["cat2", { guildId: "g1" }]]) } });
+                    try {
+                        rosterStore.createRoster({ guildId: "g1", name: "Montag", categoryId: "cat1", versionId: "tbc", roleIds: [] });
+                        const free = rosterStore.createRoster({ guildId: "g1", name: "Kader", versionId: "tbc", roleIds: [HELD] });
+                        const foreign = rosterStore.createRoster({ guildId: "g2", name: "Fremd", versionId: "tbc", roleIds: [FOREIGN] });
+                        const res = await patch("/api/settings", { categoryRoles: { cat1: [HELD] } });
+                        expect(res.writeHead).toHaveBeenCalledWith(409, expect.any(Object));
+                        expect(json(res).error).toMatchObject({ code: "role_taken", message: expect.stringContaining("„Kader“") });
+                        expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+                        // a roster of another server stays unnamed and is not taken
+                        const hidden = await patch("/api/settings", { categoryRoles: { cat1: [FOREIGN] } });
+                        expect(json(hidden).error.message).toContain("anderen Roster");
+                        expect(json(hidden).error.message).not.toContain("Fremd");
+                        settingsStore.saveConfig.mockImplementation((partial) => ({ ...settingsStore.getConfig(), ...partial }));
+                        await patch("/api/settings", { categoryRoles: { cat2: [FOREIGN] } });
+                        expect(rosterStore.getRoster(foreign.id).categoryId).toBeNull();
+                        // the same role on the category without roster: the roster takes the category
+                        const ok = await patch("/api/settings", { categoryRoles: { cat2: [` ${HELD} `] } });
+                        expect(ok.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                        expect(rosterStore.getRoster(free.id).categoryId).toBe("cat2");
+                    } finally {
+                        discord.getClient.mockReset().mockReturnValue(null);
+                        rosterStore.useFile(null);
+                    }
+                });
+
+                it("checks the normalised raider roles, a role with spaces around it is no way past the refusal", async () => {
+                    const rosterStore = require("../../../../src/stores/roster/rosterStore");
+                    const HELD = "500000000000000007";
+                    rosterStore.useFile(tempStoreFile("role-taken-spaces-rosters.json"));
+                    settingsStore.getConfig.mockReturnValue({ ...BEFORE, categoryIds: ["cat1", "cat2"], categoryVersion: { cat1: "tbc", cat2: "tbc" } });
+                    try {
+                        rosterStore.createRoster({ guildId: "g1", name: "Montag", categoryId: "cat1", versionId: "tbc", roleIds: [] });
+                        rosterStore.createRoster({ guildId: "g1", name: "Mittwoch", categoryId: "cat2", versionId: "tbc", roleIds: [HELD] });
+                        const res = await patch("/api/settings", { categoryRoles: { cat1: [` ${HELD} `], cat2: [HELD] } });
+                        expect(json(res).error).toMatchObject({ code: "role_taken" });
+                        expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+                    } finally {
                         rosterStore.useFile(null);
                     }
                 });
@@ -953,6 +1035,93 @@ describe("web/apiRoutes/settings", () => {
                 expect(settingsStore.saveConfig).toHaveBeenLastCalledWith({ warcraftlogsV2: { clientSecret: "" } });
             });
 
+            it("forwards the Twitch client secret only when sent (omit = keep, \"\" = clear), never echoing it", async () => {
+                auth.getUser.mockReturnValue({ id: "1", name: "Admin", isAdmin: true });
+                auth.checkCsrf.mockReturnValue(true);
+                settingsStore.saveConfig.mockReturnValue({ guildId: "g1", twitch: { clientId: "tw-id", clientSecret: "tw-new" } });
+
+                const res = await patch("/api/settings", { twitch: { clientId: " tw-id " } });
+                expect(settingsStore.saveConfig).toHaveBeenCalledWith({ twitch: { clientId: "tw-id" } });
+                expect(json(res).data.config.twitch).toEqual({ clientId: "tw-id", hasClientSecret: true, inUse: false, credentialsRejected: false });
+                expect(JSON.stringify(json(res))).not.toContain("tw-new");
+
+                await patch("/api/settings", { twitch: { clientId: "tw-id", clientSecret: " tw-new " } });
+                expect(settingsStore.saveConfig).toHaveBeenLastCalledWith({ twitch: { clientId: "tw-id", clientSecret: "tw-new" } });
+
+                await patch("/api/settings", { twitch: { clientSecret: "" } });
+                expect(settingsStore.saveConfig).toHaveBeenLastCalledWith({ twitch: { clientSecret: "" } });
+            });
+
+            it("tells a full admin whether any server lists a streamer, whichever is active", async () => {
+                auth.getUser.mockReturnValue({ id: "1", name: "Admin", isAdmin: true });
+                auth.checkCsrf.mockReturnValue(true);
+                settingsStore.saveConfig.mockReturnValueOnce({
+                    guildId: "g1",
+                    twitch: {},
+                    serverSettings: { g1: {}, g2: { twitchStreamers: [{ login: "foo", channelId: "111111" }] } },
+                });
+                const used = await patch("/api/settings", { twitch: { clientId: "x" } });
+                expect(json(used).data.config.twitch.inUse).toBe(true);
+                expect(JSON.stringify(json(used).data.config.twitch)).not.toContain("foo");
+
+                settingsStore.saveConfig.mockReturnValueOnce({
+                    guildId: "g1", twitch: {}, serverSettings: { g1: { twitchStreamers: [] }, g2: {} },
+                });
+                const unused = await patch("/api/settings", { twitch: { clientId: "x" } });
+                expect(json(unused).data.config.twitch.inUse).toBe(false);
+            });
+
+            it("tells a full admin that Twitch refused the credentials, as yes or no only", async () => {
+                auth.getUser.mockReturnValue({ id: "1", name: "Admin", isAdmin: true });
+                auth.checkCsrf.mockReturnValue(true);
+                const saved = { guildId: "g1", twitch: { clientId: "tw-id", clientSecret: "tw-refused" } };
+                settingsStore.saveConfig.mockReturnValueOnce(saved);
+                mockCredentialsRejected.mockReturnValueOnce(true);
+
+                const res = await patch("/api/settings", { twitch: { clientId: "tw-id" } });
+
+                expect(mockCredentialsRejected).toHaveBeenCalledWith(expect.objectContaining({ twitch: saved.twitch }));
+                expect(json(res).data.config.twitch.credentialsRejected).toBe(true);
+                expect(JSON.stringify(json(res))).not.toContain("tw-refused");
+            });
+
+            it("gives a limited settings user no Twitch block, so no inUse either", async () => {
+                auth.getUser.mockReturnValue({
+                    id: "2", name: "Orga", isAdmin: false,
+                    access: { ...emptyAccess(), settings: { read: true, write: true } },
+                });
+                auth.checkCsrf.mockReturnValue(true);
+                settingsStore.saveConfig.mockReturnValueOnce({
+                    guildId: "g1", twitch: { clientId: "x" }, serverSettings: { g2: { twitchStreamers: [{ login: "foo", channelId: "111111" }] } },
+                });
+                // "title" is no key a bound writer may send (#1073 part B) - here the roles count
+                rolesCount();
+                const res = await patch("/api/settings", { title: "x" });
+                expect(json(res).data.config.twitch).toBeUndefined();
+            });
+
+            it("lets nobody but a full admin write the Twitch credentials", async () => {
+                auth.getUser.mockReturnValue({
+                    id: "2", name: "Orga", isAdmin: false,
+                    access: { ...emptyAccess(), settings: { read: true, write: true } },
+                });
+                auth.checkCsrf.mockReturnValue(true);
+                settingsStore.saveConfig.mockClear();
+
+                const res = await patch("/api/settings", { twitch: { clientId: "x", clientSecret: "y" } });
+                expect(res.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
+                expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+            });
+
+            it("does not take a Twitch list through the settings patch", async () => {
+                auth.getUser.mockReturnValue({ id: "1", name: "Admin", isAdmin: true });
+                auth.checkCsrf.mockReturnValue(true);
+                settingsStore.saveConfig.mockClear();
+
+                await patch("/api/settings", { serverSettings: { g1: { twitchStreamers: [{ login: "foo", channelId: "111111" }] } } });
+                expect(JSON.stringify(settingsStore.saveConfig.mock.calls)).not.toContain("twitchStreamers");
+            });
+
             // #818: the GitHub token of the addon downloads follows the same contract.
             it("masks the GitHub token and forwards it only when sent (omit = keep, \"\" = clear)", async () => {
                 auth.getUser.mockReturnValue({ id: "1", name: "Admin", isAdmin: true });
@@ -1043,6 +1212,53 @@ describe("web/apiRoutes/settings", () => {
                 expect(settingsStore.saveConfig.mock.calls.at(-1)[0]).toEqual({});
             });
 
+            describe("addon emojis after a saved list", () => {
+                const { afterAddonListSaved } = require("../../../../src/services/addons/addonCenter");
+                const flush = () => new Promise((resolve) => setImmediate(resolve));
+                beforeEach(() => {
+                    auth.getUser.mockReturnValue({ id: "1", name: "Admin", isAdmin: true });
+                    auth.checkCsrf.mockReturnValue(true);
+                });
+
+                it("syncs the addon emojis in the background after a saved list and after a reset", async () => {
+                    let res = await patch("/api/settings", { addonDownloads: [{ name: "CraftHelper", repo: "mst1987/crafthelper", icon: "trade_blacksmithing" }] });
+                    expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                    await flush();
+                    expect(afterAddonListSaved).toHaveBeenCalledTimes(1);
+                    // the hook gets the config as saved (what saveConfig returned), the new list in it
+                    const { config } = afterAddonListSaved.mock.calls[0][0];
+                    const call = settingsStore.saveConfig.mock.calls.length - 1;
+                    expect(config).toBe(settingsStore.saveConfig.mock.results[call].value);
+                    expect(settingsStore.saveConfig.mock.calls[call][0].addonDownloads).toEqual([expect.objectContaining({ name: "CraftHelper", icon: "trade_blacksmithing" })]);
+                    res = await patch("/api/settings", { addonDownloadsReset: true });
+                    expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                    await flush();
+                    expect(afterAddonListSaved).toHaveBeenCalledTimes(2);
+                });
+
+                it("never waits for the sync and never fails the save over it", async () => {
+                    afterAddonListSaved.mockImplementationOnce(() => new Promise(() => {}));
+                    let res = await patch("/api/settings", { addonDownloads: [] });
+                    expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                    afterAddonListSaved.mockRejectedValueOnce(new Error("Missing Access"));
+                    res = await patch("/api/settings", { addonDownloads: [] });
+                    expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                    afterAddonListSaved.mockImplementationOnce(() => { throw new Error("sync"); });
+                    res = await patch("/api/settings", { addonDownloadsReset: true });
+                    expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                    await flush();
+                    expect(afterAddonListSaved).toHaveBeenCalledTimes(3);
+                });
+
+                it("leaves the emojis alone on a refused list and on other settings", async () => {
+                    await patch("/api/settings", { hideOtherVersions: true, addonDownloads: [] });
+                    await patch("/api/settings", { addonDownloads: [{ name: "", repo: "" }] });
+                    await patch("/api/settings", { github: { token: "github_pat_NEW" } });
+                    await flush();
+                    expect(afterAddonListSaved).not.toHaveBeenCalled();
+                });
+            });
+
             it("keeps the GitHub token and the addon list from a non-admin settings user", async () => {
                 auth.getUser.mockReturnValue({
                     id: "7", name: "Bob", isAdmin: false,
@@ -1101,11 +1317,12 @@ describe("web/apiRoutes/settings", () => {
                 expect(publicConfig({ topItemsLegacy: [] })).toEqual({});
             });
 
-            it("ignores a malformed categoryLootTool instead of storing it", async () => {
+            it("refuses a malformed categoryLootTool instead of storing it (#1073 part B)", async () => {
                 auth.getUser.mockReturnValue({ id: "1", name: "Admin", isAdmin: true });
                 auth.checkCsrf.mockReturnValue(true);
-                await patch("/api/settings", { categoryLootTool: "nope" });
-                expect(settingsStore.saveConfig).toHaveBeenCalledWith({ categoryLootTool: {} });
+                const res = await patch("/api/settings", { categoryLootTool: "nope" });
+                expect([res.writeHead.mock.calls[0][0], json(res).error.code]).toEqual([400, "invalid_category_map"]);
+                expect(settingsStore.saveConfig).not.toHaveBeenCalled();
             });
 
             // A category sheet is rendered as an <a href> and posted to Discord, so
@@ -1133,11 +1350,12 @@ describe("web/apiRoutes/settings", () => {
                 });
             });
 
-            it("ignores a malformed categorySheets instead of storing it", async () => {
+            it("refuses a malformed categorySheets instead of storing it (#1073 part B)", async () => {
                 auth.getUser.mockReturnValue({ id: "1", name: "Admin", isAdmin: true });
                 auth.checkCsrf.mockReturnValue(true);
-                await patch("/api/settings", { categorySheets: "nope" });
-                expect(settingsStore.saveConfig).toHaveBeenCalledWith({ categorySheets: {} });
+                const res = await patch("/api/settings", { categorySheets: "nope" });
+                expect([res.writeHead.mock.calls[0][0], json(res).error.code]).toEqual([400, "invalid_category_map"]);
+                expect(settingsStore.saveConfig).not.toHaveBeenCalled();
             });
 
             it("omits blizzard entirely when not present in the body, keeping the stored secret", async () => {
@@ -1281,6 +1499,25 @@ describe("web/apiRoutes/settings", () => {
                 activeGuildFor.mockReturnValue("guild-1");
 
                 const res = await patch("/api/settings", { serverSettingsGuildId: "guild-1", rolePermissions: { role1: { raids: { write: true } } } });
+
+                expect(res.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
+                expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+            });
+
+            // #1073: the mark decides whether roles count for what all servers share, and a server admin
+            // gives himself any role, so neither a settings role nor the rank may touch it.
+            it.each([
+                ["a settings role", {}],
+                ["the server-admin rank", { isServerAdmin: true, serverAdminOf: ["guild-1"] }],
+            ])("refuses the mark of a trusted server from %s", async (_who, rank) => {
+                auth.getUser.mockReturnValue({
+                    id: "7", name: "Bob", isAdmin: false, ...rank,
+                    access: { ...emptyAccess(), settings: { read: true, write: true } },
+                });
+                auth.checkCsrf.mockReturnValue(true);
+                activeGuildFor.mockReturnValue("guild-1");
+
+                const res = await patch("/api/settings", { trustedServers: { "guild-1": true } });
 
                 expect(res.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
                 expect(settingsStore.saveConfig).not.toHaveBeenCalled();
@@ -1603,9 +1840,19 @@ describe("web/apiRoutes/settings", () => {
             });
 
             it("stores the map, dropping an id no template has", async () => {
+                settingsStore.getRaidTemplate.mockImplementation((_guildId, id) => (id === "k1" ? { id: "k1" } : null));
                 readJsonBody.mockResolvedValue({ categoryRaidTemplate: { c1: "k1", c2: "gone" } });
                 await updateSettings({ headers: {} }, mockRes());
                 expect(settingsStore.saveConfig).toHaveBeenCalledWith({ categoryRaidTemplate: { c1: "k1" } });
+                settingsStore.getRaidTemplate.mockReset();
+            });
+
+            it("looks the template up on the server, a copy's old id becoming the copy's own (#1076)", async () => {
+                settingsStore.getRaidTemplate.mockImplementation((guildId, id) => (guildId === "g1" && id === "origin" ? { id: "copy-on-g1" } : null));
+                readJsonBody.mockResolvedValue({ categoryRaidTemplate: { c1: "origin", c2: "of-another-server" } });
+                await updateSettings({ headers: {} }, mockRes());
+                expect(settingsStore.saveConfig).toHaveBeenCalledWith({ categoryRaidTemplate: { c1: "copy-on-g1" } });
+                settingsStore.getRaidTemplate.mockReset();
             });
         });
 
@@ -2051,6 +2298,9 @@ describe("web/apiRoutes/settings", () => {
                 requireAdmin.mockReturnValue({ id: "7", isAdmin: false, access: { settings: { read: true, write: true } } });
                 requireFullAdmin.mockReturnValue(null);
                 categoriesOnActiveServer("c1");
+                // the channel is no channel of the active server's list here; a bound writer (#1073 part B) may only
+                // name one of those, so the roles count like on a server with the mark
+                auth.getUserWithoutRank.mockReturnValue({ id: "7", isAdmin: false, access: { settings: { read: true, write: true } } });
                 readJsonBody.mockResolvedValue({ categorySignupNoteChannel: { c1: "123456789012345678" } });
                 await updateSettings({ headers: {} }, mockRes());
                 expect(settingsStore.saveConfig).toHaveBeenCalledWith({ categorySignupNoteChannel: { c1: "123456789012345678" } });
@@ -2066,6 +2316,15 @@ describe("web/apiRoutes/settings", () => {
                 discord.listGuilds.mockReturnValue([{ id: "20000", name: "Pulse Events" }, { id: "30000", name: "Pulse Talk" }, { id: "40000", name: "Andere" }]);
                 discord.listTextChannels.mockImplementation((id) => [{ id: `${id}1`, name: "abmeldungen", category: id === "20000" ? "Raids" : "" }]);
                 requireAdmin.mockReturnValue({ id: "7", isAdmin: false });
+                // #1073 part B: a bound reader sees the active server's channels only
+                const bound = mockRes();
+                await getSettings({}, bound);
+                expect(body(bound).noteChannels).toEqual({
+                    defaultId: "200001",
+                    channels: [{ id: "200001", name: "abmeldungen", category: "Raids" }],
+                });
+                // the roles count (a server with the mark): both servers, named with their server
+                auth.getUserWithoutRank.mockReturnValue({ id: "7", isAdmin: false, access: { settings: { read: true } } });
                 const res = mockRes();
                 await getSettings({}, res);
                 expect(body(res).noteChannels).toEqual({
@@ -2215,6 +2474,13 @@ describe("web/apiRoutes/settings", () => {
                 requireAdmin.mockReturnValue({ id: "7", isAdmin: false });
                 requireFullAdmin.mockReturnValue(null);
                 readJsonBody.mockResolvedValue({ botCommandAccess: { fillsetup: { mode: "everyone" } } });
+                // #1073 part B: a bound writer gets the refusal of the whitelist
+                const bound = mockRes();
+                await updateSettings({ headers: {} }, bound);
+                expect(bound.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
+                expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+                // where the roles count, the full-admin check refuses
+                auth.getUserWithoutRank.mockReturnValue({ id: "7", isAdmin: false, access: { settings: { read: true, write: true } } });
                 await updateSettings({ headers: {} }, mockRes());
                 expect(requireFullAdmin).toHaveBeenCalled();
                 expect(settingsStore.saveConfig).not.toHaveBeenCalled();
@@ -2353,6 +2619,12 @@ describe("web/apiRoutes/settings", () => {
                 requireAdmin.mockReturnValue(LIMITED);
                 requireFullAdmin.mockReturnValue(null);
                 readJsonBody.mockResolvedValue({ serverSettings: { g1: { rolePermissions: { "r-me": { settings: { write: true } } } } } });
+                // #1073 part B: a bound writer gets the refusal of the whitelist
+                const bound = mockRes();
+                await updateSettings({ headers: {} }, bound);
+                expect(bound.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
+                // where the roles count, the full-admin check refuses
+                auth.getUserWithoutRank.mockReturnValue(LIMITED);
                 await updateSettings({ headers: {} }, mockRes());
                 expect(requireFullAdmin).toHaveBeenCalled();
                 expect(settingsStore.saveConfig).not.toHaveBeenCalled();
@@ -2530,6 +2802,11 @@ describe("web/apiRoutes/settings", () => {
 
             it("keeps the server block full-admin-only", () => {
                 expect(FULL_ADMIN_KEYS).toContain("discordServers");
+            });
+
+            // #1073: its own key, so what Teil B opens for the rank cannot reach the mark by accident.
+            it("keeps the mark of a trusted server full-admin-only", () => {
+                expect(FULL_ADMIN_KEYS).toContain("trustedServers");
             });
 
             // #924: the note and guild bank channel are per server, sent as `channels`.
@@ -2720,6 +2997,67 @@ describe("web/apiRoutes/settings", () => {
                     });
                 });
 
+                it("keeps the Vermerke switch of a link when it is on, and stores no field when it is not (#1078)", async () => {
+                    await save({ links: [{ ...link, shareNotes: true }, { ...link, to: "30000", channelId: "30001", shareNotes: "yes" }] });
+                    expect(settingsStore.saveConfig).toHaveBeenCalledWith({
+                        discordServers: { links: [{ ...link, shareNotes: true }, { ...link, to: "30000", channelId: "30001" }] },
+                    });
+                });
+
+                describe("the mark of a trusted server (#1073)", () => {
+                    const saveMark = async (body) => {
+                        settingsStore.getConfig.mockReturnValue(patchStored);
+                        readJsonBody.mockResolvedValue(body);
+                        const res = mockRes();
+                        await updateSettings({ headers: {} }, res);
+                        settingsStore.getConfig.mockReturnValue({});
+                        return res;
+                    };
+
+                    it("hands a full admin's switch on as changes", async () => {
+                        const res = await saveMark({ trustedServers: { "20000": true, "30000": false } });
+                        expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                        expect(settingsStore.saveConfig).toHaveBeenCalledWith({
+                            discordServers: { trustedChanges: { "20000": true, "30000": false } },
+                        });
+                    });
+
+                    it.each([[true], [false], [null]])("does not hand a sent note of the one-time migration on: %s", async (value) => {
+                        const res = await saveMark({ trustedServersMigrated: value, adminRoleIds: ["1"] });
+                        expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                        expect(settingsStore.saveConfig).toHaveBeenCalledWith({ adminRoleIds: ["1"] });
+                    });
+
+                    it("does not show the note of the one-time migration to the browser", () => {
+                        expect(publicConfig({ trustedServersMigrated: true })).toEqual({});
+                    });
+
+                    it("goes along with the links of the same save", async () => {
+                        await saveMark({ discordServers: { links: [link] }, trustedServers: { "20000": true } });
+                        expect(settingsStore.saveConfig).toHaveBeenCalledWith({
+                            discordServers: { links: [link], trustedChanges: { "20000": true } },
+                        });
+                    });
+
+                    it.each([
+                        ["an array", ["20000"]],
+                        ["a text", "ja"],
+                        ["no boolean", { "20000": "ja" }],
+                        ["a server off the stored list", { "99999": true }],
+                    ])("refuses %s", async (_what, trustedServers) => {
+                        const res = await saveMark({ trustedServers });
+                        expect(res.writeHead).toHaveBeenCalledWith(400, expect.any(Object));
+                        expect(res.end.mock.calls[0][0]).toContain("invalid_trusted_servers");
+                        expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+                    });
+
+                    it("refuses a server listed only in the same save: new servers start without the mark", async () => {
+                        const res = await saveMark({ discordServers: { servers: [{ guildId: "40000", label: "" }] }, trustedServers: { "40000": true } });
+                        expect(res.writeHead).toHaveBeenCalledWith(400, expect.any(Object));
+                        expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+                    });
+                });
+
                 it("checks links sent alone against the stored servers", async () => {
                     await save({ links: [link] });
                     expect(settingsStore.saveConfig).toHaveBeenCalledWith({ discordServers: { links: [link] } });
@@ -2832,8 +3170,8 @@ describe("web/apiRoutes/settings", () => {
                 noActiveServer();
             });
 
-            it("serves the reminder view to full admins only (#957)", async () => {
-                requireFullAdmin.mockReturnValue(null);
+            it("serves the reminder view to full admins and the rank only (#957, #1073 part B)", async () => {
+                requireServerAdmin.mockReturnValueOnce(null);
                 const res = mockRes();
                 await getReminders({}, res);
                 expect(res.end).not.toHaveBeenCalled();
@@ -2841,9 +3179,17 @@ describe("web/apiRoutes/settings", () => {
             });
 
             it("passes a full admin's mapping on and reads a non-list as empty", async () => {
-                readJsonBody.mockResolvedValue({ roleSync: "kaputt", categoryReminders: null });
+                readJsonBody.mockResolvedValue({ roleSync: "kaputt" });
                 await updateSettings({ headers: {} }, mockRes());
-                expect(settingsStore.saveConfig).toHaveBeenCalledWith({ roleSync: [], categoryReminders: {} });
+                expect(settingsStore.saveConfig).toHaveBeenCalledWith({ roleSync: [] });
+            });
+
+            it("refuses a reminder map that is no map, even from a full admin (#1073 part B)", async () => {
+                readJsonBody.mockResolvedValue({ categoryReminders: null });
+                const res = mockRes();
+                await updateSettings({ headers: {} }, res);
+                expect(res.writeHead).toHaveBeenCalledWith(400, expect.any(Object));
+                expect(settingsStore.saveConfig).not.toHaveBeenCalled();
             });
 
             it("serves the role sync view to full admins only", async () => {
@@ -2991,7 +3337,7 @@ describe("web/apiRoutes/settings: content switch (#563)", () => {
         // only a full admin writes - reading stays open, the pages need it.
         it("lists the shared keys that only a full admin writes", () => {
             const { SHARED_WRITE_KEYS } = require("../../../../src/web/apiRoutes/system/settings");
-            expect([...SHARED_WRITE_KEYS].sort()).toEqual(["blizzard", "dungeonRecords", "hideOtherVersions", "mainVersion", "versionSettings"]);
+            expect([...SHARED_WRITE_KEYS].sort()).toEqual(["blizzard", "dungeonRecords", "guildId", "hideOtherVersions", "mainVersion", "versionSettings"]);
         });
 
         it.each([
@@ -3000,6 +3346,7 @@ describe("web/apiRoutes/settings: content switch (#563)", () => {
             ["hideOtherVersions", true],
             ["versionSettings", {}],
             ["dungeonRecords", { post: true }],
+            ["guildId", "other-home-server"],
         ])("refuses %s to a settings writer who is no full admin", async (key, value) => {
             auth.checkCsrf.mockReturnValue(true);
             auth.getUser.mockReturnValue(settingsWriter());

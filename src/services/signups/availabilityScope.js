@@ -8,6 +8,8 @@
 //     server is one of the entry's, and there `categoryIds` is empty (every
 //     category of that server) or holds the raid's category. A raid of another
 //     server is never covered.
+//   * the filter (availabilityFilter.js): only the scope's raids on the chosen weekdays,
+//     by the chosen raid leaders or series;
 //   * older entries without `scope`: `categoryId` set = that category (on any
 //     server - a category id is one channel, so on one server anyway), "" = every
 //     raid, as before;
@@ -23,6 +25,7 @@ const { TIMEZONE } = require("../../config/timezone");
 const { versionOfEvent } = require("../versions/mainVersion");
 const { firstServerId } = require("../discord/servers/serverOf");
 const profiles = require("../../stores/roster/raiderProfileStore");
+const { filterCovers } = require("./availabilityFilter");
 const { spec: specOfVersion } = require("../../config/gameVersions");
 
 const str = (v) => String(v === undefined || v === null ? "" : v).trim();
@@ -49,8 +52,9 @@ function scopeOf(entry) {
     return cat ? [{ guildId: "", categoryIds: [cat] }] : null;
 }
 
-/** Whether a raid's server and category lie in the entry's scope (not its day, not its version). */
+/** Whether a raid's server and category lie in the entry's scope and it passes the entry's filter (not its day, not its version). */
 function scopeCovers(entry, event, { config } = {}) {
+    if (!filterCovers(entry, event)) return false;
     const scope = scopeOf(entry);
     if (!scope) return true;
     const cat = str(event && event.categoryId);
@@ -76,6 +80,19 @@ function entryOnServer(entry, guildId, { guildOfCategory = categoryServer } = {}
     const scope = scopeOf(entry);
     if (!gid || !scope) return true;
     return scope.some((s) => (s.guildId ? s.guildId === gid : s.categoryIds.some((id) => [gid, ""].includes(str(guildOfCategory(id))))));
+}
+
+/**
+ * Whether an entry is proven to belong to a server: a part naming that server, or a category whose
+ * server is known to be that one. Stricter than entryOnServer, which keeps a category of unknown
+ * server on every server for its owner's sake: this one decides what others may read.
+ * @param {(categoryId: string) => string} [guildOfCategory] category -> server ("" = unknown)
+ */
+function entryProvenOnServer(entry, guildId, { guildOfCategory = categoryServer } = {}) {
+    const gid = str(guildId);
+    const scope = scopeOf(entry);
+    if (!gid || !scope) return false;
+    return scope.some((s) => (s.guildId ? s.guildId === gid : s.categoryIds.some((id) => str(guildOfCategory(id)) === gid)));
 }
 
 /** The server of a category (eventServer.guildOfCategory: live, series, snapshot), required lazily - it reads several stores. */
@@ -139,4 +156,4 @@ function charactersView(entry) {
     return charactersOf(entry).map((c) => ({ ...c, specLabel: c.spec ? specLabel(c.spec) : "" }));
 }
 
-module.exports = { covers, scopeOf, scopeCovers, entryOnServer, charactersOf, charactersFor, eventServer, dayOf, specLabel, scopeView, charactersView };
+module.exports = { covers, scopeOf, scopeCovers, entryOnServer, entryProvenOnServer, charactersOf, charactersFor, eventServer, dayOf, specLabel, scopeView, charactersView };

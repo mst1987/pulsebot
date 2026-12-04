@@ -55,7 +55,11 @@ jest.mock("../../../../src/services/discord/roles/guildRoles", () => ({
 // A personal key's servers (#1000) come from its owner's orga roles - set per test, never Discord.
 jest.mock("../../../../src/services/discord/servers/ingestServers", () => {
     const actual = jest.requireActual("../../../../src/services/discord/servers/ingestServers");
-    return { ...actual, serversOfToken: jest.fn(actual.serversOfToken) };
+    return { ...actual, serversOfToken: jest.fn(actual.serversOfToken), tokenMayLearnClasses: jest.fn(async () => true) };
+});
+jest.mock("../../../../src/services/versions/mainVersion", () => {
+    const actual = jest.requireActual("../../../../src/services/versions/mainVersion");
+    return { ...actual, versionOfEvent: jest.fn(actual.versionOfEvent) };
 });
 // Import-time item enrichment must never hit the network.
 jest.mock("../../../../src/utils/loot/wowhead", () => ({
@@ -67,7 +71,8 @@ const { verifyToken, touchToken } = require("../../../../src/stores/loot/ingestT
 const { upsertPending, resolutionFor } = require("../../../../src/stores/loot/lootInboxStore");
 const { addImport } = require("../../../../src/stores/loot/lootStore");
 const { loadEventGroups } = require("../../../../src/services/events/raidEventGroups");
-const { serversOfToken } = require("../../../../src/services/discord/servers/ingestServers");
+const { serversOfToken, tokenMayLearnClasses } = require("../../../../src/services/discord/servers/ingestServers");
+const { rememberFromLoot } = require("../../../../src/services/characters/characterInfo");
 const { handle } = require("../../../../src/web/http/apiRouter");
 const { EH_FORMAT, EH_VERSION } = require("../../../../src/utils/loot/lootImport");
 
@@ -189,6 +194,37 @@ describe("POST /api/ingest/loot", () => {
 
     // The decisions an admin already made must survive the sync tool re-sending
     // the same raid on every SavedVariables flush.
+    // A TBC raid uploaded while Forever is the main version: Forever's section answers 404.
+    describe("Wowhead section of a pending upload", () => {
+        const wowhead = require("../../../../src/utils/loot/wowhead");
+
+        it("asks the version the upload named and links its items there", async () => {
+            await upload(payload({ gameVersion: "classic" }));
+            expect(wowhead.lookupItem).toHaveBeenCalledWith(30242, { path: "classic" });
+            expect(upsertPending.mock.calls[0][0].items[0].itemLink).toBe("https://www.wowhead.com/classic/item=30242");
+        });
+
+        it("asks the main version's when an older addon names no version", async () => {
+            await upload(payload());
+            expect(wowhead.lookupItem).toHaveBeenCalledWith(30242, { path: "tbc" });
+        });
+
+        it("asks the suggested raid's version when an older addon names none", async () => {
+            const { versionOfEvent } = require("../../../../src/services/versions/mainVersion");
+            const actual = jest.requireActual("../../../../src/services/versions/mainVersion").versionOfEvent;
+            versionOfEvent.mockImplementation((ev, opts) => (ev.id === "e1" ? "classic" : actual(ev, opts)));
+            loadEventGroups.mockResolvedValue({
+                groups: [{ categoryId: "cat1", categoryName: "Raids", events: [{ id: "e1", title: "MC", startTime: 1784574000 }] }],
+            });
+            try {
+                await upload(payload());
+                expect(wowhead.lookupItem).toHaveBeenCalledWith(30242, { path: "classic" });
+            } finally {
+                versionOfEvent.mockImplementation(actual);
+            }
+        });
+    });
+
     describe("remembered decisions", () => {
         it("appends straight to the event an accepted session went to", async () => {
             resolutionFor.mockReturnValue({
@@ -381,6 +417,24 @@ describe("POST /api/ingest/loot with a personal key", () => {
         const res = await upload(payload());
         expect(addImport).toHaveBeenCalledWith("e1", expect.any(Array), { categoryId: "cat1", eventLabel: "SSC", guildId: "gC" });
         expect(json(res).data.results[0]).toMatchObject({ status: "appended", added: 1 });
+    });
+
+    // #1072: the appended items land in the raid, the shared classes only with the owner's role.
+    it("appends for an owner holding only the server-admin rank without teaching the classes", async () => {
+        serversOfToken.mockResolvedValueOnce(["gA"]);
+        tokenMayLearnClasses.mockResolvedValueOnce(false);
+        resolutionFor.mockReturnValue({ action: "accepted", eventId: "e1", eventLabel: "SSC", categoryId: "cat1", guildId: "gA" });
+        const res = await upload(payload());
+        expect(tokenMayLearnClasses).toHaveBeenCalledWith(PERSON, "gA");
+        expect(json(res).data.results[0]).toMatchObject({ status: "appended", added: 1 });
+        expect(rememberFromLoot).not.toHaveBeenCalled();
+    });
+
+    it("teaches the classes when the owner may", async () => {
+        serversOfToken.mockResolvedValueOnce(["gA"]);
+        resolutionFor.mockReturnValue({ action: "accepted", eventId: "e1", eventLabel: "SSC", categoryId: "cat1", guildId: "gA" });
+        await upload(payload());
+        expect(rememberFromLoot).toHaveBeenCalledTimes(1);
     });
 
     it("never takes over an open card of another server", async () => {

@@ -54,6 +54,7 @@ const catalog = require("../../../stores/raidplan/raidplanCatalogStore");
 const rosterSource = require("../../raidplan/raidplanRosterSource");
 const { instancesFromTitle } = require("../../raidplan/raidplanTitle");
 const { activeGuildFor } = require("../../http/activeGuild");
+const { onlyByRank } = require("../../http/serverQuery");
 const { loadEventGroups, eventLookbackSince } = require("../../../services/events/raidEventGroups");
 const { rulesFor } = require("../../../config/gameVersions");
 const { mainVersionFor, versionOfEvent, knownVersion, visibleRows, visibleVersions } = require("../../../services/versions/mainVersion");
@@ -73,8 +74,7 @@ const { userSeesEvent } = require("../../../services/signups/eventVisibility");
 const raidplanAccess = require("../../raidplan/raidplanAccess");
 const { requestCache } = require("../../../services/roster/categoryOrga");
 const { allOnServer } = require("../../../services/events/eventServer");
-const { resolveServer } = require("../../../services/discord/roles/guildRoles");
-const { firstServerId } = require("../../../services/discord/servers/serverOf");
+const { knownServer, libraryReadServer, libraryWriteServer } = require("../../http/libraryServer");
 
 // The plan of one event (#726): `raidplan` write for every raid (the area goes to the people who write the
 // tactics, orga rank or not), else the manager of the raid's category - raidplanAccess.js mirrors it per event.
@@ -227,6 +227,18 @@ function mapKeyOk(res, key, libraryServer = "") {
 // `raidplan` write only (the category orga names no event there and is refused).
 const MAP_RIGHTS = { globalByWrite: true, write: "raidplan", csrf: true };
 
+/**
+ * Refuses the server-admin rank (#1072) and a role of a server without the mark (#1073) on a default
+ * map: such a key is the map of every server (store.mapForBoss falls back to it), while the other keys
+ * of these routes belong to one server, so the route cannot carry the `sharedData` mark. Sends the error.
+ */
+function defaultMapRefused(res, user, req, key) {
+    if (store.mapScope(key)) return false;
+    if (!onlyByRank(user, req, (roles) => userCan(roles, "raidplan", "write"))) return false;
+    error(res, 403, "forbidden", "Standardkarten gelten für alle Server: Dafür reichen Rang und Rollen dieses Servers nicht.");
+    return true;
+}
+
 /** Whether a map key is a template's (`t/<id>/<boss>`): it belongs to the library of one server (#945). */
 function isTemplateMapKey(key) {
     const scope = store.mapScope(key);
@@ -242,6 +254,7 @@ const postMap = withUser({ ...MAP_RIGHTS, orgaScoped: (body, query) => eventOfMa
     const server = isTemplateMapKey(key) ? libraryWriteServer(res, user, req, url.searchParams.get("libraryGuildId")) : "";
     if (server === null) return;
     if (!mapKeyOk(res, key, server)) return;
+    if (defaultMapRefused(res, user, req, key)) return;
     const buffer = await readRawBody(req, store.LIMITS.mapBytes);
     if (buffer === null) return error(res, 413, "too_large", "Das Bild ist größer als 3 MB.");
     const result = store.saveMap(key, buffer);
@@ -255,6 +268,7 @@ const postMapDelete = withUser({ ...MAP_RIGHTS, orgaScoped: (body) => eventOfMap
     const server = isTemplateMapKey(key) ? libraryWriteServer(res, user, req, body.libraryGuildId) : "";
     if (server === null) return;
     if (!mapKeyOk(res, key, server)) return;
+    if (defaultMapRefused(res, user, req, key)) return;
     ok(res, { key, removed: store.deleteMap(key) });
 });
 
@@ -284,50 +298,7 @@ const postApply = withUser(EVENT_PLAN, async ({ user, body, res }) => {
 });
 
 // The raid plan library - templates, tactic profiles, a template's maps - is per server (#945, docs/raidplan.md
-// "Bibliothek je Server"). A read names the server (`?guildId=`, else the active one), a write the server the tab
-// loaded (`libraryGuildId`, the GET's `guildId`): the active server is per session, not per tab, so a tab of
-// server A whose session switched to B would otherwise write into B (409 `server_switched`, as settings.js does).
-// Only a full admin reaches another server than the active one; for everybody else another server is unknown (404).
-
-/** Whether `guildId` is a server of the list (the home guild without one). */
-function knownServer(guildId) {
-    const id = String(guildId || "").trim();
-    return !!id && resolveServer({ guildId: id }) === id;
-}
-
-/** The library server a read means, or null after the error was sent. */
-function libraryReadServer(res, user, req, wanted) {
-    const asked = String(wanted || "").trim();
-    const active = String(activeGuildFor(req) || "");
-    if (asked) {
-        if (user.isAdmin ? knownServer(asked) : asked === active) return asked;
-        error(res, 404, "not_found", "Server nicht gefunden.");
-        return null;
-    }
-    // a full admin without an active server reads the main server's library (the first of the list)
-    const server = active || (user.isAdmin ? String(firstServerId(getConfig()) || "") : "");
-    if (server) return server;
-    error(res, 400, "no_active_server", "Kein aktiver Discord-Server.");
-    return null;
-}
-
-/** The library server a write goes to - the tab's (`libraryGuildId`) - or null after the error was sent. */
-function libraryWriteServer(res, user, req, tab) {
-    const loaded = String(tab || "").trim();
-    const active = String(activeGuildFor(req) || "");
-    // a full admin writes to the server the tab loaded, whichever is active now
-    if (user.isAdmin && loaded) {
-        if (knownServer(loaded)) return loaded;
-        error(res, 404, "not_found", "Server nicht gefunden.");
-        return null;
-    }
-    if (loaded !== active || !loaded) {
-        if (!active && !loaded) error(res, 400, "no_active_server", "Kein aktiver Discord-Server.");
-        else error(res, 409, "server_switched", "Der Discord-Server wurde gewechselt – bitte die Seite neu laden.");
-        return null;
-    }
-    return active;
-}
+// "Bibliothek je Server"); which server a route means: http/libraryServer.js.
 
 function templateList(server) {
     // Other versions hidden (#563): their plan templates stay out.
@@ -623,14 +594,14 @@ const routes = [
     { method: "POST", path: "/api/raidplan/groups", handler: postGroups, area: "raidplan" },
     { method: "POST", path: "/api/raidplan/map", handler: postMap, area: "raidplan" },
     { method: "POST", path: "/api/raidplan/map/delete", handler: postMapDelete, area: "raidplan" },
-    { method: "GET", path: "/api/raidplan/catalog", handler: getCatalog, area: "raidplan" },
-    { method: "POST", path: "/api/raidplan/catalog/mobs", handler: postMob, area: "raidplan" },
-    { method: "PATCH", path: "/api/raidplan/catalog/mobs", handler: patchMob, area: "raidplan" },
-    { method: "DELETE", path: "/api/raidplan/catalog/mobs", handler: deleteMob, area: "raidplan" },
-    { method: "POST", path: "/api/raidplan/catalog/spells", handler: postSpell, area: "raidplan" },
-    { method: "PATCH", path: "/api/raidplan/catalog/spells", handler: patchSpell, area: "raidplan" },
-    { method: "DELETE", path: "/api/raidplan/catalog/spells", handler: deleteSpell, area: "raidplan" },
-    { method: "POST", path: "/api/raidplan/catalog/reset", handler: postCatalogReset, area: "raidplan" },
+    { method: "GET", path: "/api/raidplan/catalog", handler: getCatalog, area: "raidplan", sharedData: true },
+    { method: "POST", path: "/api/raidplan/catalog/mobs", handler: postMob, area: "raidplan", sharedData: true },
+    { method: "PATCH", path: "/api/raidplan/catalog/mobs", handler: patchMob, area: "raidplan", sharedData: true },
+    { method: "DELETE", path: "/api/raidplan/catalog/mobs", handler: deleteMob, area: "raidplan", sharedData: true },
+    { method: "POST", path: "/api/raidplan/catalog/spells", handler: postSpell, area: "raidplan", sharedData: true },
+    { method: "PATCH", path: "/api/raidplan/catalog/spells", handler: patchSpell, area: "raidplan", sharedData: true },
+    { method: "DELETE", path: "/api/raidplan/catalog/spells", handler: deleteSpell, area: "raidplan", sharedData: true },
+    { method: "POST", path: "/api/raidplan/catalog/reset", handler: postCatalogReset, area: "raidplan", sharedData: true },
     { method: "GET", path: "/api/raidplan/profiles", handler: getProfiles, area: "raidplan" },
     { method: "POST", path: "/api/raidplan/profiles", handler: postProfile, area: "raidplan" },
     { method: "PATCH", path: "/api/raidplan/profiles", handler: patchProfile, area: "raidplan" },

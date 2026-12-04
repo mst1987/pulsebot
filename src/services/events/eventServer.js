@@ -53,8 +53,8 @@ function guildOfCategory(categoryId) {
     if (!id) return "";
     const live = liveGuildOf(id);
     if (live) return live;
-    const series = eventSeriesStore.getSeries(id);
-    if (series && str(series.guildId)) return str(series.guildId);
+    const series = eventSeriesStore.seriesOfCategory(id).find((s) => str(s.guildId));
+    if (series) return str(series.guildId);
     return str(storedCategoryGuilds().get(id));
 }
 
@@ -106,4 +106,4 @@ function allOnServer(entries, guildId) {
     return list.every((entry) => serverOfEntry(entry) === active);
 }
 
-module.exports = { serverOfEntry, allOnServer, guildOfCategory, liveGuildOf };
+module.exports = { serverOfEntry, allOnServer, guildOfCategory, guildOfRaid, liveGuildOf };

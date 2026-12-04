@@ -21,6 +21,7 @@ import type { AdminConfig, SettingsData } from "../../../api";
 import { SETTINGS_SECTIONS, sectionLabel, sectionsFor } from "../../../lib/settings/settingsSections";
 import { adminUser, renderPage } from "../../../test/render";
 import { switchLang } from "../../../test/i18n";
+import type { CategoryVersions } from "../categories/CategoryVersionPick";
 import SettingsPage from "../SettingsPage";
 
 vi.mock("../../../api", async (orig) => ({
@@ -39,9 +40,14 @@ vi.mock("../access/BotCommandAccess", () => ({ default: () => <div>Panel Bot-Bef
 vi.mock("../discord/SettingsDiscordServers", () => ({ default: () => <div>Panel Discord-Server</div> }));
 vi.mock("../connections/SettingsRaidhelperRetirement", () => ({ default: () => null }));
 // The category matrix edits the per-category maps through its callbacks; the
-// stand-in clears the first category's sheet url the way its field would.
-vi.mock("../categories/CategoryMatrix", () => ({
-    default: ({ onSheet, onPlanning, availabilityPanels, onToggleCategory, missing = [], onCloseCategory, closeBlocked }: {
+// stand-in clears the first category's sheet url the way its field would, and
+// holds the real version picker, whose switch dialog and save the page runs.
+vi.mock("../categories/CategoryMatrix", async () => {
+    const { default: CategoryVersionPick } = await import("../categories/CategoryVersionPick");
+    return { default: ({ onSheet, onPlanning, availabilityPanels, onToggleCategory, missing = [], onCloseCategory, closeBlocked, versions, categories, categoryIds }: {
+        versions: CategoryVersions;
+        categories: { id: string; name: string }[];
+        categoryIds: string[];
         onSheet: (id: string, sheet: { url: string; name: string }) => void;
         onPlanning?: (id: string, mode: "raidplan" | "sheet") => void;
         availabilityPanels?: { panels: { categoryId: string }[]; channels: { id: string }[]; onChange: (id: string, panel: unknown) => void };
@@ -52,6 +58,7 @@ vi.mock("../categories/CategoryMatrix", () => ({
     }) => (
         <div>
             Panel Kategorien
+            {categoryIds.map((id) => <CategoryVersionPick key={id} categoryId={id} name={categories.find((c) => c.id === id)?.name || id} versions={versions} />)}
             <button type="button" onClick={() => onToggleCategory("cat1")}>Montag umschalten</button>
             {missing.map((m) => (
                 <button key={m.categoryId} type="button" disabled={closeBlocked} onClick={() => onCloseCategory && onCloseCategory(m)}>{`${m.name} abschließen …`}</button>
@@ -65,8 +72,8 @@ vi.mock("../categories/CategoryMatrix", () => ({
                 </>
             )}
         </div>
-    ),
-}));
+    ) };
+});
 
 function config(over: Partial<AdminConfig> = {}): AdminConfig {
     return {
@@ -281,6 +288,7 @@ describe("the sections", () => {
             expect({ id: s.id, icon: !!entry(sectionLabel(s)).querySelector(`[data-icon="${s.icon}"], img[src*="/${s.icon}.jpg"]`) }).toEqual({ id: s.id, icon: true });
         }
         // Bot online, but Battle.net, Warcraft Logs, the AI key, the GitHub token (#818) and a loot-sync token missing.
+        // The Twitch app is missing as well, but counts only once a streamer is entered.
         await waitFor(() => expect(within(entry("Verbindungen")).getByText("5")).toBeInTheDocument());
         expect(entry("Verbindungen")).toHaveAttribute("data-tip-sub", "5 Verbindungen nicht eingerichtet");
         expect(entry("Verbindungen")).toHaveAccessibleName("Verbindungen · 5 Verbindungen nicht eingerichtet");
@@ -672,11 +680,11 @@ describe("the save bar", () => {
         const user = userEvent.setup();
         vi.mocked(api.getSettings).mockResolvedValue(settings({ config: config({ categoryIds: ["cat1", "cat2"] }) }));
         vi.mocked(api.getCategoryDeactivate).mockResolvedValue({
-            categories: [{ categoryId: "cat1", series: { enabled: true, weekdays: [1], time: "19:30" }, reminders: false, upcoming: 0 }], emptyBlocked: false,
+            categories: [{ categoryId: "cat1", series: [{ enabled: true, weekdays: [1], time: "19:30" }], reminders: false, upcoming: 0 }], emptyBlocked: false,
         });
         vi.mocked(api.updateSettings).mockImplementation(async (partial) => ({
             config: { ...config(), ...partial } as AdminConfig,
-            deactivatedCategories: [{ categoryId: "cat1", series: { enabled: true, weekdays: [1], time: "19:30" }, reminders: false, upcoming: 0 }],
+            deactivatedCategories: [{ categoryId: "cat1", series: [{ enabled: true, weekdays: [1], time: "19:30" }], reminders: false, upcoming: 0 }],
         }));
         renderPage(<SettingsPage />, { route: "/settings?section=kategorien" });
 
@@ -706,7 +714,7 @@ describe("the save bar", () => {
     it("closes a category deleted in Discord, only without unsaved changes (#744)", async () => {
         const user = userEvent.setup();
         const gone: api.MissingCategory = {
-            categoryId: "gone", name: "TBC Montag", active: true, series: null, reminders: true, settings: ["categoryReminders"],
+            categoryId: "gone", name: "TBC Montag", active: true, series: [], reminders: true, settings: ["categoryReminders"],
             councilProfile: false, kaders: [], rosters: [], upcoming: 0,
         };
         vi.mocked(api.getSettings).mockResolvedValue(settings({ missingCategories: [gone], config: config({ categoryIds: ["cat1", "gone"] }) }));
@@ -748,12 +756,12 @@ describe("the save bar", () => {
     it("hands the posted absence/attendance panels to the categories and keeps a new one out of the draft", async () => {
         const user = userEvent.setup();
         renderPage(<SettingsPage />, { route: "/settings?section=kategorien" });
-        // the text channels come from noteChannels — none here
-        expect(await screen.findByTestId("panels")).toHaveTextContent("cat1|");
+        // the active server's channels, never the note list spanning every server
+        expect(await screen.findByTestId("panels")).toHaveTextContent("cat1|ch1");
         expect(api.getAvailabilityPanels).toHaveBeenCalledTimes(1);
 
         await user.click(screen.getByRole("button", { name: "Panel posten" }));
-        expect(screen.getByTestId("panels")).toHaveTextContent("cat1,cat2|");
+        expect(screen.getByTestId("panels")).toHaveTextContent("cat1,cat2|ch1");
         // posted at once: nothing waits in the save bar
         expect(screen.queryByRole("button", { name: "Speichern" })).not.toBeInTheDocument();
     });
@@ -855,7 +863,7 @@ describe("Spielversion (#541)", () => {
         from: { id: "tbc", label: "TBC Anniversary", short: "TBC" }, to: { id: "forever", label: "WoW Forever", short: "Forever" },
         switching: true, eras: [{ versionId: "tbc", from: 0, name: "" }],
         upcoming: [{ id: "eh-1", title: "Karazhan", startTime: 1_800_000_000, versionId: "tbc", source: "eventhelper" }],
-        series: { enabled: true, usesDefault: false, template: { id: "t-tbc", name: "SSC + TK", versionId: "tbc" }, fits: false },
+        series: { count: 1, misfits: 1, enabled: true, usesDefault: false, template: { id: "t-tbc", name: "SSC + TK", versionId: "tbc" }, fits: false },
         defaultTemplate: { id: "t-tbc", name: "SSC + TK", versionId: "tbc", fits: false },
         templates: [{ id: "t-fe", name: "Onyxia 40" }],
         ...over,
@@ -865,7 +873,7 @@ describe("Spielversion (#541)", () => {
         const user = userEvent.setup();
         // stored before the migration: the active category has no entry, it plays the saved main version
         vi.mocked(api.getSettings).mockResolvedValue(settings({ gameVersions }));
-        const first = renderPage(<SettingsPage />, { route: "/settings?section=kategorieversion" });
+        const first = renderPage(<SettingsPage />, { route: "/settings?section=kategorien" });
         // only the active category gets a row, with its own version and no "Hauptversion" choice
         const montag = await screen.findByRole("combobox", { name: "Spielversion von Montag" });
         expect(montag).toHaveValue("tbc");
@@ -878,6 +886,7 @@ describe("Spielversion (#541)", () => {
         const main = await screen.findByRole("radiogroup", { name: "Hauptversion" });
         expect(within(main).getByRole("radio", { name: "TBC" })).toHaveAttribute("aria-checked", "true");
         expect(screen.queryByRole("combobox", { name: "Spielversion von Montag" })).not.toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Kategorien" })).toHaveAttribute("href", "/settings?section=kategorien");
         await user.click(within(main).getByRole("radio", { name: "Forever" }));
         expect(screen.getByText("1 ungespeicherte Änderung")).toBeInTheDocument();
 
@@ -893,7 +902,7 @@ describe("Spielversion (#541)", () => {
         const icons: Record<string, string> = { tbc: "/versions/classic.png", classic: "/versions/classic.png", forever: "/versions/forever.png" };
         const withIcons = gameVersions.map((v) => ({ ...v, icon: icons[v.id] }));
         vi.mocked(api.getSettings).mockResolvedValue(settings({ gameVersions: withIcons }));
-        const first = renderPage(<SettingsPage />, { route: "/settings?section=kategorieversion" });
+        const first = renderPage(<SettingsPage />, { route: "/settings?section=kategorien" });
         const montag = await screen.findByRole("combobox", { name: "Spielversion von Montag" });
         // the category's version: its launcher icon as a plain image in front of the select
         const img = montag.parentElement!.querySelector("img.ver-img");
@@ -921,7 +930,7 @@ describe("Spielversion (#541)", () => {
             config: { ...config(), ...partial } as AdminConfig,
             switchedCategories: [{ categoryId: "cat1", fromVersion: "tbc", toVersion: "forever", at: 1, name: "Montag", series: "template" }],
         }));
-        renderPage(<SettingsPage />, { route: "/settings?section=kategorieversion" });
+        renderPage(<SettingsPage />, { route: "/settings?section=kategorien" });
 
         const montag = await screen.findByRole("combobox", { name: "Spielversion von Montag" });
         await user.selectOptions(montag, "forever");
@@ -953,7 +962,7 @@ describe("Spielversion (#541)", () => {
         const user = userEvent.setup();
         vi.mocked(api.getSettings).mockResolvedValue(settings({ gameVersions, config: config({ categoryVersion: { cat1: "tbc" }, categoryRaidTemplate: { cat1: "t-tbc" } }) }));
         vi.mocked(api.getCategorySwitch).mockResolvedValue(preview({ upcoming: [] }));
-        renderPage(<SettingsPage />, { route: "/settings?section=kategorieversion" });
+        renderPage(<SettingsPage />, { route: "/settings?section=kategorien" });
 
         const montag = await screen.findByRole("combobox", { name: "Spielversion von Montag" });
         await user.selectOptions(montag, "forever");
@@ -979,10 +988,12 @@ describe("Spielversion (#541)", () => {
         });
     });
 
-    it("says where to switch a category on when none is active", async () => {
-        vi.mocked(api.getSettings).mockResolvedValue(settings({ gameVersions, config: config({ categoryIds: [] }) }));
+    it("leads an old link to the version section to the Kategorien list, which has no menu entry for it any more", async () => {
+        vi.mocked(api.getSettings).mockResolvedValue(settings({ gameVersions }));
         renderPage(<SettingsPage />, { route: "/settings?section=kategorieversion" });
-        expect(await screen.findByText(/Noch keine aktive Kategorie/)).toBeInTheDocument();
+        expect(await screen.findByRole("combobox", { name: "Spielversion von Montag" })).toBeInTheDocument();
+        expect(entry("Kategorien")).toHaveAttribute("aria-current", "true");
+        expect(within(nav()).queryByRole("button", { name: /^Spielversion je Kategorie/ })).not.toBeInTheDocument();
     });
 
     it("names the section in English", async () => {
@@ -991,11 +1002,11 @@ describe("Spielversion (#541)", () => {
         const first = renderPage(<SettingsPage scope="all" />, { route: "/settings/all?section=spielversion" });
         expect(await screen.findByRole("radiogroup", { name: "Main version" })).toBeInTheDocument();
         first.unmount();
-        renderPage(<SettingsPage />, { route: "/settings?section=kategorieversion" });
+        renderPage(<SettingsPage />, { route: "/settings?section=kategorien" });
         expect(await screen.findByRole("combobox", { name: /Montag/ })).toBeInTheDocument();
-        expect(screen.getByRole("option", { name: "WoW Forever" })).toBeInTheDocument();
+        expect(screen.getByRole("option", { name: "Forever" })).toBeInTheDocument();
         const rail = screen.getByRole("navigation", { name: "Settings sections" });
-        expect(within(rail).getByRole("button", { name: /^Game version per category/ })).toHaveAttribute("aria-current", "true");
+        expect(within(rail).getByRole("button", { name: /^Categories/ })).toHaveAttribute("aria-current", "true");
     });
 
     // #957 review: the category versions are the server's - a settings writer who is no
@@ -1004,7 +1015,7 @@ describe("Spielversion (#541)", () => {
         const user = userEvent.setup();
         vi.mocked(api.getSettings).mockResolvedValue({ ...limited(), gameVersions } as Awaited<ReturnType<typeof api.getSettings>>);
         vi.mocked(api.getCategorySwitch).mockResolvedValue(preview({ upcoming: [] }));
-        renderPage(<SettingsPage />, { route: "/settings?section=kategorieversion", user: adminUser({ isAdmin: false, access: { settings: { read: true, write: true } } }) });
+        renderPage(<SettingsPage />, { route: "/settings?section=kategorien", user: adminUser({ isAdmin: false, access: { settings: { read: true, write: true } } }) });
 
         const montag = await screen.findByRole("combobox", { name: "Spielversion von Montag" });
         expect(screen.queryByRole("radiogroup", { name: "Hauptversion" })).not.toBeInTheDocument();

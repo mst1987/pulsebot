@@ -25,7 +25,7 @@ describe("stores/roster/rosterStore normalizeRoster", () => {
             roleIds: [], trialRoleId: null, managers: { roleIds: [], userIds: [] },
             slots: { total: 0, tank: 0, healer: 0, bench: 0 },
             allowMultipleChars: false, signupOnly: false, publicRaids: false, source: { kind: "manual" }, kaderId: null,
-            lootSystem: "", lootProfileId: "", imageChannelId: null,
+            lootSystem: "", lootProfileId: "", imageChannelId: null, imagePost: null,
             members: {}, history: [], createdAt: "", createdBy: "", closedAt: null, closedReason: "",
         });
     });
@@ -460,6 +460,58 @@ describe("stores/roster/rosterStore migrateCategories", () => {
         expect(migrateCategories([{ categoryId: "" }, null])).toEqual([]);
         expect(fs.__store.has(ROSTERS_FILE)).toBe(false);
     });
+
+    describe("a role another open roster holds", () => {
+        const CAT = { categoryId: "c1", guildId: "g1", name: "Forever Do", versionId: "forever", roleIds: ["10"], members: { u1: { key: "kes", name: "Kes" }, u2: { key: "neu", name: "Neu" } } };
+
+        it("hands the category to the roster without category instead of making a second one", () => {
+            const kader = createRoster({ guildId: "g1", name: "Pulse Do", versionId: "forever", roleIds: ["10"], kaderId: "k1" });
+            upsertMember(kader.id, "u1", { status: "bench", chars: ["anders"] });
+            expect(migrateCategories([CAT], { now: NOW })).toEqual([]);
+            expect(rosterStore.listRosters("").map((r) => r.id)).toEqual([kader.id]);
+            const r = getRoster(kader.id);
+            expect(r).toMatchObject({ categoryId: "c1", name: "Pulse Do", kaderId: "k1", roleIds: ["10"] });
+            // a member of the roster stays untouched, an assigned raider it lacks joins
+            expect(r.members.u1).toMatchObject({ status: "bench", chars: ["forever~anders"] });
+            expect(r.members.u2).toMatchObject({ status: "core", chars: ["neu"] });
+            expect(r.history[r.history.length - 1]).toMatchObject({ what: "settings", detail: "categoryId" });
+            expect(stored().migratedCategories).toEqual(["c1"]);
+        });
+
+        it.each([
+            ["has its own category", { guildId: "g1", categoryId: "c9", versionId: "forever" }, CAT],
+            ["plays another version", { guildId: "g1", versionId: "tbc" }, CAT],
+            ["is on another server", { guildId: "g2", versionId: "forever" }, CAT],
+            ["fits, but the category is not active", { guildId: "g1", versionId: "forever" }, { ...CAT, active: false }],
+        ])("makes no roster when the holder %s, and moves nobody", (_case, fields, category) => {
+            const holder = createRoster({ name: "Halter", roleIds: ["10"], ...fields });
+            expect(migrateCategories([category], { now: NOW })).toEqual([]);
+            expect(rosterStore.listRosters("").map((r) => r.id)).toEqual([holder.id]);
+            expect(getRoster(holder.id).categoryId).toBe(fields.categoryId || null);
+            expect(stored().migratedCategories).toContain("c1");
+        });
+
+        it("a closed roster does not count", () => {
+            const closed = createRoster({ name: "Alt", versionId: "forever", roleIds: ["10"] });
+            rosterStore.closeRoster(closed.id, { reason: "version_switch" });
+            expect(migrateCategories([CAT], { now: NOW }).map((c) => c.categoryId)).toEqual(["c1"]);
+            expect(getRoster(closed.id).categoryId).toBeNull();
+        });
+    });
+});
+
+describe("stores/roster/rosterStore openRostersWithRole", () => {
+    it("names the open holders of a role, without the one left out and without closed ones", () => {
+        const a = createRoster({ name: "A", roleIds: ["10", "11"] });
+        const b = createRoster({ name: "B", roleIds: ["11"], trialRoleId: "12" });
+        const closed = createRoster({ name: "Zu", roleIds: ["11"] });
+        rosterStore.closeRoster(closed.id, { reason: "version_switch" });
+        expect(rosterStore.openRostersWithRole(["11"]).map((r) => r.id)).toEqual([a.id, b.id]);
+        expect(rosterStore.openRostersWithRole(["11"], { exceptId: a.id }).map((r) => r.id)).toEqual([b.id]);
+        expect(rosterStore.openRostersWithRole(["12"])).toEqual([]);
+        expect(rosterStore.openRostersWithRole([])).toEqual([]);
+        expect(rosterStore.openRostersWithRole(undefined)).toEqual([]);
+    });
 });
 
 describe("stores/roster/rosterStore migratedCategories (#657)", () => {
@@ -549,5 +601,74 @@ describe("stores/rosterStore setImageChannel", () => {
         rosterStore.setImageChannel(r.id, "c42");
         updateRoster(r.id, { imageChannelId: "c99", name: "Neu" }, { now: NOW });
         expect(getRoster(r.id).imageChannelId).toBe("c42");
+    });
+});
+
+describe("stores/rosterStore imagePost", () => {
+    const POST = { guildId: "g1", channelId: "c1", messageId: "m1", reserve: true, chars: false, hash: "h1", text: "" };
+
+    it("keeps the orga's text trimmed and at most 500 characters, none for a post from before", () => {
+        expect(normalizeRoster({ id: "r1", imagePost: { ...POST, text: undefined } }).imagePost.text).toBe("");
+        expect(normalizeRoster({ id: "r1", imagePost: { ...POST, text: "  Heute 20 Uhr  " } }).imagePost.text).toBe("Heute 20 Uhr");
+        expect(normalizeRoster({ id: "r1", imagePost: { ...POST, text: "x".repeat(600) } }).imagePost.text).toHaveLength(500);
+        expect(rosterStore.imagePostText(null)).toBe("");
+        expect(rosterStore.imagePostText("y".repeat(600))).toHaveLength(500);
+    });
+
+    it("normalises strictly: unknown fields go, without channel or message there is no post", () => {
+        expect(normalizeRoster({ id: "r1", imagePost: { ...POST, junk: 1, reserve: "yes" } }).imagePost)
+            .toEqual({ ...POST, reserve: false });
+        expect(normalizeRoster({ id: "r1", imagePost: { guildId: "g1", messageId: "m1" } }).imagePost).toBeNull();
+        expect(normalizeRoster({ id: "r1", imagePost: { guildId: "g1", channelId: "c1" } }).imagePost).toBeNull();
+        expect(normalizeRoster({ id: "r1", imagePost: "m1" }).imagePost).toBeNull();
+        expect(normalizeRoster({ id: "r1", imagePost: { ...POST, hash: "x".repeat(200) } }).imagePost.hash).toHaveLength(64);
+    });
+
+    it("keeps one post per roster without a history line, and clears it with null", () => {
+        const r = createRoster({ name: "Kern", guildId: "g1" }, { now: NOW });
+        const lines = getRoster(r.id).history.length;
+        expect(rosterStore.setImagePost(r.id, POST)).toBe(true);
+        expect(rosterStore.setImagePost(r.id, { ...POST, messageId: "m2" })).toBe(true);
+        expect(getRoster(r.id).imagePost.messageId).toBe("m2");
+        expect(getRoster(r.id).history.length).toBe(lines);
+        expect(rosterStore.setImagePost(r.id, null)).toBe(true);
+        expect(stored().rosters[r.id].imagePost).toBeNull();
+        expect(rosterStore.setImagePost("nope", POST)).toBe(false);
+    });
+
+    it("is no setting: updateRoster leaves it alone", () => {
+        const r = createRoster({ name: "Kern", guildId: "g1", imagePost: POST }, { now: NOW });
+        rosterStore.setImagePost(r.id, POST);
+        updateRoster(r.id, { imagePost: { ...POST, messageId: "m9" }, name: "Neu" }, { now: NOW });
+        expect(getRoster(r.id).imagePost.messageId).toBe("m1");
+    });
+
+    it("stores a drawn hash only while the message is still the roster's picture", () => {
+        const r = createRoster({ name: "Kern", guildId: "g1" }, { now: NOW });
+        expect(rosterStore.markImagePostDrawn(r.id, "m1", "h2")).toBe(false);
+        rosterStore.setImagePost(r.id, POST);
+        expect(rosterStore.markImagePostDrawn(r.id, "m1", "h2")).toBe(true);
+        expect(getRoster(r.id).imagePost.hash).toBe("h2");
+        // a post made during the run: the run's message is not this one any more
+        rosterStore.setImagePost(r.id, { ...POST, messageId: "m2", hash: "new" });
+        expect(rosterStore.markImagePostDrawn(r.id, "m1", "late")).toBe(false);
+        expect(getRoster(r.id).imagePost).toMatchObject({ messageId: "m2", hash: "new" });
+        expect(rosterStore.markImagePostDrawn("nope", "m1", "h")).toBe(false);
+    });
+
+    it("forgets by message and by channel, and says which rosters", () => {
+        const a = createRoster({ name: "A", guildId: "g1" }, { now: NOW });
+        const b = createRoster({ name: "B", guildId: "g1" }, { now: NOW });
+        rosterStore.setImagePost(a.id, POST);
+        rosterStore.setImagePost(b.id, { ...POST, messageId: "m2" });
+        expect(rosterStore.forgetImagePostByMessage("other")).toEqual([]);
+        expect(rosterStore.forgetImagePostByMessage("")).toEqual([]);
+        expect(rosterStore.forgetImagePostByMessage("m1")).toEqual([a.id]);
+        expect(getRoster(a.id).imagePost).toBeNull();
+        expect(getRoster(b.id).imagePost.messageId).toBe("m2");
+        expect(rosterStore.forgetImagePostsInChannel("other")).toEqual([]);
+        expect(rosterStore.forgetImagePostsInChannel("")).toEqual([]);
+        expect(rosterStore.forgetImagePostsInChannel("c1")).toEqual([b.id]);
+        expect(getRoster(b.id).imagePost).toBeNull();
     });
 });

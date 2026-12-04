@@ -5,7 +5,7 @@ import {
 } from "../../api";
 import { useT } from "../../i18n";
 import { eventDay } from "../../lib/raids/raidTime";
-import { instancesOf } from "../../lib/raids/raidTemplates";
+import { instancesOf, templateByStoredId } from "../../lib/raids/raidTemplates";
 import {
     categoryVersionOf, emptyPlan, planBody, planFromEvent, planFromTemplate, planProblem, raidTag, schemaName, sourceOf, stepsFor, templateFromPlan, withInstance,
     type EventPlan, type StepKey,
@@ -113,14 +113,14 @@ export function useRaidCreateForm({ open, sourceId, editEventId, onCreated }: {
         return [...seen].map(([id, name]) => ({ id, name }));
     }, [ctx]);
     const sourceEvent = ctx && choice?.kind === "event" ? ctx.reusableEvents.find((e) => e.id === choice.id) || null : null;
-    const baseTemplate = raidTemplates.find((tp) => tp.id === plan.raidTemplateId) || null;
+    const baseTemplate = templateByStoredId(raidTemplates, plan.raidTemplateId);
     const steps = stepsFor(editing, form.source);
     const stepAt = Math.max(0, steps.indexOf(step));
 
     /** The plan a category proposes: its default raid template, else the rule set. */
     const categoryPlan = (data: RaidCreateContext, catId: string): EventPlan => {
         const tplId = (data.categoryRaidTemplates || {})[catId];
-        const tpl = (data.raidTemplates || []).find((tp) => tp.id === tplId);
+        const tpl = templateByStoredId(data.raidTemplates || [], tplId);
         const vs = data.versions || [];
         if (tpl) return planFromTemplate(tpl, vs.find((v) => v.id === tpl.versionId));
         return emptyPlan(categoryVersionOf(data, catId));
@@ -256,7 +256,7 @@ export function useRaidCreateForm({ open, sourceId, editEventId, onCreated }: {
     const schema = ctx ? (ctx.channelSchemas || {})[categoryId] : undefined;
     const [naming, setNaming] = useState<ChannelNameSuggestion | null>(null);
     const namingSourceId = channelMode === "clone" ? sourceEvent?.id || "" : "";
-    const namingKey = [channelMode, categoryId, date, plan.instanceIds.join(","), namingSourceId].join("|");
+    const namingKey = [channelMode, categoryId, date, plan.instanceIds.join(","), namingSourceId, form.leaderId].join("|");
     useEffect(() => {
         if (!open || editing || channelMode === "existing" || !categoryId) {
             setNaming(null);
@@ -264,7 +264,7 @@ export function useRaidCreateForm({ open, sourceId, editEventId, onCreated }: {
         }
         let alive = true;
         const timer = setTimeout(() => {
-            getChannelNameSuggestion({ categoryId, date, instanceIds: plan.instanceIds, sourceEventId: namingSourceId })
+            getChannelNameSuggestion({ categoryId, date, instanceIds: plan.instanceIds, sourceEventId: namingSourceId, leaderId: form.leaderId })
                 .then((r) => { if (alive) setNaming(r); })
                 .catch(() => { if (alive) setNaming(null); });
         }, 250);
@@ -375,7 +375,7 @@ export function useRaidCreateForm({ open, sourceId, editEventId, onCreated }: {
         setTplSaving(true);
         try {
             const base = tplMode === "update" ? baseTemplate : null;
-            const saved = await saveRaidTemplate(templateFromPlan(plan, base, tplName));
+            const saved = await saveRaidTemplate(templateFromPlan(plan, base, tplName), ctx?.guildId);
             setCtx((c) => (c ? { ...c, raidTemplates: [saved, ...(c.raidTemplates || []).filter((tp) => tp.id !== saved.id)] } : c));
             patch((f) => ({ plan: { ...f.plan, raidTemplateId: saved.id } }));
             setTplOpen(false);

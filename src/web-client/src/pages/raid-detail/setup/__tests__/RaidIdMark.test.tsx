@@ -75,6 +75,15 @@ describe("RaidIdMark", () => {
         expect(mark).toHaveAttribute("data-tip", raidIdText(LOCAL));
         expect(mark).toHaveAttribute("data-tip-sub", t("setup.raidId.sub"));
         expect(screen.getByRole("img", { name: raidIdText(LOCAL) })).toBeInTheDocument();
+        expect(mark.querySelector(".se-raidid-word")).toBeNull();
+    });
+
+    it("names the day with `word`, and only \"vergeben\" for a raid of another server", () => {
+        const { container, unmount } = renderPage(<RaidIdMark taken={LOCAL} word />);
+        expect(container.querySelector(".se-raidid")!.textContent).toBe(`ID ${formatDayDate(START * 1000)}`);
+        unmount();
+        const other = renderPage(<RaidIdMark taken={OTHER} word />);
+        expect(other.container.querySelector(".se-raidid")!.textContent).toBe("ID vergeben");
     });
 });
 
@@ -111,6 +120,9 @@ describe("in the setup editor", () => {
         expect(slot("Bruno").querySelector(".se-raidid")).toHaveAttribute("data-tip", raidIdText(LOCAL));
         expect(slot("Schatten").querySelector(".se-raidid")).not.toBeNull();
         expect(slot("Wandler").querySelector(".se-raidid")).toHaveAttribute("data-tip", t("setup.raidId.other"));
+        // the word only in "Angemeldet", the groups are too narrow for it
+        expect(slot("Wandler").querySelector(".se-raidid-word")).not.toBeNull();
+        expect(slot("Bruno").querySelector(".se-raidid-word")).toBeNull();
         expect(slot("Ignis").querySelector(".se-raidid")).toBeNull();
         expect(slot("Lumen").querySelector(".se-raidid")).toBeNull();
     });

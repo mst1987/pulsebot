@@ -20,7 +20,7 @@ let mockClient = null;
 jest.mock("../../../src/services/discord/servers/serverOf", () => ({
     storedCategoryGuilds: () => new Map(Object.entries(mockSnapshotCats)),
 }));
-jest.mock("../../../src/stores/events/eventSeriesStore", () => ({ getSeries: (id) => mockSeries[id] || null }));
+jest.mock("../../../src/stores/events/eventSeriesStore", () => ({ seriesOfCategory: (id) => Object.values(mockSeries).filter((s) => s.categoryId === id) }));
 jest.mock("../../../src/services/discord/discord", () => ({ getClient: () => mockClient }));
 
 const { serverOfEntry, allOnServer, guildOfCategory } = require("../../../src/services/events/eventServer");

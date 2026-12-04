@@ -47,7 +47,8 @@ describe("services/versions/versionCapabilities — the matrix", () => {
             simulation: "nicht möglich (no_sim_data)",
             raidSheet: "nicht möglich (no_sheet_layout)",
             softres: "nicht möglich (no_softres_edition)",
-            armory: "nicht möglich (armory_not_configured)",
+            // its own code: Forever needs no realm, so the page names only region and namespace
+            armory: "nicht möglich (armory_not_configured_realmless)",
             wowheadLinks: "an",
             raidplanCatalog: "nicht möglich (no_catalog_entries)",
             dungeonTimes: "an",
@@ -87,6 +88,26 @@ describe("services/versions/versionCapabilities — the matrix", () => {
         // a feature that is not possible keeps its own reason, switched off or not
         const off = caps.featureState("forever", "raidSheet", { config: config({}, { disabled: ["raidSheet"] }) });
         expect(off).toMatchObject({ possible: false, enabled: false, reason: "no_sheet_layout" });
+    });
+
+    it("names the features on for at least one version (the menu's versionFeature)", () => {
+        expect(caps.featuresOnAnywhere({ config: config() })).toContain("dungeonTimes");
+        // switched off for Forever, the only version with dungeon best times: on nowhere
+        const off = caps.featuresOnAnywhere({ config: config({}, { disabled: ["dungeonTimes"] }) });
+        expect(off).not.toContain("dungeonTimes");
+        expect(off).toContain("wowheadLinks");
+        // only the features asked for, in the list's order
+        expect(caps.featuresOnAnywhere({ config: config(), features: ["dungeonTimes", "teleport", "wowheadLinks"] }))
+            .toEqual(["wowheadLinks", "dungeonTimes"]);
+        // only the versions handed in count (the shown ones): TBC alone has no dungeon best times
+        expect(caps.featuresOnAnywhere({ config: config(), versions: ["tbc"] })).not.toContain("dungeonTimes");
+        expect(caps.featuresOnAnywhere({ config: config(), versions: ["tbc", "forever"] })).toContain("dungeonTimes");
+    });
+
+    it("knows every versionFeature the menu asks for", () => {
+        const asked = require("../../../src/config/menu.json").map((e) => e.versionFeature).filter(Boolean);
+        expect(asked).toContain("dungeonTimes");
+        for (const f of asked) expect(VERSION_FEATURES).toContain(f);
     });
 
     it("answers an unknown version or feature with nothing possible", () => {
@@ -161,6 +182,16 @@ describe("services/versions/versionCapabilities — the readers", () => {
         const bz = blizzardFor("tbc", { config: { ...OFF, blizzard: { clientId: "id", clientSecret: "secret" } } });
         expect(bz).toMatchObject({ client: null, reason: "feature_off", message: "Armory-Abruf ist für TBC Anniversary ausgeschaltet (Einstellungen → Spielversion)." });
         expect(blizzardFor("forever", { config: config() })).toMatchObject({ client: null, reason: "version_not_configured" });
+    });
+
+    it("armory: Forever needs no realm (profile-forever-<region>, no realm segment), TBC still does", () => {
+        const forever = config({}, { blizzardRegion: "eu", blizzardNamespace: "profile-forever-eu" });
+        expect(caps.featureState("forever", "armory", { config: forever })).toMatchObject({ possible: true, on: true });
+        expect(caps.featureState("forever", "armory", { config: config() }))
+            .toMatchObject({ possible: false, reason: "armory_not_configured_realmless", message: "Armory für WoW Forever nicht eingerichtet (Region, Namespace)." });
+        const tbc = caps.featureState("tbc", "armory", { config: config({ blizzardRealmSlug: "" }) });
+        expect(tbc).toMatchObject({ possible: false, reason: "armory_not_configured" });
+        expect(tbc.message).toContain("(Region, Realm, Namespace)");
     });
 
     it("raid plan catalog: on for TBC and for a plan without a known version, off when switched off", () => {

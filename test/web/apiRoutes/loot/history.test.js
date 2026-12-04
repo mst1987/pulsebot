@@ -152,6 +152,7 @@ const mockGetCharacterSummary = jest.fn(() => Promise.resolve(null));
 const mockGetEquipment = jest.fn(() => Promise.resolve(null));
 const mockResolve = jest.fn(() => ({ region: "eu", realm: "thunderstrike", namespace: "profile-classicann-eu" }));
 let mockLastError = null;
+let mockRealmless = false;
 jest.mock("../../../../src/classes/blizzard", () =>
     jest.fn().mockImplementation(() => ({
         isConfigured: mockIsConfigured,
@@ -159,6 +160,7 @@ jest.mock("../../../../src/classes/blizzard", () =>
         getEquipment: mockGetEquipment,
         _resolve: mockResolve,
         get lastError() { return mockLastError; },
+        get realmless() { return mockRealmless; },
     })));
 jest.mock("../../../../src/utils/loot/lootImport", () => {
     class LootParseError extends Error {}
@@ -350,7 +352,7 @@ describe("web/apiRoutes/history", () => {
             let isolatedAuth;
             jest.isolateModules(() => {
                 jest.doMock("../../../../src/stores/loot/lootInboxStore", () => ({
-                    listPending: () => pending, listLinked: () => linked, listDismissed: () => [], getDismissed: () => null, resolvedById: () => null, restorePending: jest.fn(), pruneDismissed: jest.fn(),
+                    listPending: () => pending, listLinked: () => linked, listDismissed: () => [], getDismissed: () => null, resolvedById: () => null, restorePending: jest.fn(), pruneDismissed: jest.fn(), repairItemNames: jest.fn(() => Promise.resolve(0)),
                     getPending: jest.fn(), resolvePending: jest.fn(), upsertPending: jest.fn(), resolutionFor: jest.fn(), noteAppended: jest.fn(),
                 }));
                 jest.doMock("../../../../src/services/versions/storedVersion", () => ({
@@ -374,6 +376,35 @@ describe("web/apiRoutes/history", () => {
             expect(tbc.linked.map((s) => s.sessionId)).toEqual(["l-tbc"]);
         });
 
+        it.each([
+            ["hangs", () => new Promise(() => {})],
+            ["fails", () => Promise.reject(new Error("wowhead down"))],
+        ])("runs the icon backfill, but answers without it when Wowhead %s", async (_label, repair) => {
+            const repairItemNames = jest.fn(repair);
+            let route;
+            let isolatedAuth;
+            jest.isolateModules(() => {
+                jest.doMock("../../../../src/stores/loot/lootInboxStore", () => ({
+                    listPending: () => [], listLinked: () => [], listDismissed: () => [], getDismissed: () => null, resolvedById: () => null, restorePending: jest.fn(), pruneDismissed: jest.fn(), repairItemNames,
+                    getPending: jest.fn(), resolvePending: jest.fn(), upsertPending: jest.fn(), resolutionFor: jest.fn(), noteAppended: jest.fn(),
+                }));
+                route = require("../../../../src/web/apiRoutes/loot/history");
+                isolatedAuth = require("../../../../src/web/http/auth");
+            });
+            isolatedAuth.getUser.mockReturnValue({ id: "1", name: "Admin", isAdmin: true });
+            jest.useFakeTimers();
+            try {
+                const res = mockRes();
+                const answered = route.getLootInbox({ method: "GET", headers: {} }, res, new URL("http://x/api/history/inbox"));
+                await jest.advanceTimersByTimeAsync(5000);
+                await answered;
+                expect(repairItemNames).toHaveBeenCalledTimes(1);
+                expect(json(res).data.sessions).toEqual([]);
+            } finally {
+                jest.useRealTimers();
+            }
+        });
+
         // #919, through the real router: a card shows on the server of its
         // suggested raid, one without a suggestion everywhere; server A can
         // neither file nor dismiss B's card, and without a server nothing shows.
@@ -390,7 +421,7 @@ describe("web/apiRoutes/history", () => {
             let isolatedGuild;
             jest.isolateModules(() => {
                 jest.doMock("../../../../src/stores/loot/lootInboxStore", () => ({
-                    listPending: () => pending, listLinked: () => linked, listDismissed: () => [], getDismissed: () => null, resolvedById: () => null, restorePending: jest.fn(), pruneDismissed: jest.fn(),
+                    listPending: () => pending, listLinked: () => linked, listDismissed: () => [], getDismissed: () => null, resolvedById: () => null, restorePending: jest.fn(), pruneDismissed: jest.fn(), repairItemNames: jest.fn(() => Promise.resolve(0)),
                     getPending: (id) => pending.find((s) => s.id === id) || null,
                     resolvePending, upsertPending: jest.fn(), resolutionFor: jest.fn(), noteAppended: jest.fn(), unlinkEvent: jest.fn(() => 0),
                 }));
@@ -1335,7 +1366,7 @@ describe("web/apiRoutes/history", () => {
             expect(data).toMatchObject({ versionId: "tbc", versionIds: ["tbc"] });
         });
 
-        it("asks no armory and links nothing for a version without settings (#542, asked by ?version=)", async () => {
+        it("asks no armory for a version without Battle.net settings, links only its standard armory (#542, asked by ?version=)", async () => {
             mockIsConfigured.mockReturnValue(true);
             settingsStore.getConfig.mockReturnValue({ mainVersion: "forever", blizzard: { clientId: "id", clientSecret: "s" }, versionSettings: {} });
             // Anna has loot of a Forever raid (its stored version, #737)
@@ -1346,8 +1377,11 @@ describe("web/apiRoutes/history", () => {
             delete raidEventStore.versionOfRaidEvent;
             expect(mockGetEquipment).not.toHaveBeenCalled();
             expect(mockGetCharacterSummary).not.toHaveBeenCalled();
+            // the link is Blizzard's Forever armory (a standard value, no namespace needed);
+            // the gear lookup stays off without a namespace
             expect(data).toMatchObject({
-                versionId: "forever", gearConfigured: false, armoryUrl: "", wclUrl: "", wowheadPath: "",
+                versionId: "forever", gearConfigured: false, wclUrl: "", wowheadPath: "",
+                armoryUrl: "https://worldofwarcraft.blizzard.com/de-de/forever/eu/armory/character/Anna",
                 gearError: "Armory für WoW Forever nicht eingerichtet (Einstellungen → Spielversion).",
             });
         });
@@ -1375,6 +1409,7 @@ describe("web/apiRoutes/history", () => {
                 gearError: "",
                 charSummary: null,
                 gearNamespace: "profile-classicann-eu",
+                expectedLevel: 70,
                 versionId: "tbc",
                 wowheadPath: "tbc",
                 info: null,
@@ -1455,6 +1490,22 @@ describe("web/apiRoutes/history", () => {
             );
         });
 
+        it("names first and last name instead of a realm in the 404 of a version without realms (Forever)", async () => {
+            mockIsConfigured.mockReturnValue(true);
+            mockGetEquipment.mockResolvedValue(null);
+            mockLastError = { status: 404 };
+            mockRealmless = true;
+            settingsStore.getConfig.mockReturnValue({ blizzard: { region: "eu" } });
+            try {
+                const res = await get("/api/history/char", { name: "Devi Re" });
+                expect(json(res).data.gearError).toContain("Vor- und Nachnamen prüfen");
+                expect(json(res).data.gearError).toContain("ab Stufe 10 und nach einem Logout");
+                expect(json(res).data.gearError).not.toContain("Realm-Slug");
+            } finally {
+                mockRealmless = false;
+            }
+        });
+
         it("builds the 403 gearError", async () => {
             mockIsConfigured.mockReturnValue(true);
             mockGetEquipment.mockResolvedValue(null);
@@ -1463,6 +1514,20 @@ describe("web/apiRoutes/history", () => {
             const res = await get("/api/history/char", { name: "Anna" });
 
             expect(json(res).data.gearError).toBe("Zugriff verweigert (403) — die Profile-API ist für diesen Realm evtl. nicht freigegeben.");
+        });
+
+        it("names the namespace instead of a realm in the 403 of a version without realms (Forever)", async () => {
+            mockIsConfigured.mockReturnValue(true);
+            mockGetEquipment.mockResolvedValue(null);
+            mockLastError = { status: 403 };
+            mockRealmless = true;
+            try {
+                const res = await get("/api/history/char", { name: "Devi Re" });
+                expect(json(res).data.gearError).toContain("403");
+                expect(json(res).data.gearError).not.toContain("Realm");
+            } finally {
+                mockRealmless = false;
+            }
         });
 
         it("builds the 401 gearError", async () => {

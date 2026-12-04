@@ -3,12 +3,14 @@
 // this character" signs them up — now and for raids created later, with a DM.
 //
 // GET    /api/availability[?userId=]      area signup   — the active entries of the active server (entryOnServer; readable
-//                                                         `scope`, `characters`), the characters
+//                                                         `scope`, `filter`, `characters`), the characters
 //                                                         to pick from and `servers` [{ guildId, name, icon, categories }]:
 //                                                         the servers the raider is a member of (entryServers.js)
 // POST   /api/availability/preview        area signup   — the raids a period covers; body { kind, from, to, scope, characters, id?, userId? };
-//                                                         with `id` (editing) each raid says `applied` / `absent` without that entry
+//                                                         with `id` (editing) each raid says `applied` / `absent` without that entry;
+//                                                         `filters` = what the scope's raids can be limited to (filterOptions)
 // POST   /api/availability                area signup   — enter one; body { kind, from, to, comment, scope, characters, eventIds[], userId? }
+//                                                         filter? { weekdays: [1-7], leaderIds, seriesIds } (availabilityFilter.js; empty = no limit);
 //                                                         scope [{ guildId, categoryIds: [] = every category }]; an unknown server or
 //                                                         a category of another server is a 400. Older body: character, spec, categoryId
 // PUT    /api/availability                area signup   — change one; body as POST plus { id }; raids it touched stay, newly covered
@@ -46,10 +48,11 @@ const discord = require("../../../services/discord/discord");
 const absenceOverview = require("../../../services/signups/absenceOverview");
 const { raiderAttendance } = require("../../availability/raiderAttendance");
 const { entryCategoryIds, eventCategoryNames } = require("../../availability/entryCategories");
-const { entryServers, serverNames } = require("../../availability/entryServers");
-const { scopeOf, entryOnServer, specLabel, scopeView, charactersView } = require("../../../services/signups/availabilityScope");
+const { entryServers, scopeWithin, serverNames } = require("../../availability/entryServers");
+const { scopeOf, entryOnServer, entryProvenOnServer, specLabel, scopeView, charactersView } = require("../../../services/signups/availabilityScope");
+const { loadFilterOptions, warmFilterNames, filterView } = require("../../../services/signups/availabilityFilterOptions");
 const { canEditAnyAttendance } = require("../../../services/characters/attendanceAccess");
-const { mayUseServer, mayUseChannel, guildOfChannel, OTHER_SERVER } = require("../../http/serverQuery");
+const { mayUseServer, mayUseChannel, channelOnCategoryServer, guildOfChannel, onlyByRank, raiderReachFor, visibleRaidersFor, outsideReach, membersUnavailable, MEMBERS_UNAVAILABLE, OTHER_SERVER, CHANNEL_OTHER_SERVER } = require("../../http/serverQuery");
 const { activeGuildFor } = require("../../http/activeGuild");
 
 const str = (v) => String(v === undefined || v === null ? "" : v).trim();
@@ -72,6 +75,43 @@ function targetOf(user, requested) {
 }
 
 /**
+ * Whether only the server-admin rank (#1072) lets the caller look at somebody else here.
+ * @param {Function} [rolesMay] what the roles would need: `raids` write, or for the overview the orga
+ */
+const foreignByRank = (user, req, userId, rolesMay = isOrga) => userId !== str(user.id) && onlyByRank(user, req, rolesMay);
+
+/**
+ * Refuses somebody else's account out of the caller's reach: profiles and attendance are global.
+ * By the rank alone only the active server's members are in reach, for other orga also the raiders
+ * signed up there (#1077), for a full admin everybody. True once the refusal was sent: 403 for a
+ * foreign account, 503 when only the unreadable member list keeps it out.
+ */
+async function refusedOutOfReach(res, user, req, userId, rolesMay = isOrga) {
+    if (userId === str(user.id)) return false;
+    const reach = await raiderReachFor(user, req, { membersOnly: onlyByRank(user, req, rolesMay) });
+    const refusal = outsideReach(reach, userId);
+    if (!refusal) return false;
+    if (refusal === MEMBERS_UNAVAILABLE) membersUnavailable(res);
+    else otherServer(res);
+    return true;
+}
+
+/**
+ * What the orga's overview may list: only an entry proven to be on the active server says something
+ * about this server. An entry without a scope concerns every server, and the overview also keeps one
+ * naming a category of unknown server (entryOnServer), so neither does. Of those the rank alone
+ * (#1072) reads only the caller's own; other orga those of raiders it may see anyway (#1077); a full
+ * admin all.
+ */
+async function entryFilter(user, req) {
+    const guildId = activeGuildFor(req);
+    const onServer = (e) => entryProvenOnServer(e, guildId);
+    if (onlyByRank(user, req, userIsOrga)) return { showEntry: (e) => onServer(e) || str(e.userId) === str(user.id) };
+    const visible = await visibleRaidersFor(user, req);
+    return visible ? { showEntry: (e) => onServer(e) || visible.has(str(e.userId)) } : {};
+}
+
+/**
  * An entry as the dialog lists it. `scope` and `characters` as the overview's drawer shows them
  * (availabilityScope.scopeView / charactersView); `character`/`spec`/`categoryId` stay for older
  * readers (the first character, the one category).
@@ -91,6 +131,7 @@ function entryView(entry, names = {}) {
         to: entry.to,
         comment: entry.comment,
         scope,
+        filter: filterView(entry),
         characters,
         character: first.character,
         spec: first.spec,
@@ -105,12 +146,13 @@ function entryView(entry, names = {}) {
 
 /**
  * Whether the caller may touch somebody else's entry (#925): every server it names is one they may
- * use - an older entry's category by the channel cache, an older entry for everything always.
+ * use - an older entry's category by the channel cache. An older entry for everything concerns every
+ * server: any role may, the server-admin rank alone may not (#1072).
  */
 function mayTouchEntry(user, req, entry) {
     if (!entry || entry.userId === str(user.id)) return true;
     const scope = scopeOf(entry);
-    if (!scope) return true;
+    if (!scope) return !foreignByRank(user, req, entry.userId);
     return scope.every((s) => (s.guildId ? mayUseServer(user, req, s.guildId) : s.categoryIds.every((c) => categoryOnActiveServer(user, req, c))));
 }
 
@@ -143,21 +185,37 @@ function resultView(r) {
     };
 }
 
+/**
+ * The servers of the raider an entry is for (their memberships), each with its categories; for
+ * somebody else only the servers the caller may use (#925) - a save elsewhere is refused anyway.
+ */
+async function serversFor(user, req, userId, opts) {
+    return (await entryServers(userId, opts)).filter((s) => userId === str(user.id) || mayUseServer(user, req, s.guildId));
+}
+
+/** What the entry can be limited to: leaders and series only of servers and categories the dialog offers. */
+async function filtersFor(user, req, value, config) {
+    const scope = scopeWithin(scopeOf(value), await serversFor(user, req, value.userId, { config }));
+    return scope.length ? loadFilterOptions({ scope, filter: value.filter }, { config }) : { useful: false, leaders: [], series: [] };
+}
+
 /** GET /api/availability — the raider's entries that are not over, and their characters. */
 const getAvailability = withUser({}, async ({ user, req, query, res }) => {
     const target = targetOf(user, query.get("userId"));
     if (target.error) return apiError(res, 403, "forbidden", target.error);
+    if (await refusedOutOfReach(res, user, req, target.userId)) return undefined;
     const config = getConfig();
     const profile = profiles.getProfile(target.userId);
     // only what concerns the server the web shows - another server's entries are edited there
     const activeGuildId = activeGuildFor(req);
-    const entries = availability.activeEntries(target.userId).filter((e) => entryOnServer(e, activeGuildId));
+    // the rank alone reads somebody else's entry only when it is proven to be on this server (#1072, #1077)
+    const provenOnly = foreignByRank(user, req, target.userId);
+    const entries = availability.activeEntries(target.userId)
+        .filter((e) => entryOnServer(e, activeGuildId))
+        .filter((e) => !provenOnly || entryProvenOnServer(e, activeGuildId));
     const names = viewNames(config, entries);
-    // the servers of the raider the entry is for (their memberships), each with its categories;
-    // for somebody else only the servers the caller may use (#925) - a save elsewhere is refused anyway
-    const own = target.userId === str(user.id);
-    const servers = (await entryServers(target.userId, { config, categoryNames: names.categories }))
-        .filter((s) => own || mayUseServer(user, req, s.guildId));
+    await warmFilterNames(entries, { config });
+    const servers = await serversFor(user, req, target.userId, { config, categoryNames: names.categories });
     ok(res, {
         userId: target.userId,
         name: profile.name || "",
@@ -196,19 +254,24 @@ const eventIdsOf = (body) => (Array.isArray(body.eventIds) ? body.eventIds.map(s
  * With `id` (the dialog edits that entry): the raid it already touched is `applied` (it stays as it is), and
  * `absent` (an absence covers the raid, so an attendance stays out) leaves that entry itself out.
  */
-const postPreview = withUser({ csrf: true, body: true }, async ({ user, body, res }) => {
+const postPreview = withUser({ csrf: true, body: true }, async ({ user, req, body, res }) => {
     const target = targetOf(user, body.userId);
     if (target.error) return apiError(res, 403, "forbidden", target.error);
+    // the preview names raids and the raider's status in them: only for a raider in reach
+    if (await refusedOutOfReach(res, user, req, target.userId)) return undefined;
+    if (foreignByRank(user, req, target.userId) && !mayUseScope(user, req, body)) return otherServer(res);
     const config = getConfig();
     const id = str(body.id);
     const editing = id ? availabilityStore.getEntry(id) : null;
     if (id && (!editing || editing.userId !== target.userId)) return apiError(res, 404, "not_found", NOT_FOUND);
+    if (editing && foreignByRank(user, req, target.userId) && !mayTouchEntry(user, req, editing)) return apiError(res, 404, "not_found", NOT_FOUND);
     if (!knownCategory(body, config)) return apiError(res, 400, "bad_request", UNKNOWN_CATEGORY);
-    const input = editing ? { ...body, kind: editing.kind } : body;
+    const input = editing ? { ...body, kind: editing.kind, filter: body.filter === undefined ? editing.filter : body.filter } : body;
     const checked = availability.checkInput(target.userId, input, { config });
     if (checked.error) return apiError(res, 400, "bad_request", checked.error);
     const raids = availability.raidsInRange(checked.value, { config });
     ok(res, {
+        filters: await filtersFor(user, req, { ...checked.value, userId: target.userId }, config),
         raids: raids.map((e) => {
             const signup = getSignup(e.id, target.userId);
             return {
@@ -229,6 +292,7 @@ const postPreview = withUser({ csrf: true, body: true }, async ({ user, body, re
 const postEntry = withUser({ csrf: true, body: true }, async ({ user, req, body, res }) => {
     const target = targetOf(user, body.userId);
     if (target.error) return apiError(res, 403, "forbidden", target.error);
+    if (await refusedOutOfReach(res, user, req, target.userId)) return undefined;
     const config = getConfig();
     if (!knownCategory(body, config)) return apiError(res, 400, "bad_request", UNKNOWN_CATEGORY);
     // for somebody else only on servers the caller may use (#925)
@@ -319,6 +383,7 @@ const putFeatures = withUser({ csrf: true, body: true }, async ({ user, req, bod
 const postPanel = withUser({ csrf: true, body: true }, async ({ user, req, body, res }) => {
     if (!categoryOnActiveServer(user, req, body.categoryId)) return otherServer(res);
     if (str(body.channelId) && !mayUseChannel(user, req, str(body.channelId))) return otherServer(res);
+    if (!channelOnCategoryServer(str(body.categoryId), str(body.channelId))) return apiError(res, 400, "channel_other_server", CHANNEL_OTHER_SERVER);
     const result = await availabilityPanel.postPanel({ categoryId: body.categoryId, channelId: body.channelId, by: user.id });
     if (result.error) return apiError(res, 400, "bad_request", result.error);
     ok(res, { panel: { ...panelView(result.panel), url: result.url || panelView(result.panel).url } });
@@ -382,15 +447,18 @@ const ORGA_ONLY = "Die Übersicht aller Raider sieht nur die Orga.";
 const getOverview = withUser({}, async ({ user, req, query, res }) => {
     if (!userIsOrga(user)) return apiError(res, 403, "orga_only", ORGA_ONLY);
     const config = getConfig();
+    const activeGuildId = activeGuildFor(req);
+    await warmFilterNames(availabilityStore.listEntries().filter((e) => e.to >= availability.today() && entryOnServer(e, activeGuildId)), { config });
     const view = absenceOverview.buildOverview({
         weeks: Number(query.get("weeks")) || 8,
         categoryId: str(query.get("category")),
         versionId: versionOf(query, config),
-        guildId: activeGuildFor(req),
+        guildId: activeGuildId,
         config,
         withReasons: isOrga(user),
         categoryNames: categoryNamesOf(config),
         eventUrl: (e) => linkCheck.eventLink(e),
+        ...(await entryFilter(user, req)),
     });
     const named = await namerFor([...new Set([...view.raiders.map((r) => r.userId), ...view.hints.map((h) => h.userId)])], config);
     ok(res, { ...view, raiders: view.raiders.map(named), hints: view.hints.map(named), canEdit: isOrga(user), withReasons: isOrga(user) });
@@ -401,9 +469,13 @@ const getOverviewRaider = withUser({}, async ({ user, req, query, res }) => {
     if (!userIsOrga(user)) return apiError(res, 403, "orga_only", ORGA_ONLY);
     const userId = str(query.get("userId"));
     if (!userId) return apiError(res, 400, "bad_request", "Kein Raider angegeben.");
+    // the gate here is the orga, not `raids` write: a role that passes it keeps this view
+    if (await refusedOutOfReach(res, user, req, userId, userIsOrga)) return undefined;
     const config = getConfig();
     const names = viewNames(config);
-    const view = absenceOverview.raiderDetail(userId, { versionId: versionOf(query, config), guildId: activeGuildFor(req), config, withReasons: isOrga(user), categoryNames: names.categories, servers: names.servers });
+    const activeGuildId = activeGuildFor(req);
+    await warmFilterNames(availabilityStore.listEntries({ userId }).filter((e) => entryOnServer(e, activeGuildId)), { config });
+    const view = absenceOverview.raiderDetail(userId, { versionId: versionOf(query, config), guildId: activeGuildId, config, withReasons: isOrga(user), categoryNames: names.categories, servers: names.servers, ...(await entryFilter(user, req)) });
     const named = await namerFor([userId], config);
     ok(res, { ...named(view), canEdit: isOrga(user) });
 });
@@ -413,15 +485,20 @@ const getOverviewRaider = withUser({}, async ({ user, req, query, res }) => {
  * verdict of every counted raid, plus the coming raids with the own status. Somebody else's only for the orga.
  * `canEdit`: the caller may set a night by hand (POST /api/attendance/override; admin or raids write, #677).
  */
-const getAttendance = withUser({}, async ({ user, query, res }) => {
+const getAttendance = withUser({}, async ({ user, req, query, res }) => {
     const target = targetOf(user, query.get("userId"));
     if (target.error) return apiError(res, 403, "forbidden", target.error);
+    if (await refusedOutOfReach(res, user, req, target.userId)) return undefined;
     const config = getConfig();
-    const view = raiderAttendance(target.userId, {
+    const counted = raiderAttendance(target.userId, {
         versionId: versionOf(query, config), config, categoryNames: categoryNamesOf(config), eventUrl: (e) => linkCheck.eventLink(e),
         // #990: the raider's own view never shows "left early"; the orga's view of somebody else does
         neutral: String(target.userId) === String(user.id),
     });
+    // the view counts the categories of every server: by the rank alone only those of its own
+    const view = foreignByRank(user, req, target.userId)
+        ? { ...counted, categories: counted.categories.filter((c) => categoryOnActiveServer(user, req, c.id)) }
+        : counted;
     const profile = profiles.getProfile(target.userId);
     const named = await namerFor([target.userId], config);
     ok(res, { ...named({ ...view, name: profile.name || "" }), own: target.userId === str(user.id), orga: isOrga(user), canEdit: canEditAnyAttendance(user) });

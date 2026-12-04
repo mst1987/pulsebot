@@ -181,7 +181,7 @@ export type KaderPlan = { specs: Record<string, KaderWish>; excluded: string[]; 
 
 /** The kinds of change a Kader's activity log knows (src/services/kader/kaderActivity.js). */
 export type KaderActivityType =
-    | "created" | "added" | "removed" | "state" | "decision" | "interview" | "lead" | "interview_completed" | "interview_reopened"
+    | "created" | "added" | "removed" | "state" | "decision" | "interview" | "wishes" | "lead" | "interview_completed" | "interview_reopened"
     | "vote" | "comment" | "comment_deleted" | "questions" | "setups" | "settings" | "character"
     | "plan" | "plan_applied" | "plan_discarded"
     | "takeover" | "role_given" | "role_removed_kader" | "role_removed_discord" | "role_added_discord";
@@ -356,6 +356,11 @@ export function saveKaderInterview(kaderId: string, userId: string, patch: Kader
     return send("PUT", "/api/kader/interview", { kaderId, userId, ...patch, ...base });
 }
 
+/** Only the wishes, from outside the interview: a conversation nobody began stays open. Same revision check as the interview. */
+export function saveKaderWishes(kaderId: string, userId: string, wishes: KaderWish[], base: KaderBase = {}): Promise<KaderChange> {
+    return send("PUT", "/api/kader/wishes", { kaderId, userId, wishes, ...base });
+}
+
 export function completeKaderInterview(kaderId: string, userId: string): Promise<KaderChange> {
     return send("POST", "/api/kader/interview/complete", { kaderId, userId });
 }
@@ -482,7 +487,7 @@ export function getKaderRoster(kaderId: string): Promise<KaderRosterState> {
     return get<KaderRosterState>(`/api/kader/roster?kader=${encodeURIComponent(kaderId)}`);
 }
 
-export function syncKaderRoster(kaderId: string): Promise<{ rosterId: string; added: number; skipped: number; kept: number; roleFailures: { userId: string; roleId: string; code: string }[] }> {
+export function syncKaderRoster(kaderId: string): Promise<{ rosterId: string; added: number; skipped: number; outsideServer: number; kept: number; roleFailures: { userId: string; roleId: string; code: string }[] }> {
     return send("POST", "/api/kader/roster/sync", { kaderId });
 }
 
@@ -494,8 +499,8 @@ export function getKaderRosterCategories(version = ""): Promise<{ categories: Ka
     return get<{ categories: KaderRosterCategory[] }>(`/api/rosters/options${version ? `?version=${encodeURIComponent(version)}` : ""}`);
 }
 
-/** "Roster anlegen" from a Kader (POST /api/rosters/create, source "kader", full admins). */
-export function createKaderRoster(kaderId: string, input: { name: string; categoryId?: string }): Promise<{ roster: { id: string; name: string }; initial: { added: number; skipped: number; roleFailures: unknown[] } }> {
+/** "Roster anlegen" from a Kader (POST /api/rosters/create, source "kader"). */
+export function createKaderRoster(kaderId: string, input: { name: string; categoryId?: string }): Promise<{ roster: { id: string; name: string }; initial: { added: number; skipped: number; outsideServer: number; roleFailures: unknown[] } }> {
     return send("POST", "/api/rosters/create", { source: "kader", kaderId, name: input.name, ...(input.categoryId ? { categoryId: input.categoryId } : {}) });
 }
 

@@ -10,6 +10,7 @@
 const { CONTENTS, encountersFor, finalBossesFor } = require("../data/tbcContent");
 const { buildClasses } = require("./classes");
 const { buildBuffs } = require("./buffs");
+const { buildDebuffs } = require("./debuffs");
 const { TBC_PROFESSIONS } = require("./professions");
 
 // Per content: size, suggested tanks / healers and the look the bot's event
@@ -63,6 +64,14 @@ module.exports = {
     id: "tbc",
     label: "TBC Anniversary",
     short: "TBC",
+    // Examples for input hints ("e.g. Black Temple on Thursday"), in the terms of this version: `short` and
+    // `tag` are read by people of every language, the rest per language. Test: test/config/gameVersions/examples.test.js.
+    examples: {
+        short: "SSC + TK",
+        tag: "ssc-tk",
+        de: { raid: "Black Temple", raids: "Hyjal + Black Temple", item: "Erstklassiger Manatrank" },
+        en: { raid: "Black Temple", raids: "Hyjal + Black Temple", item: "Super Mana Potion" },
+    },
     // The version's icon in the web admin (#951): the icon the Battle.net launcher shows for it, taken from the
     // game executable, as a file in src/web-client/public/versions/. Classic Era and TBC Anniversary share the
     // WoW Classic launcher icon (the launcher does the same), so the label always stands beside it.
@@ -73,16 +82,24 @@ module.exports = {
     // Main professions for "Mein Profil" (Berufe, gameVersions/professions.js) and their highest skill.
     professions: TBC_PROFESSIONS,
     professionSkillMax: 375,
+    // The level cap (gameVersions.characterLevelMaxOf): a Blizzard profile on another level is
+    // likely the wrong namespace - the character page warns. A version without it never warns.
+    characterLevelMax: 70,
     // The Google raid sheet (utils/setup/fillSetup.js) is laid out for TBC raids only (#751).
     sheetLayout: true,
     // The loot council's content data (#748): BiS lists (Wowhead), the item table (stats, slots, wear rules),
     // the tier/raid filter and the simulation (WoWSims tbc-new). A version without this block has none of it;
     // whether it is used is decided in services/versions/versionCapabilities.js (#761).
     councilContent: { bis: true, sim: true, tiers: true, itemTable: true },
+    // "Raids gleich stark" (#1038): this many item levels from the raid's centre are the weakest/strongest
+    // gear (utils/setup/raidStrength.js) - about one raid tier in TBC; a proposal, the orga decides.
+    balanceItemLevelSpan: 25,
     classes,
     instances,
     // Everything raidBuffs.js/totems.js know is TBC 2.4.3, so nothing is dropped.
     ...buildBuffs(classes),
+    // Curse of Shadow went into Curse of the Elements with 2.4.3.
+    raidDebuffs: buildDebuffs(classes, { exclude: ["cos"] }),
     PLAN,
     // The standard values of Einstellungen → Spielversion (#553, shape and
     // placeholders: stores/settings/versionSettingsSchema.js defaultBlock). The realm is

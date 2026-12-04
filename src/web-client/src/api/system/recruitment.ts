@@ -1,5 +1,6 @@
 import { get, send } from "../client";
 import type { SpecCatalogEntry } from "../../lib/discord/recruitmentSpecs";
+import type { VersionExamples } from "../../lib/app/versionExamples";
 
 export type RecruitmentTemplate = {
     id: string;
@@ -84,6 +85,8 @@ export type RecruitmentData = {
     view: RecruitmentView | "";
     /** The active Discord server's name, "" without one. */
     guildName: string;
+    /** False on a server without the mark (#1073): templates are global until #1097, so the list stays empty. */
+    templatesAvailable: boolean;
     templates: RecruitmentTemplate[];
     editing: RecruitmentTemplate | null;
     editingPost: RecruitmentPost | null;
@@ -100,7 +103,7 @@ export type RecruitmentData = {
     applicationChannelId: string;
     activeGuildId: string;
     /** The versions to filter by and pick for a template (#553). */
-    gameVersions: { id: string; label: string; short: string }[];
+    gameVersions: { id: string; label: string; short: string; examples?: VersionExamples }[];
     /** What an unfiltered page shows and a new template starts with. */
     mainVersion: string;
     /** The link button label a new post starts with, in the active server's language. */

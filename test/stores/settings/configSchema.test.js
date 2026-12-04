@@ -8,7 +8,7 @@
 // before anything loads, exactly as when the fixture was frozen.
 const ENV_KEYS = ["GUILD_ID", "RAIDHELPER_SERVER_ID", "OFFICER_ROLE_ID", "APPLICATION_CHANNEL_ID", "GOOGLE_SPREADSHEET_ID",
     "GOOGLE_SHEET_NAME", "GOOGLE_SHEET_GID", "BLIZZARD_CLIENT_ID", "BLIZZARD_CLIENT_SECRET", "BLIZZARD_REGION", "BLIZZARD_REALM",
-    "BLIZZARD_NAMESPACE", "ADMIN_ROLE_IDS"];
+    "BLIZZARD_NAMESPACE", "ADMIN_ROLE_IDS", "TWITCH_CLIENT_ID", "TWITCH_CLIENT_SECRET"];
 for (const key of ENV_KEYS) delete process.env[key];
 
 jest.mock("fs", () => require("../../helpers/memoryFs").memoryFs());
@@ -17,7 +17,7 @@ const fs = require("fs");
 const { settingsPath } = require("../../../src/config/paths");
 const schema = require("../../../src/stores/settings/configSchema");
 const { getConfig } = require("../../../src/stores/settings/configStore");
-const { listRaidTemplates } = require("../../../src/stores/events/raidTemplateStore");
+const { allRaidTemplates } = require("../../../src/stores/events/raidTemplateStore");
 const { migrateSettings } = require("../../../src/stores/settings/settingsMigration");
 const cases = require("../../fixtures/configSchema/cases.json");
 const frozen = require("../../fixtures/configSchema/golden.json");
@@ -49,7 +49,10 @@ function after542(config) {
         wowheadPath: "classic", softresEdition: "classic", raidsheetId: "", color: "",
     };
     return {
-        ...config, blizzard: credentials, versionSettings: { tbc, classic, forever: { ...EMPTY_BLOCK, blizzardRegion: "eu", wowheadPath: "forever" } },
+        ...config, blizzard: credentials, versionSettings: { tbc, classic, forever: {
+            ...EMPTY_BLOCK, blizzardRegion: "eu", wowheadPath: "forever",
+            armoryUrlTemplate: "https://worldofwarcraft.blizzard.com/de-de/forever/{region}/armory/character/{char}",
+        } },
         versionDefaultsApplied: ["tbc", "classic", "forever"],
     };
 }
@@ -226,7 +229,17 @@ function after921(config, stored = {}) {
     delete rest.logChannelIds;
     return rest;
 }
-const schemaOnly = frozen.map((g, i) => ({ ...g, config: after952(after925(after921(after924(after917(after897(after896(after894(after890(afterAddons(afterDungeonRecords(afterTempVoice(afterSignupCharacters(afterVisuals(afterLaunch(afterEras(afterOrgaRoles(after691(after542(g.config)))))))))))))))), cases[i].config), cases[i].config)) }));
+// The Twitch announcements add the app credentials, empty by default; the streamers live in the server settings.
+const afterTwitch = (config) => ({ ...config, twitch: { clientId: "", clientSecret: "" } });
+// Forever's profile API (2026-11-26): its standard values gained the namespace "profile-forever-{region}",
+// written out with the block's region - an empty namespace of before is filled with it.
+function afterForeverArmory(config) {
+    const forever = config.versionSettings && config.versionSettings.forever;
+    if (!forever || forever.blizzardNamespace) return config;
+    const namespace = `profile-forever-${forever.blizzardRegion || "eu"}`;
+    return { ...config, versionSettings: { ...config.versionSettings, forever: { ...forever, blizzardNamespace: namespace } } };
+}
+const schemaOnly = frozen.map((g, i) => ({ ...g, config: afterForeverArmory(afterTwitch(after952(after925(after921(after924(after917(after897(after896(after894(after890(afterAddons(afterDungeonRecords(afterTempVoice(afterSignupCharacters(afterVisuals(afterLaunch(afterEras(afterOrgaRoles(after691(after542(g.config)))))))))))))))), cases[i].config), cases[i].config)))) }));
 // #927: the start hands Raid-Helper to the server it ran for (the stored raidhelperServerId, else the first
 // server) with the old switch and the .env key (`envKey`, the key itself is never copied) - only for a
 // stored file naming that id; every other server keeps no block and so has Raid-Helper off.
@@ -262,7 +275,24 @@ function migrated952(config, stored) {
     const own = (config.serverSettings || {})[first] || {};
     return { ...out, serverSettings: { ...config.serverSettings, [first]: { ...own, topItems: { tbc: legacy } } } };
 }
-const golden = schemaOnly.map((g, i) => ({ ...g, config: migrated952(migrated925(after927(after924Migrated(afterCategoryVersions(afterPlanning(g.config, cases[i].config || {}), cases[i].config), cases[i].config), cases[i].config), cases[i].config), cases[i].config) }));
+// #1078: sharing Vermerke became a switch per link - the start turns it on once for the links of before
+// between two listed servers; a link onto its own server or off the list shares with nobody and gets none.
+function after1078(config) {
+    const block = config.discordServers;
+    if (!block || !Array.isArray(block.links)) return config;
+    const listed = new Set((block.servers || []).map((server) => server.guildId));
+    const links = block.links.map((link) => (link.from !== link.to && listed.has(link.from) && listed.has(link.to) ? { ...link, shareNotes: true } : link));
+    return { ...config, discordServers: { ...block, links } };
+}
+// #1073: only on a server a full admin marked do roles count for shared data - the start marks every server listed
+// then, once, and notes that in the file; no file or an empty one stays as it is.
+function after1073(config, stored) {
+    const out = Object.keys(stored || {}).length ? { ...config, trustedServersMigrated: true } : config;
+    const block = config.discordServers;
+    if (!block || !Array.isArray(block.servers)) return out;
+    return { ...out, discordServers: { ...block, servers: block.servers.map((server) => ({ ...server, trusted: true })) } };
+}
+const golden = schemaOnly.map((g, i) => ({ ...g, config: after1073(after1078(migrated952(migrated925(after927(after924Migrated(afterCategoryVersions(afterPlanning(g.config, cases[i].config || {}), cases[i].config), cases[i].config), cases[i].config), cases[i].config), cases[i].config)), cases[i].config) }));
 // Read without the start migration: a global #924 field no server block carries yet stays visible (a save
 // in between must not lose it, the next start moves it).
 function unmoved924(config, stored) {
@@ -274,7 +304,7 @@ function unmoved924(config, stored) {
     }
     return out;
 }
-const without542 = (changes) => changes.filter((line) => !line.includes("(#542)") && !line.includes("(#553)") && !line.includes("Planung je Raid-Kategorie") && !line.includes("(#738)") && !line.includes("(#897)") && !line.includes("(#924)") && !line.includes("(#925)") && !line.includes("(#952)"));
+const without542 = (changes) => changes.filter((line) => !line.includes("(#542)") && !line.includes("(#553)") && !line.includes("Planung je Raid-Kategorie") && !line.includes("(#738)") && !line.includes("(#897)") && !line.includes("(#924)") && !line.includes("(#925)") && !line.includes("(#952)") && !line.includes("(#1076)") && !line.includes("(#1078)") && !line.includes("(#1073)"));
 
 const CONFIG_FILE = settingsPath("config.json");
 const TEMPLATES_FILE = settingsPath("raid-templates.json");
@@ -303,7 +333,8 @@ describe("stores/settings/configSchema golden master (#420)", () => {
         it("reads the same as before the split once the start-up migration ran", () => {
             load(c);
             migrateSettings({ log: () => {} });
-            expect(listRaidTemplates()).toEqual(expected.raidTemplates);
+            // the frozen shape is from before the servers (#1076): the originals, without the copies of further servers
+            expect(allRaidTemplates().filter((template) => !template.originId).map(({ guildId: _guildId, originId: _originId, ...template }) => template)).toEqual(expected.raidTemplates);
             expect(getConfig()).toEqual(expected.config);
         });
 
@@ -507,6 +538,18 @@ describe("stores/settings/configSchema server federation (#890)", () => {
             expect(schema.normalizeDiscordServers({ servers: [{ guildId: A, label: "x" }] }).servers[0]).not.toHaveProperty("pug");
         });
 
+        // #1073: the mark "vertrauenswürdig"; off is no field at all, like pug.
+        it("keeps trusted only as true, anything else is off and leaves no field", () => {
+            const out = schema.normalizeServers([
+                { guildId: A, label: "", trusted: true },
+                { guildId: B, label: "", trusted: "true" },
+                { guildId: T, label: "", trusted: false },
+            ]);
+            expect(out).toEqual([{ guildId: A, label: "", trusted: true }, { guildId: B, label: "" }, { guildId: T, label: "" }]);
+            const block = schema.normalizeDiscordServers({ servers: [{ guildId: A, trusted: true }] });
+            expect(schema.normalizeDiscordServers(block).servers).toEqual(block.servers);
+        });
+
         // the migration warns about this one (settingsMigration.migrateDiscordFederation)
         it("does not append the talk server once 10 servers are set", () => {
             const servers = Array.from({ length: 10 }, (_, i) => ({ guildId: String(600000 + i) }));
@@ -543,6 +586,31 @@ describe("stores/settings/configSchema server federation (#890)", () => {
                 { from: B, to: A, channelId: C1 },
             ], [A, B])).toEqual([
                 link(A, B, C1, { versions: ["forever", "tbc"] }), link(A, A, C1), link(B, A, C1),
+            ]);
+        });
+
+        it("keeps the Vermerke switch only when it is really on, off stays out of the file (#1078)", () => {
+            expect(schema.normalizeLinks([
+                { from: A, to: B, channelId: C1, shareNotes: true },
+                { from: B, to: A, channelId: C1, shareNotes: "true" },
+                { from: A, to: A, channelId: C1, shareNotes: 1 },
+                { from: B, to: B, channelId: C1, shareNotes: false },
+            ], [A, B])).toEqual([
+                link(A, B, C1, { shareNotes: true }), link(B, A, C1), link(A, A, C1), link(B, B, C1),
+            ]);
+            const once = schema.normalizeDiscordServers({ servers, links: [{ from: A, to: B, channelId: C1, shareNotes: true }] });
+            expect(once.links).toEqual([link(A, B, C1, { shareNotes: true })]);
+            expect(schema.normalizeDiscordServers(once)).toEqual(once);
+        });
+
+        it("drops the Vermerke switch for a link onto its own server and a partner off the list (#1078)", () => {
+            const OFF = "1100000000000000099";
+            expect(schema.normalizeLinks([
+                { from: A, to: A, channelId: C1, shareNotes: true },
+                { from: A, to: OFF, channelId: C1, shareNotes: true },
+                { from: A, to: B, channelId: C1, shareNotes: true },
+            ], [A, B])).toEqual([
+                link(A, A, C1), link(A, OFF, C1), link(A, B, C1, { shareNotes: true }),
             ]);
         });
 
