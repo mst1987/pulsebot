@@ -40,6 +40,15 @@ describe("characterSheet", () => {
         });
     });
 
+    it("averages the worn items where the summary has no item level (Forever)", async () => {
+        const gear = [{ slot: "HEAD", level: 60 }, { slot: "CHEST", level: 65 }, { slot: "SHIRT", level: 1 }];
+        armory({ "devi ra": { name: "Devi Ra", className: "Druid" } }, { gear });
+        expect((await characterSheet("Devi Ra", "forever")).summary.itemLevel).toBe(63);
+        _resetForTests();
+        armory({ "devi ra": { name: "Devi Ra", className: "Druid" } }, { gear: [...gear, { slot: "LEGS", level: null }] });
+        expect((await characterSheet("Devi Ra", "forever")).summary.itemLevel).toBeNull();
+    });
+
     it("tells a wrong name from an armory that does not answer and one that is not set up", async () => {
         armory({});
         await expect(characterSheet("Devi Ra", "forever")).resolves.toMatchObject({ state: "not_found", gear: [], summary: null });

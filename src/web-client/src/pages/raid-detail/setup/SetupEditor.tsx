@@ -97,6 +97,8 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
     const [editing, setEditing] = useState<string | null>(null);
     // "Namen korrigieren": the profile character whose name is set right, for every raid and roster
     const [renaming, setRenaming] = useState<{ userId: string; key: string } | null>(null);
+    // the profile's character behind the raider shown in the drawer, as the gear's answer named it
+    const [profileOf, setProfileOf] = useState<{ who: string; key: string } | null>(null);
     // counts the corrected characters: the gear is asked again even when only the realm changed
     const [corrected, setCorrected] = useState(0);
     // "Bench mitposten" (#517): null = what the event remembered from the last post (off by default)
@@ -835,6 +837,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
     };
     const ui: Interaction = { held, flash, onHeld, editable: !busy, selected, selectedCharacter, dragging, attendance: data.attendance || {}, extraRoles: data.extraRoles || {}, suggest, onInspect: peekAt, onLeave: unpeek, onPick: pick, onDrop: move, onDrag: drag, onEdit: setEditing, confirmations, pinned: shownId, vermerke: data.vermerke, shortNames: data.lastNames };
     // the profile is the orga's with write access to the roster (POST /api/characters/edit), not every setup editor's
+    const inspectedWho = inspectedPerson ? `${inspectedPerson.userId}|${inspectedPerson.character}` : "";
     const mayRename = !!ctx.user && isOrga(ctx.user) && canAccess(ctx.user, "roster", "write");
     const closeDrawer = () => {
         setPinned(null);
@@ -1115,9 +1118,11 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
                         actions={actions} pinned={selected === shownId}
                         vermerk={data.vermerke?.[inspectedPerson.userId]} canOpenVermerke={canAccess(ctx.user ?? null, "vermerke", "read")}
                         lead={leadOf(inspectedPerson.userId, true)}
+                        rename={mayRename ? { known: profileOf?.who === inspectedWho, onClick: profileOf?.who === inspectedWho && profileOf.key ? () => setRenaming({ userId: inspectedPerson.userId, key: profileOf.key }) : undefined } : undefined}
                         gear={(
                             <GearBlock
-                                key={`${inspectedPerson.userId}|${inspectedPerson.character}|${corrected}`} eventId={eventId} p={inspectedPerson}
+                                key={`${inspectedWho}|${corrected}`} eventId={eventId} p={inspectedPerson}
+                                onProfileKey={(key) => setProfileOf({ who: inspectedWho, key })}
                                 onRename={mayRename ? (key) => setRenaming({ userId: inspectedPerson.userId, key }) : undefined}
                             />
                         )}

@@ -86,8 +86,8 @@ describe("the raider panel's gear", () => {
     it("offers no rename without write access to the roster, nor for a character outside the profile", async () => {
         gear = (c) => gearOf(c, { state: "not_found", gear: [], summary: null, profileKey: c === "Ignis" ? "" : "bruno" });
         const reader = { ...ORGA, access: { raids: { read: true, write: true } } } as unknown as RaidCtx["user"];
-        const { block } = await open("Bruno", reader);
-        expect(within(block).queryByRole("button", { name: t("setup.gear.rename") })).not.toBeInTheDocument();
+        await open("Bruno", reader);
+        expect(screen.queryByRole("button", { name: t("setup.gear.rename") })).not.toBeInTheDocument();
     });
 
     it("points to the signup for a character that is not in the profile", async () => {
@@ -95,6 +95,8 @@ describe("the raider panel's gear", () => {
         const { block } = await open("Ignis");
         expect(block).toHaveTextContent(t("setup.gear.notInProfile"));
         expect(within(block).queryByRole("button", { name: t("setup.gear.rename") })).not.toBeInTheDocument();
+        // the pencil beside the name keeps its place, but there is no profile to change
+        expect(screen.getByRole("button", { name: t("setup.gear.rename") })).toBeDisabled();
     });
 
     it("warns when the armory's character has another class", async () => {
@@ -120,6 +122,16 @@ describe("the raider panel's gear", () => {
 });
 
 describe("correcting the name", () => {
+    it("has its pencil beside the name, for a character the armory knows too", async () => {
+        gear = (c) => gearOf(c);
+        const { u, block } = await open("Bruno");
+        const pencil = screen.getByRole("button", { name: t("setup.gear.rename") });
+        expect(block).not.toContainElement(pencil);
+        expect(pencil.parentElement).toHaveTextContent(/^Bruno/);
+        await u.click(pencil);
+        expect(await screen.findByLabelText(t("profile.edit.armoryField"))).toBeInTheDocument();
+    });
+
     it("takes the character behind a pasted link over and fetches the setup again", async () => {
         gear = (c) => gearOf(c, { state: "not_found", gear: [], summary: null });
         const onChanged = vi.fn();

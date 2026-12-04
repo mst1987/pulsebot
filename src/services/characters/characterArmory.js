@@ -27,6 +27,12 @@ function armoryUrlOf(name, versionId, { realm = "", guildId = "" } = {}) {
     return fillChar(settings.armoryUrlTemplate, name, { region: settings.blizzardRegion, realm: realmSlug(realm) || settings.blizzardRealmSlug });
 }
 
+/** The average of the worn items for a version whose summary has no item level (Forever); null when an item has none. */
+function wornLevel(gear) {
+    const levels = (gear || []).filter((g) => g.slot !== "SHIRT" && g.slot !== "TABARD").map((g) => Number(g.level) || 0);
+    return levels.length && levels.every((l) => l > 0) ? Math.round(levels.reduce((a, b) => a + b, 0) / levels.length) : null;
+}
+
 /** A failed lookup's state: only a 404 speaks about the name. */
 const stateOfError = (e) => (e && e.status === 404 ? "not_found" : "unavailable");
 
@@ -60,7 +66,7 @@ async function characterSheet(name, versionId, { realm = "", guildId = "", now =
             name: s.name || name,
             realm: s.realm || "",
             level: s.level || null,
-            itemLevel: s.itemLevel || null,
+            itemLevel: s.itemLevel || wornLevel(loaded.gear),
             lastLogin: s.lastLogin || null,
             guild: s.guild || "",
             className: profiles.normalizeClass(s.className),
