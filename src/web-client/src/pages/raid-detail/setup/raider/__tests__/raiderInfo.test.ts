@@ -5,7 +5,7 @@ import type { SetupGear } from "../../../../../api";
 import type { EnchantItem, GearEnchants } from "../../../../../api/events/setupGear";
 import { inLang } from "../../../../../test/i18n";
 import { MAGE, PRIEST, person, storedSetup } from "../../../../../test/fixtures/setupEditor";
-import { armoryText, enchantLine, enchantMessage, enchantText, enchantTodos, othersWith, otherClassOf, pointsOf, qualityLine, wornText } from "../raiderInfo";
+import { armoryText, enchantLine, enchantMessage, enchantText, enchantTodos, othersWith, otherClassOf, pointsOf, qualityCounts, wornText } from "../raiderInfo";
 
 const STR9 = { id: "1885", label: "Stärke +9", labelEn: "Strength +9" };
 const STR5 = { id: "856", label: "Stärke +5", labelEn: "Strength +5" };
@@ -43,8 +43,8 @@ describe("enchants in words", () => {
         expect(enchantLine(checked([item("CHEST", "best"), item("BACK", "ok")]))).toBe("Alle 2 Enchants passen");
         expect(enchantLine(checked([FEET, WRIST]))).toBe("1 Enchant fehlt · 1 ist schwach");
         expect(enchantTodos(checked([item("CHEST", "best"), FEET, WRIST]))).toEqual([
-            { slot: "FEET", tone: "bad", text: "Stärke +9 oder Kreuzfahrer" },
-            { slot: "WRIST", tone: "warn", text: "Stärke +9 statt Stärke +5" },
+            { slot: "FEET", tone: "bad", better: "Stärke +9 oder Kreuzfahrer", worn: "" },
+            { slot: "WRIST", tone: "warn", better: "Stärke +9", worn: "Stärke +5" },
         ]);
     });
 
@@ -88,7 +88,7 @@ describe("what matters most", () => {
 describe("the rest", () => {
     it("counts the quality of the worn items without shirt and tabard", () => {
         const g = (slot: string, quality: string) => ({ slot, itemId: 1, name: "", quality, level: 1, enchants: [], enchantIds: [], sockets: [], iconUrl: "" });
-        expect(qualityLine(gearOf({ gear: [g("HEAD", "RARE"), g("NECK", "EPIC"), g("LEGS", "RARE"), g("SHIRT", "COMMON")] }))).toBe("1 episch, 2 selten");
+        expect(qualityCounts(gearOf({ gear: [g("HEAD", "RARE"), g("NECK", "EPIC"), g("LEGS", "RARE"), g("SHIRT", "COMMON")] }))).toEqual([{ quality: "EPIC", text: "1 episch" }, { quality: "RARE", text: "2 selten" }]);
     });
 
     it("counts who else in the groups brings a buff, not the bench and not themselves", () => {

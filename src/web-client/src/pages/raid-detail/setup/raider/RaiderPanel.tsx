@@ -10,7 +10,7 @@
 //   the actions, pinned at the bottom (RaiderActions)
 // It scrolls inside itself and never moves the actions. The hover info beside a line
 // is the short form (SlotTip.tsx).
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { SetupAttendance, SetupCharacter, SetupPerson, StoredSetup } from "../../../../api";
 import type { VermerkShort } from "../../../../api/roster/vermerke";
 import { classColorProps } from "../../../../components/character/ClassSpec";
@@ -18,6 +18,7 @@ import { IconButton } from "../../../../components/ui/Button";
 import WowIcon from "../../../../components/ui/icons/WowIcon";
 import { CrownIcon, EditIcon } from "../../../../components/ui/icons/icons";
 import { useT } from "../../../../i18n";
+import { itemQualityProps } from "../../../../lib/wow/itemQuality";
 import { wowIconUrl } from "../../../../lib/wow/wowIcon";
 import { classLabel, roleLabel, specLabel } from "../../../../lib/wow/wowNames";
 import SpecTile from "../../SpecTile";
@@ -27,7 +28,7 @@ import { Paperdoll } from "./Paperdoll";
 import { RaiderActions, type RaiderActionSet } from "./RaiderActions";
 import { RaiderBrings, RaiderFacts, type Place } from "./RaiderFacts";
 import { RaiderFolds } from "./RaiderFolds";
-import { enchantLine, pointsOf, qualityLine } from "./raiderInfo";
+import { enchantLine, pointsOf, qualityCounts } from "./raiderInfo";
 import { useRaiderData } from "./useRaiderData";
 
 /** "Magier (Feuer), Fernkampf" */
@@ -70,7 +71,8 @@ function PanelOf({ eventId, raid, p, setup, place, attendance, signup, vermerk, 
     const found = gear.data?.state === "found" && gear.data.gear.length > 0 ? gear.data : null;
     const calm = (found && enchantLine(found.enchants)) || t("setup.panel.nothing");
     const known = first || ((gear.data || gear.error) && !gear.checking);
-    const under = more.length ? more.map((m) => m.text).join(" · ") : found ? qualityLine(found) : first?.key === "armory" ? t("setup.panel.notChecked") : "";
+    const under = more.length ? more.map((m) => m.text).join(" · ") : first?.key === "armory" ? t("setup.panel.notChecked") : "";
+    const qualities = !more.length && found ? qualityCounts(found) : [];
     const others = (p.characters || []).filter((c) => c.character.toLowerCase() !== p.character.toLowerCase());
     const specs = onSpec && (p.classSpecs || []).length > 1 ? p.classSpecs! : [];
 
@@ -98,7 +100,9 @@ function PanelOf({ eventId, raid, p, setup, place, attendance, signup, vermerk, 
                     {known
                         ? <b className={first?.tone ? `rdr-${first.tone}` : undefined} data-tip={first?.key === "raidId" ? first.text : undefined} data-tip-sub={first?.key === "raidId" ? t("setup.raidId.sub") : undefined}>{first ? first.text : calm}</b>
                         : <b className="rdr-muted">…</b>}
-                    <span className="rdr-muted" data-tip={more.length > 1 ? under : undefined}>{under}</span>
+                    <span className="rdr-muted" data-tip={more.length > 1 ? under : undefined}>
+                        {qualities.length ? qualities.map((q, i) => <Fragment key={q.quality}>{i > 0 && ", "}<span {...itemQualityProps(q.quality)}>{q.text}</span></Fragment>) : under}
+                    </span>
                 </div>
                 <Paperdoll p={p} gear={gear.data} failed={!!gear.error} loading={!gear.data && !gear.error} onRetry={() => void gear.reload()} onRename={rename} />
                 <RaiderFacts

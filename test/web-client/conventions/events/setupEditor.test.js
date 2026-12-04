@@ -57,7 +57,7 @@ describe("setup editor conventions", () => {
     });
 
     it("opens the raider panel as a drawer that scrolls itself, its actions always in view", () => {
-        expect(css).toMatch(/\.se-drawer \{\s*position: fixed;[^}]*width: min\(440px, calc\(100vw - 32px\)\)/);
+        expect(css).toMatch(/\.se-drawer \{\s*position: fixed;[^}]*width: min\(480px, calc\(100vw - 32px\)\)/);
         expect(panel).toMatch(/\.rdr \{[^}]*display: flex; flex-direction: column/);
         expect(panel).toMatch(/\.rdr-scroll \{[^}]*overflow-y: auto/);
         expect(panel).toMatch(/\.rdr-foot \{ flex: none;/);

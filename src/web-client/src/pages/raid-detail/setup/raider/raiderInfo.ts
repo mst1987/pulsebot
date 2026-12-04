@@ -75,15 +75,15 @@ export function pointsOf(p: SetupPerson, { confirmation, vermerk, gear }: { conf
 
 const QUALITIES = ["LEGENDARY", "EPIC", "RARE", "UNCOMMON", "COMMON", "POOR"];
 
-/** "3 episch, 13 selten, 1 ungewöhnlich" - the worn items by quality. */
-export function qualityLine(gear: SetupGear): string {
+/** "3 episch", "13 selten", "1 ungewöhnlich" - the worn items by quality. */
+export function qualityCounts(gear: SetupGear): { quality: string; text: string }[] {
     const counts = new Map<string, number>();
     for (const g of gear.gear) {
         if (g.slot === "SHIRT" || g.slot === "TABARD") continue;
         const q = qualityName(g.quality);
         counts.set(q, (counts.get(q) || 0) + 1);
     }
-    return QUALITIES.filter((q) => counts.get(q)).map((q) => t(`setup.panel.quality.${q}`, { count: counts.get(q) || 0 })).join(", ");
+    return QUALITIES.filter((q) => counts.get(q)).map((quality) => ({ quality, text: t(`setup.panel.quality.${quality}`, { count: counts.get(quality) || 0 }) }));
 }
 
 /** How many others in the groups bring the same buff. */
@@ -91,11 +91,11 @@ export function othersWith(setup: StoredSetup, userId: string, buff: SetupBuff):
     return setup.groups.flatMap((g) => g.slots).filter((s) => s.userId !== userId && (s.brings || []).some((b) => b.key === buff.key)).length;
 }
 
-/** What to do about the enchants, one line per item. */
-export function enchantTodos(e: GearEnchants | null | undefined): { slot: string; tone: Tone; text: string }[] {
+/** What to do about the enchants, one line per item; `worn` = what it replaces, "" where nothing is on the item. */
+export function enchantTodos(e: GearEnchants | null | undefined): { slot: string; tone: Tone; better: string; worn: string }[] {
     return (e?.items || []).filter((i) => i.status === "missing" || i.status === "weak").map((i) => {
         const better = i.better.map((b) => enchantText(b)).join(t("setup.panel.or"));
-        return { slot: i.slot, tone: enchantTone(i), text: i.status === "weak" ? t("setup.panel.instead", { better, worn: wornText(i) }) : better };
+        return { slot: i.slot, tone: enchantTone(i), better, worn: i.status === "weak" ? wornText(i) : "" };
     });
 }
 
@@ -103,6 +103,6 @@ export function enchantTodos(e: GearEnchants | null | undefined): { slot: string
 export function enchantMessage(p: SetupPerson, e: GearEnchants, raid: string): string {
     return [
         t("setup.panel.message", { name: p.character, raid }),
-        ...enchantTodos(e).map((d) => `${SLOT_LABELS[d.slot] || d.slot}: ${d.text}`),
+        ...enchantTodos(e).map((d) => `${SLOT_LABELS[d.slot] || d.slot}: ${d.better}${d.worn && ` ${t("setup.panel.instead")} ${d.worn}`}`),
     ].join("\n");
 }

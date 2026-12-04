@@ -70,14 +70,22 @@ async function open(character: string) {
 
 describe("the enchant check at the items", () => {
     it("says what is missing and what is weak, with the better one in the tooltip", async () => {
-        await open("Bruno");
+        const user = await open("Bruno");
+        const tip = () => screen.getAllByRole("tooltip").find((e) => e.classList.contains("rdr-tip"))!;
         const missing = within(panel()).getByText(t("setup.panel.noEnchant"));
         expect(missing).toHaveClass("rdr-bad");
-        expect(missing.parentElement).toHaveAttribute("data-tip-sub", "Kein Enchant. Passend: Beweglichkeit +7");
+        await user.hover(missing);
+        expect(tip()).toHaveTextContent("StiefelFüße · Gegenstandsstufe 60Kein EnchantPassendBeweglichkeit +7");
+        expect(within(tip()).getByText("Stiefel")).toHaveClass("item-quality");
+        expect(within(tip()).getByText("Kein Enchant")).toHaveClass("rdr-bad");
+        expect(within(tip()).getByText("Beweglichkeit +7")).toHaveClass("rdr-good");
         const weak = within(panel()).getByText("Stärke +5");
         expect(weak).toHaveClass("rdr-warn");
-        expect(weak.parentElement).toHaveAttribute("data-tip-sub", "Stärke +5\nBesser: Stärke +9");
-        expect(within(panel()).getByText("Alle Werte +4").className).toBe("");
+        await user.hover(weak);
+        expect(tip()).toHaveTextContent("ArmschienenHandgelenk · Gegenstandsstufe 60Stärke +5BesserStärke +9");
+        expect(within(tip()).getByText("Stärke +5")).toHaveClass("rdr-warn");
+        expect(within(panel()).getByText("Alle Werte +4")).toHaveClass("rdr-good");
+        expect(within(panel()).getByText("Brustplatte")).toHaveClass("item-quality");
         // the link says it too, for who does not see the colour
         expect(within(panel()).getByRole("link", { name: "Füße: Stiefel, kein Enchant" })).toBeInTheDocument();
         // nothing else to settle: the enchants are the first line, the quality under it

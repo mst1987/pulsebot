@@ -83,7 +83,10 @@ function Preparation({ p, gear, raid, onCopied }: { p: SetupPerson; gear: SetupG
                 {todos.map((d) => (
                     <li key={d.slot}>
                         <span className={`rdr-list-slot rdr-${d.tone}`}>{SLOT_LABELS[d.slot] || d.slot}</span>
-                        <span className="rdr-list-words">{d.text}</span>
+                        <span className="rdr-list-words">
+                            <span className="rdr-good">{d.better}</span>
+                            {d.worn && <> <span className="rdr-muted">{t("setup.panel.instead")}</span> <span className="rdr-warn">{d.worn}</span></>}
+                        </span>
                     </li>
                 ))}
             </ul>

@@ -2,7 +2,8 @@
 // them, the enchant beside each, the few numbers of the role in the middle and the
 // weapons underneath (modelled on the game's character frame and the armory page).
 //
-// A missing enchant stands in red, one with a better alternative in amber
+// The item's name stands in its quality colour, the enchant under it in the game's
+// green - in amber where there is a better one, in red where it is missing
 // (src/utils/gear/enchantCheck.js). A character the armory does not know is mostly
 // a wrong name: then the middle says so, with the way out for who may change the
 // profile. The window keeps its height through loading, gear and hint.
@@ -13,11 +14,12 @@ import { useT } from "../../../../i18n";
 import { fmtMs } from "../../../../lib/format";
 import { SLOT_LABELS } from "../../../../lib/roster/rosterView";
 import { formatStat, statsForRole } from "../../../../lib/wow/charStats";
-import { itemQualityColor } from "../../../../lib/wow/itemQuality";
+import { itemQualityColor, itemQualityProps } from "../../../../lib/wow/itemQuality";
 import { refreshWowheadLinks } from "../../../../lib/wow/wowheadTooltips";
 import { wowIconUrl } from "../../../../lib/wow/wowIcon";
 import { Button } from "../../../../components/ui/Button";
 import { EditIcon, ExternalIcon } from "../../../../components/ui/icons/icons";
+import RichTip from "../../../../components/ui/overlay/RichTip";
 import { GEAR_BOTTOM, GEAR_LEFT, GEAR_RIGHT, gearWowheadUrl } from "../../../history/charGear";
 import { armoryText, enchantText, wornText, enchantTone } from "./raiderInfo";
 
@@ -29,14 +31,12 @@ function Slot({ slot, item, enchant, path, right = false }: { slot: string; item
 
     const name = item.name || label;
     const missing = enchant?.status === "missing";
-    const tone = enchantTone(enchant);
-    const weak = enchant?.status === "weak";
+    const tone = enchantTone(enchant) || "good";
     const worn = enchant ? wornText(enchant, true) : armoryText(item.enchants[0] || "");
     const line = missing ? t("setup.panel.noEnchant") : worn;
     const better = (enchant?.better || []).map((b) => enchantText(b)).join(t("setup.panel.or"));
-    const tipSub = missing ? t("setup.panel.fits", { better })
-        : weak ? `${wornText(enchant!)}\n${t("setup.panel.better", { better })}`
-            : (enchant ? wornText(enchant) : worn) || t("setup.panel.nothingOnIt");
+    const full = missing ? t("setup.panel.enchantMissing") : enchant ? wornText(enchant) : worn;
+    const quality = itemQualityProps(item.quality);
 
     const style = { "--gq": itemQualityColor(item.quality) || "var(--line)" } as CSSProperties;
     const icon = <img src={item.iconUrl || wowIconUrl("")} alt="" loading="lazy" />;
@@ -48,10 +48,15 @@ function Slot({ slot, item, enchant, path, right = false }: { slot: string; item
             {href
                 ? <a className="rdr-slot-icon" style={style} href={href} target="_blank" rel="noopener noreferrer" aria-label={aria}>{icon}</a>
                 : <span className="rdr-slot-icon" style={style} role="img" aria-label={aria} data-tip={name} data-tip-sub={item.enchants.join("\n") || label}>{icon}</span>}
-            <span className="rdr-slot-text" data-tip={name} data-tip-sub={tipSub} aria-hidden="true">
-                <small>{label}</small>
-                {line && <span className={tone ? `rdr-${tone}` : undefined}>{line}</span>}
-            </span>
+            <RichTip
+                anchorClass="rdr-slot-text" className="rdr-tip" width={270} tabStop={false} edge={itemQualityColor(item.quality) || undefined}
+                trigger={<><small {...quality}>{name}</small>{line && <span className={`rdr-${tone}`}>{line}</span>}</>}
+            >
+                <b {...quality}>{name}</b>
+                <small>{[label, item.level ? `${t("setup.gear.itemLevel")} ${item.level}` : ""].filter(Boolean).join(" · ")}</small>
+                <p className={full ? `rdr-${tone}` : "rdr-muted"}>{full || t("setup.panel.nothingOnIt")}</p>
+                {better && tone !== "good" && <p><small>{t(missing ? "setup.panel.fits" : "setup.panel.better")}</small><span className="rdr-good">{better}</span></p>}
+            </RichTip>
         </div>
     );
 }

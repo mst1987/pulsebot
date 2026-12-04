@@ -105,6 +105,8 @@
     /* WoW item quality; on the light theme epic and uncommon get a darker shade */
     --q-uncommon: #1eff00; --q-rare: #0070dd; --q-epic: #a335ee; --q-legendary: #ff8000;
     --q-uncommon-light: #178a00; --q-epic-light: #7b1fc4;
+    /* an enchant on a worn item: the green the game writes it in, a little calmer */
+    --enchant: #4fd644;
     /* Dungeon-Bestzeiten: the three medals of the LevelHelper addon, as small square fields */
     --medal-gold: #e2b53b; --medal-silver: #c4ccd6; --medal-bronze: #c57f4a;
     /* loot council: a worn item without enchant, the third need step */
@@ -176,7 +178,7 @@
         --text: #1d1c1a; --muted: #68665f; --line: #dcdad4; --line-soft: #e8e6e0;
         --high: #c0392b; --high-bg: rgba(192, 57, 43, .10);
         --medium: #a0621c; --medium-bg: rgba(160, 98, 28, .10);
-        --good: #2b8a3e; --good-bg: rgba(43, 138, 62, .10); --go: #2b8a3e; --go-ink: #fff;
+        --good: #2b8a3e; --good-bg: rgba(43, 138, 62, .10); --go: #2b8a3e; --go-ink: #fff; --enchant: #178a00;
         --accent: #b84f26; --accent-2: #2f7c74; --accent-soft: rgba(184, 79, 38, .10); --accent-ink: #ffffff;
         --ctl-arrow: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b616e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
         --ctl-arrow-hi: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b84f26' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -218,7 +220,7 @@
     --text: #1d1c1a; --muted: #68665f; --line: #dcdad4; --line-soft: #e8e6e0;
     --high: #c0392b; --high-bg: rgba(192, 57, 43, .10);
     --medium: #a0621c; --medium-bg: rgba(160, 98, 28, .10);
-    --good: #2b8a3e; --good-bg: rgba(43, 138, 62, .10); --go: #2b8a3e; --go-ink: #fff;
+    --good: #2b8a3e; --good-bg: rgba(43, 138, 62, .10); --go: #2b8a3e; --go-ink: #fff; --enchant: #178a00;
     --accent: #b84f26; --accent-2: #2f7c74; --accent-soft: rgba(184, 79, 38, .10); --accent-ink: #ffffff;
     --ctl-arrow: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b616e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     --ctl-arrow-hi: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b84f26' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
