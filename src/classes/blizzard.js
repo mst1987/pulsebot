@@ -91,6 +91,28 @@ const TBC_GEM_NAME_BY_TEXT = {
     "+12 spell critical strike rating and 3% increased critical spell damage": "Chaotic Skyfire Diamond",
 };
 
+/**
+ * What an item is for its enchant (utils/gear/enchantCheck.js): `kind` twoHand | oneHand |
+ * offWeapon | shield | held | ranged | none (a wand, a thrown weapon, a relic: nothing to enchant),
+ * and the permanent enchant's id - never an oil's or a poison's, which the API lists beside it.
+ * Both only where the API says so; an item without keeps today's shape.
+ */
+const ITEM_KINDS = {
+    TWOHWEAPON: "twoHand", WEAPON: "oneHand", WEAPONMAINHAND: "oneHand", WEAPONOFFHAND: "offWeapon",
+    SHIELD: "shield", HOLDABLE: "held", RANGED: "ranged", RANGEDRIGHT: "ranged", THROWN: "none", RELIC: "none",
+};
+const WAND_SUBCLASS = 19;
+function enchantOf(it) {
+    const out = {};
+    let kind = ITEM_KINDS[(it.inventory_type && it.inventory_type.type) || ""] || "";
+    if (kind === "oneHand" && it.slot && it.slot.type === "OFF_HAND") kind = "offWeapon";
+    if (kind === "ranged" && it.item_subclass && it.item_subclass.id === WAND_SUBCLASS) kind = "none";
+    if (kind) out.kind = kind;
+    const permanent = (it.enchantments || []).find((e) => e.enchantment_id && e.enchantment_slot && e.enchantment_slot.type === "PERMANENT");
+    if (permanent) out.enchantId = permanent.enchantment_id;
+    return out;
+}
+
 /** What an item gives as `{ stats: [{ type: "STAMINA", value }] }`, `{}` without any - their sum stands in for a missing /statistics. */
 function itemStatsOf(it) {
     const stats = (it.stats || [])
@@ -331,6 +353,7 @@ class Blizzard {
                 enchantIds,
                 sockets,
                 iconUrl: "",
+                ...enchantOf(it),
                 ...itemStatsOf(it),
             };
         });

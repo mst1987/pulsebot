@@ -6,11 +6,9 @@
     "gear": {
         "title": "Gear",
         "armory": "Armory",
-        "itemLevel": "item level",
-        "itemLevelShort": "Item level {level}",
+        "itemLevel": "Item level",
         "level": "Level {level}",
         "lastLogin": "last online {date}",
-        "emptySlot": "empty",
         "noGear": "The armory knows the character but shows no gear.",
         "fromItems": "From the items only",
         "fromItemsSub": "The armory shows no totals for this character. This is what the gear adds up to.",
@@ -20,7 +18,6 @@
         "rename": "Correct the name",
         "renameSub": "Counts everywhere: profile, rosters, signups and the setups of coming raids.",
         "otherClass": "In the armory: {cls}",
-        "otherClassSub": "This is probably another character. Is the name right?",
         "unavailable": "The armory is not answering right now.",
         "notConfigured": "No armory access is set up for this game version.",
         "retry": "Try again",
@@ -45,6 +42,88 @@
             "parry": "Parry",
             "block": "Block"
         }
+    },
+    "panel": {
+        "nothing": "Nothing to settle",
+        "notInArmory": "Not in the armory",
+        "notChecked": "Enchants and gear cannot be checked",
+        "signedAs": "Signed up as \"{status}\"",
+        "enchantsFine": {
+            "one": "The enchant fits",
+            "other": "All {count} enchants fit"
+        },
+        "enchantsMissing": {
+            "one": "1 enchant missing",
+            "other": "{count} enchants missing"
+        },
+        "enchantsWeak": {
+            "one": "1 is weak",
+            "other": "{count} are weak"
+        },
+        "enchantsNothing": "All enchants fit.",
+        "quality": {
+            "LEGENDARY": "{count} legendary",
+            "EPIC": "{count} epic",
+            "RARE": "{count} rare",
+            "UNCOMMON": "{count} uncommon",
+            "COMMON": "{count} common",
+            "POOR": "{count} poor"
+        },
+        "noEnchant": "no enchant",
+        "nothingOnIt": "No enchant needed",
+        "fits": "No enchant. Fits: {better}",
+        "better": "Better: {better}",
+        "or": " or ",
+        "instead": "{better} instead of {worn}",
+        "online": "Online {date}",
+        "none": "–",
+        "signup": "Signup",
+        "signedAt": "Signed up on",
+        "signedAtTip": "Signed up since {date}",
+        "ofRaids": "({attended} of {total})",
+        "missed": "Missed:\n{list}",
+        "lastBench": "Last benched",
+        "raidId": "Raid ID",
+        "raidIdFree": "free",
+        "raidIdTaken": "used",
+        "place": "Place",
+        "signoffs": "Sign-offs",
+        "signoffsTip": "Signed off at short notice or after the setup, last 180 days",
+        "signoffsCount": {
+            "one": "1 short notice",
+            "other": "{count} short notice"
+        },
+        "afterSetup": "after the setup",
+        "vermerkWhy": "Reason",
+        "note": "Comment",
+        "quote": "\"{text}\"",
+        "bringsNothing": "No buffs for others",
+        "nobodyElse": "nobody else",
+        "othersToo": {
+            "one": "1 other too",
+            "other": "{count} others too"
+        },
+        "history": "History",
+        "historyNone": "No raids and no loot yet.",
+        "lastRaid": "last raid {date}",
+        "noRaid": "no raids yet",
+        "lastLoot": "last item {date}",
+        "noLoot": "no loot",
+        "preparation": "Enchants",
+        "copy": "Copy as message",
+        "copySub": "A short text with the missing enchants, to paste into Discord.",
+        "copied": "Message copied.",
+        "copyFailed": "Copying did not work.",
+        "message": "Hi {name}, please have a look at your enchants before the raid ({raid}):",
+        "role": "Role",
+        "roleNone": "nothing special",
+        "leads": "leads {list}",
+        "alsoAs": "also as {role}",
+        "placeIn": "Place",
+        "placeInSub": "Into the group this raider helps most, else onto the first free place.",
+        "placeFull": "All groups are full.",
+        "toBench": "To the bench",
+        "toBenchSub": "As a substitute."
     },
     "person": {
         "tip": {

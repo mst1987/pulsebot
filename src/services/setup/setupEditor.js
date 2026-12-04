@@ -634,11 +634,10 @@ function partyBenefits(table, specKey, memberSpecs) {
  * `fit`: for every *other* group how many would profit if they stood there, so
  * the editor can glow the sensible place while somebody is dragged.
  */
-function withBuffInfo(person, group, groups, table) {
-    const spec = person.spec;
+function buffInfoOf(spec, userId, group, groups, table) {
     const brings = [];
     if (group) {
-        const mates = group.slots.filter((s) => s.userId !== person.userId).map((s) => s.spec);
+        const mates = group.slots.filter((s) => s.userId !== userId).map((s) => s.spec);
         for (const b of partyBenefits(table, spec, mates)) brings.push({ ...b, scope: "party" });
     }
     for (const b of table.raidBuffs) {
@@ -650,7 +649,14 @@ function withBuffInfo(person, group, groups, table) {
         const total = partyBenefits(table, spec, g.slots.map((s) => s.spec)).reduce((n, b) => n + b.count, 0);
         if (total) fit[g.index] = total;
     }
-    return { ...person, brings, fit };
+    return { brings, fit };
+}
+
+/** On bench and pool also for every character they signed up with: the panel shows the one whose line was clicked. */
+function withBuffInfo(person, group, groups, table) {
+    const of = (spec) => buffInfoOf(spec, person.userId, group, groups, table);
+    const characters = !group && (person.characters || []).length > 1 ? { characters: person.characters.map((c) => ({ ...c, ...of(c.spec) })) } : {};
+    return { ...person, ...of(person.spec), ...characters };
 }
 
 /** The editor's lineup with `brings` and `fit` on every raider (draft only — the approved copy stays plain). */
@@ -871,7 +877,7 @@ function editorView(event, { canWrite = false, names = {}, signups = [], hasApiK
     return {
         ...head,
         // one instance per raid ID: who already stands in another raid of it is marked (a hint, no block)
-        setup: lineup ? markLineup(withCharacters(withBuffInfoAll(lineup, table), signups, table), taken) : null,
+        setup: lineup ? markLineup(withBuffInfoAll(withCharacters(lineup, signups, table), table), taken) : null,
         // how many signed-up raiders the other raids of the group hold (they are left out of "Angemeldet")
         placedElsewhere: elsewhere.size,
         // per raider: attendance and how sure the character link is — only on the page load, the client keeps it across moves

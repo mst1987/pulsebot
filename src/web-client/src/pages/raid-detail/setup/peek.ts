@@ -1,5 +1,5 @@
 // The peek (#setup-bar): a raider's info beside their line while the mouse rests
-// on it or the keyboard focus is there — the same SlotTip the drawer shows, read
+// on it or the keyboard focus is there — the short form of the drawer's panel (SlotTip), read
 // only. The editor (SetupEditor.tsx) holds which line it is and shows it after
 // PEEK_DELAY_MS; a click still pins the drawer with the actions.
 import type { FocusEvent, PointerEvent } from "react";

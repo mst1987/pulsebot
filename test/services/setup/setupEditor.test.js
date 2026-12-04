@@ -480,6 +480,15 @@ describe("editorView's buff info and attendance", () => {
         expect(view.setup.pool[0].brings.some((b) => b.scope === "raid")).toBe(true);
     });
 
+    it("says it for every further character of somebody not placed yet, so the panel can show the one clicked", () => {
+        const signup = { userId: "priest", status: "signed", character: "Heil", spec: "Priest-Holy", characters: [{ character: "Heil", spec: "Priest-Holy" }, { character: "Bums", spec: "Shaman-Enhancement" }] };
+        const view = editor.editorView(draft(), { canWrite: true, signups: [signup] });
+        const [heal, sham] = view.setup.pool.find((p) => p.userId === "priest").characters;
+        expect(heal.brings).toEqual(view.setup.pool[0].brings);
+        // two groups of melees: a shaman helps both, a holy priest none of them
+        expect(sham.fit[2]).toBeGreaterThan(heal.fit[2] || 0);
+    });
+
     it("counts Windfury for the group in TBC and for the whole raid in Forever", () => {
         const scopeOf = (versionId) => editor.editorView({ ...draft(), versionId }, { canWrite: true, signups: [] })
             .setup.groups[0].slots[0].brings.filter((b) => b.key === "windfury").map((b) => b.scope);

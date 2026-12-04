@@ -10,7 +10,7 @@ import * as client from "../../../../api/client";
 import type { SetupEditorData, SetupLootCheck, SetupLootStatus } from "../../../../api";
 import { t } from "../../../../i18n";
 import { renderPage } from "../../../../test/render";
-import { editorData, setupCtx } from "../../../../test/fixtures/setupEditor";
+import { raiderAnswer, editorData, setupCtx } from "../../../../test/fixtures/setupEditor";
 import SetupEditor from "../SetupEditor";
 import { LootPanel } from "../LootPanel";
 import { clock } from "../setupText";
@@ -117,7 +117,7 @@ describe("Loot verteilen im Setup-Editor (#1037)", () => {
     let page: SetupEditorData;
     beforeEach(() => {
         page = lootData();
-        vi.mocked(client.get).mockImplementation(() => Promise.resolve(page));
+        vi.mocked(client.get).mockImplementation((path: string) => Promise.resolve(raiderAnswer(path) ?? page));
         vi.mocked(client.send).mockImplementation(() => Promise.resolve(page));
     });
     afterEach(() => vi.useRealTimers());
@@ -154,7 +154,7 @@ describe("Loot verteilen im Setup-Editor (#1037)", () => {
         await user.click(screen.getByRole("button", { name: t("setup.line.details") }));
         const running = lootData({ ...STORED, counts: null, at: 0, job: { status: "running", error: "" }, progress: { done: 0, total: 40 } }, undefined);
         vi.mocked(client.send).mockImplementation(() => Promise.resolve(running));
-        vi.mocked(client.get).mockImplementation(() => Promise.resolve(running));
+        vi.mocked(client.get).mockImplementation((path: string) => Promise.resolve(raiderAnswer(path) ?? running));
         await user.click(screen.getByRole("button", { name: t("setup.loot.load") }));
         const posts = () => vi.mocked(client.send).mock.calls.filter(([m, p]) => m === "POST" && p === "/api/raids/setup/propose");
         expect(posts()[0][2]).toMatchObject({ loadLoot: true });
@@ -162,7 +162,7 @@ describe("Loot verteilen im Setup-Editor (#1037)", () => {
 
         // the job finishes during the polling: the hint appears, the setup and the details stay
         page = lootData({ ...STORED, job: { status: "done", error: "" } });
-        vi.mocked(client.get).mockImplementation(() => Promise.resolve(page));
+        vi.mocked(client.get).mockImplementation((path: string) => Promise.resolve(raiderAnswer(path) ?? page));
         vi.mocked(client.send).mockImplementation(() => Promise.resolve(page));
         await act(async () => { await new Promise((r) => setTimeout(r, 3100)); });
         expect(await screen.findByText(t("setup.loot.loaded"))).toBeInTheDocument();

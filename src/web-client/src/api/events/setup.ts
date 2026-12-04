@@ -43,6 +43,9 @@ export type SetupCharacter = {
     specLabel: string;
     specIcon: string;
     raidIdTaken?: SetupRaidIdTaken;
+    /** as on the person, for this character - bench and "Angemeldet" only */
+    brings?: SetupBuff[];
+    fit?: Record<string, number>;
 };
 
 /** A raider in a group or on the bench, decorated for the page. */
@@ -235,6 +238,8 @@ export type SetupEditorData = {
     /** By user id; only on the page load — the page keeps it across moves. */
     attendance?: Record<string, SetupAttendance>;
     signupCount?: number;
+    /** Orga only, by user id: since when they are signed up (ms) and the raider's own words with it. */
+    signupNotes?: Record<string, { at: number; comment: string }>;
     /**
      * #1035: how many raids in total the signups fill — ceil(signups / size), at most 8, then one less while they
      * would fill a raid below SPLIT_MIN_FILL (70 %): 26 for a 25-man → 1, 35 → 2, 53 → 3. 0 without signups.

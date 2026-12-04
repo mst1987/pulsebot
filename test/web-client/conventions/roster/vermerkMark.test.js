@@ -2,8 +2,8 @@
 // and the .vm-mark rules in src/web-client/src/styles/ui.css).
 //
 // On a phone the names get the whole width: the mark is hidden there by one
-// rule in ui.css. The setup's shadowban line (ShadowbanPoolLine) and the slot
-// drawer (SlotTip) draw LevelMark directly, without .vm-mark, so they stay on
+// rule in ui.css. The setup's shadowban line (ShadowbanPoolLine), the raider
+// panel (RaiderFacts) and its short form (SlotTip) draw LevelMark directly, without .vm-mark, so they stay on
 // a phone. Module stylesheets never style .vm-mark (cssNamespaces) - they pass
 // their own class through VermerkMark's className.
 const fs = require("fs");
@@ -23,7 +23,7 @@ describe("note mark beside a name", () => {
     });
 
     it("leaves the shadowban line and the slot drawer on a phone (LevelMark, not VermerkMark)", () => {
-        for (const file of ["pool/ShadowbanPoolLine.tsx", "SlotTip.tsx"]) {
+        for (const file of ["pool/ShadowbanPoolLine.tsx", "raider/RaiderFacts.tsx", "SlotTip.tsx"]) {
             const src = read("pages", "raid-detail", "setup", file);
             expect(src).toContain("LevelMark");
             expect(src).not.toContain("VermerkMark");

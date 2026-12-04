@@ -10,6 +10,7 @@ describe("setup editor conventions", () => {
     // the editor with its parts (pages/raid-detail/setup/, #438)
     const editor = read("pages", "raid-detail", "setup");
     const css = read("styles", "setup-editor.css");
+    const panel = read("styles", "setup-raider.css");
 
     it("uses its own stylesheet and namespace, no gold", () => {
         expect(editor).toContain("import \"../../../styles/setup-editor.css\";");
@@ -55,9 +56,17 @@ describe("setup editor conventions", () => {
         expect(css).toMatch(/\.se-groups > \.se-group \{[^}]*grid-row: span 2;[^}]*grid-template-rows: subgrid;[^}]*grid-template-columns: minmax\(0, 1fr\)/);
     });
 
-    it("opens the raider panel as a drawer that scrolls itself, one column, compact enough for the worst case", () => {
+    it("opens the raider panel as a drawer that scrolls itself, its actions always in view", () => {
         expect(css).toMatch(/\.se-drawer \{\s*position: fixed;[^}]*width: min\(440px, calc\(100vw - 32px\)\)/);
-        expect(css).toMatch(/\.se-drawer > \.se-tip \{[^}]*overflow-y: auto/);
+        expect(panel).toMatch(/\.rdr \{[^}]*display: flex; flex-direction: column/);
+        expect(panel).toMatch(/\.rdr-scroll \{[^}]*overflow-y: auto/);
+        expect(panel).toMatch(/\.rdr-foot \{ flex: none;/);
+        // nothing moves when the armory answers: the first line and the character window have their height from the start
+        expect(panel).toMatch(/\.rdr-first \{[^}]*height: 60px/);
+        expect(panel).toMatch(/\.rdr-doll \{[^}]*height: 336px/);
+    });
+
+    it("keeps the short form beside the line compact, the name never cut off", () => {
         expect(css).toMatch(/\.se-tip \{ font-family: inherit; font-size: 13\.5px;[^}]*grid-template-columns: minmax\(0, 1fr\)/);
         expect(css).toMatch(/\.se-tip-top \{ grid-column: 1 \/ -1;/);
         expect(css).toMatch(/\.se-tip-buff \.wi \{ width: 22px/);
@@ -108,7 +117,7 @@ describe("setup editor conventions", () => {
     it("keeps nothing clickable on a raider's line — the actions live in the panel", () => {
         // a button there once sat under the name and the confirm mark and could not be clicked
         expect(css).not.toMatch(/\.se-(lock|editbtn|confirmbtn) \{/);
-        expect(css).toMatch(/\.se-tip-act \{/);
+        expect(editor).toContain("<RaiderActions a={actions} />");
         // the confirm mark is a small round badge on the spec icon's bottom right corner — the line's right stays free
         expect(css).toMatch(/\.se-slot-tile \{ position: relative;/);
         expect(css).toMatch(/\.se-confirm-mark \{ position: absolute; right: -\d+px; bottom: -\d+px;[^}]*width: 14px; height: 14px; border-radius: 50%/);

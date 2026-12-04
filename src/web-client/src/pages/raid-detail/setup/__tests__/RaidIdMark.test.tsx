@@ -12,7 +12,7 @@ import { t } from "../../../../i18n";
 import { formatDayDate } from "../../../../lib/format";
 import { switchLang } from "../../../../test/i18n";
 import { renderPage } from "../../../../test/render";
-import { MAGE, PRIEST, ROGUE, TANK, editorData, person, setupCtx } from "../../../../test/fixtures/setupEditor";
+import { raiderAnswer, MAGE, PRIEST, ROGUE, TANK, editorData, person, setupCtx } from "../../../../test/fixtures/setupEditor";
 import RaidIdMark from "../RaidIdMark";
 import { raidIdText, raidIdWhere } from "../setupText";
 import SetupEditor from "../SetupEditor";
@@ -96,7 +96,7 @@ describe("RaidIdMark", () => {
 describe("in the setup editor", () => {
     let page: SetupEditorData;
     beforeEach(() => {
-        vi.mocked(client.get).mockImplementation(() => Promise.resolve(page));
+        vi.mocked(client.get).mockImplementation((path: string) => Promise.resolve(raiderAnswer(path) ?? page));
         vi.mocked(client.send).mockImplementation(() => Promise.resolve(page));
     });
 
@@ -139,7 +139,8 @@ describe("in the setup editor", () => {
         await show();
         await user.click(slot("Wandler"));
         const panel = screen.getByRole("complementary", { name: t("setup.person.tip.aria") });
+        // the first thing the panel says, and the fact in the table
         expect(within(panel).getAllByText(t("setup.raidId.other"))).toHaveLength(1);
-        expect(panel.querySelector(".se-tip-raidid")).not.toBeNull();
+        expect(within(panel).getByText(t("setup.panel.raidIdTaken")).closest("[data-tip]")).toHaveAttribute("data-tip", t("setup.raidId.other"));
     });
 });

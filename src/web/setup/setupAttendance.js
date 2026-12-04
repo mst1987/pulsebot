@@ -80,12 +80,13 @@ function comparableTo(event) {
  * Attendance of everyone who signed up for these events (absences excluded).
  *
  * @param {object[]} events  stored own events (`categoryId`, `guildId`)
+ * @param {{ now?: number, nights?: boolean }} [opts]  `nights`: each result with its counted nights (`raids`)
  * @returns {Object<string, {pct: number|null, attended: number, total: number,
  *            link: "manual"|"auto", inferred: number, missed: object[],
  *            lastBench: number, benchNights: number}>} by user id — `lastBench` = start (unix seconds) of the
  *            last earlier night the raider stood on the bench (0 = none in the `benchNights` nights looked at)
  */
-function setupAttendance(events, { now = Date.now() } = {}) {
+function setupAttendance(events, { now = Date.now(), nights = false } = {}) {
     const out = {};
     const list = (events || []).filter((e) => e && e.categoryId);
     if (!list.length) return out;
@@ -114,7 +115,7 @@ function setupAttendance(events, { now = Date.now() } = {}) {
         const comparable = comparableTo(list.find((e) => e.categoryId === categoryId));
         // the category's own window (Einstellungen › Kategorien), so the setup tooltip and "Meine Anwesenheit" agree
         const { window } = categoryAttendanceFor(settingsStore.getConfig(), categoryId);
-        for (const [userId, result] of attendanceForAccounts(ctx, categoryId, accounts, { window, ...(comparable ? { comparable } : {}) })) {
+        for (const [userId, result] of attendanceForAccounts(ctx, categoryId, accounts, { window, ...(comparable ? { comparable } : {}), ...(nights ? { nights } : {}) })) {
             if (!out[userId]) out[userId] = result;
         }
     }

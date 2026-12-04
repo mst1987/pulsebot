@@ -8,7 +8,7 @@ import * as client from "../../../../api/client";
 import type { SetupEditorData, SetupPlacementInput, StoredSetup } from "../../../../api";
 import { t } from "../../../../i18n";
 import { renderPage } from "../../../../test/render";
-import { MAGE, PRIEST, ROGUE, TANK, editorData, person, setupCtx } from "../../../../test/fixtures/setupEditor";
+import { raiderAnswer, MAGE, PRIEST, ROGUE, TANK, editorData, person, setupCtx } from "../../../../test/fixtures/setupEditor";
 import SetupEditor from "../SetupEditor";
 import { leaderFigure } from "../summaryFigures";
 
@@ -35,7 +35,7 @@ let page: SetupEditorData;
 
 beforeEach(() => {
     page = leaderData();
-    vi.mocked(client.get).mockImplementation(() => Promise.resolve(page));
+    vi.mocked(client.get).mockImplementation((path: string) => Promise.resolve(raiderAnswer(path) ?? page));
     vi.mocked(client.send).mockImplementation(() => Promise.resolve(page));
 });
 

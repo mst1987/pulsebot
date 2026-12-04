@@ -1,4 +1,4 @@
-// "Namen korrigieren" from the setup's raider panel (GearBlock): the same dialog
+// "Namen korrigieren" from the setup's raider panel (raider/RaiderPanel): the same dialog
 // as on the profile page ("Charakter bearbeiten"), opened on its armory way. It
 // changes the character in the raider's profile, so rosters, signups and the
 // setups of the coming raids follow (services/characters/characterEdit.js).

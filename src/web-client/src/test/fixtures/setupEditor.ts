@@ -1,7 +1,7 @@
 // Small, readable data for the setup editor's render tests
 // (pages/raid-detail/setup/SetupEditor*.test.tsx): raiders, a stored setup and the
 // page payload of GET /api/raids/setup. Every builder takes overrides.
-import type { SetupEditorData, SetupPerson, StoredSetup } from "../../api";
+import type { SetupEditorData, SetupGear, SetupHistory, SetupPerson, StoredSetup } from "../../api";
 import type { RaidCtx } from "../../pages/raid-detail/meta";
 import type { RaidDetailData } from "../../api";
 
@@ -96,4 +96,13 @@ export function setupCtx(over: Partial<RaidCtx> = {}): RaidCtx {
         canManage: true,
         ...over,
     };
+}
+
+/** What the raider panel asks for when it opens: no armory for this version, no raids, no loot; null = another request. */
+export function raiderAnswer(path: string): SetupGear | SetupHistory | null {
+    const url = new URL(path, "http://x");
+    const who = { userId: url.searchParams.get("user") || "", character: url.searchParams.get("character") || "" };
+    if (url.pathname === "/api/raids/setup/gear") return { ...who, spec: url.searchParams.get("spec") || "", versionId: "tbc", profileKey: "", state: "not_configured", armoryUrl: "", wowheadPath: "tbc", summary: null, gear: [], stats: {}, statsFrom: "", enchants: null };
+    if (url.pathname === "/api/raids/setup/history") return { ...who, nights: [], loot: null, signoffs: null };
+    return null;
 }

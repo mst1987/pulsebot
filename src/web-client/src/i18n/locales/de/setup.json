@@ -7,10 +7,8 @@
         "title": "Ausrüstung",
         "armory": "Armory",
         "itemLevel": "Gegenstandsstufe",
-        "itemLevelShort": "Gegenstandsstufe {level}",
         "level": "Stufe {level}",
         "lastLogin": "zuletzt online {date}",
-        "emptySlot": "leer",
         "noGear": "Die Armory kennt den Charakter, zeigt aber keine Ausrüstung.",
         "fromItems": "Nur von den Gegenständen",
         "fromItemsSub": "Die Armory zeigt für diesen Charakter keine Gesamtwerte. Hier steht, was die Ausrüstung zusammen gibt.",
@@ -20,7 +18,6 @@
         "rename": "Namen korrigieren",
         "renameSub": "Gilt überall: Profil, Roster, Anmeldungen und die Setups kommender Raids.",
         "otherClass": "In der Armory: {cls}",
-        "otherClassSub": "Das ist vermutlich ein anderer Charakter. Stimmt der Name?",
         "unavailable": "Die Armory antwortet gerade nicht.",
         "notConfigured": "Für diese Spielversion ist kein Zugang zur Armory eingerichtet.",
         "retry": "Nochmal versuchen",
@@ -45,6 +42,88 @@
             "parry": "Parieren",
             "block": "Blocken"
         }
+    },
+    "panel": {
+        "nothing": "Nichts zu klären",
+        "notInArmory": "Nicht in der Armory",
+        "notChecked": "Enchants und Ausrüstung nicht prüfbar",
+        "signedAs": "Angemeldet als „{status}“",
+        "enchantsFine": {
+            "one": "Der Enchant passt",
+            "other": "Alle {count} Enchants passen"
+        },
+        "enchantsMissing": {
+            "one": "1 Enchant fehlt",
+            "other": "{count} Enchants fehlen"
+        },
+        "enchantsWeak": {
+            "one": "1 ist schwach",
+            "other": "{count} sind schwach"
+        },
+        "enchantsNothing": "Alle Enchants passen.",
+        "quality": {
+            "LEGENDARY": "{count} legendär",
+            "EPIC": "{count} episch",
+            "RARE": "{count} selten",
+            "UNCOMMON": "{count} ungewöhnlich",
+            "COMMON": "{count} gewöhnlich",
+            "POOR": "{count} schlecht"
+        },
+        "noEnchant": "kein Enchant",
+        "nothingOnIt": "Kein Enchant nötig",
+        "fits": "Kein Enchant. Passend: {better}",
+        "better": "Besser: {better}",
+        "or": " oder ",
+        "instead": "{better} statt {worn}",
+        "online": "Online {date}",
+        "none": "–",
+        "signup": "Anmeldung",
+        "signedAt": "Angemeldet am",
+        "signedAtTip": "Angemeldet seit {date}",
+        "ofRaids": "({attended} von {total})",
+        "missed": "Gefehlt:\n{list}",
+        "lastBench": "Zuletzt Bank",
+        "raidId": "Raid-ID",
+        "raidIdFree": "frei",
+        "raidIdTaken": "vergeben",
+        "place": "Platz",
+        "signoffs": "Absagen",
+        "signoffsTip": "Kurzfristig oder nach dem Setup abgesagt, letzte 180 Tage",
+        "signoffsCount": {
+            "one": "1 kurzfristig",
+            "other": "{count} kurzfristig"
+        },
+        "afterSetup": "nach dem Setup",
+        "vermerkWhy": "Grund",
+        "note": "Notiz",
+        "quote": "„{text}“",
+        "bringsNothing": "Keine Buffs für andere",
+        "nobodyElse": "sonst niemand",
+        "othersToo": {
+            "one": "auch 1 anderer",
+            "other": "auch {count} andere"
+        },
+        "history": "Verlauf",
+        "historyNone": "Noch keine Raids und kein Loot.",
+        "lastRaid": "letzter Raid {date}",
+        "noRaid": "noch keine Raids",
+        "lastLoot": "letztes Item {date}",
+        "noLoot": "kein Loot",
+        "preparation": "Enchants",
+        "copy": "Als Nachricht kopieren",
+        "copySub": "Kurzer Text mit den fehlenden Enchants, zum Einfügen in Discord.",
+        "copied": "Nachricht kopiert.",
+        "copyFailed": "Kopieren hat nicht geklappt.",
+        "message": "Hi {name}, schau bitte vor dem Raid ({raid}) noch auf deine Enchants:",
+        "role": "Einsatz",
+        "roleNone": "nichts Besonderes",
+        "leads": "leitet {list}",
+        "alsoAs": "auch als {role}",
+        "placeIn": "Einteilen",
+        "placeInSub": "In die Gruppe, der dieser Raider am meisten bringt, sonst auf den ersten freien Platz.",
+        "placeFull": "Alle Gruppen sind voll.",
+        "toBench": "Auf die Bank",
+        "toBenchSub": "Als Ersatz einteilen."
     },
     "person": {
         "tip": {
