@@ -4,20 +4,16 @@ const { fmtTime } = require("../charts");
 const { plural } = require("../../../utils/text");
 const { esc } = require("../layout");
 const { classCell, badge, barCell, barPct, hicon, fmtK, naCell } = require("../widgets");
-const { CONS_HOW } = require("./consumables");
-const { POTIONS_HOW } = require("./potions");
 const { SUNDER_HOW, DEBUFFS_HOW } = require("./debuffs");
 const { DMG_SCALE_HOW } = require("./damage");
 const { SPELLS_HOW } = require("./rpb");
 
+// Consumables, Tränke and Gear word theirs by the report's version (raidGroups.js).
 const AREA_HOW = {
     raidbuffs: "Anteil der erwarteten Buff-Zellen (Spieler × Bosskampf), in denen der Buff die ganze Zeit lag. Erwartet wird, was die Aufstellung hergibt. Klick öffnet die Matrix je Raider.",
     raiddebuffs: `${DEBUFFS_HOW} Klick öffnet die Tabelle und die Matrix je Boss.`,
-    consumables: `${CONS_HOW} Ab 90 % grün, unter 50 % rot. Klick öffnet die Tabelle je Raider.`,
-    potions: `${POTIONS_HOW} Klick öffnet die Tabelle je Raider.`,
     drums: "Drums-Einsätze über alle Boss-Kämpfe. Klick öffnet die Aufschlüsselung je Raider.",
     shadowresi: "Schattenwiderstand aus der Ausrüstung beim Mother-Shahraz-Kampf, im Mittel über den Raid. Klick öffnet die Quellen je Raider.",
-    gear: "Fehlende oder schwache Verzauberungen, leere Sockel und inaktive Meta-Gems, aus der Ausrüstung, die Warcraft Logs beim Pull gesehen hat.",
     activity: "Anteil der Kampfzeit mit laufenden Zaubern oder Angriffen, im Mittel über alle Boss-Kämpfe bis zum eigenen Tod. Lücken über der GCD-Toleranz zählen, „durch Mechanik“ ist der Teil in Bewegungsphasen. Ab 95 % grün, unter 85 % gelb. Klick öffnet die Tabelle je Raider.",
     cooldowns: "Klassen-Cooldowns und Schmuckstücke über alle Boss-Kämpfe: Einsätze gegen die in der Kampfzeit möglichen, wann der erste Einsatz im Mittel kam und wie viele in ein Bloodlust-Fenster fielen.",
     healers: "Heilung und Overheal über alle Boss-Kämpfe, der Mana-Tiefstand je Kampf, Manatränke, Dispels und die Schilde auf dem aktiven Tank.",

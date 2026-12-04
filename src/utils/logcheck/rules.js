@@ -10,14 +10,13 @@
 // object the analyzers already read, so a TBC report is built byte for byte as
 // before (test/utils/logcheck/report.golden.test.js).
 //
-// WoW Forever is prepared as a Classic-derived rule set with `ready: false`:
-// only what is cheap and certainly right is filled in — the nine Classic
-// classes with their specs, the role mapping, the analyzer list without the
-// TBC-only analyzers, and the three facts Classic settles (no Kalecgos to
-// exclude, no haste rating, no Bloodlust). Every other table is null and named
-// in `missing`. Whether the log check may read a version at all is decided in
-// services/logcheck/logVersion.js: rules ready AND a Warcraft-Logs site known
-// (logcheckCapability).
+// WoW Forever is a rule set of its own: the nine Classic classes with their
+// specs, and three checks - gear (enchants per spec, empty slots; Classic has no
+// sockets), consumables (one flask, elixirs stack) and potions. Every other
+// analyzer stays out until its data is there (`leftOut` says why, `missing`
+// what it needs), and its tables are null. Whether the log check may read a
+// version at all is decided in services/logcheck/logVersion.js: rules ready AND
+// a Warcraft-Logs site known (logcheckCapability).
 //
 // This module requires config (and logLinks, which requires nothing) only, never an analyzer (common.js and
 // rpb/common.js require it): the tables the analyzers used to keep inside
@@ -27,6 +26,8 @@ const gameVersions = require("../../config/gameVersions");
 const tables = require("../../config/data/logcheckTables");
 const claData = require("../../config/data/claData");
 const rpbData = require("../../config/data/rpbData");
+const { consumableTable } = require("../../config/data/consumables");
+const { enchantTable } = require("../../config/data/enchants");
 const raidBuffs = require("../../config/data/raidBuffs");
 const raidDebuffs = require("../../config/data/raidDebuffs");
 const totems = require("../../config/data/totems");
@@ -43,20 +44,26 @@ const CLA_ANALYZER_KEYS = [
 const RPB_ANALYZER = "rpb";
 const ALL_ANALYZERS = [...CLA_ANALYZER_KEYS, RPB_ANALYZER];
 
-// The analyzers WoW Forever leaves out, and why. Everything else would run
-// once its data is there (see FOREVER_MISSING).
+// The analyzers WoW Forever leaves out, and why.
 const FOREVER_LEFT_OUT = {
     drums: "Trommeln gibt es erst ab TBC.",
     totems: "Totem der beruhigenden Winde, Windzorn und Anmut der Luft stapeln in Forever nicht mehr: kein Totem-Twisting, die Auswertung misst genau das.",
     shadowResi: "Der Schattenwiderstand gilt Mutter Shahraz im Schwarzen Tempel (TBC).",
     rpb: "Die RPB-Tabellen sind TBC-Daten: Zauber-Ränge, Tempowertung, Kalecgos, Trash-Anforderungen der TBC-Raids.",
+    sunder: "Die Rüstungs-Debuffs sind mit TBC-Rängen und -Stapeln hinterlegt.",
+    bossUptimes: "Debuff-Zeiten rechnen mit den Raid-Debuffs der TBC.",
+    timeline: "Der Kampfverlauf liest Buffs, Debuffs und Cooldowns aus den TBC-Tabellen.",
+    fightSeries: "Die Verlaufskurven gehören zum Kampfverlauf.",
+    raidDebuffs: "Für Forever sind noch keine Raid-Debuffs hinterlegt.",
+    cooldowns: "Für Forever sind noch keine Cooldowns und Schmuckstücke hinterlegt.",
+    mechanics: "Vermeidbarer Schaden ist je Boss hinterlegt, für Forever noch für keinen.",
+    activity: "Die Aktivität rechnet mit Zauberzeiten und Tempowertung der TBC.",
+    healers: "Für Forever sind noch keine Heiler-Auren und Mana-Quellen hinterlegt.",
+    raidBuffs: "Für Forever sind noch keine Raid-Buffs mit ihrer Reichweite hinterlegt.",
 };
 
-// What a Forever log check still needs before `ready` may become true.
+// What the analyzers Forever leaves out would need.
 const FOREVER_MISSING = [
-    "Consumables mit Classic-IDs (Flasks, Elixiere, Essen, Waffenöl)",
-    "Tränke und Runen der Classic-Zeit",
-    "Verzauberungsregeln ohne Edelsteine (Classic kennt keine Sockel)",
     "Raid-Buffs mit Forever-Reichweite (viele Gruppen-Buffs wirken raidweit)",
     "Raid-Debuffs mit Classic-Rängen",
     "Heiler-Auren und Mana-Quellen der Classic-Zeit",
@@ -208,16 +215,18 @@ const FOREVER = makeRuleSet({
     // Classic's nine classes, specs and roles (confirmed by the user, #736)
     classDefs: gameVersions.rulesFor("forever").classes,
     analyzers: ALL_ANALYZERS.filter((k) => !Object.prototype.hasOwnProperty.call(FOREVER_LEFT_OUT, k)),
-    ready: false,
+    ready: true,
     data: Object.freeze({
-        consumables: null,
-        gear: null,
+        // auras and specs of config/data/consumables.js; TBC has its id lists here instead
+        consumables: consumableTable("forever"),
+        // only enchants: gems, metas and sockets are TBC's
+        gear: Object.freeze({ enchants: enchantTable("forever") }),
         raidBuffs: null,
         raidDebuffs: null,
         totems: null,
         healerSpells: null,
         rpb: null,
-        potions: null,
+        potions: consumableTable("forever").potions,
         drums: null,
         shadowResistance: null,
         zoneTags: null,

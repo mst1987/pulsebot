@@ -259,7 +259,7 @@ function plannedInstances(log) {
  *   not down yet; without it such a log comes back as `{ incomplete: true }`
  *   with the progress, so the caller can ask before spending the analysis
  * @returns {Promise<{ok:true,id,url,report,log,section}
- *   | {ok:false,error,already?,url?,incomplete?,progress?,unsupported?,versionId?}>}
+ *   | {ok:false,error,already?,url?,incomplete?,progress?,unsupported?,apiClosed?,versionId?}>}
  */
 async function evaluateLog(logId, section = SECTION_CLA, opts = {}) {
     const kind = section === SECTION_RPB ? SECTION_RPB : SECTION_CLA;
@@ -306,7 +306,7 @@ async function evaluateLog(logId, section = SECTION_CLA, opts = {}) {
             }
             // A version the log check has no rules for (#746): the bot words it in the reader's language.
             if (e && e.unsupported) {
-                return { ok: false, unsupported: true, versionId: e.versionId, error: e.message };
+                return { ok: false, unsupported: true, ...(e.apiClosed ? { apiClosed: true } : {}), versionId: e.versionId, error: e.message };
             }
             const msg = e instanceof ReportError ? e.message : "Unerwarteter Fehler beim Erstellen der Auswertung.";
             if (!(e instanceof ReportError)) console.error("evaluateLog build failed:", e);

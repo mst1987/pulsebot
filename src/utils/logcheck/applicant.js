@@ -1,6 +1,7 @@
 const { analyzePlayerGear } = require("./gear/gearIssues");
 const { analyzeConsumables } = require("./consumables/consumables");
-const { analyzePotions } = require("./consumables/potions");
+const { analyzePotions, noPotions, POTION_GROUPS } = require("./consumables/potions");
+const { logcheckRules } = require("./rules");
 
 const { LEGACY_VERSION } = require("../../config/gameVersions");
 const { settingsForVersion, versionLinks } = require("../../services/versions/versionSettings");
@@ -80,8 +81,12 @@ async function analyzeApplicant(wcl, characterName, classSpec = {}, { versionId,
     const overview = parsesOverview(parses);
     const last = lastReport(parses);
 
+    // a version with consumables of its own is read with them; which potion fits a spec is TBC knowledge
+    const rules = logcheckRules(source.versionId) || undefined;
+    const own = !!(rules && rules.data.consumables && rules.data.consumables.auras);
     const result = {
-        overview, last, relevant: relevantPotions(classSpec.className, classSpec.spec),
+        overview, last, relevant: own ? [] : relevantPotions(classSpec.className, classSpec.spec),
+        ...(own ? { potionGroups: POTION_GROUPS } : {}),
         versionId: source.versionId,
         reportUrl: source.reportUrl(last.reportID),
     };
@@ -93,11 +98,12 @@ async function analyzeApplicant(wcl, characterName, classSpec = {}, { versionId,
             (e) => e.name && e.name.toLowerCase() === characterName.toLowerCase()
         );
         if (entry) {
-            result.gearIssues = analyzePlayerGear(entry, { gemsToConsider: 3 });
-            const consum = await analyzeConsumables(wcl, last.reportID, fights, [entry]);
+            result.gearIssues = analyzePlayerGear(entry, { gemsToConsider: 3, rules });
+            const consum = await analyzeConsumables(wcl, last.reportID, fights, [entry], rules);
             result.consumables = consum && consum.players[0];
-            const pot = await analyzePotions(wcl, last.reportID, fights);
+            const pot = await analyzePotions(wcl, last.reportID, fights, rules);
             result.potions = pot && pot.players.find((p) => p.name.toLowerCase() === characterName.toLowerCase());
+            if (own && !result.potions) result.potions = noPotions(rules);
         }
     } catch (e) {
         console.error("applicant last-raid analysis failed:", e.message);

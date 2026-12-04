@@ -6,7 +6,7 @@ const { fmtTime, PX_PER_SEC } = require("./charts");
 const { ICONS } = require("./adminChrome");
 const { esc } = require("./layout");
 const { wowheadItemLink, iconUrl, classIconUrl, expBtn, tile, badge, LINE, ibtn, armoryLink, dlgClose, detailDialog, barCell, barPct, hicon, iconTile, iconRow, classColorOf, fmtK, fmtSecs, naCell, num } = require("./widgets");
-const { CONS_HOW } = require("./panels/consumables");
+const { consumableWords, wrongLine } = require("./panels/consumables");
 const { potionCells } = require("./panels/potions");
 const { INFERRED_HOW } = require("./panels/buffs");
 const { playerFights, renderPlayerTimeline } = require("./bossView");
@@ -15,7 +15,7 @@ const { QUALITY_COLOR, wowheadItemUrl, gearItemsOf, itemCount, itemRows, miniIco
 const { IMPACT_MARK, DM_TEXT_MAX } = require("../logcheck/recommendationSend");
 const { abilityIcon } = require("./panels/damage");
 const { RPB_ACTIVITY_HOW, spellTiles } = require("./panels/rpb");
-const { ROLE_LABEL } = require("./context");
+const { ROLE_LABEL, gearChecks } = require("./context");
 const { formatGermanDateTime } = require("../../utils/time");
 
 // ---- Sicht Raider: one card per raider ------------------------------------------
@@ -88,16 +88,20 @@ function raiderPrep(ctx, p, i) {
     const consIcons = (report.consumables && report.consumables.icons) || ic;
     let consRows = "";
     if (cons) {
-        consRows += kv(consIcons.flask || "inv_alchemy_endlessflask_05", "Flask / Elixiere", barPct(cons.buffed, "Flask oder beide Elixiere", CONS_HOW));
+        const words = consumableWords(report.consumables);
+        consRows += kv(consIcons.flask || "inv_alchemy_endlessflask_05", "Flask / Elixiere", barPct(cons.buffed, words.buffed, words.how));
         consRows += kv(consIcons.food, "Food", barPct(cons.food));
-        consRows += kv("", "Waffe geölt", cons.weaponOiled ? badge("ja", "ok") : badge("nein", "mid"));
+        if (cons.weaponOiled !== null) consRows += kv("", words.weapon, cons.weaponOiled ? badge("ja", "ok") : badge("nein", "mid"));
+        for (const w of cons.wrong || []) consRows += `<div class="kv mute"><span class="k"><span>${esc(wrongLine(w))}</span></span></div>`;
     }
     const hasPotionData = !!(report.potions && report.potions.players && report.potions.players.length);
     if (hasPotionData) {
         const byType = pot.byType || {};
         const types = ((report.potions && report.potions.types) || []).filter((t) => byType[t.key]).sort((a, b) => byType[b.key] - byType[a.key]);
-        const total = pot.total || (pot.destruction || 0) + (pot.haste || 0) + (pot.mana || 0);
-        consRows += `<div class="kv"><span class="k">${hicon(ic.mana || "inv_potion_137", "")}<span>Tränke</span></span><span class="mono" data-tip="Tränke" data-tip-sub="${esc(`Zerstörung ${pot.destruction || 0} · Hast ${pot.haste || 0} · Mana ${pot.mana || 0}`)}"><span class="potions">${potionCells(ic, pot)}</span></span>${types.length ? badge(`${types[0].label} ${byType[types[0].key]}`, "") : badge(String(total), "", "", true)}</div>`;
+        const groups = report.potions.groups;
+        const total = groups ? pot.total || 0 : pot.total || (pot.destruction || 0) + (pot.haste || 0) + (pot.mana || 0);
+        const byGroup = groups ? groups.map((g) => `${g.label} ${pot[g.key] || 0}`).join(" · ") : `Zerstörung ${pot.destruction || 0} · Hast ${pot.haste || 0} · Mana ${pot.mana || 0}`;
+        consRows += `<div class="kv"><span class="k">${hicon(ic.mana || "inv_potion_137", "")}<span>Tränke</span></span><span class="mono" data-tip="Tränke" data-tip-sub="${esc(byGroup)}"><span class="potions">${potionCells(ic, pot, groups)}</span></span>${types.length ? badge(`${types[0].label} ${byType[types[0].key]}`, "") : badge(String(total), "", "", true)}</div>`;
     } else if (!ctx.ran || ctx.ran.has("potions")) {
         // only where the version's rule set counts potions at all (#747)
         consRows += kv("inv_potion_137", "Tränke", "<span class=\"mute\" data-tip=\"Noch keine CLA-Auswertung für diesen Log\">nicht ausgewertet</span>");
@@ -329,10 +333,10 @@ function raiderFindings(ctx, p, raidWideBuffs) {
         const tone = high ? "bad" : "mid";
         const minis = miniIcons(gearItemsOf(p, issues));
         out.push({ tone, talk: high >= TALK_GEAR_HIGH || issues.length >= TALK_GEAR,
-            html: `<span class="badge ${tone}${minis ? " has-minis" : ""}" data-tip="Gear-Probleme: Verzauberungen, Sockel, Meta-Gem" data-tip-sub="Aus der Ausrüstung, die das Log beim Pull gesehen hat. Ein Icon zeigt, was am Item fehlt.">${minis || hicon("inv_shield_06", "")}${esc(plural(issues.length, "Gear-Problem", "Gear-Probleme"))}</span>` });
+            html: `<span class="badge ${tone}${minis ? " has-minis" : ""}" data-tip="Gear-Probleme: ${esc(gearChecks(ctx.report).short)}" data-tip-sub="Aus der Ausrüstung, die das Log beim Pull gesehen hat. Ein Icon zeigt, was am Item fehlt.">${minis || hicon("inv_shield_06", "")}${esc(plural(issues.length, "Gear-Problem", "Gear-Probleme"))}</span>` });
     }
     if (heal && heal.manaLowFights) add("bad", true, `${heal.manaLowFights}× unter 10 % Mana`, "inv_potion_137", "Kämpfe, in denen das Mana unter 10 % fiel");
-    if (cons && cons.buffed < 90) add(cons.buffed < 50 ? "bad" : "mid", cons.buffed < 50, `Consumables ${cons.buffed} %`, "inv_alchemy_endlessflask_05", "Anteil der Boss-Kämpfe mit Flask oder beiden Elixieren", "Ab 90 % grün, unter 50 % rot.");
+    if (cons && cons.buffed < 90) add(cons.buffed < 50 ? "bad" : "mid", cons.buffed < 50, `Consumables ${cons.buffed} %`, "inv_alchemy_endlessflask_05", `Anteil der Boss-Kämpfe mit ${consumableWords(ctx.report.consumables).share}`, "Ab 90 % grün, unter 50 % rot.");
     if (buffs && buffs.missing && !raidWideBuffs) add(buffs.missing >= 2 ? "bad" : "mid", false, `Buff fehlte ${buffs.missing}×`, "spell_magic_greaterblessingofkings", "Kämpfe, in denen ein erwarteter Raid-Buff gar nicht auf dem Raider lag");
     if (heal && heal.overhealPct >= 35) add(heal.overhealPct >= 50 ? "bad" : "mid", false, `Overheal ${heal.overhealPct} %`, "spell_holy_flashheal", "Anteil der Heilung über volle Lebenspunkte", "Ab 35 % gelb, ab 50 % rot.");
     if (!heal && act && act.activeAvg < 85) add(act.activeAvg < TALK_ACTIVE ? "bad" : "mid", act.activeAvg < TALK_ACTIVE, `${act.activeAvg} % aktiv`, "inv_misc_pocketwatch_02", "Anteil der Kampfzeit mit laufenden Zaubern oder Angriffen", `Bis zum eigenen Tod. Unter 85 % gelb, unter ${TALK_ACTIVE} % rot.`);
@@ -402,7 +406,7 @@ function raiderSections(ctx, p, i, items) {
             html: items.length ? `<div class="rec-blocks">${items.map((it) => recPoint(ctx, p, it)).join("")}</div>` : "<div class=\"rlist\"><div class=\"rec-empty\">Nichts auszusetzen – weiter so.</div></div>" });
     }
     const prep = raiderPrep(ctx, p, i);
-    secs.push({ key: "prep", label: "Vorbereitung", icon: "trade_alchemy", crumb: "Gear · Consumables · Buffs", ...prep });
+    secs.push({ key: "prep", label: "Vorbereitung", icon: "trade_alchemy", crumb: !ctx.ran || ctx.ran.has("raidBuffs") ? "Gear · Consumables · Buffs" : "Gear · Consumables", ...prep });
     const perf = raiderPerf(ctx, p);
     if (perf) secs.push({ key: "perf", label: "Leistung", icon: "spell_nature_bloodlust", crumb: ctx.healByName.get(name) ? "Heilung · Mana · Cooldowns" : "Aktivität · Cooldowns · Zauber", ...perf });
     const err = raiderErr(ctx, p);
@@ -468,7 +472,7 @@ function raiderCard(ctx, p, i, opts = {}) {
 }
 
 const NEED_GROUPS = [
-    { key: "talk", tone: "bad", label: "Gespräch lohnt sich", hint: "vermeidbare Tode, viele Gear-Probleme, wenig aktiv oder ohne Mana" },
+    { key: "talk", tone: "bad", label: "Gespräch lohnt sich", hint: "vermeidbare Tode, viele Gear-Probleme, wenig aktiv oder ohne Mana", gearOnly: "viele Gear-Probleme" },
     { key: "minor", tone: "mid", label: "Kleinigkeiten", hint: "ein, zwei gelbe Punkte, kein Gespräch nötig" },
     { key: "fine", tone: "ok", label: "Alles in Ordnung", hint: "nichts Auffälliges" },
 ];
@@ -493,11 +497,13 @@ function renderRaiderView(ctx, openName) {
         const weight = findings.filter((f) => f.talk).length * 10 + findings.filter((f) => f.tone === "bad").length * 2 + findings.filter((f) => f.tone === "mid").length;
         return { p, i, findings, need: needOf(findings), weight };
     });
+    // a version whose log check measures neither deaths nor activity (#747)
+    const gearOnly = ctx.ran && !ctx.ran.has("timeline");
     const groups = NEED_GROUPS.map((g) => {
         const members = rows.filter((r) => r.need === g.key).sort((a, b) => b.weight - a.weight || a.i - b.i);
         if (!members.length) return "";
         const cards = members.map((r) => raiderCard(ctx, r.p, r.i, { open: openName === r.p.name, findings: r.findings })).join("");
-        return `<section class="raider-group" data-group="${g.key}"><div class="rg-head"><span class="dot ${g.tone}"></span><b>${esc(g.label)}</b>${badge(plural(members.length, "Raider", "Raider"), "", "", true)}<span class="mute">${esc(g.hint)}</span></div>${cards}</section>`;
+        return `<section class="raider-group" data-group="${g.key}"><div class="rg-head"><span class="dot ${g.tone}"></span><b>${esc(g.label)}</b>${badge(plural(members.length, "Raider", "Raider"), "", "", true)}<span class="mute">${esc(gearOnly && g.gearOnly || g.hint)}</span></div>${cards}</section>`;
     }).join("");
     const note = buffGap
         ? `<div class="raid-note">${hicon("spell_magic_greaterblessingofkings", "")}<span><b>Buffs fehlten bei ${buffGap.lacking} von ${buffGap.of} Raidern</b> – das ist ein Raid-Thema und steht deshalb nicht bei jedem Einzelnen.</span><a class="btn btn-ghost btn-sm" href="#raid">Raid-Buffs ansehen</a></div>`

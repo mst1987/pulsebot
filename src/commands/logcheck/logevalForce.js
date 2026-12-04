@@ -46,15 +46,18 @@ function parseCustomId(customId) {
 }
 
 /**
- * The card for a log of a version the log check has no rules for yet (#746),
- * in the reader's language.
+ * The card for a log of a version the log check has no rules for yet (#746), or
+ * whose logs Warcraft Logs does not give out (`apiClosed`), in the reader's language.
+ * @param {object} refusal  the error or result that says so: {versionId, apiClosed?}
  */
-function unsupportedCard(interaction, versionId) {
+function unsupportedCard(interaction, { versionId, apiClosed }) {
     const lang = langOfInteraction(interaction);
     return card({
         kind: "warn",
         title: tr(lang, "Not evaluated yet"),
-        text: tr(lang, "Logs from {version} are not evaluated yet.", { version: versionLabel(versionId) }),
+        text: apiClosed
+            ? tr(lang, "Warcraft Logs does not give out logs from {version} over its interface yet.", { version: versionLabel(versionId) })
+            : tr(lang, "Logs from {version} are not evaluated yet.", { version: versionLabel(versionId) }),
     });
 }
 
@@ -146,7 +149,7 @@ function refusalStatus(message) {
 /** Run the forced evaluation of a tracked log (evaluateLog redraws its message under the log). */
 async function runForcedLog(interaction, logId, section) {
     const res = await evaluateLog(logId, section, { force: true });
-    if (!res.ok && res.unsupported) return interaction.editReply(unsupportedCard(interaction, res.versionId));
+    if (!res.ok && res.unsupported) return interaction.editReply(unsupportedCard(interaction, res));
     if (!res.ok) return interaction.editReply(refusalCard(res));
 
     const label = SECTION_LABEL[res.section] || res.section.toUpperCase();
@@ -173,7 +176,7 @@ async function runForcedReport(interaction, reportId, host) {
     try {
         result = await buildReport(forcedLink(reportId, host), { force: true, guildId: interaction.guildId || "" });
     } catch (e) {
-        if (e && e.unsupported) return interaction.editReply(unsupportedCard(interaction, e.versionId));
+        if (e && e.unsupported) return interaction.editReply(unsupportedCard(interaction, e));
         if (e instanceof ReportError) return interaction.editReply(refusalCard({ error: e.message }));
         console.error("forced logcheck failed:", e);
         return interaction.editReply(card({ kind: "error", title: "Fehler", text: "Unerwarteter Fehler beim Erstellen der Auswertung." }));

@@ -31,12 +31,17 @@ function buildApplicantEmbeds(characterName, analysis) {
     const date = new Date(last.startTime).toLocaleDateString("de-DE");
     const rel = new Set(analysis.relevant || []);
     const pots = analysis.potions || { destruction: 0, haste: 0, mana: 0 };
-    const potLine = [["Destruction", "destruction"], ["Haste", "haste"], ["Mana", "mana"]]
+    // a version with potions of its own names its groups; none of them is tied to a spec
+    const groups = analysis.potionGroups;
+    const potLine = (groups ? groups.map((g) => [g.label, g.key]) : [["Destruction", "destruction"], ["Haste", "haste"], ["Mana", "mana"]])
         .map(([label, key]) => (rel.has(key) ? `**${label}: ${pots[key] || 0}** ✅` : `${label}: ${pots[key] || 0}`))
         .join(" · ");
     const c = analysis.consumables;
+    const weapon = !c || c.weaponOiled === null ? "" : ` · Waffe ${groups
+        ? (c.weaponOiled ? "verbessert ✅" : "ohne Verbesserung ⚠️")
+        : (c.weaponOiled ? "geölt ✅" : "nicht geölt ⚠️")}`;
     const consLine = c
-        ? `Flask ${c.flask}% · Elixiere ${c.elixir}% · Food ${c.food}% · Waffe ${c.weaponOiled ? "geölt ✅" : "nicht geölt ⚠️"}`
+        ? `Flask ${c.flask}% · Elixiere ${c.elixir}% · Food ${c.food}%${weapon}`
         : "keine Daten";
     const gi = analysis.gearIssues || [];
     const giLine = gi.length
@@ -48,7 +53,7 @@ function buildApplicantEmbeds(characterName, analysis) {
         url: reportUrl,
         color: gi.length ? 0xe0a23a : 0x2ecc71,
         fields: [
-            { name: "⚗️ Potions (✅ = passend für Spec)", value: potLine, inline: false },
+            { name: groups ? "⚗️ Potions" : "⚗️ Potions (✅ = passend für Spec)", value: potLine, inline: false },
             { name: "🧪 Consumables", value: consLine, inline: false },
             { name: "🛡️ Gear / Enchants", value: giLine, inline: false },
         ],

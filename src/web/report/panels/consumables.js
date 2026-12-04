@@ -14,9 +14,42 @@ function renderGearPanel(players, linkFor) {
 
 const CONS_HOW = "Abdeckung in % der Boss-Kämpfe. Flask und Elixiere schließen sich aus: „Flask/Elixiere“ heißt Flask oder beide Elixiere aktiv.";
 
+const CONS_HOW_STACKING = "Abdeckung in % der Boss-Kämpfe. Elixiere stapeln sich: „Flask/Elixiere“ heißt Flask oder mindestens ein Elixier aktiv.";
+
+/** The words for a consumables result: a version whose elixirs stack (`stacking`) counts one, TBC wants both. */
+function consumableWords(consumables) {
+    return consumables && consumables.stacking
+        ? { how: CONS_HOW_STACKING, buffed: "Flask oder mindestens ein Elixier", share: "Flask oder mindestens einem Elixier", weapon: "Waffe verbessert", oneOf: "mindestens ein Elixier" }
+        : { how: CONS_HOW, buffed: "Flask oder beide Elixiere", share: "Flask oder beiden Elixieren", weapon: "Waffe geölt", oneOf: "beide Elixiere" };
+}
+
+/** A raider's flask or food that is not the one for the spec: "Flask: worn, besser other". */
+const wrongLine = (w) => `${w.kind === "flask" ? "Flask" : "Food"}: ${w.name}, besser ${w.better}`;
+
+/** The table where elixirs stack: their mean number, a weapon nobody can judge as a dash, and what does not fit the spec. */
+function renderStackingPanel(consumables, linkFor) {
+    const ic = consumables.icons || {};
+    const words = consumableWords(consumables);
+    const body = consumables.players.map((p) => `<tr>
+      <td>${classCell(p, linkFor(p.name))}</td>
+      <td>${pctCell(p.flask)}</td>
+      <td>${pctCell(p.elixir)}</td>
+      <td class="n">${esc(String(p.elixirAvg || 0).replace(".", ","))}</td>
+      <td>${barPct(p.buffed)}</td>
+      <td>${barPct(p.food)}</td>
+      <td>${p.weaponOiled === null ? "–" : yesNo(p.weaponOiled)}</td>
+      <td class="sritems">${(p.wrong || []).map((w) => esc(wrongLine(w))).join("<br>") || "–"}</td>
+    </tr>`).join("");
+    return `<div class="tbox scrollx"><table class="idx">
+      <tr><th>Spieler</th><th>${colHead(ic.flask, "Flask")}</th><th>${colHead(ic.battle, "Elixiere")}</th><th class="n" data-tip="Elixiere je Boss-Kampf" data-tip-sub="Im Mittel über die Boss-Kämpfe. Je Wert zählt nur eines, weil nur das stärkste wirkt.">Ø Elixiere</th><th data-tip="${esc(words.buffed)}" data-tip-sub="${esc(words.how)}">Flask/Elixiere</th><th data-tip="Food" data-tip-sub="Anteil der Boss-Kämpfe mit Essensbuff.">${colHead(ic.food, "Food")}</th><th data-tip="${esc(words.weapon)}" data-tip-sub="Öl, Stein oder Gift auf der Waffe beim Pull.">Waffe</th><th data-tip="Passt nicht zum Spec" data-tip-sub="Nur Flask und Food, und nur wo belegt ist, was dem Spec mehr bringt.">Passt nicht</th></tr>
+      ${body}
+    </table></div>`;
+}
+
 function renderConsumablesPanel(consumables, linkFor) {
     const rows = (consumables && consumables.players) || [];
     if (rows.length === 0) return "<div class=\"empty\">Keine Daten.</div>";
+    if (consumables.stacking) return renderStackingPanel(consumables, linkFor);
     const ic = (consumables && consumables.icons) || {};
     const body = rows.map((p) => `<tr>
       <td>${classCell(p, linkFor(p.name))}</td>
@@ -62,5 +95,5 @@ function renderDrumsPanel(drums, linkFor) {
 }
 
 module.exports = {
-    renderGearPanel, CONS_HOW, renderConsumablesPanel, renderShadowResiPanel, renderDrumsPanel,
+    renderGearPanel, CONS_HOW, consumableWords, wrongLine, renderConsumablesPanel, renderShadowResiPanel, renderDrumsPanel,
 };

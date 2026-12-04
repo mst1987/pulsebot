@@ -288,3 +288,22 @@ describe("gearIssues analyzePlayerGear — edge cases (#431)", () => {
         ]);
     });
 });
+
+describe("gearIssues with a version's own enchant table", () => {
+    const { logcheckRules } = require("../../../../src/utils/logcheck/rules");
+    const rules = logcheckRules("forever");
+    const fury = (gear) => ({ id: 1, name: "Brokk", type: "Warrior", icon: "Warrior-Fury", gear });
+    const chest = (extra) => ({ id: 3004, slot: 4, quality: 4, name: "Brust", icon: "a.jpg", itemLevel: 66, ...extra });
+
+    it("reports empty slots and the enchant by spec, never gems", () => {
+        const issues = analyzePlayerGear(fury([chest({ gems: [{ id: 1, itemLevel: 1 }] })]), { rules });
+        expect(issues.some((i) => i.label === "kein Item")).toBe(true);
+        expect(issues.some((i) => i.label === "keine Verzauberung")).toBe(true);
+        expect(issues.some((i) => /gem|sockel/i.test(`${i.kind} ${i.label}`))).toBe(false);
+        expect(analyzePlayerGear(fury([chest({ permanentEnchant: 1891 })]), { rules }).some((i) => i.label === "keine Verzauberung")).toBe(false);
+    });
+
+    it("has no gem-only view", () => {
+        expect(analyzePlayerGear(fury([chest()]), { rules, onlyGems: true })).toEqual([]);
+    });
+});

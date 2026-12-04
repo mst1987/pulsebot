@@ -90,3 +90,17 @@ describe("web/report/panels/consumables", () => {
         });
     });
 });
+
+describe("renderConsumablesPanel — elixirs that stack", () => {
+    const players = [
+        { name: "Brokk", type: "Warrior", flask: 100, elixir: 100, buffed: 100, food: 100, elixirAvg: 2, weaponOiled: true, wrong: [] },
+        { name: "Ayla", type: "Mage", flask: 100, elixir: 0, buffed: 100, food: 100, elixirAvg: 0, weaponOiled: false, wrong: [{ kind: "flask", name: "Fläschchen der Titanen", better: "Fläschchen mit oberster Macht" }] },
+    ];
+
+    it("names the unfitting flask with the better one and speaks of no battle and guardian pair", () => {
+        const html = renderConsumablesPanel({ players, icons: {}, stacking: true }, linkFor);
+        expect(html).toContain("Fläschchen der Titanen");
+        expect(html).toContain("Fläschchen mit oberster Macht");
+        expect(html).not.toMatch(/beide Elixiere|geölt/);
+    });
+});

@@ -128,9 +128,33 @@ describe("commands/logcheck/logcheck", () => {
         );
     });
 
-    describe("a log of a version the log check cannot read yet (#746)", () => {
+    describe("a log whose version Warcraft Logs does not give out over its API", () => {
+        const closed = () => Object.assign(new Error("Request failed with status code 404"), { response: { status: 404, data: { message: "" } } });
         beforeEach(() => {
-            saveConfig({ versionSettings: { forever: { wclUrlTemplate: "https://forever.warcraftlogs.com/character/{region}/{realm}/{char}" } } });
+            saveConfig({ versionSettings: { forever: { wclUrlTemplate: "https://forever.warcraftlogs.com/character/{char}" } } });
+            WarcraftLogs.__getFights.mockRejectedValueOnce(closed());
+        });
+
+        it.each([
+            ["de", "Warcraft Logs gibt Logs von WoW Forever noch nicht über die Schnittstelle heraus."],
+            ["en-US", "Warcraft Logs does not give out logs from WoW Forever over its interface yet."],
+        ])("says so instead of a 404 (%s)", async (locale, expected) => {
+            const interaction = mockInteraction({ options: { link: "https://forever.warcraftlogs.com/reports/xyz" } });
+            interaction.locale = locale;
+
+            await command.execute(interaction);
+
+            expect(saveReport).not.toHaveBeenCalled();
+            expect(botEditReply).not.toHaveBeenCalled();
+            const text = cardText(interaction.editReply.mock.calls[0][0]);
+            expect(text).toContain(expected);
+            expect(text).not.toContain("404");
+        });
+    });
+
+    describe("a log of a version the log check does not read (#746)", () => {
+        beforeEach(() => {
+            saveConfig({ versionSettings: { forever: { wclUrlTemplate: "https://forever.warcraftlogs.com/character/{region}/{realm}/{char}", disabled: ["logcheck"] } } });
         });
 
         it("refuses it clearly, in German by default, without asking Warcraft Logs", async () => {

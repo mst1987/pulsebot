@@ -3,7 +3,7 @@ const { buildGearIssues, buildArmory } = require("./gear/gearIssues");
 const { analyzeConsumables } = require("./consumables/consumables");
 const { analyzeShadowResi } = require("./consumables/shadowResi");
 const { analyzeDrums } = require("./consumables/drums");
-const { analyzePotions, potionsByName } = require("./consumables/potions");
+const { analyzePotions, potionsByName, potionGroupKeys, noPotions } = require("./consumables/potions");
 const { analyzeSunder } = require("./buffs/sunder");
 const { analyzeBossUptimes } = require("./buffs/bossUptimes");
 const { analyzeFightTimeline } = require("./fights/fightTimeline");
@@ -26,6 +26,7 @@ const { saveReport, getReport } = require("../../stores/loot/reportStore");
 const { getConfig } = require("../../stores/settings/settingsStore");
 const WarcraftLogsV2 = require("../../classes/warcraftlogsV2");
 const { publicBaseUrl } = require("../../config/variables");
+const { isApiClosed, apiClosedMessage } = require("../../services/logcheck/apiClosed");
 const { resolveReportVersion, logcheckSupported, wclClientFor, reportLink, unsupportedMessage } = require("../../services/logcheck/logVersion");
 
 // A user-facing failure whose message is safe to show directly.
@@ -58,6 +59,20 @@ class UnsupportedVersionError extends ReportError {
     constructor(versionId) {
         super(unsupportedMessage(versionId));
         this.unsupported = true;
+        this.versionId = versionId;
+    }
+}
+
+/**
+ * Warcraft Logs does not give the version's logs out over its API (services/logcheck/
+ * apiClosed.js). `unsupported` as above, so every caller words it as a refusal and
+ * not as a broken link; `apiClosed` tells the two apart.
+ */
+class ApiClosedError extends ReportError {
+    constructor(versionId) {
+        super(apiClosedMessage(versionId));
+        this.unsupported = true;
+        this.apiClosed = true;
         this.versionId = versionId;
     }
 }
@@ -129,7 +144,7 @@ async function buildReportForId(reportId, sections, mergeIntoId, force, { host, 
     // analyzers run. TBC runs every one, exactly as before.
     const rules = logcheckRules(versionId);
     const wcl = connectWcl(versionId);
-    const fights = await loadFromWcl(() => wcl.getFights(reportId));
+    const fights = await loadFromWcl(() => wcl.getFights(reportId), versionId);
 
     // Before anything expensive: has the raid actually ended? The fight list is
     // the one request this needs, and it is the one already made — so a refusal
@@ -137,7 +152,7 @@ async function buildReportForId(reportId, sections, mergeIntoId, force, { host, 
     const progress = analyzeRaidProgress(fights, { versionId, plannedIds });
     if (!force && !progress.complete) throw new IncompleteRaidError(progress);
 
-    const table = await loadFromWcl(() => wcl.getCasts(reportId, 0, fights.end || 999999999999));
+    const table = await loadFromWcl(() => wcl.getCasts(reportId, 0, fights.end || 999999999999), versionId);
     // gem and enchant rules are version data: a rule set without them checks no gear
     const players = rules.data.gear ? buildGearIssues(table, { gemsToConsider: 3, rules }) : [];
     const playerEntries = selectPlayers(table, rules);
@@ -149,7 +164,7 @@ async function buildReportForId(reportId, sections, mergeIntoId, force, { host, 
     const cla = sections.includes(SECTION_CLA) ? await runClaAnalyzers(ctx) : emptyCla();
     const rpb = sections.includes(SECTION_RPB) && rules.analyzers.includes(RPB_ANALYZER) ? await runRpb(ctx) : null;
 
-    const roster = buildRoster(playerEntries, players, cla.potions);
+    const roster = buildRoster(playerEntries, players, cla.potions, rules);
     // A piece worn for one boss only (Mark of the Champion and its like) is not
     // what the raider plays with, and the loot council must not compare against
     // it. So for those slots — and only those — the fights are walked to find
@@ -201,10 +216,11 @@ function connectWcl(versionId) {
 }
 
 /** One WCL request the report cannot do without; a failure becomes a ReportError. */
-async function loadFromWcl(request) {
+async function loadFromWcl(request, versionId) {
     try {
         return await request();
     } catch (e) {
+        if (isApiClosed(versionId, e)) throw new ApiClosedError(versionId);
         const status = e.response ? ` (HTTP ${e.response.status})` : "";
         throw new ReportError(`Report konnte nicht geladen werden${status}. Stimmt der Link und ist der Report öffentlich?`);
     }
@@ -219,9 +235,9 @@ async function loadFromWcl(request) {
  * these keys in this order); the others leave their field null as well.
  */
 const CLA_ANALYZERS = [
-    { key: "consumables", run: (c) => analyzeConsumables(c.wcl, c.reportId, c.fights, c.playerEntries) },
+    { key: "consumables", run: (c) => analyzeConsumables(c.wcl, c.reportId, c.fights, c.playerEntries, c.rules) },
     { key: "drums", run: (c) => analyzeDrums(c.wcl, c.reportId, c.fights) },
-    { key: "potions", run: (c) => analyzePotions(c.wcl, c.reportId, c.fights) },
+    { key: "potions", run: (c) => analyzePotions(c.wcl, c.reportId, c.fights, c.rules) },
     { key: "shadowResi", run: (c) => analyzeShadowResi(c.table, c.fights, c.rules) },
     { key: "sunder", run: (c) => analyzeSunder(c.wcl, c.reportId, c.fights, c.idToPlayer) },
     { key: "bossUptimes", run: (c) => analyzeBossUptimes(c.wcl, c.reportId, c.fights) },
@@ -292,6 +308,9 @@ async function runRpb(ctx) {
 /** The icons captured from the API (for headers / detail page). */
 function collectIcons({ consumables, potions, drums }) {
     const potionIcon = (key) => potions && potions.icons && potions.icons[key];
+    if (potions && potions.groups) {
+        return { ...(consumables && consumables.icons), ...Object.fromEntries(potionGroupKeys(potions).map((g) => [g, potionIcon(g)])) };
+    }
     return {
         ...(consumables && consumables.icons),
         destruction: potionIcon("destruction"),
@@ -302,16 +321,16 @@ function collectIcons({ consumables, potions, drums }) {
 }
 
 /** Per-raider detail data: armory, their gear issues, their potions. */
-function buildRoster(playerEntries, players, potions) {
+function buildRoster(playerEntries, players, potions, rules) {
     const issuesByName = {};
     for (const p of players) issuesByName[p.name] = p.issues;
     const potionMap = potionsByName(potions);
     return playerEntries.map((p) => ({
         name: p.name,
         type: p.type,
-        armory: buildArmory(p, { gemsToConsider: 3 }),
+        armory: buildArmory(p, { gemsToConsider: 3, rules }),
         issues: issuesByName[p.name] || [],
-        potions: potionMap[p.name] || { destruction: 0, haste: 0, mana: 0 },
+        potions: potionMap[p.name] || noPotions(rules),
     }));
 }
 
@@ -537,6 +556,7 @@ module.exports = {
     ReportError,
     IncompleteRaidError,
     UnsupportedVersionError,
+    ApiClosedError,
     SECTION_CLA,
     SECTION_RPB,
     ALL_SECTIONS,

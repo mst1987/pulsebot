@@ -14,8 +14,9 @@
 //
 // Whether the log check CAN read a version is logcheckCapability (#747): its
 // rule set (utils/logcheck/rules.js) must be ready AND a Warcraft-Logs site
-// must be known for it. Today that is TBC only — Forever's rule set is
-// prepared but not ready, and its site is not known yet. Whether it DOES is
+// must be known for it. TBC has both; Forever has
+// a rule set for gear, consumables and potions, and is read once its site stands
+// in the settings. Whether it DOES is
 // the feature "logcheck" of services/versions/versionCapabilities.js (#761):
 // possible as above, and not switched off in Einstellungen → Spielversion.
 // A log of any other version is refused with a clear message before a single

@@ -23,6 +23,7 @@ jest.mock("../../../src/utils/logcheck/consumables/consumables.js", () => ({ ana
 jest.mock("../../../src/utils/logcheck/consumables/shadowResi.js", () => ({ analyzeShadowResi: jest.fn(() => null) }));
 jest.mock("../../../src/utils/logcheck/consumables/drums.js", () => ({ analyzeDrums: jest.fn(async () => null) }));
 jest.mock("../../../src/utils/logcheck/consumables/potions.js", () => ({
+    ...jest.requireActual("../../../src/utils/logcheck/consumables/potions.js"),
     analyzePotions: jest.fn(async () => null),
     potionsByName: jest.fn(() => ({})),
 }));
@@ -777,9 +778,9 @@ describe("logcheck/report — the rule set of the version (#747)", () => {
     });
 
     it("runs only the analyzers its rule set lists and checks no gear without gear rules", async () => {
-        // TBC's classes with Forever's analyzer list and no gear data: what a ready Forever would run
+        // TBC's classes with fewer analyzers and no gear data
         mockRulesOverride = (v) => (v === "tbc" ? rules.makeRuleSet({
-            versionId: "tbc", classDefs: rules.logcheckRules("tbc").classDefs, analyzers: rules.analyzersFor("forever"), ready: true, data: { gear: null },
+            versionId: "tbc", classDefs: rules.logcheckRules("tbc").classDefs, analyzers: ["sunder", "timeline", "raidBuffs"], ready: true, data: { gear: null },
             apiSite: rules.logcheckRules("tbc").apiSite,
         }) : null);
         const { report } = await buildReport("RPT1");

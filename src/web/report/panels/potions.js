@@ -4,9 +4,36 @@ const { classCell, barCell, hicon, colHead } = require("../widgets");
 
 const POTIONS_HOW = "Anzahl getrunkener Tränke. „Mana“ ist die Summe aller Manaquellen; die Spalten dahinter schlüsseln auf, welche, inklusive der zoneneigenen Gratis-Items und der Runen.";
 
+const POTIONS_HOW_GROUPS = "Anzahl getrunkener Tränke nach Gruppe, über alle Kämpfe des Reports.";
+
+/** The explanation of a potions result: a version with groups of its own has no mana sources to break down. */
+const potionsHow = (potions) => (potions && potions.groups ? POTIONS_HOW_GROUPS : POTIONS_HOW);
+
+/** The table of a version with potion groups of its own: a column per group somebody drank from. */
+function renderGroupsPanel(potions, rows, linkFor) {
+    const ic = potions.icons || {};
+    const groups = potions.groups.filter((g) => rows.some((p) => p[g.key]));
+    const maxTotal = Math.max(1, ...rows.map((p) => Number(p.total) || 0));
+    const drunk = (p, key) => ((potions.types || []).filter((t) => t.group === key && (p.byType || {})[t.key]).map((t) => `${t.label} ${p.byType[t.key]}`).join(", "));
+    const body = rows.map((p) => `<tr>
+          <td class="pcol">${classCell(p, linkFor(p.name))}</td>
+          ${groups.map((g) => (p[g.key] ? `<td class="n" data-tip="${esc(g.label)}" data-tip-sub="${esc(drunk(p, g.key))}">${esc(p[g.key])}</td>` : "<td class=\"n\"><span class=\"sritems\">·</span></td>")).join("")}
+          <td>${barCell(String(p.total), ((Number(p.total) || 0) / maxTotal) * 100, "")}</td>
+        </tr>`).join("");
+    return `<div class="tbox scrollx"><table class="idx rpb">
+      <tr>
+        <th class="pcol">Spieler</th>
+        ${groups.map((g) => `<th class="n">${colHead(ic[g.key], g.label)}</th>`).join("")}
+        <th data-tip="Gesamt" data-tip-sub="Der Balken ist der Anteil am höchsten Wert im Raid.">Gesamt</th>
+      </tr>
+      ${body}
+    </table></div>`;
+}
+
 function renderPotionsPanel(potions, linkFor) {
     const rows = (potions && potions.players) || [];
     if (rows.length === 0) return "<div class=\"empty\">Keine Tränke gefunden.</div>";
+    if (potions.groups) return renderGroupsPanel(potions, rows, linkFor);
     const ic = (potions && potions.icons) || {};
     // Every mana source that actually turned up in this raid gets its own column,
     // so "Mana" is not one opaque number any more; the column head names it.
@@ -43,11 +70,13 @@ function renderPotionsPanel(potions, linkFor) {
     </table></div>`;
 }
 
-function potionCells(ic, pot) {
+/** A raider's potions as icon and number; with `groups` those of the version, else TBC's three. */
+function potionCells(ic, pot, groups) {
     const cell = (icon, n) => `<span class="potcell">${hicon(icon, "")}${esc(n || 0)}</span>`;
+    if (groups) return groups.filter((g) => pot[g.key]).map((g) => cell(ic[g.key], pot[g.key])).join("") || "0";
     return cell(ic.destruction, pot.destruction) + cell(ic.haste, pot.haste) + cell(ic.mana, pot.mana);
 }
 
 module.exports = {
-    POTIONS_HOW, renderPotionsPanel, potionCells,
+    POTIONS_HOW, potionsHow, renderPotionsPanel, potionCells,
 };

@@ -1,5 +1,6 @@
 const data = require("../../../config/data/claData");
 const { selectPlayers } = require("../common");
+const enchantRules = require("./enchantIssues");
 
 // WCL/WoW equip slot index -> human name
 const SLOT_NAMES = {
@@ -79,12 +80,15 @@ const ENCHANT_EXCEPTIONS = [
 const hasItemLevel = (gem) => gem.itemLevel !== undefined && gem.itemLevel !== null;
 const isEmptyId = (id) => id === undefined || id === null || String(id) === "0" || String(id).length === 0;
 
+/** The version's enchants per spec, where it judges gear by them alone (Forever: no sockets); null for TBC. */
+const enchantsOf = (rules) => (rules && rules.data.gear && rules.data.gear.enchants) || null;
+
 /**
  * Analyze one player's gear (from a WCL casts/summary table entry).
  * Returns an array of issue strings like "Spellstrike Hood [no enchant]".
  *
  * @param {object} player  entry with { name, type, total, gear: [...] }
- * @param {object} opts    { gemsToConsider = 3, onlyGems = false }
+ * @param {object} opts    { gemsToConsider = 3, onlyGems = false, rules? (the report's rule set; TBC without one) }
  */
 function analyzePlayerGear(player, opts = {}) {
     const gemsToConsider = typeof opts.gemsToConsider === "number" ? opts.gemsToConsider : data.GEM_QUALITY.rare;
@@ -95,6 +99,17 @@ function analyzePlayerGear(player, opts = {}) {
     const add = (key, issue) => { if (!seen.has(key)) { seen.add(key); issues.push(issue); } };
     const ctx = { player, gemsToConsider, onlyGems, issues, seen, add };
     const gear = player.gear || [];
+
+    const enchants = enchantsOf(opts.rules);
+    if (enchants) {
+        if (onlyGems) return issues;
+        missingSlotIssues(gear, ctx);
+        for (const item of gear) {
+            const found = item && !isEmptyId(item.id) && enchantRules.enchantIssue(enchants, player, item);
+            if (found) add(`ench-${item.slot}`, { itemId: String(item.id), itemName: item.name, icon: item.icon || null, slot: Number(item.slot), ...found });
+        }
+        return issues;
+    }
 
     if (gemsToConsider > 0) metaGemIssue(gear, ctx);
     if (!onlyGems) missingSlotIssues(gear, ctx);
@@ -220,12 +235,22 @@ function isGemBad(gem, gemsToConsider) {
  */
 function buildArmory(player, opts = {}) {
     const gemsToConsider = typeof opts.gemsToConsider === "number" ? opts.gemsToConsider : data.GEM_QUALITY.rare;
+    const enchants = enchantsOf(opts.rules);
     const out = [];
     for (const slot of ARMORY_SLOTS) {
         const item = (player.gear || []).find((g) => g && Number(g.slot) === slot);
         if (!item || item.id === undefined || item.id === null) continue;
         const id = String(item.id);
         if (id === "0") continue;
+        const base = {
+            slot, slotName: SLOT_NAMES[slot] || `Slot ${slot}`,
+            itemId: id, itemName: item.name, icon: item.icon || null, quality: item.quality,
+            itemLevel: item.itemLevel || 0,
+        };
+        if (enchants) {
+            out.push({ ...base, gems: [], emptySockets: 0, enchant: enchantRules.armoryEnchant(enchants, player, item) });
+            continue;
+        }
 
         const pe = item.permanentEnchant;
         const enchId = pe === undefined || pe === null ? null : String(pe);
@@ -245,11 +270,7 @@ function buildArmory(player, opts = {}) {
         const sockets = data.SOCKETS[id];
         const emptySockets = sockets !== undefined ? Math.max(0, sockets - gems.length) : 0;
 
-        out.push({
-            slot, slotName: SLOT_NAMES[slot] || `Slot ${slot}`,
-            itemId: id, itemName: item.name, icon: item.icon || null, quality: item.quality,
-            itemLevel: item.itemLevel || 0, gems, emptySockets, enchant,
-        });
+        out.push({ ...base, gems, emptySockets, enchant });
     }
     return out;
 }

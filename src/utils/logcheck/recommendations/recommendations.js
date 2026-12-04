@@ -61,12 +61,16 @@ function consumableRules(report, name) {
     const c = report.consumables && (report.consumables.players || []).find((x) => x.name === name);
     if (!c) return [];
     const out = [];
+    // where elixirs stack, one of them already counts
+    const stacking = report.consumables.stacking === true;
     if (Number.isFinite(c.buffed) && c.buffed < R.consumables.buffedPct) {
         out.push(finding(
             "consumables.buffed",
             c.buffed < R.consumables.buffedLowPct ? "high" : "medium",
             `Flask/Elixiere nur in ${c.buffed} % der Bosskämpfe`,
-            "Vor jedem Pull prüfen, ob Flask oder beide Elixiere laufen – ein Kampf ohne ist ein spürbarer DPS-/HPS-Verlust.",
+            stacking
+                ? "Vor jedem Pull prüfen, ob Flask oder Elixiere laufen."
+                : "Vor jedem Pull prüfen, ob Flask oder beide Elixiere laufen – ein Kampf ohne ist ein spürbarer DPS-/HPS-Verlust.",
             [{ label: "Bosskämpfe mit Flask/Elixieren", value: `${c.buffed} %` }],
         ));
     }
@@ -74,7 +78,7 @@ function consumableRules(report, name) {
         out.push(finding("consumables.food", "low", `Essensbuff nur in ${c.food} % der Bosskämpfe`, "Nach jedem Tod oder Wipe den Essensbuff erneuern.", [{ label: "Bosskämpfe mit Essen", value: `${c.food} %` }]));
     }
     if (c.weaponOiled === false) {
-        out.push(finding("consumables.oil", "low", "Keine Waffenverbesserung", "Öl oder Wetzstein auf die Waffe, hält eine Stunde.", []));
+        out.push(finding("consumables.oil", "low", "Keine Waffenverbesserung", stacking ? "Öl, Stein oder Gift auf die Waffe." : "Öl oder Wetzstein auf die Waffe, hält eine Stunde.", []));
     }
     return out;
 }

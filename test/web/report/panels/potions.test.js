@@ -47,3 +47,20 @@ describe("web/report/panels/potions", () => {
         );
     });
 });
+
+describe("renderPotionsPanel — a version's own groups", () => {
+    const { renderPotionsPanel: render } = require("../../../../src/web/report/panels/potions");
+    const { potionGroupKeys, POTION_GROUPS } = require("../../../../src/utils/logcheck/consumables/potions");
+
+    it("shows the version's groups instead of TBC's types", () => {
+        const potions = { players: [{ name: "Brokk", type: "Warrior", combat: 2, mana: 0, healing: 1, protection: 0, total: 3, byType: { rage: 2 } }], icons: {}, types: [{ key: "rage", label: "Mächtiger Wuttrank", group: "combat" }], groups: POTION_GROUPS };
+        expect(potionGroupKeys(potions)).toEqual(["combat", "mana", "healing", "protection"]);
+        const html = render(potions, () => null);
+        expect(html).toContain("Brokk");
+        // a column per group somebody drank from, the potions themselves in the tooltip
+        expect(html).toContain("data-tip=\"Kampf\" data-tip-sub=\"Mächtiger Wuttrank 2\"");
+        expect(html).toContain("data-tip=\"Heilung\"");
+        expect(html).not.toContain("data-tip=\"Schutz\"");
+        expect(html).not.toMatch(/Destruction|Haste/);
+    });
+});

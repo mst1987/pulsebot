@@ -96,12 +96,10 @@ describe("web/report/raidGroups", () => {
 
         it("leaves out the areas whose analyzer the report's version does not run (#747)", () => {
             const forever = groupsOf({ ...fixture("case02-report"), versionId: "forever" });
-            for (const id of ["drums", "shadowresi", "rpbspells", "rpbinterrupts", "rpbdamage", "rpbvalidate"]) {
+            for (const id of ["drums", "shadowresi", "rpbspells", "rpbinterrupts", "rpbdamage", "rpbvalidate", "sunder", "bosses"]) {
                 expect([id, card(forever, id)]).toEqual([id, null]);
             }
-            // what Forever would run stays: sunder, boss uptimes, the gear card
-            expect(card(forever, "sunder")).toMatchObject({ value: "20", unit: "Sunder" });
-            expect(card(forever, "bosses")).toMatchObject({ value: "2", unit: "Boss-Kämpfe" });
+            // what Forever runs stays
             expect(card(forever, "gear")).not.toBeNull();
             // a report without a version is TBC: every area as before
             expect(card(groupsOf({ ...fixture("case02-report"), versionId: "tbc" }), "drums")).toMatchObject({ value: "5" });

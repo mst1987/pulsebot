@@ -15,6 +15,7 @@
 // site for a while; the other sites go on.
 const logStore = require("../../stores/loot/logStore");
 const { wclClientFor, wclApiSite, reportLink } = require("./logVersion");
+const { isApiClosed, apiClosedMessage } = require("./apiClosed");
 const { allWclGuilds, wclGuildsOf, entryKey, normalizeWclGuilds } = require("./wclGuildSettings");
 const { isLiveInstance } = require("../../config/runMode");
 const logger = require("../../logger").child("wclGuildSync");
@@ -48,7 +49,8 @@ function isDue(entry, now = Date.now()) {
 }
 
 /** A short, key-free message of a failed fetch. */
-function errorMessage(e) {
+function errorMessage(e, versionId) {
+    if (isApiClosed(versionId, e)) return apiClosedMessage(versionId);
     const status = e && (e.status || (e.response && e.response.status));
     if (status === 400) return "Gilde, Realm oder Region bei Warcraft Logs nicht gefunden.";
     if (status === 401 || status === 403) return "Warcraft Logs lehnt den API-Schlüssel ab.";
@@ -156,7 +158,7 @@ function fetchEntry(guildId, key) {
             result = { found, error: "", at: now };
             if (found) logger.info(`server ${guildId}: ${found} new log(s) of WCL guild "${entry.guildName}" (${entry.versionId})`);
         } catch (e) {
-            result = { found: 0, error: errorMessage(e), at: now };
+            result = { found: 0, error: errorMessage(e, entry.versionId), at: now };
             logger.warn(`server ${guildId}: WCL guild "${entry.guildName}" (${entry.versionId}) failed: ${result.error}`);
         }
         writeResult(guildId, key, result);

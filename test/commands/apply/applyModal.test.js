@@ -242,6 +242,25 @@ describe("commands/apply/applyModal", () => {
         expect(analyzeApplicant).not.toHaveBeenCalled();
     });
 
+    it("names a version's own potion groups, without ticks for the spec", async () => {
+        analyzeApplicant.mockResolvedValue({
+            overview: [{ percentile: 91, encounterName: "Boss", spec: "Fire", total: 900 }],
+            last: { reportID: "R1", startTime: 0 }, relevant: [], reportUrl: "https://forever.warcraftlogs.com/reports/R1",
+            potionGroups: [{ key: "combat", label: "Kampf" }, { key: "mana", label: "Mana" }], potions: { combat: 2, mana: 1 },
+            consumables: { flask: 100, elixir: 50, food: 0, weaponOiled: false },
+        });
+        const { client, threadSend } = makeClient();
+        const interaction = mockInteraction({ userId: "user-f", options: { characterName: "Nera", description: "x" } });
+        pendingApplications.set("user-f", { versionId: "classic" });
+
+        await command.execute(interaction, client);
+
+        const text = JSON.stringify(threadSend.mock.calls.flatMap((c) => c[0].embeds || []));
+        expect(text).toContain("Kampf: 2 · Mana: 1");
+        expect(text).toContain("ohne Verbesserung");
+        expect(text).not.toMatch(/Destruction|geölt|passend für Spec/);
+    });
+
     it("links the last raid on the version's log site", async () => {
         analyzeApplicant.mockResolvedValue({
             overview: [{ percentile: 91, encounterName: "Ragnaros", spec: "Frost", total: 900 }],

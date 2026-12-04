@@ -133,6 +133,17 @@ describe("logcheck/applicant per game version (#553)", () => {
         expect(wcl.getParses).not.toHaveBeenCalled();
     });
 
+    test("a version with its own tables answers in its potion groups and judges none by spec", async () => {
+        const wcl = fullWcl();
+        const forever = { blizzardRegion: "eu", blizzardRealmSlug: "testrealm", wclUrlTemplate: "https://forever.warcraftlogs.com/character/{region}/{realm}/{char}" };
+        const res = await analyzeApplicant(wcl, "Zug", { className: "Warlock" }, { versionId: "forever", config: config({ tbc: TBC, forever }) });
+        expect(res).toMatchObject({ versionId: "forever", relevant: [], potions: { combat: 0, mana: 0, healing: 0, protection: 0 } });
+        expect(res.potionGroups.map((g) => g.key)).toEqual(["combat", "mana", "healing", "protection"]);
+        // TBC's flask is none of Forever's
+        expect(res.consumables.flask).toBe(0);
+        expect(res.gearIssues.some((i) => /gem|sockel/i.test(i.label))).toBe(false);
+    });
+
     test("APPLY_WCL_REALM / _REGION only stand in for an empty TBC realm", () => {
         process.env.APPLY_WCL_REALM = "Spineshatter";
         process.env.APPLY_WCL_REGION = "EU";

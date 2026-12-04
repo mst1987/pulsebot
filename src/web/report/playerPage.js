@@ -9,6 +9,7 @@ const { groupByBoss } = require("./fightTopics");
 const { renderFightSection } = require("./fight");
 const { tryPills, playerFights } = require("./bossView");
 const { ROLE_LABEL, reportContext } = require("./context");
+const { consumableWords } = require("./panels/consumables");
 const { sendDialog, raiderSections } = require("./raiderView");
 const { formatGermanDateTime } = require("../../utils/time");
 
@@ -70,7 +71,7 @@ function playerKpis(ctx, p) {
     const cons = ctx.consByName.get(name);
     const issues = ((ctx.gearByName.get(name) || {}).issues || p.issues || []);
     if (cons) {
-        out.push(kpi("inv_alchemy_endlessflask_05", "Vorbereitung", `${cons.buffed} %`, { text: issues.length ? plural(issues.length, "Gear-Problem", "Gear-Probleme") : "Gear ok" }, cons.buffed >= 90 && !issues.length ? "good" : cons.buffed < 50 ? "high" : "medium", cons.buffed >= 90 ? "good" : "", "Flask oder beide Elixiere, Anteil der Boss-Kämpfe", "Dahinter die Gear-Probleme aus der Ausrüstung beim Pull."));
+        out.push(kpi("inv_alchemy_endlessflask_05", "Vorbereitung", `${cons.buffed} %`, { text: issues.length ? plural(issues.length, "Gear-Problem", "Gear-Probleme") : "Gear ok" }, cons.buffed >= 90 && !issues.length ? "good" : cons.buffed < 50 ? "high" : "medium", cons.buffed >= 90 ? "good" : "", `${consumableWords(ctx.report.consumables).buffed}, Anteil der Boss-Kämpfe`, "Dahinter die Gear-Probleme aus der Ausrüstung beim Pull."));
     }
     return out.length ? `<div class="kpis">${out.join("")}</div>` : "";
 }

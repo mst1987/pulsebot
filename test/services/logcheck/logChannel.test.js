@@ -274,6 +274,14 @@ describe("services/logcheck/logChannel — evaluateLog", () => {
         expect(res).toMatchObject({ ok: false, error: "Report ist privat." });
         expect(logStore.markEvaluated).not.toHaveBeenCalled();
     });
+
+    it("passes on that Warcraft Logs does not give the version's logs out yet", async () => {
+        logStore.getLog.mockReturnValue({ id: "l1", status: "open", link: "x" });
+        buildReport.mockRejectedValue(Object.assign(new ReportError("zu"), { unsupported: true, apiClosed: true, versionId: "forever" }));
+        const res = await evaluateLog("l1");
+        expect(res).toMatchObject({ ok: false, unsupported: true, apiClosed: true, versionId: "forever" });
+        expect(logStore.markEvaluated).not.toHaveBeenCalled();
+    });
 });
 
 describe("services/logcheck/logChannel — the message under the log follows every evaluation", () => {

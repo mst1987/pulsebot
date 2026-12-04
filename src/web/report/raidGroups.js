@@ -11,6 +11,9 @@ const { renderHealersPanel } = require("./panels/healers");
 const { renderRaidBuffsPanel } = require("./panels/buffs");
 const { renderRpbDamagePanel } = require("./panels/damage");
 const { renderRpbActivityPanel, renderRpbSpellsPanel, renderRpbInterruptsPanel, renderRpbValidationPanel, renderRpbUsagePanel } = require("./panels/rpb");
+const { consumableWords } = require("./panels/consumables");
+const { potionsHow } = require("./panels/potions");
+const { gearChecks } = require("./context");
 const { AREA_HOW, renderCooldownSummary, renderActivitySummary, renderTotemSummary, renderMechanicsSummary } = require("./panels/summaries");
 
 // ---- Sicht Raid: three groups (Vorbereitung · Leistung · Fehler) ----
@@ -80,7 +83,8 @@ function consumablesArea({ report, linkFor }) {
     const list = report.consumables.players;
     const buffed = avgOf(list, (p) => p.buffed);
     const food = avgOf(list, (p) => p.food);
-    return area({ id: "consumables", icon: "inv_alchemy_endlessflask_05", label: "Consumables", crumb: "Raid › Vorbereitung › Consumables · Abdeckung je Raider",
+    const tip = `${consumableWords(report.consumables).how} Ab 90 % grün, unter 50 % rot. Klick öffnet die Tabelle je Raider.`;
+    return area({ id: "consumables", tip, icon: "inv_alchemy_endlessflask_05", label: "Consumables", crumb: "Raid › Vorbereitung › Consumables · Abdeckung je Raider",
         value: `${buffed} %`, unit: "Flask / Elixiere", tone: buffed >= 90 ? "ok" : buffed < 50 ? "bad" : "mid",
         badges: [badge(`Ø Food ${food} %`, food >= 90 ? "ok" : food < 50 ? "bad" : "mid")],
         who: whoList("Unter 50 %", list.filter((p) => p.buffed < 50).sort((a, b) => a.buffed - b.buffed), (p) => `${p.buffed} %`), flag: buffed < 90, body: renderConsumablesPanel(report.consumables, linkFor) });
@@ -92,7 +96,8 @@ function potionsArea({ report, linkFor }) {
     const total = sumOf(list, (p) => p.total);
     const drank = new Set(list.filter((p) => (p.total || 0) > 0).map((p) => p.name));
     const none = (report.roster || []).filter((p) => !drank.has(p.name));
-    return area({ id: "potions", icon: "inv_potion_137", label: "Tränke", crumb: "Raid › Vorbereitung › Tränke · je Raider und Trank",
+    const tip = `${potionsHow(report.potions)} Klick öffnet die Tabelle je Raider.`;
+    return area({ id: "potions", tip, icon: "inv_potion_137", label: "Tränke", crumb: "Raid › Vorbereitung › Tränke · je Raider und Trank",
         value: String(total), unit: "im Raid", tone: "",
         badges: [(report.roster || []).length ? (none.length ? badge(`${plural(none.length, "Raider", "Raider")} ohne Trank`, "mid") : badge("jeder hat getrunken", "ok")) : badge(plural(list.length, "Raider", "Raider"), "")],
         who: none.length ? whoList("Keiner", none) : whoList("Meiste", list.slice().sort((a, b) => b.total - a.total), (p) => p.total), flag: none.length > 0, body: renderPotionsPanel(report.potions, linkFor) });
@@ -119,7 +124,8 @@ function gearArea({ report, linkFor }) {
     const withIssues = (report.players || []).filter((p) => (p.issues || []).length);
     const issues = withIssues.flatMap((p) => p.issues);
     const high = issues.filter((x) => x.severity === "high").length;
-    return area({ id: "gear", icon: "inv_shield_06", label: "Gear-Probleme", crumb: "Raid › Vorbereitung › Gear-Probleme · je Raider",
+    const tip = `${gearChecks(report).how}, aus der Ausrüstung, die Warcraft Logs beim Pull gesehen hat.`;
+    return area({ id: "gear", tip, icon: "inv_shield_06", label: "Gear-Probleme", crumb: "Raid › Vorbereitung › Gear-Probleme · je Raider",
         value: String(issues.length), unit: issues.length ? `bei ${plural(withIssues.length, "Raider", "Raidern")}` : "keine", tone: high ? "bad" : issues.length ? "mid" : "ok",
         badges: issues.length ? [high ? badge(`${high} schwer`, "bad") : "", issues.length - high ? badge(`${issues.length - high} leicht`, "mid") : ""].filter(Boolean) : [badge("alles verzaubert", "ok")],
         who: whoList("Meiste", withIssues.slice().sort((a, b) => b.issues.length - a.issues.length), (p) => p.issues.length), flag: issues.length > 0, body: renderGearPanel(report.players, linkFor) });
@@ -295,6 +301,8 @@ function rpbValidationArea({ report }) {
 // The three area groups in page order, each area in card order.
 const AREA_GROUPS = [
     { id: "prep", icon: "trade_alchemy", tone: "mid", label: "Vorbereitung", crumb: "Raid › Buffs · Debuffs · Consumables · Gear",
+        // a version whose raid buffs are not checked (Forever)
+        crumbWithoutBuffs: "Raid › Consumables · Tränke · Gear",
         areas: [raidBuffsArea, raidDebuffsArea, consumablesArea, potionsArea, drumsArea, shadowResiArea, gearArea] },
     { id: "perf", icon: "spell_nature_bloodlust", tone: "mid", label: "Leistung", crumb: "Raid › Aktivität · Cooldowns · Heiler · Totems · Zauber",
         areas: [activityArea, cooldownsArea, healersArea, totemsArea, rpbSpellsArea, rpbInterruptsArea, sunderArea, bossUptimesArea] },
@@ -303,13 +311,14 @@ const AREA_GROUPS = [
 ];
 
 /** One area group: its head counts the areas that stand out; null when none of its areas has data. */
-function areaGroup(g, list) {
+function areaGroup(ctx, g, list) {
     if (!list.length) return null;
     const flagged = list.filter((a) => a.flag).length;
+    const crumb = g.crumbWithoutBuffs && ctx.ran && !ctx.ran.has("raidBuffs") ? g.crumbWithoutBuffs : g.crumb;
     const action = flagged ? badge(`${flagged} ${flagged === 1 ? "Bereich" : "Bereiche"} auffällig`, g.tone === "bad" ? "bad" : "mid", "", true) : badge("unauffällig", "ok", "", true);
     return {
         id: g.id, flagged,
-        html: `<section class="gcard" id="rg-${g.id}">${groupHead(g.icon, flagged ? g.tone : "", g.label, g.crumb, action)}<div class="mgrid">${list.map((a) => a.card).join("")}</div>${list.map((a) => a.dialog).join("")}</section>`,
+        html: `<section class="gcard" id="rg-${g.id}">${groupHead(g.icon, flagged ? g.tone : "", g.label, crumb, action)}<div class="mgrid">${list.map((a) => a.card).join("")}</div>${list.map((a) => a.dialog).join("")}</section>`,
     };
 }
 
@@ -333,7 +342,7 @@ function areaRan(ctx, fn) {
 
 /** The three area groups of Sicht Raid, only those with something in them: { id, flagged, html }. */
 function raidGroups(ctx) {
-    return AREA_GROUPS.map((g) => areaGroup(g, g.areas.filter((fn) => areaRan(ctx, fn)).map((fn) => fn(ctx)).filter(Boolean))).filter(Boolean);
+    return AREA_GROUPS.map((g) => areaGroup(ctx, g, g.areas.filter((fn) => areaRan(ctx, fn)).map((fn) => fn(ctx)).filter(Boolean))).filter(Boolean);
 }
 
 module.exports = {
