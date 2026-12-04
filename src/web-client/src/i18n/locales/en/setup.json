@@ -133,6 +133,7 @@
         "hints": { "one": "{count} note", "other": "{count} notes" }
     },
     "buffs": {
+        "aria": "Buffs and debuffs",
         "raid": "Raid buffs",
         "raidTip": "Reach the whole raid. In colour = somebody in the groups brings it, grey = missing. Each paladin gives a player only one blessing.",
         "party": "Party buffs",
@@ -269,6 +270,7 @@
         "wishesMet": "{met} of {total} wishes met",
         "wishesOff": "Wishes off",
         "details": "Details",
+        "change": "Change",
         "detailsTitle": "Roles, buffs and switches"
     },
     "dialog": {

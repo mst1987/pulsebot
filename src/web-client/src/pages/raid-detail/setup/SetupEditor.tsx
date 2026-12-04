@@ -57,7 +57,7 @@ import { PEEK_DELAY_MS } from "./peek";
 import Popover from "../../../components/ui/overlay/Popover";
 import { besidePlacement } from "../../../lib/ui/popoverPosition";
 import { wowIconUrl } from "../../../lib/wow/wowIcon";
-import { Summary, SummaryLine } from "./Summary";
+import { BuffBar, Summary, SummaryLine } from "./Summary";
 import { leaderFigure, roleFigures, summaryOptions } from "./summaryFigures";
 import { SlotTip, type SlotActions, type SlotLead } from "./SlotTip";
 import { EditorDialog, ExplainModal, FillModal, WeightsModal } from "./SetupModals";
@@ -1059,10 +1059,11 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
 
             {/* a container of its own: "Angemeldet" lies under the setup, or — where too narrow — docks at the bottom (setup-editor.css) */}
             <div className="se-stage">
-                {/* the groups right under the bar, the bench as a row under them (or a column beside them), "Angemeldet"
+                {/* the buffs as one slim strip, the groups right under it, the bench as a row under them (or a column beside them), "Angemeldet"
                     (#517) under the setup — never beside it, so the groups keep their width whether somebody is left or not —
                     then one summary line */}
                 <div className={`se-layout${poolSide ? " se-pool-side" : ""}`}>
+                    <BuffBar data={data} setup={setup} onDetails={() => setDialog("details")} />
                     <div className={`se-main${benchColumn ? " se-bench-col" : ""}`}>
                         <GroupGrid count={groups.length}>
                             {groups.map((g) => (

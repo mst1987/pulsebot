@@ -577,11 +577,14 @@ describe("the setup editor: the bar", () => {
         expect(container.querySelector("[title]")).toBeNull();
     });
 
-    it("sums the evening up in one line under the groups, its details in a dialog", async () => {
+    it("shows the buffs right above the groups and sums the evening up in one line under them, the details in a dialog", async () => {
         const user = userEvent.setup();
         await show();
+        const bar = screen.getByRole("region", { name: t("setup.buffs.aria") });
+        expect(bar.compareDocumentPosition(group(1)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         const line = document.querySelector<HTMLElement>(".se-sumline")!;
-        const icons = within(line).getByRole("list", { name: t("setup.buffs.raid") });
+        expect(within(line).getByRole("button", { name: t("setup.line.change") })).toBeInTheDocument();
+        const icons = within(bar).getByRole("list", { name: t("setup.buffs.raid") });
         expect(within(icons).getByRole("listitem", { name: /Arkane Brillanz/ })).toHaveAttribute("data-tip-sub", t("setup.buffs.by", { list: "Ignis" }));
         expect(within(icons).getByRole("listitem", { name: /Gabe der Wildnis/ })).toHaveClass("se-miss");
         expect(line).toHaveTextContent(`${t("setup.summary.fairness")} ${t("setup.line.off")}`);
