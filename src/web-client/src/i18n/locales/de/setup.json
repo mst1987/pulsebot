@@ -133,6 +133,7 @@
         "hints": { "one": "{count} Hinweis", "other": "{count} Hinweise" }
     },
     "buffs": {
+        "aria": "Buffs und Debuffs",
         "raid": "Raid-Buffs",
         "raidTip": "Wirken auf den ganzen Raid. Farbig = jemand in den Gruppen bringt ihn mit, grau = fehlt. Jeder Paladin gibt einem Spieler nur einen Segen.",
         "party": "Gruppen-Buffs",
@@ -269,6 +270,7 @@
         "wishesMet": "{met} von {total} Wünschen erfüllt",
         "wishesOff": "Wünsche aus",
         "details": "Details",
+        "change": "Ändern",
         "detailsTitle": "Rollen, Buffs und Schalter"
     },
     "dialog": {

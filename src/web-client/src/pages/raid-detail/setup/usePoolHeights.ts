@@ -5,7 +5,7 @@ const MIN_LIST = 280;
 /** Air under the panel when groups, bench and list fill the window. */
 const AIR = 20;
 
-/** How high the list may be, so groups, bench and list fit into one window below the top bar. */
+/** How high the list may be, so buff strip, groups, bench and list fit into one window below the top bar. */
 export function listHeight(windowHeight: number, topbar: number, above: number, frame: number): number {
     return Math.max(MIN_LIST, Math.floor(windowHeight - topbar - above - frame - AIR));
 }
@@ -32,19 +32,21 @@ export function usePoolHeights(panel: RefObject<HTMLElement | null>, body: RefOb
     useLayoutEffect(() => {
         const el = panel.current;
         const list = body.current;
-        const main = el?.previousElementSibling;
-        if (!el || !list || !main) return;
+        // everything above the panel in the layout: the buff strip, then groups and bench
+        const above = Array.from(el?.parentElement?.children || []);
+        above.splice(above.indexOf(el as Element));
+        if (!el || !list || !above.length) return;
         const fit = () => {
             const frame = el.getBoundingClientRect();
             const inner = list.getBoundingClientRect();
             const topbar = document.querySelector(".topbar")?.getBoundingClientRect().height || 0;
-            const above = frame.top - main.getBoundingClientRect().top;
-            list.style.setProperty("--se-pp-fit", `${listHeight(window.innerHeight, topbar, above, frame.height - inner.height)}px`);
+            const height = frame.top - above[0].getBoundingClientRect().top;
+            list.style.setProperty("--se-pp-fit", `${listHeight(window.innerHeight, topbar, height, frame.height - inner.height)}px`);
         };
         fit();
         window.addEventListener("resize", fit);
         const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
-        watch?.observe(main);
+        for (const part of above) watch?.observe(part);
         return () => {
             window.removeEventListener("resize", fit);
             watch?.disconnect();

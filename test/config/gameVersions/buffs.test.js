@@ -87,9 +87,17 @@ describe("config/gameVersions/buffs", () => {
             expect(keys).toContain("battleShout");
         });
 
+        it("has Leader of the Pack and Moonkin Aura as one buff in Forever, brought by either druid", () => {
+            expect(find(forever.raidBuffs, "lotp").providers).toEqual(["Druid-Balance", "Druid-Feral", "Druid-Guardian"]);
+            expect(find(forever.raidBuffs, "lotp").beneficiaries).toEqual(expect.arrayContaining(["Mage-Fire", "Rogue-Combat"]));
+            expect(find(forever.raidBuffs, "moonkinAura")).toBeUndefined();
+            expect(find(classic.partyBuffs, "lotp").providers).toEqual(["Druid-Feral", "Druid-Guardian"]);
+            expect(find(classic.partyBuffs, "moonkinAura").providers).toEqual(["Druid-Balance"]);
+        });
+
         it("gives Forever its own names where the client has them, and leaves the other versions alone", () => {
             expect(forever.id).toBe("forever");
-            expect(find(forever.raidBuffs, "lotp").label).toBe("Rudelführer");
+            expect(find(forever.raidBuffs, "lotp").label).toBe("Rudelführer / Moonkin");
             expect(find(classic.partyBuffs, "lotp").label).toBe("Anführer des Rudels");
             expect(find(forever.raidBuffs, "spirit")).toMatchObject({ label: "Gebet der Willenskraft", labelEn: "Divine Spirit" });
         });

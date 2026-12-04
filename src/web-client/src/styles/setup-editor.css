@@ -52,15 +52,17 @@
 /* the strip under the bench: what the raid has as icons, then fairness · wishes, "Details" opens the lists and switches */
 .se-sumline { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; color: var(--muted); }
 .se-sumline b { color: var(--text); font-weight: 700; }
+/* the buffs over the groups: one slim strip, "Details" at its right end */
+.se-buffbar { display: flex; align-items: center; gap: 14px; padding: 8px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.se-buffbar > .btn { flex: 0 0 auto; }
 /* one kind of buff: "Raid-Buffs 8/11" and its icons, always in the same order — there in colour, missing grey in a frame */
-.se-covers { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 10px 28px; padding-bottom: 8px; border-bottom: 1px solid var(--line-soft); }
-.se-covers:empty { display: none; }
-.se-cover { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.se-covers { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.se-cover { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .se-cover-title { font-weight: 700; font-size: 13px; color: var(--muted); cursor: help; }
 .se-cover-mid .se-cover-title b { color: var(--medium); }
 .se-cover-bad .se-cover-title b { color: var(--high); }
 .se-cover-ok .se-cover-title b { color: var(--good); }
-.se-cover-icons { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.se-cover-icons { display: flex; flex-wrap: wrap; gap: 3px; margin: 0; padding: 0; list-style: none; }
 .se-cover-icon { display: flex; box-sizing: border-box; width: 28px; height: 28px; align-items: center; justify-content: center; border: 2px solid transparent; border-radius: 5px; cursor: help; }
 .se-cover-icon .wi { border-radius: 3px; }
 .se-cover-icon.se-miss { border-color: var(--medium); }
@@ -503,6 +505,10 @@
    picked or dragged it slides down to its title line — moved, not folded, so the page keeps its length and does not
    jump. The drawer's pick line says what to do */
 @container se-stage (max-width: 719.98px) {
+    /* a phone has no room for five rows of icons before the first group: they stay under the setup */
+    .se-buffbar { order: 1; align-items: flex-start; }
+    .se-sumline { order: 2; }
+    .se-sumline ~ * { order: 3; }
     .se-poolpanel { position: sticky; bottom: 0; z-index: 20; padding: 10px 12px; box-shadow: 0 -14px 32px -18px var(--shade-55); }
     .se-poolpanel.se-pp-none { position: static; box-shadow: none; }
     /* the title and the fold arrow on top; the four states below over the full width (never cut off at "Viell"),

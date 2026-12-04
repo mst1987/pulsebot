@@ -157,7 +157,7 @@ describe("config/gameVersions", () => {
         it("has Classic's classes and the buffs of its own client: shouts, auras and melee totems for the whole raid", () => {
             expect(forever.classes).toBe(gv.rulesFor("classic").classes);
             expect(forever.raidBuffs.map((b) => b.key).sort()).toEqual([
-                "battleShout", "fortitude", "graceOfAir", "intellect", "kings", "lotp", "might", "moonkinAura", "motw",
+                "battleShout", "fortitude", "graceOfAir", "intellect", "kings", "lotp", "might", "motw",
                 "shadowProt", "spirit", "strengthOfEarth", "thorns", "trueshot", "windfury", "wisdom",
             ]);
             expect(forever.partyBuffs.map((b) => b.key).sort()).toEqual(["bloodPact", "healingStream", "manaSpring", "manaTide"]);

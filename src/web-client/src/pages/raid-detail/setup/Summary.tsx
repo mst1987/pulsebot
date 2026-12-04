@@ -19,23 +19,37 @@ function Stat({ label, value, target, ok, tip }: { label: string; value: number;
 }
 
 /**
- * The strip under the bench: the raid buffs, party buffs and boss debuffs as icons
- * (grey = missing, the tooltip says who brings them), then "Fairness an · 2 von 3
- * Wünschen erfüllt" — and "Details", which opens the lists and switches (`Summary`).
+ * The slim strip right above the groups: raid buffs, party buffs and boss debuffs as
+ * icons (grey = missing, the tooltip says who brings them), so a move shows at once
+ * where it is made — and "Details", which opens the lists and switches (`Summary`).
+ * Every icon keeps its place, so the strip never changes its height.
  */
-export function SummaryLine({ data, setup, onDetails }: { data: SetupEditorData; setup: StoredSetup; onDetails: () => void }) {
+export function BuffBar({ data, setup, onDetails }: { data: SetupEditorData; setup: StoredSetup; onDetails: () => void }) {
     const t = useT();
     const cover = setupCoverage(data, setup);
-    const opts = summaryOptions(data, setup);
-    const { wishes } = setup.checks;
-    const together = setup.checks.avoid?.together || 0;
     return (
-        <div className="se-sumline" aria-label={t("setup.line.aria")}>
+        <section className="se-buffbar" aria-label={t("setup.buffs.aria")}>
             <div className="se-covers">
                 <BuffIcons title={t("setup.buffs.raid")} tip={t("setup.buffs.raidTip")} list={cover.raid} shortNames={data.lastNames} />
                 <BuffIcons title={t("setup.buffs.party")} tip={t("setup.buffs.partyTip")} list={cover.party} calm shortNames={data.lastNames} />
                 <BuffIcons title={t("setup.buffs.debuffs")} tip={t("setup.buffs.debuffsTip")} list={cover.debuffs} calm shortNames={data.lastNames} />
             </div>
+            <Button variant="ghost" size="sm" onClick={onDetails}>{t("setup.line.details")}</Button>
+        </section>
+    );
+}
+
+/**
+ * The line under "Angemeldet": "Fairness an · 2 von 3 Wünschen erfüllt" and the hints,
+ * with "Ändern" to the same dialog as "Details" — the switches are in there.
+ */
+export function SummaryLine({ data, setup, onDetails }: { data: SetupEditorData; setup: StoredSetup; onDetails: () => void }) {
+    const t = useT();
+    const opts = summaryOptions(data, setup);
+    const { wishes } = setup.checks;
+    const together = setup.checks.avoid?.together || 0;
+    return (
+        <div className="se-sumline" aria-label={t("setup.line.aria")}>
             <span data-tip={t("setup.summary.fairness")} data-tip-sub={t("setup.summary.fairnessSub")}>
                 {t("setup.summary.fairness")} <b>{opts.fairness ? t("setup.line.on") : t("setup.line.off")}</b>
             </span>
@@ -66,7 +80,7 @@ export function SummaryLine({ data, setup, onDetails }: { data: SetupEditorData;
                     <Badge tone="mid" tip={t("setup.summary.hintsTip")} tipSub={setup.warnings.join("\n")}>{t("setup.summary.hints", { count: setup.warnings.length })}</Badge>
                 </>
             )}
-            <Button variant="ghost" size="sm" className="se-sumline-btn" onClick={onDetails}>{t("setup.line.details")}</Button>
+            <Button variant="ghost" size="sm" className="se-sumline-btn" onClick={onDetails}>{t("setup.line.change")}</Button>
         </div>
     );
 }
@@ -90,7 +104,7 @@ function Option({ label, sub, cap, on, busy, aria, onChange }: {
 }
 
 /**
- * "Details" of the summary line: roles and leader side by side, then two columns —
+ * "Details" of the buff strip: roles and leader side by side, then two columns —
  * raid and party buffs with who brings them | boss debuffs and the proposal's switches.
  */
 export function Summary({ data, setup, busy, onFairness, onWishes, onAvoid, onLoadLoot, lootReady = false, onLootPropose }: {
