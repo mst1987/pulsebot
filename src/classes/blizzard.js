@@ -91,6 +91,16 @@ const TBC_GEM_NAME_BY_TEXT = {
     "+12 spell critical strike rating and 3% increased critical spell damage": "Chaotic Skyfire Diamond",
 };
 
+/** What an item gives as `{ stats: [{ type: "STAMINA", value }] }`, `{}` without any - their sum stands in for a missing /statistics. */
+function itemStatsOf(it) {
+    const stats = (it.stats || [])
+        .map((s) => ({ type: (s && s.type && s.type.type) || "", value: Number(s && s.value) || 0 }))
+        .filter((s) => s.type && s.value);
+    const armor = Number(it.armor && it.armor.value) || 0;
+    if (armor) stats.push({ type: "ARMOR", value: armor });
+    return stats.length ? { stats } : {};
+}
+
 // Blizzard Battle.net API client for reading a character's equipped gear
 // (paperdoll) on the WoW Classic Anniversary realms (default: Thunderstrike EU,
 // namespace profile-classicann-eu — confirmed correct for the Anniversary realms;
@@ -321,6 +331,7 @@ class Blizzard {
                 enchantIds,
                 sockets,
                 iconUrl: "",
+                ...itemStatsOf(it),
             };
         });
         // Text-only gems: map the stat text to a known TBC gem cut and resolve
@@ -356,6 +367,14 @@ class Blizzard {
             }
         }
         return gear;
+    }
+
+    /**
+     * The character sheet's numbers as Blizzard answers them (services/characters/charStats.js
+     * reads them), null on any failure - not every Classic line has the endpoint.
+     */
+    async getStatistics(characterName, opts = {}) {
+        return this._getCharacter(characterName, "/statistics", opts);
     }
 
     /**

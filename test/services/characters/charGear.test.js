@@ -1,6 +1,6 @@
 // The character page's Blizzard read (services/characters/charGear.js): summary
 // and gear side by side, a found character kept for ten minutes.
-const { loadCharGear, GEAR_CACHE_TTL_MS, GEAR_CACHE_MAX, _resetForTests } = require("../../../src/services/characters/charGear");
+const { loadCharGear, loadCharSheet, GEAR_CACHE_TTL_MS, GEAR_CACHE_MAX, _resetForTests } = require("../../../src/services/characters/charGear");
 
 const BZ = { region: "eu", realmSlug: "thunderstrike", namespace: "profile-classicann-eu" };
 const GEAR = [{ slot: "Head", itemId: 1 }];
@@ -83,5 +83,34 @@ describe("loadCharGear", () => {
         expect(client.getEquipment).toHaveBeenCalledTimes(GEAR_CACHE_MAX + 1);
         await loadCharGear({ ...BZ, client }, "Char0"); // oldest: dropped
         expect(client.getEquipment).toHaveBeenCalledTimes(GEAR_CACHE_MAX + 2);
+    });
+});
+
+describe("loadCharSheet", () => {
+    const withStats = (client, statistics = { health: 1 }) => Object.assign(client, { getStatistics: jest.fn(async () => statistics) });
+
+    it("adds the sheet's numbers and keeps them, a version without them included", async () => {
+        for (const statistics of [{ health: 9000 }, null]) {
+            _resetForTests();
+            const client = withStats(fakeClient(), statistics);
+            await expect(loadCharSheet({ ...BZ, client }, "Anna", 1)).resolves.toMatchObject({ gear: GEAR, statistics });
+            await loadCharSheet({ ...BZ, client }, "Anna", 2);
+            expect(client.getStatistics).toHaveBeenCalledTimes(1);
+        }
+    });
+
+    it("does not ask for the numbers of a character that was not found", async () => {
+        const client = withStats(fakeClient({ summary: null, gear: null, gearError: { status: 404 } }));
+        await expect(loadCharSheet({ ...BZ, client }, "Anna")).resolves.toEqual({ charSummary: null, gear: null, error: { status: 404 }, statistics: null });
+        expect(client.getStatistics).not.toHaveBeenCalled();
+    });
+
+    it("asks another realm than the version's own and keeps the two apart", async () => {
+        const client = withStats(fakeClient());
+        await loadCharSheet({ ...BZ, client }, "Anna", 1, { realmSlug: "spineshatter" });
+        expect(client.getEquipment).toHaveBeenCalledWith("Anna", { realmSlug: "spineshatter" });
+        expect(client.getStatistics).toHaveBeenCalledWith("Anna", { realmSlug: "spineshatter" });
+        await loadCharSheet({ ...BZ, client }, "Anna", 2);
+        expect(client.getEquipment).toHaveBeenCalledTimes(2);
     });
 });

@@ -540,11 +540,13 @@ function editCharacter(userId, key, data = {}) {
     const c = current && k ? current.characters.find((x) => x.key === k) : null;
     if (!c) return { error: "Diesen Charakter gibt es im Profil nicht.", code: "not_found" };
     const version = characterVersion(c.versionId);
+    // a name the logs or the armory know is the game's own: no rule for typed names
     const fromLog = data.source === "log";
+    const fromArmory = data.source === "armory";
     let name = c.name;
     if (data.name !== undefined && cleanText(data.name, MAX_NAME * 2 + 1) !== c.name) {
         const typed = splitPlayer(String(data.name || "")).character;
-        const checked = fromLog ? { name: cleanText(typed, MAX_NAME) } : validateCharacterName(typed, { versionId: version });
+        const checked = fromLog || fromArmory ? { name: cleanText(typed, MAX_NAME) } : validateCharacterName(typed, { versionId: version });
         if (checked.error || !checked.name) return { error: checked.error || "Bitte einen Namen angeben.", code: "bad_name" };
         name = checked.name;
     }
@@ -575,6 +577,7 @@ function editCharacter(userId, key, data = {}) {
         // the old name's proof: the logs saw it, the orga found it — not this one
         ...(keyChanged ? { source: c.source === "log" ? "manual" : c.source, verifiedAt: 0, verifiedBy: "", verifiedByName: "" } : {}),
         ...(fromLog ? { source: "log" } : {}),
+        ...(fromArmory && (keyChanged || c.source === "manual") ? { source: "armory" } : {}),
     };
     const profile = store(userId, { ...current, characters: current.characters.map((x) => (x.key === c.key ? next : x)) });
     const character = profile.characters.find((x) => x.key === toKey) || null;

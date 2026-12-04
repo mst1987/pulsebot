@@ -364,6 +364,13 @@
 .pf-logname { display: grid; gap: 2px; flex: 1; min-width: 0; font-weight: 800; font-size: 15px; }
 /* edit dialog: the "aus den Logs" hint between segment and list */
 .pf-edit-hint { margin: 12px 0 0; }
+/* "Über die Armory": the field with its button, and who was found — its place is kept, so the dialog does not grow with the answer */
+.pf-armory-ask { display: flex; gap: 8px; }
+.pf-armory-ask input { flex: 1 1 auto; min-width: 0; }
+.pf-armory-hit { min-height: 110px; }
+.pf-armory-hit p { margin: 0 0 10px; }
+.pf-armory-open { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; white-space: nowrap; }
+.pf-armory-open svg { width: 13px; height: 13px; }
 .pf-edit-hint + .pf-loglist { margin-top: 10px; }
 
 /* ---- "Alle Charaktere", the orga's tab ---- */

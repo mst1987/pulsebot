@@ -1,30 +1,34 @@
 import { useEffect, useState } from "react";
-import type { ApiError, CharacterEditInput, GameClass, LogCharacterSuggestion, ProfileCharacter } from "../../api";
+import type { ApiError, ArmoryCheck, CharacterEditInput, GameClass, LogCharacterSuggestion, ProfileCharacter } from "../../api";
 import { Button, Modal, Segment, WowIcon } from "../ui";
 import { classColorProps } from "./ClassSpec";
 import { LogList } from "./AddCharacterDialog";
+import { ArmoryPick } from "./ArmoryPick";
 import { classLabel, specLabel as specName } from "../../lib/wow/wowNames";
 import { useT } from "../../i18n";
 import { SaveIcon } from "../ui/icons/icons";
+import "../../styles/profile.css";
 
 // "Charakter bearbeiten" — who a character is. The raider's own (Mein Profil)
 // and the orga's (Alle Charaktere) use the same dialog; only `onSave` and
-// `loadLog` differ. Two ways, mostly to set a wrong name right ("Gentle" for a
-// druid, a typo):
+// `loadLog` differ. Two ways, for the orga three, mostly to set a wrong name right
+// ("Gentle" for a druid, a typo):
+//   armory — the link or the name of the right character, checked before it is
+//            taken over (ArmoryPick; the orga's only, `checkArmory`);
 //   log    — pick the character from the logs: name and class come from there,
 //            the names that look like a typo of this one first;
 //   manual — name, realm, class and specs by hand.
-// A new name takes the rosters, signups, guild bank requests and attendance
-// entries along (services/characters/characterEdit.js), which the dialog says
+// A new name takes the rosters, signups, guild bank requests, attendance entries
+// and the setups of the coming raids along (services/characters/characterEdit.js), which the dialog says
 // before it is saved. By hand only what changed is sent; another class starts
 // its specs anew, the gear of a spec that stays is kept by the server.
 
-type Way = "log" | "manual";
+type Way = "armory" | "log" | "manual";
 
 /** Letters per name part, as utils/signup/characterNames.js checks it. */
 const NAME_PART_MAX = 12;
 
-export default function EditCharacterDialog({ character, classes, lastName = false, owner = "", loadLog, onSave, onClose }: {
+export default function EditCharacterDialog({ character, classes, lastName = false, owner = "", loadLog, checkArmory, armoryFirst = false, onSave, onClose }: {
     /** The character being edited; null = closed. */
     character: ProfileCharacter | null;
     /** The classes of the character's game version. */
@@ -35,11 +39,16 @@ export default function EditCharacterDialog({ character, classes, lastName = fal
     owner?: string;
     /** The logged characters to pick from, the typos of this one first. */
     loadLog: (q: string) => Promise<{ characters: LogCharacterSuggestion[] }>;
+    /** Who a name or a pasted link means (the orga's): switches "Über die Armory" on. */
+    checkArmory?: (q: string) => Promise<ArmoryCheck>;
+    /** Opens on the armory way (the setup editor: the armory did not find this one). */
+    armoryFirst?: boolean;
     onSave: (input: CharacterEditInput) => Promise<void>;
     onClose: () => void;
 }) {
     const t = useT();
-    const [way, setWay] = useState<Way>("log");
+    const firstWay: Way = checkArmory && armoryFirst ? "armory" : "log";
+    const [way, setWay] = useState<Way>(firstWay);
     const [first, setFirst] = useState("");
     const [last, setLast] = useState("");
     const [realm, setRealm] = useState("");
@@ -51,7 +60,7 @@ export default function EditCharacterDialog({ character, classes, lastName = fal
     useEffect(() => {
         if (!character) return;
         const [f, ...rest] = character.name.split(" ");
-        setWay("log");
+        setWay(firstWay);
         setFirst(lastName ? f : character.name);
         setLast(lastName ? rest.join(" ") : "");
         setRealm(character.realm || "");
@@ -59,7 +68,7 @@ export default function EditCharacterDialog({ character, classes, lastName = fal
         setSpecs(character.specs.map((s) => s.key));
         setError("");
         setBusy(false);
-    }, [character, lastName]);
+    }, [character, lastName, firstWay]);
 
     if (!character) return null;
 
@@ -88,7 +97,7 @@ export default function EditCharacterDialog({ character, classes, lastName = fal
 
     const hint = error
         ? <span className="pf-err">{error}</span>
-        : way === "log" || nameChanged ? <span className="hint">{t("profile.edit.renameHint", { from: character.name })}</span> : undefined;
+        : way !== "manual" || nameChanged ? <span className="hint">{t("profile.edit.renameHint", { from: character.name })}</span> : undefined;
 
     return (
         <Modal
@@ -100,7 +109,7 @@ export default function EditCharacterDialog({ character, classes, lastName = fal
             title={t("profile.edit.title", { name: character.name })}
             width={620}
             hint={hint}
-            footer={way === "log" ? <Button variant="ghost" onClick={onClose}>{t("common.close")}</Button> : (
+            footer={way !== "manual" ? <Button variant="ghost" onClick={onClose}>{t("common.close")}</Button> : (
                 <>
                     <Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
                     <Button variant="go" icon={<SaveIcon />} running={busy} disabled={!changed || !first.trim() || !className || (lastName && nameChanged && !last.trim())} onClick={() => save(input)}>{t("profile.edit.save")}</Button>
@@ -112,10 +121,15 @@ export default function EditCharacterDialog({ character, classes, lastName = fal
                 value={way}
                 onChange={(v) => { setWay(v); setError(""); }}
                 options={[
+                    ...(checkArmory ? [{ value: "armory" as const, label: t("profile.edit.wayArmory"), icon: "armory" }] : []),
                     { value: "log", label: t("profile.edit.wayLog"), icon: "logs" },
                     { value: "manual", label: t("profile.edit.wayManual"), icon: "edit" },
                 ]}
             />
+
+            {way === "armory" && checkArmory && (
+                <ArmoryPick character={character} classes={classes} busy={busy} check={checkArmory} onSave={(input) => void save(input)} />
+            )}
 
             {way === "log" && (
                 <>

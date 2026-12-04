@@ -35,7 +35,7 @@ describe("services/characters/characterEdit", () => {
         const res = editProfileCharacter(A, "gentle", { name: "Blattwerk" }, { actor: "9" });
 
         expect(res.character).toMatchObject({ key: "blattwerk", name: "Blattwerk" });
-        expect(res.moved).toEqual({ rosters: 1, assignments: 1, signups: 1, guildBank: 1, availability: 1 });
+        expect(res.moved).toEqual({ rosters: 1, assignments: 1, signups: 1, guildBank: 1, availability: 1, setups: 0 });
         expect(rosterStore.getRoster(rosterId).members[A].chars).toEqual(["blattwerk"]);
         expect(raiderCharactersStore.getCategoryAssignments("ohne-roster")).toEqual({ [A]: "Blattwerk" });
         expect(signupStore.getSignup("eh-1", A).character).toBe("Blattwerk");

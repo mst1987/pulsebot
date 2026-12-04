@@ -60,12 +60,15 @@ import { wowIconUrl } from "../../../lib/wow/wowIcon";
 import { BuffBar, Summary, SummaryLine } from "./Summary";
 import { leaderFigure, roleFigures, summaryOptions } from "./summaryFigures";
 import { SlotTip, type SlotActions, type SlotLead } from "./SlotTip";
+import { GearBlock } from "./GearBlock";
+import { RenameCharacter } from "./RenameCharacter";
 import { EditorDialog, ExplainModal, FillModal, WeightsModal } from "./SetupModals";
 import { SearchModal } from "./SearchModal";
 import { SignupEditModal } from "./SignupEditModal";
 import { AddRaidModal, RaidTabs } from "./RaidTabs";
 import { ShadowbanPoolLine } from "./pool/ShadowbanPoolLine";
 import { canAccess } from "../../../lib/app/access";
+import { isOrga } from "../../../lib/app/orgaArea";
 
 /**
  * `raidId`: which raid of the event's raid group (#811) the editor shows (the
@@ -92,6 +95,8 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
     const [pinging, setPinging] = useState(false);
     // "Anmeldung bearbeiten" (#521): the raider whose signup the dialog changes
     const [editing, setEditing] = useState<string | null>(null);
+    // "Namen korrigieren": the profile character whose name is set right, for every raid and roster
+    const [renaming, setRenaming] = useState<{ userId: string; key: string } | null>(null);
     // "Bench mitposten" (#517): null = what the event remembered from the last post (off by default)
     const [benchChoice, setBenchChoice] = useState<boolean | null>(null);
     // "DMs an Spieler": null = what the event (else its category) says; sent with the next post
@@ -827,6 +832,8 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
         if (h) jobs.notify(t(h.kind === "edit" ? "setup.live.editsMsg" : "setup.live.holdsMsg", { name: h.name, character: characters.get(userId) || "?" }));
     };
     const ui: Interaction = { held, flash, onHeld, editable: !busy, selected, selectedCharacter, dragging, attendance: data.attendance || {}, extraRoles: data.extraRoles || {}, suggest, onInspect: peekAt, onLeave: unpeek, onPick: pick, onDrop: move, onDrag: drag, onEdit: setEditing, confirmations, pinned: shownId, vermerke: data.vermerke, shortNames: data.lastNames };
+    // the profile is the orga's with write access to the roster (POST /api/characters/edit), not every setup editor's
+    const mayRename = !!ctx.user && isOrga(ctx.user) && canAccess(ctx.user, "roster", "write");
     const closeDrawer = () => {
         setPinned(null);
         setSelected(null);
@@ -1106,6 +1113,12 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
                         actions={actions} pinned={selected === shownId}
                         vermerk={data.vermerke?.[inspectedPerson.userId]} canOpenVermerke={canAccess(ctx.user ?? null, "vermerke", "read")}
                         lead={leadOf(inspectedPerson.userId, true)}
+                        gear={(
+                            <GearBlock
+                                key={`${inspectedPerson.userId}|${inspectedPerson.character}`} eventId={eventId} p={inspectedPerson}
+                                onRename={mayRename ? (key) => setRenaming({ userId: inspectedPerson.userId, key }) : undefined}
+                            />
+                        )}
                     />
                 </div>
             )}
@@ -1150,6 +1163,19 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
                 <SignupEditModal
                     key={editPerson.userId} eventId={eventId} onClose={() => setEditing(null)} onSave={saveSignup} onRemove={removeSignup}
                     person={{ userId: editPerson.userId, character: editPerson.character, classColor: editPerson.classColor, iconUrl: editPerson.specIcon ? wowIconUrl(editPerson.specIcon, 36) : undefined }}
+                />
+            )}
+            {renaming && (
+                <RenameCharacter
+                    userId={renaming.userId} profileKey={renaming.key} before={() => chain.current}
+                    onFailed={(message) => { setRenaming(null); jobs.notify(message, "err"); }}
+                    onDone={(message) => {
+                        setRenaming(null);
+                        if (!message) return;
+                        // the new name stands in the stored setup, its signups and the raid's other tabs
+                        void load();
+                        ctx.onChanged(message);
+                    }}
                 />
             )}
             <ExplainModal open={dialog === "explain"} onClose={() => setDialog(null)} ctx={raidCtx} data={data} setup={setup} onDone={load} />

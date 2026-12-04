@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { SetupAttendance, SetupCharacter, SetupConfirmation, SetupPerson } from "../../../api";
 import { tipReasons } from "../../../lib/signups/setupEditor";
 import { wowIconUrl } from "../../../lib/wow/wowIcon";
@@ -156,10 +156,11 @@ function ActionRow({ a }: { a: SlotActions }) {
  * (`p.leader`), the same as the crown at the place on the board.
  * `lead` (#1034): the instances the person may lead - with `onChange` (orga, not in
  * the peek) as toggle chips under "Leitet", otherwise as a line "can lead".
+ * `gear`: what the character wears (GearBlock) — right under the header, the drawer only.
  */
 export type SlotLead = { instances: LeadInstance[]; ids: string[]; onChange?: (next: string[]) => void; busy?: boolean; editable?: string[] };
 
-export function SlotTip({ p, attendance, extra, onSpec, onExtra, onCharacter, actions = {}, pinned = false, peek = false, removable = false, vermerk, canOpenVermerke = false, lead }: {
+export function SlotTip({ p, attendance, extra, onSpec, onExtra, onCharacter, actions = {}, pinned = false, peek = false, removable = false, vermerk, canOpenVermerke = false, lead, gear }: {
     p: SetupPerson; attendance: SetupAttendance | undefined | null; extra: string[];
     onSpec?: (specKey: string) => void; onExtra?: (role: "tank" | "healer", on: boolean) => void;
     /** "Charakter wechseln" (#293): play another character they signed up with — groups and bench, not "Angemeldet". */
@@ -167,7 +168,7 @@ export function SlotTip({ p, attendance, extra, onSpec, onExtra, onCharacter, ac
     actions?: SlotActions; pinned?: boolean; peek?: boolean; removable?: boolean;
     /** the person's note in short (#981) - only in an answer past maySeeShort; the link to /vermerke with read access, never in the peek */
     vermerk?: VermerkShort; canOpenVermerke?: boolean;
-    lead?: SlotLead;
+    lead?: SlotLead; gear?: ReactNode;
 }) {
     const t = useT();
     // the other characters they signed up with, in their order
@@ -209,6 +210,7 @@ export function SlotTip({ p, attendance, extra, onSpec, onExtra, onCharacter, ac
                 </div>
                 {attendance !== null && <AttendanceHead a={attendance} />}
             </header>
+            {gear}
             <div className="se-tip-col">
                 {raidId && <p className="se-tip-raidid" data-tip-sub={t("setup.raidId.sub")}>{raidId}</p>}
                 {brings.length > 0 && (

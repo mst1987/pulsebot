@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-    editCharacterOf, getAllCharacters, getLogCharactersOf, removeCharacterOf, saveCharacterOf,
+    checkArmoryOf, editCharacterOf, getAllCharacters, getLogCharactersOf, removeCharacterOf, saveCharacterOf,
     type ApiError, type CharacterOwner, type GameClass, type ProfileCharacter, type ProfileData,
 } from "../../api";
 import { useApi } from "../../hooks/useApi";
@@ -215,6 +215,7 @@ export default function AllCharactersTab({ data, canWrite }: { data: ProfileData
                 lastName={!!edited && !!(data.versions || []).find((v) => v.id === edited.character.versionId)?.lastName}
                 owner={edited?.owner.name || ""}
                 loadLog={(q) => getLogCharactersOf(edited?.owner.userId || "", edited?.character.key || "", q)}
+                checkArmory={(q) => checkArmoryOf(edited?.owner.userId || "", edited?.character.key || "", q)}
                 onClose={() => setEditing(null)}
                 onSave={async (input) => {
                     if (!edited) return;

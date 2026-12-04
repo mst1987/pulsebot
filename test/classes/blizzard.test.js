@@ -35,6 +35,31 @@ describe("classes/Blizzard", () => {
         transport.mockImplementation(viaFakes);
     });
 
+    describe("getStatistics and the stats on the items", () => {
+        const client = () => new Blizzard({ clientId: "a", clientSecret: "b" });
+        beforeEach(() => axios.post.mockResolvedValue({ data: { access_token: "t", expires_in: 3600 } }));
+
+        it("hands on what /statistics answers, null when the version has none", async () => {
+            axios.get.mockResolvedValueOnce({ data: { health: 9000 } });
+            const b = client();
+            await expect(b.getStatistics("Anna")).resolves.toEqual({ health: 9000 });
+            expect(axios.get.mock.calls[0][0]).toBe("https://eu.api.blizzard.com/profile/wow/character/thunderstrike/anna/statistics");
+            axios.get.mockRejectedValue({ response: { status: 404 } });
+            await expect(b.getStatistics("Anna")).resolves.toBeNull();
+            expect(b.lastError.status).toBe(404);
+        });
+
+        it("keeps an item's stats and armor, and no empty list", async () => {
+            axios.get.mockResolvedValueOnce({ data: { equipped_items: [
+                { slot: { type: "HEAD" }, name: "Helm", armor: { value: 120 }, stats: [{ type: { type: "STAMINA" }, value: 20 }, { type: { type: "X" }, value: 0 }] },
+                { slot: { type: "NECK" }, name: "Kette" },
+            ] } });
+            const [helm, neck] = await client().getEquipment("Anna");
+            expect(helm.stats).toEqual([{ type: "STAMINA", value: 20 }, { type: "ARMOR", value: 120 }]);
+            expect(neck).not.toHaveProperty("stats");
+        });
+    });
+
     describe("configuration", () => {
         it("is not configured without credentials", () => {
             expect(new Blizzard().isConfigured()).toBe(false);

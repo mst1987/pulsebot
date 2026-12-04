@@ -112,3 +112,49 @@ describe("EditCharacterDialog", () => {
         expect(screen.queryByRole("dialog")).toBeNull();
     });
 });
+
+describe("EditCharacterDialog: über die Armory (nur die Orga)", () => {
+    const HIT = { state: "found" as const, name: "Gentleowl", realm: "", level: 70, itemLevel: 110, guild: "Pulse", className: "Druid", armoryUrl: "https://armory.test/gentleowl" };
+    async function ask(found: object | Error, q = "gentleowl") {
+        const checkArmory = found instanceof Error ? vi.fn().mockRejectedValue(found) : vi.fn().mockResolvedValue(found);
+        const view = renderDialog({ checkArmory, armoryFirst: true });
+        await view.user.type(screen.getByLabelText(t("profile.edit.armoryField")), `${q}{Enter}`);
+        expect(checkArmory).toHaveBeenCalledWith(q);
+        return view;
+    }
+
+    it("gibt es nur mit `checkArmory`", () => {
+        renderDialog();
+        expect(screen.queryByRole("radio", { name: t("profile.edit.wayArmory") })).not.toBeInTheDocument();
+    });
+
+    it("zeigt den gefundenen Charakter und übernimmt ihn erst auf Klick", async () => {
+        const { user, onSave } = await ask(HIT);
+        expect(await screen.findByText("Gentleowl")).toBeInTheDocument();
+        expect(onSave).not.toHaveBeenCalled();
+        await user.click(screen.getByRole("button", { name: t("profile.edit.pick") }));
+        expect(onSave).toHaveBeenCalledWith({ fromArmory: "gentleowl" });
+    });
+
+    it("übernimmt keinen mit anderer Klasse", async () => {
+        await ask({ ...HIT, className: "Shaman" });
+        expect(await screen.findByText(t("profile.edit.armoryOtherClass"))).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: t("profile.edit.pick") })).toBeDisabled();
+    });
+
+    it("sagt, wenn es ihn nicht gibt oder der Link keinen Charakter hat", async () => {
+        await ask({ ...HIT, state: "not_found", name: "Niemand" }, "niemand");
+        expect(await screen.findByText(t("profile.edit.armoryNone", { name: "Niemand" }))).toBeInTheDocument();
+    });
+
+    it("zeigt den Fehler am Feld", async () => {
+        await ask(new Error("Kein Charakter im Link."), "x.de/y");
+        expect(await screen.findByRole("alert")).toHaveTextContent("Kein Charakter im Link.");
+    });
+
+    it("bietet bei stummer Armory den ungeprüften Namen an", async () => {
+        const { user, onSave } = await ask({ ...HIT, state: "unavailable", className: "" });
+        await user.click(await screen.findByRole("button", { name: t("profile.edit.armoryTakeName", { name: "Gentleowl" }) }));
+        expect(onSave).toHaveBeenCalledWith({ name: "Gentleowl" });
+    });
+});

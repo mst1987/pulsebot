@@ -259,13 +259,24 @@
         "kickerOf": "Character of {owner}",
         "save": "Save",
         "wayAria": "How to edit",
+        "wayArmory": "Via the armory",
+        "armoryField": "Armory link or name",
+        "armoryPlaceholder": "https://…/armory/character/firstname-lastname",
+        "armoryAsk": "Search",
+        "armoryHint": "Links from classic-armory.org or Warcraft Logs work too.",
+        "armoryNone": "\"{name}\" is not in the armory.",
+        "armorySilent": "The armory is not answering right now. The name can be taken over unchecked.",
+        "armoryTakeName": "Take over \"{name}\" unchecked",
+        "armoryLevel": "Level {level}",
+        "armoryOtherClass": "Another class than in the profile. If this is the right character, change the class by hand first.",
+        "armoryOpen": "View",
         "wayLog": "Pick from the logs",
         "wayManual": "Change by hand",
         "logHint": "Pick the character as it is named in the logs – similarly spelled names come first. Name and class are then taken from the log.",
         "pick": "That's the one",
         "nameHint": "As the character is named in game.",
         "classHint": "Another class starts with new specs.",
-        "renameHint": "A new name also replaces \"{from}\" in rosters, signups, guild bank requests and attendance entries.",
+        "renameHint": "A new name also replaces \"{from}\" everywhere: rosters, signups, setups of coming raids, guild bank requests and attendance entries.",
         "saved": "Saved.",
         "renamed": "{from} is now {to}.",
         "renamedWith": "{from} is now {to} – taken along: {what}.",
@@ -289,6 +300,10 @@
             "availability": {
                 "one": "{count} attendance entry",
                 "other": "{count} attendance entries"
+            },
+            "setups": {
+                "one": "{count} setup",
+                "other": "{count} setups"
             }
         },
         "noHit": "No matching character in the logs – change the name by hand."

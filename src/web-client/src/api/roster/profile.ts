@@ -189,12 +189,13 @@ export function removeProfileCharacter(key: string): Promise<{ removed: boolean;
 /**
  * Who a character is — what an edit may change; a field left out stays. `specs`
  * are spec keys, each keeps its gear. `fromLog` = the logged character of that
- * name instead (name and class from the logs, it counts as "aus den Logs").
+ * name instead (name and class from the logs, it counts as "aus den Logs");
+ * `fromArmory` = the character a name or link means, as the armory has it (the orga's edit only).
  */
-export type CharacterEditInput = { name?: string; realm?: string; className?: string; specs?: string[]; fromLog?: string };
+export type CharacterEditInput = { name?: string; realm?: string; className?: string; specs?: string[]; fromLog?: string; fromArmory?: string };
 
 /** What an edit moved along with a new name (rosters, signups, …) — counts per place; null when the name stayed. */
-export type CharacterEditMoved = { rosters: number; assignments: number; signups: number; guildBank: number; availability: number } | null;
+export type CharacterEditMoved = { rosters: number; assignments: number; signups: number; guildBank: number; availability: number; setups?: number } | null;
 
 export type CharacterRename = { fromKey: string; toKey: string; fromName: string; toName: string; versionId: string } | null;
 
