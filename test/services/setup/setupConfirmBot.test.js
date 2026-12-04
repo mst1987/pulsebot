@@ -52,8 +52,8 @@ beforeEach(() => {
 
 describe("setupConfirmBot", () => {
     it("parses the customId, refusing anything that is not an own event id", () => {
-        expect(confirmBot.parseConfirmId("setup-confirm:y:eh-1")).toEqual({ field: "y", eventId: "eh-1" });
-        expect(confirmBot.parseConfirmId("setup-confirm:n:eh-1")).toEqual({ field: "n", eventId: "eh-1" });
+        expect(confirmBot.parseConfirmId("setup-confirm:y:eh-1")).toEqual({ field: "y", eventId: "eh-1", otherId: "" });
+        expect(confirmBot.parseConfirmId("setup-confirm:n:eh-1")).toEqual({ field: "n", eventId: "eh-1", otherId: "" });
         expect(confirmBot.parseConfirmId("setup-confirm:y:not-an-event").eventId).toBe("");
     });
 

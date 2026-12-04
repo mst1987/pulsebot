@@ -547,7 +547,8 @@ function requestedCharacters(input, previous) {
  * list. `offProfile` (only with `byOrga`, the setup editor #521) also takes a spec
  * of the character's class the profile lacks, and a new name outside the profile
  * that comes with its class (`characters[].className`, validateSignup). The change event
- * fires in the store.
+ * fires in the store. `playsElsewhere`: a sign-off the bot itself offered, because the raider
+ * confirmed another raid of this raid ID (setup/confirmOthers.js) - never a hint against them.
  *
  * `waitlisted` says the "Dabei" became a bench seat because the raid is full,
  * `locked` that this signup closed the signup (`lockAtLimit`), and `notice` is
@@ -557,7 +558,7 @@ function requestedCharacters(input, previous) {
  */
 async function submitSignup(eventId, userId, input = {}, {
     byOrga = false, offProfile = false, now = Date.now(), roleIds, config, roleCheck = true, memberOnly = false, membership, accountName = "",
-    actorId = "",
+    actorId = "", playsElsewhere = false,
 } = {}) {
     const uid = String(userId || "").trim();
     if (!uid) return fail("bad_request", "Kein Nutzer.");
@@ -614,7 +615,7 @@ async function submitSignup(eventId, userId, input = {}, {
     // `byOrga` there only when somebody else entered it (`actorId`): an orga signing themselves off is a raider
     const actor = String(actorId || "").trim();
     const enteredByOrga = byOrga === true && (!actor || actor !== uid);
-    signalRecorder.recordSignoff(event, uid, previous, saved.signup, { now, byOrga: enteredByOrga, config, name: accountName });
+    if (!playsElsewhere) signalRecorder.recordSignoff(event, uid, previous, saved.signup, { now, byOrga: enteredByOrga, config, name: accountName });
     // #983 a raider's first signup goes into the orga's two-minute batch; the
     // Vermerke are only read in the bot process and this answer never changes.
     // Always called: the first-signup mark is set even when the orga entered it (only the queueing is skipped).
