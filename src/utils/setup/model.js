@@ -233,7 +233,14 @@ function buffTables(rules, specInfo, events, warnings) {
             else warnings.push(`Pflicht-Buff „${key}“ gibt es in ${rules.label} nicht.`);
         }
     }
-    return { partyBuffs, raidBuffs };
+    return { partyBuffs, raidBuffs, raidSlots: slotGroups(raidBuffs) };
+}
+
+/** Raid buffs that take the same slot of one provider (Forever's air totems), as index lists. */
+function slotGroups(raidBuffs) {
+    const bySlot = new Map();
+    for (const b of raidBuffs) if (b.slot) bySlot.set(b.slot, [...(bySlot.get(b.slot) || []), b.idx]);
+    return [...bySlot.values()].filter((list) => list.length > 1);
 }
 
 /** Per spec (cached): the buffs it brings and the party buffs it profits from. */
@@ -549,7 +556,7 @@ function buildModel(input = {}, weights) {
     const events = normalizeEvents(input);
     const eventById = new Map(events.map((e) => [e.id, e]));
     const { specInfo, classInfo } = specTables(rules);
-    const { partyBuffs, raidBuffs } = buffTables(rules, specInfo, events, warnings);
+    const { partyBuffs, raidBuffs, raidSlots } = buffTables(rules, specInfo, events, warnings);
     const { byUser, fixedList } = signupsByUser(input, events, eventById);
     const ctx = { events, eventById, profiles: profileMap(input.profiles), specInfo, classInfo, byUser };
 
@@ -585,6 +592,7 @@ function buildModel(input = {}, weights) {
         avoidPairs,
         partyBuffs,
         raidBuffs,
+        raidSlots,
         warnings,
         specInfo,
         weights,

@@ -105,18 +105,20 @@ describe("web/kader/kaderSource", () => {
 
     it("hands out the raid buffs worth a line and the party buffs a group is checked for", async () => {
         const out = await loadSource({ now: NOW });
-        expect(out.buffs.raid.map((b) => b.key)).toEqual(["fortitude", "intellect", "motw", "kings", "might"]);
-        const windfury = out.buffs.party.find((b) => b.key === "windfury");
-        expect(windfury).toMatchObject({ important: true, providers: expect.arrayContaining(["Shaman-Enhancement"]) });
-        expect(windfury.beneficiaries).toContain("Warrior-Fury");
-        expect(out.buffs.party.find((b) => b.key === "trueshot").important).toBe(false);
+        expect(out.buffs.raid.map((b) => b.key)).toEqual([
+            "fortitude", "intellect", "motw", "kings", "might", "battleShout", "windfury", "graceOfAir", "strengthOfEarth", "trueshot", "lotp", "moonkinAura",
+        ]);
+        const spring = out.buffs.party.find((b) => b.key === "manaSpring");
+        expect(spring).toMatchObject({ important: true, providers: expect.arrayContaining(["Shaman-Restoration"]) });
+        expect(spring.beneficiaries).toContain("Mage-Fire");
+        expect(out.buffs.party.find((b) => b.key === "bloodPact").important).toBe(false);
     });
 
     it("names every buff in English too, as the rule set spells it", async () => {
         const out = await loadSource({ now: NOW });
         const party = new Map(out.buffs.party.map((b) => [b.key, b]));
         expect(party.get("manaSpring")).toMatchObject({ label: "Totem der Manaquelle", labelEn: "Mana Spring Totem" });
-        expect(party.get("battleShout").labelEn).toBe("Battle Shout");
+        expect(out.buffs.raid.find((b) => b.key === "battleShout").labelEn).toBe("Battle Shout");
         expect(out.buffs.raid.find((b) => b.key === "kings").labelEn).toBe("Blessing of Kings");
         for (const b of [...out.buffs.party, ...out.buffs.raid]) expect(b.labelEn).toMatch(/^[A-Za-z' :-]+$/);
     });

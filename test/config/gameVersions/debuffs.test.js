@@ -36,8 +36,15 @@ describe("boss debuffs of a game version", () => {
         expect(keys("tbc")).not.toContain("cos");
         for (const version of ["classic", "forever"]) for (const key of ["misery", "mangle", "bloodFrenzy", "exposeWeakness"]) expect(keys(version)).not.toContain(key);
         expect(keys("classic")).toEqual(expect.arrayContaining(["cos", "wintersChill"]));
-        expect(keys("forever")).not.toContain("cos");
-        expect(keys("forever")).not.toContain("wintersChill");
+    });
+
+    it("lists for Forever only what helps the whole raid, not what raises the caster's own damage", () => {
+        expect(keys("forever")).toEqual([
+            "armor", "faerieFire", "coe", "recklessness", "huntersMark", "jow", "jol", "joc", "demoralize", "thunderClap", "insectSwarm",
+        ]);
+        expect(keys("classic")).toEqual(expect.arrayContaining(["shadowWeaving", "isb", "impScorch"]));
+        expect(of("forever", "coe").icon).toBe("warlock_curse_shadow");
+        expect(of("tbc", "coe").icon).toBe("spell_shadow_chilltouch");
     });
 
     it("knows that Insect Swarm sits in another tree in Classic", () => {

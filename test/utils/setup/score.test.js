@@ -79,6 +79,27 @@ describe("setup score", () => {
         });
     });
 
+    describe("raid buffs", () => {
+        const there = (specs, requiredBuffs = [], versionId = "forever") => {
+            const model = buildModel({ versionId, events: [{ id: "e", size: 10, composition: {}, requiredBuffs }], signups: specs.map((spec, i) => su(`u${i}`, spec)) }, score.resolveWeights());
+            const facts = score.makeScorer(model).breakdown(Int32Array.from(specs.map(() => 0)), Int32Array.from(specs.map(() => 0)));
+            return model.raidBuffs.filter((b) => facts.events[0].raid[b.idx] === 1).map((b) => b.key);
+        };
+
+        it("needs two shamans for Windfury and Grace of Air where both are raid-wide (Forever)", () => {
+            expect(there(["Shaman-Enhancement"])).toEqual(["windfury", "strengthOfEarth"]);
+            expect(there(["Shaman-Enhancement", "Shaman-Elemental"])).toEqual(["windfury", "graceOfAir", "strengthOfEarth"]);
+        });
+
+        it("lets the one shaman bring the required air totem", () => {
+            expect(there(["Shaman-Enhancement"], ["graceOfAir"])).toEqual(["graceOfAir", "strengthOfEarth"]);
+        });
+
+        it("counts a buff brought twice once", () => {
+            expect(there(["Mage-Fire", "Mage-Frost", "Mage-Arcane"])).toEqual(["intellect"]);
+        });
+    });
+
     it("scores a broken hard rule as -Infinity", () => {
         const signups = [su("a", "Warrior-Protection"), su("b", "Paladin-Protection")];
         const model = buildModel({ events: [{ id: "e", size: 5, composition: { tank: 1, healer: 0 } }], signups }, score.resolveWeights());

@@ -59,7 +59,7 @@ describe("config/gameVersions/buffs", () => {
 
     it("shapes every entry the same way", () => {
         for (const b of [...all.partyBuffs, ...all.raidBuffs]) {
-            expect(Object.keys(b).sort()).toEqual(["beneficiaries", "icon", "key", "label", "labelEn", "providers", "scope", "sharedSlot", "slot"]);
+            expect(Object.keys(b).sort()).toEqual(["beneficiaries", "icon", "key", "label", "labelEn", "providers", "scope", "slot"]);
             expect(b.providers.length).toBeGreaterThan(0);
         }
     });
@@ -87,11 +87,11 @@ describe("config/gameVersions/buffs", () => {
             expect(keys).toContain("battleShout");
         });
 
-        it("gives Forever Classic's buffs, with the air slot shared (#751)", () => {
+        it("gives Forever its own names where the client has them, and leaves the other versions alone", () => {
             expect(forever.id).toBe("forever");
-            const strip = (list) => list.map(({ sharedSlot: _s, ...b }) => b);
-            expect(strip(forever.partyBuffs)).toEqual(strip(classic.partyBuffs));
-            expect(forever.raidBuffs).toEqual(classic.raidBuffs);
+            expect(find(forever.raidBuffs, "lotp").label).toBe("Rudelführer");
+            expect(find(classic.partyBuffs, "lotp").label).toBe("Anführer des Rudels");
+            expect(find(forever.raidBuffs, "spirit")).toMatchObject({ label: "Gebet der Willenskraft", labelEn: "Divine Spirit" });
         });
     });
 });

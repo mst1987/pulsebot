@@ -40,6 +40,17 @@ describe("setupCoverage", () => {
         expect(windfury.by).toHaveLength(1);
     });
 
+    it("takes a shaman per air totem, the required one first", () => {
+        const air = (key: string) => ({ ...def(key, ["shaman-enhancement"]), slot: "air" });
+        const table = { raid: [air("windfury"), air("graceOfAir"), def("strength", ["shaman-enhancement"])], party: [], debuffs: [] };
+        const shaman = (id: string) => person(id, id, { spec: "shaman-enhancement" });
+        const there = (setup: Partial<StoredSetup>) => cover(setup, table).raid.filter((b) => b.present).map((b) => b.key);
+        expect(there({ groups: [{ index: 1, slots: [shaman("a")] }] })).toEqual(["windfury", "strength"]);
+        expect(there({ groups: [{ index: 1, slots: [shaman("a")] }, { index: 2, slots: [shaman("b")] }] })).toEqual(["windfury", "graceOfAir", "strength"]);
+        const checks = { ...editorData().setup!.checks, buffs: { ok: true, required: [{ key: "graceOfAir", label: "", present: true }], raid: [], party: [] } };
+        expect(there({ groups: [{ index: 1, slots: [shaman("a")] }], checks })).toEqual(["graceOfAir", "strength"]);
+    });
+
     it("says the whole class, or the one spec", () => {
         const c = cover({}, { raid: [def("a", ["Mage-Fire", "Mage-Frost", "Mage-Arcane"]), def("b", ["Priest-Shadow"])], party: [], debuffs: [] });
         expect(c.raid[0].from).toEqual(["Magier"]);

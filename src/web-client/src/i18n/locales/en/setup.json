@@ -145,7 +145,7 @@
         "missingName": "{name} is missing",
         "missing": "missing",
         "signed": "free:",
-        "notBoth": "not both at once:",
+        "oneMore": "needs another: {list}",
         "required": "required",
         "options": "For the proposal"
     },
