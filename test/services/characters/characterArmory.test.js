@@ -52,7 +52,7 @@ describe("characterSheet", () => {
     });
 
     it("is found without gear too, and follows the character's own realm", async () => {
-        const client = armory({ brokk: { name: "Brokk", level: 70, className: "Shaman" } }, { gear: null });
+        const client = armory({ brokk: { name: "Brokk", level: 70, className: "Shaman" } }, { gear: [] });
         const sheet = await characterSheet("Brokk", "tbc", { realm: "Die Aldor" });
         expect(sheet).toMatchObject({ state: "found", gear: [] });
         expect(client.getCharacterSummary).toHaveBeenCalledWith("Brokk", { realmSlug: "die-aldor" });
@@ -61,7 +61,20 @@ describe("characterSheet", () => {
     });
 });
 
+it("gear that did not come is no empty gear: asked again in the panel, but the character is known", async () => {
+    const client = armory({ "devi re": { name: "Devi Re", level: 60, className: "Druid" } });
+    client.getEquipment.mockImplementation(async () => { client.lastError = { status: 502 }; return null; });
+    await expect(characterSheet("Devi Re", "forever")).resolves.toMatchObject({ state: "unavailable", gear: [] });
+    await expect(checkArmory("Devi Re", DEVI)).resolves.toMatchObject({ state: "found", name: "Devi Re" });
+});
+
 describe("checkArmory", () => {
+    it("refuses the link of another region: the same name is somebody else there", async () => {
+        const client = armory({ "devi re": { name: "Devi Re", className: "Druid" } });
+        expect((await checkArmory("https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/devi-re", DEVI)).error).toContain("Region US");
+        expect(client.getCharacterSummary).not.toHaveBeenCalled();
+    });
+
     it("takes a link and answers the name as the game writes it", async () => {
         armory({ "devi re": { name: "Devi Rê", level: 60, className: "Druid", guild: "Pulse" } });
         await expect(checkArmory("https://worldofwarcraft.blizzard.com/de-de/forever/eu/armory/character/devi-re", DEVI)).resolves.toMatchObject({

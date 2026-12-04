@@ -83,6 +83,7 @@ export function GearBlock({ eventId, p, onRename }: {
     const { data, error } = gear;
     useEffect(() => {
         if (data?.state === "found") seen.set(key, data);
+        else if (data?.state === "not_found") seen.delete(key);
         refreshWowheadLinks();
     }, [data, key]);
 
@@ -107,7 +108,10 @@ export function GearBlock({ eventId, p, onRename }: {
                 <div className="se-gear-hint">
                     <p><b>{t("setup.gear.notFound", { character: p.character })}</b></p>
                     <p>{t("setup.gear.notFoundSub")}{!data.profileKey && ` ${t("setup.gear.notInProfile")}`}</p>
-                    {rename ? <Button size="sm" icon={<EditIcon />} onClick={rename}>{t("setup.gear.rename")}</Button> : retry}
+                    <span className="se-gear-acts">
+                        {rename && <Button size="sm" icon={<EditIcon />} onClick={rename}>{t("setup.gear.rename")}</Button>}
+                        {retry}
+                    </span>
                 </div>
             )}
             {data?.state === "found" && <Found data={data} p={p} otherClass={otherClass} />}

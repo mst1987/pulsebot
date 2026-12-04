@@ -43,6 +43,7 @@ export function ArmoryPick({ character, classes, busy, check, onSave }: {
     const cls = found ? classes.find((c) => c.id === (found.className || character.className)) : undefined;
     const color = classColorProps(cls?.color);
     const otherClass = !!found?.className && found.className !== character.className;
+    const sameRealm = !found?.realm || found.realm.toLowerCase() === (character.realm || "").toLowerCase();
     return (
         <div className="pf-form">
             <form onSubmit={(e) => void ask(e)}>
@@ -59,7 +60,7 @@ export function ArmoryPick({ character, classes, busy, check, onSave }: {
                 {(found?.state === "unavailable" || found?.state === "not_configured") && (
                     <>
                         <p>{t("profile.edit.armorySilent")}</p>
-                        <Button variant="ghost" disabled={busy || found.name === character.name} onClick={() => onSave({ name: found.name, ...(found.realm ? { realm: found.realm } : {}) })}>{t("profile.edit.armoryTakeName", { name: found.name })}</Button>
+                        <Button variant="ghost" disabled={busy || (found.name === character.name && sameRealm)} onClick={() => onSave({ name: found.name, ...(found.realm ? { realm: found.realm } : {}) })}>{t("profile.edit.armoryTakeName", { name: found.name })}</Button>
                     </>
                 )}
                 {found?.state === "found" && (

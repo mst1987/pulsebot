@@ -9,12 +9,22 @@ describe("utils/signup/armoryLink", () => {
         ["classic-armory.org/character/eu/tbc-anniversary/Thunderstrike/BROKK/", "tbc", "Brokk", "thunderstrike"],
         ["https://fresh.warcraftlogs.com/character/eu/thunderstrike/br%C3%B6kk", "tbc", "Brökk", "thunderstrike"],
     ])("liest %s", (raw, version, name, realm) => {
-        expect(parseArmoryInput(raw, version)).toEqual({ name, realm, link: true });
+        expect(parseArmoryInput(raw, version)).toEqual({ name, realm, region: "eu", link: true });
     });
 
     it("nimmt einen bloßen Namen, so wie ihn das Spiel schreibt", () => {
-        expect(parseArmoryInput("  devi   re ", "forever")).toEqual({ name: "Devi Re", realm: "", link: false });
-        expect(parseArmoryInput("Ólaf", "tbc")).toEqual({ name: "Ólaf", realm: "", link: false });
+        expect(parseArmoryInput("  devi   re ", "forever")).toEqual({ name: "Devi Re", realm: "", region: "", link: false });
+        expect(parseArmoryInput("Ólaf", "tbc")).toEqual({ name: "Ólaf", realm: "", region: "", link: false });
+    });
+
+    it("trennt „Name-Realm“ nur, wo es Realms gibt", () => {
+        expect(parseArmoryInput("brokk-Die Aldor", "tbc")).toMatchObject({ name: "Brokk", realm: "Die Aldor" });
+        expect(parseArmoryInput("devi-re", "forever")).toMatchObject({ name: "Devi Re", realm: "" });
+    });
+
+    it("nennt die Region des Links, nicht seine Sprache", () => {
+        expect(parseArmoryInput("https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/devi-re", "forever").region).toBe("us");
+        expect(parseArmoryInput("https://a.test/en-us/character/thunderstrike/brokk", "tbc").region).toBe("");
     });
 
     it.each([

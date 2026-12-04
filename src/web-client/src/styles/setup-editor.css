@@ -146,6 +146,7 @@ a.se-gear-slot:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .se-gear-hint { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .se-gear-hint p { margin: 0; font-size: 13.5px; }
 .se-gear-hint b { color: var(--medium); }
+.se-gear-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .se-tip-col { display: flex; flex-direction: column; justify-content: flex-start; gap: 12px; min-width: 0; }
 .se-tip-col:empty { display: none; }

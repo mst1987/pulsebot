@@ -157,4 +157,11 @@ describe("EditCharacterDialog: über die Armory (nur die Orga)", () => {
         await user.click(await screen.findByRole("button", { name: t("profile.edit.armoryTakeName", { name: "Gentleowl" }) }));
         expect(onSave).toHaveBeenCalledWith({ name: "Gentleowl" });
     });
+
+    it("übernimmt bei stummer Armory auch denselben Namen auf einem anderen Realm", async () => {
+        const name = GENTLE.name;
+        const { user, onSave } = await ask({ ...HIT, name, state: "unavailable", className: "", realm: "spineshatter" });
+        await user.click(await screen.findByRole("button", { name: t("profile.edit.armoryTakeName", { name }) }));
+        expect(onSave).toHaveBeenCalledWith({ name, realm: "spineshatter" });
+    });
 });

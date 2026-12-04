@@ -138,4 +138,18 @@ describe("correcting the name", () => {
         expect(vi.mocked(client.get).mock.calls.filter(([p]) => p.startsWith("/api/raids/setup?")).length).toBe(before + 1);
         expect(screen.queryByLabelText(t("profile.edit.armoryField"))).not.toBeInTheDocument();
     });
+
+    it("asks for the gear again when only the realm was wrong", async () => {
+        gear = (c) => gearOf(c, { state: "not_found", gear: [], summary: null });
+        const { u, block } = await open("Bruno");
+        vi.mocked(client.send).mockImplementation((_m: string, path: string) => (path === "/api/characters/edit"
+            ? Promise.resolve({ key: "bruno", renamed: null, moved: null, raider: {} })
+            : Promise.resolve({ editors: [], version: 3, confirmations: {}, activity: [] })));
+        await u.click(within(block).getByRole("button", { name: t("setup.gear.rename") }));
+        await u.type(await screen.findByLabelText(t("profile.edit.armoryField")), "https://armory.test/character/eu/spineshatter/bruno{Enter}");
+        const pick = await screen.findByRole("button", { name: t("profile.edit.pick") });
+        gear = (c) => gearOf(c);
+        await u.click(pick);
+        expect(await screen.findByText("115")).toBeInTheDocument();
+    });
 });

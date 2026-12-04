@@ -97,6 +97,8 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
     const [editing, setEditing] = useState<string | null>(null);
     // "Namen korrigieren": the profile character whose name is set right, for every raid and roster
     const [renaming, setRenaming] = useState<{ userId: string; key: string } | null>(null);
+    // counts the corrected characters: the gear is asked again even when only the realm changed
+    const [corrected, setCorrected] = useState(0);
     // "Bench mitposten" (#517): null = what the event remembered from the last post (off by default)
     const [benchChoice, setBenchChoice] = useState<boolean | null>(null);
     // "DMs an Spieler": null = what the event (else its category) says; sent with the next post
@@ -1115,7 +1117,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
                         lead={leadOf(inspectedPerson.userId, true)}
                         gear={(
                             <GearBlock
-                                key={`${inspectedPerson.userId}|${inspectedPerson.character}`} eventId={eventId} p={inspectedPerson}
+                                key={`${inspectedPerson.userId}|${inspectedPerson.character}|${corrected}`} eventId={eventId} p={inspectedPerson}
                                 onRename={mayRename ? (key) => setRenaming({ userId: inspectedPerson.userId, key }) : undefined}
                             />
                         )}
@@ -1172,6 +1174,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
                     onDone={(message) => {
                         setRenaming(null);
                         if (!message) return;
+                        setCorrected((n) => n + 1);
                         // the new name stands in the stored setup, its signups and the raid's other tabs
                         void load();
                         ctx.onChanged(message);

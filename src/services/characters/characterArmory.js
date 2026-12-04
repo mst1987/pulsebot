@@ -50,10 +50,12 @@ async function characterSheet(name, versionId, { realm = "", guildId = "", now =
     const loaded = await loadCharSheet(bz, name, now, { realmSlug: slug === bz.realmSlug ? "" : slug });
     if (!loaded.charSummary && loaded.gear === null) return { ...out, state: stateOfError(loaded.error) };
     const s = loaded.charSummary || {};
+    // the character answered, its gear did not: "wears nothing" would be wrong, so the page offers to ask again
+    const gearFailed = loaded.gear === null && stateOfError(loaded.error) !== "not_found";
     const { stats, from } = charStats(loaded.statistics, loaded.gear);
     return {
         ...out,
-        state: "found",
+        state: gearFailed ? "unavailable" : "found",
         summary: {
             name: s.name || name,
             realm: s.realm || "",
@@ -79,13 +81,17 @@ async function checkArmory(raw, character, { guildId = "", now = Date.now() } = 
     const versionId = character.versionId;
     const asked = parseArmoryInput(raw, versionId);
     if (asked.error) return asked;
+    const region = versionLinks(versionId, { guildId }).settings.blizzardRegion || "";
+    if (asked.region && region && asked.region !== region.toLowerCase()) {
+        return { error: `Der Link führt zu einem Charakter der Region ${asked.region.toUpperCase()}, hier wird in ${region.toUpperCase()} gespielt.` };
+    }
     const realm = asked.realm || (asked.link ? "" : str(character.realm));
     const sheet = await characterSheet(asked.name, versionId, { realm, guildId, now });
     const s = sheet.summary || {};
     const home = versionLinks(versionId, { guildId }).settings.blizzardRealmSlug;
     const slug = hasRealms(versionId) ? realmSlug(realm) : "";
     return {
-        state: sheet.state,
+        state: sheet.summary ? "found" : sheet.state, // who it is needs no gear
         name: s.name || asked.name,
         realm: slug && slug !== home ? s.realm || realm : "",
         level: s.level || null,
