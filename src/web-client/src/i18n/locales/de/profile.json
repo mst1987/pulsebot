@@ -259,13 +259,24 @@
         "kickerOf": "Charakter von {owner}",
         "save": "Speichern",
         "wayAria": "Wie bearbeiten",
+        "wayArmory": "Über die Armory",
+        "armoryField": "Armory-Link oder Name",
+        "armoryPlaceholder": "https://…/armory/character/vorname-nachname",
+        "armoryAsk": "Suchen",
+        "armoryHint": "Auch Links von classic-armory.org oder Warcraft Logs gehen.",
+        "armoryNone": "„{name}“ ist in der Armory nicht zu finden.",
+        "armorySilent": "Die Armory antwortet gerade nicht. Der Name lässt sich auch ungeprüft übernehmen.",
+        "armoryTakeName": "„{name}“ ungeprüft übernehmen",
+        "armoryLevel": "Stufe {level}",
+        "armoryOtherClass": "Andere Klasse als im Profil. Stimmt der Charakter, erst die Klasse von Hand ändern.",
+        "armoryOpen": "Ansehen",
         "wayLog": "Aus den Logs wählen",
         "wayManual": "Von Hand ändern",
         "logHint": "Wähle den Charakter, wie er in den Logs heißt – ähnlich geschriebene Namen stehen oben. Name und Klasse kommen dann aus dem Log.",
         "pick": "Das ist er",
         "nameHint": "So, wie der Charakter im Spiel heißt.",
         "classHint": "Eine andere Klasse fängt mit neuen Specs an.",
-        "renameHint": "Ein neuer Name ersetzt „{from}“ auch in Roster, Anmeldungen, Gildenbank-Anfragen und Anwesenheiten.",
+        "renameHint": "Ein neuer Name ersetzt „{from}“ überall: Roster, Anmeldungen, Setups kommender Raids, Gildenbank-Anfragen und Anwesenheiten.",
         "saved": "Gespeichert.",
         "renamed": "{from} heißt jetzt {to}.",
         "renamedWith": "{from} heißt jetzt {to} – mitgenommen: {what}.",
@@ -289,6 +300,10 @@
             "availability": {
                 "one": "{count} Anwesenheit",
                 "other": "{count} Anwesenheiten"
+            },
+            "setups": {
+                "one": "{count} Setup",
+                "other": "{count} Setups"
             }
         },
         "noHit": "Kein passender Charakter in den Logs – ändere den Namen von Hand."

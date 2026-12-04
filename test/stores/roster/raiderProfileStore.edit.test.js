@@ -89,6 +89,15 @@ describe("stores/roster/raiderProfileStore editCharacter", () => {
         expect(store.getProfile(A).characters.map((c) => c.key)).toEqual(["gentle", "nerathil"]);
     });
 
+    it("aus der Armory übernommen: ohne Namensregel, danach „Armory“; aus den Logs bestätigt bleibt es bei derselben Schreibweise", () => {
+        add({ name: "Gentle", className: "Druid" });
+        const res = store.editCharacter(A, "gentle", { name: "Xâl'thas", realm: "", source: "armory" });
+        expect(res.error).toBeUndefined();
+        expect(res.character).toMatchObject({ name: "Xâl'thas", source: "armory" });
+        store.addCharacter(A, { name: "brando", className: "Shaman", source: "log" });
+        expect(store.editCharacter(A, "brando", { name: "Brando", source: "armory" }).character).toMatchObject({ name: "Brando", source: "log" });
+    });
+
     it("aus den Logs zugeordnet: ohne Namensregel, danach „aus den Logs“", () => {
         add({ name: "Gentle", className: "Druid" });
         const res = store.editCharacter(A, "gentle", { name: "Xâl'thas", className: "Druid", source: "log" });

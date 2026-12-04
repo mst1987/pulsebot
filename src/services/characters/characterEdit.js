@@ -10,9 +10,10 @@
 //   - the categories still in raider-characters.json,
 //   - his signups that name it — of the character's game version, past raids too,
 //   - his pending guild bank requests for it,
-//   - his attendance entries ("dabei mit …").
-// What other people recorded under that name stays as it is: logs, loot,
-// saved setups, the orga's notes keyed by name (council, hidden roster lines).
+//   - his attendance entries ("dabei mit …"),
+//   - the setups of the coming raids with their posted message (setupRename.js).
+// What other people recorded under that name stays as it is: logs, loot, the
+// setups of past raids, the orga's notes keyed by name (council, hidden roster lines).
 // Those never knew the bogus name in the first place, or are history.
 const profiles = require("../../stores/roster/raiderProfileStore");
 const rosterStore = require("../../stores/roster/rosterStore");
@@ -22,12 +23,13 @@ const guildBankStore = require("../../stores/loot/guildBankStore");
 const availabilityStore = require("../../stores/events/availabilityStore");
 const { nameKeyOf } = require("../../utils/loot/lootImport");
 const { versionOfEvent } = require("../versions/mainVersion");
+const { renameInSetups } = require("../setup/setupRename");
 const logger = require("../../logger").child("characterEdit");
 
 /**
  * Move what hangs on a renamed character of `userId` to its new name (see the
  * head comment). `renamed` is editCharacter's: { fromKey, toKey, toName, versionId }.
- * @returns {{ rosters: number, assignments: number, signups: number, guildBank: number, availability: number }}
+ * @returns {{ rosters: number, assignments: number, signups: number, guildBank: number, availability: number, setups: number }}
  */
 function followRename(userId, renamed, { realm = "", actor = "" } = {}) {
     const { fromKey, toKey, toName, versionId } = renamed;
@@ -38,6 +40,8 @@ function followRename(userId, renamed, { realm = "", actor = "" } = {}) {
         signups: signupStore.renameCharacter(userId, nameKey, toName, { keep: (eventId) => versionOfEvent({ id: eventId }) === versionId }).length,
         guildBank: guildBankStore.renameRecipient(userId, nameKey, { characterName: toName, realm }),
         availability: availabilityStore.renameCharacter(userId, nameKey, toName, { versionId }),
+        // after the signups: a setup only names characters of the signup
+        setups: renameInSetups(userId, { fromKey, toName, versionId }).length,
     };
 }
 

@@ -23,6 +23,7 @@ const profiles = require("../../stores/roster/raiderProfileStore");
 const { specEvidence, logIndex } = require("./profileLogs");
 const { characterEvidence, seenIndex } = require("../../services/characters/characterEvidence");
 const { wishItemView } = require("../../services/characters/wishItems");
+const { realmSlug } = require("../../services/characters/characterArmory");
 
 /** A spec entry with what the rule set says about it and what the logs say. */
 function specView(character, spec, index) {
@@ -125,11 +126,6 @@ function profileView(profile, { forOrga = false, index = logIndex(), all = profi
             .map((p) => profiles.raiderRef(p, { preferVersion }));
     }
     return view;
-}
-
-/** "Die Aldor" -> "die-aldor", the realm slug the profile API wants. */
-function realmSlug(realm) {
-    return String(realm || "").trim().toLowerCase().replace(/['’]/g, "").replace(/\s+/g, "-");
 }
 
 /**

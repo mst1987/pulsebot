@@ -33,7 +33,7 @@ export function replaceRaider(raiders: CharacterOwner[], next: CharacterOwner): 
     return raiders.some((r) => r.userId === next.userId) ? raiders.map((r) => (r.userId === next.userId ? next : r)) : [...raiders, next];
 }
 
-const MOVED_ORDER = ["rosters", "signups", "assignments", "guildBank", "availability"] as const;
+const MOVED_ORDER = ["rosters", "signups", "assignments", "guildBank", "availability", "setups"] as const;
 
 /**
  * The toast after a save: "Gentle heißt jetzt Blattwerk" plus what came along
@@ -41,7 +41,7 @@ const MOVED_ORDER = ["rosters", "signups", "assignments", "guildBank", "availabi
  */
 export function editToast(from: string, to: string | null, moved: CharacterEditMoved): string {
     if (!to || to === from) return t("profile.edit.saved");
-    const parts = MOVED_ORDER.filter((k) => moved && moved[k] > 0).map((k) => t(`profile.edit.moved.${k}`, { count: moved ? moved[k] : 0 }));
+    const parts = MOVED_ORDER.filter((k) => (moved?.[k] || 0) > 0).map((k) => t(`profile.edit.moved.${k}`, { count: moved?.[k] || 0 }));
     return parts.length
         ? t("profile.edit.renamedWith", { from, to, what: parts.join(", ") })
         : t("profile.edit.renamed", { from, to });

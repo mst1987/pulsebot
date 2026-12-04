@@ -17,6 +17,8 @@ const { profileView } = require("../../characters/profileView");
 const { logIndex, logSuggestions } = require("../../characters/profileLogs");
 const { seenIndex } = require("../../../services/characters/characterEvidence");
 const { editProfileCharacter } = require("../../../services/characters/characterEdit");
+const { checkArmory, armoryEdit } = require("../../../services/characters/characterArmory");
+const { rulesFor } = require("../../../config/gameVersions");
 const { withinVisible } = require("../../../services/characters/profileVisibility");
 const { userIsOrga } = require("../../../config/permissions");
 const { editInput, nearOf } = require("./profile");
@@ -94,15 +96,57 @@ const getLogSuggestions = withUser({}, async ({ user, req, res, url }) => {
     ok(res, { characters: logSuggestions({ id: userId, name: profile.name }, { query: q, near, all: withinVisible(profiles.listProfiles(), visible) }) });
 });
 
-/** POST /api/characters/edit — { userId, key, name?, realm?, className?, specs? } | { userId, key, fromLog }: who the character is. */
+/**
+ * GET /api/characters/one?userId=&key= — one character with what its dialog needs (the setup
+ * editor opens "Charakter bearbeiten" without the list): the classes of its version, whether
+ * names have a last name there, and whose it is.
+ */
+const getOne = withUser({}, async ({ user, req, res, url }) => {
+    if (!userIsOrga(user)) return notOrga(res);
+    const target = await targetOf({ userId: url.searchParams.get("userId"), key: url.searchParams.get("key") }, res, user, req);
+    if (!target) return undefined;
+    const own = profiles.findCharacter(profiles.getProfile(target.userId), target.key);
+    const raider = raiderAfter(target);
+    const rules = rulesFor(own.versionId);
+    ok(res, {
+        owner: raider.name,
+        character: raider.characters.find((c) => c.key === own.key),
+        classes: rules ? rules.classes : [],
+        lastName: !!(rules && rules.characterNames && rules.characterNames.lastName),
+    });
+});
+
+/**
+ * GET /api/characters/armory?userId=&key=&q= — which character a typed name or a pasted link
+ * means, and whether the armory knows it (`state`); nothing is changed.
+ */
+const getArmoryCheck = withUser({}, async ({ user, req, res, url }) => {
+    if (!userIsOrga(user)) return notOrga(res);
+    const target = await targetOf({ userId: url.searchParams.get("userId"), key: url.searchParams.get("key") }, res, user, req);
+    if (!target) return undefined;
+    const own = profiles.findCharacter(profiles.getProfile(target.userId), target.key);
+    const hit = await checkArmory(url.searchParams.get("q"), own, { guildId: activeGuildFor(req) });
+    if (hit.error) return apiError(res, 400, "bad_name", hit.error);
+    ok(res, hit);
+});
+
+/**
+ * POST /api/characters/edit — who the character is: { userId, key, name?, realm?, className?, specs? },
+ * { userId, key, fromLog } or { userId, key, fromArmory } (a name or a link; the armory is asked
+ * again, its answer counts and is kept as the character's proof).
+ */
 const postEdit = withUser({ csrf: true, body: true }, async ({ user, body, req, res }) => {
     if (!userIsOrga(user)) return notOrga(res);
     const target = await targetOf(body, res, user, req);
     if (!target) return;
-    const asked = editInput(body, profiles.findCharacter(profiles.getProfile(target.userId), target.key));
+    const own = profiles.findCharacter(profiles.getProfile(target.userId), target.key);
+    const asked = body.fromArmory !== undefined
+        ? await armoryEdit(body.fromArmory, own, { guildId: activeGuildFor(req) })
+        : editInput(body, own);
     if (asked.error) return apiError(res, asked.status, asked.code, asked.error);
     const edited = editProfileCharacter(target.userId, target.key, asked.input, { actor: String(user.id || "") });
     if (edited.error) return apiError(res, edited.code === "not_found" ? 404 : 400, edited.code, edited.error);
+    if (asked.armory) profiles.setCharacterArmory(target.userId, edited.character.key, asked.armory);
     ok(res, { key: edited.character.key, renamed: edited.renamed, moved: edited.moved, raider: raiderAfter(target) });
 });
 
@@ -133,9 +177,11 @@ const postRemove = withUser({ csrf: true, body: true }, async ({ user, body, req
 const routes = [
     { method: "GET", path: "/api/characters", handler: getCharacters, area: "roster", sharedData: true },
     { method: "GET", path: "/api/characters/log-suggestions", handler: getLogSuggestions, area: "roster", sharedData: true },
+    { method: "GET", path: "/api/characters/one", handler: getOne, area: "roster", sharedData: true },
+    { method: "GET", path: "/api/characters/armory", handler: getArmoryCheck, area: "roster", sharedData: true },
     { method: "POST", path: "/api/characters/edit", handler: postEdit, area: "roster", sharedData: true },
     { method: "POST", path: "/api/characters/save", handler: postSave, area: "roster", sharedData: true },
     { method: "POST", path: "/api/characters/remove", handler: postRemove, area: "roster", sharedData: true },
 ];
 
-module.exports = { getCharacters, getLogSuggestions, postEdit, postSave, postRemove, routes };
+module.exports = { getCharacters, getLogSuggestions, getOne, getArmoryCheck, postEdit, postSave, postRemove, routes };

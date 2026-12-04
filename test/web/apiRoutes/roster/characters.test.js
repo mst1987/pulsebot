@@ -11,6 +11,11 @@ jest.mock("../../../../src/stores/settings/settingsStore", () => ({ getConfig: (
 // the follow-up of a rename has its own suite (services/characters/characterEdit.test.js)
 const mockEdit = jest.fn();
 jest.mock("../../../../src/services/characters/characterEdit", () => ({ editProfileCharacter: (...a) => mockEdit(...a) }));
+// what the armory answers has its own suite (services/characters/characterArmory.test.js)
+jest.mock("../../../../src/services/characters/characterArmory", () => ({
+    ...jest.requireActual("../../../../src/services/characters/characterArmory"),
+    checkArmory: jest.fn(), armoryEdit: jest.fn(),
+}));
 // the rule itself has its own suite (services/characters/profileVisibility.test.js)
 jest.mock("../../../../src/services/discord/members/serverMembers", () => ({ serverMemberIds: jest.fn() }));
 jest.mock("../../../../src/services/characters/profileVisibility", () => require("../../../helpers/visibilityMock").visibilityMock(
@@ -19,6 +24,7 @@ jest.mock("../../../../src/services/characters/profileVisibility", () => require
 
 const { visibleRaiderIds, raiderVisibility } = require("../../../../src/services/characters/profileVisibility");
 const { readJsonBody } = require("../../../../src/web/http/apiBody");
+const { checkArmory, armoryEdit } = require("../../../../src/services/characters/characterArmory");
 const store = require("../../../../src/stores/roster/raiderProfileStore");
 const route = require("../../../../src/web/apiRoutes/roster/characters");
 const { tempStoreFile } = require("../../../helpers/tempStore");
@@ -113,6 +119,49 @@ describe("/api/characters (Orga)", () => {
         expect(status(refused)).toBe(403);
     });
 
+    describe("über das Arsenal (Setup-Editor)", () => {
+        const get = async (handler, user, query) => {
+            mockUser = user;
+            const res = mockRes();
+            await handler({}, res, new URL(`http://x/api?${query}`));
+            return res;
+        };
+
+        it("liefert einen Charakter mit allem, was der Dialog braucht", async () => {
+            const data = json(await get(route.getOne, ORGA, `userId=${ANNA.id}&key=gentle`)).data;
+            expect(data).toMatchObject({ owner: "Anna", lastName: false, character: { key: "gentle", name: "Gentle" } });
+            expect(data.classes.map((c) => c.id)).toContain("Druid");
+            expect(status(await get(route.getOne, ORGA, `userId=${ANNA.id}&key=fehlt`))).toBe(404);
+            expect(status(await get(route.getOne, ANNA, `userId=${ANNA.id}&key=gentle`))).toBe(403);
+        });
+
+        it("prüft einen Namen oder Link, ohne etwas zu ändern", async () => {
+            checkArmory.mockResolvedValueOnce({ state: "found", name: "Gentleowl", className: "Druid" });
+            const res = await get(route.getArmoryCheck, ORGA, `userId=${ANNA.id}&key=gentle&q=gentleowl`);
+            expect(json(res).data).toMatchObject({ state: "found", name: "Gentleowl" });
+            expect(checkArmory).toHaveBeenCalledWith("gentleowl", expect.objectContaining({ key: "gentle", versionId: "tbc" }), { guildId: "" });
+            checkArmory.mockResolvedValueOnce({ error: "Kein Charakter im Link." });
+            expect(status(await get(route.getArmoryCheck, ORGA, `userId=${ANNA.id}&key=gentle&q=x`))).toBe(400);
+            expect(status(await get(route.getArmoryCheck, ANNA, `userId=${ANNA.id}&key=gentle&q=x`))).toBe(403);
+            expect(mockEdit).not.toHaveBeenCalled();
+        });
+
+        it("übernimmt den gefundenen Charakter und merkt sich den Nachweis", async () => {
+            armoryEdit.mockResolvedValueOnce({ input: { name: "Gentleowl", realm: "", source: "armory" }, armory: { level: 70, guild: "Pulse" } });
+            const res = await call(route.postEdit, ORGA, { userId: ANNA.id, key: "gentle", fromArmory: "https://x.de/character/eu/thunderstrike/gentleowl" });
+            expect(status(res)).toBe(200);
+            expect(json(res).data).toMatchObject({ key: "gentleowl", renamed: { fromName: "Gentle", toName: "Gentleowl" } });
+            expect(store.getProfile(ANNA.id).characters[0]).toMatchObject({ name: "Gentleowl", source: "armory", armory: { level: 70, guild: "Pulse" } });
+        });
+
+        it("ändert nichts, wenn das Arsenal ihn nicht kennt", async () => {
+            armoryEdit.mockResolvedValueOnce({ status: 404, code: "not_in_armory", error: "Nicht zu finden." });
+            const res = await call(route.postEdit, ORGA, { userId: ANNA.id, key: "gentle", fromArmory: "Niemand" });
+            expect([status(res), json(res).error.code]).toEqual([404, "not_in_armory"]);
+            expect(mockEdit).not.toHaveBeenCalled();
+        });
+    });
+
     describe("nur Raider, die dieser Server sehen darf (#1077)", () => {
         beforeEach(() => visibleRaiderIds.mockResolvedValue(new Set([ANNA.id])));
 
@@ -172,6 +221,8 @@ describe("/api/characters (Orga)", () => {
         expect(route.routes.map((r) => `${r.method} ${r.path} ${r.area}`)).toEqual([
             "GET /api/characters roster",
             "GET /api/characters/log-suggestions roster",
+            "GET /api/characters/one roster",
+            "GET /api/characters/armory roster",
             "POST /api/characters/edit roster",
             "POST /api/characters/save roster",
             "POST /api/characters/remove roster",

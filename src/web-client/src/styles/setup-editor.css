@@ -122,6 +122,32 @@
 /* the raider panel in the drawer — one column (header with person and attendance · what they bring · why they stand
    here · plays as / extra · attendance details), roomy type, always complete: the drawer scrolls, the panel never cuts */
 .se-tip { font-family: inherit; font-size: 13.5px; line-height: 1.35; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; padding: 16px 18px; background: var(--panel); }
+/* what the character wears (GearBlock): the items as the game's icons in their quality's colour. The block keeps its
+   height while it loads and whatever the armory answers, so the panel under it does not jump */
+.se-gear { display: flex; flex-direction: column; gap: 8px; min-height: 238px; box-sizing: border-box; padding-bottom: 14px; border-bottom: 1px solid var(--line-soft); }
+.se-gear-off { min-height: 0; }
+.se-gear-head { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.se-gear-link { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: 12.5px; }
+.se-gear-link svg { width: 13px; height: 13px; }
+.se-gear-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-height: 22px; font-size: 13px; }
+.se-gear-line b { font-size: 17px; font-weight: 800; }
+.se-gear-facts { color: var(--muted); }
+.se-gear-icons { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 5px; }
+.se-gear-slot { display: block; box-sizing: border-box; aspect-ratio: 1; border: 2px solid var(--gq, var(--line)); border-radius: 4px; background: var(--panel2); overflow: hidden; }
+.se-gear-slot img { display: block; width: 100%; height: 100%; }
+.se-gear-none { border: 1px solid var(--line); background: none; }
+a.se-gear-slot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.se-gear-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 22px; margin: 0; font-size: 13px; }
+.se-gear-stats > div { display: flex; justify-content: space-between; gap: 8px; }
+.se-gear-stats dt { color: var(--muted); }
+.se-gear-stats dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.se-gear-note { margin: 0; font-size: 13px; color: var(--muted); }
+.se-gear-other { font-weight: 700; color: var(--medium); }
+.se-gear-hint { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.se-gear-hint p { margin: 0; font-size: 13.5px; }
+.se-gear-hint b { color: var(--medium); }
+.se-gear-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
 .se-tip-col { display: flex; flex-direction: column; justify-content: flex-start; gap: 12px; min-width: 0; }
 .se-tip-col:empty { display: none; }
 .se-tip-top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line-soft); }
