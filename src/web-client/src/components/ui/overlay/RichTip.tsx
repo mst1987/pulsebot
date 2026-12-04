@@ -12,13 +12,19 @@ import { tipPlacement } from "../../../lib/ui/popoverPosition";
  * the browser's top layer, and anything outside it — however high its z-index —
  * stays behind the backdrop.
  */
-export default function RichTip({ trigger, children, width = 300, label, className = "" }: {
+export default function RichTip({ trigger, children, width = 300, label, className = "", anchorClass = "rtip-anchor", tabStop = true, edge }: {
     trigger: ReactNode;
     children: ReactNode;
     width?: number;
     /** What a screen reader hears on the anchor. */
     label?: string;
     className?: string;
+    /** the anchor's own class instead of the inline default */
+    anchorClass?: string;
+    /** false: hover and tap only, for an anchor beside something that already takes the keyboard focus and says the same */
+    tabStop?: boolean;
+    /** colour of the box's left edge instead of the accent (an item's quality) */
+    edge?: string;
 }) {
     const anchor = useRef<HTMLSpanElement>(null);
     const [open, setOpen] = useState(false);
@@ -29,8 +35,8 @@ export default function RichTip({ trigger, children, width = 300, label, classNa
         <>
             <span
                 ref={anchor}
-                className="rtip-anchor"
-                tabIndex={0}
+                className={anchorClass}
+                tabIndex={tabStop ? 0 : -1}
                 aria-label={label}
                 onMouseEnter={() => setOpen(true)}
                 onMouseLeave={() => setOpen(false)}
@@ -40,7 +46,7 @@ export default function RichTip({ trigger, children, width = 300, label, classNa
                 {trigger}
             </span>
             {open && (
-                <Popover anchor={anchor} place={tipPlacement()} host="dialog" onClose={() => setOpen(false)} dismiss={false} className={`tip on rtip${className ? ` ${className}` : ""}`} role="tooltip" style={{ "--rtip-w": `${width}px` } as CSSProperties}>
+                <Popover anchor={anchor} place={tipPlacement()} host="dialog" onClose={() => setOpen(false)} dismiss={false} className={`tip on rtip${className ? ` ${className}` : ""}`} role="tooltip" style={{ "--rtip-w": `${width}px`, ...(edge ? { borderLeftColor: edge } : {}) } as CSSProperties}>
                     {children}
                 </Popover>
             )}

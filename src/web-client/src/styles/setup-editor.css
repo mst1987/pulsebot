@@ -74,7 +74,7 @@
 /* the raider's details: a drawer at the right edge that a click on a raider opens (Esc or X closes it) — never over
    the bar, scrolling inside itself; on a phone a sheet from the bottom */
 .se-drawer {
-    position: fixed; top: 16px; right: 16px; bottom: 16px; z-index: 50; width: min(440px, calc(100vw - 32px));
+    position: fixed; top: 16px; right: 16px; bottom: 16px; z-index: 50; width: min(480px, calc(100vw - 32px));
     display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
     box-shadow: 0 24px 60px -16px var(--shade-55); overflow: hidden;
     /* a double click opens it with its first click: the second one goes through to the raider under it (out of the raid) */
