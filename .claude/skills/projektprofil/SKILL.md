@@ -293,6 +293,12 @@ dateigebundene Regeln nach `.claude/rules/` — nicht hierher und nicht in `CLAU
     `sharedData: true`, Knöpfe und Formulare erben es über `accessOf`. Sonst erreicht ein Server-Admin die Daten aller
     Server. `test/services/discord/botAccess.guard.test.js` prüft die echte Befehlsliste gegen eine geprüfte Liste:
     ein neuer Befehl, dessen Regel nicht „Jeder“ ist, braucht ohne Marke dort einen Eintrag mit Begründung oder die Marke.
+34. Charakter-Abgleich über Server hinweg (Raid-ID-Hinweis): `characterKeyOf` kennt keinen Realm —
+    gleicher Name auf einem anderen Server ist nur derselbe Charakter, wenn Realm und Region der
+    Version dort gleich sind (`settingsForVersion(versionId, { guildId })`, #923); ohne Realms (Forever,
+    `hasRealms`) zählt nur die Region. Raid-Resets sind
+    nicht überall wöchentlich (Classic Era ZG/AQ20 3 Tage, Onyxia 5 Tage, TBC Zul'Aman 3 Tage): Rhythmus
+    je Instanz aus dem Regelsatz (`resetDays`, `gameVersions.resetDaysOf`), nie pauschal `raidIdOf`.
 
 ## Fach-Agenten
 
