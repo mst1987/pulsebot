@@ -38,4 +38,10 @@ describe("config/data/consumables", () => {
         expect(new Set(ids).size).toBe(ids.length);
         expect(new Set(Object.values(table.potions).map((p) => p.group))).toEqual(new Set(["combat", "mana", "healing", "protection"]));
     });
+
+    it("counts the Dark Rune with the Demonic one, and the healthstone in all its talent ranks", () => {
+        const idsOf = (label) => Object.values(table.potions).find((p) => p.label === label).ids.map(String);
+        expect(idsOf("Dämonische oder Dunkle Rune")).toEqual(["16666", "27869"]);
+        expect(idsOf("Erheblicher Gesundheitsstein")).toEqual(["11732", "23476", "23477"]);
+    });
 });

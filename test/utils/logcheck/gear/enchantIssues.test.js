@@ -5,6 +5,7 @@ const { enchantTable } = require("../../../../src/config/data/enchants");
 const table = enchantTable("forever");
 const item = (slot, permanentEnchant) => ({ slot, id: 1000 + slot, permanentEnchant });
 const fury = (...gear) => ({ name: "Brokk", type: "Warrior", icon: "Warrior-Fury", gear });
+const label = (id) => table.enchants[id].de;
 const judge = (player, it) => enchantIssue(table, player, it);
 
 describe("enchantIssue", () => {
@@ -42,6 +43,51 @@ describe("enchantIssue", () => {
         expect(judge(fury(main), main)).toBeNull();
         expect(judge(fury(main, { slot: 16, id: 0 }), main)).toBeNull();
         expect(judge(fury(main, item(16, 1900)), main)).toMatchObject({ kind: "badEnchant" });
+    });
+
+    it("names no better weapon enchant where one-hander and two-hander want different ones", () => {
+        const staff = item(15, 24);
+        const shaman = { name: "Ayla", type: "Shaman", icon: "Shaman-Elemental", gear: [staff] };
+        expect(judge(shaman, staff)).toEqual({ kind: "badEnchant", label: "nicht die beste für diesen Spec", severity: "medium" });
+        // fury wants the same on both
+        expect(judge(fury(staff), staff).label).toBe(`besser: ${label(1900)}`);
+    });
+
+    describe("off hand, told by its icon", () => {
+        const off = (icon, permanentEnchant) => ({ ...item(16, permanentEnchant), icon });
+        const who = (type, spec, it) => ({ name: "X", type, icon: `${type}-${spec}`, gear: [item(15, 1), it] });
+        const of = (type, spec, it) => judge(who(type, spec, it), it);
+
+        it("has no verdict on a kind the spec has no rule for", () => {
+            const shield = off("inv_shield_05.jpg", 7603);
+            expect(of("Shaman", "Elemental", shield)).toBeNull();
+            expect(armoryEnchant(table, who("Shaman", "Elemental", shield), shield)).toEqual({ status: "na", enchantId: "7603", reason: "" });
+            expect(of("Shaman", "Elemental", off("inv_shield_05.jpg"))).toBeNull();
+        });
+
+        it("recommends the enchant of the same kind of item", () => {
+            expect(of("Paladin", "Holy", off("inv_misc_book_01.jpg", 7660)).label).toBe(`besser: ${label(7661)}`);
+            expect(of("Shaman", "Restoration", off("INV_Misc_Orb_01.jpg", 7660)).label).toBe(`besser: ${label(7661)}`);
+            expect(of("Paladin", "Holy", off("inv_offhand_naxxramas_d_01.jpg", 7660)).label).toBe(`besser: ${label(7661)}`);
+            expect(of("Paladin", "Holy", off("inv_shield_05.jpg", 7660)).label).toBe(`besser: ${label(7664)}`);
+            for (const icon of ["inv_sword_39", "inv_axe_09", "inv_mace_25", "inv_hammer_04", "inv_weapon_shortblade_15", "inv_knife_1h_stratholme_d_03"]) {
+                expect(of("Warrior", "Fury", off(`${icon}.jpg`, 24)).label).toBe(`besser: ${label(1900)}`);
+            }
+        });
+
+        it("reports a missing enchant where the kind is told", () => {
+            expect(of("Paladin", "Holy", off("inv_shield_05.jpg"))).toMatchObject({ kind: "noEnchant" });
+            expect(of("Warrior", "Fury", off("inv_sword_39.jpg"))).toMatchObject({ kind: "noEnchant" });
+        });
+
+        it("calls nothing weak or missing where the kind stays open, but knows a right one", () => {
+            for (const icon of [undefined, "", "inv_jewelry_ring_01.jpg", "inv_misc_monsterclaw_04.jpg", "inv_misc_bone_01.jpg"]) {
+                expect(of("Paladin", "Holy", off(icon, 7660))).toBeNull();
+                expect(of("Paladin", "Holy", off(icon))).toBeNull();
+                const right = off(icon, 7661);
+                expect(armoryEnchant(table, who("Paladin", "Holy", right), right).status).toBe("ok");
+            }
+        });
     });
 
     it("maps every gear slot of a log but shirt and tabard", () => {

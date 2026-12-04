@@ -30,14 +30,19 @@ function weaponState(player) {
     return NO_WEAPON_JUDGEMENT.has(player.type) ? null : false;
 }
 
-/** The flask and food worn that the spec's guides do not name, with what they name first. */
-function wrongOnes(table, player, worn) {
+/**
+ * The flask and food that the spec's guides do not name, with what they name first.
+ * Only one that was up in at least half of the raider's boss fights (`denom`): a
+ * single pull with another one is no habit.
+ */
+function wrongOnes(table, player, worn, denom) {
     const spec = table.specs[specKeyOf(table, player)];
     const wrong = [];
     for (const kind of ["flask", "food"]) {
         const rule = spec && spec[kind];
         if (!rule || !rule.best.length) continue;
-        for (const id of worn[kind]) {
+        for (const [id, fights] of worn[kind]) {
+            if (fights.size * 2 < denom) continue;
             if (SITUATIONAL.has(id) || rule.best.includes(id) || rule.ok.includes(id)) continue;
             wrong.push({ kind, name: table.auras[id].de, better: table.auras[rule.best[0]].de });
         }
@@ -56,7 +61,7 @@ function wrongOnes(table, player, worn) {
  */
 function stackingPlayer(table, player, auras, bossFights, fightsOf, icons) {
     const cov = { flask: new Set(), elixir: new Set(), food: new Set() };
-    const worn = { flask: new Set(), elixir: new Set(), food: new Set() };
+    const worn = { flask: new Map(), elixir: new Map(), food: new Map() }; // aura id -> the fights it was up in
     const stats = new Map(); // fight id -> the stats its elixirs raise
     const present = new Set();
     for (const aura of auras) {
@@ -68,7 +73,7 @@ function stackingPlayer(table, player, auras, bossFights, fightsOf, icons) {
         const kind = known ? known.kind : (WELL_FED.test(aura.name || "") ? "food" : "");
         if (!kind) continue;
         if (aura.abilityIcon && !icons[ICON_OF_KIND[kind]]) icons[ICON_OF_KIND[kind]] = aura.abilityIcon;
-        if (known && up.size) worn[kind].add(guid);
+        if (known && up.size) worn[kind].set(guid, new Set([...(worn[kind].get(guid) || []), ...up]));
         for (const id of up) {
             cov[kind].add(id);
             if (kind !== "elixir") continue;
@@ -84,7 +89,7 @@ function stackingPlayer(table, player, auras, bossFights, fightsOf, icons) {
         flask: pct(cov.flask), elixir: pct(cov.elixir), buffed: pct(new Set([...cov.flask, ...cov.elixir])), food: pct(cov.food),
         weaponOiled: weaponState(player),
         elixirAvg: denom ? Math.round((elixirs * 10) / denom) / 10 : 0,
-        wrong: wrongOnes(table, player, worn),
+        wrong: wrongOnes(table, player, worn, denom),
     };
 }
 

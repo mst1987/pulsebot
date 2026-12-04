@@ -46,6 +46,16 @@ describe("stackingPlayer", () => {
         expect(row(warrior(), [aura(17626, [1]), aura(25661, [1])]).wrong).toEqual([]);
     });
 
+    it("names one only if it was up in at least half of the raider's boss fights", () => {
+        const mage = { name: "Ayla", type: "Mage", icon: "Mage-Fire", gear: [] };
+        const kinds = (...auras) => row(mage, [aura(99, [1, 2, 3, 4]), ...auras]).wrong.map((w) => w.kind);
+        expect(kinds(aura(17626, [1]), aura(1249519, [4]))).toEqual([]);
+        expect(kinds(aura(17626, [1, 2]), aura(1249519, [4]))).toEqual(["flask"]);
+        // the same aura listed twice counts each fight once
+        expect(kinds(aura(17626, [1]), aura(17626, [1]))).toEqual([]);
+        expect(kinds(aura(17626, [1]), aura(17626, [2]))).toEqual(["flask"]);
+    });
+
     it("never calls the resistance flask wrong, nor anything of a spec without a rule", () => {
         const all = [aura(17629, [1]), aura(17628, [1])];
         expect(row({ name: "A", type: "Mage", icon: "Mage-Fire" }, all).wrong).toEqual([]);
