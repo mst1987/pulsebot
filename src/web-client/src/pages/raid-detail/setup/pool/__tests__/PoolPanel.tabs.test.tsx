@@ -5,11 +5,11 @@ import { useState } from "react";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { SetupPerson } from "../../../../api";
-import { t } from "../../../../i18n";
-import { renderPage } from "../../../../test/render";
-import { MAGE, PRIEST, TANK } from "../../../../test/fixtures/setupEditor";
-import type { Interaction } from "../Board";
+import type { SetupPerson } from "../../../../../api";
+import { t } from "../../../../../i18n";
+import { renderPage } from "../../../../../test/render";
+import { MAGE, PRIEST, TANK } from "../../../../../test/fixtures/setupEditor";
+import type { Interaction } from "../../Board";
 import { PoolPanel } from "../PoolPanel";
 
 const ui: Interaction = {

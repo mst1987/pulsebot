@@ -407,7 +407,7 @@ dialog.dlg.dlg-w { width: min(var(--dlg-w), calc(100vw - 32px)); }
 .nm-level-none { font-weight: 500; color: var(--muted); }
 .nm-level-icon { gap: 0; }
 /* the mark right after a name where the orga plans (#981): a square field like the setup's signup states, framed in the
-   level's colour, filled for a shadowban; it never gives way - the name ellipsizes first. --vm-word: none = symbol only */
+   level's colour, filled for a shadowban; it never gives way - the name ellipsizes first */
 .vm-mark { display: inline-flex; flex: none; align-items: center; margin-left: 4px; vertical-align: -2px; line-height: 1; }
 .vm-mark .nm-level {
     --vm-tone: var(--high);
@@ -417,9 +417,8 @@ dialog.dlg.dlg-w { width: min(var(--dlg-w), calc(100vw - 32px)); }
 .vm-mark .nm-level-hint { --vm-tone: var(--medium); }
 /* the red a little deeper, so the white word on it stays readable */
 .vm-mark .nm-level-shadowban { --vm-tone: color-mix(in srgb, var(--high) 85%, black); background: var(--vm-tone); color: var(--on-fill); }
-.vm-mark .nm-level .uic, .vm-mark .nm-level .nm-level-word { color: inherit; }
+.vm-mark .nm-level .uic { color: inherit; }
 .vm-mark .nm-level .uic { width: 13px; height: 13px; }
-.vm-mark .nm-level-word { display: var(--vm-word, inline); padding-right: 3px; }
 .vm-mark-link { text-decoration: none; border-radius: 4px; }
 .vm-mark-link:hover .nm-level { filter: brightness(1.15); }
 .vm-mark-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -1,5 +1,5 @@
 // Vermerke in the setup editor (#981): the mark right after a name in the
-// groups, the bench and "Angemeldet", the line in the drawer with the link, the
+// groups and on the bench, the reasons on the tile in "Angemeldet", the line in the drawer with the link, the
 // calm shadowban line above the stage - and nothing of it in an answer without
 // the short forms (a raider's, "Ansicht als Raider": the server leaves them out).
 import { screen, within } from "@testing-library/react";
@@ -41,7 +41,7 @@ const group = (index: number) => screen.getByRole("region", { name: t("setup.gro
 const markOf = (summary: string) => t("vermerke.mark.aria", { summary });
 
 describe("the setup editor with notes (#981)", () => {
-    it("puts the mark right after the name: in a group, on the bench and in \"Angemeldet\"", async () => {
+    it("puts the mark right after the name in a group and on the bench; in \"Angemeldet\" the tile says it under the name", async () => {
         await show(editorData({ vermerke: NOTES, shadowbanInPool: [{ userId: "u-ban", name: "Dunkelmond" }] }, { pool: [BANNED] }));
         const mark = within(group(1)).getByRole("img", { name: markOf("Warnung · Späte Abmeldung ×2") });
         expect(mark.closest(".se-nameline")).toHaveTextContent("Ignis");
@@ -49,11 +49,14 @@ describe("the setup editor with notes (#981)", () => {
         expect(mark.closest("a")).toBeNull();
         expect(screen.getByRole("img", { name: markOf("Hinweis · Loot") })).toBeInTheDocument();
         const pool = screen.getByRole("region", { name: t("setup.pool.aria") });
-        // the word only in "Angemeldet", a place in a group is too narrow for it
-        expect(within(pool).getByRole("img", { name: markOf("Shadowban · Verhalten") })).toHaveTextContent("Shadowban");
+        // "Angemeldet": a red tile in its own section, the reasons under the name
+        expect(within(pool).getByRole("separator")).toHaveTextContent("Shadowban · 1");
+        const tile = within(pool).getByRole("button", { name: /^Dunkelmond .* · Verhalten$/ });
+        expect(tile).toHaveClass("se-block-shadowban");
+        expect(tile.querySelector(".se-pp-why")).toHaveTextContent("Verhalten");
         expect(mark).not.toHaveTextContent("Warnung");
         // nobody without a note gets a mark
-        expect(document.querySelectorAll(".se-nameline .vm-mark")).toHaveLength(3);
+        expect(document.querySelectorAll(".se-nameline .vm-mark")).toHaveLength(2);
     });
 
     it("names the shadowbanned in the pool in one calm line, as links with read access", async () => {
@@ -85,6 +88,7 @@ describe("the setup editor with notes (#981)", () => {
         await show(editorData({}, { pool: [BANNED] }));
         expect(document.querySelector(".vm-mark")).toBeNull();
         expect(document.querySelector(".se-banline")).toBeNull();
+        expect(document.querySelector("[class*=se-block-]")).toBeNull();
         await user.click(within(group(1)).getByRole("button", { name: /Ignis/ }));
         const panel = screen.getByRole("complementary", { name: t("setup.person.tip.aria") });
         expect(within(panel).queryByText(t("vermerke.mark.slotHead"))).toBeNull();

@@ -49,7 +49,7 @@ import type { RaidCtx } from "../meta";
 import "../../../styles/setup-editor.css";
 import { clock, readBenchColumn, readCompact, readPoolSidebar, storeBenchColumn, storeCompact, storePoolSidebar } from "./setupText";
 import { BenchCard, GroupCard, GroupGrid, type Interaction, ReadOnly } from "./Board";
-import { PoolPanel } from "./PoolPanel";
+import { PoolPanel } from "./pool/PoolPanel";
 import { ActivityFeed, PresenceChip } from "./LiveParts";
 import { presenceColor, usePresence } from "./usePresence";
 import { BarCounts, MoreMenu, PingTextField, PostSplit, SizeControl, StatusBadge, type BarCount, type MoreItem, type MoreSection } from "./Controls";
@@ -64,7 +64,7 @@ import { EditorDialog, ExplainModal, FillModal, WeightsModal } from "./SetupModa
 import { SearchModal } from "./SearchModal";
 import { SignupEditModal } from "./SignupEditModal";
 import { AddRaidModal, RaidTabs } from "./RaidTabs";
-import { ShadowbanPoolLine } from "./ShadowbanPoolLine";
+import { ShadowbanPoolLine } from "./pool/ShadowbanPoolLine";
 import { canAccess } from "../../../lib/app/access";
 
 /**

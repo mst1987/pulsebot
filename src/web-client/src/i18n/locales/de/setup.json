@@ -290,6 +290,7 @@
         "leadOnly": "Nur Leader",
         "leadOnlySub": "Zeigt nur, wer diesen Raid leiten darf.",
         "altOf": "{n}. Char von {character}",
+        "idTaken": "ID vergeben",
         "altCount": { "one": "+{count} Zweitchar", "other": "+{count} Zweitchars" },
         "altCountSub": "Weitere Chars von Raidern, die schon in einer anderen Rolle stehen – zählen nicht doppelt.",
         "emptyCol": "Niemand in dieser Rolle",
@@ -448,7 +449,9 @@
     },
     "raidId": {
         "short": "ID",
-        "taken": "vergeben",
+        "whereOther": "anderer Server",
+        "whereRaid": "(Raid {n})",
+        "where": { "log": "laut Log", "loot": "laut Loot" },
         "local": "ID: schon in {title}",
         "localRaid": "ID: schon in {title} · Raid {n}",
         "log": "ID: laut Log schon in {title}",

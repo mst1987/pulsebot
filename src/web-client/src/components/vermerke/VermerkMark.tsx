@@ -8,8 +8,8 @@ import LevelMark from "./LevelMark";
 
 // The mark beside a name where the orga plans (#981): a small square field in the
 // level's colour with its symbol, filled for a shadowban, framed for the rest, so it
-// is found among coloured names. No word in dense lists; `word` where the line has the
-// room (the setup's "Angemeldet"). The level and the reasons with their counts as tooltip
+// is found among coloured names. No word in these dense lists (the setup's "Angemeldet"
+// says it under the name, PoolWhy). The level and the reasons with their counts as tooltip
 // ("Warnung" / "Späte Abmeldung ×2 · Loot"). It draws nothing without a short
 // form - and an answer carries one only for a caller past maySeeShort, so a
 // raider's view, "Ansicht als Raider", /p, /e and the profile never show it.
@@ -22,7 +22,7 @@ function useCanOpenVermerke(): boolean {
     return canAccess(ctx?.user ?? null, "vermerke", "read");
 }
 
-export default function VermerkMark({ short, userId, link = true, canOpen, size = 13, word = false, className }: {
+export default function VermerkMark({ short, userId, link = true, canOpen, size = 13, className }: {
     short?: VermerkShort | null;
     userId: string;
     /** false inside a row that is a button itself: the symbol and its tooltip only */
@@ -30,8 +30,6 @@ export default function VermerkMark({ short, userId, link = true, canOpen, size 
     /** the caller knows the user's access (outside the shell's outlet); else read from the shell */
     canOpen?: boolean;
     size?: number;
-    /** the level's word beside the symbol */
-    word?: boolean;
     /** the module's own class for its spacing (module stylesheets never style .vm-mark) */
     className?: string;
 }) {
@@ -41,7 +39,7 @@ export default function VermerkMark({ short, userId, link = true, canOpen, size 
     const level = t(`vermerke.level.${short.level}`);
     const reasons = reasonSummary(t, short.reasons || {});
     const summary = reasons ? `${level} · ${reasons}` : level;
-    const mark = <LevelMark level={short.level} iconOnly={!word} size={size} tipSub={reasons || undefined} label={t("vermerke.mark.aria", { summary })} />;
+    const mark = <LevelMark level={short.level} iconOnly size={size} tipSub={reasons || undefined} label={t("vermerke.mark.aria", { summary })} />;
     const mayOpen = canOpen ?? shellCanOpen;
     const cls = className ? `vm-mark ${className}` : "vm-mark";
     if (!link || !mayOpen || !userId) return <span className={cls}>{mark}</span>;

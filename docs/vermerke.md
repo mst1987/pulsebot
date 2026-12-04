@@ -154,8 +154,9 @@ The proposal itself skips shadowbans (docs/setup.md "Shadowban"); placing by han
 gets the short form for every person of the server, a shared note shows everything on every linked server.
 
 The mark beside a name (`VermerkMark`) is a small square field in the level's colour with its symbol: filled red for a
-shadowban, framed for a warning (red) and a hint (amber). "Angemeldet" in the setup editor adds the word; a place in a
-group, the pool at the side and the dense lists show the symbol only. The reasons are in the tooltip.
+shadowban, framed for a warning (red) and a hint (amber). The reasons are in the tooltip. "Angemeldet" in
+the setup editor has no mark beside the name: the tile says it on its second line, a shadowban is a red tile in a
+section of its own at the end of the column (docs/setup.md, „Kacheln in Angemeldet“).
 
 ## Hints from the data (#982)
 
