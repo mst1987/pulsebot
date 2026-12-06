@@ -4,7 +4,8 @@
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { GearCheckPart, RaidPrepPart, useGearCheck } from "../GearCheckParts";
+import { GearCheckPart, RaidPrepPart } from "../GearCheckParts";
+import { useGearCheck } from "../useGearCheck";
 import type { Fold } from "../ProfileParts";
 import { rogueCheck } from "../../../test/fixtures/gearCheck";
 
