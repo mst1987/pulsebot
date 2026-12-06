@@ -539,6 +539,7 @@
             "noList": "There is no list yet for the spec {spec}.",
             "raidStill": "For {raid} you still need:",
             "takeAlong": "Take along",
+            "orList": "(or: {list})",
             "general": "You are not signed up for a raid. This is what you need as {spec} in general:",
             "forRaid": "For {raid}:"
         },

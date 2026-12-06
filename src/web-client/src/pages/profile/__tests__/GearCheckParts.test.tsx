@@ -85,7 +85,13 @@ describe("Gearcheck", () => {
         expect(rows.map((r) => within(r).getAllByRole("cell")[0].textContent)).toEqual(["Brust", "Hände", "Beine"]);
         expect(within(rows[1]).getByText("kein Enchant").className).toContain("pf-gc-bad");
         expect(within(rows[2]).getByText("kein Enchant").className).toContain("pf-gc-warn");
-        expect(within(rows[1]).getByText("Große Beweglichkeit oder Beweglichkeit")).toBeTruthy();
+        // the best enchant with its icon and name; another without an icon keeps its name, never a stand-in icon
+        const better = within(rows[1]).getByText("Große Beweglichkeit").closest(".pf-gc-choice") as HTMLElement;
+        expect(better.querySelectorAll("img")).toHaveLength(1);
+        expect(better.querySelector("img")!.getAttribute("src")).toContain("inv_misc_gem_02");
+        expect(within(better).getByText("Beweglichkeit").className).toBe("pf-gc-plain");
+        // what is worn shows its icon before its name
+        expect(within(rows[0]).getByText("+4 Werte").closest(".pf-gc-choice")!.querySelector("img")).toBeTruthy();
         expect(screen.getByText("2 Plätze passen schon: Kopf, Rücken")).toBeTruthy();
         expect(screen.getByText("Ø Itemlevel 61")).toBeTruthy();
         expect(screen.getByText("Maßstab: method.gg/Wowhead · Stand 2026-12-06")).toBeTruthy();
@@ -110,9 +116,27 @@ describe("Raidvorbereitung", () => {
         render(<Parts initial={["raidPrep"]} />);
         const more = await screen.findByText("+2 weitere");
         expect(more.getAttribute("data-tip")).toBe("Macht des Juju · Feuerwasser der Winterfelle");
+        // the best by icon and name, the next three under "Auch gut" only as icons that name themselves in the tooltip
+        const row = screen.getByText("Elixier des Mungos").closest("tr") as HTMLElement;
+        expect(screen.getByText("Elixier des Mungos").closest(".pf-gc-choice")!.querySelector("img")).toBeTruthy();
+        const tips = [...row.querySelectorAll(".pf-gc-alts .pf-gc-icon")].map((e) => e.getAttribute("data-tip"));
+        expect(tips).toEqual(["Elixier der großen Beweglichkeit", "Elixier der großen Stärke", "Kraft des Juju"]);
+        expect(screen.queryByText("Elixier der großen Stärke")).toBeNull();
+        expect(screen.getByLabelText("Fläschchen der natürlichen Aggression").getAttribute("data-tip")).toBe("Fläschchen der natürlichen Aggression");
         expect(screen.getByText("Für Onyxia")).toBeTruthy();
         expect(screen.getByText("Großer Feuerschutztrank")).toBeTruthy();
         expect(screen.getByText("Fängt Feuerschaden ab, wirkt 2 Minuten.")).toBeTruthy();
+    });
+
+    it("names only the first best choice, the other best ones lead \"Auch gut\"", async () => {
+        const check = rogueCheck();
+        const groups = check.prep!.groups.map((g) => (g.kind === "flask" ? { ...g, best: [...g.best, ...g.ok], ok: [] } : g));
+        api.getGearCheck.mockResolvedValue({ ...check, prep: { ...check.prep!, groups } });
+        render(<Parts initial={["raidPrep"]} />);
+        const row = (await screen.findByText("Fläschchen der natürlichen Genauigkeit")).closest("tr") as HTMLElement;
+        expect(row.querySelectorAll(".pf-gc-best img")).toHaveLength(1);
+        const tips = [...row.querySelectorAll(".pf-gc-alts .pf-gc-icon")].map((e) => e.getAttribute("data-tip"));
+        expect(tips).toEqual(["Fläschchen der natürlichen Aggression"]);
     });
 
     it("copies the Discord text and says so", async () => {

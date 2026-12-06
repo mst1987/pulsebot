@@ -294,13 +294,26 @@ and the web.
   `unknown_character`.
 - **`/gearcheck`** (`commands/profile/gearcheck.js`, group `signup`, everyone): ephemeral, in the reader's language,
   one card: what is missing or weak on top („**Kopf**: kein Enchant · Besser: …“), the other slots in one sentence
-  without a counter, then „Mitnehmen“ in the order flask, food, elixirs, weapon, potions, other and „**Für Onyxia:** …“
-  (alternatives as „· oder …“), the foot „Armory, heute 14:20 · Maßstab: method.gg/Wowhead“. Options `character`
+  without a counter, then „Mitnehmen“ in the order flask, food, elixirs, weapon, potions, other and „**Für Onyxia:** …“, the foot „Armory, heute 14:20 · Maßstab: method.gg/Wowhead“. Options `character`
   (autocomplete of the own characters, value = key) and `spec` (autocomplete of the character's class). The card
   carries a select of character and spec (`gearcheck:pick`, value `key|spec`) and „Im Profil öffnen“. Other states:
   not found → [Raidvorbereitung][Im Profil öffnen]; armory not answering → [Nochmal versuchen][Raidvorbereitung];
   no spec → a spec select (`gearcheck:spec:<key>`); no raid → the general list and that protection potions come with
   a signup; a spec without a list → the raid's items and [Ausrüstung]. „Raidvorbereitung“ (`gearcheck:prep:…`) asks
   without the armory (`armory: false`), „Ausrüstung“ (`gearcheck:gear:…`) the whole check again.
+- **Icons on the card, one line per entry** (app emojis, docs/signups.md „App-Emojis“): the spec's icon in the title and in
+  the select, `eh_slot_<slot>` before each slot, group names bold. An enchant reads „Besser: <icon> <name>“, a
+  consumable line names the first choice with icon and name, then up to three alternatives as icons only and
+  „· +n weitere“. Enchant names are never shortened. Without an emoji there is no icon at all. Over the 4000
+  characters of `card()` the card first drops the icons after „Besser“, then the item icons (a Prot warrior with
+  every slot open: about 3100).
+- **„Mein Profil“** (`pages/profile/GearCheckParts.tsx`, `lib/profile/gearCheckView.ts`): two folds „Gearcheck“ and
+  „Raidvorbereitung“ (only where `raiding.gearCheck` is set) in a row **across both columns** of the character tab
+  (`.pf-col-wide`), because the tables keep every cell on one line (`nowrap`). The worn and the better enchant with
+  their icons before the name; „Beste Wahl“ names only the first best choice, the other best ones and the
+  alternatives follow under „Auch gut“ as icons with their name in `data-tip`, three of them and „+n weitere“. Up
+  to 640 px the table turns into blocks (label before each value) and a long name flows on after its icon like text,
+  never broken inside a word. „Als Discord-Text kopieren“ stays plain text: „Best (oder: A, B, C, +n weitere)“.
 - Tests: `test/services/characters/raidPrep.test.js`, `test/web/apiRoutes/roster/gearCheck.test.js`,
-  `test/commands/profile/gearcheck.test.js`.
+  `test/commands/profile/gearcheck.test.js`. Web: `src/web-client/src/pages/profile/__tests__/GearCheckParts.test.tsx`,
+  `src/web-client/src/lib/profile/__tests__/gearCheckView.test.ts`.

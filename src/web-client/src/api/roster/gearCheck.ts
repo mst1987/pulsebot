@@ -13,8 +13,8 @@ export interface GearCheckGear {
     enchant: string;
 }
 
-/** An enchant as the check names it. */
-export interface GearCheckEnchantRef { id: number; label: string; labelEn: string }
+/** An enchant as the check names it; `icon` the WoW icon's name ("" when the table names none). */
+export interface GearCheckEnchantRef { id: number; label: string; labelEn: string; icon: string }
 
 /** What the check says about one slot's enchant. */
 export interface GearCheckEnchant {
@@ -26,10 +26,11 @@ export interface GearCheckEnchant {
     better: GearCheckEnchantRef[];
 }
 
-/** One consumable of the raid preparation. */
+/** One consumable of the raid preparation; `icon` the WoW icon's name ("" when the table names none). */
 export interface PrepItem extends DeEn {
     id: number;
     kind: string;
+    icon: string;
 }
 
 export type PrepKind = "flask" | "food" | "elixirs" | "weapon" | "potions" | "other";
