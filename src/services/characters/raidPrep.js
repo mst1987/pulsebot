@@ -5,7 +5,8 @@
 // foreverRaidPrep.json, as of 06.12.2026 (client 1.60.1):
 //   items  item id -> kind flask | food | elixir | weapon | potion | other, name de/en. Ids and
 //          English names from foreverdb, German names from nether.wowhead.com/forever/de.
-//   specs  "Class-Spec" -> flask, food, elixirs, weapon, potions, each { best, ok } item ids.
+//   specs  "Class-Spec" -> flask, food, elixirs, weapon, potions, other, each { best, ok } item ids
+//          ("other": what shares no potion cooldown, e.g. Thistle Tea).
 //          Flask and food follow the log check's table (foreverConsumables.json), except for
 //          rogues: the log check names none, here Method.gg (Flask of Natural Accuracy, Grilled
 //          Squid) is best and Wowhead's choices are ok. Where Method.gg and Wowhead differ (poison
@@ -35,10 +36,12 @@ const { gearEnchants } = require("./gearEnchants");
 
 const TABLES = { forever };
 /** The order the list is read in: what lasts the whole evening first. */
-const KINDS = ["flask", "food", "elixirs", "weapon", "potions"];
+const KINDS = ["flask", "food", "elixirs", "weapon", "potions", "other"];
 const DAY = 86400;
 /** How far ahead a signup counts as "the next raid". */
 const AHEAD_DAYS = 60;
+/** A raid that started this long ago still counts: its extras must not vanish after the pull. */
+const RUNNING_SECONDS = 4 * 3600;
 const AS_OF = "2026-12-06";
 const GUIDES = "method.gg/Wowhead";
 
@@ -96,7 +99,8 @@ function prepList(versionId, specKey, instanceId = "") {
 const sameName = (a, b) => !!profiles.nameKey(a) && profiles.nameKey(a) === profiles.nameKey(b);
 
 /**
- * The raider's next raid they are signed up for (absence does not count): own events only, cancelled ones left out.
+ * The raider's next raid they are signed up for (absence does not count): own events only, cancelled ones left out;
+ * one that started up to RUNNING_SECONDS ago still counts.
  * @param {string} userId
  * @param {{ now?: number, character?: object, config?: object }} [opts]  `character`: only raids this character
  *   of the profile plays (same version, same name)
@@ -106,7 +110,7 @@ function nextRaidOf(userId, { now = Date.now(), character = null, config } = {})
     const mine = signupsOfUser(str(userId));
     if (!Object.keys(mine).length) return null;
     const seconds = Math.floor(now / 1000);
-    const events = listEvents("", { sinceSeconds: seconds, untilSeconds: seconds + AHEAD_DAYS * DAY })
+    const events = listEvents("", { sinceSeconds: seconds - RUNNING_SECONDS, untilSeconds: seconds + AHEAD_DAYS * DAY })
         .filter((e) => e.startTime && e.status !== "cancelled")
         .sort((a, b) => a.startTime - b.startTime);
     for (const event of events) {
@@ -219,6 +223,8 @@ async function gearCheck(userId, { characterKey = "", spec = "", now = Date.now(
         return out;
     }
     const sheet = await characterSheet(character.name, versionId, { realm: character.realm || "", guildId, now });
+    // the armory's answer may come from the cache: the footer names when it was asked
+    if (sheet.fetchedAt) out.source.checkedAt = sheet.fetchedAt;
     out.sheet = {
         state: sheet.state,
         armoryUrl: sheet.armoryUrl,

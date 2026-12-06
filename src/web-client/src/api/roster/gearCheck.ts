@@ -32,7 +32,7 @@ export interface PrepItem extends DeEn {
     kind: string;
 }
 
-export type PrepKind = "flask" | "food" | "elixirs" | "weapon" | "potions";
+export type PrepKind = "flask" | "food" | "elixirs" | "weapon" | "potions" | "other";
 
 export interface PrepGroup {
     kind: PrepKind;

@@ -36,7 +36,7 @@ const SLOT_LABELS = {
     WAIST: "Waist", LEGS: "Legs", FEET: "Feet", FINGER_1: "Ring 1", FINGER_2: "Ring 2", TRINKET_1: "Trinket 1",
     TRINKET_2: "Trinket 2", MAIN_HAND: "Main hand", OFF_HAND: "Off hand", RANGED: "Ranged weapon",
 };
-const KIND_LABELS = { flask: "Flask", food: "Food", elixirs: "Elixirs", weapon: "Weapon", potions: "Potions" };
+const KIND_LABELS = { flask: "Flask", food: "Food", elixirs: "Elixirs", weapon: "Weapon", potions: "Potions", other: "Other" };
 
 const isEn = (lang) => normalizeLang(lang) === "en";
 const itemName = (item, lang) => (isEn(lang) ? item.en || item.de : item.de || item.en);

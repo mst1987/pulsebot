@@ -14,7 +14,7 @@ export const SLOT_ORDER = [
 ];
 
 /** The kinds of the raid preparation in reading order (services/characters/raidPrep.js KINDS). */
-export const KIND_ORDER = ["flask", "food", "elixirs", "weapon", "potions"];
+export const KIND_ORDER = ["flask", "food", "elixirs", "weapon", "potions", "other"];
 
 /** At most this many alternatives in a line; the rest only as "+n weitere" (as the bot). */
 export const MAX_ALTERNATIVES = 3;

@@ -74,10 +74,10 @@ describe("commands/profile/gearcheck", () => {
             expect(text).toContain("61");
         });
 
-        it("lists what to take along in the order flask, food, elixirs, weapon, potions, then the raid", () => {
+        it("lists what to take along in the order flask, food, elixirs, weapon, potions, other, then the raid", () => {
             const text = cardText(command.view(result(), "de"));
             expect(text).toContain("**Mitnehmen**");
-            const order = ["**Fläschchen**", "**Essen**", "**Elixiere**", "**Waffe**", "**Tränke**", "**Für Onyxia:**"].map((l) => text.indexOf(l));
+            const order = ["**Fläschchen**", "**Essen**", "**Elixiere**", "**Waffe**", "**Tränke**", "**Sonstiges**: Disteltee", "**Für Onyxia:**"].map((l) => text.indexOf(l));
             expect(order.every((i) => i >= 0)).toBe(true);
             expect([...order].sort((a, b) => a - b)).toEqual(order);
             expect(text).toContain("Fläschchen der natürlichen Genauigkeit · oder Fläschchen der natürlichen Aggression");

@@ -41,7 +41,8 @@ const stateOfError = (e) => (e && e.status === 404 ? "not_found" : "unavailable"
  * @param {string} name
  * @param {string} versionId
  * @param {{ realm?: string, guildId?: string, now?: number }} [opts] `realm` = the character's own, "" = the version's
- * @returns {Promise<{ state: string, armoryUrl: string, wowheadPath: string, summary: object|null, gear: object[], stats: object, statsFrom: string }>}
+ * @returns {Promise<{ state: string, armoryUrl: string, wowheadPath: string, summary: object|null, gear: object[], stats: object, statsFrom: string, fetchedAt?: number|null }>}
+ *   `fetchedAt` (only once the armory answered): when it was asked, earlier than `now` for a cached answer
  */
 async function characterSheet(name, versionId, { realm = "", guildId = "", now = Date.now() } = {}) {
     const out = {
@@ -74,6 +75,7 @@ async function characterSheet(name, versionId, { realm = "", guildId = "", now =
         gear: loaded.gear || [],
         stats,
         statsFrom: from,
+        fetchedAt: Number(loaded.fetchedAt) || null,
     };
 }
 

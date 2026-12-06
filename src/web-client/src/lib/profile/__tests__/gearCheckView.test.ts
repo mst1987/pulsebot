@@ -3,9 +3,10 @@
 // in German and in English.
 import { describe, expect, it } from "vitest";
 import {
-    armoryText, enchantTone, fittingSlots, gearSummary, kindRank, prepSummary, raidPrepText, slotRank,
+    armoryText, enchantTone, fittingSlots, gearSummary, KIND_ORDER, kindRank, prepSummary, raidPrepText, slotRank,
     specLabel, splitAlternatives, todoSlots, wornLabel,
 } from "../gearCheckView";
+import { t } from "../../../i18n";
 import { inLang } from "../../../test/i18n";
 import { ROGUE_ENCHANTS, ROGUE_GROUPS, rogueCheck } from "../../../test/fixtures/gearCheck";
 
@@ -61,6 +62,15 @@ describe("enchants", () => {
         expect(slotRank("HEAD")).toBeLessThan(slotRank("LEGS"));
         expect(slotRank("SOMETHING")).toBeGreaterThan(slotRank("RANGED"));
         expect(kindRank("flask")).toBeLessThan(kindRank("potions"));
+        expect(kindRank("potions")).toBeLessThan(kindRank("other"));
+    });
+
+    it("names every group in German and English, \"Sonstiges\" included", async () => {
+        const labels = () => KIND_ORDER.map((kind) => t(`profile.gearCheck.kind.${kind}`));
+        expect(labels()).toContain("Sonstiges");
+        const en = await inLang("en", labels);
+        expect(en).toContain("Other");
+        for (const list of [labels(), en]) expect(list.every((l) => !l.startsWith("profile."))).toBe(true);
     });
 });
 

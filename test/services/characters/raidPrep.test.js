@@ -7,7 +7,10 @@ jest.mock("../../../src/stores/settings/settingsStore", () => ({
 const mockEvents = [];
 jest.mock("../../../src/stores/events/eventStore", () => ({
     ...jest.requireActual("../../../src/stores/events/eventStore"),
-    listEvents: jest.fn(() => mockEvents.map((e) => ({ ...e }))),
+    // the start-time bounds as the store applies them
+    listEvents: jest.fn((guildId, { sinceSeconds = 0, untilSeconds = 0 } = {}) => mockEvents
+        .filter((e) => (!sinceSeconds || e.startTime >= sinceSeconds) && (!untilSeconds || e.startTime <= untilSeconds))
+        .map((e) => ({ ...e }))),
 }));
 let mockSignups = {};
 jest.mock("../../../src/stores/events/signupStore", () => ({
@@ -88,15 +91,26 @@ describe("foreverRaidPrep.json", () => {
 });
 
 describe("prepList", () => {
-    it("reads the spec's list in order flask, food, elixirs, weapon, potions, and the raid's items on top", () => {
+    it("reads the spec's list in order flask, food, elixirs, weapon, potions, other, and the raid's items on top", () => {
         const list = prep.prepList("forever", "Rogue-Combat", "forever-ony");
         expect(list.hasSpecList).toBe(true);
-        expect(list.groups.map((g) => g.kind)).toEqual(["flask", "food", "elixirs", "weapon", "potions"]);
+        expect(list.groups.map((g) => g.kind)).toEqual(["flask", "food", "elixirs", "weapon", "potions", "other"]);
         expect(list.groups[0].best[0]).toEqual({ id: 274273, kind: "flask", de: expect.any(String), en: expect.any(String) });
         expect(list.groups[0].hint).toEqual(table.hints.flask);
         expect(list.raid).toMatchObject({ instanceId: "forever-ony", name: { de: "Onyxia", en: "Onyxia" } });
         expect(list.raid.items.map((i) => i.id)).toEqual([13457, 12455]);
         expect(list.raid.items[0].why.de).toContain("Feuerschaden");
+    });
+
+    it("keeps Thistle Tea and the demon slaying potion out of the potions, whose hint is the shared cooldown", () => {
+        const groups = prep.prepList("forever", "Rogue-Combat").groups;
+        const potions = groups.find((g) => g.kind === "potions");
+        const other = groups.find((g) => g.kind === "other");
+        expect([...potions.best, ...potions.ok].map((i) => i.id)).not.toEqual(expect.arrayContaining([7676]));
+        expect([...potions.best, ...potions.ok].map((i) => i.id)).not.toEqual(expect.arrayContaining([9224]));
+        expect(potions.hint).toEqual(table.hints.potions);
+        expect(other.ok.map((i) => i.id)).toEqual([7676, 9224]);
+        expect(other.hint).toBeNull();
     });
 
     it("gives tanks and healers the resistance flask for Onyxia, the others not", () => {
@@ -133,6 +147,27 @@ describe("nextRaidOf", () => {
         expect(prep.nextRaidOf(U, { now: NOW, config: CONFIG })).toMatchObject({ event: { id: "eh-c" }, character: "Devi Res", spec: "Mage-Frost", instanceId: "forever-ony" });
         const rogue = profiles.getProfile(U).characters[0];
         expect(prep.nextRaidOf(U, { now: NOW, character: rogue, config: CONFIG })).toMatchObject({ event: { id: "eh-d" } });
+    });
+
+    it("still counts a raid that started up to 4 hours ago, so its extras stay after the pull", () => {
+        rogueAndMage();
+        const hoursAgo = (h) => -h * 3600 / DAY;
+        mockEvents.push(raid("eh-old", hoursAgo(5)), raid("eh-now", hoursAgo(1)), raid("eh-next", 2));
+        mockSignups = {
+            "eh-old": { character: "Devi Res", spec: "Mage-Frost", status: "signed" },
+            "eh-now": { character: "Devi Res", spec: "Mage-Frost", status: "signed" },
+            "eh-next": { character: "Devi Res", spec: "Mage-Frost", status: "signed" },
+        };
+        expect(prep.nextRaidOf(U, { now: NOW, config: CONFIG })).toMatchObject({ event: { id: "eh-now" } });
+        mockEvents.splice(1, 1);
+        expect(prep.nextRaidOf(U, { now: NOW, config: CONFIG })).toMatchObject({ event: { id: "eh-next" } });
+    });
+
+    it("finds a signup kept under the raid group, for the group's raid", () => {
+        rogueAndMage();
+        mockEvents.push(raid("eh-g1", 1, { raidGroupId: "rg-1" }));
+        mockSignups = { "rg-1": { character: "Ilyana Sturmwind", spec: "Rogue-Combat", status: "signed" } };
+        expect(prep.nextRaidOf(U, { now: NOW, config: CONFIG })).toMatchObject({ event: { id: "eh-g1" }, character: "Ilyana Sturmwind", spec: "Rogue-Combat" });
     });
 
     it("is null without signups", () => {
@@ -179,6 +214,14 @@ describe("gearCheck", () => {
         expect(r.gear[0]).toEqual({ slot: "CHEST", item: { id: 1, name: "Item CHEST", quality: "epic", icon: "" }, enchant: "Enchant 1891" });
         expect(r.enchants.items.map((i) => i.status)).toEqual(["best", "weak", "missing", "best"]);
         expect(r.prep.raid.instanceId).toBe("forever-ony");
+    });
+
+    it("names at the foot when the armory was asked, for a cached answer the earlier time", async () => {
+        rogueAndMage();
+        characterSheet.mockResolvedValue({ state: "found", summary: { itemLevel: 71 }, gear: GEAR, fetchedAt: NOW - 5 * 60000 });
+        expect((await prep.gearCheck(U, { now: NOW, config: CONFIG })).source.checkedAt).toBe(NOW - 5 * 60000);
+        characterSheet.mockResolvedValue({ state: "unavailable", summary: null, gear: [] });
+        expect((await prep.gearCheck(U, { now: NOW, config: CONFIG })).source.checkedAt).toBe(NOW);
     });
 
     it("says null for an item level the armory does not name", async () => {

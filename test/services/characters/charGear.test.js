@@ -32,7 +32,7 @@ describe("loadCharGear", () => {
         expect(client.getCharacterSummary).toHaveBeenCalledTimes(1);
         expect(client.getEquipment).toHaveBeenCalledTimes(1);
         await jest.advanceTimersByTimeAsync(1000);
-        await expect(pending).resolves.toEqual({ charSummary: { name: "Anna" }, gear: GEAR, error: null });
+        await expect(pending).resolves.toEqual({ charSummary: { name: "Anna" }, gear: GEAR, error: null, fetchedAt: expect.any(Number) });
     });
 
     it("reports the gear request's own error, even when the summary answers after it", async () => {
@@ -42,7 +42,7 @@ describe("loadCharGear", () => {
         client.getCharacterSummary = jest.fn(() => new Promise((r) => setTimeout(() => { client.lastError = null; r({ name: "Anna" }); }, 50)));
         const pending = loadCharGear({ ...BZ, client }, "Anna");
         await jest.advanceTimersByTimeAsync(50);
-        await expect(pending).resolves.toEqual({ charSummary: { name: "Anna" }, gear: null, error: { status: 404 } });
+        await expect(pending).resolves.toEqual({ charSummary: { name: "Anna" }, gear: null, error: { status: 404 }, fetchedAt: expect.any(Number) });
     });
 
     it("keeps a found character for ten minutes, then asks again", async () => {
@@ -52,6 +52,13 @@ describe("loadCharGear", () => {
         expect(client.getEquipment).toHaveBeenCalledTimes(1);
         await loadCharGear({ ...BZ, client }, "Anna", 1_000 + GEAR_CACHE_TTL_MS);
         expect(client.getEquipment).toHaveBeenCalledTimes(2);
+    });
+
+    it("says when Blizzard was asked, a kept answer its own time", async () => {
+        const client = fakeClient();
+        expect((await loadCharGear({ ...BZ, client }, "Anna", 1_000)).fetchedAt).toBe(1_000);
+        expect((await loadCharGear({ ...BZ, client }, "Anna", 5_000)).fetchedAt).toBe(1_000);
+        expect((await loadCharSheet({ ...BZ, client: Object.assign(client, { getStatistics: jest.fn(async () => null) }) }, "Anna", 6_000)).fetchedAt).toBe(1_000);
     });
 
     it("never keeps a failed answer", async () => {
@@ -101,7 +108,7 @@ describe("loadCharSheet", () => {
 
     it("does not ask for the numbers of a character that was not found", async () => {
         const client = withStats(fakeClient({ summary: null, gear: null, gearError: { status: 404 } }));
-        await expect(loadCharSheet({ ...BZ, client }, "Anna")).resolves.toEqual({ charSummary: null, gear: null, error: { status: 404 }, statistics: null });
+        await expect(loadCharSheet({ ...BZ, client }, "Anna")).resolves.toEqual({ charSummary: null, gear: null, error: { status: 404 }, fetchedAt: expect.any(Number), statistics: null });
         expect(client.getStatistics).not.toHaveBeenCalled();
     });
 

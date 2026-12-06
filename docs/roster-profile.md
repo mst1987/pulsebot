@@ -269,7 +269,8 @@ and the web.
   a key that is not in the profile is `unknown_character`. So neither the route nor the command can look up anybody
   else's gear.
 - **Which character and spec** (`pickCharacter`, `nextRaidOf`): the asked one; else the character and spec the raider
-  is signed up with for the **next raid** (own events, next 60 days, cancelled ones and absences left out, only
+  is signed up with for the **next raid** (own events, next 60 days; a raid that started up to 4 hours ago still
+  counts, so its extras do not vanish after the pull; cancelled ones and absences left out, only
   visible versions); else `firstCharacter(profile, "", { preferVersion: mainVersionFor() })` with its first spec —
   there is no main. An asked spec the class does not have is dropped. `nextRaid` is always the next raid of *this*
   character (same version, same name).
@@ -278,9 +279,12 @@ and the web.
 - **Gear and enchants** come from the armory (`characterArmory.characterSheet`, the same cache as the setup panel)
   and `gearEnchants` (the enchant table of the setup panel). The armory not knowing the name (`not_found`), not
   answering (`unavailable`) or not being set up (`not_configured`) is part of the answer (`sheet.state`), not an
-  error. `summary.itemLevel` is the armory's average or null — never computed from the items.
+  error. `summary.itemLevel` is the armory's value; where the armory has none (Forever) it is the average of the
+  worn items (`characterArmory` `wornLevel`, shirt and tabard left out), null when an item has no level.
+  `source.checkedAt` is when the armory was asked (`fetchedAt`, earlier than now for a cached answer), else now.
 - **What to take along** is `src/config/data/foreverRaidPrep.json` (hand-written, its sources at the head of
-  `raidPrep.js`): per spec flask, food, elixirs, weapon buff, potions, each `best` (the guides' first choice) and
+  `raidPrep.js`): per spec flask, food, elixirs, weapon buff, potions and „Sonstiges“ (`other`: Thistle Tea, Potion of Demon
+  Slaying, so the potions' hint about the shared cooldown names only potions), each `best` (the guides' first choice) and
   `ok` (alternatives; where Method.gg and Wowhead disagree both stand); per raid what every raider takes on top
   (`roles` narrows to tank/healer) with a reason, and a note. No amounts — the guides name none. Discipline priests
   have no list yet (`hasSpecList: false`); the Barrow and Hyjal have no raid items yet.
@@ -290,7 +294,7 @@ and the web.
   `unknown_character`.
 - **`/gearcheck`** (`commands/profile/gearcheck.js`, group `signup`, everyone): ephemeral, in the reader's language,
   one card: what is missing or weak on top („**Kopf**: kein Enchant · Besser: …“), the other slots in one sentence
-  without a counter, then „Mitnehmen“ in the order flask, food, elixirs, weapon, potions and „**Für Onyxia:** …“
+  without a counter, then „Mitnehmen“ in the order flask, food, elixirs, weapon, potions, other and „**Für Onyxia:** …“
   (alternatives as „· oder …“), the foot „Armory, heute 14:20 · Maßstab: method.gg/Wowhead“. Options `character`
   (autocomplete of the own characters, value = key) and `spec` (autocomplete of the character's class). The card
   carries a select of character and spec (`gearcheck:pick`, value `key|spec`) and „Im Profil öffnen“. Other states:

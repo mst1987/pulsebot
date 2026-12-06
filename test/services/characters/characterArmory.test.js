@@ -40,6 +40,12 @@ describe("characterSheet", () => {
         });
     });
 
+    it("says when the armory was asked, a kept answer its first time", async () => {
+        armory({ "devi ra": { name: "Devi Ra", className: "Druid" } });
+        expect((await characterSheet("Devi Ra", "forever", { now: 1_000 })).fetchedAt).toBe(1_000);
+        expect((await characterSheet("Devi Ra", "forever", { now: 9_000 })).fetchedAt).toBe(1_000);
+    });
+
     it("averages the worn items where the summary has no item level (Forever)", async () => {
         const gear = [{ slot: "HEAD", level: 60 }, { slot: "CHEST", level: 65 }, { slot: "SHIRT", level: 1 }];
         armory({ "devi ra": { name: "Devi Ra", className: "Druid" } }, { gear });

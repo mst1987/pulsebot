@@ -8,7 +8,7 @@
         "5634": {"kind": "potion", "de": "Trank der freien Aktion", "en": "Free Action Potion"},
         "6373": {"kind": "elixir", "de": "Elixier der Feuermacht", "en": "Elixir of Fire Power"},
         "6947": {"kind": "weapon", "de": "Sofort wirkendes Gift", "en": "Instant Poison"},
-        "7676": {"kind": "potion", "de": "Disteltee", "en": "Thistle Tea"},
+        "7676": {"kind": "other", "de": "Disteltee", "en": "Thistle Tea"},
         "8411": {"kind": "elixir", "de": "Lungensaft-Cocktail", "en": "Lung Juice Cocktail"},
         "8412": {"kind": "elixir", "de": "Gemahlene Skorpokinhaltsstoffprobe", "en": "Ground Scorpok Assay"},
         "8423": {"kind": "elixir", "de": "Zerebralkortexverbund", "en": "Cerebral Cortex Compound"},
@@ -260,21 +260,24 @@
             "food": {"best": [13928], "ok": [13934, 250072, 12217]},
             "elixirs": {"best": [13452], "ok": [9187, 9206, 12451, 12460, 12820, 8412, 250335, 250329]},
             "weapon": {"best": [8928, 8985], "ok": [18262, 2892, 6947]},
-            "potions": {"best": [250943, 250953, 250951, 13446], "ok": [250955, 7676, 9224]}
+            "potions": {"best": [250943, 250953, 250951, 13446], "ok": [250955]},
+            "other": {"best": [], "ok": [7676, 9224]}
         },
         "Rogue-Combat": {
             "flask": {"best": [274273], "ok": [274274, 274275, 274276]},
             "food": {"best": [13928], "ok": [13934, 250072, 12217]},
             "elixirs": {"best": [13452], "ok": [9187, 9206, 12451, 12460, 12820, 8412, 250335, 250329]},
             "weapon": {"best": [8928, 8985], "ok": [18262, 2892, 6947]},
-            "potions": {"best": [250943, 250953, 250951, 13446], "ok": [250955, 7676, 9224]}
+            "potions": {"best": [250943, 250953, 250951, 13446], "ok": [250955]},
+            "other": {"best": [], "ok": [7676, 9224]}
         },
         "Rogue-Subtlety": {
             "flask": {"best": [274273], "ok": [274274, 274275, 274276]},
             "food": {"best": [13928], "ok": [13934, 250072, 12217]},
             "elixirs": {"best": [13452], "ok": [9187, 9206, 12451, 12460, 12820, 8412, 250335, 250329]},
             "weapon": {"best": [8928, 8985], "ok": [18262, 2892, 6947]},
-            "potions": {"best": [250943, 250953, 250951, 13446], "ok": [250955, 7676, 9224]}
+            "potions": {"best": [250943, 250953, 250951, 13446], "ok": [250955]},
+            "other": {"best": [], "ok": [7676, 9224]}
         }
     },
     "raids": {

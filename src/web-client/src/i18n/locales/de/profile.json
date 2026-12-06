@@ -518,7 +518,8 @@
             "food": "Essen",
             "elixirs": "Elixiere",
             "weapon": "Waffe",
-            "potions": "Tränke"
+            "potions": "Tränke",
+            "other": "Sonstiges"
         },
         "col": {
             "slot": "Platz",

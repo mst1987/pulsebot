@@ -518,7 +518,8 @@
             "food": "Food",
             "elixirs": "Elixirs",
             "weapon": "Weapon",
-            "potions": "Potions"
+            "potions": "Potions",
+            "other": "Other"
         },
         "col": {
             "slot": "Slot",
