@@ -10,6 +10,7 @@ module.exports = {
     "Avg. item level": "Ø Itemlevel",
     "{spec} {class}": "{spec}-{class}",
     "or": "oder",
+    "+{n} more": "+{n} weitere",
     "no enchant": "kein Enchant",
     "Better: {list}": "Besser: {list}",
     "All other slots fit.": "Die übrigen Plätze passen.",

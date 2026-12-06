@@ -84,6 +84,20 @@ describe("commands/profile/gearcheck", () => {
             expect(text).toContain("Feuerschutz");
         });
 
+        it("shows at most three alternatives after the first choice and counts the rest", () => {
+            const r = result();
+            const elixirs = r.prep.groups.find((g) => g.kind === "elixirs");
+            const flask = r.prep.groups.find((g) => g.kind === "flask");
+            expect(elixirs.ok.length).toBeGreaterThan(3);
+            expect(flask.ok.length).toBeLessThanOrEqual(3);
+            const line = (lang, label) => cardText(command.view(r, lang)).split("\n").find((l) => l.startsWith(`**${label}**`));
+            const de = line("de", "Elixiere");
+            expect(de.split(" · oder ")).toHaveLength(elixirs.best.length + 3);
+            expect(de.endsWith(` · +${elixirs.ok.length - 3} weitere`)).toBe(true);
+            expect(line("en", "Elixirs").endsWith(` · +${elixirs.ok.length - 3} more`)).toBe(true);
+            expect(line("de", "Fläschchen")).not.toContain("weitere");
+        });
+
         it("names the source and the time at the foot and links the profile", () => {
             const payload = command.view(result(), "de");
             expect(cardText(payload)).toContain(`-# Armory, heute <t:${Math.floor(CHECKED / 1000)}:t> · Maßstab: method.gg/Wowhead`);

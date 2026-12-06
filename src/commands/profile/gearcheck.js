@@ -75,11 +75,16 @@ function enchantLines(enchants, lang) {
     return lines;
 }
 
-/** The spec's list in reading order: "**Flask**: a · oder b". */
+/** At most this many alternatives after the first choice in one line of the card; the rest only as "+n weitere". */
+const MAX_ALTERNATIVES = 3;
+
+/** The spec's list in reading order: "**Flask**: a · oder b · +2 weitere". */
 function groupLines(prep, lang) {
     return prep.groups.map((g) => {
-        const names = [...g.best, ...g.ok].map((i) => itemName(i, lang));
-        return `**${tr(lang, KIND_LABELS[g.kind])}**: ${alternatives(names, lang)}`;
+        const shown = [...g.best, ...g.ok.slice(0, MAX_ALTERNATIVES)].map((i) => itemName(i, lang));
+        const more = g.ok.length - MAX_ALTERNATIVES;
+        const rest = more > 0 ? ` · ${tr(lang, "+{n} more", { n: more })}` : "";
+        return `**${tr(lang, KIND_LABELS[g.kind])}**: ${alternatives(shown, lang)}${rest}`;
     });
 }
 
