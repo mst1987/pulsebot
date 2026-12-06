@@ -3,8 +3,9 @@
 // next raid. Only WoW Forever has the data; any other version answers `supported: false`.
 //
 // foreverRaidPrep.json, as of 06.12.2026 (client 1.60.1):
-//   items  item id -> kind flask | food | elixir | weapon | potion | other, name de/en. Ids and
+//   items  item id -> kind flask | food | elixir | weapon | potion | other, name de/en, icon. Ids and
 //          English names from foreverdb, German names from nether.wowhead.com/forever/de.
+//          Icons: Wowhead Forever, 06.12.2026 (zamimg icon name; the bot posts them as app emojis eh_w_<icon>, shared with the enchants).
 //   specs  "Class-Spec" -> flask, food, elixirs, weapon, potions, other, each { best, ok } item ids
 //          ("other": what shares no potion cooldown, e.g. Thistle Tea).
 //          Flask and food follow the log check's table (foreverConsumables.json), except for
@@ -52,11 +53,11 @@ function prepTable(versionId) {
     return Object.prototype.hasOwnProperty.call(TABLES, str(versionId)) ? TABLES[versionId] : null;
 }
 
-/** One item of the table: `{ id, kind, de, en }`, null for an id the table does not name. */
+/** One item of the table: `{ id, kind, de, en, icon }` (icon "" when the table names none), null for an id the table does not name. */
 function prepItem(versionId, id) {
     const table = prepTable(versionId);
     const row = table && table.items[str(id)];
-    return row ? { id: Number(id), kind: row.kind, de: row.de, en: row.en } : null;
+    return row ? { id: Number(id), kind: row.kind, de: row.de, en: row.en, icon: str(row.icon) } : null;
 }
 
 /**

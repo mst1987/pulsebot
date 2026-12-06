@@ -78,10 +78,13 @@ function checkEnchant(table, item, who) {
     return { ...out, status: enchantId ? "weak" : "missing", better: best.length ? best : ok };
 }
 
-/** An enchant's label in both languages ("Beweglichkeit +5"), or null for one the table does not know. */
+/**
+ * An enchant's label in both languages ("Beweglichkeit +5") and its WoW icon (zamimg name, "" when the table has
+ * none), or null for one the table does not know.
+ */
 function enchantInfo(table, id) {
     const e = table && table.enchants[String(id)];
-    return e ? { id: String(id), label: e.de, labelEn: e.en } : null;
+    return e ? { id: String(id), label: e.de, labelEn: e.en, icon: e.icon || "" } : null;
 }
 
 module.exports = { checkEnchant, enchantInfo, ruleSlots, specKeysOf, EXTRA_SLOTS };

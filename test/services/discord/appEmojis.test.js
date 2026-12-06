@@ -3,6 +3,7 @@ const appEmojis = require("../../../src/services/discord/appEmojis");
 const { buildClasses, ROLES } = require("../../../src/config/gameVersions/classes");
 const { SIGNUP_STATUSES } = require("../../../src/utils/attendance");
 const { DEFAULT_ADDONS } = require("../../../src/services/addons/addonConfig");
+const raidPrepTable = require("../../../src/config/data/foreverRaidPrep.json");
 
 describe("services/discord/appEmojis", () => {
     beforeEach(() => appEmojis.resetAppEmojis());
@@ -109,13 +110,61 @@ describe("services/discord/appEmojis", () => {
         expect(appEmojis.tileEmojiName("H", "neon")).toBe("eh_ta_h");
     });
 
-    it("has one valid, unique emoji per spec, class, default addon, role, UI icon, tile and styled role", () => {
+    it("names a WoW icon once, whether an item or an enchant shows it, and cuts a long name with a hash", () => {
+        expect(appEmojis.iconEmojiName("inv_potion_24")).toBe("eh_w_inv_potion_24");
+        // 27 characters and more: the first 18, then 8 of a sha1 - unique and at most 32
+        const long = "inv_enchant_formulasuperior_01";
+        const name = appEmojis.iconEmojiName(long);
+        expect(name).toMatch(/^eh_w_inv_enchant_formul_[0-9a-f]{8}$/);
+        expect(name).toHaveLength(32);
+        expect(appEmojis.iconEmojiName("inv_enchant_formulasuperior_02")).not.toBe(name);
+        expect(appEmojis.iconEmojiName("a".repeat(27))).toHaveLength(32);
+        expect(appEmojis.iconEmojiName("a".repeat(26))).toBe(`eh_w_${"a".repeat(26)}`);
+        for (const bad of ["", null, undefined, "INV_Potion_24", "inv-potion", "inv_potion'1", "a".repeat(81)]) expect(appEmojis.iconEmojiName(bad)).toBe("");
+    });
+
+    it("has one emoji per icon of the raid preparation and the enchants, shared between both", () => {
+        const enchantTable = require("../../../src/config/data/foreverEnchants.json");
+        const catalog = appEmojis.emojiCatalog();
+        const byName = new Map(catalog.map((e) => [e.name, e]));
+        const flask = raidPrepTable.items["13457"].icon;
+        expect(byName.get(appEmojis.iconEmojiName(flask))).toEqual({
+            name: appEmojis.iconEmojiName(flask), icon: flask, url: `https://wow.zamimg.com/images/wow/icons/medium/${flask}.jpg`,
+        });
+        const enchantIcons = Object.values(enchantTable.enchants).map((e) => e.icon).filter(Boolean);
+        for (const icon of enchantIcons) expect(byName.get(appEmojis.iconEmojiName(icon))).toMatchObject({ icon });
+        // an icon on both sides is one emoji
+        const itemIcons = new Set(Object.values(raidPrepTable.items).map((i) => i.icon));
+        const shared = enchantIcons.filter((i) => itemIcons.has(i));
+        for (const icon of shared) expect(catalog.filter((e) => e.icon === icon && e.name.startsWith("eh_w_"))).toHaveLength(1);
+        expect(catalog.some((e) => e.name.startsWith("eh_item_"))).toBe(false);
+    });
+
+    it("names the slots of the character sheet", () => {
+        expect(appEmojis.slotEmojiName("HEAD")).toBe("eh_slot_head");
+        expect(appEmojis.slotEmojiName("FINGER_2")).toBe("eh_slot_finger");
+        expect(appEmojis.slotEmojiName("MAIN_HAND")).toBe("eh_slot_mainhand");
+        expect(appEmojis.slotEmojiName("BACK")).toBe("eh_slot_back");
+        expect(appEmojis.slotEmojiName("SHIRT")).toBe("");
+        expect(appEmojis.slotEmojiName("constructor")).toBe("");
+        const catalog = appEmojis.emojiCatalog();
+        // the back borrows the chest's empty slot (zamimg has no inventoryslot_back)
+        expect(catalog.find((e) => e.name === "eh_slot_back").icon).toBe("inventoryslot_chest");
+        expect(catalog.find((e) => e.name === "eh_slot_wrists").icon).toBe("inventoryslot_wrists");
+        // never the prefix of another bot's emojis
+        expect(catalog.some((e) => e.name.startsWith("gb_"))).toBe(false);
+    });
+
+    it("has one valid, unique emoji per spec, class, default addon, role, UI icon, tile, styled role, item and slot", () => {
         const catalog = appEmojis.emojiCatalog();
         const classes = buildClasses();
         const specs = classes.reduce((n, c) => n + c.specs.length, 0);
         const styled = Object.values(appEmojis.EMOJI_STYLES).filter(Boolean).length;
         const perStyle = Object.keys(appEmojis.TITLE_TILES).length + ROLES.length;
-        expect(catalog).toHaveLength(specs + classes.length + DEFAULT_ADDONS.length + appEmojis.UI_ICONS.length + styled * perStyle);
+        const enchants = Object.values(require("../../../src/config/data/foreverEnchants.json").enchants);
+        const icons = new Set([...Object.values(raidPrepTable.items), ...enchants].map((e) => e.icon).filter(Boolean)).size;
+        const slots = new Set(Object.keys(appEmojis.SLOT_ICONS).map(appEmojis.slotEmojiName)).size; // rings and trinkets share one each
+        expect(catalog).toHaveLength(specs + classes.length + DEFAULT_ADDONS.length + appEmojis.UI_ICONS.length + styled * perStyle + icons + slots);
         expect(new Set(catalog.map((e) => e.name)).size).toBe(catalog.length);
         for (const e of catalog) {
             expect(appEmojis.validEmojiName(e.name)).toBe(true);

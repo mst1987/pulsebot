@@ -25,7 +25,7 @@ describe("gearEnchants", () => {
         expect(wrist.name).toBe("");
         for (const i of [back, wrist]) {
             expect(i.better.length).toBeGreaterThan(0);
-            for (const b of i.better) expect(b).toEqual({ id: expect.any(String), label: expect.any(String), labelEn: expect.any(String) });
+            for (const b of i.better) expect(b).toEqual({ id: expect.any(String), label: expect.any(String), labelEn: expect.any(String), icon: expect.stringMatching(/^[a-z0-9_]+$/) });
         }
     });
 

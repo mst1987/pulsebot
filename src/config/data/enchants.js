@@ -4,6 +4,8 @@
 // foreverEnchants.json, researched 04.12.2026 (client 1.60.1.71139):
 //   enchants  id -> label de/en. The id is the SpellItemEnchantment one: `enchantment_id`
 //             of the armory, `permanentEnchant` of Warcraft Logs (wago.tools, Wowhead tooltips).
+//             `icon` (zamimg name) on every recommended enchant, drawn by /gearcheck and the web.
+//             Icons: Quelle des Enchants (Item bevorzugt, sonst Zauber), wago.tools + Wowhead Forever, 06.12.2026.
 //   specs     "Class-Spec" -> { source, slots: { SLOT: { best, ok, later } } }. `best` and `ok` from
 //             the Wowhead guide of the spec, Method.gg beside it (and alone where Wowhead has
 //             only a levelling page). `later` = named, but not to be had yet; worn it counts as best.
