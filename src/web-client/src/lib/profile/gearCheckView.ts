@@ -1,8 +1,8 @@
 // "Gearcheck" and "Raidvorbereitung" on a character's tab of "Mein Profil"
 // (pages/profile/GearCheckParts.tsx), the logic without React: names in the
 // menu language, which slots already fit, the alternatives of one line and the
-// Discord text of the raid preparation - the same lines the bot's /gearcheck
-// posts (commands/profile/gearcheck.js `prepLines`), so a raider can paste it.
+// Discord text of the raid preparation - the lines of the bot's /gearcheck
+// (commands/profile/gearcheck.js `prepLines`) in plain text, so a raider can paste it.
 import type { DeEn, GearCheck, GearCheckEnchant, GearCheckEnchantRef, PrepGroup, PrepItem } from "../../api";
 import { getLang, t } from "../../i18n";
 import { SLOT_LABELS } from "../roster/rosterView";
@@ -123,11 +123,23 @@ export function specLabel(check: GearCheck, key = check.spec): string {
 const kindLabel = (kind: string) => t(`profile.gearCheck.kind.${kind}`);
 const names = (items: PrepItem[]) => items.map(textOf).filter(Boolean);
 
-/** "**Fläschchen**: a · oder b · +2 weitere" - one group as the bot writes it. */
+/** One choice of a line as the tables draw it: the name in the menu language and the WoW icon ("" when none). */
+export interface Choice { name: string; icon: string }
+
+export const itemChoice = (i: PrepItem): Choice => ({ name: textOf(i), icon: i.icon || "" });
+export const enchantChoice = (e: GearCheckEnchantRef): Choice => ({ name: enchantLabel(e), icon: e.icon || "" });
+
+/**
+ * "**Fläschchen**: a (oder: b, c, d, +2 weitere)" - one group in plain text: the best choice with its name, the
+ * alternatives in brackets (in Discord's card they are icons; the copied text has none, so it names them).
+ */
 function groupLine(g: PrepGroup): string {
-    const { shown, rest } = splitAlternatives(g.ok);
-    const more = rest.length ? ` · ${t("profile.gearCheck.more", { count: rest.length })}` : "";
-    return `**${kindLabel(g.kind)}**: ${names([...g.best, ...shown]).join(` · ${t("profile.gearCheck.or")} `)}${more}`;
+    const [first, ...others] = names([...g.best, ...g.ok]);
+    const head = `**${kindLabel(g.kind)}**: ${first || ""}`;
+    if (!others.length) return head;
+    const { shown, rest } = splitAlternatives(others);
+    const list = [...shown, ...(rest.length ? [t("profile.gearCheck.more", { count: rest.length })] : [])].join(", ");
+    return `${head} ${t("profile.gearCheck.copy.orList", { list })}`;
 }
 
 /**

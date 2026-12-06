@@ -314,8 +314,6 @@ export default function ProfilePage() {
                                 )}
                             />
                         )}
-                        {/* Gearcheck: only where the version has one (feature "gearCheck", WoW Forever) */}
-                        {raidingNow?.gearCheck && <GearCheckPart state={gearCheck} fold={shownCharFold} onFold={toggleChar} />}
                     </div>
                     <div className="pf-col">
                         <LootPart
@@ -341,8 +339,15 @@ export default function ProfilePage() {
                                 onChange={(next) => saveWishItems(selected.key, next)}
                             />
                         )}
-                        {raidingNow?.gearCheck && <RaidPrepPart state={gearCheck} fold={shownCharFold} onFold={toggleChar} />}
                     </div>
+                    {/* Gearcheck and Raidvorbereitung: only where the version has one (feature "gearCheck", WoW Forever);
+                        across both columns, so a table row keeps to one line */}
+                    {raidingNow?.gearCheck && (
+                        <div className="pf-col pf-col-wide">
+                            <GearCheckPart state={gearCheck} fold={shownCharFold} onFold={toggleChar} />
+                            <RaidPrepPart state={gearCheck} fold={shownCharFold} onFold={toggleChar} />
+                        </div>
+                    )}
                 </div>
             )}
 

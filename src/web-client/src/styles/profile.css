@@ -81,6 +81,8 @@
 /* ---- two columns, equal weight: Meine Infos and a character's tab ---- */
 .pf-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .pf-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+/* a row across both columns: the gear check tables need the width to keep a row on one line */
+.pf-col-wide { grid-column: 1 / -1; }
 /* two columns only where the card keeps its head on one line and "Kann Offtank" unbroken (the menu takes ~250 px) */
 @media (max-width: 1279px) { .pf-grid { grid-template-columns: minmax(0, 1fr); } }
 /* Meine Infos: folds in small groups, each with its kicker */
@@ -337,12 +339,17 @@
 .pf-gc-state { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .pf-gc-wrap { overflow-x: auto; }
 .pf-gc-wrap th, .pf-gc-wrap td { padding: 7px 8px; vertical-align: top; }
-/* long German item names ("Nachtschleicherhandschuhe") break with a hyphen instead of widening the table */
-.pf-gc-wrap td { overflow-wrap: break-word; hyphens: auto; }
-.pf-gc-wrap .pf-gc-name { overflow-wrap: anywhere; min-width: 15ch; }
-.pf-gc-wrap td.pf-gc-slot { white-space: nowrap; color: var(--muted); }
+/* one line per cell (as the bot's card): the best with icon and name, the others as icons; too wide a table scrolls */
+.pf-gc-wrap td { white-space: nowrap; }
+.pf-gc-wrap td.pf-gc-slot { color: var(--muted); }
 .pf-gc-item { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .pf-gc-item .wi, .pf-gc-item img { flex: 0 0 auto; }
+.pf-gc-choice { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
+.pf-gc-icons { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; }
+.pf-gc-icon { display: inline-flex; flex: 0 0 auto; border-radius: 3px; }
+.pf-gc-icon img { display: block; border-radius: 3px; }
+.pf-gc-plain { color: var(--muted); }
+.pf-gc-icons .pf-gc-more { margin-left: 2px; }
 .pf-gc-name { font-weight: 600; }
 .pf-gc-bad { color: var(--high); font-weight: 600; }
 .pf-gc-bad, .pf-gc-warn, .pf-gc-good { white-space: nowrap; }
@@ -368,6 +375,12 @@
     .pf-gc-wrap td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); font-size: 12px; font-weight: 400; }
     .pf-gc-wrap td:first-child::before { content: none; }
     .pf-gc-wrap td.pf-gc-slot { color: var(--text); font-weight: 700; }
+    /* narrow: a cell may wrap, but only between words, never inside a name */
+    .pf-gc-wrap td { white-space: normal; overflow-wrap: normal; hyphens: manual; }
+    /* a long name flows on after its icon like text, never icon, name and icon each on their own line */
+    .pf-gc-choice, .pf-gc-icons { display: inline; }
+    .pf-gc-icon { display: inline-block; vertical-align: middle; margin-right: 4px; }
+    .pf-gc-item { vertical-align: middle; }
 }
 
 .pf-note { display: grid; gap: 4px; }

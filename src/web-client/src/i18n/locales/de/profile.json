@@ -539,6 +539,7 @@
             "noList": "Für die Spezialisierung {spec} gibt es noch keine Liste.",
             "raidStill": "Für {raid} brauchst du trotzdem:",
             "takeAlong": "Mitnehmen",
+            "orList": "(oder: {list})",
             "general": "Du bist für keinen Raid angemeldet. Das brauchst du als {spec} allgemein:",
             "forRaid": "Für {raid}:"
         },

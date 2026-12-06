@@ -55,7 +55,8 @@ describe("checkEnchant", () => {
     });
 
     it("enchantInfo names it in both languages", () => {
-        expect(enchantInfo(TABLE, 2)).toEqual({ id: "2", label: "Zwei", labelEn: "Two" });
+        expect(enchantInfo(TABLE, 2)).toEqual({ id: "2", label: "Zwei", labelEn: "Two", icon: "" });
+        expect(enchantInfo({ enchants: { 7: { de: "S", en: "S", icon: "inv_misc_orb_01" } } }, 7).icon).toBe("inv_misc_orb_01");
         expect(enchantInfo(TABLE, 99)).toBeNull();
     });
 });
@@ -77,6 +78,12 @@ describe("the data of WoW Forever", () => {
                 expect([key, slot, new Set(ids).size]).toEqual([key, slot, ids.length]);
             }
         }
+    });
+
+    it("has a WoW icon for every enchant it recommends", () => {
+        const recommended = new Set(Object.values(table.specs).flatMap((spec) => Object.values(spec.slots)
+            .flatMap((r) => [...(r.best || []), ...(r.ok || []), ...(r.later || [])])));
+        expect([...recommended].filter((id) => !/^[a-z0-9_]+$/.test(table.enchants[id].icon || ""))).toEqual([]);
     });
 
     it("judges a rogue's gear as the guide does", () => {

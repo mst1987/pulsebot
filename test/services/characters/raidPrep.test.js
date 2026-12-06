@@ -56,6 +56,10 @@ function rogueAndMage() {
 }
 
 describe("foreverRaidPrep.json", () => {
+    it("gives every item a zamimg icon name (lower case, digits, underscores: it ends up in a URL)", () => {
+        for (const [id, row] of Object.entries(table.items)) expect([id, /^[a-z0-9_]+$/.test(row.icon || "")]).toEqual([id, true]);
+    });
+
     it("names every item it lists, in German and English, with a known kind", () => {
         const kinds = new Set(["flask", "food", "elixir", "weapon", "potion", "other"]);
         for (const [id, row] of Object.entries(table.items)) {
@@ -95,7 +99,7 @@ describe("prepList", () => {
         const list = prep.prepList("forever", "Rogue-Combat", "forever-ony");
         expect(list.hasSpecList).toBe(true);
         expect(list.groups.map((g) => g.kind)).toEqual(["flask", "food", "elixirs", "weapon", "potions", "other"]);
-        expect(list.groups[0].best[0]).toEqual({ id: 274273, kind: "flask", de: expect.any(String), en: expect.any(String) });
+        expect(list.groups[0].best[0]).toEqual({ id: 274273, kind: "flask", de: expect.any(String), en: expect.any(String), icon: expect.stringMatching(/^[a-z0-9_]+$/) });
         expect(list.groups[0].hint).toEqual(table.hints.flask);
         expect(list.raid).toMatchObject({ instanceId: "forever-ony", name: { de: "Onyxia", en: "Onyxia" } });
         expect(list.raid.items.map((i) => i.id)).toEqual([13457, 12455]);

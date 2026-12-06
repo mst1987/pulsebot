@@ -3,8 +3,8 @@
 // preparation as services/characters/raidPrep.js reads them from foreverRaidPrep.json.
 import type { GearCheck, GearCheckEnchant, PrepGroup, PrepItem } from "../../api";
 
-const item = (id: number, kind: string, de: string, en: string): PrepItem => ({ id, kind, de, en });
-const ench = (id: number, label: string, labelEn = label) => ({ id, label, labelEn });
+const item = (id: number, kind: string, de: string, en: string, icon = `inv_potion_${id % 100}`): PrepItem => ({ id, kind, de, en, icon });
+const ench = (id: number, label: string, labelEn = label, icon = "inv_misc_gem_02") => ({ id, label, labelEn, icon });
 
 export const ROGUE_GROUPS: PrepGroup[] = [
     {
@@ -37,7 +37,7 @@ export const ROGUE_ENCHANTS: GearCheckEnchant[] = [
     { slot: "HEAD", status: "best", worn: ench(2585, "Arkanum des Eifers", "Arcanum of Focus"), better: [] },
     { slot: "CHEST", status: "weak", worn: ench(1891, "+4 Werte", "+4 Stats"), better: [ench(1892, "Große Werte", "Greater Stats")] },
     { slot: "BACK", status: "ok", worn: ench(849, "Geringe Beweglichkeit", "Lesser Agility"), better: [] },
-    { slot: "HANDS", status: "missing", worn: null, better: [ench(2564, "Große Beweglichkeit", "Greater Agility"), ench(927, "Beweglichkeit", "Agility")] },
+    { slot: "HANDS", status: "missing", worn: null, better: [ench(2564, "Große Beweglichkeit", "Greater Agility"), ench(927, "Beweglichkeit", "Agility", "")] },
     { slot: "LEGS", status: "missing", extra: true, worn: null, better: [ench(2586, "Arkanum der Raserei", "Arcanum of Rapidity")] },
 ];
 

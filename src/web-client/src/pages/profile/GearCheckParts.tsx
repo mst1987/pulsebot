@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { type GearCheck, type GearCheckEnchant, type GearCheckGear, type PrepGroup } from "../../api";
-import { Button, DataTable, IconButton, Segment, type Column } from "../../components/ui";
+import { Button, DataTable, IconButton, Segment, WowIcon, type Column } from "../../components/ui";
 import { useToast } from "../../components/shell/Jobs";
 import { ItemIcon } from "../../components/loot/LootBadges";
 import { CopyIcon } from "../../components/ui/icons/icons";
@@ -8,7 +8,7 @@ import { useTableSort } from "../../lib/ui/tableSort";
 import { itemQualityProps } from "../../lib/wow/itemQuality";
 import {
     enchantTone, fittingSlots, gearSummary, kindRank, prepSummary, raidPrepText, slotLabel, slotRank,
-    specLabel, splitAlternatives, textOf, todoSlots, wornLabel, enchantLabel,
+    specLabel, splitAlternatives, textOf, todoSlots, wornLabel, enchantChoice, itemChoice, type Choice,
 } from "../../lib/profile/gearCheckView";
 import { useT } from "../../i18n";
 import { isReady, type GearCheckState } from "./useGearCheck";
@@ -20,7 +20,52 @@ import { type Fold, FoldPart } from "./ProfileParts";
 // answer: it is asked for the first time either part opens, once, and again only
 // when the raider picks another spec. Calm on purpose: no counters, no bars - a
 // table of what could be better, one line for what already fits.
+// A cell stays one line: the best choice with its icon and name, the others only
+// as icons (their name in the tooltip), the rest as "+n weitere" - as the bot's card.
 
+/** A WoW icon, with its name as the tooltip when given; nothing at all when the table names no icon (never a "?"). */
+function GcIcon({ icon, tip }: { icon: string; tip?: string }) {
+    if (!icon) return null;
+    if (!tip) return <WowIcon name={icon} size={18} className="pf-gc-icon" />;
+    return (
+        <span className="pf-gc-icon tipped" tabIndex={0} data-tip={tip} aria-label={tip}>
+            <WowIcon name={icon} size={18} alt={tip} />
+        </span>
+    );
+}
+
+/** Choices as icons in one row (a choice without an icon by its name), the rest behind "+n weitere" with their names. */
+function IconRow({ choices }: { choices: Choice[] }) {
+    const t = useT();
+    const { shown, rest } = splitAlternatives(choices);
+    if (!shown.length) return null;
+    return (
+        <span className="pf-gc-icons">
+            {shown.map((c, k) => (c.icon
+                ? <GcIcon key={k} icon={c.icon} tip={c.name} />
+                : <span key={k} className="pf-gc-plain">{c.name}</span>))}
+            {rest.length > 0 && (
+                <span className="pf-gc-more tipped" tabIndex={0} data-tip={rest.map((c) => c.name).join(" · ")}>
+                    {t("profile.gearCheck.more", { count: rest.length })}
+                </span>
+            )}
+        </span>
+    );
+}
+
+/** The first choice with its icon and name, the next ones as an icon row; "–" when there is none. */
+function Choices({ choices, strong = false }: { choices: Choice[]; strong?: boolean }) {
+    const [first, ...others] = choices.filter((c) => c.name);
+    if (!first) return <span className="pf-muted">–</span>;
+    const Name = strong ? "b" : "span";
+    return (
+        <span className="pf-gc-choice">
+            <GcIcon icon={first.icon} />
+            <Name className="pf-gc-text">{first.name}</Name>
+            <IconRow choices={others} />
+        </span>
+    );
+}
 
 /** The spec choice inside a part: only when the character has more than one. */
 function SpecChoice({ check, spec, onSpec }: { check: GearCheck; spec: string; onSpec: (spec: string) => void }) {
@@ -108,14 +153,16 @@ function GearTable({ check, items }: { check: GearCheck; items: GearCheckEnchant
                 const worn = wornLabel(i);
                 const tone = enchantTone(i);
                 const text = i.status === "missing" ? t("profile.gearCheck.missing") : worn || t("profile.gearCheck.missing");
-                return i.extra
+                const label = i.extra
                     ? <span className={`pf-gc-${tone} tipped`} tabIndex={0} data-tip={t("profile.gearCheck.extraTip")} data-tip-sub={t("profile.gearCheck.extraSub")}>{text}</span>
                     : <span className={`pf-gc-${tone}`}>{text}</span>;
+                const icon = i.status !== "missing" && i.worn ? i.worn.icon || "" : "";
+                return icon ? <span className="pf-gc-choice"><GcIcon icon={icon} />{label}</span> : label;
             },
         },
         {
             id: "better", label: t("profile.gearCheck.col.better"),
-            cell: (i) => <span className="pf-gc-better">{i.better.map(enchantLabel).join(` ${t("profile.gearCheck.or")} `) || "–"}</span>,
+            cell: (i) => <span className="pf-gc-better"><Choices choices={i.better.map(enchantChoice)} /></span>,
         },
     ];
     const sortValue = (i: GearCheckEnchant, key: GearSort) => (
@@ -167,21 +214,14 @@ export function GearCheckPart({ state, fold, onFold }: { state: GearCheckState; 
 
 type PrepSort = "kind" | "best";
 
-/** "Auch gut": up to three names, the rest behind "+n weitere" with them in the tooltip. */
+/**
+ * "Auch gut": the other best ones and the good ones as up to three icons with their names in the tooltip, the rest
+ * behind "+n weitere" - "Beste Wahl" names only the first, so a row stays one line (as the bot and the copy text).
+ */
 function Alternatives({ group }: { group: PrepGroup }) {
-    const t = useT();
-    const { shown, rest } = splitAlternatives(group.ok);
-    if (!shown.length) return <span className="pf-muted">–</span>;
-    return (
-        <span className="pf-gc-alts">
-            {shown.map(textOf).join(" · ")}
-            {rest.length > 0 && (
-                <span className="pf-gc-more tipped" tabIndex={0} data-tip={rest.map(textOf).join(" · ")}>
-                    {t("profile.gearCheck.more", { count: rest.length })}
-                </span>
-            )}
-        </span>
-    );
+    const choices = [...group.best.slice(1), ...group.ok].map(itemChoice).filter((c) => c.name);
+    if (!choices.length) return <span className="pf-muted">–</span>;
+    return <span className="pf-gc-alts"><IconRow choices={choices} /></span>;
 }
 
 function PrepTable({ groups }: { groups: PrepGroup[] }) {
@@ -194,7 +234,7 @@ function PrepTable({ groups }: { groups: PrepGroup[] }) {
                 ? <span className="tipped" tabIndex={0} data-tip={textOf(g.hint)}>{t(`profile.gearCheck.kind.${g.kind}`)}</span>
                 : t(`profile.gearCheck.kind.${g.kind}`)),
         },
-        { id: "best", label: t("profile.gearCheck.col.best"), sortKey: "best", cell: (g) => <b className="pf-gc-best">{g.best.map(textOf).join(` ${t("profile.gearCheck.or")} `) || "–"}</b> },
+        { id: "best", label: t("profile.gearCheck.col.best"), sortKey: "best", cell: (g) => <span className="pf-gc-best"><Choices choices={g.best.slice(0, 1).map(itemChoice)} strong /></span> },
         { id: "ok", label: t("profile.gearCheck.col.alsoGood"), cell: (g) => <Alternatives group={g} /> },
     ];
     const sortValue = (g: PrepGroup, key: PrepSort) => (key === "kind" ? kindRank(g.kind) : (textOf(g.best[0]) || "").toLowerCase());
@@ -244,7 +284,7 @@ export function RaidPrepPart({ state, fold, onFold }: { state: GearCheckState; f
                                     <ul className="pf-gc-list">
                                         {raid.items.map((i) => (
                                             <li key={i.id}>
-                                                <b>{textOf(i)}</b>
+                                                <span className="pf-gc-choice"><GcIcon icon={i.icon || ""} /><b>{textOf(i)}</b></span>
                                                 {textOf(i.why) && <span className="pf-muted">{textOf(i.why)}</span>}
                                             </li>
                                         ))}

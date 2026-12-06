@@ -94,9 +94,9 @@ describe("raidPrepText", () => {
     it("writes the bot's lines for a raid: heading, groups with +n weitere, the raid's items and its note", () => {
         expect(raidPrepText(rogueCheck()).split("\n")).toEqual([
             "**Mitnehmen**",
-            "**Fläschchen**: Fläschchen der natürlichen Genauigkeit · oder Fläschchen der natürlichen Aggression",
+            "**Fläschchen**: Fläschchen der natürlichen Genauigkeit (oder: Fläschchen der natürlichen Aggression)",
             "**Essen**: Gegrillter Kalmar",
-            "**Elixiere**: Elixier des Mungos · oder Elixier der großen Beweglichkeit · oder Elixier der großen Stärke · oder Kraft des Juju · +2 weitere",
+            "**Elixiere**: Elixier des Mungos (oder: Elixier der großen Beweglichkeit, Elixier der großen Stärke, Kraft des Juju, +2 weitere)",
             "**Für Onyxia:** Großer Feuerschutztrank",
             "-# Die natürlichen Fläschchen geben hier nur +30 Ausdauer.",
         ]);

@@ -16,6 +16,14 @@
 //   eh_ui_<name>         eh_ui_leader, eh_ui_date, eh_ui_signed, … (flat line icon)
 //                        eh_ui_tank|healer|melee|ranged — the flat role icons (#303)
 //                        eh_ui_voice, eh_ui_end — the raid's voice channel and its end (#305)
+//   eh_w_<icon>          eh_w_inv_potion_24 — a plain WoW icon by its zamimg name, one emoji per icon: the
+//                        consumables of the raid preparation (foreverRaidPrep.json) and the recommended
+//                        enchants (foreverEnchants.json) share them (/gearcheck). An icon name past 27
+//                        characters keeps its first 18 and a hash: eh_w_inv_misc_food_ch_1a2b3c4d.
+//                        Per icon, not per item, so a corrected icon gets a new emoji instead of showing
+//                        the old picture under a name that already exists.
+//   eh_slot_<slot>       eh_slot_head, eh_slot_mainhand — the empty slot of the character sheet
+//                        (zamimg inventoryslot_<slot>; the back has none there and shows the chest's)
 //   eh_t<s>_<char>       eh_ta_h, eh_tg_7, eh_tp_plus — the letter tiles of the title line
 //                        (embed titles cannot show emojis, so the line opens the description)
 //   eh_r<s>_<role>       eh_ra_tank, eh_rg_healer — the role icons in the same style
@@ -35,6 +43,9 @@
 const path = require("path");
 const { buildClasses, ROLES } = require("../../config/gameVersions/classes");
 const { DEFAULT_ADDONS } = require("../addons/addonConfig");
+const crypto = require("crypto");
+const raidPrepTable = require("../../config/data/foreverRaidPrep.json");
+const enchantTableForever = require("../../config/data/foreverEnchants.json");
 
 const ICON_BASE = "https://wow.zamimg.com/images/wow/icons/medium";
 const PREFIX = "eh_";
@@ -118,6 +129,27 @@ function roleEmojiName(role, style = DEFAULT_EMOJI_STYLE) {
 }
 /** The icon of an addon of the download centre (services/addons/addonCenterPanel.js): `eh_addon_levelhelper`. */
 const addonEmojiName = (addonId) => (addonId ? `${PREFIX}addon_${slug(addonId)}`.slice(0, 32) : "");
+/**
+ * A plain WoW icon (zamimg name) as an emoji: "inv_potion_24" → "eh_w_inv_potion_24"; past the 32 characters of a
+ * name the first 18 of the icon and 8 of its sha1 ("eh_w_inv_misc_food_ch_1a2b3c4d"); "" for no safe icon name.
+ */
+function iconEmojiName(icon) {
+    const name = String(icon || "");
+    if (!/^[a-z0-9_]{1,80}$/.test(name)) return "";
+    const full = `${PREFIX}w_${name}`;
+    if (full.length <= 32) return full;
+    return `${PREFIX}w_${name.slice(0, 18)}_${crypto.createHash("sha1").update(name).digest("hex").slice(0, 8)}`;
+}
+// The armory's slots → the zamimg icon of the empty slot (inventoryslot_<icon>); both rings and both
+// trinkets share one. The back has no icon of its own on zamimg (404) and borrows the chest's.
+const SLOT_ICONS = {
+    HEAD: "head", NECK: "neck", SHOULDER: "shoulder", BACK: "back", CHEST: "chest", WRIST: "wrists",
+    HANDS: "hands", WAIST: "waist", LEGS: "legs", FEET: "feet", FINGER_1: "finger", FINGER_2: "finger",
+    TRINKET_1: "trinket", TRINKET_2: "trinket", MAIN_HAND: "mainhand", OFF_HAND: "offhand", RANGED: "ranged",
+};
+const SLOT_ICON_FILES = { back: "chest" };
+/** An armory slot's icon: "HEAD" → "eh_slot_head", "FINGER_2" → "eh_slot_finger"; "" for an unknown slot. */
+const slotEmojiName = (slot) => (Object.prototype.hasOwnProperty.call(SLOT_ICONS, slot) ? `${PREFIX}slot_${SLOT_ICONS[slot]}` : "");
 /** Where the PNG of a styled emoji (tile or role) lives. */
 const styledFile = (name) => path.join(UI_DIR, `${name}.png`);
 
@@ -174,6 +206,12 @@ function emojiCatalog({ addons = [] } = {}) {
     // added in the settings gets its emoji when the list is saved (addonCenter.afterAddonListSaved)
     // and at the next bot start; an icon changed later keeps the emoji already uploaded.
     out.push(...addonEmojiCatalog(addons));
+    // the WoW icons of /gearcheck: the consumables of the raid preparation and the enchants, one emoji per
+    // icon (many enchants show the same formula); then the empty slots of the character sheet
+    const icons = new Set([...Object.values(raidPrepTable.items), ...Object.values(enchantTableForever.enchants)]
+        .map((row) => String(row.icon || "")).filter((icon) => SAFE_ICON.test(icon)));
+    for (const icon of icons) add(iconEmojiName(icon), icon);
+    for (const slot of new Set(Object.values(SLOT_ICONS))) add(`${PREFIX}slot_${slot}`, `inventoryslot_${SLOT_ICON_FILES[slot] || slot}`);
     for (const name of UI_ICONS) out.push({ name: uiEmojiName(name), icon: name, file: uiIconFile(name) });
     for (const style of Object.keys(EMOJI_STYLES).filter((s) => EMOJI_STYLES[s])) {
         for (const char of Object.keys(TITLE_TILES)) {
@@ -288,7 +326,7 @@ function resetAppEmojis() {
 
 module.exports = {
     ICON_BASE, PREFIX, UI_DIR, UI_ICONS, TITLE_TILES, EMOJI_STYLES, DEFAULT_EMOJI_STYLE, emojiStyleOf,
-    specEmojiName, classEmojiName, uiEmojiName, addonEmojiName, roleUiEmojiName, statusEmojiName, uiIconFile,
+    specEmojiName, classEmojiName, uiEmojiName, addonEmojiName, iconEmojiName, slotEmojiName, SLOT_ICONS, roleUiEmojiName, statusEmojiName, uiIconFile,
     tileEmojiName, roleEmojiName, styledFile, addonEmojiCatalog, emojiCatalog, validEmojiName,
     emojiText, emojiOption, appEmojiMap, appEmojisLoaded, setAppEmojis, loadAppEmojis, emojiFor, resetAppEmojis,
 };
