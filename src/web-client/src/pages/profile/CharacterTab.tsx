@@ -14,7 +14,10 @@ import { type Fold, FoldPart } from "./ProfileParts";
 // the loot and - only where the LevelHelper addon reported the character (WoW
 // Forever) - the dungeon runs. Each a calm fold with a one-line summary; the
 // data comes from GET /api/profile/raiding (services/characters/profileRaiding.js),
-// read only. No gear, no item level: the card's "Armory" button is the way there.
+// read only. What the character wears and what to take to a raid are the
+// "Gearcheck" and "Raidvorbereitung" parts (GearCheckParts.tsx), only where the
+// version has a gear check (WoW Forever); the card's "Armory" button stays the
+// way to the whole sheet.
 
 /** "loading" while the request runs, "failed" when it did not come back, else the data. */
 export type Loaded<T> = T | "loading" | "failed";

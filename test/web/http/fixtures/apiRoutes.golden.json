@@ -70,6 +70,7 @@
   "GET /api/orga-hubs",
   "GET /api/profile",
   "GET /api/profile/calendar",
+  "GET /api/profile/gearcheck",
   "GET /api/profile/item-search",
   "GET /api/profile/log-characters",
   "GET /api/profile/raiders",

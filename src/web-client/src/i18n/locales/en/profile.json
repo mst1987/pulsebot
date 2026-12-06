@@ -78,7 +78,9 @@
         "twitchPending": {
             "one": "{count} request waiting",
             "other": "{count} requests waiting"
-        }
+        },
+        "gearcheck": "Gear check",
+        "raidPrep": "Raid preparation"
     },
     "days": {
         "tagFrom": "{day} from {time}",
@@ -509,5 +511,79 @@
         "revokeTitle": "Revoke key?",
         "revokeText": "The sync app on “{name}” can no longer upload anything, effective immediately.",
         "revoked": "Key revoked."
+    },
+    "gearCheck": {
+        "kind": {
+            "flask": "Flask",
+            "food": "Food",
+            "elixirs": "Elixirs",
+            "weapon": "Weapon",
+            "potions": "Potions",
+            "other": "Other"
+        },
+        "col": {
+            "slot": "Slot",
+            "item": "Item",
+            "enchant": "Enchanted",
+            "better": "Better",
+            "kind": "For",
+            "best": "Best choice",
+            "alsoGood": "Also good"
+        },
+        "more": {
+            "one": "+{count} more",
+            "other": "+{count} more"
+        },
+        "or": "or",
+        "copy": {
+            "noList": "There is no list yet for the spec {spec}.",
+            "raidStill": "For {raid} you still need:",
+            "takeAlong": "Take along",
+            "general": "You are not signed up for a raid. This is what you need as {spec} in general:",
+            "forRaid": "For {raid}:"
+        },
+        "copyTip": "Copy as Discord text",
+        "copyTipSub": "The list to paste into a channel or a message.",
+        "copied": "Copied – paste it in Discord.",
+        "copyFailed": "Could not copy.",
+        "specAria": "Specialization",
+        "gearIdle": "Check enchants",
+        "prepIdle": "Flask, food, potions",
+        "unsupported": "There is no gear check for this game version.",
+        "sumNoSpec": "no spec known",
+        "sumSheet": {
+            "not_found": "armory does not know the character",
+            "unavailable": "armory is not answering right now",
+            "not_configured": "armory not set up"
+        },
+        "sumNothing": "nothing to check",
+        "sumTodo": {
+            "one": "{count} slot could be better",
+            "other": "{count} slots could be better"
+        },
+        "sumAllFit": "All enchants fit",
+        "sumNoList": "no list yet for {spec}",
+        "noSpec": "No spec is known for this character. Add it in your profile.",
+        "noEnchants": "There is nothing to check for {spec}.",
+        "missing": "no enchant",
+        "allFit": "All enchants fit. Nothing to do.",
+        "fitting": {
+            "one": "{count} slot already fits: {slots}",
+            "other": "{count} slots already fit: {slots}"
+        },
+        "itemLevel": "Avg. item level {level}",
+        "source": "Reference: {guides} · as of {asOf}",
+        "extraTip": "Counts little",
+        "extraSub": "An enchant here only adds a bit – not a must.",
+        "sheet": {
+            "not_found": "The armory does not know this character. Check the spelling in your profile, first and last name.",
+            "unavailable": "The armory is not answering right now. Try again in a few minutes.",
+            "not_configured": "The armory is not set up here."
+        },
+        "prepAnyway": "The raid preparation still works, it needs no armory.",
+        "retry": "Load again",
+        "general": "Not signed up for a raid – this is what you need as {spec} in general.",
+        "forRaid": "For {raid}",
+        "noRaidHint": "Protection potions for a raid are added once you are signed up."
     }
 }

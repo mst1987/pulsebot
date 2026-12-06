@@ -19,6 +19,7 @@ const AREAS = [
     require("./softres"),
     require("./roster"),
     require("./twitch"),
+    require("./gearcheck"),
 ];
 
 const merged = {};

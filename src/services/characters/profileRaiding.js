@@ -20,6 +20,10 @@
 //                           reported the character - then the page shows no
 //                           block at all. `dungeonTimes` says whether the
 //                           feature is on.
+//   gearCheck   whether the version has the data of the gear check
+//               (raidPrep.js; only WoW Forever) - the tab shows "Gearcheck" and
+//               "Raidvorbereitung" only then and loads them on their own
+//               (GET /api/profile/gearcheck, the armory is asked there).
 //
 // The route is GET /api/profile/raiding (apiRoutes/roster/profile.js, area `signup`).
 const profiles = require("../../stores/roster/raiderProfileStore");
@@ -31,6 +35,7 @@ const { characterTable, dungeonTables } = require("../dungeons/dungeonBoard");
 const { eventVersion } = require("./characterVersions");
 const { featureOn } = require("../versions/versionCapabilities");
 const { wishItemsAllowed } = require("./wishItems");
+const { prepTable } = require("./raidPrep");
 const { spec: specOfVersion, LEGACY_VERSION } = require("../../config/gameVersions");
 
 /** How many loot rows the tab lists; the history page has the rest. */
@@ -174,7 +179,9 @@ function profileRaiding(userId, versionId, { config, guildId } = {}) {
             dungeons: runs.length || stored.length ? dungeonsOf(c, { runs, stored, ranked, places }) : null,
         };
     }
-    return { versionId, dungeonTimes, rosters: rosterMemberships(userId, versionId), characters };
+    // whether the version has a gear check (raidPrep.js) - only then the tab shows its two parts
+    const gearCheck = !!prepTable(versionId);
+    return { versionId, dungeonTimes, gearCheck, rosters: rosterMemberships(userId, versionId), characters };
 }
 
 module.exports = { profileRaiding, rosterMemberships, lootOf, dungeonsOf, placesOf, storedCharacterOf, LOOT_SHOWN, RUNS_SHOWN };

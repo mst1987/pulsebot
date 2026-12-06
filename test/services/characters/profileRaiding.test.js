@@ -50,7 +50,12 @@ describe("profileRaiding", () => {
     it("answers only the characters of the version asked for, by key", () => {
         expect(Object.keys(profileRaiding(ME, "forever").characters)).toEqual(["forever~devi res", "forever~devi rew"]);
         expect(Object.keys(profileRaiding(ME, "tbc").characters)).toEqual(["borka"]);
-        expect(profileRaiding(ME, "classic")).toEqual({ versionId: "classic", dungeonTimes: false, rosters: [], characters: {} });
+        expect(profileRaiding(ME, "classic")).toEqual({ versionId: "classic", dungeonTimes: false, gearCheck: false, rosters: [], characters: {} });
+    });
+
+    it("says whether the version has a gear check: only Forever", () => {
+        expect(profileRaiding(ME, "forever").gearCheck).toBe(true);
+        expect(profileRaiding(ME, "tbc").gearCheck).toBe(false);
     });
 
     it("lists the own memberships of the version's open rosters, never another raider's or a closed one", () => {

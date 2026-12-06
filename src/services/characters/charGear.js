@@ -23,8 +23,9 @@ function cacheKey(name, bz, realmSlug = "") {
  * @param {string} name
  * @param {number} [now]
  * @param {{ realmSlug?: string }} [opts] another realm than the version's own
- * @returns {Promise<{ charSummary: object|null, gear: object[]|null, error: object|null }>} `error`
- *   is the client's lastError of the gear request (null when the gear came back)
+ * @returns {Promise<{ charSummary: object|null, gear: object[]|null, error: object|null, fetchedAt: number }>} `error`
+ *   is the client's lastError of the gear request (null when the gear came back); `fetchedAt` when Blizzard was
+ *   asked (a cached answer keeps its own)
  */
 async function loadCharGear(bz, name, now = Date.now(), { realmSlug = "" } = {}) {
     const key = cacheKey(name, bz, realmSlug);
@@ -37,7 +38,7 @@ async function loadCharGear(bz, name, now = Date.now(), { realmSlug = "" } = {})
         client.getCharacterSummary(name, ...opts),
         client.getEquipment(name, ...opts).then((gear) => ({ gear, error: gear === null ? (client.lastError || {}) : null })),
     ]);
-    const value = { charSummary, gear: equipment.gear, error: equipment.error };
+    const value = { charSummary, gear: equipment.gear, error: equipment.error, fetchedAt: now };
     if (value.gear !== null) {
         cache.delete(key);
         cache.set(key, { at: now, value });

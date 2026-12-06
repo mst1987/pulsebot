@@ -78,7 +78,9 @@
         "twitchPending": {
             "one": "{count} Anfrage wartet",
             "other": "{count} Anfragen warten"
-        }
+        },
+        "gearcheck": "Gearcheck",
+        "raidPrep": "Raidvorbereitung"
     },
     "days": {
         "tagFrom": "{day} ab {time}",
@@ -509,5 +511,79 @@
         "revokeTitle": "Schlüssel widerrufen?",
         "revokeText": "Die Sync-App auf „{name}“ kann sofort nichts mehr hochladen.",
         "revoked": "Schlüssel widerrufen."
+    },
+    "gearCheck": {
+        "kind": {
+            "flask": "Fläschchen",
+            "food": "Essen",
+            "elixirs": "Elixiere",
+            "weapon": "Waffe",
+            "potions": "Tränke",
+            "other": "Sonstiges"
+        },
+        "col": {
+            "slot": "Platz",
+            "item": "Gegenstand",
+            "enchant": "Verzaubert",
+            "better": "Besser",
+            "kind": "Wofür",
+            "best": "Beste Wahl",
+            "alsoGood": "Auch gut"
+        },
+        "more": {
+            "one": "+{count} weitere",
+            "other": "+{count} weitere"
+        },
+        "or": "oder",
+        "copy": {
+            "noList": "Für die Spezialisierung {spec} gibt es noch keine Liste.",
+            "raidStill": "Für {raid} brauchst du trotzdem:",
+            "takeAlong": "Mitnehmen",
+            "general": "Du bist für keinen Raid angemeldet. Das brauchst du als {spec} allgemein:",
+            "forRaid": "Für {raid}:"
+        },
+        "copyTip": "Als Discord-Text kopieren",
+        "copyTipSub": "Die Liste zum Einfügen in einen Kanal oder eine Nachricht.",
+        "copied": "Kopiert – in Discord einfügen.",
+        "copyFailed": "Ließ sich nicht kopieren.",
+        "specAria": "Spezialisierung",
+        "gearIdle": "Verzauberungen prüfen",
+        "prepIdle": "Fläschchen, Essen, Tränke",
+        "unsupported": "Für diese Spielversion gibt es keinen Gearcheck.",
+        "sumNoSpec": "keine Spezialisierung bekannt",
+        "sumSheet": {
+            "not_found": "Armory kennt den Charakter nicht",
+            "unavailable": "Armory antwortet gerade nicht",
+            "not_configured": "Armory nicht eingerichtet"
+        },
+        "sumNothing": "nichts zu prüfen",
+        "sumTodo": {
+            "one": "Bei {count} Platz geht mehr",
+            "other": "Bei {count} Plätzen geht mehr"
+        },
+        "sumAllFit": "Alle Verzauberungen passen",
+        "sumNoList": "noch keine Liste für {spec}",
+        "noSpec": "Für diesen Charakter ist keine Spezialisierung bekannt. Trag sie in deinem Profil ein.",
+        "noEnchants": "Für {spec} gibt es nichts zu prüfen.",
+        "missing": "kein Enchant",
+        "allFit": "Alle Enchants passen. Nichts zu tun.",
+        "fitting": {
+            "one": "{count} Platz passt schon: {slots}",
+            "other": "{count} Plätze passen schon: {slots}"
+        },
+        "itemLevel": "Ø Itemlevel {level}",
+        "source": "Maßstab: {guides} · Stand {asOf}",
+        "extraTip": "Zählt wenig",
+        "extraSub": "Ein Enchant hier bringt nur ein bisschen – kein Muss.",
+        "sheet": {
+            "not_found": "Die Armory kennt diesen Charakter nicht. Prüf die Schreibweise in deinem Profil, Vor- und Nachname.",
+            "unavailable": "Die Armory antwortet gerade nicht. Versuch es in ein paar Minuten noch einmal.",
+            "not_configured": "Die Armory ist hier nicht eingerichtet."
+        },
+        "prepAnyway": "Die Raidvorbereitung geht trotzdem, sie braucht keine Armory.",
+        "retry": "Noch einmal laden",
+        "general": "Für keinen Raid angemeldet – das brauchst du als {spec} allgemein.",
+        "forRaid": "Für {raid}",
+        "noRaidHint": "Schutztränke für einen Raid kommen dazu, sobald du angemeldet bist."
     }
 }
