@@ -37,6 +37,7 @@ export * from "./system/addons";
 export * from "./system/addonCenter";
 export * from "./system/serverPlans";
 export * from "./roster/profile";
+export * from "./roster/gearCheck";
 export * from "./events/signups";
 export * from "./events/availability";
 export * from "./discord/orgaHub";

@@ -25,6 +25,7 @@ import { CharacterCard, FirstCharacter } from "./CharacterCard";
 import { InfoTab } from "./InfoTab";
 import { DungeonPart, LootPart, RosterPart, type Loaded } from "./CharacterTab";
 import { ProfessionsPart, WishItemsPart } from "./CharacterExtras";
+import { GearCheckPart, RaidPrepPart, useGearCheck } from "./GearCheckParts";
 import { ProfileTabs, type ProfileTab } from "./ProfileTabs";
 import { charactersOfVersion, groupByVersion, moveInVersion, versionOf } from "../../lib/roster/characterVersions";
 import { useContentVersion } from "../../hooks/useContentVersion";
@@ -99,6 +100,8 @@ export default function ProfilePage() {
     const attendance = useApi(() => getRaiderAttendance("", shownVersion), [shownVersion], { enabled: infoSeen });
     const shownKeys = shownChars.map((c) => c.key).join("|");
     const raiding = useApi(() => getProfileRaiding(shownVersion), [shownVersion, shownKeys], { enabled: charSeen });
+    // "Gearcheck" / "Raidvorbereitung": one answer for both parts, asked for when the first of them opens
+    const gearCheck = useGearCheck(selectedKey, !!charFold?.some((f) => f === "gearcheck" || f === "raidPrep"));
 
     // A character's class from its own version's rule set (#543), the main version's as a fallback.
     const classesOf = (c: ProfileCharacter) => (c.versionId && data?.classesByVersion?.[c.versionId]) || data?.classes || [];
@@ -310,6 +313,8 @@ export default function ProfilePage() {
                                 )}
                             />
                         )}
+                        {/* Gearcheck: only where the version has one (feature "gearCheck", WoW Forever) */}
+                        {raidingNow?.gearCheck && <GearCheckPart state={gearCheck} fold={shownCharFold} onFold={toggleChar} />}
                     </div>
                     <div className="pf-col">
                         <LootPart
@@ -335,6 +340,7 @@ export default function ProfilePage() {
                                 onChange={(next) => saveWishItems(selected.key, next)}
                             />
                         )}
+                        {raidingNow?.gearCheck && <RaidPrepPart state={gearCheck} fold={shownCharFold} onFold={toggleChar} />}
                     </div>
                 </div>
             )}

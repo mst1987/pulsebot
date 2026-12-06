@@ -18,7 +18,7 @@
 // change.
 import { Link } from "react-router-dom";
 import type { LootReason } from "../../api";
-import { itemQualityColor } from "../../lib/wow/itemQuality";
+import { itemQualityColor, type ItemQuality } from "../../lib/wow/itemQuality";
 import { RAID_CONTENTS } from "../../lib/wow/raidIcons";
 import { classColorProps } from "../character/ClassSpec";
 import { useT } from "../../i18n";
@@ -197,7 +197,7 @@ export function StackBar({ parts, size, tip, tipSub }: {
 }
 
 /** An item icon framed in its quality colour (.item-ico in the shared loot.css: history, guild bank, profile). */
-export function ItemIcon({ url, quality, size }: { url?: string; quality?: number | null; size?: "md" | "lg" }) {
+export function ItemIcon({ url, quality, size }: { url?: string; quality?: ItemQuality; size?: "md" | "lg" }) {
     const color = itemQualityColor(quality);
     const style = color ? ({ "--iqb": color } as React.CSSProperties) : undefined;
     const cls = ["item-ico", size || ""].filter(Boolean).join(" ");

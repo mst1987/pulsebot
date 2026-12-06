@@ -32,6 +32,7 @@ vi.mock("../../../api", async (orig) => ({
     getProfileRaiding: vi.fn(),
     saveOwnLeads: vi.fn(),
     getProfileTwitch: vi.fn(),
+    getGearCheck: vi.fn(),
 }));
 
 // ---- fixtures ----
@@ -518,6 +519,28 @@ describe("Charakter-Reiter – Roster, Loot, Bestzeiten", () => {
         expect(screen.getByText(t("profile.loot.none"))).toBeInTheDocument();
         expect(screen.queryByText(t("profile.fold.dungeons"))).not.toBeInTheDocument();
         expect(document.querySelector(".pf-medal")).toBeNull();
+    });
+
+    it("has no gear check or raid preparation where the version offers none", async () => {
+        setup();
+        vi.mocked(api.getProfileRaiding).mockResolvedValue(RAIDING);
+        await renderProfile("/profile?char=borka");
+        expect(await screen.findByText(t("profile.roster.readOnly"))).toBeInTheDocument();
+        expect(screen.queryByText(t("profile.fold.gearcheck"))).not.toBeInTheDocument();
+        expect(screen.queryByText(t("profile.fold.raidPrep"))).not.toBeInTheDocument();
+    });
+
+    it("shows both as closed lines where the version offers them, asking nothing until one opens", async () => {
+        const { user } = setup();
+        vi.mocked(api.getProfileRaiding).mockResolvedValue({ ...RAIDING, gearCheck: true });
+        await renderProfile("/profile?char=borka");
+        expect(await screen.findByText(t("profile.fold.gearcheck"))).toBeInTheDocument();
+        expect(screen.getByText(t("profile.fold.raidPrep"))).toBeInTheDocument();
+        expect(screen.getByText(t("profile.gearCheck.gearIdle"))).toBeInTheDocument();
+        expect(api.getGearCheck).not.toHaveBeenCalled();
+        vi.mocked(api.getGearCheck).mockReturnValue(new Promise(() => undefined));
+        await openFold(user, "gearcheck");
+        await waitFor(() => expect(api.getGearCheck).toHaveBeenCalledWith("borka", ""));
     });
 
     it("says „in keinem Roster“ when the raider is in none", async () => {
