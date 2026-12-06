@@ -92,6 +92,7 @@
     "/api/profile/raiding": "signup",
     "/api/profile/item-search": "signup",
     "/api/profile/calendar": "signup",
+    "/api/profile/gearcheck": "signup",
     "/api/profile/user": "roster",
     "/api/characters": "roster",
     "/api/characters/log-suggestions": "roster",

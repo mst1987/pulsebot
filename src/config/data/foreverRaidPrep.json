@@ -1,0 +1,307 @@
+{
+    "items": {
+        "2892": {"kind": "weapon", "de": "Tödliches Gift", "en": "Deadly Poison"},
+        "3824": {"kind": "weapon", "de": "Schattenöl", "en": "Shadow Oil"},
+        "3826": {"kind": "elixir", "de": "Trollblutelixier", "en": "Troll's Blood Elixir"},
+        "3829": {"kind": "weapon", "de": "Frostöl", "en": "Frost Oil"},
+        "5633": {"kind": "potion", "de": "Großer Wuttrank", "en": "Great Rage Potion"},
+        "5634": {"kind": "potion", "de": "Trank der freien Aktion", "en": "Free Action Potion"},
+        "6373": {"kind": "elixir", "de": "Elixier der Feuermacht", "en": "Elixir of Fire Power"},
+        "6947": {"kind": "weapon", "de": "Sofort wirkendes Gift", "en": "Instant Poison"},
+        "7676": {"kind": "potion", "de": "Disteltee", "en": "Thistle Tea"},
+        "8411": {"kind": "elixir", "de": "Lungensaft-Cocktail", "en": "Lung Juice Cocktail"},
+        "8412": {"kind": "elixir", "de": "Gemahlene Skorpokinhaltsstoffprobe", "en": "Ground Scorpok Assay"},
+        "8423": {"kind": "elixir", "de": "Zerebralkortexverbund", "en": "Cerebral Cortex Compound"},
+        "8424": {"kind": "elixir", "de": "Muskelmagen-Kaugummi", "en": "Gizzard Gum"},
+        "8928": {"kind": "weapon", "de": "Sofort wirkendes Gift VI", "en": "Instant Poison VI"},
+        "8985": {"kind": "weapon", "de": "Tödliches Gift IV", "en": "Deadly Poison IV"},
+        "9088": {"kind": "elixir", "de": "Arthas' Gabe", "en": "Gift of Arthas"},
+        "9179": {"kind": "elixir", "de": "Elixier der großen Intelligenz", "en": "Elixir of Greater Intellect"},
+        "9187": {"kind": "elixir", "de": "Elixier der großen Beweglichkeit", "en": "Elixir of Greater Agility"},
+        "9206": {"kind": "elixir", "de": "Elixier der großen Stärke", "en": "Elixir of Greater Strength"},
+        "9224": {"kind": "potion", "de": "Trank des Dämonentötens", "en": "Potion of Demon Slaying"},
+        "9264": {"kind": "elixir", "de": "Elixier der Schattenmacht", "en": "Elixir of Shadow Power"},
+        "9421": {"kind": "potion", "de": "Erheblicher Gesundheitsstein", "en": "Major Healthstone"},
+        "12217": {"kind": "food", "de": "Drachenodemchili", "en": "Dragonbreath Chili"},
+        "12404": {"kind": "weapon", "de": "Verdichteter Wetzstein", "en": "Dense Sharpening Stone"},
+        "12451": {"kind": "elixir", "de": "Kraft des Juju", "en": "Juju Power"},
+        "12455": {"kind": "other", "de": "Glut des Juju", "en": "Juju Ember"},
+        "12460": {"kind": "elixir", "de": "Macht des Juju", "en": "Juju Might"},
+        "12643": {"kind": "weapon", "de": "Verdichteter Gewichtsstein", "en": "Dense Weightstone"},
+        "12662": {"kind": "potion", "de": "Dämonische oder Dunkle Rune", "en": "Demonic Rune"},
+        "12820": {"kind": "elixir", "de": "Feuerwasser der Winterfelle", "en": "Winterfall Firewater"},
+        "13442": {"kind": "potion", "de": "Mächtiger Wuttrank", "en": "Mighty Rage Potion"},
+        "13444": {"kind": "potion", "de": "Erheblicher Manatrank", "en": "Major Mana Potion"},
+        "13445": {"kind": "elixir", "de": "Elixier der großen Verteidigung", "en": "Elixir of Greater Defense"},
+        "13446": {"kind": "potion", "de": "Erheblicher Heiltrank", "en": "Major Healing Potion"},
+        "13447": {"kind": "elixir", "de": "Elixier der Weisen", "en": "Elixir of the Sages"},
+        "13452": {"kind": "elixir", "de": "Elixier des Mungos", "en": "Elixir of the Mongoose"},
+        "13454": {"kind": "elixir", "de": "Großes Arkanelixier", "en": "Greater Arcane Elixir"},
+        "13455": {"kind": "potion", "de": "Großer Steinschildtrank", "en": "Greater Stoneshield Potion"},
+        "13457": {"kind": "potion", "de": "Großer Feuerschutztrank", "en": "Greater Fire Protection Potion"},
+        "13510": {"kind": "flask", "de": "Fläschchen der Titanen", "en": "Flask of the Titans"},
+        "13511": {"kind": "flask", "de": "Fläschchen mit destillierter Weisheit", "en": "Flask of Distilled Wisdom"},
+        "13512": {"kind": "flask", "de": "Fläschchen mit oberster Macht", "en": "Flask of Supreme Power"},
+        "13513": {"kind": "flask", "de": "Fläschchen mit chromatischem Widerstand", "en": "Flask of Chromatic Resistance"},
+        "13603": {"kind": "weapon", "de": "Erheblicher Zauberstein", "en": "Major Spellstone"},
+        "13701": {"kind": "weapon", "de": "Erheblicher Feuerstein", "en": "Major Firestone"},
+        "13928": {"kind": "food", "de": "Gegrillter Kalmar", "en": "Grilled Squid"},
+        "13934": {"kind": "food", "de": "Machtfischsteak", "en": "Mightfish Steak"},
+        "13935": {"kind": "food", "de": "Gebackener Lachs", "en": "Baked Salmon"},
+        "17708": {"kind": "elixir", "de": "Elixier der Frostmacht", "en": "Elixir of Frost Power"},
+        "18253": {"kind": "potion", "de": "Erheblicher Verjüngungstrank", "en": "Major Rejuvenation Potion"},
+        "18262": {"kind": "weapon", "de": "Elementarwetzstein", "en": "Elemental Sharpening Stone"},
+        "20004": {"kind": "elixir", "de": "Erhebliches Trollblutelixier", "en": "Major Troll's Blood Elixir"},
+        "20007": {"kind": "elixir", "de": "Magierblutelixier", "en": "Mageblood Elixir"},
+        "20008": {"kind": "potion", "de": "Trank der lebhaften Aktion", "en": "Living Action Potion"},
+        "20747": {"kind": "weapon", "de": "Geringes Manaöl", "en": "Lesser Mana Oil"},
+        "20748": {"kind": "weapon", "de": "Hervorragendes Manaöl", "en": "Brilliant Mana Oil"},
+        "20749": {"kind": "weapon", "de": "Hervorragendes Zauberöl", "en": "Brilliant Wizard Oil"},
+        "20750": {"kind": "weapon", "de": "Zauberöl", "en": "Wizard Oil"},
+        "21023": {"kind": "food", "de": "Dirges abgefahrene Chimaerokkoteletts", "en": "Dirge's Kickin' Chimaerok Chops"},
+        "21546": {"kind": "elixir", "de": "Elixier der heiligen Kraft", "en": "Elixir of Holy Power"},
+        "247755": {"kind": "elixir", "de": "Elixier der schwachen Gewalt", "en": "Elixir of Minor Force"},
+        "249870": {"kind": "food", "de": "Tee des Weisen", "en": "Sage's Tea"},
+        "249876": {"kind": "food", "de": "Heftiger Smoothie", "en": "Wicked Smoothie"},
+        "250066": {"kind": "food", "de": "Erhabener Rollbraten", "en": "Soaring Pamplona"},
+        "250068": {"kind": "food", "de": "Pikanter Schildkröteneintopf", "en": "Savory Turtle Stew"},
+        "250071": {"kind": "food", "de": "Dampfendes Hirschsteak", "en": "Steaming Stag Steak"},
+        "250072": {"kind": "food", "de": "Flinkschlagsteak", "en": "Swiftstrike Steak"},
+        "250328": {"kind": "elixir", "de": "Elixier der Gerissenheit", "en": "Elixir of Cunning"},
+        "250329": {"kind": "elixir", "de": "Elixier der Phalanx", "en": "Elixir of the Phalanx"},
+        "250333": {"kind": "elixir", "de": "Großes Klerikerelixier", "en": "Greater Cleric's Elixir"},
+        "250334": {"kind": "elixir", "de": "Elixier der Seelenstärke", "en": "Elixir of Fortitude"},
+        "250335": {"kind": "elixir", "de": "Elixier der großen Seelenstärke", "en": "Elixir of Greater Fortitude"},
+        "250337": {"kind": "elixir", "de": "Elixier der Eule", "en": "Elixir of the Owl"},
+        "250338": {"kind": "elixir", "de": "Elixier der Weisen", "en": "Elixir of Sages"},
+        "250341": {"kind": "elixir", "de": "Großes Magierblutelixier", "en": "Greater Mageblood Elixir"},
+        "250343": {"kind": "elixir", "de": "Elixier der Naturmacht", "en": "Elixir of Nature Power"},
+        "250348": {"kind": "elixir", "de": "Elixier des Wals", "en": "Elixir of the Whale"},
+        "250350": {"kind": "elixir", "de": "Elixier der Wildheit", "en": "Elixir of Ferocity"},
+        "250351": {"kind": "elixir", "de": "Elixier des Grizzlybären", "en": "Elixir of the Grizzly"},
+        "250937": {"kind": "potion", "de": "Erheblicher Trank des Zauberschlags", "en": "Major Spellblasting Potion"},
+        "250943": {"kind": "potion", "de": "Erheblicher Trank der Raserei", "en": "Major Frenzy Potion"},
+        "250949": {"kind": "potion", "de": "Erheblicher Trank des Heilers", "en": "Major Mender's Potion"},
+        "250950": {"kind": "potion", "de": "Trank des giftigen Blutes", "en": "Potion of Venomous Blood"},
+        "250951": {"kind": "potion", "de": "Trank des ätzenden Dunstes", "en": "Caustic Smog Potion"},
+        "250953": {"kind": "potion", "de": "Drachenfeuertrank", "en": "Dragonfire Potion"},
+        "250954": {"kind": "potion", "de": "Trank der Elementarbannung", "en": "Potion of Elemental Purging"},
+        "250955": {"kind": "potion", "de": "Trank des Wildtiertötens", "en": "Potion of Beast Slaying"},
+        "274273": {"kind": "flask", "de": "Fläschchen der natürlichen Genauigkeit", "en": "Flask of Natural Accuracy"},
+        "274274": {"kind": "flask", "de": "Fläschchen der natürlichen Aggression", "en": "Flask of Natural Aggression"},
+        "274275": {"kind": "flask", "de": "Fläschchen der natürlichen Präzision", "en": "Flask of Natural Precision"},
+        "274276": {"kind": "flask", "de": "Fläschchen der natürlichen Schnelligkeit", "en": "Flask of Natural Swiftness"}
+    },
+    "specs": {
+        "Warrior-Arms": {
+            "flask": {"best": [274275], "ok": [13510, 13512]},
+            "food": {"best": [13934], "ok": [250071, 21023]},
+            "weapon": {"best": [12643, 12404], "ok": []},
+            "potions": {"best": [13442], "ok": []}
+        },
+        "Warrior-Fury": {
+            "flask": {"best": [274275], "ok": [13510, 13512]},
+            "food": {"best": [13934], "ok": [250071, 21023]},
+            "weapon": {"best": [12643, 12404], "ok": []},
+            "potions": {"best": [13442], "ok": []}
+        },
+        "Warrior-Protection": {
+            "flask": {"best": [274275], "ok": [13510, 13513]},
+            "elixirs": {"best": [12451, 13452, 250329, 12460, 9088, 247755, 3826], "ok": [9206, 250351, 9187, 250328, 250335, 12820, 13445]},
+            "weapon": {"best": [12643, 12404], "ok": [3829, 3824]},
+            "potions": {"best": [13455, 250943, 13446], "ok": [13442, 5633, 5634, 20008, 9421]}
+        },
+        "Paladin-Protection": {
+            "flask": {"best": [13510], "ok": [274275, 13512, 13513]},
+            "food": {"best": [250068], "ok": [13935]},
+            "elixirs": {"best": [13454, 21546, 250329, 13452, 12451, 12460, 9088, 250341], "ok": [250337, 250338, 250351, 250350, 9206, 9187, 250335, 13445, 247755, 12820]},
+            "weapon": {"best": [3829, 3824], "ok": [20750]},
+            "potions": {"best": [250937, 13455, 13444, 13446], "ok": [5634, 20008, 18253, 12662, 9421]}
+        },
+        "Paladin-Holy": {
+            "flask": {"best": [13511], "ok": []},
+            "elixirs": {"best": [250333], "ok": []},
+            "weapon": {"best": [20749], "ok": []},
+            "potions": {"best": [250949, 13444], "ok": []}
+        },
+        "Paladin-Retribution": {
+            "flask": {"best": [13512], "ok": []},
+            "food": {"best": [13935], "ok": []},
+            "elixirs": {"best": [250351, 13454, 21546, 13452, 12460, 250341], "ok": [250337, 250338, 12820]},
+            "weapon": {"best": [20749], "ok": []},
+            "potions": {"best": [250937, 250943, 13444], "ok": [5634, 12662]}
+        },
+        "Hunter-BeastMastery": {
+            "flask": {"best": [274274], "ok": [274273]},
+            "food": {"best": [250072, 13934], "ok": [12217]},
+            "elixirs": {"best": [250328, 13452, 12460, 8412, 250341, 250335], "ok": [250338, 9179]},
+            "weapon": {"best": [20748], "ok": []},
+            "potions": {"best": [250943, 13444, 12662], "ok": [250955]}
+        },
+        "Hunter-Marksmanship": {
+            "flask": {"best": [274274], "ok": [274273]},
+            "food": {"best": [250072, 13934], "ok": [12217]},
+            "elixirs": {"best": [250328, 13452, 12460, 8412, 250341, 250335], "ok": [250338, 9179]},
+            "weapon": {"best": [20748], "ok": []},
+            "potions": {"best": [250943, 13444, 12662], "ok": [250955]}
+        },
+        "Hunter-Survival": {
+            "flask": {"best": [274274], "ok": [274275]},
+            "food": {"best": [250072, 13934], "ok": [12217]},
+            "elixirs": {"best": [13452, 250328, 9206, 12460, 8412, 250341, 250335], "ok": [250338, 9179]},
+            "weapon": {"best": [18262, 12404], "ok": []},
+            "potions": {"best": [250943, 13444, 12662], "ok": [250955]}
+        },
+        "Priest-Holy": {
+            "flask": {"best": [13511], "ok": [274276, 13513]},
+            "food": {"best": [13935], "ok": [250066]},
+            "elixirs": {"best": [20007, 13447], "ok": []},
+            "weapon": {"best": [20748], "ok": []},
+            "potions": {"best": [13444, 12662], "ok": []}
+        },
+        "Priest-Shadow": {
+            "flask": {"best": [13512], "ok": []},
+            "food": {"best": [13935], "ok": []},
+            "elixirs": {"best": [250337, 13454, 250341, 9264, 250335], "ok": [250329, 20004, 13445, 8423, 250338, 250348]},
+            "weapon": {"best": [20750], "ok": []},
+            "potions": {"best": [250937, 13444, 12662, 13446], "ok": [250954, 250953]}
+        },
+        "Shaman-Elemental": {
+            "flask": {"best": [13512], "ok": []},
+            "food": {"best": [13935], "ok": []},
+            "elixirs": {"best": [250337, 250343, 13454, 250341], "ok": []},
+            "weapon": {"best": [20749], "ok": []},
+            "potions": {"best": [250937], "ok": []}
+        },
+        "Shaman-Enhancement": {
+            "flask": {"best": [13512], "ok": []},
+            "food": {"best": [13934, 13928, 250066], "ok": [12217]},
+            "elixirs": {"best": [250351, 13452, 9206, 250350], "ok": []},
+            "potions": {"best": [250943, 250937], "ok": []}
+        },
+        "Shaman-Restoration": {
+            "flask": {"best": [13511], "ok": []},
+            "food": {"best": [249870], "ok": []},
+            "elixirs": {"best": [250333, 250341, 250337, 250338, 250329, 8424], "ok": [250348, 3826]},
+            "weapon": {"best": [20748, 20749], "ok": []},
+            "potions": {"best": [250949, 13444, 12662], "ok": []}
+        },
+        "Mage-Arcane": {
+            "flask": {"best": [13512], "ok": []},
+            "food": {"best": [13935], "ok": []},
+            "elixirs": {"best": [13454, 250341, 250335, 250338], "ok": [250337, 250348, 250351, 13452, 250329]},
+            "weapon": {"best": [20750, 20749], "ok": []},
+            "potions": {"best": [250937, 13444, 12662, 13446], "ok": []}
+        },
+        "Mage-Fire": {
+            "flask": {"best": [13512], "ok": []},
+            "food": {"best": [13935], "ok": []},
+            "elixirs": {"best": [13454, 6373, 250341, 250335, 250338], "ok": [250337, 250348, 250351, 13452, 250329]},
+            "weapon": {"best": [20750, 20749], "ok": []},
+            "potions": {"best": [250937, 13444, 12662, 13446], "ok": []}
+        },
+        "Mage-Frost": {
+            "flask": {"best": [13512], "ok": []},
+            "food": {"best": [13935], "ok": []},
+            "elixirs": {"best": [13454, 17708, 250341, 250335, 250338], "ok": [250337, 250348, 250351, 13452, 250329]},
+            "weapon": {"best": [20750, 20749], "ok": []},
+            "potions": {"best": [250937, 13444, 12662, 13446], "ok": []}
+        },
+        "Warlock-Affliction": {
+            "flask": {"best": [13512], "ok": [274274]},
+            "food": {"best": [13935], "ok": []},
+            "elixirs": {"best": [13454, 9264, 250337, 250341, 250335, 8423], "ok": [250338, 250348]},
+            "weapon": {"best": [13603, 20750], "ok": []},
+            "potions": {"best": [250937, 13444, 12662, 13446, 9421], "ok": [20008, 18253]}
+        },
+        "Warlock-Demonology": {
+            "flask": {"best": [13512], "ok": [274274]},
+            "food": {"best": [13935], "ok": []},
+            "elixirs": {"best": [13454, 9264, 6373, 250337, 250341, 250335, 8423], "ok": [250338, 250348]},
+            "weapon": {"best": [13603, 20750], "ok": []},
+            "potions": {"best": [250937, 13444, 12662, 13446, 9421], "ok": [20008, 18253]}
+        },
+        "Warlock-Destruction": {
+            "flask": {"best": [13512], "ok": [274274]},
+            "food": {"best": [13935], "ok": []},
+            "elixirs": {"best": [13454, 9264, 6373, 250337, 250341, 250335, 8423], "ok": [250338, 250348]},
+            "weapon": {"best": [13701, 20750], "ok": []},
+            "potions": {"best": [250937, 13444, 12662, 13446, 9421], "ok": [20008, 18253]}
+        },
+        "Druid-Balance": {
+            "flask": {"best": [13512], "ok": [274273, 274274, 274276, 13511, 13513]},
+            "food": {"best": [13935], "ok": [250066]},
+            "elixirs": {"best": [250337, 250341, 13454, 250343, 250338, 250335], "ok": [250348, 20004, 13445]},
+            "weapon": {"best": [20749], "ok": []},
+            "potions": {"best": [250937, 250954, 13444, 12662], "ok": [250953, 250951, 250950, 5634, 20008]}
+        },
+        "Druid-Feral": {
+            "flask": {"best": [274274], "ok": [13510, 274275]},
+            "food": {"best": [250071, 250072], "ok": [13934]},
+            "elixirs": {"best": [250351, 13452, 250337, 250348, 12460, 250334, 20004], "ok": [250350, 9206, 250328, 12820, 8412]},
+            "weapon": {"best": [12404, 12643], "ok": [3829, 3824]},
+            "potions": {"best": [13442, 250943, 12662, 13444], "ok": []}
+        },
+        "Druid-Guardian": {
+            "flask": {"best": [13510], "ok": [274275, 13513]},
+            "elixirs": {"best": [12451, 13452, 250329, 12460, 9088, 247755, 3826, 8411], "ok": [9206, 250351, 9187, 250328, 250335, 12820, 13445, 250341]},
+            "weapon": {"best": [12643, 12404], "ok": []},
+            "potions": {"best": [13455, 13446, 9421], "ok": [13442, 5633, 250943, 5634, 20008]}
+        },
+        "Druid-Restoration": {
+            "flask": {"best": [13511], "ok": [274276, 274274]},
+            "food": {"best": [249870, 249876], "ok": []},
+            "elixirs": {"best": [250333, 250341, 250338, 250329, 8424], "ok": [13447, 250348, 250337, 250335, 3826]},
+            "weapon": {"best": [20749, 20747], "ok": []},
+            "potions": {"best": [250949, 13444, 12662], "ok": [18253, 20008]}
+        },
+        "Rogue-Assassination": {
+            "flask": {"best": [274273], "ok": [274274, 274275, 274276]},
+            "food": {"best": [13928], "ok": [13934, 250072, 12217]},
+            "elixirs": {"best": [13452], "ok": [9187, 9206, 12451, 12460, 12820, 8412, 250335, 250329]},
+            "weapon": {"best": [8928, 8985], "ok": [18262, 2892, 6947]},
+            "potions": {"best": [250943, 250953, 250951, 13446], "ok": [250955, 7676, 9224]}
+        },
+        "Rogue-Combat": {
+            "flask": {"best": [274273], "ok": [274274, 274275, 274276]},
+            "food": {"best": [13928], "ok": [13934, 250072, 12217]},
+            "elixirs": {"best": [13452], "ok": [9187, 9206, 12451, 12460, 12820, 8412, 250335, 250329]},
+            "weapon": {"best": [8928, 8985], "ok": [18262, 2892, 6947]},
+            "potions": {"best": [250943, 250953, 250951, 13446], "ok": [250955, 7676, 9224]}
+        },
+        "Rogue-Subtlety": {
+            "flask": {"best": [274273], "ok": [274274, 274275, 274276]},
+            "food": {"best": [13928], "ok": [13934, 250072, 12217]},
+            "elixirs": {"best": [13452], "ok": [9187, 9206, 12451, 12460, 12820, 8412, 250335, 250329]},
+            "weapon": {"best": [8928, 8985], "ok": [18262, 2892, 6947]},
+            "potions": {"best": [250943, 250953, 250951, 13446], "ok": [250955, 7676, 9224]}
+        }
+    },
+    "raids": {
+        "forever-ony": {
+            "name": {"de": "Onyxia", "en": "Onyxia"},
+            "items": [
+                {"itemId": 13457, "why": {"de": "Fängt Feuerschaden ab, wirkt 2 Minuten. Zeitpunkt: Method sagt Phase 2, conquestcapped direkt vor dem Pull.", "en": "Absorbs fire damage for 2 minutes. When: Method says phase 2, conquestcapped right before the pull."}},
+                {"itemId": 12455, "why": {"de": "+15 Feuerwiderstand für 10 Minuten.", "en": "+15 fire resistance for 10 minutes."}},
+                {"itemId": 13513, "roles": ["tank", "healer"], "why": {"de": "+25 auf alle Widerstände für 2 Stunden.", "en": "+25 to all resistances for 2 hours."}}
+            ],
+            "note": {"de": "Die natürlichen Fläschchen geben in Onyxias Hort nur +30 Ausdauer, ihr Bonus von 2 % gilt hier nicht.", "en": "The natural flasks only give +30 stamina in Onyxia's Lair, their 2% bonus does not apply here."}
+        },
+        "forever-barrow": {
+            "name": {"de": "Barrow Deeps", "en": "Barrow Deeps"},
+            "items": [],
+            "note": {"de": "Die natürlichen Fläschchen geben hier zusätzlich 2 %.", "en": "The natural flasks give an extra 2% here."}
+        },
+        "forever-hyjal": {
+            "name": {"de": "Hyjal", "en": "Hyjal"},
+            "items": [],
+            "note": {"de": "Die natürlichen Fläschchen geben hier zusätzlich 2 %.", "en": "The natural flasks give an extra 2% here."}
+        }
+    },
+    "hints": {
+        "flask": {"de": "Fläschchen halten 2 Stunden und bleiben über den Tod hinaus.", "en": "Flasks last 2 hours and stay through death."},
+        "elixirs": {"de": "Elixiere stapeln sich, je Wert zählt nur das stärkste.", "en": "Elixirs stack, per stat only the strongest counts."},
+        "weapon": {"de": "Gifte und Öle halten 30 Minuten.", "en": "Poisons and oils last 30 minutes."},
+        "potions": {"de": "Tränke teilen sich 2 Minuten Abklingzeit.", "en": "Potions share a 2 minute cooldown."}
+    }
+}

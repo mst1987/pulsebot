@@ -51,6 +51,7 @@ const AREAS = {
     "softres.js": require("../../../src/config/botText/de/softres"),
     "roster.js": require("../../../src/config/botText/de/roster"),
     "twitch.js": require("../../../src/config/botText/de/twitch"),
+    "gearcheck.js": require("../../../src/config/botText/de/gearcheck"),
 };
 
 describe("config/botText/de", () => {
