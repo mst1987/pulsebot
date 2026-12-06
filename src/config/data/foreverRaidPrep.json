@@ -305,6 +305,6 @@
         "flask": {"de": "Fläschchen halten 2 Stunden und bleiben über den Tod hinaus.", "en": "Flasks last 2 hours and stay through death."},
         "elixirs": {"de": "Elixiere stapeln sich, je Wert zählt nur das stärkste.", "en": "Elixirs stack, per stat only the strongest counts."},
         "weapon": {"de": "Gifte und Öle halten 30 Minuten.", "en": "Poisons and oils last 30 minutes."},
-        "potions": {"de": "Tränke teilen sich 2 Minuten Abklingzeit.", "en": "Potions share a 2 minute cooldown."}
+        "potions": {"de": "Tränke teilen sich 2 Minuten Abklingzeit, Runen und Gesundheitsstein haben eine eigene.", "en": "Potions share a 2 minute cooldown, runes and healthstones have their own."}
     }
 }
