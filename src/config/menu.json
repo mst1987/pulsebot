@@ -24,5 +24,5 @@
     { "id": "settings", "label": "Einstellungen", "href": "/settings", "group": "System", "areas": ["settings"], "neutral": true, "icon": "settings" },
     { "id": "settingsAll", "label": "Einstellungen", "href": "/settings/all", "group": "System", "areas": [], "adminOnly": true, "neutral": true, "scope": "all", "area": "settings", "icon": "settings" },
     { "id": "system", "label": "Systemstatus", "href": "/system", "group": "System", "areas": [], "adminOnly": true, "neutral": true, "scope": "all", "icon": "system" },
-    { "id": "commandStats", "label": "Befehle", "href": "/system/commands", "group": "System", "areas": [], "adminOnly": true, "neutral": true, "scope": "all", "area": "system", "icon": "system" }
+    { "id": "commandStats", "label": "Befehle", "href": "/system/commands", "group": "System", "areas": [], "adminOnly": true, "neutral": true, "scope": "all", "area": "system", "icon": "commands" }
 ]
