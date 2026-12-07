@@ -536,3 +536,5 @@ The bot compresses its own text answers with brotli/gzip (`src/web/http/compress
 ## Reverse proxy: upload size
 
 A reverse proxy in front of the bot (nginx) has its own body limit: `client_max_body_size` defaults to **1 MB** and answers larger uploads with an HTML "413 Request Entity Too Large" before the bot ever sees them. The bot's own limit for room maps is 3 MB, so the browser shrinks every map to at most 900 KB first (`lib/raidplan/board/mapImage.ts`, `MAP_TARGET_BYTES`), and the client turns a 413 / 502 / 503 / 504 answer without JSON into a readable message (the HTML only goes to the browser console). If bigger files should get through, raise the limit **in the proxy config** (outside this repo), e.g. `location /api/raidplan/ { client_max_body_size 4m; }`; the client-side shrinking stays below it either way.
+
+The Gear Finder's item file (`POST /api/system/forever-items`, about 4 MB, bot limit 15 MB) cannot be shrunk: it needs its own block, e.g. `location /api/system/forever-items { client_max_body_size 16m; … }` with the same `proxy_pass` as `/` (docs/gear-finder.md).

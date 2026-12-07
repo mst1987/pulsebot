@@ -1,0 +1,70 @@
+# Gear Finder (WoW Forever)
+
+Der Gear Finder zeigt einem Raider, welche Items seine Klasse in WoW Forever tragen kann, und vergleicht sie mit
+dem, was sein Charakter gerade trägt. Begonnen mit Krieger (Schutz); weitere Klassen kommen über `CLASSES` in
+`src/services/characters/gearFinder.js`.
+
+Der Weg der Daten: **Generator** (lokal, liest den Spielclient) → **Upload** durch einen Super-Admin →
+`data/forever-items.json` auf dem Server → **Lese-API** für die Web-Seite.
+
+## Quellen
+
+- **DB2-Tabellen von wago.tools** zum Client-Build (CSV): `Item`, `ItemSparse` (auch deDE), `ItemEffect`,
+  `ItemXItemEffect`, die Appearance-Tabellen, die Formel-Tabellen (`RandPropPoints`, Rüstung, Waffenschaden) und die
+  Spell-Tabellen für die Effekt-Texte — die Liste steht in `CSV_TABLES` (`scripts/forever-items/tables.js`).
+- **Hotfix-Cache des Clients** `<WoW>/_forever_/Cache/ADB/enUS/DBCache.bin` (und `deDE/DBCache.bin` für deutsche
+  Namen): Forever ändert Items per Hotfix, die nur dort stehen. Der Client wird **nur gelesen**.
+- **Icon-Namen** aus der wowdev-Community-Listfile (Datei-ID → Name).
+- **Verworfen:** Blizzard-API, ForeverDB und Wowhead — alle drei kennen den Forever-Stand nicht verlässlich.
+
+## Generator (`npm run forever:items`)
+
+`scripts/forever-items/build.js [--client <ADB-Ordner>] [--out <datei>] [--build <version>]`. Ohne `--build` leitet
+er den Build aus dem Hotfix-Cache ab (`sources.resolveBuild`). Downloads landen in `data/cache/forever-items/` (git-ignoriert), das Ergebnis
+standardmäßig in `data/cache/forever-items/items-forever.json` (rund 13 000 Items, etwa 4 MB).
+
+**Die Item-Datei kommt nie ins Repo** (das Repo ist öffentlich); die Tests nutzen eine Handvoll Items als
+Fixture. Bausteine: `adb.js` (DBCache.bin lesen), `csv.js`/`tables.js` (Tabellen laden), `formulas.js`/`arith.js`
+(Werte je Item-Level), `effects.js`/`spellText.js` (Effekte und ihr Text), `statNames.js`, `icons.js`,
+`assemble.js` (Datei zusammensetzen, rein), `sources.js` (Downloads).
+
+### Format 3
+
+```js
+{ format: 3, game: "forever", build: "1.60.1.71309",
+  items: [{ id, name: { en, de }, slot, inv, cls, sub, ilvl, q, reqLevel, icon, iconId, classes, set,
+            stats, armor, weapon, effects: [{ cat, value, unit, proc, conditional, asStat, text: { en, de } }] }] }
+```
+
+Nur Rüstung (`cls` 4) und Waffen (`cls` 2) mit Ausrüstungsplatz. `classes` ist die `AllowableClass`-Maske
+(-1 oder 0 = alle), `de` ist `null`, wenn der Cache keinen deutschen Namen kennt.
+
+## Upload (System, nur Super-Admins)
+
+- `GET /api/system/forever-items` → `{ present, count, build, uploadedAt, uploadedBy }`.
+- `POST /api/system/forever-items` (CSRF), Rumpf = die Datei, eigenes Limit **15 MB**
+  (`apiRoutes/system/foreverItems.js`). Geprüft: `format` 3, mehr als 1000 Items, je Item `id`, `name.en`, `slot`,
+  `cls`, `sub`, `ilvl`, `q`. Antwort `{ ok, count, build, uploadedAt }`, sonst 400 mit `too_large`, `bad_json`,
+  `bad_format`, `too_few` oder `bad_item` („Item Nr. N: …“) — dann bleibt der alte Stand.
+- Gespeichert atomar in `data/forever-items.json` (`stores/loot/foreverItemsStore.js`):
+  `{ format, build, game, uploadedAt, uploadedBy, count, items }`. Eine Datei in einem anderen Format gilt als
+  nicht vorhanden.
+- **Prod-Proxy:** nginx lässt ohne eigene Regel nur 1 MB durch (docs/deployment.md). Für den Upload braucht es
+  `location /api/system/forever-items { client_max_body_size 16m; … }` in der Proxy-Konfiguration (außerhalb des
+  Repos, setzt der Nutzer).
+
+## Lese-API (Vertrag mit dem Web-Client)
+
+Beide Routen: Bereich `signup`, `scope: "all"` (Begründung in docs/permissions.md), Antwort im üblichen
+`{ data }`-Umschlag. Der vollständige Vertrag steht oben in `src/web/apiRoutes/roster/gearFinder.js`.
+
+- `GET /api/gearfinder/items?class=warrior` → `{ build, uploadedAt, items }`, nur was die Klasse tragen kann
+  (Platte, Schilde, Umhänge, Hals, Ringe, Schmuck, ihre Waffenarten; ab Qualität 2; keine Hemden und Wappenröcke;
+  die Klassenmaske des Items zählt). Ohne Upload 200 `{ build: null, uploadedAt: null, items: [] }`. ETag +
+  `Cache-Control: private, no-cache`, passendes `If-None-Match` → 304. Andere Klasse → 400 `bad_class`.
+  Die Liste je Upload und Klasse wird einmal berechnet und gehalten.
+- `GET /api/profile/gearfinder/equipped?character=<profileKey>` → `{ character, sheet, equipped: [{ slot, itemId,
+  enchant }] }` für einen **eigenen** Charakter aus „Mein Profil“; die Ausrüstung kommt aus der Forever-Armory wie
+  beim Gearcheck (`services/characters/characterArmory.js`). Ein Charakter einer anderen Version → 400
+  `not_forever`; ohne Charakter 404 `no_character`, unbekannter Schlüssel 404 `unknown_character`. Ohne
+  `character` gilt der erste Charakter der Hauptversion (`pickCharacter`, wie beim Gearcheck).
