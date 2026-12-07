@@ -23,13 +23,16 @@ function readJsonBody(req) {
 }
 
 /**
- * Reads a raw request body up to `maxBytes`. Resolves `null` when it is bigger
- * (the connection is cut, nothing more is buffered), else a Buffer (empty on error).
+ * Reads a raw request body up to `maxBytes`. Resolves `null` when it is bigger, else a Buffer
+ * (empty on error). By default an oversized body cuts the connection; with `drain` (a byte count)
+ * the rest is read and thrown away up to that many bytes in all, so the caller can still answer
+ * 413 instead of the client seeing a network error - past `drain` the connection is cut after all.
  */
-function readRawBody(req, maxBytes) {
+function readRawBody(req, maxBytes, { drain = 0 } = {}) {
     return new Promise((resolve) => {
         const declared = Number(req.headers && req.headers["content-length"]);
-        if (Number.isFinite(declared) && declared > maxBytes) {
+        const cutAt = Math.max(maxBytes, drain);
+        if (Number.isFinite(declared) && declared > cutAt) {
             req.destroy();
             return resolve(null);
         }
@@ -37,9 +40,15 @@ function readRawBody(req, maxBytes) {
         let size = 0;
         let tooBig = false;
         req.on("data", (chunk) => {
-            if (tooBig) return;
             size += chunk.length;
-            if (size > maxBytes) { tooBig = true; req.destroy(); return; }
+            if (size > cutAt) { tooBig = true; req.destroy(); return; }
+            if (tooBig) return;
+            if (size > maxBytes) {
+                tooBig = true;
+                chunks.length = 0;
+                if (!drain) req.destroy();
+                return;
+            }
             chunks.push(chunk);
         });
         req.on("end", () => resolve(tooBig ? null : Buffer.concat(chunks)));

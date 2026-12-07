@@ -46,8 +46,14 @@ describe("services/characters/gearFinder", () => {
             ["a trinket", item(6, { slot: "trinket", sub: 0 }), true],
             ["a sword", item(7, { slot: "onehand", cls: 2, sub: 7 }), true],
             ["a crossbow", item(8, { slot: "ranged", cls: 2, sub: 18 }), true],
-            ["mail", item(9, { sub: 3 }), false],
-            ["cloth on the chest", item(10, { sub: 1 }), false],
+            ["mail", item(9, { sub: 3 }), true],
+            ["cloth on the chest", item(10, { sub: 1 }), true],
+            ["leather", item(23, { sub: 2 }), true],
+            ["a libram", item(24, { slot: "relic", sub: 7 }), false],
+            ["an idol", item(25, { slot: "relic", sub: 8 }), false],
+            ["a totem", item(26, { slot: "relic", sub: 9 }), false],
+            ["a glaive", item(27, { slot: "onehand", cls: 2, sub: 9 }), false],
+            ["a polearm", item(28, { slot: "twohand", cls: 2, sub: 6 }), true],
             ["a wand", item(11, { slot: "ranged", cls: 2, sub: 19 }), false],
             ["a fishing pole", item(12, { slot: "twohand", cls: 2, sub: 20 }), false],
             ["a held-in-off-hand item", item(13, { slot: "holdable", sub: 0 }), false],
@@ -103,7 +109,7 @@ describe("services/characters/gearFinder", () => {
         });
 
         it("lists what the class can wear, with build and upload time", () => {
-            upload([item(1), item(2, { sub: 1 }), item(3, { slot: "onehand", cls: 2, sub: 7 })], 1700000000000);
+            upload([item(1), item(2, { slot: "relic", sub: 7 }), item(3, { slot: "onehand", cls: 2, sub: 7 })], 1700000000000);
             const out = finder.itemsFor("Warrior");
             expect(out.build).toBe("1.60.1.71309");
             expect(out.uploadedAt).toBe(1700000000000);

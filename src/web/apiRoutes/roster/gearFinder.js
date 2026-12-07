@@ -6,7 +6,8 @@
 //       -> { build, uploadedAt, items: [item] }      ({ build: null, uploadedAt: null, items: [] } before an upload)
 //       item: { id, name: { en, de }, slot, inv, cls, sub, ilvl, q, reqLevel, icon, set, stats, armor, weapon,
 //               effects: [{ cat, value, unit, proc, conditional, asStat, text: { en, de } }] }
-//       Only what the class can wear: plate, shields, cloaks, necks, rings, trinkets and its weapon types,
+//       Only what the class can wear: its armour types (warrior: cloth, leather, mail, plate, shields), cloaks,
+//       necks, rings, trinkets and its weapon types (CLASSES in services/characters/gearFinder.js),
 //       quality 2 (green) and up, no shirts and tabards, the item's class restriction honoured.
 //       ETag + `Cache-Control: private, no-cache`: a request with a matching If-None-Match gets a bare 304.
 //       Errors: 400 `bad_class` (only "warrior" so far).

@@ -12,18 +12,23 @@ const VERSION = "forever";
 // Item classes and subclasses of the client's item tables (ItemClass/ItemSubClass).
 const ARMOR = 4;
 const WEAPON = 2;
-const PLATE = 4;
-const SHIELD = 6;
 // Armour of these slots counts whatever its material: cloaks are cloth, the rest has none.
 const ANY_MATERIAL = new Set(["back", "neck", "finger", "trinket"]);
 const NEVER = new Set(["shirt", "tabard"]);
 
-// Per class: its bit in the item's AllowableClass mask and the weapon subclasses it may use.
-// Warrior weapons: axes 0/1, bows 2, guns 3, maces 4/5, polearms 6, swords 7/8, staves 10,
-// fist weapons 13, daggers 15, thrown 16, crossbows 18; not: 9 obsolete, 11/12 exotic,
-// 14 misc, 17 spear, 19 wand, 20 fishing pole.
+// Per class: its bit in the item's AllowableClass mask and the armour and weapon subclasses it
+// may use. Warrior source: wago.tools build 1.60.1.71309 (SkillRaceClassInfo, SkillLine) and
+// the Warcraft Tavern guide for WoW Forever. Armour: cloth 1, leather 2, mail 3, shield 6 from
+// level 1, plate 4 from level 40; not the relics 7/8/9. Weapons: axes 0/1, maces 4/5,
+// swords 7/8, daggers 15, thrown 16 from the start, polearms 6 from level 20, staves 10,
+// fist weapons 13, bows 2, guns 3, crossbows 18 from a trainer; not: 9 glaives (absent in
+// Forever), 11/12 exotic, 14 misc, 17 spear, 19 wand, 20 fishing pole.
 const CLASSES = {
-    warrior: { mask: 1, weapons: new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18]) },
+    warrior: {
+        mask: 1,
+        armor: new Set([1, 2, 3, 4, 6]),
+        weapons: new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18]),
+    },
 };
 
 /** Whether `item` is a piece a character of `cls` (an entry of CLASSES) can wear. */
@@ -31,7 +36,7 @@ function wearable(item, cls) {
     if (!item || !item.slot || NEVER.has(item.slot) || !(item.q >= 2)) return false;
     const mask = Number(item.classes);
     if (mask !== -1 && mask !== 0 && Number.isFinite(mask) && !(mask & cls.mask)) return false;
-    if (item.cls === ARMOR) return item.sub === PLATE || item.sub === SHIELD || ANY_MATERIAL.has(item.slot);
+    if (item.cls === ARMOR) return cls.armor.has(item.sub) || ANY_MATERIAL.has(item.slot);
     if (item.cls === WEAPON) return cls.weapons.has(item.sub);
     return false;
 }

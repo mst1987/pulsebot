@@ -42,16 +42,19 @@ Nur Rüstung (`cls` 4) und Waffen (`cls` 2) mit Ausrüstungsplatz. `classes` ist
 ## Upload (System, nur Super-Admins)
 
 - `GET /api/system/forever-items` → `{ present, count, build, uploadedAt, uploadedBy }`.
-- `POST /api/system/forever-items` (CSRF), Rumpf = die Datei, eigenes Limit **15 MB**
-  (`apiRoutes/system/foreverItems.js`). Geprüft: `format` 3, mehr als 1000 Items, je Item `id`, `name.en`, `slot`,
-  `cls`, `sub`, `ilvl`, `q`. Antwort `{ ok, count, build, uploadedAt }`, sonst 400 mit `too_large`, `bad_json`,
-  `bad_format`, `too_few` oder `bad_item` („Item Nr. N: …“) — dann bleibt der alte Stand.
+- `POST /api/system/forever-items` (CSRF), Rumpf = die Datei (`apiRoutes/system/foreverItems.js`), **gzip-gepackt**
+  (`Content-Type: application/gzip` oder `Content-Encoding: gzip`; der Client packt mit
+  `CompressionStream("gzip")`) höchstens **1 MB** gepackt und **20 MB** entpackt, ungepackt höchstens 20 MB.
+  Format 3 packt auf rund 570 KB (4 MB roh), passt also ohne Kürzen. Entpackt wird mit `maxOutputLength`, eine
+  Zip-Bombe bricht beim Limit ab. Zu groß → 413 `too_large` (der Rumpf wird bis 32 MB gelesen und verworfen, damit
+  die Antwort ankommt), kaputtes gzip → 400 `bad_gzip`. Geprüft: `format` 3, mehr als 1000 Items, je Item `id`,
+  `name.en`, `slot`, `cls`, `sub`, `ilvl`, `q`. Antwort `{ ok, count, build, uploadedAt }`, sonst 400 mit
+  `bad_json`, `bad_format`, `too_few` oder `bad_item` („Item Nr. N: …“) — dann bleibt der alte Stand.
 - Gespeichert atomar in `data/forever-items.json` (`stores/loot/foreverItemsStore.js`):
   `{ format, build, game, uploadedAt, uploadedBy, count, items }`. Eine Datei in einem anderen Format gilt als
   nicht vorhanden.
-- **Prod-Proxy:** nginx lässt ohne eigene Regel nur 1 MB durch (docs/deployment.md). Für den Upload braucht es
-  `location /api/system/forever-items { client_max_body_size 16m; … }` in der Proxy-Konfiguration (außerhalb des
-  Repos, setzt der Nutzer).
+- **Prod-Proxy:** nginx lässt ohne eigene Regel nur 1 MB durch (docs/deployment.md). Der gepackte Upload bleibt
+  darunter, eine Server-Änderung ist nicht nötig.
 
 ## Lese-API (Vertrag mit dem Web-Client)
 
@@ -59,8 +62,11 @@ Beide Routen: Bereich `signup`, `scope: "all"` (Begründung in docs/permissions.
 `{ data }`-Umschlag. Der vollständige Vertrag steht oben in `src/web/apiRoutes/roster/gearFinder.js`.
 
 - `GET /api/gearfinder/items?class=warrior` → `{ build, uploadedAt, items }`, nur was die Klasse tragen kann
-  (Platte, Schilde, Umhänge, Hals, Ringe, Schmuck, ihre Waffenarten; ab Qualität 2; keine Hemden und Wappenröcke;
-  die Klassenmaske des Items zählt). Ohne Upload 200 `{ build: null, uploadedAt: null, items: [] }`. ETag +
+  (Krieger: Stoff, Leder, Kette, Platte, Schilde, Umhänge, Hals, Ringe, Schmuck und alle erlernbaren Waffenarten;
+  keine Relikte, Zauberstäbe, Angeln, „In der Schildhand“-Items; ab Qualität 2; keine Hemden und Wappenröcke; die
+  Klassenmaske des Items zählt). Quelle der Krieger-Liste: wago.tools Build 1.60.1.71309 (`SkillRaceClassInfo`,
+  `SkillLine`) und der Forever-Guide von Warcraft Tavern; Platte ab Stufe 40 und Stangenwaffen ab Stufe 20 filtert die
+  Liste nicht, jedes Item hat ohnehin `reqLevel`. Ohne Upload 200 `{ build: null, uploadedAt: null, items: [] }`. ETag +
   `Cache-Control: private, no-cache`, passendes `If-None-Match` → 304. Andere Klasse → 400 `bad_class`.
   Die Liste je Upload und Klasse wird einmal berechnet und gehalten.
 - `GET /api/profile/gearfinder/equipped?character=<profileKey>` → `{ character, sheet, equipped: [{ slot, itemId,
