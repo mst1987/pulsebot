@@ -128,7 +128,7 @@ describe("one menu for both front ends", () => {
             settings: "settings",
             settingsAll: "settings",
             system: "system",
-            commandStats: "system",
+            commandStats: "commands",
         });
     });
 
