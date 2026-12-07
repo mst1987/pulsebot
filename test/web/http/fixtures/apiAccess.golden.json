@@ -366,6 +366,7 @@
     "/api/settings/server-plans",
     "/api/system/backup",
     "/api/system/backup/snapshot",
+    "/api/system/command-usage",
     "/api/system/status"
   ],
   "serverAdmin": [

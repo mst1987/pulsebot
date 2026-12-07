@@ -35,7 +35,8 @@ export default function DataTable<T, K extends string>({ rows, columns, rowKey, 
     sort?: TableSort<K>;
     sortValue?: (row: T, key: K) => SortValue;
     onRowClick?: (row: T) => void;
-    rowClassName?: string;
+    /** One class for every row, or one per row (e.g. the selected one). */
+    rowClassName?: string | ((row: T) => string | undefined);
     /** Shown instead of the table when there are no rows. */
     empty?: ReactNode;
     /** Rows per page; 0 = no paging. */
@@ -63,7 +64,7 @@ export default function DataTable<T, K extends string>({ rows, columns, rowKey, 
             </thead>
             <tbody>
                 {shown.rows.map((row) => (
-                    <tr key={rowKey(row)} className={rowClassName} onClick={onRowClick ? () => onRowClick(row) : undefined}>
+                    <tr key={rowKey(row)} className={typeof rowClassName === "function" ? rowClassName(row) : rowClassName} onClick={onRowClick ? () => onRowClick(row) : undefined}>
                         {columns.map((c) => (
                             <td key={c.id} className={c.className} data-label={c.label || undefined} onClick={c.actions ? (e) => e.stopPropagation() : undefined}>{c.cell(row)}</td>
                         ))}

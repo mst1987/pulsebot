@@ -25,6 +25,8 @@ const mockReactionsCleared = jest.fn(async () => "synced");
 const mockMemberAdd = jest.fn();
 const mockMemberRemove = jest.fn();
 jest.mock("../src/services/discord/members/memberActivity", () => ({ onMemberAdd: (...a) => mockMemberAdd(...a), onMemberRemove: (...a) => mockMemberRemove(...a) }));
+const mockUsageRecord = jest.fn();
+jest.mock("../src/services/discord/commandUsage", () => ({ record: (...a) => mockUsageRecord(...a) }));
 const mockPugInvites = { onMemberAdd: jest.fn(), onInviteCreate: jest.fn(), onInviteDelete: jest.fn(), startInviteCheck: jest.fn() };
 jest.mock("../src/services/discord/pug/pugInvites", () => ({
     onMemberAdd: (...a) => mockPugInvites.onMemberAdd(...a),
@@ -409,6 +411,47 @@ describe("bot interaction router", () => {
         expect(mockGuard).toHaveBeenCalledWith(i, cmd, bot.client.commands);
         expect(cmd.execute).toHaveBeenCalledWith(i, bot.client);
         expect(real.accessOf).toBe("event");
+    });
+
+    describe("command statistics", () => {
+        beforeEach(() => mockUsageRecord.mockReset());
+
+        it("counts a slash command that ran as ok", async () => {
+            bot.client.commands.set("gearcheck", { name: "gearcheck", data: { name: "gearcheck" }, execute: jest.fn(async () => {}) });
+            const i = fakeInteraction("isCommand", { commandName: "gearcheck" });
+            await bot.handleInteraction(i);
+            expect(mockUsageRecord).toHaveBeenCalledTimes(1);
+            expect(mockUsageRecord).toHaveBeenCalledWith(i, "ok");
+        });
+
+        it("counts a refused command as denied and a throwing one as error", async () => {
+            bot.client.commands.set("probe", { name: "probe", data: { name: "probe" }, execute: jest.fn(async () => { throw new Error("boom"); }) });
+            mockGuard.mockResolvedValueOnce(false);
+            const refused = fakeInteraction("isCommand", { commandName: "probe" });
+            await bot.handleInteraction(refused);
+            expect(mockUsageRecord).toHaveBeenLastCalledWith(refused, "denied");
+
+            const failed = fakeInteraction("isCommand", { commandName: "probe" });
+            await bot.handleInteraction(failed);
+            expect(mockUsageRecord).toHaveBeenLastCalledWith(failed, "error");
+            expect(mockUsageRecord).toHaveBeenCalledTimes(2);
+        });
+
+        it("does not count autocomplete, buttons, selects or modals", async () => {
+            const cmd = { name: "pick", data: { name: "pick" }, execute: jest.fn(async () => {}), autocomplete: jest.fn(async () => {}) };
+            bot.client.commands.set("pick", cmd);
+            await bot.handleInteraction(fakeInteraction("isAutocomplete", { commandName: "pick" }));
+            for (const kind of ["isButton", "isStringSelectMenu", "isModalSubmit"]) {
+                await bot.handleInteraction(fakeInteraction(kind, { customId: "pick:1" }));
+            }
+            expect(cmd.execute).toHaveBeenCalledTimes(3);
+            expect(mockUsageRecord).not.toHaveBeenCalled();
+        });
+
+        it("does not count an unknown command", async () => {
+            await bot.handleInteraction(fakeInteraction("isCommand", { commandName: "nope" }));
+            expect(mockUsageRecord).not.toHaveBeenCalled();
+        });
     });
 
     it("ignores interaction kinds it does not route", async () => {
