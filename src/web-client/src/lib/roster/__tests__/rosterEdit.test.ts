@@ -56,6 +56,7 @@ describe("characters", () => {
     it("reads a stored key back as a name", () => {
         expect(nameOfKey("forever~aldric sturmwind")).toBe("Aldric Sturmwind");
         expect(nameOfKey("devi")).toBe("Devi");
+        expect(nameOfKey("forever~ßalbina ßäm")).toBe("ßalbina ßäm");
     });
 });
 

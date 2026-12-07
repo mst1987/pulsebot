@@ -8,6 +8,7 @@
 //
 // Pure.
 const { hasRealms } = require("../../config/gameVersions");
+const { upperFirst } = require("./characterNames");
 
 /** The path part a character page is under, on every site that has one. */
 const PAGE = /^(character|characters|player)$/i;
@@ -26,10 +27,7 @@ function decoded(part) {
 
 /** "devi-re" → "Devi Re": how the game writes a name the link has in lower case. */
 function spelled(slug) {
-    return slug.split(/[\s-]+/).filter(Boolean).map((part) => {
-        const chars = [...part.toLowerCase()];
-        return chars[0].toUpperCase() + chars.slice(1).join("");
-    }).join(" ");
+    return slug.split(/[\s-]+/).filter(Boolean).map((part) => upperFirst(part.toLowerCase())).join(" ");
 }
 
 /** Whether the text is a link rather than a name (with or without "https://"). */

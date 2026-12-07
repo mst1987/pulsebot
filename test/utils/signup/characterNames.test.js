@@ -132,3 +132,19 @@ describe("normalizeForCheck", () => {
         expect(normalizeForCheck("SSéñ Ø-1")).toBe("sseno");
     });
 });
+
+describe("upperFirst / a leading ß", () => {
+    const { upperFirst, validateCharacterName } = require("../../../src/utils/signup/characterNames");
+
+    test("upper-cases the first letter", () => {
+        expect(upperFirst("aldric")).toBe("Aldric");
+        expect(upperFirst("äsk")).toBe("Äsk");
+        expect(upperFirst("")).toBe("");
+    });
+
+    test("keeps a leading ß instead of turning it into SS", () => {
+        expect(upperFirst("ßalbina")).toBe("ßalbina");
+        expect(validateCharacterName("ßalbina ßäm", { lastName: true })).toEqual({ name: "ßalbina ßäm" });
+        expect(validateCharacterName("ßALBINA", { lastName: false })).toEqual({ name: "ßalbina" });
+    });
+});

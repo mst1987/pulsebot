@@ -55,10 +55,18 @@ export function assignChar(keys: string[], key: string, multi: boolean): string[
     return keys.includes(key) ? keys : [...keys, key];
 }
 
+/** The word with its first letter upper case; "ß" stays (its upper case "SS" would make another name). */
+function upperFirst(word: string): string {
+    const chars = [...word];
+    if (!chars.length) return "";
+    const up = chars[0].toUpperCase();
+    return ([...up].length === 1 ? up : chars[0]) + chars.slice(1).join("");
+}
+
 /** "forever~aldric sturmwind" -> "Aldric Sturmwind": a stored key read back as a name. */
 export function nameOfKey(key: string): string {
     const bare = String(key || "").split("~").pop() || "";
-    return bare.split(" ").filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+    return bare.split(" ").filter(Boolean).map(upperFirst).join(" ");
 }
 
 const STATUSES: RosterStatus[] = ["core", "trial", "bench", "pause"];

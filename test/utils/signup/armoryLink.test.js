@@ -37,3 +37,12 @@ describe("utils/signup/armoryLink", () => {
         expect(parseArmoryInput(raw, "forever").error).toContain(text);
     });
 });
+
+describe("parseArmoryInput / a leading ß", () => {
+    const { parseArmoryInput } = require("../../../src/utils/signup/armoryLink");
+
+    test("a typed name and a link keep the ß", () => {
+        expect(parseArmoryInput("ßalbina ßäm", "forever").name).toBe("ßalbina ßäm");
+        expect(parseArmoryInput("https://worldofwarcraft.blizzard.com/de-de/forever/eu/armory/character/%C3%9Falbina-%C3%9F%C3%A4m", "forever").name).toBe("ßalbina ßäm");
+    });
+});
