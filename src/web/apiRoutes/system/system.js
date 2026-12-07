@@ -4,6 +4,7 @@ const { q } = require("../../http/apiParams");
 const systemStatus = require("../../../services/system/systemStatus");
 const backupStatus = require("../../../services/backup/backupStatus");
 const { runSnapshot } = require("../../../services/backup/snapshotJob");
+const commandUsage = require("../../../services/discord/commandUsage");
 
 /**
  * GET /api/system/status — the "Systemstatus" page (docs/system-status.md): host and process figures with their
@@ -47,11 +48,25 @@ const postBackupSnapshot = withUser({ full: true, csrf: true }, async ({ res }) 
     });
 });
 
+/**
+ * GET /api/system/command-usage - the "Befehle" page (docs/system-status.md "Befehlsstatistik"): per slash or
+ * context-menu command the calls, the people with their Discord names, the last use, denied and failed calls and the
+ * subcommands. ?days=7|30|90|all (default 30), ?guild=<id> one server, without it every server added up. Full admins
+ * only: who used which command is personal data.
+ */
+const getCommandUsage = withUser({ full: true }, async ({ res, query }) => {
+    ok(res, await commandUsage.report({
+        days: q.str(query, "days", { max: 8 }) || 30,
+        guildId: q.snowflake(query, "guild") || "",
+    }));
+});
+
 /** The routes of this module: the router dispatches on them, apiAccess.js gates on their area (docs/web-admin.md). */
 const routes = [
     { method: "GET", path: "/api/system/status", handler: getStatus, adminOnly: true },
     { method: "GET", path: "/api/system/backup", handler: getBackup, adminOnly: true },
     { method: "POST", path: "/api/system/backup/snapshot", handler: postBackupSnapshot, adminOnly: true },
+    { method: "GET", path: "/api/system/command-usage", handler: getCommandUsage, adminOnly: true },
 ];
 
-module.exports = { getStatus, getBackup, postBackupSnapshot, routes };
+module.exports = { getStatus, getBackup, postBackupSnapshot, getCommandUsage, routes };

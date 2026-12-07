@@ -42,6 +42,8 @@ describe("one menu for both front ends", () => {
                 ...(entry.id === "addon" ? { area: "system" } : {}),
                 // Alle Server › Einstellungen (#957) wears the colour of System › Einstellungen
                 ...(entry.id === "settingsAll" ? { area: "settings" } : {}),
+                // the command statistics (Befehle) wear the colour of Systemstatus
+                ...(entry.id === "commandStats" ? { area: "system" } : {}),
                 // an adminOnly entry (Systemstatus) belongs to no area: full admins only
                 ...(entry.adminOnly ? { adminOnly: true } : {}),
                 // a version-neutral page keeps the brand colour whichever version is shown (#742)
@@ -92,8 +94,8 @@ describe("one menu for both front ends", () => {
     it("marks exactly the pages without a server as \"Alle Server\" (#918)", () => {
         // the own profile, the addon downloads and the bot's system status belong to no Discord server
         // Einstellungen (#957): what the whole bot shares - full admins only, like Systemstatus
-        expect(MENU.filter((e) => e.scope === "all").map((e) => e.id)).toEqual(["profile", "addon", "settingsAll", "system"]);
-        expect(MENU.filter((e) => e.scope === "all" && e.adminOnly).map((e) => e.id)).toEqual(["settingsAll", "system"]);
+        expect(MENU.filter((e) => e.scope === "all").map((e) => e.id)).toEqual(["profile", "addon", "settingsAll", "system", "commandStats"]);
+        expect(MENU.filter((e) => e.scope === "all" && e.adminOnly).map((e) => e.id)).toEqual(["settingsAll", "system", "commandStats"]);
     });
 
     it("uses the icons of the approved set (#951)", () => {
@@ -126,6 +128,7 @@ describe("one menu for both front ends", () => {
             settings: "settings",
             settingsAll: "settings",
             system: "system",
+            commandStats: "system",
         });
     });
 

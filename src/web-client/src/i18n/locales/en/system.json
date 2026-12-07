@@ -237,5 +237,35 @@
                 "pre-restore": "before restore"
             }
         }
+    },
+    "commands": {
+        "title": "Commands",
+        "loading": "Loading commands",
+        "range": "Range",
+        "days": { "one": "{count} day", "other": "{count} days" },
+        "all": "All",
+        "server": "Server",
+        "allServers": "All servers",
+        "total": { "one": "{count} call", "other": "{count} calls" },
+        "since": "counted since {date}",
+        "keepTip": "Every call is kept for {days} days.",
+        "command": "Command",
+        "calls": "Calls",
+        "people": "People",
+        "peopleTip": "How many different Discord accounts used the command",
+        "last": "Last",
+        "denied": "Denied",
+        "deniedTip": "Calls without the required right",
+        "errors": "Errors",
+        "errorsTip": "Calls where the bot ran into an error",
+        "empty": "No calls since {date} yet.",
+        "emptyNever": "No calls counted yet.",
+        "detail": {
+            "figures": "{calls} calls by {people} people",
+            "denied": { "one": "{count} denied", "other": "{count} denied" },
+            "errors": { "one": "{count} error", "other": "{count} errors" },
+            "person": "Person",
+            "subcommand": "Subcommand"
+        }
     }
 }

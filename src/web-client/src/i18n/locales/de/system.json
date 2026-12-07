@@ -237,5 +237,35 @@
                 "pre-restore": "vor Rückspielen"
             }
         }
+    },
+    "commands": {
+        "title": "Befehle",
+        "loading": "Befehle werden geladen",
+        "range": "Zeitraum",
+        "days": { "one": "{count} Tag", "other": "{count} Tage" },
+        "all": "Alles",
+        "server": "Server",
+        "allServers": "Alle Server",
+        "total": { "one": "{count} Aufruf", "other": "{count} Aufrufe" },
+        "since": "erfasst seit {date}",
+        "keepTip": "Jeder Aufruf wird {days} Tage aufbewahrt.",
+        "command": "Befehl",
+        "calls": "Aufrufe",
+        "people": "Personen",
+        "peopleTip": "Wie viele verschiedene Discord-Konten den Befehl genutzt haben",
+        "last": "Zuletzt",
+        "denied": "Abgelehnt",
+        "deniedTip": "Aufrufe ohne das nötige Recht",
+        "errors": "Fehler",
+        "errorsTip": "Aufrufe, bei denen der Bot einen Fehler hatte",
+        "empty": "Noch keine Aufrufe seit {date}.",
+        "emptyNever": "Noch keine Aufrufe erfasst.",
+        "detail": {
+            "figures": "{calls} Aufrufe von {people} Personen",
+            "denied": { "one": "{count} abgelehnt", "other": "{count} abgelehnt" },
+            "errors": { "one": "{count} Fehler", "other": "{count} Fehler" },
+            "person": "Person",
+            "subcommand": "Unterbefehl"
+        }
     }
 }

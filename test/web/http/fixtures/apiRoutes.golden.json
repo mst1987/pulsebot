@@ -138,6 +138,7 @@
   "GET /api/signups",
   "GET /api/signups/raid",
   "GET /api/system/backup",
+  "GET /api/system/command-usage",
   "GET /api/system/status",
   "GET /api/version",
   "PATCH /api/channels",

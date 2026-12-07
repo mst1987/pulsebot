@@ -42,6 +42,7 @@
         "planCatalog": "Raid plan catalog",
         "absences": "Absences",
         "system": "System status",
+        "commandStats": "Commands",
         "discordOverview": "Overview"
     },
     "group": {

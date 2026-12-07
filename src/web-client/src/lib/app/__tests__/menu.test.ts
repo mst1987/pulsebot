@@ -33,6 +33,15 @@ describe("adminOnly menu entries", () => {
         expect(mayOpen(null, system)).toBe(false);
     });
 
+    it("has the command statistics as another, full admins only, in the system colour", () => {
+        const commands = MENU.find((e) => e.id === "commandStats")!;
+        expect(commands).toMatchObject({ href: "/system/commands", group: "System", areas: [], adminOnly: true, scope: "all", area: "system" });
+        expect(mayOpen({ id: "1", name: "A", isAdmin: true, access: {} }, commands)).toBe(true);
+        expect(mayOpen(everyArea, commands)).toBe(false);
+        expect(mayOpen(null, commands)).toBe(false);
+        expect(menuLines(everyArea).map((l) => l.top.id)).not.toContain("commandStats");
+    });
+
     it("gives the line to admins and keeps it out of everyone else's menu", () => {
         expect(menuLines({ id: "1", name: "A", isAdmin: true, access: {} }).map((l) => l.top.id)).toContain("system");
         expect(menuLines(everyArea).map((l) => l.top.id)).not.toContain("system");
@@ -111,8 +120,8 @@ describe("Alle Server › Einstellungen (#957)", () => {
 });
 
 describe("version-neutral pages (#742)", () => {
-    it("are Kanaele, Rollen, Rollen-Nachrichten, both Einstellungen, Systemstatus and Vermerke - the one list; every other page follows the version", () => {
-        expect(MENU.filter((e) => e.neutral).map((e) => e.id).sort()).toEqual(["channels", "discordOverview", "members", "roleMessages", "serverRoles", "settings", "settingsAll", "system", "vermerke"]);
+    it("are Kanaele, Rollen, Rollen-Nachrichten, both Einstellungen, Systemstatus, Befehle and Vermerke - the one list; every other page follows the version", () => {
+        expect(MENU.filter((e) => e.neutral).map((e) => e.id).sort()).toEqual(["channels", "commandStats", "discordOverview", "members", "roleMessages", "serverRoles", "settings", "settingsAll", "system", "vermerke"]);
     });
 
     it("count an addon's detail page as neutral, while the page Addons itself follows the version", () => {

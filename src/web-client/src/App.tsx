@@ -58,6 +58,7 @@ const VermerkePage = lazyWithReload(() => import("./pages/vermerke/VermerkePage"
 const AddonPage = lazyWithReload(() => import("./pages/addon/AddonPage"));
 const AddonDetailPage = lazyWithReload(() => import("./pages/addon/AddonDetailPage"));
 const SystemPage = lazyWithReload(() => import("./pages/system/SystemPage"));
+const CommandStatsPage = lazyWithReload(() => import("./pages/system/CommandStatsPage"));
 
 /**
  * Hides a page the user's rights don't cover. `areas` is an OR — one of them at
@@ -341,6 +342,8 @@ function MenuApp() {
                                 <Route path="addon/:addonId" element={<Guard user={user} areas={["signup", "history"]} scope="all"><AddonDetailPage /></Guard>} />
                                 {/* Systemstatus: full admins only, no area opens it (docs/system-status.md). */}
                                 <Route path="system" element={<AdminGuard user={user}><SystemPage /></AdminGuard>} />
+                                {/* Befehle: which Discord commands were used, full admins only (docs/system-status.md). */}
+                                <Route path="system/commands" element={<AdminGuard user={user}><CommandStatsPage /></AdminGuard>} />
                                 {/* Inside the shell on purpose: a mistyped path should still
                                     leave the menu (and the way back) standing. */}
                                 <Route path="*" element={<NotFound />} />

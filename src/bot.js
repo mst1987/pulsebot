@@ -22,6 +22,7 @@ const softresDetect = require("./services/loot/softresDetect.js");
 const { handleMemberUpdate, handleMemberAdd } = require("./services/discord/roles/roleSync.js");
 const rosterRoleSync = require("./services/roster/rosterRoleSync.js");
 const memberActivity = require("./services/discord/members/memberActivity.js");
+const commandUsage = require("./services/discord/commandUsage");
 const pugInvites = require("./services/discord/pug/pugInvites.js");
 const tempVoiceJob = require("./services/voice/tempVoiceJob.js");
 const { guardInteraction } = require("./services/discord/botAccess.js");
@@ -277,13 +278,20 @@ async function handleInteraction(interaction) {
 
     // Times the way to the acknowledgement and warns when it was slow (services/discord/ackTiming.js).
     const ack = trackAck(interaction, { name: command.name });
+    // Slash and context-menu commands only, not buttons or modals (services/discord/commandUsage.js).
+    const counted = is(interaction, "isCommand");
     try {
         // Who may run it is decided here, once, for every command, button and modal (services/discord/botAccess.js).
         const allowed = await guardInteraction(interaction, command, client.commands);
         ack.guardDone();
-        if (!allowed) return;
+        if (!allowed) {
+            if (counted) commandUsage.record(interaction, "denied");
+            return;
+        }
         await command.execute(interaction, client);
+        if (counted) commandUsage.record(interaction, "ok");
     } catch (error) {
+        if (counted) commandUsage.record(interaction, "error");
         console.error(`Error executing ${command.name}:`, error);
 
         try {

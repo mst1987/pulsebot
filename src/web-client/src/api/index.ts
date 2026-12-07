@@ -49,5 +49,6 @@ export * from "./roster/kader";
 export * from "./roster/vermerke";
 export * from "./roster/leaders";
 export * from "./system/system";
+export * from "./system/commandUsage";
 export * from "./system/twitch";
 export { canAccess, canAccessAny, canAccessAnywhere } from "../lib/app/access";
