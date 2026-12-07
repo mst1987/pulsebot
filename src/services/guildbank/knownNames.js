@@ -17,6 +17,7 @@
 const store = require("../../stores/loot/guildBankStore");
 const profiles = require("../../stores/roster/raiderProfileStore");
 const { seenIndex } = require("../characters/characterEvidence");
+const { upperFirst } = require("../../utils/signup/characterNames");
 const { nameKeyOf } = require("../../utils/loot/lootImport");
 const linking = require("./linking");
 
@@ -30,7 +31,7 @@ const str = (v) => String(v === undefined || v === null ? "" : v).trim();
 
 /** "gentle twowl" → "Gentle Twowl": a key back to the name as the game writes it. */
 function nameOfKey(key) {
-    return key.split(" ").map((p) => (p ? p[0].toUpperCase() + p.slice(1) : p)).join(" ");
+    return key.split(" ").map((p) => upperFirst(p)).join(" ");
 }
 
 /** Whether a folded name fits a folded query: contains it, or is within typoLimit of it. */

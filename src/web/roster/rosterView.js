@@ -43,6 +43,7 @@ const discord = require("../../services/discord/discord");
 const { listKnownCategories } = require("../../services/categories/categoryNames");
 const { listStoredEvents } = require("../../services/events/eventSources");
 const { rulesFor } = require("../../config/gameVersions");
+const { upperFirst } = require("../../utils/signup/characterNames");
 const { CLASSES } = require("../../config/gameVersions/classes");
 const { mainVersionFor } = require("../../services/versions/mainVersion");
 const { categoryAttendanceFor } = require("../../stores/settings/configSchema");
@@ -89,7 +90,7 @@ function classColor(className) {
 
 /** "forever~aldric sturmwind" -> "Aldric Sturmwind": the last resort for a key nobody names. */
 function nameFromKey(key) {
-    return nameKeyOf(key).split(" ").filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+    return nameKeyOf(key).split(" ").filter(Boolean).map(upperFirst).join(" ");
 }
 
 /** A game version's short label ("TBC", "Forever"). */

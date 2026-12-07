@@ -67,10 +67,21 @@ function isProfane(name) {
     return words.some((w) => hitsList(w) || hitsList(collapseRepeats(w)));
 }
 
+/**
+ * The word with its first letter upper case. A letter whose upper case is two
+ * letters stays as it is: "ß".toUpperCase() is "SS", and "ßalbina" would turn
+ * into "SSalbina" - a name the armory does not know (the game keeps the "ß").
+ */
+function upperFirst(word) {
+    const chars = [...String(word || "")];
+    if (!chars.length) return "";
+    const up = chars[0].toUpperCase();
+    return ([...up].length === 1 ? up : chars[0]) + chars.slice(1).join("");
+}
+
 /** "vORNAME" → "Vorname", like the game writes it. */
 function capitalize(part) {
-    const chars = [...part.toLowerCase()];
-    return chars.length ? chars[0].toUpperCase() + chars.slice(1).join("") : "";
+    return upperFirst(part.toLowerCase());
 }
 
 /**
@@ -109,5 +120,5 @@ function validateCharacterName(raw, { versionId = "", lastName } = {}) {
 
 module.exports = {
     NAME_PART_MIN, NAME_PART_MAX, NAME_MAX,
-    allowsLastName, requiresLastName, normalizeForCheck, isProfane, validateCharacterName,
+    allowsLastName, requiresLastName, normalizeForCheck, isProfane, validateCharacterName, upperFirst,
 };
