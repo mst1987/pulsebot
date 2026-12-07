@@ -467,7 +467,7 @@ Der Verlauf liegt nur im Speicher des Bots: nach einem Neustart oder Deploy fän
 
 ### Befehle
 
-*Nur für Administratoren*. Welche Discord-Befehle genutzt werden: je Befehl die Aufrufe, wie viele verschiedene Personen, wann zuletzt, und still daneben, wie oft er abgelehnt wurde (fehlendes Recht) oder mit Fehler endete. Oben wählst du den Zeitraum (7, 30, 90 Tage oder alles), bei mehreren Servern auch den Server. Ein Klick auf einen Befehl zeigt darunter, wer ihn wie oft genutzt hat, und seine Unterbefehle. Gezählt wird ab dem Tag, an dem die Funktion live ging; jeder Aufruf wird 180 Tage aufbewahrt.
+*Nur für Administratoren*. Welche Discord-Befehle genutzt werden: je Befehl die Aufrufe, wie viele verschiedene Personen, wann zuletzt, und still daneben, wie oft er abgelehnt wurde (fehlendes Recht) oder mit einem unerwarteten Fehler abbrach. Meldet ein Befehl selbst einen Fehler (etwa „Raid nicht gefunden“), zählt das nicht als Fehler. Oben wählst du den Zeitraum (7, 30, 90 Tage oder alles), bei mehreren Servern auch den Server. Ein Klick auf einen Befehl zeigt darunter, wer ihn wie oft genutzt hat, und seine Unterbefehle. Gezählt wird ab dem Tag, an dem die Funktion live ging; jeder Aufruf wird 180 Tage aufbewahrt.
 
 ## Einstellungen
 

@@ -62,7 +62,8 @@ function CommandDetail({ row, now }: { row: CommandUsageRow; now: number }) {
             <h3 className="sy-cmd-detail-head">
                 <code>{commandLabel(row)}</code>
                 <span className="sy-cmd-detail-fig">
-                    {t("system.commands.detail.figures", { calls: num(row.calls), people: num(row.people) })}
+                    {t("system.commands.detail.calls", { count: row.calls, n: num(row.calls) })}{" "}
+                    {t("system.commands.detail.byPeople", { count: row.people, n: num(row.people) })}
                     {row.denied > 0 && <> · <span className="sy-cmd-warn">{t("system.commands.detail.denied", { count: row.denied })}</span></>}
                     {row.errors > 0 && <> · <span className="sy-cmd-bad">{t("system.commands.detail.errors", { count: row.errors })}</span></>}
                 </span>

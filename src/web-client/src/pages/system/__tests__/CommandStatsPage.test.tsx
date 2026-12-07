@@ -84,6 +84,7 @@ describe("CommandStatsPage", () => {
     it("shows the first command's people and switches on a click, with its subcommands", async () => {
         await open();
         expect(within(detail()).getByText("Ostrava")).toBeInTheDocument();
+        expect(within(detail()).getByText(/^9 Aufrufe von 2 Personen/)).toBeInTheDocument();
         // a person without a known name shows the Discord id
         expect(within(detail()).getByText("100000000000000002")).toHaveClass("sy-cmd-id");
         expect(rowOf("/gearcheck")).toHaveClass("sy-cmd-selected");
@@ -97,6 +98,7 @@ describe("CommandStatsPage", () => {
         // a click anywhere on the row picks it too
         await userEvent.click(within(rowOf("Event verwalten")).getAllByText("1")[0]);
         expect(rowOf("Event verwalten")).toHaveClass("sy-cmd-selected");
+        expect(within(detail()).getByText(/^1 Aufruf von 1 Person$/)).toBeInTheDocument();
         expect(document.querySelector(".sy-cmd-subs")).toBeNull();
     });
 
@@ -146,6 +148,8 @@ describe("CommandStatsPage", () => {
             expect(screen.getByRole("heading", { name: "Commands" })).toBeInTheDocument();
             expect(screen.getByRole("radio", { name: "30 days" })).toBeInTheDocument();
             expect(within(detail()).getByText(/9 calls by 2 people/)).toBeInTheDocument();
+            await userEvent.click(within(table()).getByRole("button", { name: "Event verwalten" }));
+            expect(within(detail()).getByText(/^1 call by 1 person$/)).toBeInTheDocument();
         });
     });
 });

@@ -3,17 +3,23 @@
 // the "Befehle" page (GET /api/system/command-usage).
 //
 // record() runs inside handleInteraction for every command, so it never throws
-// and never waits: it only pushes onto an in-memory buffer. A timer (unref'd, it
-// does not keep the process alive) writes the buffer in one go after FLUSH_MS;
-// an exiting process and every read of the statistics write it at once.
+// and never waits: it only pushes onto an in-memory buffer (at most MAX_BUFFER
+// uses, the oldest drop out). A timer (unref'd, it does not keep the process
+// alive) writes the buffer in one go after FLUSH_MS; a normally exiting process
+// and every read of the statistics write it at once. pm2 stops the bot with
+// SIGINT, where "exit" does not fire, so the uses of the last seconds before a
+// restart can be missing; the short FLUSH_MS keeps that gap small.
 const store = require("../../stores/discord/commandUsageStore");
 const discord = require("./discord");
 const logger = require("../../logger").child("commandUsage");
 
-const FLUSH_MS = 10 * 1000;
+const FLUSH_MS = 5 * 1000;
+const MAX_BUFFER = 5000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RANGES = { 7: 7, 30: 30, 90: 90 };
 const NAME_WAIT_MS = 2500;
+/** Discord takes at most 100 user ids per members.fetch({ user }). */
+const NAME_CHUNK = 100;
 
 let buffer = [];
 let timer = null;
@@ -52,6 +58,11 @@ function scheduleFlush() {
     if (typeof timer.unref === "function") timer.unref();
 }
 
+/** Keep the buffer at MAX_BUFFER, dropping the oldest. */
+function capBuffer() {
+    if (buffer.length > MAX_BUFFER) buffer = buffer.slice(buffer.length - MAX_BUFFER);
+}
+
 function hookExit() {
     if (exitHooked) return;
     exitHooked = true;
@@ -76,6 +87,7 @@ function record(interaction, result = "ok", { now = Date.now() } = {}) {
             kind: kindOf(interaction),
             result,
         });
+        capBuffer();
         hookExit();
         scheduleFlush();
     } catch (e) {
@@ -96,14 +108,16 @@ function flush() {
         return store.appendMany(batch);
     } catch (e) {
         buffer = batch.concat(buffer);
+        capBuffer();
         logger.warn(`write failed: ${e && e.message}`);
         return 0;
     }
 }
 
-/** 7, 30 or 90 days; anything else = all that is kept. */
+/** 7, 30 or 90 days; "all" = 0 (all that is kept); anything else = 30. */
 function rangeDays(days) {
-    return RANGES[Number(days)] || 0;
+    if (days === "all") return 0;
+    return RANGES[Number(days)] || 30;
 }
 
 /**
@@ -148,7 +162,11 @@ function summarize(uses) {
         .sort((a, b) => b.calls - a.calls || a.command.localeCompare(b.command));
 }
 
-/** Discord display names for the people of the rows, asked per server; an unknown id stays without a name. */
+/**
+ * Discord display names for the people of the rows, asked per server in blocks
+ * of NAME_CHUNK ids, all at once so the wait stays bounded by waitMs; an
+ * unknown id stays without a name.
+ */
 async function resolveNames(rows, waitMs) {
     const byGuild = new Map();
     for (const row of rows) {
@@ -159,9 +177,14 @@ async function resolveNames(rows, waitMs) {
         }
     }
     const names = {};
-    await Promise.all([...byGuild.entries()].map(async ([guildId, ids]) => {
+    const asks = [];
+    for (const [guildId, set] of byGuild) {
+        const ids = [...set];
+        for (let i = 0; i < ids.length; i += NAME_CHUNK) asks.push([guildId, ids.slice(i, i + NAME_CHUNK)]);
+    }
+    await Promise.all(asks.map(async ([guildId, ids]) => {
         try {
-            const found = await discord.resolveUserNames(guildId, [...ids], { waitMs });
+            const found = await discord.resolveUserNames(guildId, ids, { waitMs });
             for (const [id, name] of Object.entries(found || {})) if (name && !names[id]) names[id] = name;
         } catch {
             // names are a nicety; the page shows the id instead
@@ -208,4 +231,4 @@ function resetForTests() {
     timer = null;
 }
 
-module.exports = { record, flush, summarize, report, subcommandOf, rangeDays, resetForTests, FLUSH_MS };
+module.exports = { record, flush, summarize, report, subcommandOf, rangeDays, resetForTests, FLUSH_MS, MAX_BUFFER, NAME_CHUNK };

@@ -81,6 +81,24 @@ describe("record", () => {
         expect(usage.flush()).toBe(1);
     });
 
+    it("keeps at most MAX_BUFFER uses, the oldest drop out", () => {
+        for (let i = 0; i < usage.MAX_BUFFER + 3; i += 1) usage.record(slash("gearcheck"), "ok", { now: NOW + i });
+        expect(usage.flush()).toBe(usage.MAX_BUFFER);
+        const uses = store.listUses();
+        expect(uses).toHaveLength(usage.MAX_BUFFER);
+        expect(uses[0].at).toBe(NOW + 3);
+    });
+
+    it("caps the buffer also when a failed write puts the batch back", () => {
+        const spy = jest.spyOn(store, "appendMany").mockImplementationOnce(() => { throw new Error("disk full"); });
+        for (let i = 0; i < usage.MAX_BUFFER; i += 1) usage.record(slash("gearcheck"), "ok", { now: NOW + i });
+        expect(usage.flush()).toBe(0);
+        spy.mockRestore();
+        usage.record(slash("gearcheck"), "ok", { now: NOW + usage.MAX_BUFFER });
+        expect(usage.flush()).toBe(usage.MAX_BUFFER);
+        expect(store.listUses()[0].at).toBe(NOW + 1);
+    });
+
     it("reads the subcommand only when the options can tell", () => {
         expect(usage.subcommandOf({})).toBe("");
         expect(usage.subcommandOf({ options: {} })).toBe("");
@@ -132,7 +150,30 @@ describe("report", () => {
         expect(one.commands.map((c) => c.command)).toEqual(["gearcheck", "old"]);
     });
 
-    it("knows 7, 30 and 90 days, everything else means all", () => {
-        expect([7, "30", 90, 12, "all", undefined].map(usage.rangeDays)).toEqual([7, 30, 90, 0, 0, 0]);
+    it("knows 7, 30 and 90 days and \"all\", everything else means 30", () => {
+        expect([7, "30", 90, "all", 12, "x", "", undefined, 0].map(usage.rangeDays)).toEqual([7, 30, 90, 0, 30, 30, 30, 30, 30]);
+    });
+
+    it("reports an unknown range as 30 days", async () => {
+        store.appendMany([{ at: NOW - 40 * DAY, guildId: G1, userId: U1, command: "old" }], { now: NOW });
+        const r = await usage.report({ days: "12", now: NOW });
+        expect(r.days).toBe(30);
+        expect(r.total).toBe(0);
+    });
+
+    it("asks Discord for names in blocks of at most 100 ids per server", async () => {
+        const ids = Array.from({ length: 2 * usage.NAME_CHUNK + 1 }, (_, i) => String(200000000000000000n + BigInt(i)));
+        store.appendMany(ids.map((userId, i) => ({ at: NOW - i, guildId: G1, userId, command: "gearcheck" })), { now: NOW });
+        store.appendMany([{ at: NOW, guildId: G2, userId: U1, command: "gearcheck" }], { now: NOW });
+        mockResolveUserNames.mockImplementation(async (gid, chunk) => Object.fromEntries(chunk.map((id) => [id, `n${id}`])));
+
+        const r = await usage.report({ now: NOW, waitMs: 5 });
+        const calls = mockResolveUserNames.mock.calls;
+        expect(calls).toHaveLength(4);
+        expect(calls.every(([, chunk, opts]) => chunk.length <= usage.NAME_CHUNK && opts.waitMs === 5)).toBe(true);
+        const asked = calls.filter(([gid]) => gid === G1).flatMap(([, chunk]) => chunk);
+        expect(asked.sort()).toEqual([...ids].sort());
+        expect(calls.filter(([gid]) => gid === G2)).toEqual([[G2, [U1], { waitMs: 5 }]]);
+        expect(r.commands[0].users.every((p) => p.name === `n${p.userId}`)).toBe(true);
     });
 });
