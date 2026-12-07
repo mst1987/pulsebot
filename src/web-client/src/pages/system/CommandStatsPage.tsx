@@ -122,7 +122,7 @@ function CommandTable({ data }: { data: CommandUsage }) {
         },
         { id: "calls", label: t("system.commands.calls"), sortKey: "calls", className: "sy-num", cell: (r) => <strong>{num(r.calls)}</strong> },
         { id: "people", label: t("system.commands.people"), sortKey: "people", className: "sy-num", tip: t("system.commands.peopleTip"), cell: (r) => num(r.people) },
-        { id: "last", label: t("system.commands.last"), sortKey: "last", className: "sy-num", cell: (r) => <Ago at={r.last} now={data.now} /> },
+        { id: "last", label: t("system.commands.last"), sortKey: "last", className: "sy-num sy-cmd-last", cell: (r) => <Ago at={r.last} now={data.now} /> },
         { id: "denied", label: t("system.commands.denied"), sortKey: "denied", className: "sy-num sy-cmd-wide", tip: t("system.commands.deniedTip"), cell: (r) => <Quiet value={r.denied} /> },
         { id: "errors", label: t("system.commands.errors"), sortKey: "errors", className: "sy-num sy-cmd-wide", tip: t("system.commands.errorsTip"), cell: (r) => <Quiet value={r.errors} tone="bad" /> },
     ];
