@@ -60,6 +60,8 @@ export interface GearCheck {
     };
     versionId: string;
     spec: string;
+    /** The version's Wowhead section ("forever"): items link there for Wowhead's tooltip; "" or missing when links are off. */
+    wowheadPath?: string;
     nextRaid: { id: string; title: string; startTime: number; instanceId: string; instanceName: string } | null;
     supported: boolean;
     sheet: { state: GearSheetState; armoryUrl: string; summary: { itemLevel: number | null } | null } | null;

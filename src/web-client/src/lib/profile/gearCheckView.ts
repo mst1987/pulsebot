@@ -123,10 +123,13 @@ export function specLabel(check: GearCheck, key = check.spec): string {
 const kindLabel = (kind: string) => t(`profile.gearCheck.kind.${kind}`);
 const names = (items: PrepItem[]) => items.map(textOf).filter(Boolean);
 
-/** One choice of a line as the tables draw it: the name in the menu language and the WoW icon ("" when none). */
-export interface Choice { name: string; icon: string }
+/**
+ * One choice of a line as the tables draw it: the name in the menu language and the WoW icon ("" when none);
+ * `itemId` for a consumable (an item, linked to Wowhead for its tooltip) - an enchant has none.
+ */
+export interface Choice { name: string; icon: string; itemId?: number }
 
-export const itemChoice = (i: PrepItem): Choice => ({ name: textOf(i), icon: i.icon || "" });
+export const itemChoice = (i: PrepItem): Choice => ({ name: textOf(i), icon: i.icon || "", itemId: i.id || undefined });
 export const enchantChoice = (e: GearCheckEnchantRef): Choice => ({ name: enchantLabel(e), icon: e.icon || "" });
 
 /**
