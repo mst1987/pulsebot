@@ -68,6 +68,11 @@
     "emptySlot": "empty",
     "unknownItem": "unknown (ID {id})",
     "weaker": "Rings and trinkets: compared with the weaker of the two worn",
+    "secondFree": "The second slot is free – an upgrade adds to it instead of replacing something",
+    "twoHandWorn": "You wear a two-handed weapon – it only goes together with a one-handed weapon",
+    "withShield": "with shield {name}",
+    "withOffhand": "with off hand {name}",
+    "withWeapon": "with weapon {name}",
     "ilvl": "Item level {value}",
     "detail": {
         "label": "Details",

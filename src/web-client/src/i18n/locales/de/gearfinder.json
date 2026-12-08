@@ -68,6 +68,11 @@
     "emptySlot": "leer",
     "unknownItem": "unbekannt (ID {id})",
     "weaker": "Ringe und Schmuck: verglichen mit dem schwächeren der beiden getragenen",
+    "secondFree": "Der zweite Platz ist frei – ein Upgrade kommt dazu, statt etwas zu ersetzen",
+    "twoHandWorn": "Du trägst eine Zweihandwaffe – sie geht nur zusammen mit einer Einhandwaffe",
+    "withShield": "mit Schild {name}",
+    "withOffhand": "mit Nebenhand {name}",
+    "withWeapon": "mit Waffe {name}",
     "ilvl": "Itemlevel {value}",
     "detail": {
         "label": "Details",

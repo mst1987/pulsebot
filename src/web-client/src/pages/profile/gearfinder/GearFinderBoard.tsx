@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { ChevronDownIcon, ChevronUpIcon } from "../../../components/ui/icons/icons";
-import { useLang, useT } from "../../../i18n";
+import { useLang, useT, type TFunction } from "../../../i18n";
 import type { CapInfo } from "../../../lib/gearfinder/caps";
-import { changedStats, formatNumber, formatSigned, localText, statMeaning } from "../../../lib/gearfinder/format";
-import type { Comparison, SlotRow, WornPiece } from "../../../lib/gearfinder/compare";
+import { changedStats, formatNumber, formatSigned, itemName, localText, statMeaning } from "../../../lib/gearfinder/format";
+import type { GearFinderItem } from "../../../api";
+import type { Comparison, SlotRow, Upgrade } from "../../../lib/gearfinder/compare";
 import GearItem from "./GearItem";
 
 // Variant C "Vergleich zuerst": one row per slot, biggest gain first. A row with
@@ -14,12 +15,35 @@ const PAIRED = new Set(["finger", "trinket"]);
 
 function Worn({ row }: { row: SlotRow }) {
     const t = useT();
-    const piece: WornPiece | undefined = row.reference ?? row.worn[0];
+    // The reference is what an upgrade replaces: null for a free ring or trinket slot (shown as empty, not as the
+    // other piece), the two-hander for the off hand next to one.
+    const piece = row.reference;
     const item = <GearItem item={piece?.item ?? null} missingId={piece && !piece.item ? piece.itemId : undefined} />;
     if (PAIRED.has(row.group) && row.worn.length > 1) {
         return <span className="gf-worn-paired" data-tip={t("gearfinder.weaker")}>{item}</span>;
     }
+    if (PAIRED.has(row.group) && row.worn.length === 1) {
+        return <span className="gf-worn-paired" data-tip={t("gearfinder.secondFree")}>{item}</span>;
+    }
+    if (row.group === "offhand" && piece && row.worn.length === 0) {
+        return <span className="gf-worn-paired" data-tip={t("gearfinder.twoHandWorn")}>{item}</span>;
+    }
     return item;
+}
+
+/** "mit Schild …" / "mit Waffe …": the piece for the other hand an upgrade against a two-hander counts with. */
+function partnerNote(t: TFunction, lang: string, partner: GearFinderItem | null): string | undefined {
+    if (!partner) return undefined;
+    const name = itemName(partner, lang);
+    if (partner.slot === "shield") return t("gearfinder.withShield", { name });
+    if (partner.slot === "offhand" || partner.slot === "holdable") return t("gearfinder.withOffhand", { name });
+    return t("gearfinder.withWeapon", { name });
+}
+
+function UpgradeItem({ up }: { up: Upgrade }) {
+    const t = useT();
+    const lang = useLang();
+    return <GearItem item={up.item} note={partnerNote(t, lang, up.partner)} />;
 }
 
 function capText(lang: string, c: CapInfo, value: number): string {
@@ -95,7 +119,7 @@ function Detail({ row }: { row: SlotRow }) {
                         <ul className="gf-more">
                             {row.more.map((u) => (
                                 <li key={u.item.id}>
-                                    <GearItem item={u.item} />
+                                    <UpgradeItem up={u} />
                                     <span className="gf-gain">{t("gearfinder.gain", { value: formatNumber(u.gain, lang) })}</span>
                                 </li>
                             ))}
@@ -116,7 +140,7 @@ function Row({ row }: { row: SlotRow }) {
             <span className="gf-cell gf-cell-slot">{slot}</span>
             <span className="gf-cell gf-cell-worn"><Worn row={row} /></span>
             <span className="gf-cell gf-cell-best">
-                {row.best ? <GearItem item={row.best.item} /> : <span className="gf-quiet">{t("gearfinder.noUpgrade")}</span>}
+                {row.best ? <UpgradeItem up={row.best} /> : <span className="gf-quiet">{t("gearfinder.noUpgrade")}</span>}
             </span>
             <span className="gf-cell gf-cell-gain">
                 {row.best && <span className="gf-gain">{t("gearfinder.gain", { value: formatNumber(row.best.gain, lang) })}</span>}

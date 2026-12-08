@@ -5,7 +5,7 @@ import { useLang, useT } from "../../../i18n";
 import { SLOT_GROUPS, isTwoHand, type GearContext, type SlotGroup } from "../../../lib/gearfinder/compare";
 import { formatNumber, itemName } from "../../../lib/gearfinder/format";
 import {
-    DEFAULT_FILTERS, DEFENSIVE_COLUMNS, ITEM_TYPES, OFFENSIVE_COLUMNS, searchItems,
+    DEFAULT_FILTERS, DEFENSIVE_COLUMNS, ITEM_TYPES, OFFENSIVE_COLUMNS, restoreFilters, searchItems,
     type ItemType, type SearchFilters, type SearchRow,
 } from "../../../lib/gearfinder/search";
 import { STAT_KEYS, type StatKey } from "../../../lib/gearfinder/stats";
@@ -33,8 +33,8 @@ export default function GearSearch({ ctx, items }: { ctx: GearContext; items: Ge
     const t = useT();
     const lang = useLang();
     const [storedFilters, setFilters] = usePersistedState<SearchFilters>("gearfinder-search-filters", DEFAULT_FILTERS);
-    // A filter set stored by an older build may lack newer fields.
-    const filters = useMemo(() => ({ ...DEFAULT_FILTERS, ...storedFilters }), [storedFilters]);
+    // A filter set stored by an older build (or edited by hand) may lack fields or hold wrong types.
+    const filters = useMemo(() => restoreFilters(storedFilters), [storedFilters]);
     const [view, setView] = usePersistedState<View>("gearfinder-search-view", "def");
     const sort = useTableSort<SortKey>("gearfinder-search-sort", SORT_DEFAULTS, "gain", "desc");
     const rows = useMemo(() => searchItems(ctx, items, filters), [ctx, items, filters]);

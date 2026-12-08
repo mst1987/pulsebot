@@ -49,9 +49,16 @@ const PCT_KEYS: Record<string, [StatKey, number]> = {
     expertise_pct: ["expertise_rating", RATING_PER_PCT.expertise],
 };
 
+// Keys the item table writes for `asStat` effects, folded into the stat the finder weighs: defense from an
+// effect counts as defense skill, extra armor adds to the item's armor.
+const ALIAS_KEYS: Record<string, StatKey> = {
+    defense_rating: "defense_skill",
+    bonus_armor: "armor",
+};
+
 const KNOWN = new Set<string>(STAT_KEYS);
 
-/** The weighed stats of one item; armor comes from `item.armor`, unknown names are dropped. */
+/** The weighed stats of one item; armor comes from `item.armor` (plus bonus armor), unknown names are dropped. */
 export function normalizeStats(item: Pick<GearFinderItem, "stats" | "armor"> | null | undefined): Stats {
     const out: Stats = {};
     if (!item) return out;
@@ -60,15 +67,16 @@ export function normalizeStats(item: Pick<GearFinderItem, "stats" | "armor"> | n
         if (!Number.isFinite(value) || value === 0) continue;
         if (name === "armor") continue;
         const pct = PCT_KEYS[name];
+        const key = ALIAS_KEYS[name] ?? (KNOWN.has(name) ? name as StatKey : null);
         if (pct) {
             out[pct[0]] = (out[pct[0]] ?? 0) + value * pct[1];
-        } else if (KNOWN.has(name)) {
-            const key = name as StatKey;
+        } else if (key) {
             out[key] = (out[key] ?? 0) + value;
         }
     }
     const armor = Number(item.armor ?? 0);
-    if (Number.isFinite(armor) && armor > 0) out.armor = armor;
+    if (Number.isFinite(armor) && armor > 0) out.armor = (out.armor ?? 0) + armor;
+    if (out.armor === 0) delete out.armor;
     return out;
 }
 

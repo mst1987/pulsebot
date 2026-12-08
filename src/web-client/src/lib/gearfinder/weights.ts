@@ -115,8 +115,9 @@ export function setStatWeight(current: GearWeights, key: StatKey, value: number)
     return { ...current, preset: "custom", stats: { ...current.stats, [key]: next } };
 }
 
+/** Changes the points of one effect category (never below 0, two decimals). */
 export function setEffectPoints(current: GearWeights, cat: EffectCat, value: number): GearWeights {
-    const next = Math.round(value * 100) / 100;
+    const next = Math.max(0, Math.round(value * 100) / 100);
     return { ...current, effects: { ...current.effects, [cat]: next } };
 }
 

@@ -1,7 +1,7 @@
 import type { GearFinderItem } from "../../api/roster/gearFinder";
-import { gainOf, groupOfItem, isCandidate, usableBy, type GearContext, type SlotGroup } from "./compare";
+import { gainOf, groupOfItem, isCandidate, SLOT_GROUPS, usableBy, type GearContext, type SlotGroup } from "./compare";
 import { EFFECT_CATS, type EffectCat } from "./weights";
-import { normalizeStats, type StatKey, type Stats } from "./stats";
+import { normalizeStats, STAT_KEYS, type StatKey, type Stats } from "./stats";
 
 // "Alle Gegenstände durchsuchen": the item table with filters, each row with its gain against the worn piece.
 
@@ -46,6 +46,31 @@ export const DEFAULT_FILTERS: SearchFilters = {
     statMin: 0,
     onlyUpgrades: false,
 };
+
+const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T | "" =>
+    value === "" || (typeof value === "string" && (list as readonly string[]).includes(value));
+const isCount = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
+
+/**
+ * The filters as kept in localStorage, checked key by key: a value of the wrong type or outside its list (an
+ * older version, a hand-edited entry such as `{"text":null}`) falls back to its default instead of breaking the page.
+ */
+export function restoreFilters(stored: unknown): SearchFilters {
+    const out: SearchFilters = { ...DEFAULT_FILTERS };
+    if (!stored || typeof stored !== "object") return out;
+    const s = stored as Record<string, unknown>;
+    if (typeof s.text === "string") out.text = s.text;
+    if (oneOf(SLOT_GROUPS, s.group)) out.group = s.group;
+    if (oneOf(ITEM_TYPES, s.type)) out.type = s.type;
+    if (isCount(s.ilvlMin)) out.ilvlMin = s.ilvlMin;
+    if (isCount(s.ilvlMax)) out.ilvlMax = s.ilvlMax;
+    if (isCount(s.qualityMin)) out.qualityMin = s.qualityMin;
+    if (oneOf(EFFECT_CATS, s.effect)) out.effect = s.effect;
+    if (oneOf(STAT_KEYS, s.stat)) out.stat = s.stat;
+    if (isCount(s.statMin)) out.statMin = s.statMin;
+    if (typeof s.onlyUpgrades === "boolean") out.onlyUpgrades = s.onlyUpgrades;
+    return out;
+}
 
 export interface SearchRow {
     item: GearFinderItem;

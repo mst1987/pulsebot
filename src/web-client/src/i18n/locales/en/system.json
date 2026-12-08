@@ -282,6 +282,7 @@
         "failed": "Upload failed: {error}",
         "loadFailed": "Status unavailable: {error}",
         "badFile": "The file is not valid JSON.",
-        "tooLarge": "The file is too large for the server (at most 1 MB packed, 20 MB unpacked). Generate it again with npm run forever:items and upload exactly that file."
+        "tooLarge": "The file is too large for the server (at most 1 MB packed, 8 MB unpacked). Generate it again with npm run forever:items and upload exactly that file.",
+        "noCompression": "Your browser cannot pack the file, please use a current browser."
     }
 }

@@ -282,6 +282,7 @@
         "failed": "Hochladen fehlgeschlagen: {error}",
         "loadFailed": "Stand nicht abrufbar: {error}",
         "badFile": "Die Datei ist kein gültiges JSON.",
-        "tooLarge": "Die Datei ist zu groß für den Server (gepackt höchstens 1 MB, entpackt höchstens 20 MB). Erzeuge sie mit npm run forever:items neu und lade genau diese Datei hoch."
+        "tooLarge": "Die Datei ist zu groß für den Server (gepackt höchstens 1 MB, entpackt höchstens 8 MB). Erzeuge sie mit npm run forever:items neu und lade genau diese Datei hoch.",
+        "noCompression": "Dein Browser kann die Datei nicht packen, bitte einen aktuellen Browser nutzen."
     }
 }

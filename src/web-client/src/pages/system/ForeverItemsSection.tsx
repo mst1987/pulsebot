@@ -48,7 +48,10 @@ export default function ForeverItemsSection() {
             // 413 from the server (`too_large`) or from the proxy before it (an HTML page, `http_413`)
             const code = (e as { code?: string }).code;
             const tooLarge = code === "too_large" || code === "http_413";
-            setNote({ tone: "bad", text: tooLarge ? t("system.foreverItems.tooLarge") : t("system.foreverItems.failed", { error: (e as Error).message }) });
+            const text = code === "no_compression" ? t("system.foreverItems.noCompression")
+                : tooLarge ? t("system.foreverItems.tooLarge")
+                    : t("system.foreverItems.failed", { error: (e as Error).message });
+            setNote({ tone: "bad", text });
         } finally {
             setRunning(false);
             if (input.current) input.current.value = "";

@@ -5,7 +5,9 @@ import { EFFECT_CATS, type EffectCat, type GearWeights, type SpecProfile } from 
 
 // Compares every candidate of the item table with what the character wears. The gain of a candidate is the
 // change of the whole set's score when it replaces the worn piece: capped stats count only up to their cap
-// (when the switch is on), rings and trinkets replace the weaker of the two worn pieces.
+// (when the switch is on), rings and trinkets replace the weaker of the two worn pieces. Against a worn two-hander a
+// one-hander counts together with the best off-hand piece and an off-hand piece with the best one-hander, so a shield
+// never looks like a gain next to the two-hander it cannot be worn with.
 
 export const SLOT_GROUPS = [
     "head", "neck", "shoulder", "back", "chest", "wrist", "hands", "waist", "legs", "feet",
@@ -31,8 +33,14 @@ export function groupOfItem(item: Pick<GearFinderItem, "slot">): SlotGroup | nul
     return ITEM_SLOT_TO_GROUP[item.slot] ?? null;
 }
 
-/** The group of a worn piece: from the item when it is known, else from the armory's slot name. */
+const HAND_GROUP: Record<string, SlotGroup> = { main: "mainhand", off: "offhand", ranged: "ranged" };
+
+/**
+ * The group of a worn piece: the hand it sits in when the server names it (a one-hander in the off hand is the off
+ * hand), else from the item when it is known, else from the armory's slot name.
+ */
 export function groupOfWorn(worn: GearFinderWorn, item: GearFinderItem | undefined): SlotGroup | null {
+    if (worn.hand && HAND_GROUP[worn.hand]) return HAND_GROUP[worn.hand];
     if (item) {
         const g = groupOfItem(item);
         if (g) return g;
@@ -129,6 +137,28 @@ export interface GearContext {
     score: number;
     /** The piece a candidate of the group replaces (null: the slot is empty or the item unknown). */
     reference: Map<SlotGroup, WornPiece | null>;
+    /** The worn two-hander (a known item), which a one-hander or an off-hand piece only replaces as a pair. */
+    twoHand: WornPiece | null;
+    /** Against a worn two-hander: the best one-hander ("mainhand") and the best off-hand piece ("offhand"). */
+    partners: Map<SlotGroup, GearFinderItem | null>;
+}
+
+const HAND_PAIR: Partial<Record<SlotGroup, SlotGroup>> = { mainhand: "offhand", offhand: "mainhand" };
+
+/** The best candidate of a hand on its own (one-handers only), or null when none adds anything. */
+function bestPartner(items: GearFinderItem[], group: SlotGroup, profile: SpecProfile, weights: GearWeights, wornIds: Set<number>) {
+    let best: GearFinderItem | null = null;
+    let bestScore = 0;
+    for (const item of items) {
+        if (groupOfItem(item) !== group || isTwoHand(item) || wornIds.has(item.id)) continue;
+        if (!isCandidate(item, profile)) continue;
+        const score = itemScore(item, weights);
+        if (score > bestScore || (best && score === bestScore && item.id < best.id)) {
+            best = item;
+            bestScore = score;
+        }
+    }
+    return best;
 }
 
 export function buildContext(
@@ -154,6 +184,13 @@ export function buildContext(
             effects += effectPoints(item, weights);
         }
     }
+    const main = worn.get("mainhand")?.[0];
+    const twoHand = main?.item && isTwoHand(main.item) ? main : null;
+    const partners = new Map<SlotGroup, GearFinderItem | null>();
+    if (twoHand) {
+        partners.set("mainhand", bestPartner(items, "mainhand", profile, weights, wornIds));
+        partners.set("offhand", bestPartner(items, "offhand", profile, weights, wornIds));
+    }
     const reference = new Map<SlotGroup, WornPiece | null>();
     for (const group of SLOT_GROUPS) {
         const pieces = worn.get(group) ?? [];
@@ -161,49 +198,68 @@ export function buildContext(
             // A free second ring or trinket slot is the weakest "piece" there is.
             reference.set(group, pieces.length < 2 ? null : pieces.reduce((a, b) => (b.score < a.score ? b : a)));
         } else {
-            reference.set(group, pieces[0] ?? null);
+            // An off-hand piece next to a worn two-hander pushes the two-hander out.
+            reference.set(group, pieces[0] ?? (group === "offhand" ? twoHand : null));
         }
     }
-    return { profile, weights, byId, worn, wornIds, totals, effects, score: setScore(totals, effects, weights), reference };
+    const score = setScore(totals, effects, weights);
+    return { profile, weights, byId, worn, wornIds, totals, effects, score, reference, twoHand, partners };
 }
 
-/** Totals and effect points of the set with `item` in place of `replaced`. */
-function swapped(ctx: GearContext, replaced: GearFinderItem[], item: GearFinderItem | null) {
+/** Totals and effect points of the set with `added` in place of `replaced`. */
+function swapped(ctx: GearContext, replaced: GearFinderItem[], added: GearFinderItem[]) {
     let totals = ctx.totals;
     let effects = ctx.effects;
     for (const old of replaced) {
         totals = addStats(totals, normalizeStats(old), -1);
         effects -= effectPoints(old, ctx.weights);
     }
-    if (item) {
+    for (const item of added) {
         totals = addStats(totals, normalizeStats(item));
         effects += effectPoints(item, ctx.weights);
     }
     return { totals, effects };
 }
 
-/** The worn items a candidate pushes out: the reference piece, and for a two-hander also the off hand. */
-function replacedBy(ctx: GearContext, item: GearFinderItem, group: SlotGroup): GearFinderItem[] {
-    const out: GearFinderItem[] = [];
-    const ref = ctx.reference.get(group)?.item;
-    if (ref) out.push(ref);
-    if (isTwoHand(item)) {
-        for (const p of ctx.worn.get("offhand") ?? []) if (p.item) out.push(p.item);
-    }
-    return out;
+export interface SwapPlan {
+    /** The worn items the candidate pushes out. */
+    replaced: GearFinderItem[];
+    /** The piece for the other hand that comes along when a worn two-hander goes (null: none). */
+    partner: GearFinderItem | null;
 }
+
+/**
+ * What a candidate pushes out: the reference piece, for a two-hander also the off hand. Against a worn two-hander
+ * a one-hander or an off-hand piece brings the best piece for the other hand along.
+ */
+export function planOf(ctx: GearContext, item: GearFinderItem, group: SlotGroup): SwapPlan {
+    const replaced: GearFinderItem[] = [];
+    const ref = ctx.reference.get(group)?.item;
+    if (ref) replaced.push(ref);
+    if (isTwoHand(item)) {
+        for (const p of ctx.worn.get("offhand") ?? []) if (p.item && p.item !== ref) replaced.push(p.item);
+    }
+    const other = HAND_PAIR[group];
+    const partner = ctx.twoHand && other && !isTwoHand(item) ? ctx.partners.get(other) ?? null : null;
+    return { replaced, partner };
+}
+
+const addedOf = (item: GearFinderItem, plan: SwapPlan) => (plan.partner ? [item, plan.partner] : [item]);
 
 /** Score change of the whole set when `item` replaces what it would replace. */
 export function gainOf(ctx: GearContext, item: GearFinderItem): number {
     const group = groupOfItem(item);
     if (!group) return 0;
-    const { totals, effects } = swapped(ctx, replacedBy(ctx, item, group), item);
+    const plan = planOf(ctx, item, group);
+    const { totals, effects } = swapped(ctx, plan.replaced, addedOf(item, plan));
     return round2(setScore(totals, effects, ctx.weights) - ctx.score);
 }
 
 export interface Upgrade {
     item: GearFinderItem;
     gain: number;
+    /** Against a worn two-hander: the piece for the other hand the gain counts with. */
+    partner: GearFinderItem | null;
 }
 
 export interface SlotRow {
@@ -213,7 +269,7 @@ export interface SlotRow {
     best: Upgrade | null;
     /** Further upgrades for the slot, best first (at most five). */
     more: Upgrade[];
-    /** Stat difference reference → best (empty without an upgrade). */
+    /** Stat difference of what goes and what comes (the best with its partner; empty without an upgrade). */
     diff: Stats;
     capsBefore: CapInfo[];
     capsAfter: CapInfo[];
@@ -239,7 +295,7 @@ export function compareSlots(ctx: GearContext, items: GearFinderItem[]): Compari
         const gain = gainOf(ctx, item);
         if (gain < MIN_GAIN) continue;
         const list = perGroup.get(group) ?? [];
-        list.push({ item, gain });
+        list.push({ item, gain, partner: planOf(ctx, item, group).partner });
         perGroup.set(group, list);
     }
     const capsBefore = computeCaps(ctx.totals);
@@ -250,9 +306,11 @@ export function compareSlots(ctx: GearContext, items: GearFinderItem[]): Compari
         let diff: Stats = {};
         let capsAfter = capsBefore;
         if (best) {
-            const refStats = normalizeStats(reference?.item);
-            diff = diffStats(refStats, normalizeStats(best.item));
-            capsAfter = computeCaps(swapped(ctx, replacedBy(ctx, best.item, group), best.item).totals);
+            const plan = planOf(ctx, best.item, group);
+            const added = addedOf(best.item, plan);
+            const sum = (list: GearFinderItem[]) => list.reduce<Stats>((acc, it) => addStats(acc, normalizeStats(it)), {});
+            diff = diffStats(sum(plan.replaced), sum(added));
+            capsAfter = computeCaps(swapped(ctx, plan.replaced, added).totals);
         }
         return { group, worn: ctx.worn.get(group) ?? [], reference, best, more: ups.slice(1, 1 + MORE), diff, capsBefore, capsAfter };
     });

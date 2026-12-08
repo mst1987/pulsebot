@@ -3,9 +3,9 @@ import type { GearFinderEffect, GearFinderItem, GearFinderWorn } from "../../../
 import { buildContext, compareSlots, effectPoints, gainOf, isCandidate, itemScore } from "../compare";
 import { computeCaps, effectiveTotal } from "../caps";
 import { normalizeStats } from "../stats";
-import { searchItems, DEFAULT_FILTERS, itemType } from "../search";
+import { searchItems, DEFAULT_FILTERS, itemType, restoreFilters } from "../search";
 import {
-    applyPreset, defaultWeights, profileForClass, restoreWeights, setStatWeight, type GearWeights,
+    applyPreset, defaultWeights, profileForClass, restoreWeights, setEffectPoints, setStatWeight, type GearWeights,
 } from "../weights";
 
 const prot = profileForClass("warrior")!;
@@ -58,6 +58,8 @@ describe("weights", () => {
         const w = setStatWeight(defaultWeights(prot), "stamina", -3);
         expect(w.preset).toBe("custom");
         expect(w.stats.stamina).toBe(0);
+        expect(setEffectPoints(defaultWeights(prot), "other", -4).effects.other).toBe(0);
+        expect(setEffectPoints(defaultWeights(prot), "other", 2.345).effects.other).toBe(2.35);
     });
 
     it("restores stored weights and fills gaps from the default", () => {
@@ -79,6 +81,12 @@ describe("stats", () => {
     it("turns percent into rating, takes armor and drops unknown names", () => {
         const s = normalizeStats(item("hands", { hit_pct: 1, crit_pct: 1, stamina: 5, stat_83: 1, fire_res: 10 }, { armor: 400 }));
         expect(s).toEqual({ hit_rating: 10, crit_rating: 14, stamina: 5, armor: 400 });
+    });
+
+    it("folds the asStat keys into defense skill and armor", () => {
+        const s = normalizeStats(item("head", { defense_rating: 12, defense_skill: 3, bonus_armor: 100 }, { armor: 400 }));
+        expect(s).toEqual({ defense_skill: 15, armor: 500 });
+        expect(normalizeStats(item("neck", { bonus_armor: 50 }, { armor: 0 }))).toEqual({ armor: 50 });
     });
 });
 
@@ -179,6 +187,85 @@ describe("comparison", () => {
         const rows = searchItems(ctx, all, { ...DEFAULT_FILTERS });
         expect(rows.find((r) => r.item.id === big.id)?.gain).toBeNull();
         expect(rows.find((r) => r.item.id === better.id)?.gain).toBe(4);
+        expect(main.best?.partner).toBeNull();
+        expect(cmp.rows.find((r) => r.group === "offhand")?.reference?.itemId).toBe(shield.id);
+    });
+
+    describe("hands", () => {
+        const sword = (stats: Record<string, number>) => item("onehand", stats, { cls: 2, sub: 7 });
+        const shieldOf = (stats: Record<string, number>) => item("shield", stats, { sub: 6 });
+        const hand = (it: GearFinderItem, h: "main" | "off"): GearFinderWorn => ({ slot: it.slot, hand: h, itemId: it.id });
+
+        it("puts a one-hander worn in the off hand into the off hand", () => {
+            const a = sword({ stamina: 5 });
+            const b = sword({ stamina: 3 });
+            const w = staminaOnly();
+            const ctx = buildContext([a, b], [hand(a, "main"), hand(b, "off")], w, prot);
+            expect(ctx.reference.get("mainhand")?.itemId).toBe(a.id);
+            expect(ctx.reference.get("offhand")?.itemId).toBe(b.id);
+        });
+
+        it("with two one-handers worn: a shield replaces the off-hand weapon, a new one-hander the main hand", () => {
+            const w = staminaOnly();
+            const a = sword({ stamina: 5 });
+            const b = sword({ stamina: 3 });
+            const shield = shieldOf({ stamina: 10 });
+            const c = sword({ stamina: 8 });
+            const all = [a, b, shield, c];
+            const ctx = buildContext(all, [hand(a, "main"), hand(b, "off")], w, prot);
+            expect(gainOf(ctx, shield)).toBe(7);
+            expect(gainOf(ctx, c)).toBe(3);
+            const cmp = compareSlots(ctx, all);
+            expect(cmp.rows.find((r) => r.group === "offhand")?.best).toMatchObject({ gain: 7, partner: null });
+            expect(cmp.rows.find((r) => r.group === "mainhand")?.best).toMatchObject({ gain: 3, partner: null });
+        });
+
+        it("against a worn two-hander counts a shield with the best one-hander and a one-hander with the best shield", () => {
+            const w = staminaOnly();
+            const big = item("twohand", { stamina: 10 }, { cls: 2, sub: 8 });
+            const shield = shieldOf({ stamina: 20 });
+            const weakShield = shieldOf({ stamina: 2 });
+            const blade = sword({ stamina: 5 });
+            const all = [big, shield, weakShield, blade];
+            const ctx = buildContext(all, [{ slot: "twohand", hand: "main", itemId: big.id }], w, prot);
+            expect(ctx.reference.get("offhand")?.itemId).toBe(big.id);
+            expect(gainOf(ctx, shield)).toBe(15);
+            expect(gainOf(ctx, blade)).toBe(15);
+            const cmp = compareSlots(ctx, all);
+            const off = cmp.rows.find((r) => r.group === "offhand")!;
+            expect(off.best?.item.id).toBe(shield.id);
+            expect(off.best?.partner?.id).toBe(blade.id);
+            expect(off.diff).toEqual({ stamina: 15 });
+            const main = cmp.rows.find((r) => r.group === "mainhand")!;
+            expect(main.best?.item.id).toBe(blade.id);
+            expect(main.best?.partner?.id).toBe(shield.id);
+            // the weak shield with the blade (2 + 5) loses against the two-hander (10): no further upgrade
+            expect(off.more).toEqual([]);
+        });
+
+        it("never makes a shield the top upgrade next to a stronger two-hander", () => {
+            const w = staminaOnly();
+            w.stats.strength = 1;
+            const big = item("twohand", { stamina: 30, strength: 40 }, { cls: 2, sub: 8 });
+            const shield = shieldOf({ stamina: 20 });
+            const blade = sword({ stamina: 10, strength: 10 });
+            const all = [big, shield, blade];
+            const ctx = buildContext(all, [{ slot: "twohand", hand: "main", itemId: big.id }], w, prot);
+            expect(gainOf(ctx, shield)).toBeLessThan(0);
+            expect(gainOf(ctx, blade)).toBeLessThan(0);
+            const cmp = compareSlots(ctx, all);
+            expect(cmp.top).toBeNull();
+            expect(cmp.upgradeCount).toBe(0);
+        });
+
+        it("without any off-hand piece a one-hander faces the two-hander alone", () => {
+            const w = staminaOnly();
+            const big = item("twohand", { stamina: 10 }, { cls: 2, sub: 8 });
+            const blade = sword({ stamina: 12 });
+            const ctx = buildContext([big, blade], [{ slot: "twohand", hand: "main", itemId: big.id }], w, prot);
+            expect(gainOf(ctx, blade)).toBe(2);
+            expect(compareSlots(ctx, [big, blade]).rows.find((r) => r.group === "mainhand")?.best?.partner).toBeNull();
+        });
     });
 
     it("sorts rows by gain and names the biggest one", () => {
@@ -236,5 +323,24 @@ describe("search", () => {
         expect(searchItems(ctx, all, { ...DEFAULT_FILTERS, qualityMin: 4 }).map((r) => r.item.id)).toEqual([plate.id]);
         expect(searchItems(ctx, all, { ...DEFAULT_FILTERS, effect: "on_hit_proc" }).map((r) => r.item.id)).toEqual([proc.id]);
         expect(searchItems(ctx, all, { ...DEFAULT_FILTERS, stat: "stamina", statMin: 25 }).map((r) => r.item.id)).toEqual([cloth.id]);
+    });
+
+    it("restores stored filters key by key and falls back on wrong types", () => {
+        expect(restoreFilters({ text: null })).toEqual(DEFAULT_FILTERS);
+        expect(restoreFilters(null)).toEqual(DEFAULT_FILTERS);
+        expect(restoreFilters("x")).toEqual(DEFAULT_FILTERS);
+        const broken = restoreFilters({
+            text: 5, group: "nose", type: "silk", ilvlMin: "60", ilvlMax: Infinity, qualityMin: -1,
+            effect: "magic", stat: "luck", statMin: NaN, onlyUpgrades: "yes",
+        });
+        expect(broken).toEqual(DEFAULT_FILTERS);
+        const kept = restoreFilters({
+            text: "helm", group: "head", type: "plate", ilvlMin: 60, ilvlMax: 70, qualityMin: 3,
+            effect: "on_hit_proc", stat: "stamina", statMin: 10, onlyUpgrades: true, extra: 1,
+        });
+        expect(kept).toEqual({
+            text: "helm", group: "head", type: "plate", ilvlMin: 60, ilvlMax: 70, qualityMin: 3,
+            effect: "on_hit_proc", stat: "stamina", statMin: 10, onlyUpgrades: true,
+        });
     });
 });

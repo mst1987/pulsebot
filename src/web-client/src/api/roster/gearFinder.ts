@@ -48,9 +48,10 @@ export interface GearFinderItems {
 
 /**
  * One worn item: `slot` as in the item list ("head", "finger", "trinket", "onehand", "shield", ...); the two
- * rings and the two trinkets come as two entries each. `enchant` "" for none.
+ * rings and the two trinkets come as two entries each. `enchant` "" for none. `hand` only on the weapon slots:
+ * the slot alone cannot tell a one-hander in the main hand from one in the off hand.
  */
-export interface GearFinderWorn { slot: string; itemId: number; enchant?: string | null }
+export interface GearFinderWorn { slot: string; hand?: "main" | "off" | "ranged"; itemId: number; enchant?: string | null }
 
 export interface GearFinderEquipped {
     character: {

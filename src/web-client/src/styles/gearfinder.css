@@ -112,4 +112,10 @@
     .gf-filter-text input { width: 100%; }
     /* the table scrolls sideways; the name keeps enough room to be read */
     .gf-table td:first-child { min-width: 11rem; max-width: 13rem; }
+    /* the gain stays in sight while the stat columns scroll */
+    .gf-table th:nth-child(4), .gf-table td:nth-child(4) {
+        position: sticky; right: 0; z-index: 1; border-left: 1px solid var(--line);
+    }
+    .gf-table td:nth-child(4) { background: var(--bg); }
+    .gf-table tr:hover td:nth-child(4) { background: var(--panel2); }
 }

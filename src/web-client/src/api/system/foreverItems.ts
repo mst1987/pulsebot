@@ -27,15 +27,23 @@ export async function gzipText(text: string): Promise<Blob | null> {
     return new Response(source.pipeThrough(new CompressionStream("gzip"))).blob();
 }
 
+/** Thrown (code `no_compression`) where the browser cannot pack the file: sent plain it would never pass the proxy. */
+export class NoCompressionError extends Error {
+    readonly code = "no_compression";
+    constructor() {
+        super("CompressionStream is not available");
+        this.name = "NoCompressionError";
+    }
+}
+
 /**
  * Uploads the JSON file gzip-packed: the proxy in front of the server lets at most 1 MB through, the
- * file is several. Only a browser without CompressionStream sends it plain (and may get a 413).
+ * file is several. A browser without CompressionStream gets a NoCompressionError instead of a 413.
  * The server checks the format and answers 400 `{ error }` on a bad file, 413 `too_large` on a big one.
  * Contract: apiRoutes/system/foreverItems.js.
  */
 export async function uploadForeverItems(json: string): Promise<ForeverItemsUpload> {
     const packed = await gzipText(json);
-    return packed
-        ? sendRaw<ForeverItemsUpload>("POST", "/api/system/forever-items", packed, "application/gzip")
-        : sendRaw<ForeverItemsUpload>("POST", "/api/system/forever-items", json, "application/json");
+    if (!packed) throw new NoCompressionError();
+    return sendRaw<ForeverItemsUpload>("POST", "/api/system/forever-items", packed, "application/gzip");
 }

@@ -31,11 +31,9 @@ describe("api/system/foreverItems.ts", () => {
         expect(gunzipSync(body).toString("utf8")).toBe(json);
     });
 
-    it("sends plain JSON where the browser cannot pack", async () => {
+    it("sends nothing where the browser cannot pack", async () => {
         vi.stubGlobal("CompressionStream", undefined);
-        await uploadForeverItems("{\"items\":[]}");
-        const init = sent();
-        expect((init.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
-        expect(init.body).toBe("{\"items\":[]}");
+        await expect(uploadForeverItems("{\"items\":[]}")).rejects.toMatchObject({ code: "no_compression" });
+        expect(fetch).not.toHaveBeenCalled();
     });
 });

@@ -63,6 +63,14 @@ describe("ForeverItemsSection", () => {
         expect(await screen.findByText(t("system.foreverItems.tooLarge"))).toBeInTheDocument();
     });
 
+    it("asks for a current browser where the file cannot be packed", async () => {
+        vi.mocked(api.uploadForeverItems).mockRejectedValue({ code: "no_compression", message: "CompressionStream is not available" });
+        renderPage(<ForeverItemsSection />, { route: "/system" });
+        await screen.findByText(t("system.foreverItems.none"));
+        choose("{}");
+        expect(await screen.findByText(t("system.foreverItems.noCompression"))).toBeInTheDocument();
+    });
+
     it("shows the server's complaint", async () => {
         vi.mocked(api.uploadForeverItems).mockRejectedValue({ code: "bad_format", message: "kein Item-Export" });
         renderPage(<ForeverItemsSection />, { route: "/system" });

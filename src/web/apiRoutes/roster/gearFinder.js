@@ -18,10 +18,11 @@
 //       one of the caller's OWN characters (the key from the profile), never a name.
 //       -> { character: { key, name, className, versionId, specs: [{ key, label, labelEn }] },
 //            sheet: { state: "found"|"not_found"|"unavailable"|"not_configured", armoryUrl, checkedAt },
-//            equipped: [{ slot, itemId, enchant }] }
+//            equipped: [{ slot, hand?, itemId, enchant }] }
 //       slot as in the item list: FINGER_1/2 -> finger, TRINKET_1/2 -> trinket; main hand, off hand and
 //       ranged take the slot of the item they hold (twohand, onehand, shield, ...), "mainhand"/"offhand"/
 //       "ranged" when the item file does not know it; shirt and tabard are left out. enchant "" for none.
+//       hand only on the weapon slots: "main" | "off" | "ranged" (a one-hander can sit in either hand).
 //       Errors: 400 `not_forever` (the character is of another version), 404 `no_character`, 404 `unknown_character`.
 const { ok, error, etagOf, matchesEtag } = require("../../http/apiResponse");
 const { withUser } = require("../../http/apiHandler");

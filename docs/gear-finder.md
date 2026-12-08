@@ -71,8 +71,10 @@ Beide Routen: Bereich `signup`, `scope: "all"` (Begründung in docs/permissions.
   gepackt und gemerkt (`compression.install` lässt Antworten mit eigenem `Content-Encoding` durch). Andere Klasse →
   400 `bad_class`.
   Die Liste je Upload und Klasse wird einmal berechnet und gehalten.
-- `GET /api/profile/gearfinder/equipped?character=<profileKey>` → `{ character, sheet, equipped: [{ slot, itemId,
-  enchant }] }` für einen **eigenen** Charakter aus „Mein Profil“; die Ausrüstung kommt aus der Forever-Armory wie
+- `GET /api/profile/gearfinder/equipped?character=<profileKey>` → `{ character, sheet, equipped: [{ slot, hand?, itemId,
+  enchant }] }` für einen **eigenen** Charakter aus „Mein Profil“; `slot` ist der Item-Slot (`twohand`, `onehand`,
+  `shield` …), `hand` nur an den Waffenplätzen (`main`, `off`, `ranged`), weil eine Einhandwaffe in beiden Händen
+  stecken kann; die Ausrüstung kommt aus der Forever-Armory wie
   beim Gearcheck (`services/characters/characterArmory.js`). Ein Charakter einer anderen Version → 400
   `not_forever`; ohne Charakter 404 `no_character`, unbekannter Schlüssel 404 `unknown_character`. Ohne
   `character` gilt der erste Charakter der Hauptversion (`pickCharacter`, wie beim Gearcheck).
