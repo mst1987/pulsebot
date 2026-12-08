@@ -28,7 +28,7 @@
 
 /* the board: one line per slot */
 .gf-board { border-top: 1px solid var(--line); }
-.gf-board-head, .gf-row-btn, .gf-row-none {
+.gf-board-head, .gf-row-line, .gf-row-none {
     display: grid;
     grid-template-columns: 8.5rem minmax(0, 1fr) minmax(0, 1fr) 7.5rem;
     gap: 12px;
@@ -38,11 +38,13 @@
 .gf-board-head > :last-child { text-align: right; }
 .gf-rows { list-style: none; margin: 0; padding: 0; }
 .gf-row { border-bottom: 1px solid var(--line-soft); }
-.gf-row-btn {
-    width: 100%; padding: 7px 8px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
-}
-.gf-row-btn:hover, .gf-row-open .gf-row-btn { background: var(--panel2); }
+/* the line with an opener: the button is the surface under the cells, the item links lie above it */
+.gf-row-line { position: relative; padding: 7px 8px; cursor: pointer; }
+.gf-row-line:hover, .gf-row-open .gf-row-line { background: var(--panel2); }
+.gf-row-btn { position: absolute; inset: 0; width: 100%; padding: 0; background: none; border: 0; cursor: pointer; }
 .gf-row-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.gf-row-line .gf-cell { position: relative; pointer-events: none; }
+.gf-row-line .gf-cell a, .gf-row-line .gf-cell [data-tip] { pointer-events: auto; }
 .gf-row-none { padding: 7px 8px; color: var(--muted); }
 .gf-cell { min-width: 0; }
 .gf-cell-slot { font-weight: 600; font-size: 13.5px; }
@@ -98,7 +100,7 @@
     .gf-answer { font-size: 15.5px; }
     .gf-board-head { display: none; }
     /* slot + gain on the first line, the two items below each other */
-    .gf-row-btn, .gf-row-none {
+    .gf-row-line, .gf-row-none {
         grid-template-columns: minmax(0, 1fr) auto;
         grid-template-areas: "slot gain" "worn worn" "best best";
         gap: 4px 8px;

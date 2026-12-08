@@ -75,7 +75,7 @@
     "withWeapon": "with weapon {name}",
     "ilvl": "Item level {value}",
     "detail": {
-        "label": "Details",
+        "rowLabel": "Details for the {slot} slot",
         "stats": "Stats",
         "caps": "Caps",
         "more": "More upgrades",

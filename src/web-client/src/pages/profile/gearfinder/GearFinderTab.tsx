@@ -3,6 +3,7 @@ import type { GameClass, ProfileCharacter } from "../../../api";
 import { Button, Chip, Expand, RaidLoader, WowIcon } from "../../../components/ui";
 import { classColorProps } from "../../../components/character/ClassSpec";
 import { formatDate } from "../../../lib/format";
+import { WowheadPathProvider } from "../../../lib/settings/versionLinks";
 import { useLang, useT } from "../../../i18n";
 import { computeCaps, type CapInfo } from "../../../lib/gearfinder/caps";
 import { buildContext, compareSlots } from "../../../lib/gearfinder/compare";
@@ -88,7 +89,7 @@ function Finder({ charKey, profile, weights, setWeights }: {
     const uploaded = items.data.uploadedAt ? Date.parse(items.data.uploadedAt) : NaN;
     const presetName = t(`gearfinder.weights.preset.${weights.preset}`);
     return (
-        <>
+        <WowheadPathProvider path={equipped.data?.wowheadPath ?? ""}>
             <p className="gf-answer">{answer}</p>
             <CapLine caps={computeCaps(ctx.totals)} />
             <div className="gf-fold">
@@ -107,7 +108,7 @@ function Finder({ charKey, profile, weights, setWeights }: {
                         : t("gearfinder.sourceNoDate", { build: String(build) })}
                 </p>
             )}
-        </>
+        </WowheadPathProvider>
     );
 }
 

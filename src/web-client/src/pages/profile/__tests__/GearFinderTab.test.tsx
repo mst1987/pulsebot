@@ -67,6 +67,24 @@ describe("GearFinderTab", () => {
         expect(api.getGearFinderEquipped).toHaveBeenCalledWith(TANK.key);
     });
 
+    it("links the item names to Forever's Wowhead section, for Wowhead's item tooltip", async () => {
+        vi.mocked(api.getGearFinderEquipped).mockResolvedValue(equipped({ wowheadPath: "forever" }));
+        open();
+        const better = await screen.findByRole("link", { name: "Gegenstand 2" });
+        expect(better).toHaveAttribute("href", "https://www.wowhead.com/forever/item=2");
+        expect(screen.getByRole("link", { name: "Gegenstand 1" })).toHaveAttribute("href", "https://www.wowhead.com/forever/item=1");
+        // the line still opens its detail through its own button
+        await userEvent.click(screen.getByRole("button", { name: t("gearfinder.detail.rowLabel", { slot: t("gearfinder.slot.head") }) }));
+        expect(screen.getByRole("button", { name: t("gearfinder.detail.rowLabel", { slot: t("gearfinder.slot.head") }) })).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("leaves the names plain text while the version has no Wowhead links", async () => {
+        vi.mocked(api.getGearFinderEquipped).mockResolvedValue(equipped({ wowheadPath: "" }));
+        open();
+        expect(await screen.findByText("Gegenstand 2")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Gegenstand 2" })).toBeNull();
+    });
+
     it("shows other classes as coming later and does not let them be picked", async () => {
         const onPick = open();
         const mage = screen.getByRole("button", { name: /Frost Bite/ });

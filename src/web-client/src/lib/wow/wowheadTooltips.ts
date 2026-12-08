@@ -14,6 +14,23 @@ export function refreshWowheadLinks(): void {
     }
 }
 
+let refreshQueued = false;
+
+/**
+ * refreshWowheadLinks once for everything that rendered in this frame: a list of
+ * many links (the gear finder's rows) asks per link, the widget scans once.
+ */
+export function queueWowheadRefresh(): void {
+    if (refreshQueued) return;
+    refreshQueued = true;
+    const run = () => {
+        refreshQueued = false;
+        refreshWowheadLinks();
+    };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+    else setTimeout(run, 0);
+}
+
 /** The class of the box power.js appends to <body> for an item tooltip. */
 export const WOWHEAD_TOOLTIP_CLASS = "wowhead-tooltip";
 

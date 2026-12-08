@@ -224,5 +224,14 @@ describe("services/characters/gearFinder", () => {
             expect(out.sheet).toEqual({ state: "not_found", armoryUrl: "https://armory/gorm", checkedAt: NOW });
             expect(out.equipped).toEqual([]);
         });
+
+        it("names Forever's Wowhead section for the item links, as the version's links of the server say", async () => {
+            const { versionLinks } = require("../../../src/services/versions/versionSettings");
+            const warrior = addWarrior();
+            characterSheet.mockResolvedValue({ state: "found", armoryUrl: "", gear: [] });
+            const out = await finder.equippedFor(U, { characterKey: warrior.key, guildId: "g1", now: NOW });
+            expect(typeof out.wowheadPath).toBe("string");
+            expect(out.wowheadPath).toBe(versionLinks("forever", { guildId: "g1" }).wowheadPath || "");
+        });
     });
 });

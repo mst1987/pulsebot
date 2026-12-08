@@ -149,11 +149,16 @@ function Row({ row }: { row: SlotRow }) {
         </>
     );
     if (!row.best) return <li className="gf-row gf-row-none">{cells}</li>;
+    // The whole line opens the detail, but the item names are Wowhead links (their tooltip): a link may
+    // not sit inside a button, so the button lies under the cells as the line's surface and the links
+    // (and the worn pair's tip) sit above it (styles/gearfinder.css .gf-row-line).
     return (
         <li className={`gf-row${open ? " gf-row-open" : ""}`}>
-            <button type="button" className="gf-row-btn" aria-expanded={open} onClick={() => setOpen(!open)} data-tip={t("gearfinder.detail.label")}>
+            <div className="gf-row-line">
+                <button type="button" className="gf-row-btn" aria-expanded={open} aria-label={t("gearfinder.detail.rowLabel", { slot })}
+                    onClick={() => setOpen(!open)} />
                 {cells}
-            </button>
+            </div>
             {open && <Detail row={row} />}
         </li>
     );
