@@ -78,3 +78,39 @@ Beide Routen: Bereich `signup`, `scope: "all"` (Begründung in docs/permissions.
   beim Gearcheck (`services/characters/characterArmory.js`). Ein Charakter einer anderen Version → 400
   `not_forever`; ohne Charakter 404 `no_character`, unbekannter Schlüssel 404 `unknown_character`. Ohne
   `character` gilt der erste Charakter der Hauptversion (`pickCharacter`, wie beim Gearcheck).
+  `wowheadPath` (`"forever"`, leer bei abgeschalteten Wowhead-Links) gehört ebenfalls zur Antwort. Damit verlinkt der
+  Client die Item-Namen auf Wowhead, und `power.js` zeigt dort den Spiel-Tooltip.
+
+## Phase: nur erhältliche Items
+
+Forever öffnet die Classic-Raids nach und nach. In Phase 1 (ab 09.12.2026) sind Barrow Deeps, Hyjal Summit (Forever),
+Onyxia und die Dungeons offen. MC, BWL, ZG, AQ20, AQ40 und Naxxramas sind noch zu.
+
+- **Item-Listen:** `src/config/data/foreverClosedSources.json` enthält die Item-IDs je Gruppe.
+  - **Raids:** `mc`, `bwl`, `zg`, `aq20`, `aq40`, `naxx`. Darin stehen Boss- und Trash-Drops, Token-, Quest- und
+    Münzbelohnungen, Questketten wie Donnerzorn, Atiesh oder Nefarians Kopf und Herstellbares aus raid-eigenem
+    Material (Lava-/Feuerkern, Kernleder, Obsidiansplitter).
+  - **Weitere Gruppen:** `worldboss` (Kazzak, Smaragddrachen), `aqwar` (AQ-Kriegseinsatz, Brut von Nozdormu) und
+    `pvprank` (Rang 12–14).
+  - **Nicht im Spiel:** `unused` sind Platzhalter wie „[PH]“ oder „UNUSED“, Aschenbringer und Classic-Items, für die
+    Wowhead Classic gar keine Quelle kennt (kein Drop, keine Quest, kein Rezept, kein Händler), z. B. 23058 oder
+    21587. Sie fehlen in der API immer.
+  - **Recherche:** am 08.12.2026 gegen Wowhead Classic (der Forever-Bereich antwortet Skripten mit 403) und die
+    Forever-Clienttabellen (`CollectableSourceInfo`).
+  - **Warum nicht aus dem Client:** Die Client-Daten ordnen nur etwa 2 % der Items einem Raid zu, ein Encounter
+    Journal hat der Forever-Client nicht.
+  - **Onyxia:** Ihre Beute (T2-Helme) steht in keiner Liste, denn Onyxia ist offen.
+- **Phase:** `closedSources` in `src/config/gameVersions/forever.js`, dort mit Belegen.
+  - In Phase 1 sind alle Gruppen zu außer `pvprank`, denn die Ehrenränge sind live.
+  - Öffnet etwas, wird es dort ausgetragen. Ein neuer Upload ist dafür nicht nötig.
+- **API:** Ein Item aus geschlossenem Inhalt trägt `closed: "<gruppe>"`. Weil das ETag am Inhalt hängt, bekommt der
+  Browser nach einem Phasenwechsel die neue Liste.
+- **Client:**
+  - Der Vergleich schlägt solche Items nie als Upgrade vor, auch nicht als Partner für die andere Hand.
+  - Die Suche blendet sie aus. Mit dem Schalter „Noch nicht erhältlich“ erscheinen sie mit dem Hinweis
+    „<Quelle>, noch geschlossen“ und ihrem Gewinn.
+- **Offen:**
+  - Die Beute von Barrow Deeps, Hyjal (Forever) und Onyxia (Forever) ist erst nach dem Start belegt.
+  - Für Forever-eigene IDs ab 100000 fand die Recherche keine Quelle, sie gelten als offen (z. B. 284587
+    Knöchelschlitzer).
+  - Sichtbar bleiben die T0.5-Quests, deren Forever-Status unbelegt ist.

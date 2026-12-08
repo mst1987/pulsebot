@@ -209,7 +209,21 @@
         },
         "empty": "Kein Gegenstand passt zu den Filtern.",
         "reset": "Filter zurücksetzen",
-        "worn": "getragen"
+        "worn": "getragen",
+        "showClosed": "Noch nicht erhältlich",
+        "showClosedTip": "Auch Gegenstände aus Inhalten, die WoW Forever noch nicht geöffnet hat, etwa MC, BWL, ZG, AQ, Naxxramas und Weltbosse. Upgrades schlägt der Gear Finder nur aus dem vor, was es jetzt gibt.",
+        "closedNote": "{source}, noch geschlossen"
+    },
+    "source": {
+        "mc": "Geschmolzener Kern",
+        "bwl": "Pechschwingenhort",
+        "zg": "Zul'Gurub",
+        "aq20": "Ruinen von Ahn'Qiraj",
+        "aq40": "Tempel von Ahn'Qiraj",
+        "naxx": "Naxxramas",
+        "worldboss": "Weltboss",
+        "aqwar": "AQ-Kriegseinsatz",
+        "pvprank": "PvP-Rang"
     },
     "type": {
         "plate": "Platte",

@@ -6,9 +6,31 @@ const foreverItems = require("../../stores/loot/foreverItemsStore");
 const { pickCharacter, specsOfCharacter } = require("./raidPrep");
 const { characterSheet } = require("./characterArmory");
 const { versionLinks } = require("../versions/versionSettings");
+const { rulesFor } = require("../../config/gameVersions");
+const closedSources = require("../../config/data/foreverClosedSources.json");
 const { str } = require("../../utils/text");
 
 const VERSION = "forever";
+
+/**
+ * The group of every item that only comes from content the version has not opened yet:
+ * item id -> group key ("aq40"). Built from the version's `closedSources` (its phase) and the
+ * researched item lists of those groups.
+ * @param {string[]} [closed] the closed groups, the version's phase by default
+ * @param {object} [lists] `{ groups: { <key>: { itemIds } } }`
+ */
+function closedIndex(closed = (rulesFor(VERSION) || {}).closedSources || [], lists = closedSources) {
+    const index = new Map();
+    for (const key of closed) {
+        const group = lists.groups && lists.groups[key];
+        for (const id of (group && group.itemIds) || []) index.set(Number(id), key);
+    }
+    return index;
+}
+
+const CLOSED = closedIndex();
+// Items that never came into the game (placeholders, game-master items): never listed.
+const UNUSED = new Set((closedSources.unused || []).map(Number));
 
 // Item classes and subclasses of the client's item tables (ItemClass/ItemSubClass).
 const ARMOR = 4;
@@ -44,9 +66,14 @@ function wearable(item, cls) {
 
 const pickText = (t) => ({ en: str(t && t.en), de: str(t && t.de) });
 
-/** An item as the API hands it on: the contract's fields only, copied out of the frozen cache. */
-function itemOut(item) {
+/**
+ * An item as the API hands it on: the contract's fields only, copied out of the frozen cache.
+ * `closed` (the group's key) marks an item that only comes from content not open yet.
+ */
+function itemOut(item, closed = CLOSED) {
+    const group = closed.get(Number(item.id));
     return {
+        ...(group ? { closed: group } : {}),
         id: item.id,
         name: pickText(item.name),
         slot: item.slot,
@@ -101,7 +128,7 @@ function itemsFor(className) {
         perClass[key] = {
             build: doc.build,
             uploadedAt: doc.uploadedAt,
-            items: doc.items.filter((item) => wearable(item, cls)).map(itemOut),
+            items: doc.items.filter((item) => !UNUSED.has(Number(item.id)) && wearable(item, cls)).map((item) => itemOut(item)),
         };
     }
     return perClass[key];
@@ -173,4 +200,4 @@ async function equippedFor(userId, { characterKey = "", guildId = "", now = Date
     };
 }
 
-module.exports = { itemsFor, equippedFor, knownClass, wearable, itemOut, slotOf, handOf, CLASSES };
+module.exports = { itemsFor, equippedFor, knownClass, wearable, itemOut, slotOf, handOf, closedIndex, CLASSES };

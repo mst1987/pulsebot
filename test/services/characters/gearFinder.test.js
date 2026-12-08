@@ -94,6 +94,50 @@ describe("services/characters/gearFinder", () => {
         });
     });
 
+    describe("closed content (phase)", () => {
+        const lists = { groups: { aq40: { itemIds: [21269, "22732"] }, naxx: { itemIds: [22416] }, mc: { itemIds: [17063] } } };
+
+        it("maps the items of the closed groups only to their group", () => {
+            const index = finder.closedIndex(["aq40", "naxx", "unknown"], lists);
+            expect([...index.entries()]).toEqual([[21269, "aq40"], [22732, "aq40"], [22416, "naxx"]]);
+            expect(finder.closedIndex([], lists).size).toBe(0);
+        });
+
+        it("marks an item of a closed group with its group and leaves the rest unmarked", () => {
+            const index = finder.closedIndex(["aq40"], lists);
+            expect(finder.itemOut(item(21269), index).closed).toBe("aq40");
+            expect(finder.itemOut(item(1), index)).not.toHaveProperty("closed");
+        });
+
+        it("phase 1: MC, BWL, ZG, AQ20, AQ40 and Naxxramas are closed, Onyxia's T2 helm is not", () => {
+            const { rulesFor } = require("../../../src/config/gameVersions");
+            expect(rulesFor("forever").closedSources).toEqual(expect.arrayContaining(["mc", "bwl", "zg", "aq20", "aq40", "naxx"]));
+            upload([item(22416, { slot: "chest" }), item(21269, { slot: "shield", sub: 6 }), item(19406, { slot: "trinket", sub: 0 }),
+                item(16963, { slot: "head" }), item(1)]);
+            const closed = Object.fromEntries(finder.itemsFor("warrior").items.map((i) => [i.id, i.closed || ""]));
+            expect(closed).toEqual({ 22416: "naxx", 21269: "aq40", 19406: "bwl", 16963: "", 1: "" });
+        });
+
+        it("leaves items that never came into the game out, and keeps open groups unmarked", () => {
+            // 21339 Doomcaller's Handwraps [PH] and 23058 Life Channeling Necklace (no source at all): unused; 18877 High Warlord's Greatsword: PvP rank (open);
+            // 19019 Thunderfury: MC (quest chain); 20622 Dragonheart Necklace: Emerald dragons (world boss)
+            upload([item(21339, { slot: "hands", sub: 1 }), item(23058, { slot: "neck", sub: 0 }), item(18877, { slot: "twohand", cls: 2, sub: 8 }),
+                item(19019, { slot: "onehand", cls: 2, sub: 7 }), item(20622, { slot: "neck", sub: 0 })]);
+            const closed = Object.fromEntries(finder.itemsFor("warrior").items.map((i) => [i.id, i.closed || ""]));
+            expect(closed).toEqual({ 18877: "", 19019: "mc", 20622: "worldboss" });
+        });
+
+        it("the researched lists: every closed group has one, no item in two groups or also unused", () => {
+            const data = require("../../../src/config/data/foreverClosedSources.json");
+            const { rulesFor } = require("../../../src/config/gameVersions");
+            for (const key of rulesFor("forever").closedSources) expect(data.groups[key].itemIds.length).toBeGreaterThan(0);
+            for (const key of ["mc", "bwl", "zg", "aq20", "aq40", "naxx"]) expect(data.groups[key].itemIds.length).toBeGreaterThan(50);
+            const all = [...Object.values(data.groups).flatMap((g) => g.itemIds), ...data.unused];
+            expect(new Set(all).size).toBe(all.length);
+            expect(all.every((id) => Number.isInteger(id) && id > 0)).toBe(true);
+        });
+    });
+
     describe("itemsFor", () => {
         it("knows only the warrior so far, in any case", () => {
             expect(finder.knownClass("warrior")).toBe(true);

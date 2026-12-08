@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { GearFinderItem } from "../../../api";
 import { Button, DataTable, Segment, Switch, type Column } from "../../../components/ui";
-import { useLang, useT } from "../../../i18n";
+import { tOr, useLang, useT } from "../../../i18n";
 import { SLOT_GROUPS, isTwoHand, type GearContext, type SlotGroup } from "../../../lib/gearfinder/compare";
 import { formatNumber, itemName } from "../../../lib/gearfinder/format";
 import {
@@ -50,7 +50,11 @@ export default function GearSearch({ ctx, items }: { ctx: GearContext; items: Ge
             cell: (r) => (
                 <GearItem
                     item={r.item}
-                    note={r.worn ? t("gearfinder.search.worn") : isTwoHand(r.item) && ctx.profile.shieldTank ? t("gearfinder.twoHand") : undefined}
+                    note={r.worn
+                        ? t("gearfinder.search.worn")
+                        : r.item.closed
+                            ? t("gearfinder.search.closedNote", { source: tOr(`gearfinder.source.${r.item.closed}`, r.item.closed) })
+                            : isTwoHand(r.item) && ctx.profile.shieldTank ? t("gearfinder.twoHand") : undefined}
                 />
             ),
         },
@@ -151,6 +155,12 @@ export default function GearSearch({ ctx, items }: { ctx: GearContext; items: Ge
                     onChange={(v) => set("onlyUpgrades", v)}
                     label={t("gearfinder.search.onlyUpgrades")}
                     tip={t("gearfinder.search.onlyUpgradesTip")}
+                />
+                <Switch
+                    checked={filters.showClosed}
+                    onChange={(v) => set("showClosed", v)}
+                    label={t("gearfinder.search.showClosed")}
+                    tip={t("gearfinder.search.showClosedTip")}
                 />
                 <Segment<View>
                     size="sm"

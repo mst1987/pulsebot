@@ -136,6 +136,15 @@ module.exports = {
     composition: { 10: { tanks: 2, healers: 3 }, 20: { tanks: 2, healers: 5 }, 40: { tanks: 2, healers: 8 } },
     classes: classic.classes,
     instances,
+    // Phase 1 (from 9 Dec 2026): the content Forever has not opened yet, as groups of
+    // src/config/data/foreverClosedSources.json. Their items cannot be had, so the Gear Finder never
+    // suggests them (services/characters/gearFinder.js). Take a group out when it opens.
+    //   * MC, BWL, ZG, AQ20, AQ40, Naxxramas: closed (Blizzard, 9 Dec: only Hyjal Summit, Barrow
+    //     Deeps and Onyxia open).
+    //   * worldboss (Kazzak, the Emerald dragons): not live at launch (two guides, Dec 2026).
+    //   * aqwar: needs AQ (Brood of Nozdormu), no Forever source names it open.
+    //   * Open, so not listed: pvprank - the honour ranks are live (rank 14 from week 10 of a season).
+    closedSources: ["mc", "bwl", "zg", "aq20", "aq40", "naxx", "worldboss", "aqwar"],
     partyBuffs: buffs.partyBuffs,
     raidBuffs: buffs.raidBuffs,
     raidDebuffs,

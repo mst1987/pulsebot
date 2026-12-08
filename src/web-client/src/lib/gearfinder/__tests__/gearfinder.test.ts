@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GearFinderEffect, GearFinderItem, GearFinderWorn } from "../../../api/roster/gearFinder";
-import { buildContext, compareSlots, effectPoints, gainOf, isCandidate, itemScore } from "../compare";
+import { buildContext, compareSlots, effectPoints, gainOf, isCandidate, isObtainable, itemScore } from "../compare";
 import { computeCaps, effectiveTotal } from "../caps";
 import { normalizeStats } from "../stats";
 import { searchItems, DEFAULT_FILTERS, itemType, restoreFilters } from "../search";
@@ -331,16 +331,57 @@ describe("search", () => {
         expect(restoreFilters("x")).toEqual(DEFAULT_FILTERS);
         const broken = restoreFilters({
             text: 5, group: "nose", type: "silk", ilvlMin: "60", ilvlMax: Infinity, qualityMin: -1,
-            effect: "magic", stat: "luck", statMin: NaN, onlyUpgrades: "yes",
+            effect: "magic", stat: "luck", statMin: NaN, onlyUpgrades: "yes", showClosed: 1,
         });
         expect(broken).toEqual(DEFAULT_FILTERS);
         const kept = restoreFilters({
             text: "helm", group: "head", type: "plate", ilvlMin: 60, ilvlMax: 70, qualityMin: 3,
-            effect: "on_hit_proc", stat: "stamina", statMin: 10, onlyUpgrades: true, extra: 1,
+            effect: "on_hit_proc", stat: "stamina", statMin: 10, onlyUpgrades: true, showClosed: true, extra: 1,
         });
         expect(kept).toEqual({
             text: "helm", group: "head", type: "plate", ilvlMin: 60, ilvlMax: 70, qualityMin: 3,
-            effect: "on_hit_proc", stat: "stamina", statMin: 10, onlyUpgrades: true,
+            effect: "on_hit_proc", stat: "stamina", statMin: 10, onlyUpgrades: true, showClosed: true,
         });
+        // a filter set stored before the switch existed: closed raids stay hidden
+        expect(restoreFilters({ onlyUpgrades: true }).showClosed).toBe(false);
+    });
+
+    it("hides the items of closed raids unless the switch shows them, with their gain", () => {
+        const w = staminaOnly();
+        const open = item("head", { stamina: 10 });
+        const aq = item("head", { stamina: 30 }, { closed: "aq40" });
+        const all = [open, aq];
+        const ctx = buildContext(all, [], w, prot);
+        expect(searchItems(ctx, all, { ...DEFAULT_FILTERS }).map((r) => r.item.id)).toEqual([open.id]);
+        const shown = searchItems(ctx, all, { ...DEFAULT_FILTERS, showClosed: true });
+        expect(shown.map((r) => r.item.id)).toEqual([open.id, aq.id]);
+        expect(shown.find((r) => r.item.id === aq.id)?.gain).toBe(30);
+    });
+});
+
+describe("phase", () => {
+    it("never suggests an item of a closed raid as an upgrade, however good", () => {
+        const w = staminaOnly();
+        const worn = item("head", { stamina: 5 });
+        const open = item("head", { stamina: 8 });
+        const aq = item("head", { stamina: 50 }, { closed: "aq40" });
+        const all = [worn, open, aq];
+        const ctx = buildContext(all, [wear("head", worn)], w, prot);
+        expect(isObtainable(aq)).toBe(false);
+        expect(isObtainable(open)).toBe(true);
+        const row = compareSlots(ctx, all).rows.find((r) => r.group === "head")!;
+        expect(row.best?.item.id).toBe(open.id);
+        expect(row.more.map((u) => u.item.id)).not.toContain(aq.id);
+    });
+
+    it("takes no closed-raid piece as the partner for the other hand of a worn two-hander", () => {
+        const w = staminaOnly();
+        const big = item("twohand", { stamina: 10 }, { cls: 2, sub: 8 });
+        const shield = item("shield", { stamina: 6 }, { sub: 6 });
+        const aqShield = item("shield", { stamina: 40 }, { sub: 6, closed: "aq40" });
+        const sword = item("onehand", { stamina: 8 }, { cls: 2, sub: 7 });
+        const all = [big, shield, aqShield, sword];
+        const ctx = buildContext(all, [wear("twohand", big)], w, prot);
+        expect(ctx.partners.get("offhand")?.id).toBe(shield.id);
     });
 });
