@@ -319,7 +319,9 @@
         "addTip": "Add another character of this game version – from the logs, via the armory or by hand.",
         "orga": "Orga",
         "more": "Show all tabs",
-        "noSpec": "no spec yet"
+        "noSpec": "no spec yet",
+        "gearFinder": "Gear Finder",
+        "gearFinderTip": "Which items improve your character – by your weighting, with caps."
     },
     "info": {
         "groupRaiding": "Raiding · for every character of the version",
@@ -586,5 +588,9 @@
         "general": "Not signed up for a raid – this is what you need as {spec} in general.",
         "forRaid": "For {raid}",
         "noRaidHint": "Protection potions for a raid are added once you are signed up."
+    },
+    "gearFinder": {
+        "open": "Find upgrades",
+        "openTip": "Opens the Gear Finder with this character."
     }
 }

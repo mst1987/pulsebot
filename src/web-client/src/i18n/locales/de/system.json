@@ -268,5 +268,20 @@
             "person": "Person",
             "subcommand": "Unterbefehl"
         }
+    },
+    "foreverItems": {
+        "title": "Forever-Item-Daten",
+        "tip": "Die Gegenstände, mit denen der Gear Finder rechnet",
+        "tipSub": "Eine JSON-Datei aus dem Forever-Client. Eine neue Datei ersetzt die alte; der Gear Finder liest sie beim nächsten Öffnen.",
+        "none": "Noch keine Daten hochgeladen – der Gear Finder zeigt bis dahin nichts.",
+        "present": "{count} Gegenstände aus Build {build}, hochgeladen am {date} von {by}.",
+        "presentNoBy": "{count} Gegenstände aus Build {build}, hochgeladen am {date}.",
+        "upload": "JSON hochladen",
+        "uploading": "Lädt hoch …",
+        "done": "{count} Gegenstände aus Build {build} übernommen.",
+        "failed": "Hochladen fehlgeschlagen: {error}",
+        "loadFailed": "Stand nicht abrufbar: {error}",
+        "badFile": "Die Datei ist kein gültiges JSON.",
+        "tooLarge": "Die Datei ist zu groß für den Server (gepackt höchstens 1 MB, entpackt höchstens 20 MB). Erzeuge sie mit npm run forever:items neu und lade genau diese Datei hoch."
     }
 }

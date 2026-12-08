@@ -33,6 +33,8 @@ vi.mock("../../../api", async (orig) => ({
     saveOwnLeads: vi.fn(),
     getProfileTwitch: vi.fn(),
     getGearCheck: vi.fn(),
+    getGearFinderItems: vi.fn(() => new Promise(() => undefined)),
+    getGearFinderEquipped: vi.fn(() => new Promise(() => undefined)),
 }));
 
 // ---- fixtures ----
@@ -145,7 +147,7 @@ function setup(p: RaiderProfile = profile(), calendar: CalendarTokens = NO_TOKEN
 const tabRow = () => screen.getByRole("tablist", { name: t("profile.tabs.aria") });
 /** The names of the character tabs, in order (Meine Infos and the orga's tab left out). */
 const charTabs = () => within(tabRow()).getAllByRole("tab").map((x) => x.textContent || "")
-    .filter((x) => x && x !== t("profile.tabs.info") && !x.startsWith(t("profile.tabs.all")));
+    .filter((x) => x && x !== t("profile.tabs.info") && x !== t("profile.tabs.gearFinder") && !x.startsWith(t("profile.tabs.all")));
 
 async function renderProfile(route = "/profile") {
     renderPage(<ProfilePage />, { route });
@@ -290,6 +292,64 @@ describe("Charaktere je Spielversion (#543)", () => {
         });
     });
 });
+
+// "Gear Finder" (WoW Forever only): a tab of its own in the Forever view, and
+// "Upgrades suchen" in the tab of a Forever warrior opens it with that character.
+describe("Gear Finder", () => {
+    const WARRIOR: GameClass = { id: "Warrior", label: "Krieger", color: "#c79c6e", icon: "classicon_warrior", specs: [] };
+    const TANK = character({ key: "forever~tank one", name: "Tank One", versionId: "forever", className: "Warrior" });
+    const DEVI = character({ key: "forever~devi res", name: "Devi Res", versionId: "forever", className: "Mage" });
+    const VERSIONS = [
+        { id: "forever", label: "WoW Forever", short: "Forever", lastName: true },
+        { id: "tbc", label: "TBC Anniversary", short: "TBC", lastName: false },
+    ];
+    const content = (version: "forever" | "tbc") => twoVersions({ mainVersion: version, versions: version === "forever" ? [VERSIONS[0], VERSIONS[1]] : [VERSIONS[1], VERSIONS[0]] });
+    const load = () => {
+        setup(profile({ characters: [BORKA, TANK, DEVI] }));
+        vi.mocked(api.getProfile).mockResolvedValue({
+            ...profileData(profile({ characters: [BORKA, TANK, DEVI] })), mainVersion: "forever", versions: VERSIONS,
+            classesByVersion: { tbc: [DRUID, MAGE], forever: [WARRIOR, MAGE] },
+        });
+    };
+    const finderTab = () => screen.queryByRole("tab", { name: t("profile.tabs.gearFinder") });
+
+    afterEach(() => vi.clearAllMocks());
+
+    it("shows its tab in the Forever view only", async () => {
+        load();
+        const forever = renderPage(<ProfilePage />, { route: "/profile", content: content("forever") });
+        await screen.findByRole("tab", { name: /Tank One/ });
+        expect(finderTab()).toBeInTheDocument();
+        forever.unmount();
+        renderPage(<ProfilePage />, { route: "/profile", content: content("tbc") });
+        await screen.findByRole("tab", { name: /Borka/ });
+        expect(finderTab()).not.toBeInTheDocument();
+    });
+
+    it("opens the tab with the first supported character", async () => {
+        load();
+        const user = userEvent.setup();
+        renderPage(<ProfilePage />, { route: "/profile", content: content("forever") });
+        await user.click(await screen.findByRole("tab", { name: t("profile.tabs.gearFinder") }));
+        expect(screen.getByRole("tab", { name: t("profile.tabs.gearFinder"), selected: true })).toBeInTheDocument();
+        await waitFor(() => expect(api.getGearFinderEquipped).toHaveBeenCalledWith(TANK.key), LAZY_TAB);
+    });
+
+    it("offers \"Upgrades suchen\" for a Forever warrior, not for other classes", async () => {
+        load();
+        const user = userEvent.setup();
+        renderPage(<ProfilePage />, { route: "/profile?char=forever~devi res", content: content("forever") });
+        await screen.findByRole("tab", { name: /Devi Res/, selected: true });
+        expect(screen.queryByRole("button", { name: t("profile.gearFinder.open") })).not.toBeInTheDocument();
+        await user.click(screen.getByRole("tab", { name: /Tank One/ }));
+        await user.click(await screen.findByRole("button", { name: t("profile.gearFinder.open") }));
+        expect(await screen.findByRole("tab", { name: t("profile.tabs.gearFinder"), selected: true })).toBeInTheDocument();
+        await waitFor(() => expect(api.getGearFinderEquipped).toHaveBeenCalledWith(TANK.key), LAZY_TAB);
+    });
+});
+
+/** The gear finder tab is a lazy chunk; under a loaded full run its import takes longer than a second. */
+const LAZY_TAB = { timeout: 4000 };
 
 /** Clicks the fold's chevron — its accessible name is the part's title. */
 const openFold = async (user: ReturnType<typeof userEvent.setup>, key: string) => {

@@ -319,7 +319,9 @@
         "addTip": "Einen weiteren Charakter dieser Spielversion anlegen – aus den Logs, über die Armory oder von Hand.",
         "orga": "Orga",
         "more": "Alle Reiter zeigen",
-        "noSpec": "noch kein Spec"
+        "noSpec": "noch kein Spec",
+        "gearFinder": "Gear Finder",
+        "gearFinderTip": "Welche Gegenstände deinen Charakter verbessern – nach deiner Gewichtung, mit Caps."
     },
     "info": {
         "groupRaiding": "Raiden · gilt für alle Charaktere der Version",
@@ -586,5 +588,9 @@
         "general": "Für keinen Raid angemeldet – das brauchst du als {spec} allgemein.",
         "forRaid": "Für {raid}",
         "noRaidHint": "Schutztränke für einen Raid kommen dazu, sobald du angemeldet bist."
+    },
+    "gearFinder": {
+        "open": "Upgrades suchen",
+        "openTip": "Öffnet den Gear Finder mit diesem Charakter."
     }
 }

@@ -268,5 +268,20 @@
             "person": "Person",
             "subcommand": "Subcommand"
         }
+    },
+    "foreverItems": {
+        "title": "Forever item data",
+        "tip": "The items the Gear Finder works with",
+        "tipSub": "A JSON file from the Forever client. A new file replaces the old one; the Gear Finder reads it the next time it opens.",
+        "none": "No data uploaded yet – the Gear Finder shows nothing until then.",
+        "present": "{count} items from build {build}, uploaded on {date} by {by}.",
+        "presentNoBy": "{count} items from build {build}, uploaded on {date}.",
+        "upload": "Upload JSON",
+        "uploading": "Uploading …",
+        "done": "{count} items from build {build} taken over.",
+        "failed": "Upload failed: {error}",
+        "loadFailed": "Status unavailable: {error}",
+        "badFile": "The file is not valid JSON.",
+        "tooLarge": "The file is too large for the server (at most 1 MB packed, 20 MB unpacked). Generate it again with npm run forever:items and upload exactly that file."
     }
 }

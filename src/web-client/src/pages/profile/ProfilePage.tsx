@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import type { ShellContext } from "../../components/shell/Shell";
 import {
@@ -8,7 +8,7 @@ import {
 } from "../../api";
 import { useApi } from "../../hooks/useApi";
 import { Badge, Button, PageHead, RaidLoader, useConfirm } from "../../components/ui";
-import { PlusIcon } from "../../components/ui/icons/icons";
+import { PlusIcon, SearchIcon } from "../../components/ui/icons/icons";
 import { useToast } from "../../components/shell/Jobs";
 import AddCharacterDialog, { type AddWay } from "../../components/character/AddCharacterDialog";
 import EditCharacterDialog from "../../components/character/EditCharacterDialog";
@@ -31,12 +31,17 @@ import { ProfileTabs, type ProfileTab } from "./ProfileTabs";
 import { charactersOfVersion, groupByVersion, moveInVersion, versionOf } from "../../lib/roster/characterVersions";
 import { useContentVersion } from "../../hooks/useContentVersion";
 import { useFollowVersion } from "../../hooks/useFollowVersion";
+import { lazyWithReload } from "../../lib/app/chunkReload";
+import { isSupportedClass } from "../../lib/gearfinder/weights";
+
+// "Gear Finder" (WoW Forever only): its own chunk, loaded when the tab opens.
+const GearFinderTab = lazyWithReload(() => import("./gearfinder/GearFinderTab"));
 
 // "Mein Profil": tabs instead of character chips — [Meine Infos] first (what
 // belongs to the person), then one tab per character of the menu's version in
 // the raider's own order (no main), [+], and "Alle Charaktere" for the orga.
 // The tab is in the URL: none = Meine Infos, `?char=<key>` a character,
-// `?view=all` the orga's list — so every tab is a link.
+// `?view=all` the orga's list, `?view=gearfinder&gf=<key>` the Gear Finder (Forever only) — so every tab is a link.
 
 export default function ProfilePage() {
     const content = useContentVersion();
@@ -84,7 +89,10 @@ export default function ProfilePage() {
         setParams(next, { replace: true });
     });
     const selected = linked && shownChars.includes(linked) ? linked : null;
+    // The Gear Finder knows the Forever client's items only, so its tab shows in the Forever view only.
+    const gearFinderOn = shownVersion === "forever";
     const tab: ProfileTab = orga && params.get("view") === "all" ? { kind: "all" }
+        : gearFinderOn && params.get("view") === "gearfinder" ? { kind: "gearfinder" }
         : selected ? { kind: "char", key: selected.key } : { kind: "info" };
 
     // What the tabs read besides the profile, each asked for once its tab was open (and again for another version):
@@ -173,11 +181,21 @@ export default function ProfilePage() {
         const p = new URLSearchParams(params);
         p.delete("char");
         p.delete("view");
+        p.delete("gf");
+        if (next.kind === "gearfinder") p.set("view", "gearfinder");
         if (next.kind === "char") p.set("char", next.key);
         if (next.kind === "all") p.set("view", "all");
         setParams(p, { replace: true });
     };
     const selectChar = (key: string) => selectTab({ kind: "char", key });
+    /** The Gear Finder with this character picked (the tab's picker and "Upgrades suchen" in a character's tab). */
+    const openGearFinder = (key: string) => {
+        const p = new URLSearchParams(params);
+        p.delete("char");
+        p.set("view", "gearfinder");
+        p.set("gf", key);
+        setParams(p, { replace: true });
+    };
 
     const removeChar = async (c: ProfileCharacter) => {
         if (!(await ask({ title: t("profile.remove.title", { name: c.name }), text: t("profile.remove.text"), action: t("profile.remove.action") }))) return;
@@ -248,11 +266,18 @@ export default function ProfilePage() {
                 classOf={classOf}
                 current={tab}
                 orga={orga}
+                gearFinder={gearFinderOn}
                 onSelect={selectTab}
                 onAdd={() => setAdding("log")}
             />
 
             {tab.kind === "all" && <AllCharactersTab data={data} canWrite={canAccess(user, "roster", "write")} />}
+
+            {tab.kind === "gearfinder" && (
+                <Suspense fallback={<RaidLoader compact text={t("profile.loading")} />}>
+                    <GearFinderTab characters={tabChars} classOf={classOf} charKey={params.get("gf") || ""} onPick={openGearFinder} />
+                </Suspense>
+            )}
 
             {tab.kind === "info" && (
                 <>
@@ -298,6 +323,13 @@ export default function ProfilePage() {
                             onRemove={() => removeChar(selected)}
                             onEdit={() => setEditing(selected)}
                         />
+                        {versionOf(selected) === "forever" && isSupportedClass(selected.className) && (
+                            <div className="pf-gearfinder-open">
+                                <Button variant="ghost" icon={<SearchIcon />} data-tip={t("profile.gearFinder.open")} data-tip-sub={t("profile.gearFinder.openTip")} onClick={() => openGearFinder(selected.key)}>
+                                    {t("profile.gearFinder.open")}
+                                </Button>
+                            </div>
+                        )}
                         <RosterPart charKey={selected.key} rosters={raidingOf((r) => r.rosters)} fold={shownCharFold} onFold={toggleChar} />
                         {/* Berufe: freely given, only for a version whose rule set lists its main professions */}
                         {professionList && professionList.professions.length > 0 && (

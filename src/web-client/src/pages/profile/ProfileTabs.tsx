@@ -10,16 +10,18 @@ import { useT } from "../../i18n";
 
 // The tab row of "Mein Profil": [Meine Infos] first, then one tab per character
 // of the shown version in the raider's own order (there is no main), [+] to add
-// one, and for the orga "Alle Charaktere" at the end. On a desktop the row
+// one, under WoW Forever the "Gear Finder", and for the orga "Alle Charaktere" at the end. On a desktop the row
 // wraps; on a phone it scrolls sideways, and from MORE_FROM characters on a
 // "⋯" button lists every tab (styles/profile.css .pf-tabbar).
 
-export type ProfileTab = { kind: "info" } | { kind: "char"; key: string } | { kind: "all" };
+export type ProfileTab = { kind: "info" } | { kind: "char"; key: string } | { kind: "gearfinder" } | { kind: "all" };
 
 /** From this many characters a phone gets the "⋯" list next to the scrolling row. */
 export const MORE_FROM = 6;
 
 const INFO_ICON = "tasks";
+/** A shield: the Gear Finder rates gear for tanks first (Prot Warrior). */
+const GEAR_FINDER_ICON = "inv_shield_06";
 
 /**
  * Room the "⋯" list leaves free at the foot of the screen: the toasts sit there
@@ -60,12 +62,14 @@ function CharTabLabel({ character, cls }: { character: ProfileCharacter; cls?: G
     );
 }
 
-export function ProfileTabs({ characters, classOf, current, orga, onSelect, onAdd }: {
+export function ProfileTabs({ characters, classOf, current, orga, gearFinder = false, onSelect, onAdd }: {
     characters: ProfileCharacter[];
     classOf: (c: ProfileCharacter) => GameClass | undefined;
     current: ProfileTab;
     /** Shows "Alle Charaktere". */
     orga: boolean;
+    /** Shows "Gear Finder" (WoW Forever only). */
+    gearFinder?: boolean;
     onSelect: (tab: ProfileTab) => void;
     /** [+]: opens the add dialog; missing = no [+] (the orga's list is shown). */
     onAdd?: () => void;
@@ -87,6 +91,7 @@ export function ProfileTabs({ characters, classOf, current, orga, onSelect, onAd
     const tabs: { tab: ProfileTab; id: string }[] = [
         { tab: { kind: "info" }, id: "info" },
         ...characters.map((c) => ({ tab: { kind: "char", key: c.key } as ProfileTab, id: c.key })),
+        ...(gearFinder ? [{ tab: { kind: "gearfinder" } as ProfileTab, id: "gearfinder" }] : []),
         ...(orga ? [{ tab: { kind: "all" } as ProfileTab, id: "all" }] : []),
     ];
     const pick = (tab: ProfileTab) => { setMenu(false); onSelect(tab); };
@@ -115,6 +120,13 @@ export function ProfileTabs({ characters, classOf, current, orga, onSelect, onAd
                         <PlusIcon />
                     </button>
                 )}
+                {gearFinder && (
+                    <button type="button" role="tab" aria-selected={is({ kind: "gearfinder" })} className={`tab-btn pf-tab${is({ kind: "gearfinder" }) ? " active" : ""}`}
+                        data-tip={t("profile.tabs.gearFinder")} data-tip-sub={t("profile.tabs.gearFinderTip")} onClick={() => onSelect({ kind: "gearfinder" })}>
+                        <WowIcon name={GEAR_FINDER_ICON} size={22} />
+                        {t("profile.tabs.gearFinder")}
+                    </button>
+                )}
                 {orga && (
                     <button type="button" role="tab" aria-selected={is({ kind: "all" })} aria-label={t("profile.tabs.all")} className={`tab-btn pf-tab pf-tab-all${is({ kind: "all" }) ? " active" : ""}`}
                         data-tip={t("profile.tabs.all")} data-tip-sub={t("profile.tabs.allTip")} onClick={() => onSelect({ kind: "all" })}>
@@ -139,7 +151,8 @@ export function ProfileTabs({ characters, classOf, current, orga, onSelect, onAd
                                 {c ? <CharTabLabel character={c} cls={classOf(c)} /> : (
                                     <>
                                         {tab.kind === "info" && <WowIcon name={INFO_ICON} size={22} />}
-                                        {t(tab.kind === "info" ? "profile.tabs.info" : "profile.tabs.all")}
+                                        {tab.kind === "gearfinder" && <WowIcon name={GEAR_FINDER_ICON} size={22} />}
+                                        {t(tab.kind === "info" ? "profile.tabs.info" : tab.kind === "gearfinder" ? "profile.tabs.gearFinder" : "profile.tabs.all")}
                                     </>
                                 )}
                             </button>
