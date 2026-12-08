@@ -1,0 +1,121 @@
+/* Gear Finder ("Mein Profil" > "Gear Finder", WoW Forever). Own namespace gf-.
+   A tool table in the manner of Wowhead's item lists: lines instead of cards,
+   colour only for meaning (item quality, gain = good, loss = bad). */
+
+.gf-tab { display: grid; gap: 14px; max-width: 1080px; }
+
+/* character picker */
+.gf-picker { margin-bottom: 0; }
+.gf-picker .badge.chip { font-family: var(--font-sans); }
+.gf-picker .wi { width: 18px; height: 18px; border-radius: 4px; }
+.gf-pick-soon { margin-left: 6px; color: var(--muted); font-size: 11.5px; }
+
+.gf-empty { color: var(--muted); margin: 0; display: grid; gap: 8px; justify-items: start; }
+.gf-empty p { margin: 0; }
+
+/* the answer on top: the one thing the page says */
+.gf-answer { margin: 0; font-size: 17px; font-weight: 600; color: var(--text); line-height: 1.35; }
+
+.gf-caps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--muted); }
+.gf-cap { font-variant-numeric: tabular-nums; cursor: help; }
+.gf-cap-state { margin-left: 6px; font-weight: 600; }
+.gf-cap-ok .gf-cap-state { color: var(--good); }
+.gf-cap-soft .gf-cap-state { color: var(--medium); }
+.gf-cap-low { color: var(--high); }
+
+.gf-fold { display: grid; gap: 10px; justify-items: start; }
+.gf-fold > :not(:first-child) { justify-self: stretch; }
+
+/* the board: one line per slot */
+.gf-board { border-top: 1px solid var(--line); }
+.gf-board-head, .gf-row-btn, .gf-row-none {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr) minmax(0, 1fr) 7.5rem;
+    gap: 12px;
+    align-items: center;
+}
+.gf-board-head { padding: 6px 8px; font-size: var(--fs-label); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--line); }
+.gf-board-head > :last-child { text-align: right; }
+.gf-rows { list-style: none; margin: 0; padding: 0; }
+.gf-row { border-bottom: 1px solid var(--line-soft); }
+.gf-row-btn {
+    width: 100%; padding: 7px 8px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.gf-row-btn:hover, .gf-row-open .gf-row-btn { background: var(--panel2); }
+.gf-row-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.gf-row-none { padding: 7px 8px; color: var(--muted); }
+.gf-cell { min-width: 0; }
+.gf-cell-slot { font-weight: 600; font-size: 13.5px; }
+.gf-cell-gain { display: flex; justify-content: flex-end; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.gf-cell-gain svg { width: 14px; height: 14px; color: var(--muted); flex: none; }
+.gf-gain { color: var(--good); font-weight: 600; white-space: nowrap; }
+
+/* an item: icon + name in its quality colour */
+.gf-item { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.gf-item-text { display: grid; min-width: 0; }
+.gf-item-text > :first-child, .gf-item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gf-item-none .gf-item-name { color: var(--muted); font-style: italic; }
+.gf-item-note { font-size: 11.5px; color: var(--muted); }
+.gf-worn-paired { display: inline-flex; max-width: 100%; border-bottom: 1px dotted var(--muted); }
+
+/* the opened line */
+.gf-detail {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 10px 24px;
+    padding: 10px 8px 14px calc(8.5rem + 20px); background: var(--panel2); font-size: 13px;
+}
+.gf-detail-part h4 { margin: 0 0 4px; font-size: var(--fs-label); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+.gf-changes, .gf-more { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+.gf-more li { display: flex; justify-content: space-between; gap: 12px; align-items: center; min-width: 0; }
+.gf-up { color: var(--good); }
+.gf-down { color: var(--high); }
+.gf-quiet { color: var(--muted); font-weight: 400; margin: 0; }
+.gf-up .gf-quiet, .gf-down .gf-quiet { margin-left: 4px; }
+
+/* weights */
+.gf-weights { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: var(--ctl-radius); background: var(--panel); }
+.gf-weights-head { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.gf-weights-unit { margin: 0; font-size: 12.5px; color: var(--muted); }
+.gf-weight-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 6px 24px; }
+.gf-weight { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.gf-weight-name { font-size: 13.5px; }
+
+/* item search */
+.gf-search { display: grid; gap: 10px; }
+.gf-filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
+.gf-filter { display: grid; gap: 3px; font-size: var(--fs-label); color: var(--muted); }
+.gf-filter select { max-width: 11rem; }
+.gf-filter-text input { width: 14rem; max-width: 100%; }
+.gf-filter-num input { width: 5rem; }
+.gf-search-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.gf-count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.gf-table { overflow-x: auto; }
+.gf-table td { white-space: nowrap; }
+.gf-table td:first-child { max-width: 20rem; }
+
+.gf-source { margin: 0; font-size: 12px; color: var(--muted); }
+
+@media (max-width: 600px) {
+    .gf-answer { font-size: 15.5px; }
+    .gf-board-head { display: none; }
+    /* slot + gain on the first line, the two items below each other */
+    .gf-row-btn, .gf-row-none {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: "slot gain" "worn worn" "best best";
+        gap: 4px 8px;
+    }
+    .gf-cell-slot { grid-area: slot; }
+    .gf-cell-worn { grid-area: worn; opacity: .8; }
+    .gf-cell-best { grid-area: best; }
+    .gf-cell-gain { grid-area: gain; }
+    .gf-detail { padding-left: 8px; grid-template-columns: minmax(0, 1fr); }
+    .gf-filter-text { flex: 1 1 100%; }
+    .gf-filter-text input { width: 100%; }
+    /* the table scrolls sideways; the name keeps enough room to be read */
+    .gf-table td:first-child { min-width: 11rem; max-width: 13rem; }
+    /* the gain stays in sight while the stat columns scroll */
+    .gf-table th:nth-child(4), .gf-table td:nth-child(4) {
+        position: sticky; right: 0; z-index: 1; border-left: 1px solid var(--line);
+    }
+    .gf-table td:nth-child(4) { background: var(--bg); }
+    .gf-table tr:hover td:nth-child(4) { background: var(--panel2); }
+}

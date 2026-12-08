@@ -24,6 +24,7 @@ import { POLL_MS, mergePoll, uptime, type Range } from "../../lib/system/systemF
 import Verdict from "./Verdict";
 import { Tiles, HostDetails } from "./Tiles";
 import BackupSection from "./BackupSection";
+import ForeverItemsSection from "./ForeverItemsSection";
 import RoutesSection from "./RoutesSection";
 import { DiskSection, ProcessesSection } from "./HostSections";
 import "../../styles/system.css";
@@ -82,6 +83,7 @@ export default function SystemPage() {
                         <Tiles status={d} range={range} onRange={setRange} />
                         <HostDetails status={d} />
                         <BackupSection />
+                        <ForeverItemsSection />
                         <RoutesSection requests={d.requests} />
                         {d.processes && d.processes.list.length > 0 && <ProcessesSection processes={d.processes} />}
                         {d.disk && <DiskSection disk={d.disk} />}

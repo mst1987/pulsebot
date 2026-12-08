@@ -147,6 +147,16 @@ describe("services/characters/gearFinder", () => {
         });
     });
 
+    describe("handOf", () => {
+        it("names the hand of the weapon slots and nothing for armour", () => {
+            expect(finder.handOf("MAIN_HAND")).toBe("main");
+            expect(finder.handOf("off_hand")).toBe("off");
+            expect(finder.handOf("RANGED")).toBe("ranged");
+            expect(finder.handOf("HEAD")).toBe("");
+            expect(finder.handOf(undefined)).toBe("");
+        });
+    });
+
     describe("equippedFor", () => {
         const addWarrior = (versionId = "forever") => {
             // Forever names have a surname, TBC names are one word
@@ -179,13 +189,15 @@ describe("services/characters/gearFinder", () => {
 
         it("answers the character, the sheet and the worn items with slot and first enchant", async () => {
             const warrior = addWarrior();
-            upload([item(10, { slot: "twohand", cls: 2, sub: 1 })]);
+            upload([item(10, { slot: "onehand", cls: 2, sub: 7 }), item(12, { slot: "onehand", cls: 2, sub: 7 })]);
             characterSheet.mockResolvedValue({
                 state: "found", armoryUrl: "https://armory/gorm", fetchedAt: 1700000000000,
                 gear: [
                     { slot: "HEAD", itemId: "7938", enchants: ["+8 Stamina", "x"] },
                     { slot: "SHIRT", itemId: 45 },
                     { slot: "MAIN_HAND", itemId: 10, enchants: [] },
+                    { slot: "OFF_HAND", itemId: 12 },
+                    { slot: "RANGED", itemId: 999 },
                     { slot: "FINGER_1", itemId: 0 },
                     { slot: "TRINKET_2", itemId: 11 },
                 ],
@@ -197,7 +209,10 @@ describe("services/characters/gearFinder", () => {
             expect(out.sheet).toEqual({ state: "found", armoryUrl: "https://armory/gorm", checkedAt: 1700000000000 });
             expect(out.equipped).toEqual([
                 { slot: "head", itemId: 7938, enchant: "+8 Stamina" },
-                { slot: "twohand", itemId: 10, enchant: "" },
+                // a one-hander in either hand: only `hand` tells them apart
+                { slot: "onehand", hand: "main", itemId: 10, enchant: "" },
+                { slot: "onehand", hand: "off", itemId: 12, enchant: "" },
+                { slot: "ranged", hand: "ranged", itemId: 999, enchant: "" },
                 { slot: "trinket", itemId: 11, enchant: "" },
             ]);
         });

@@ -114,6 +114,11 @@ const SLOT_OF = {
     FINGER_1: "finger", FINGER_2: "finger", TRINKET_1: "trinket", TRINKET_2: "trinket",
 };
 const FROM_ITEM = { MAIN_HAND: "mainhand", OFF_HAND: "offhand", RANGED: "ranged" };
+// Which hand a weapon slot is: the item slot alone loses it (a one-hander can sit in either hand).
+const HAND_OF = { MAIN_HAND: "main", OFF_HAND: "off", RANGED: "ranged" };
+
+/** The hand of one armory entry ("main", "off", "ranged"), or "" for the armour slots. */
+const handOf = (armorySlot) => HAND_OF[str(armorySlot).toUpperCase()] || "";
 
 /** The Gear Finder slot of one armory entry, or "" for a slot it does not show. */
 function slotOf(armorySlot, itemId) {
@@ -149,7 +154,10 @@ async function equippedFor(userId, { characterKey = "", guildId = "", now = Date
         if (!itemId) continue;
         const slot = slotOf(g.slot, itemId);
         if (!slot) continue;
-        equipped.push({ slot, itemId, enchant: str((g.enchants && g.enchants[0]) || "") });
+        const entry = { slot, itemId, enchant: str((g.enchants && g.enchants[0]) || "") };
+        const hand = handOf(g.slot);
+        if (hand) entry.hand = hand;
+        equipped.push(entry);
     }
     return {
         character: {
@@ -161,4 +169,4 @@ async function equippedFor(userId, { characterKey = "", guildId = "", now = Date
     };
 }
 
-module.exports = { itemsFor, equippedFor, knownClass, wearable, itemOut, slotOf, CLASSES };
+module.exports = { itemsFor, equippedFor, knownClass, wearable, itemOut, slotOf, handOf, CLASSES };

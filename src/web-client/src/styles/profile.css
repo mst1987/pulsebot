@@ -83,6 +83,7 @@
 .pf-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 /* a row across both columns: the gear check tables need the width to keep a row on one line */
 .pf-col-wide { grid-column: 1 / -1; }
+.pf-gearfinder-open { display: flex; justify-content: flex-end; margin-top: -6px; }
 /* two columns only where the card keeps its head on one line and "Kann Offtank" unbroken (the menu takes ~250 px) */
 @media (max-width: 1279px) { .pf-grid { grid-template-columns: minmax(0, 1fr); } }
 /* Meine Infos: folds in small groups, each with its kicker */
