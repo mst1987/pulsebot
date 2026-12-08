@@ -245,6 +245,7 @@ Zugangsdaten, Token oder Sitzungen.
 | `settings/council-views.json` | `councilStore.js` | Seit #676 nur noch Quelle der einmaligen Umstellung auf Profile (Filter je Raid-Kategorie aus #641); bleibt liegen, wird nicht mehr gelesen | nein |
 | `settings/council-weights.json` | `councilWeightsStore.js` | Gewichtung des Loot-Councils aus #668 (Server `global`, je Raid-Kategorie `categories`). Seit #676 nur noch Quelle der einmaligen Umstellung auf Profile (`council-profiles.json`); bleibt liegen, wird nicht mehr gelesen | nein |
 | `settings/user-prefs.json` | `userPrefsStore.js` | Einstellungen je Konto (Sprache des Menüs und der persönlichen Bot-Nachrichten) | nein |
+| `forever-items.json` | `loot/foreverItemsStore.js` | Item-Datei des Gear Finders (WoW Forever, Format 3, rund 13 000 Items, etwa 4 MB): `{ format, build, game, uploadedAt, uploadedBy, count, items }`, hochgeladen von einem Super-Admin (`POST /api/system/forever-items`), erzeugt lokal mit `npm run forever:items`. Spieldaten, nie im Repo. Löschen = der Gear Finder zeigt keine Items, bis jemand neu hochlädt; siehe [gear-finder.md](gear-finder.md) | nein |
 | `sim/results.json` | `simStore.js` | Cache der Loot-Council-Simulationen (Schlüssel = Loadout + Binary) | nein |
 | `rh-fixture-mode.txt` | `src/utils/raidhelper/fixture.js` | Nur Dev: Modus des Raid-Helper-Stand-ins einer Testinstanz | nein |
 

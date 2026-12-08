@@ -72,6 +72,48 @@ describe("web/http/apiBody readRawBody", () => {
         expect(req.destroy).toHaveBeenCalled();
     });
 
+    it("with drain: keeps reading an oversized body without buffering it, so a 413 can still go out", async () => {
+        const req = fakeReq();
+        req.headers = { "content-length": "8" };
+        req.destroy = jest.fn();
+        const p = readRawBody(req, 3, { drain: 10 });
+        req.emit("data", Buffer.from("abcd"));
+        req.emit("data", Buffer.from("efgh"));
+        req.emit("end");
+        expect(await p).toBeNull();
+        expect(req.destroy).not.toHaveBeenCalled();
+    });
+
+    it("with drain: cuts the connection once the body passes the drain limit", async () => {
+        const req = fakeReq();
+        req.headers = {};
+        req.destroy = jest.fn();
+        const p = readRawBody(req, 3, { drain: 6 });
+        req.emit("data", Buffer.from("abcd"));
+        expect(req.destroy).not.toHaveBeenCalled();
+        req.emit("data", Buffer.from("efgh"));
+        expect(req.destroy).toHaveBeenCalledTimes(1);
+        req.emit("close");
+        expect(await p).toBeNull();
+    });
+
+    it("with drain: refuses a declared length over the drain limit at once", async () => {
+        const req = fakeReq();
+        req.headers = { "content-length": "999" };
+        req.destroy = jest.fn();
+        expect(await readRawBody(req, 3, { drain: 10 })).toBeNull();
+        expect(req.destroy).toHaveBeenCalled();
+    });
+
+    it("with drain: a body within the limit is read as usual", async () => {
+        const req = fakeReq();
+        req.headers = {};
+        const p = readRawBody(req, 10, { drain: 20 });
+        req.emit("data", Buffer.from("abc"));
+        req.emit("end");
+        expect((await p).toString()).toBe("abc");
+    });
+
     it("resolves an empty Buffer for an empty body", async () => {
         const req = fakeReq();
         req.headers = {};
