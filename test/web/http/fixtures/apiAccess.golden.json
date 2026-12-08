@@ -93,6 +93,8 @@
     "/api/profile/item-search": "signup",
     "/api/profile/calendar": "signup",
     "/api/profile/gearcheck": "signup",
+    "/api/profile/gearfinder/equipped": "signup",
+    "/api/gearfinder/items": "signup",
     "/api/profile/user": "roster",
     "/api/characters": "roster",
     "/api/characters/log-suggestions": "roster",
@@ -367,6 +369,8 @@
     "/api/system/backup",
     "/api/system/backup/snapshot",
     "/api/system/command-usage",
+    "/api/system/forever-items",
+    "/api/system/forever-items",
     "/api/system/status"
   ],
   "serverAdmin": [

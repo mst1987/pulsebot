@@ -169,7 +169,7 @@ export default function CommandStatsPage() {
     return (
         <div className="sy-page">
             <PageHead
-                icon="system"
+                icon="commands"
                 tone="system"
                 kicker={t("system.kicker")}
                 title={t("system.commands.title")}

@@ -32,7 +32,8 @@
         "backup:snapshot": "node scripts/backup/snapshot.js",
         "backup:list": "node scripts/backup/list.js",
         "backup:restore": "node scripts/backup/restore.js",
-        "backup:restore-test": "node scripts/backup/restore-test.js"
+        "backup:restore-test": "node scripts/backup/restore-test.js",
+        "forever:items": "node scripts/forever-items/build.js"
     },
     "nodemonConfig": {
         "ignore": [

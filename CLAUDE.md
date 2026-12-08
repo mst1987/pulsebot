@@ -108,6 +108,7 @@ Bereichswissen steht in `docs/` — die passende Datei öffnen, Neues dorthin sc
 | [docs/game-versions.md](docs/game-versions.md) | Versionsmodell, strenge Trennung, Runbook „Neue Version starten“ |
 | [docs/channels.md](docs/channels.md) | Kanäle-Seite, Namensregeln, Archiv, Schnellanlage |
 | [docs/roster-profile.md](docs/roster-profile.md) | Roster-Bereich und das Raider-Profil („Mein Profil“) |
+| [docs/gear-finder.md](docs/gear-finder.md) | Gear Finder (Forever): Item-Generator aus dem Client, Upload, Lese-API |
 | [docs/kaderplaner.md](docs/kaderplaner.md) | Kaderplaner (WoW Forever): Kader-Status, Gespräche, Stimmen, Datenschutz |
 | [docs/vermerke.md](docs/vermerke.md) | Vermerke an Discord-Konten: Stufen, Gründe, Teilen, Ablauf, Kurzform, nie bei der Person |
 | [docs/loot-council.md](docs/loot-council.md) | Loot-Council: Bedarf, Gear-Quellen, BiS-Listen, Simulation |
