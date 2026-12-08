@@ -63,6 +63,8 @@ export interface GearFinderEquipped {
     };
     sheet: { state: string; armoryUrl?: string | null; checkedAt?: string | null };
     equipped: GearFinderWorn[];
+    /** Forever's Wowhead section; "" while its Wowhead links are off (no links, no item tooltips). */
+    wowheadPath?: string;
 }
 
 // The item table is a few megabytes and changes only on an upload: load it once per page session and class.

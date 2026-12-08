@@ -18,7 +18,9 @@
 //       one of the caller's OWN characters (the key from the profile), never a name.
 //       -> { character: { key, name, className, versionId, specs: [{ key, label, labelEn }] },
 //            sheet: { state: "found"|"not_found"|"unavailable"|"not_configured", armoryUrl, checkedAt },
-//            equipped: [{ slot, hand?, itemId, enchant }] }
+//            equipped: [{ slot, hand?, itemId, enchant }], wowheadPath }
+//       wowheadPath: Forever's Wowhead section ("forever"), "" while its Wowhead links are off; the client
+//       links the item names there so Wowhead's widget shows the item tooltip.
 //       slot as in the item list: FINGER_1/2 -> finger, TRINKET_1/2 -> trinket; main hand, off hand and
 //       ranged take the slot of the item they hold (twohand, onehand, shield, ...), "mainhand"/"offhand"/
 //       "ranged" when the item file does not know it; shirt and tabard are left out. enchant "" for none.

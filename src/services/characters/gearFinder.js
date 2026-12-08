@@ -5,6 +5,7 @@ const profiles = require("../../stores/roster/raiderProfileStore");
 const foreverItems = require("../../stores/loot/foreverItemsStore");
 const { pickCharacter, specsOfCharacter } = require("./raidPrep");
 const { characterSheet } = require("./characterArmory");
+const { versionLinks } = require("../versions/versionSettings");
 const { str } = require("../../utils/text");
 
 const VERSION = "forever";
@@ -166,6 +167,9 @@ async function equippedFor(userId, { characterKey = "", guildId = "", now = Date
         },
         sheet: { state: sheet.state, armoryUrl: sheet.armoryUrl, checkedAt: sheet.fetchedAt || now },
         equipped,
+        // the version's Wowhead section ("" while its Wowhead links are off): the item names link
+        // there and Wowhead's widget (power.js) shows its item tooltip on them
+        wowheadPath: versionLinks(VERSION, { guildId }).wowheadPath || "",
     };
 }
 

@@ -75,7 +75,7 @@
     "withWeapon": "mit Waffe {name}",
     "ilvl": "Itemlevel {value}",
     "detail": {
-        "label": "Details",
+        "rowLabel": "Details zum Platz {slot}",
         "stats": "Werte",
         "caps": "Caps",
         "more": "Weitere Upgrades",
