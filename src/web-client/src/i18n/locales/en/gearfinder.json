@@ -209,7 +209,21 @@
         },
         "empty": "No item matches the filters.",
         "reset": "Reset filters",
-        "worn": "worn"
+        "worn": "worn",
+        "showClosed": "Not available yet",
+        "showClosedTip": "Also items of content WoW Forever has not opened yet, such as MC, BWL, ZG, AQ, Naxxramas and world bosses. The Gear Finder only suggests upgrades from what can be had now.",
+        "closedNote": "{source}, not open yet"
+    },
+    "source": {
+        "mc": "Molten Core",
+        "bwl": "Blackwing Lair",
+        "zg": "Zul'Gurub",
+        "aq20": "Ruins of Ahn'Qiraj",
+        "aq40": "Temple of Ahn'Qiraj",
+        "naxx": "Naxxramas",
+        "worldboss": "World boss",
+        "aqwar": "AQ war effort",
+        "pvprank": "PvP rank"
     },
     "type": {
         "plate": "Plate",

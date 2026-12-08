@@ -1,5 +1,5 @@
 import type { GearFinderItem } from "../../api/roster/gearFinder";
-import { gainOf, groupOfItem, isCandidate, SLOT_GROUPS, usableBy, type GearContext, type SlotGroup } from "./compare";
+import { gainOf, groupOfItem, isCandidate, isObtainable, SLOT_GROUPS, usableBy, type GearContext, type SlotGroup } from "./compare";
 import { EFFECT_CATS, type EffectCat } from "./weights";
 import { normalizeStats, STAT_KEYS, type StatKey, type Stats } from "./stats";
 
@@ -32,6 +32,8 @@ export interface SearchFilters {
     stat: StatKey | "";
     statMin: number;
     onlyUpgrades: boolean;
+    /** Also the items of raids Forever has not opened yet (off: only what can be had now). */
+    showClosed: boolean;
 }
 
 export const DEFAULT_FILTERS: SearchFilters = {
@@ -45,6 +47,7 @@ export const DEFAULT_FILTERS: SearchFilters = {
     stat: "",
     statMin: 0,
     onlyUpgrades: false,
+    showClosed: false,
 };
 
 const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T | "" =>
@@ -69,6 +72,7 @@ export function restoreFilters(stored: unknown): SearchFilters {
     if (oneOf(STAT_KEYS, s.stat)) out.stat = s.stat;
     if (isCount(s.statMin)) out.statMin = s.statMin;
     if (typeof s.onlyUpgrades === "boolean") out.onlyUpgrades = s.onlyUpgrades;
+    if (typeof s.showClosed === "boolean") out.showClosed = s.showClosed;
     return out;
 }
 
@@ -89,6 +93,7 @@ export function searchItems(ctx: GearContext, items: GearFinderItem[], filters: 
     const out: SearchRow[] = [];
     for (const item of items) {
         if (!usableBy(item, ctx.profile)) continue;
+        if (!filters.showClosed && !isObtainable(item)) continue;
         const group = groupOfItem(item);
         if (!group) continue;
         if (filters.group && group !== filters.group) continue;

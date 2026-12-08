@@ -81,6 +81,12 @@ export function isCandidate(item: GearFinderItem, profile: SpecProfile): boolean
     return true;
 }
 
+/** Whether the item can be had in the current phase (the server marks the items of raids not open yet). */
+export const isObtainable = (item: Pick<GearFinderItem, "closed">) => !item.closed;
+
+/** An upgrade the comparison suggests: a candidate that can be had now. */
+const isSuggestion = (item: GearFinderItem, profile: SpecProfile) => isObtainable(item) && isCandidate(item, profile);
+
 export function statScore(stats: Stats, weights: GearWeights): number {
     let sum = 0;
     for (const key of STAT_KEYS) sum += (stats[key] ?? 0) * (weights.stats[key] ?? 0);
@@ -151,7 +157,7 @@ function bestPartner(items: GearFinderItem[], group: SlotGroup, profile: SpecPro
     let bestScore = 0;
     for (const item of items) {
         if (groupOfItem(item) !== group || isTwoHand(item) || wornIds.has(item.id)) continue;
-        if (!isCandidate(item, profile)) continue;
+        if (!isSuggestion(item, profile)) continue;
         const score = itemScore(item, weights);
         if (score > bestScore || (best && score === bestScore && item.id < best.id)) {
             best = item;
@@ -288,7 +294,7 @@ const MORE = 5;
 export function compareSlots(ctx: GearContext, items: GearFinderItem[]): Comparison {
     const perGroup = new Map<SlotGroup, Upgrade[]>();
     for (const item of items) {
-        if (!isCandidate(item, ctx.profile)) continue;
+        if (!isSuggestion(item, ctx.profile)) continue;
         if (ctx.wornIds.has(item.id)) continue;
         const group = groupOfItem(item);
         if (!group) continue;

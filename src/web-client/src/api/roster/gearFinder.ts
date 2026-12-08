@@ -21,6 +21,8 @@ export interface GearFinderWeapon { min: number; max: number; speed: number; dps
 
 /** One item of the Forever client. `slot` is the equip slot group ("head", "finger", "onehand", "shield", ...). */
 export interface GearFinderItem {
+    /** The raid the item only comes from while Forever has not opened it yet ("aq40"); absent for the rest. */
+    closed?: string;
     id: number;
     name: GearFinderText;
     slot: string;
