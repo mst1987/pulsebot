@@ -51,7 +51,7 @@ describe("/api/system/forever-items", () => {
         const r = await call(route.postForeverItems);
         expect(status(r)).toBe(200);
         expect(body(r)).toEqual({ ok: true, count: 1001, build: "1.60.1.71309", uploadedAt: expect.any(Number) });
-        expect(readRawBody).toHaveBeenCalledWith(expect.anything(), 20 * 1024 * 1024, { drain: route.DRAIN_BYTES });
+        expect(readRawBody).toHaveBeenCalledWith(expect.anything(), 8 * 1024 * 1024, { drain: route.DRAIN_BYTES });
         const after = await call(route.getForeverItems);
         expect(body(after)).toMatchObject({ present: true, count: 1001, build: "1.60.1.71309", uploadedBy: "Admin" });
     });
@@ -77,10 +77,10 @@ describe("/api/system/forever-items", () => {
         expect(store.status().present).toBe(false);
     });
 
-    it("answers 413 when the body unpacks past 20 MB, without unpacking it all (zip bomb)", async () => {
-        // 21 MB of zeros pack to well under the packed limit. Packing and unpacking 20 MB is slow
+    it("answers 413 when the body unpacks past 8 MB, without unpacking it all (zip bomb)", async () => {
+        // 9 MB of zeros pack to well under the packed limit. Packing and unpacking 8 MB is slow
         // on a busy machine, hence the fastest level and a longer timeout.
-        const bomb = zlib.gzipSync(Buffer.alloc(21 * 1024 * 1024), { level: 1 });
+        const bomb = zlib.gzipSync(Buffer.alloc(9 * 1024 * 1024), { level: 1 });
         expect(bomb.length).toBeLessThan(route.MAX_GZIP_BYTES);
         sendRaw(bomb);
         const r = await call(route.postForeverItems, ADMIN, GZIP_TYPE);
@@ -106,11 +106,13 @@ describe("/api/system/forever-items", () => {
         expect(body(r)).toMatchObject({ error: { code: "bad_json" } });
     });
 
-    it("answers 413 for a plain JSON body over 20 MB", async () => {
+    it("answers 413 for a plain JSON body over 8 MB", async () => {
         send(null);
         const r = await call(route.postForeverItems);
         expect(status(r)).toBe(413);
-        expect(body(r)).toMatchObject({ error: { code: "too_large", message: expect.stringContaining("20 MB") } });
+        expect(body(r)).toMatchObject({ error: { code: "too_large", message: expect.stringContaining("8 MB") } });
+        expect(route.MAX_BYTES).toBe(8 * 1024 * 1024);
+        expect(readRawBody).toHaveBeenCalledWith(expect.anything(), route.MAX_BYTES, expect.anything());
     });
 
     it.each([

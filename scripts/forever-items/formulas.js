@@ -12,13 +12,17 @@ const SLOT = {
 };
 
 // InventoryType -> column of the RandPropPoints budget (0 head/chest/legs/2h, 1 shoulder/waist/feet/hands/trinket,
-// 2 neck/wrist/finger/shield/back/holdable, 3 one-hand, 4 ranged/relic).
+// 2 neck/wrist/finger/shield/back/holdable, 3 one-hand, 4 ranged/thrown/relic). Checked locally against a ForeverDB
+// item export (a comparison only, never a source; build 1.60.1.71309): column 4 matches all 43 ranged (15), 97
+// ranged-right (26) and 12 thrown (25) items with primary stats - thrown in column 0 gave three times the value.
+// Relics (28), shirts (4) and tabards (19) carry no primary stats there, so their column is unchecked (unbelegt);
+// shirt and tabard fall back to column 0.
 const BUDGET_COL = {
-    1: 0, 5: 0, 7: 0, 20: 0, 17: 0, 25: 0,
+    1: 0, 5: 0, 7: 0, 20: 0, 17: 0,
     3: 1, 6: 1, 8: 1, 10: 1, 12: 1,
     2: 2, 9: 2, 11: 2, 14: 2, 16: 2, 23: 2,
     13: 3, 21: 3, 22: 3,
-    15: 4, 26: 4, 28: 4,
+    15: 4, 25: 4, 26: 4, 28: 4,
 };
 
 // Quality -> RandPropPoints column group.
@@ -33,7 +37,7 @@ function statValues(sparse, inv, t) {
     const row = t.rpp.get(sparse.ItemLevel);
     const stats = {};
     if (!row) return stats;
-    const column = `${QUALITY_COL[sparse.OverallQualityID] || "Epic"}_${BUDGET_COL[inv]}`;
+    const column = `${QUALITY_COL[sparse.OverallQualityID] || "Epic"}_${BUDGET_COL[inv] || 0}`;
     sparse.StatModifier_bonusStat.forEach((stat, i) => {
         const pct = sparse.StatPercentEditor[i];
         if (stat < 0 || !pct) return;

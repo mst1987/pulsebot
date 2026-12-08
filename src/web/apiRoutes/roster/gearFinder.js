@@ -10,6 +10,8 @@
 //       necks, rings, trinkets and its weapon types (CLASSES in services/characters/gearFinder.js),
 //       quality 2 (green) and up, no shirts and tabards, the item's class restriction honoured.
 //       ETag + `Cache-Control: private, no-cache`: a request with a matching If-None-Match gets a bare 304.
+//       The body goes out brotli or gzip compressed when the client accepts it, compressed once per upload,
+//       class and encoding (the server's compression.install leaves an answer with Content-Encoding alone).
 //       Errors: 400 `bad_class` (only "warrior" so far).
 //
 //   GET /api/profile/gearfinder/equipped?character=<profileKey>
@@ -23,6 +25,7 @@
 //       Errors: 400 `not_forever` (the character is of another version), 404 `no_character`, 404 `unknown_character`.
 const { ok, error, etagOf, matchesEtag } = require("../../http/apiResponse");
 const { withUser } = require("../../http/apiHandler");
+const { pickEncoding, compress } = require("../../http/compression");
 const { activeGuildFor } = require("../../http/activeGuild");
 const { itemsFor, equippedFor } = require("../../../services/characters/gearFinder");
 const { str } = require("../../../utils/text");
@@ -33,8 +36,19 @@ const MESSAGES = {
     not_forever: "Der Gear Finder gibt es nur für Charaktere von WoW Forever.",
 };
 
-// the sent text and its tag per payload (one per upload and class): built once, not per request
+// the sent text, its tag and its compressed bodies per payload (one per upload and class): built once, not per request
 const texts = new WeakMap();
+
+/** The body of `sent` in `encoding` ("br"/"gzip"), compressed on first use; null when compressing fails. */
+function compressedBody(sent, encoding) {
+    if (!sent.packed[encoding]) {
+        sent.packed[encoding] = compress(sent.text, encoding).catch(() => {
+            delete sent.packed[encoding];
+            return null;
+        });
+    }
+    return sent.packed[encoding];
+}
 
 /** GET /api/gearfinder/items */
 const getItems = withUser({}, async ({ req, res, url }) => {
@@ -43,16 +57,19 @@ const getItems = withUser({}, async ({ req, res, url }) => {
     let sent = texts.get(payload);
     if (!sent) {
         const text = JSON.stringify({ data: payload });
-        sent = { text, tag: etagOf(text) };
+        sent = { text, tag: etagOf(text), packed: {} };
         texts.set(payload, sent);
     }
-    const headers = { "Cache-Control": "private, no-cache", ETag: sent.tag };
+    const headers = { "Cache-Control": "private, no-cache", ETag: sent.tag, Vary: "Accept-Encoding" };
     if (matchesEtag(req.headers && req.headers["if-none-match"], sent.tag)) {
         res.writeHead(304, headers);
         return res.end();
     }
+    const encoding = req.method === "HEAD" ? "" : pickEncoding(req.headers && req.headers["accept-encoding"]);
+    const body = encoding ? await compressedBody(sent, encoding) : null;
+    if (body) Object.assign(headers, { "Content-Encoding": encoding, "Content-Length": body.length });
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", ...headers });
-    res.end(sent.text);
+    res.end(body || sent.text);
 });
 
 /** GET /api/profile/gearfinder/equipped */

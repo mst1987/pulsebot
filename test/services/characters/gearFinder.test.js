@@ -165,6 +165,18 @@ describe("services/characters/gearFinder", () => {
             expect(characterSheet).not.toHaveBeenCalled();
         });
 
+        it("without a key takes the first Forever character, even behind one of another version", async () => {
+            expect(await finder.equippedFor(U)).toEqual({ error: "no_character" });
+            addWarrior("tbc");
+            expect(await finder.equippedFor(U)).toEqual({ error: "not_forever" });
+            profiles.addCharacter(U, { name: "Hilda Sturmbart", className: "Warrior", specs: ["Warrior-Fury"], versionId: "forever" });
+            characterSheet.mockResolvedValue({ state: "found", armoryUrl: "https://armory/hilda", gear: [] });
+            const out = await finder.equippedFor(U, { now: NOW });
+            expect(profiles.getProfile(U).characters[0].name).toBe("Gorm");
+            expect(out.character).toMatchObject({ name: "Hilda Sturmbart", versionId: "forever" });
+            expect(characterSheet).toHaveBeenCalledWith("Hilda Sturmbart", "forever", { realm: "", guildId: "", now: NOW });
+        });
+
         it("answers the character, the sheet and the worn items with slot and first enchant", async () => {
             const warrior = addWarrior();
             upload([item(10, { slot: "twohand", cls: 2, sub: 1 })]);

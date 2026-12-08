@@ -1,6 +1,7 @@
 // scripts/forever-items/tables.js: wago.tools base tables with the client's hotfixes laid over them.
 const { loadItems, loadSpells, CSV_TABLES } = require("../../../scripts/forever-items/tables");
-const { wagoTables, hotfixCaches } = require("./fixtures");
+const { wagoTables, hotfixCaches, xfth, spellEffectRow } = require("./fixtures");
+const { TABLE } = require("../../../scripts/forever-items/adb");
 
 const tables = wagoTables();
 const csv = (name) => tables[name];
@@ -55,5 +56,25 @@ describe("loadSpells", () => {
         expect(sp.de.name).toBe("Haerte II");
         expect(sp.effects[0].base).toBe(12);
         expect(sp.durationMs).toBe(60000);
+    });
+
+    it("deletes base rows on status 2 in every spell table and ignores status 3 and 4", () => {
+        const adbEn = xfth([
+            { table: TABLE.SpellEffect, id: 300, status: 2 },
+            { table: TABLE.SpellMisc, id: 1, status: 2 },
+            { table: TABLE.SpellName, id: 200, status: 2 },
+            { table: TABLE.Spell, id: 200, status: 3 },
+        ]);
+        const adbDe = xfth([{ table: TABLE.SpellName, id: 200, status: 2 }, { table: TABLE.Spell, id: 200, status: 4 }]);
+        const sp = loadSpells(csv, adbEn, adbDe).spells.get(200);
+        expect(sp.effects).toEqual([]);
+        expect(sp.durationMs).toBe(0);
+        expect(sp.en).toEqual({ desc: "Increases defense rating by $s1." });
+        expect(sp.de).toEqual({ desc: "Verteidigungswertung um $s1 erhoeht." });
+    });
+
+    it("drops an effect a hotfix moves to another difficulty", () => {
+        const adbEn = xfth([{ table: TABLE.SpellEffect, id: 300, data: spellEffectRow({ difficulty: 1, spellId: 200 }) }]);
+        expect(loadSpells(csv, adbEn, null).spells.get(200).effects).toEqual([]);
     });
 });

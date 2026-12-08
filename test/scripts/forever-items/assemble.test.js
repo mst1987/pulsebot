@@ -1,7 +1,8 @@
 // scripts/forever-items/assemble.js: the item file (format 3) from the loaded tables.
 const { assemble, FORMAT, GAME } = require("../../../scripts/forever-items/assemble");
 const { loadItems, loadSpells } = require("../../../scripts/forever-items/tables");
-const { wagoTables, hotfixCaches } = require("./fixtures");
+const { wagoTables, hotfixCaches, xfth } = require("./fixtures");
+const { TABLE } = require("../../../scripts/forever-items/adb");
 
 const tables = wagoTables();
 const csv = (name) => tables[name];
@@ -45,6 +46,16 @@ describe("assemble", () => {
     it("takes a missing icon from the appearance with the lowest modifier, else the fallback", () => {
         expect(byId.get(101)).toMatchObject({ icon: "inv_sword_02", iconId: 6002, weapon: { min: 64, max: 96, speed: 2, dps: 40 }, armor: 0 });
         expect(byId.get(105)).toMatchObject({ icon: "inv_misc_questionmark", iconId: 0, armor: 1000, slot: "shield", name: { de: "Hotfix-Schild" } });
+    });
+
+    it("drops an effect a hotfix removes (status 2 on the base SpellEffect row)", () => {
+        const removed = xfth([{ table: TABLE.SpellEffect, id: 300, status: 2 }]);
+        const out = assemble(loadItems(csv, removed, null), loadSpells(csv, removed, null), icons, "1.60.1.71309");
+        const helm = out.file.items.find((i) => i.id === 100);
+        // the spell stays on the item, but without its effect row it no longer counts as defense
+        expect(helm.effects).toEqual([expect.objectContaining({ spellId: 200, cat: "other", value: 0, asStat: false })]);
+        expect(helm.stats).not.toHaveProperty("defense_rating");
+        expect(byId.get(100).stats.defense_rating).toBe(12);
     });
 
     it("counts what the generator reports", () => {

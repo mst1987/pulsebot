@@ -1,12 +1,16 @@
 // The WoW client's hotfix cache `Cache/ADB/<locale>/DBCache.bin` ("XFTH"), read only.
 //
-// File: magic "XFTH", version u32, build u32, then (version >= 8) a 32-byte hash = 44 header bytes (12 before).
+// File: magic "XFTH", version u32, build u32, then (version >= 8) a 32-byte hash = 44 header bytes.
+// Only the versions in HEAD_SIZE are read; any other one stops the build (the layout is unknown).
 // Entry: 32-byte head - magic "XFTH", regionId i32, pushId i32, uniqueId u32, tableHash u32, recordId u32,
 // dataSize i32, status u8 + 3 padding - then `dataSize` bytes of the row in WoWDBDefs field order.
 // Status 1 = valid row, 2 = removed, 3 = invalid (the server does not know the id), 4 = not public.
 // Per (table, id) the entry with the highest pushId counts; only status 1 sets a row, status 2 deletes it.
 
 const MAGIC = 0x48544658; // "XFTH" little-endian
+
+// Header bytes per known file version (the 1.60.1 client writes 9).
+const HEAD_SIZE = new Map([[9, 44]]);
 
 // Table hashes, matched by content against the wago CSVs of build 1.60.1.71309 (docs/gear-finder.md).
 const TABLE = {
@@ -38,7 +42,9 @@ function readAdb(buffer) {
     if (buffer.length < 12 || buffer.readUInt32LE(0) !== MAGIC) throw new Error("Keine DBCache.bin (XFTH-Kopf fehlt).");
     const version = buffer.readUInt32LE(4);
     const build = buffer.readUInt32LE(8);
-    let offset = version >= 8 ? 44 : 12;
+    if (!HEAD_SIZE.has(version)) throw new Error(`DBCache.bin: unbekannte Version ${version} (bekannt: ${[...HEAD_SIZE.keys()].join(", ")}).`);
+    if (buffer.length < HEAD_SIZE.get(version)) throw new Error("DBCache.bin: Kopf ist abgeschnitten.");
+    let offset = HEAD_SIZE.get(version);
     const entries = [];
     while (offset + 32 <= buffer.length) {
         if (buffer.readUInt32LE(offset) !== MAGIC) throw new Error(`DBCache.bin: kaputter Eintrag bei Byte ${offset}.`);
@@ -55,6 +61,7 @@ function readAdb(buffer) {
         });
         offset += 32 + size;
     }
+    if (offset !== buffer.length) throw new Error(`DBCache.bin: Eintrag bei Byte ${offset} ist abgeschnitten.`);
     return { version, build, entries };
 }
 
@@ -92,4 +99,4 @@ function overlay(entries, hash, map, decode, { name = "", rowSize = 0 } = {}) {
     return counts;
 }
 
-module.exports = { readAdb, latestEntries, overlay, TABLE, ROW_SIZE, MAGIC };
+module.exports = { readAdb, latestEntries, overlay, TABLE, ROW_SIZE, MAGIC, HEAD_SIZE };

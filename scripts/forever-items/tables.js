@@ -96,41 +96,45 @@ function effectFromCsv(r) {
     };
 }
 
-/** Spells for effects.js: Map id -> { en, de, effects, durationMs, procChance } and the radius table. */
+/**
+ * Spells for effects.js: Map id -> { en, de, effects, durationMs, procChance } and the radius table.
+ * Like loadItems, every hotfixed table is a base map by row id with the cache laid over it (overlay: status 1
+ * upserts, 2 deletes the base row, 3/4 change nothing); filters such as difficulty 0 run afterwards.
+ */
 function loadSpells(csv, adbEn, adbDe) {
-    const spells = new Map();
-    const get = (id) => {
-        if (!spells.has(id)) spells.set(id, { id, en: {}, de: {}, effects: [], durationMs: 0, procChance: 0 });
-        return spells.get(id);
-    };
+    const caches = { en: adbEn ? readAdb(adbEn).entries : [], de: adbDe ? readAdb(adbDe).entries : [] };
+    const texts = {};
     for (const [lang, suffix] of [["en", ""], ["de", ".deDE"]]) {
-        for (const r of toObjs(csv(`SpellName${suffix}`))) get(n(r.ID))[lang].name = r.Name_lang;
-        for (const r of toObjs(csv(`Spell${suffix}`))) get(n(r.ID))[lang].desc = r.Description_lang;
+        const names = mapBy(toObjs(csv(`SpellName${suffix}`)), "ID", (r) => r.Name_lang);
+        const descs = mapBy(toObjs(csv(`Spell${suffix}`)), "ID", (r) => r.Description_lang);
+        overlay(caches[lang], TABLE.SpellName, names, (d) => rows.strings(d)[0], { name: "SpellName" });
+        overlay(caches[lang], TABLE.Spell, descs, (d) => rows.strings(d)[1], { name: "Spell" });
+        texts[lang] = { names, descs };
     }
-    const effects = new Map();
-    for (const r of toObjs(csv("SpellEffect"))) if (n(r.DifficultyID) === 0) effects.set(n(r.ID), effectFromCsv(r));
+    // All difficulties in the base map, so a hotfix that moves a row to another difficulty drops it too.
+    const effectRows = mapBy(toObjs(csv("SpellEffect")), "ID", (r) => ({ ...effectFromCsv(r), difficulty: n(r.DifficultyID) }));
+    overlay(caches.en, TABLE.SpellEffect, effectRows, rows.decodeSpellEffect, { name: "SpellEffect", rowSize: ROW_SIZE.SpellEffect });
+    // The SpellMisc hotfix decoder reads no difficulty: a hotfixed row counts as difficulty 0, as before.
+    const miscRows = mapBy(toObjs(csv("SpellMisc")), "ID", (r) => ({ spellId: n(r.SpellID), durationIndex: n(r.DurationIndex), difficulty: n(r.DifficultyID) }));
+    overlay(caches.en, TABLE.SpellMisc, miscRows, rows.decodeSpellMisc, { name: "SpellMisc", rowSize: ROW_SIZE.SpellMisc });
+
     const durationIndex = new Map();
-    for (const r of toObjs(csv("SpellMisc"))) if (n(r.DifficultyID) === 0) durationIndex.set(n(r.SpellID), n(r.DurationIndex));
+    for (const x of miscRows.values()) if (!x.difficulty) durationIndex.set(x.spellId, x.durationIndex);
     const procChance = new Map();
     for (const r of toObjs(csv("SpellAuraOptions"))) if (n(r.DifficultyID) === 0) procChance.set(n(r.SpellID), n(r.ProcChance));
     const duration = mapBy(toObjs(csv("SpellDuration")), "ID", (r) => n(r.Duration));
     const radius = mapBy(toObjs(csv("SpellRadius")), "ID", (r) => n(r.Radius));
 
-    for (const [lang, buffer] of [["en", adbEn], ["de", adbDe]]) {
-        if (!buffer) continue;
-        const { entries } = readAdb(buffer);
-        for (const e of latestEntries(entries, TABLE.SpellName)) if (e.status === 1) get(e.id)[lang].name = rows.strings(e.data)[0];
-        for (const e of latestEntries(entries, TABLE.Spell)) if (e.status === 1) get(e.id)[lang].desc = rows.strings(e.data)[1];
-        if (lang !== "en") continue;
-        const fx = new Map();
-        overlay(entries, TABLE.SpellEffect, fx, rows.decodeSpellEffect, { name: "SpellEffect", rowSize: ROW_SIZE.SpellEffect });
-        for (const [id, x] of fx) if (x.difficulty === 0) effects.set(id, x);
-        const misc = new Map();
-        overlay(entries, TABLE.SpellMisc, misc, rows.decodeSpellMisc, { name: "SpellMisc", rowSize: ROW_SIZE.SpellMisc });
-        for (const x of misc.values()) durationIndex.set(x.spellId, x.durationIndex);
+    const spells = new Map();
+    const get = (id) => {
+        if (!spells.has(id)) spells.set(id, { id, en: {}, de: {}, effects: [], durationMs: 0, procChance: 0 });
+        return spells.get(id);
+    };
+    for (const [lang, { names, descs }] of Object.entries(texts)) {
+        for (const [id, name] of names) get(id)[lang].name = name;
+        for (const [id, desc] of descs) get(id)[lang].desc = desc;
     }
-
-    for (const x of effects.values()) get(x.spellId).effects[x.index] = x;
+    for (const x of effectRows.values()) if (x.difficulty === 0) get(x.spellId).effects[x.index] = x;
     for (const sp of spells.values()) {
         sp.durationMs = duration.get(durationIndex.get(sp.id)) || 0;
         sp.procChance = procChance.get(sp.id) || 0;

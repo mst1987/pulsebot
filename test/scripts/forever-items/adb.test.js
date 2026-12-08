@@ -15,9 +15,22 @@ describe("readAdb", () => {
         expect(entries.map((e) => [e.id, e.status, e.data.length])).toEqual([[7, 1, 43], [8, 2, 0]]);
     });
 
-    it("uses the 12-byte head before version 8", () => {
-        const { entries } = readAdb(xfth([{ table: TABLE.Item, id: 1, data: itemRow() }], { version: 7 }));
-        expect(entries).toHaveLength(1);
+    it("refuses an unknown file version", () => {
+        expect(() => readAdb(xfth([{ table: TABLE.Item, id: 1, data: itemRow() }], { version: 7 }))).toThrow("unbekannte Version 7");
+        expect(() => readAdb(xfth([], { version: 10 }))).toThrow("unbekannte Version 10");
+    });
+
+    it("refuses a buffer cut in the file head, in an entry head or in the row data", () => {
+        const buf = xfth([
+            { table: TABLE.Item, id: 1, data: itemRow() },
+            { table: TABLE.Item, id: 2, data: itemRow() },
+        ]);
+        expect(() => readAdb(buf.subarray(0, 30))).toThrow("Kopf ist abgeschnitten");
+        // the second entry starts at 44 + 32 + 43 = 119: cut 10 bytes into its 32-byte head
+        expect(() => readAdb(buf.subarray(0, 129))).toThrow("bei Byte 119 ist abgeschnitten");
+        // cut in the middle of the second row's data
+        expect(() => readAdb(buf.subarray(0, 119 + 32 + 20))).toThrow("bei Byte 119 ist abgeschnitten");
+        expect(readAdb(buf).entries).toHaveLength(2);
     });
 
     it("refuses other files and broken or cut entries", () => {

@@ -130,9 +130,16 @@ function slotOf(armorySlot, itemId) {
  */
 async function equippedFor(userId, { characterKey = "", guildId = "", now = Date.now() } = {}) {
     const profile = profiles.getProfile(str(userId));
-    const picked = pickCharacter(profile, { characterKey });
-    if (picked.error) return { error: picked.error };
-    const { character } = picked;
+    let character;
+    if (characterKey) {
+        const picked = pickCharacter(profile, { characterKey });
+        if (picked.error) return { error: picked.error };
+        ({ character } = picked);
+    } else {
+        // without a choice: the first Forever character, not the first of the caller's main version
+        character = profiles.firstCharacter(profile, "", { preferVersion: VERSION });
+        if (!character) return { error: "no_character" };
+    }
     const versionId = profiles.characterVersion(character.versionId);
     if (versionId !== VERSION) return { error: "not_forever" };
     const sheet = await characterSheet(character.name, versionId, { realm: character.realm || "", guildId, now });

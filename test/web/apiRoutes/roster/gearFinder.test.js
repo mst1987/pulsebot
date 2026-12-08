@@ -85,6 +85,28 @@ describe("GET /api/gearfinder/items", () => {
         expect(itemsFor.mock.calls[2][0]).toHaveLength(20);
     });
 
+    it("sends brotli or gzip when the client takes it, compressed once per payload and encoding", async () => {
+        const zlib = require("zlib");
+        const payload = { ...PAYLOAD, build: "1.60.3" };
+        itemsFor.mockReturnValue(payload);
+        const br = await items({ class: "warrior" }, { "accept-encoding": "gzip, br" });
+        const brBody = br.end.mock.calls[0][0];
+        expect(headersOf(br)).toMatchObject({ "Content-Encoding": "br", "Content-Length": brBody.length, Vary: "Accept-Encoding" });
+        expect(JSON.parse(zlib.brotliDecompressSync(brBody).toString())).toEqual({ data: payload });
+        const again = await items({ class: "warrior" }, { "accept-encoding": "br" });
+        expect(again.end.mock.calls[0][0]).toBe(brBody);
+        const gz = await items({ class: "warrior" }, { "accept-encoding": "gzip" });
+        expect(headersOf(gz)["Content-Encoding"]).toBe("gzip");
+        expect(JSON.parse(zlib.gunzipSync(gz.end.mock.calls[0][0]).toString())).toEqual({ data: payload });
+    });
+
+    it("sends plain text without Accept-Encoding, but still says it varies", async () => {
+        const r = await items({ class: "warrior" });
+        expect(headersOf(r)).toMatchObject({ Vary: "Accept-Encoding" });
+        expect(headersOf(r)).not.toHaveProperty("Content-Encoding");
+        expect(typeof r.end.mock.calls[0][0]).toBe("string");
+    });
+
     it("refuses without login", async () => {
         const r = await items({ class: "warrior" }, {}, null);
         expect(status(r)).toBe(401);

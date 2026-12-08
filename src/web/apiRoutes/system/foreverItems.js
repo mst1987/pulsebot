@@ -6,7 +6,7 @@
 //   POST /api/system/forever-items   body: the generated file (format 3), either gzip-compressed
 //                                    (`Content-Type: application/gzip` or `Content-Encoding: gzip`,
 //                                    at most 1 MB packed so it passes the proxy's global body limit,
-//                                    at most 20 MB unpacked) or plain JSON (at most 20 MB)
+//                                    at most 8 MB unpacked) or plain JSON (at most 8 MB)
 //                                    -> { ok: true, count, build, uploadedAt }
 // The upload replaces the stored file atomically. Errors: 413 `too_large` (packed or unpacked over the
 // limit - the rest of the body is drained so the client gets the answer), 400 `bad_gzip`, `bad_json`,
@@ -22,7 +22,7 @@ const store = require("../../../stores/loot/foreverItemsStore");
 const gunzip = promisify(zlib.gunzip);
 
 const MAX_GZIP_BYTES = 1024 * 1024;
-const MAX_BYTES = 20 * 1024 * 1024;
+const MAX_BYTES = 8 * 1024 * 1024;
 // How much of an oversized body is still read (and dropped) to answer 413; beyond it the connection is cut.
 const DRAIN_BYTES = 32 * 1024 * 1024;
 
@@ -48,7 +48,7 @@ async function unpack(buffer) {
 
 const TOO_LARGE = {
     packed: "Die gepackte Datei ist größer als 1 MB.",
-    plain: "Die Datei ist größer als 20 MB.",
+    plain: "Die Datei ist größer als 8 MB.",
 };
 
 /** GET /api/system/forever-items */
@@ -63,7 +63,7 @@ const postForeverItems = withUser({ full: true, csrf: true }, async ({ user, req
     if (buffer === null) return error(res, 413, "too_large", packed ? TOO_LARGE.packed : TOO_LARGE.plain);
     if (packed) {
         const result = await unpack(buffer);
-        if (result.code === "too_large") return error(res, 413, "too_large", "Die Datei ist entpackt größer als 20 MB.");
+        if (result.code === "too_large") return error(res, 413, "too_large", "Die Datei ist entpackt größer als 8 MB.");
         if (result.code) return error(res, 400, "bad_gzip", "Die Datei ist kein gültiges gzip.");
         buffer = result.buffer;
     }

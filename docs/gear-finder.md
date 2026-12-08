@@ -31,7 +31,7 @@ Fixture. Bausteine: `adb.js` (DBCache.bin lesen), `csv.js`/`tables.js` (Tabellen
 ### Format 3
 
 ```js
-{ format: 3, game: "forever", build: "1.60.1.71309",
+{ format: 3, game: "WoW Forever", build: "1.60.1.71309",
   items: [{ id, name: { en, de }, slot, inv, cls, sub, ilvl, q, reqLevel, icon, iconId, classes, set,
             stats, armor, weapon, effects: [{ cat, value, unit, proc, conditional, asStat, text: { en, de } }] }] }
 ```
@@ -44,7 +44,7 @@ Nur Rüstung (`cls` 4) und Waffen (`cls` 2) mit Ausrüstungsplatz. `classes` ist
 - `GET /api/system/forever-items` → `{ present, count, build, uploadedAt, uploadedBy }`.
 - `POST /api/system/forever-items` (CSRF), Rumpf = die Datei (`apiRoutes/system/foreverItems.js`), **gzip-gepackt**
   (`Content-Type: application/gzip` oder `Content-Encoding: gzip`; der Client packt mit
-  `CompressionStream("gzip")`) höchstens **1 MB** gepackt und **20 MB** entpackt, ungepackt höchstens 20 MB.
+  `CompressionStream("gzip")`) höchstens **1 MB** gepackt und **8 MB** entpackt, ungepackt höchstens 8 MB.
   Format 3 packt auf rund 570 KB (4 MB roh), passt also ohne Kürzen. Entpackt wird mit `maxOutputLength`, eine
   Zip-Bombe bricht beim Limit ab. Zu groß → 413 `too_large` (der Rumpf wird bis 32 MB gelesen und verworfen, damit
   die Antwort ankommt), kaputtes gzip → 400 `bad_gzip`. Geprüft: `format` 3, mehr als 1000 Items, je Item `id`,
@@ -67,7 +67,9 @@ Beide Routen: Bereich `signup`, `scope: "all"` (Begründung in docs/permissions.
   Klassenmaske des Items zählt). Quelle der Krieger-Liste: wago.tools Build 1.60.1.71309 (`SkillRaceClassInfo`,
   `SkillLine`) und der Forever-Guide von Warcraft Tavern; Platte ab Stufe 40 und Stangenwaffen ab Stufe 20 filtert die
   Liste nicht, jedes Item hat ohnehin `reqLevel`. Ohne Upload 200 `{ build: null, uploadedAt: null, items: [] }`. ETag +
-  `Cache-Control: private, no-cache`, passendes `If-None-Match` → 304. Andere Klasse → 400 `bad_class`.
+  `Cache-Control: private, no-cache`, passendes `If-None-Match` → 304. Der Rumpf geht br-/gzip-gepackt raus, einmal je Upload, Klasse und Kodierung
+  gepackt und gemerkt (`compression.install` lässt Antworten mit eigenem `Content-Encoding` durch). Andere Klasse →
+  400 `bad_class`.
   Die Liste je Upload und Klasse wird einmal berechnet und gehalten.
 - `GET /api/profile/gearfinder/equipped?character=<profileKey>` → `{ character, sheet, equipped: [{ slot, itemId,
   enchant }] }` für einen **eigenen** Charakter aus „Mein Profil“; die Ausrüstung kommt aus der Forever-Armory wie

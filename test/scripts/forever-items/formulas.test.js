@@ -3,7 +3,7 @@ const { SLOT, statValues, armorOf, weaponOf } = require("../../../scripts/foreve
 
 const map = (entries) => new Map(entries);
 const t = {
-    rpp: map([[100, { Good_0: "50", Superior_0: "60", Superior_2: "40", Epic_0: "80" }]]),
+    rpp: map([[100, { Good_0: "50", Superior_0: "60", Superior_2: "40", Superior_4: "20", Epic_0: "80" }]]),
     armTot: map([[100, { Cloth: "100", Leather: "200", Mail: "300", Plate: "400" }]]),
     armQ: map([[100, { Qualitymod_3: "1.5" }]]),
     armLoc: map([[1, { Clothmodifier: "0.8", Platemodifier: "0.9" }], [5, { Platemodifier: "1.2" }], [16, { Clothmodifier: "0.5" }]]),
@@ -33,6 +33,12 @@ describe("statValues", () => {
         const s = sparse({ StatModifier_bonusStat: [7, 4, 7, -1, 999], StatPercentEditor: [5000, 2500, 1000, 4000, 0] });
         expect(statValues(s, 1, t)).toEqual({ stamina: 36, strength: 15 });
         expect(statValues(sparse({ StatModifier_bonusStat: [7], StatPercentEditor: [10000] }), 11, t)).toEqual({ stamina: 40 });
+    });
+
+    it("takes the ranged column for thrown, wands and bows, column 0 for shirt and tabard", () => {
+        const one = sparse({ StatModifier_bonusStat: [3], StatPercentEditor: [10000] });
+        expect([25, 26, 15].map((inv) => statValues(one, inv, t))).toEqual([{ agility: 20 }, { agility: 20 }, { agility: 20 }]);
+        expect([4, 19].map((inv) => statValues(one, inv, t))).toEqual([{ agility: 60 }, { agility: 60 }]);
     });
 
     it("names unknown stats stat_<id> and returns nothing without a budget row", () => {
