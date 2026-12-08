@@ -6,6 +6,7 @@
 
 /* character picker */
 .gf-picker { margin-bottom: 0; }
+.gf-picker .badge.chip { font-family: var(--font-sans); }
 .gf-picker .wi { width: 18px; height: 18px; border-radius: 4px; }
 .gf-pick-soon { margin-left: 6px; color: var(--muted); font-size: 11.5px; }
 
@@ -109,5 +110,6 @@
     .gf-detail { padding-left: 8px; grid-template-columns: minmax(0, 1fr); }
     .gf-filter-text { flex: 1 1 100%; }
     .gf-filter-text input { width: 100%; }
-    .gf-table td:first-child { max-width: 13rem; }
+    /* the table scrolls sideways; the name keeps enough room to be read */
+    .gf-table td:first-child { min-width: 11rem; max-width: 13rem; }
 }

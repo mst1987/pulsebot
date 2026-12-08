@@ -45,8 +45,12 @@ export const isTwoHand = (item: Pick<GearFinderItem, "slot">) => item.slot === "
 // Developer and NPC items the client table still carries ("Test Fire Sword", "Monster - Mace", "90 Epic ...").
 const JUNK_NAME = /\b(test|testing|qa|debug|deprecated)\b|^monster\b|^\d+ (epic|rare|blue|green)\b/i;
 
+// Game-master items with real-looking names and no drop source: Martin Fury, Martin Thunder, Shard of the Defiler.
+const GM_ITEM_IDS = new Set([17, 192, 17142]);
+
 /** Quality 6 ("artifact") is used by game-master items in Classic tables only. */
-export const isJunk = (item: Pick<GearFinderItem, "name" | "q">) => item.q >= 6 || JUNK_NAME.test(item.name.en ?? "");
+export const isJunk = (item: Pick<GearFinderItem, "id" | "name" | "q">) =>
+    item.q >= 6 || GM_ITEM_IDS.has(item.id) || JUNK_NAME.test(item.name.en ?? "");
 
 /** Whether the spec can use the item in its group at all (shield tank: shields only in the off hand). */
 export function usableBy(item: GearFinderItem, profile: SpecProfile): boolean {

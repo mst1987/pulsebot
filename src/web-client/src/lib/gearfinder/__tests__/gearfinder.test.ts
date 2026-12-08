@@ -217,6 +217,7 @@ describe("usable items", () => {
         expect(isCandidate(item("finger", {}, { q: 6 }), prot)).toBe(false);
         expect(isCandidate(item("head", {}, { name: { en: "Plate Helmet D2 (test)", de: "" } }), prot)).toBe(false);
         expect(isCandidate(item("head", {}, { name: { en: "Ring of Critical Testing", de: "" } }), prot)).toBe(false);
+        expect(isCandidate(item("mainhand", {}, { id: 17142, q: 5, cls: 2, sub: 7 }), prot)).toBe(false);
         expect(isCandidate(item("offhand", {}, { cls: 2, sub: 7 }), prot)).toBe(false);
         expect(isCandidate(item("ranged", {}, { cls: 2, sub: 19 }), prot)).toBe(false);
     });
