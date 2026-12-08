@@ -27,6 +27,7 @@ const profiles = require("../../../src/stores/roster/raiderProfileStore");
 const { characterSheet } = require("../../../src/services/characters/characterArmory");
 const { rulesFor } = require("../../../src/config/gameVersions");
 const prep = require("../../../src/services/characters/raidPrep");
+const { versionLinks } = require("../../../src/services/versions/versionSettings");
 const { tempStoreFile } = require("../../helpers/tempStore");
 
 const U = "400000000000000001";
@@ -218,6 +219,9 @@ describe("gearCheck", () => {
         expect(r.gear[0]).toEqual({ slot: "CHEST", item: { id: 1, name: "Item CHEST", quality: "epic", icon: "" }, enchant: "Enchant 1891" });
         expect(r.enchants.items.map((i) => i.status)).toEqual(["best", "weak", "missing", "best"]);
         expect(r.prep.raid.instanceId).toBe("forever-ony");
+        // the page links the consumables into the version's Wowhead section, for the item tooltips
+        expect(r.wowheadPath).toBe(versionLinks("forever", { guildId: "g1" }).wowheadPath || "");
+        expect(r.wowheadPath).toBe("forever");
     });
 
     it("names at the foot when the armory was asked, for a cached answer the earlier time", async () => {

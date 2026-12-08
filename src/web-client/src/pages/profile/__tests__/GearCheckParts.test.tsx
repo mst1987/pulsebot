@@ -97,6 +97,16 @@ describe("Gearcheck", () => {
         expect(screen.getByText("Maßstab: method.gg/Wowhead · Stand 2026-12-06")).toBeTruthy();
     });
 
+    it("links the worn items to Wowhead, the enchants keep their own tooltip", async () => {
+        api.getGearCheck.mockResolvedValue(rogueCheck({ wowheadPath: "forever" }));
+        render(<Parts initial={["gearcheck"]} />);
+        const gear = (await screen.findByText("Nachtschleicherhandschuhe")).closest("a") as HTMLAnchorElement;
+        expect(gear.getAttribute("href")).toBe("https://www.wowhead.com/forever/item=16826");
+        // an enchant id is no item id: no link, the name stays our tooltip
+        const better = screen.getByText("Große Beweglichkeit").closest(".pf-gc-choice") as HTMLElement;
+        expect(better.querySelector("a")).toBeNull();
+    });
+
     it("says so when everything fits, and leaves the item level out when the armory has none", async () => {
         const check = rogueCheck();
         const items = check.enchants!.items.filter((i) => i.status === "best" || i.status === "ok");
@@ -147,6 +157,30 @@ describe("Raidvorbereitung", () => {
         fireEvent.click(await screen.findByRole("button", { name: "Als Discord-Text kopieren" }));
         await waitFor(() => expect(toast).toHaveBeenCalledWith("Kopiert – in Discord einfügen.", "ok"));
         expect(writeText.mock.calls[0][0]).toMatch(/^\*\*Mitnehmen\*\*\n\*\*Fläschchen\*\*/);
+    });
+
+    it("links every consumable to Forever's Wowhead section, so its tooltip shows on hover", async () => {
+        api.getGearCheck.mockResolvedValue(rogueCheck({ wowheadPath: "forever" }));
+        render(<Parts initial={["raidPrep"]} />);
+        const link = (await screen.findByText("Elixier des Mungos")).closest("a") as HTMLAnchorElement;
+        expect(link.getAttribute("href")).toBe("https://www.wowhead.com/forever/item=13452");
+        expect(link.getAttribute("target")).toBe("_blank");
+        // the best one's icon, the alternatives' icons and the raid's item link as well
+        const row = link.closest("tr") as HTMLElement;
+        expect(row.querySelector(".pf-gc-best a.pf-gc-icon")!.getAttribute("href")).toBe("https://www.wowhead.com/forever/item=13452");
+        const alts = [...row.querySelectorAll(".pf-gc-alts a.pf-gc-icon")].map((a) => a.getAttribute("href"));
+        expect(alts).toEqual([9187, 9206, 12451].map((id) => `https://www.wowhead.com/forever/item=${id}`));
+        // Wowhead's tooltip replaces ours: no second one on top
+        expect(row.querySelector(".pf-gc-alts [data-tip]:not(.pf-gc-more)")).toBeNull();
+        expect(screen.getByLabelText("Kraft des Juju").getAttribute("href")).toBe("https://www.wowhead.com/forever/item=12451");
+        expect(screen.getByText("Großer Feuerschutztrank").closest("a")!.getAttribute("href")).toBe("https://www.wowhead.com/forever/item=13457");
+    });
+
+    it("links nothing when the answer names no Wowhead section", async () => {
+        api.getGearCheck.mockResolvedValue(rogueCheck({ wowheadPath: "" }));
+        render(<Parts initial={["raidPrep"]} />);
+        await screen.findByText("Elixier des Mungos");
+        expect(document.querySelector(".pf-gc a")).toBeNull();
     });
 
     it("hints at signing up when there is no raid", async () => {

@@ -14,6 +14,7 @@
 //     nextRaid: { id, title, startTime, instanceId, instanceName } | null,   // of THIS character
 //     supported,                             // false: no data for the version (only WoW Forever has some);
 //                                            //   sheet/enchants/prep are then null, gear []
+//     wowheadPath,                           // the version's Wowhead section ("forever"), "" when links are off
 //     sheet: { state: "found"|"not_found"|"unavailable"|"not_configured", armoryUrl, summary } | null,
 //                                            //   summary.itemLevel: the armory's average, null when it names none
 //     gear: [{ slot, item: { name, id, quality, icon }, enchant }],

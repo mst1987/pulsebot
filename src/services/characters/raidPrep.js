@@ -34,6 +34,7 @@ const { versionOfEvent, isVersionVisible, mainVersionFor } = require("../version
 const { instance, rulesFor } = require("../../config/gameVersions");
 const { characterSheet } = require("./characterArmory");
 const { gearEnchants } = require("./gearEnchants");
+const { versionLinks } = require("../versions/versionSettings");
 
 const TABLES = { forever };
 /** The order the list is read in: what lasts the whole evening first. */
@@ -215,6 +216,8 @@ async function gearCheck(userId, { characterKey = "", spec = "", now = Date.now(
         spec: chosen,
         nextRaid: raidOf(next),
         supported: !!prepTable(versionId),
+        // the version's Wowhead section: the page links items there, so Wowhead's widget shows their tooltip
+        wowheadPath: versionLinks(versionId, { guildId }).wowheadPath || "",
         sheet: null, gear: [], enchants: null, prep: null,
         source: { checkedAt: now, guides: GUIDES, asOf: AS_OF },
     };

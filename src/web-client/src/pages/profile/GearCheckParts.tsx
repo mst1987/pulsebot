@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { type GearCheck, type GearCheckEnchant, type GearCheckGear, type PrepGroup } from "../../api";
 import { Button, DataTable, IconButton, Segment, WowIcon, type Column } from "../../components/ui";
 import { useToast } from "../../components/shell/Jobs";
@@ -6,6 +6,9 @@ import { ItemIcon } from "../../components/loot/LootBadges";
 import { CopyIcon } from "../../components/ui/icons/icons";
 import { useTableSort } from "../../lib/ui/tableSort";
 import { itemQualityProps } from "../../lib/wow/itemQuality";
+import { WowheadPathProvider, useWowheadPath } from "../../lib/settings/versionLinks";
+import { wowheadItemUrl } from "../../lib/wow/wowheadItems";
+import { queueWowheadRefresh } from "../../lib/wow/wowheadTooltips";
 import {
     enchantTone, fittingSlots, gearSummary, kindRank, prepSummary, raidPrepText, slotLabel, slotRank,
     specLabel, splitAlternatives, textOf, todoSlots, wornLabel, enchantChoice, itemChoice, type Choice,
@@ -22,10 +25,42 @@ import { type Fold, FoldPart } from "./ProfileParts";
 // table of what could be better, one line for what already fits.
 // A cell stays one line: the best choice with its icon and name, the others only
 // as icons (their name in the tooltip), the rest as "+n weitere" - as the bot's card.
+// Items (consumables, worn gear) link to Forever's Wowhead section: hovering their
+// icon or name shows Wowhead's item tooltip, as in the gear finder and loot views.
 
-/** A WoW icon, with its name as the tooltip when given; nothing at all when the table names no icon (never a "?"). */
-function GcIcon({ icon, tip }: { icon: string; tip?: string }) {
+/**
+ * The Wowhead page of an item in the version's section ("" without an id or without Wowhead links for the version).
+ * Wowhead's widget (power.js) shows the full item tooltip on such a link; it scans the page once, so links that
+ * render later (a fold opening, another spec) ask for a rescan.
+ */
+function useItemHref(itemId?: number): string {
+    const path = useWowheadPath();
+    const href = itemId ? wowheadItemUrl(itemId, [], path) : "";
+    useEffect(() => { if (href) queueWowheadRefresh(); }, [href]);
+    return href;
+}
+
+/** A link to the item's Wowhead page (its tooltip on hover), the children as they are without one. */
+function ItemLink({ itemId, className, label, children }: { itemId?: number; className?: string; label?: string; children: ReactNode }) {
+    const href = useItemHref(itemId);
+    if (!href) return <>{children}</>;
+    return <a className={className} href={href} target="_blank" rel="noreferrer" aria-label={label}>{children}</a>;
+}
+
+/**
+ * A WoW icon; nothing at all when the table names no icon (never a "?"). An item's icon links to Wowhead, whose
+ * tooltip shows the item; any other icon (an enchant) has its name as our tooltip when given.
+ */
+function GcIcon({ icon, tip, itemId }: { icon: string; tip?: string; itemId?: number }) {
+    const href = useItemHref(itemId);
     if (!icon) return null;
+    if (href) {
+        return (
+            <a className="pf-gc-icon" href={href} target="_blank" rel="noreferrer" aria-label={tip}>
+                <WowIcon name={icon} size={18} alt={tip} />
+            </a>
+        );
+    }
     if (!tip) return <WowIcon name={icon} size={18} className="pf-gc-icon" />;
     return (
         <span className="pf-gc-icon tipped" tabIndex={0} data-tip={tip} aria-label={tip}>
@@ -42,8 +77,8 @@ function IconRow({ choices }: { choices: Choice[] }) {
     return (
         <span className="pf-gc-icons">
             {shown.map((c, k) => (c.icon
-                ? <GcIcon key={k} icon={c.icon} tip={c.name} />
-                : <span key={k} className="pf-gc-plain">{c.name}</span>))}
+                ? <GcIcon key={k} icon={c.icon} tip={c.name} itemId={c.itemId} />
+                : <ItemLink key={k} itemId={c.itemId} className="pf-gc-link"><span className="pf-gc-plain">{c.name}</span></ItemLink>))}
             {rest.length > 0 && (
                 <span className="pf-gc-more tipped" tabIndex={0} data-tip={rest.map((c) => c.name).join(" · ")}>
                     {t("profile.gearCheck.more", { count: rest.length })}
@@ -60,8 +95,8 @@ function Choices({ choices, strong = false }: { choices: Choice[]; strong?: bool
     const Name = strong ? "b" : "span";
     return (
         <span className="pf-gc-choice">
-            <GcIcon icon={first.icon} />
-            <Name className="pf-gc-text">{first.name}</Name>
+            <GcIcon icon={first.icon} itemId={first.itemId} />
+            <ItemLink itemId={first.itemId} className="pf-gc-link"><Name className="pf-gc-text">{first.name}</Name></ItemLink>
             <IconRow choices={others} />
         </span>
     );
@@ -92,7 +127,8 @@ function Body({ state, children }: { state: GearCheckState; children: (check: Ge
             </div>
         );
     }
-    return <>{children(check)}</>;
+    // items link into the version's Wowhead section; an answer without one (another version) links nothing
+    return <WowheadPathProvider path={check.wowheadPath ?? ""}>{children(check)}</WowheadPathProvider>;
 }
 
 /** The fold's line before and while loading, else the answer's own. */
@@ -142,7 +178,9 @@ function GearTable({ check, items }: { check: GearCheck; items: GearCheckEnchant
                 return (
                     <span className="pf-gc-item">
                         <ItemIcon url={g.item.icon} quality={g.item.quality} />
-                        <span {...itemQualityProps(g.item.quality, "pf-gc-name")}>{g.item.name}</span>
+                        <ItemLink itemId={g.item.id} className="pf-gc-link">
+                            <span {...itemQualityProps(g.item.quality, "pf-gc-name")}>{g.item.name}</span>
+                        </ItemLink>
                     </span>
                 );
             },
@@ -284,7 +322,10 @@ export function RaidPrepPart({ state, fold, onFold }: { state: GearCheckState; f
                                     <ul className="pf-gc-list">
                                         {raid.items.map((i) => (
                                             <li key={i.id}>
-                                                <span className="pf-gc-choice"><GcIcon icon={i.icon || ""} /><b>{textOf(i)}</b></span>
+                                                <span className="pf-gc-choice">
+                                                    <GcIcon icon={i.icon || ""} itemId={i.id} />
+                                                    <ItemLink itemId={i.id} className="pf-gc-link"><b>{textOf(i)}</b></ItemLink>
+                                                </span>
                                                 {textOf(i.why) && <span className="pf-muted">{textOf(i.why)}</span>}
                                             </li>
                                         ))}
