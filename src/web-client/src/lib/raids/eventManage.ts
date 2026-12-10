@@ -12,12 +12,33 @@ export type ManageAction = "edit" | "move" | "signups" | "raider" | "ping" | "se
 export type ManageMenuEntry = { id: ManageAction; label: string; icon: string; sub: string; danger: boolean } | "sep";
 /**
  * `softres` false = the raid's loot system has no softres list (Loot-Council, …): no menu entry for it.
- * `invite` = an approved setup exists, so "Invite callen" has groups to ping.
+ * `invite` = an approved setup exists, so "Invite callen" has groups to ping; `inviteGroups` = it pings groups
+ * 1..inviteGroups (the server's number from the raid size, src/services/setup/inviteCall.js; 5 when it sent none).
  * `sheet` false = the category plans with the raid plan (src/services/events/planning.js): no Raidsheet entry.
  * `lootSystem` = the raid's loot system ("Softres", "Loot-Council + Softres") for whoever may change it: the
  * "Lootsystem" entry (it used to be a chip beside the category in the head).
  */
-export type ManageState = { cancelled: boolean; signupsClosed: boolean; isPast: boolean; logCount: number; softres?: boolean; invite?: boolean; sheet?: boolean; lootSystem?: string };
+export type ManageState = { cancelled: boolean; signupsClosed: boolean; isPast: boolean; logCount: number; softres?: boolean; invite?: boolean; inviteGroups?: number; sheet?: boolean; lootSystem?: string };
+
+/** Groups a 25-player raid calls — what "Invite callen" pinged before the server sent its number. */
+const DEFAULT_INVITE_GROUPS = 5;
+
+/** The range in "Gruppe 1–4": "1" for a single group. Only formats the server's numbers, decides nothing. */
+export function groupRange(from: number, to: number): string {
+    return from >= to ? String(from) : `${from}–${to}`;
+}
+
+/**
+ * The "who gets pinged" line of the invite dialog from the server's dry run: groups 1..inviteGroups are pinged,
+ * filled groups above it (up to lastGroup) wait with the bench — or only the bench waits.
+ */
+export function inviteWhoSub(preview: { inviteGroups: number; lastGroup: number }): string {
+    const n = preview.inviteGroups;
+    const wait = preview.lastGroup > n
+        ? t("raidManage.invite.waitGroups", { count: preview.lastGroup - n, range: groupRange(n + 1, preview.lastGroup) })
+        : t("raidManage.invite.waitBench");
+    return t("raidManage.invite.whoSub", { count: n, range: groupRange(1, n), wait });
+}
 
 /** "Lootsystem": opens the dialog that changes it for this raid (or switches Softres on beside it). */
 export function lootSystemEntry(label: string): ManageMenuEntry {
@@ -91,7 +112,10 @@ export function manageMenu(state: ManageState): ManageMenuEntry[] {
     }
     out.push(sep());
     // Raid night: also after the start — the invite goes out right then.
-    if (state.invite) out.push(entry("invite", t("raidDetail.manage.invite"), "message", t("raidDetail.manage.inviteSub"), false));
+    if (state.invite) {
+        const groups = state.inviteGroups || DEFAULT_INVITE_GROUPS;
+        out.push(entry("invite", t("raidDetail.manage.invite"), "message", t("raidDetail.manage.inviteSub", { count: groups, range: groupRange(1, groups) }), false));
+    }
     if (!state.isPast) out.push(entry("notify", t("raidDetail.manage.notify"), "notify", t("raidDetail.manage.notifySub"), false));
     // Raid plan or sheet, never both: a category that plans with the raid plan gets no sheet here.
     if (state.sheet !== false) out.push(entry("sheet", t("raidDetail.manage.sheet"), "googleSheets", t("raidDetail.manage.sheetSub"), false));

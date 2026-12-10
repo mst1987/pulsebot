@@ -371,6 +371,27 @@ describe("the raid plan's own area", () => {
     });
 });
 
+// "Invite callen" pings the raid groups by the raid size: the server sends the
+// number (event.inviteGroups, the dry run's inviteGroups/lastGroup), the client
+// only shows it — a 10 calls groups 1–2, the filled group 3 waits with the bench.
+describe("Invite callen by the raid size", () => {
+    const approved = { status: "approved" as const, changedSinceApproval: false, version: 1, placed: 11, size: 10, bench: 0, ok: true, approvedAt: 1 };
+
+    it("names the pinged groups in the menu and says who waits in the dialog", async () => {
+        const user = userEvent.setup();
+        vi.mocked(client.send).mockImplementation((_m: string, path: string) => (path === "/api/raids/invite-call"
+            ? Promise.resolve({ count: 9, text: "/w Anna inv", groups: [1, 2], inviteGroups: 2, lastGroup: 3 })
+            : Promise.resolve({ message: "erledigt" })));
+        await show(raidDetail({ ownSetup: approved }, { inviteGroups: 2 }));
+        await user.click(manageButton()!);
+        const item = within(screen.getByRole("menu")).getByRole("menuitem", { name: new RegExp(t("raidDetail.manage.invite")) });
+        expect(item).toHaveTextContent("Gruppe 1–2 pingen");
+        await user.click(item);
+        const sub = await within(dialog()).findByText("Gruppe 1, 2");
+        expect(sub).toHaveAttribute("data-tip-sub", "Alle Raider aus Gruppe 1–2 des freigegebenen Setups, du selbst nicht. Gruppe 3 und die Bank warten.");
+    });
+});
+
 // An event of a hidden game version (#563), opened through a direct link: the
 // archive banner, and nothing to manage even with raids write.
 describe("an archived event (#563)", () => {

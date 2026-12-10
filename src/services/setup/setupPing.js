@@ -1,6 +1,6 @@
 // "Alle pingen": the orga pings everyone placed in any group of the approved
 // setup — a plain heads-up that the setup is posted, not an invite
-// instruction like "Invite callen" (inviteCall.js, groups 1–5 only). Every
+// instruction like "Invite callen" (inviteCall.js, the raid groups only). Every
 // group counts here, the bench never does: nobody is confirmed for a spot
 // there. Here: who is pinged with what (setupPingPlan) and the orga's text; the
 // ping itself is part of the setup message since Oct 2026 (setupMessage.js

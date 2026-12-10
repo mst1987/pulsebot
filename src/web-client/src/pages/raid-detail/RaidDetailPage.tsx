@@ -328,7 +328,7 @@ export default function RaidDetailPage() {
                 ) : undefined}
                 manage={canManage ? (
                     <ManageMenu
-                        state={{ cancelled: data.event.status === "cancelled", signupsClosed: !!data.event.signupsClosed, isPast: !!data.event.isPast, logCount: data.event.logCount || 0, softres: data.lootSystem?.softres, invite: !!data.ownSetup?.approvedAt, sheet: hasSheet, lootSystem: lootLabel || undefined }}
+                        state={{ cancelled: data.event.status === "cancelled", signupsClosed: !!data.event.signupsClosed, isPast: !!data.event.isPast, logCount: data.event.logCount || 0, softres: data.lootSystem?.softres, invite: !!data.ownSetup?.approvedAt, inviteGroups: data.event.inviteGroups, sheet: hasSheet, lootSystem: lootLabel || undefined }}
                         onAction={runManage}
                     />
                 ) : raidhelperEntries.length > 0 ? (

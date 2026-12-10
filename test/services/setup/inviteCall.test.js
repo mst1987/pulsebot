@@ -1,5 +1,5 @@
 // "Invite callen" (inviteCall.js + the Discord button in inviteCallBot.js):
-// groups 1–5 of the approved setup are pinged in the event channel with
+// groups 1..ceil(size / 5) of the approved setup are pinged in the event channel with
 // "/w <Charakter> inv", the character being the caller's own. Stores and
 // Discord are mocks; the approved setup is read by the real setupCore.
 jest.mock("../../../src/stores/events/eventStore", () => ({ getEvent: jest.fn(), appendEventLog: jest.fn() }));
@@ -12,7 +12,11 @@ const { cardText, cardControls } = require("../../helpers/cardText");
 const eventStore = require("../../../src/stores/events/eventStore");
 const signupStore = require("../../../src/stores/events/signupStore");
 const discord = require("../../../src/services/discord/discord");
-const { invitePlan, callInvite, inviteCharacterOf } = require("../../../src/services/setup/inviteCall");
+const { invitePlan, callInvite, inviteCharacterOf, inviteGroupsOf, groupRange } = require("../../../src/services/setup/inviteCall");
+const { VERSIONS, instanceById } = require("../../../src/config/gameVersions");
+
+// any real instance with a default size (the data is generated, so look it up instead of naming one)
+const kara = Object.values(VERSIONS).flatMap((v) => (v.instances || [])).map((i) => instanceById(i.id)).find((i) => i && i.defaultSize);
 const bot = require("../../../src/services/setup/inviteCallBot");
 const { inviteButtonRow } = require("../../../src/services/setup/setupCore");
 const command = require("../../../src/commands/event/inviteCallButton");
@@ -51,6 +55,38 @@ describe("invitePlan", () => {
         expect(plan.userIds).toEqual(["u2", "u3", "u5"]);
         expect(plan.text).toBe("/w Naphfß inv");
         expect(plan.groups).toEqual([1, 2, 5]);
+        expect(plan).toMatchObject({ inviteGroups: 5, lastGroup: 8 });
+    });
+
+    it.each([
+        [10, 2, ["u2", "u3"], [1, 2]],
+        [20, 4, ["u2", "u3"], [1, 2]],
+        [25, 5, ["u2", "u3", "u5"], [1, 2, 5]],
+        [40, 8, ["u2", "u3", "u5", "u6", "u8"], [1, 2, 5, 6, 8]],
+    ])("a %i-player raid calls groups 1–%i", (size, inviteGroups, userIds, groups) => {
+        const plan = invitePlan(raid({ size }), "u-lead");
+        expect(plan).toMatchObject({ inviteGroups, userIds, groups });
+    });
+
+    it.each([
+        ["the event size", { size: 10 }, 2],
+        ["a 5-player raid", { size: 5 }, 1],
+        ["an odd size rounds up", { size: 11 }, 3],
+        ["never more than 8 groups", { size: 80 }, 8],
+        ["the instance's default size without an own size", { size: 0, instanceIds: ["unknown-instance"] }, 5],
+        ["5 groups when nothing is known", {}, 5],
+    ])("inviteGroupsOf: %s", (_, event, expected) => {
+        expect(inviteGroupsOf(event)).toBe(expected);
+    });
+
+    it("takes the largest default size of the event's instances when it has no own size", () => {
+        expect(inviteGroupsOf({ instanceIds: [kara.id] })).toBe(Math.ceil(kara.defaultSize / 5));
+    });
+
+    it("names the range in its refusal: 'Gruppe 1' for a 5-player raid", () => {
+        const event = raid({ size: 5, setup: { status: "approved", approved: { groups: [{ index: 1, slots: [slot("u-lead", "Naphfß")] }] } } });
+        expect(invitePlan(event, "u-lead").error.message).toBe("In Gruppe 1 steht niemand außer dir.");
+        expect(groupRange(1, 2)).toBe("1–2");
     });
 
     it("finds the caller on the bench, else by their signup", () => {
@@ -85,7 +121,14 @@ describe("callInvite", () => {
         const result = await callInvite({ guildId: "g1", eventId: "eh-abc123", userId: "u-lead", byName: "Nerathil" });
         expect(discord.postMissingPing).toHaveBeenCalledWith("c1", ["u2", "u3", "u5"], "/w Naphfß inv");
         expect(eventStore.appendEventLog).toHaveBeenCalledWith("eh-abc123", { action: "invite", by: "u-lead", byName: "Nerathil", detail: "3 Raider · /w Naphfß inv" });
-        expect(result).toMatchObject({ count: 3, text: "/w Naphfß inv", message: "3 Raider aus Gruppe 1–5 gepingt: /w Naphfß inv" });
+        expect(result).toMatchObject({ count: 3, text: "/w Naphfß inv", message: "3 Raider aus Gruppe 1–5 gepingt: /w Naphfß inv", inviteGroups: 5 });
+    });
+
+    it("names the raid's own range: a 10-player raid pings groups 1–2", async () => {
+        eventStore.getEvent.mockReturnValue(raid({ size: 10 }));
+        const result = await callInvite({ guildId: "g1", eventId: "eh-abc123", userId: "u-lead" });
+        expect(discord.postMissingPing).toHaveBeenCalledWith("c1", ["u2", "u3"], "/w Naphfß inv");
+        expect(result.message).toBe("2 Raider aus Gruppe 1–2 gepingt: /w Naphfß inv");
     });
 
     it("refuses another server's event and posts nothing", async () => {
@@ -125,10 +168,17 @@ describe("the Discord button (inviteCallBot)", () => {
         await command.execute(interaction);
         const payload = interaction.reply.mock.calls[0][0];
         expect(payload.flags).toBeTruthy();
-        expect(cardText(payload)).toContain("**3 Raider**");
+        expect(cardText(payload)).toContain("**3 Raider** aus Gruppe 1–5");
         expect(cardText(payload)).toContain("`/w Naphfß inv`");
         expect(cardControls(payload)[0]).toMatchObject({ custom_id: "invite-call:c:eh-abc123", label: "Jetzt pingen" });
         expect(discord.postMissingPing).not.toHaveBeenCalled();
+    });
+
+    it("previews a 40-player raid with groups 1–8", async () => {
+        eventStore.getEvent.mockReturnValue(raid({ size: 40 }));
+        const interaction = click("invite-call:p:eh-abc123");
+        await command.execute(interaction);
+        expect(cardText(interaction.reply.mock.calls[0][0])).toContain("**5 Raider** aus Gruppe 1–8");
     });
 
     it("posts on 'Jetzt pingen' and turns the preview into the result", async () => {

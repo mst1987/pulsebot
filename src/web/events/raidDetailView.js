@@ -50,6 +50,7 @@ const { raidplanPostState } = require("../../services/raidplan/raidplanPost");
 const linkCheck = require("../../services/discord/linkCheck");
 const { setupSummary } = require("../../services/setup/setupEditor");
 const setupPresence = require("../../services/setup/setupPresence");
+const { inviteGroupsOf } = require("../../services/setup/inviteCall");
 const { planningOf } = require("../../services/events/planning");
 const { featureState, sheetOffered } = require("../../services/versions/versionCapabilities");
 const { expectedRoleIds } = require("../../services/roster/categoryRoles");
@@ -294,6 +295,8 @@ function eventMeta(found, eventId, { isPast, signupsKnown, guildId = "", plannin
         ...(isOwn(found) ? {
             ...manageState(eventId, stored),
             size: Number(found.e.size) || 0,
+            // "Invite callen" pings groups 1..inviteGroups (inviteCall.js); the menu names that range
+            inviteGroups: inviteGroupsOf(stored || found.e),
             signupDeadline: Number(found.e.signupDeadline) || 0,
         } : {}),
         // a Raid-Helper event whose raid plan the orga switched on (docs/raidplan.md, "Raid-Helper-Events"): the page shows the
