@@ -8,9 +8,9 @@
 //          Icons: Wowhead Forever, 06.12.2026 (zamimg icon name; the bot posts them as app emojis eh_w_<icon>, shared with the enchants).
 //   specs  "Class-Spec" -> flask, food, elixirs, weapon, potions, other, each { best, ok } item ids
 //          ("other": what shares no potion cooldown, e.g. Thistle Tea).
-//          Flask and food follow the log check's table (foreverConsumables.json), except for
-//          rogues: the log check names none, here Method.gg (Flask of Natural Accuracy, Grilled
-//          Squid) is best and Wowhead's choices are ok. Where Method.gg and Wowhead differ (poison
+//          Flask and food follow the log check's table (foreverConsumables.json); for rogues
+//          (there and here) Method.gg (Flask of Natural Accuracy, Grilled Squid) is best, Wowhead's
+//          choices and the Flask of the Titans (worn by rogues in real logs, 11.12.2026) are ok. Where Method.gg and Wowhead differ (poison
 //          ranks, oils, foods) both stand, the more common one as best. Elixirs, weapon buffs and
 //          potions from the Wowhead and Method.gg Forever guides.
 //   raids  instance id -> its short name, items every raider takes there on top of the spec (`roles`

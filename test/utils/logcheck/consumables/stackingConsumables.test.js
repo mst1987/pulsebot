@@ -86,4 +86,50 @@ describe("weaponState", () => {
         expect(weaponState({ type: "Hunter", gear: weapon() })).toBeNull();
         expect(weaponState({ type: "Hunter", gear: weapon({ temporaryEnchant: 2506 }) })).toBe(true);
     });
+
+    it("reads the temporary enchant as the number a real log gives", () => {
+        const report = require("../../../fixtures/wcl/forever-consumables.json");
+        const oiled = report.players.filter((p) => (p.gear.find((g) => g.slot === 15) || {}).temporaryEnchant);
+        expect(oiled.length).toBeGreaterThan(0);
+        for (const p of oiled) expect(weaponState(p)).toBe(true);
+    });
+});
+
+describe("stackingPlayer against a real Forever report (test/fixtures/wcl/forever-consumables.json)", () => {
+    const report = require("../../../fixtures/wcl/forever-consumables.json");
+    const real = (guid) => report.auras.find((a) => a.guid === guid);
+    const rogue = (icon = "Rogue-Combat") => ({ name: "A", type: "Rogue", icon, gear: [] });
+
+    it("knows every flask, elixir and food the raid wore, and counts the plain Well Fed as food", () => {
+        const counted = report.auras.filter((a) => table.auras[String(a.guid)] || /^well fed$/i.test(a.name));
+        expect(counted.length).toBeGreaterThan(20);
+        for (const a of counted) {
+            const r = row(warrior(), [aura(a.guid, [1, 2, 3, 4], a)]);
+            expect([a.name, r.flask + r.elixir + r.food]).toEqual([a.name, 100]);
+        }
+    });
+
+    it("counts no buff that only looks like one: XP food, Noggenfogger", () => {
+        for (const guid of [1243969, 16591]) {
+            expect(real(guid)).toBeDefined();
+            expect(row(warrior(), [aura(guid, [1, 2, 3, 4], real(guid))])).toMatchObject({ flask: 0, elixir: 0, food: 0, buffed: 0 });
+        }
+    });
+
+    it("lets a rogue wear the Flask of the Titans, as real rogues do, and names a caster flask", () => {
+        expect(row(rogue(), [aura(17626, [1, 2, 3, 4], real(17626))]).wrong).toEqual([]);
+        for (const id of [1293740, 1293741, 1293742, 1293743]) expect(row(rogue("Rogue-Assassination"), [aura(id, [1, 2])]).wrong).toEqual([]);
+        expect(row(rogue("Rogue-Subtlety"), [aura(17627, [1, 2, 3, 4])]).wrong).toEqual([
+            { kind: "flask", name: "Fläschchen mit destillierter Weisheit", better: "Fläschchen der natürlichen Genauigkeit" },
+        ]);
+        // a log names only the class at times: nothing judged
+        expect(row(rogue("Rogue"), [aura(17627, [1, 2, 3, 4])]).wrong).toEqual([]);
+    });
+
+    it("tells the stats of the elixirs seen in real logs apart", () => {
+        // Elixir of Fortitude (health), Lesser Mageblood (mp5), Cleric's Elixir (healing), Elixir of Dodging
+        expect(row(warrior(), [1250928, 1250944, 1250925, 27653].map((id) => aura(id, [1, 2, 3, 4]))).elixirAvg).toBe(4);
+        // Rage of Ages and the Elixir of Strength both raise strength: once
+        expect(row(warrior(), [aura(10670, [1, 2, 3, 4]), aura(1250984, [1, 2, 3, 4])]).elixirAvg).toBe(1);
+    });
 });

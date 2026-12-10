@@ -1,0 +1,714 @@
+{
+  "source": "forever.warcraftlogs.com guild report, 11.12.2026; player names and ids removed",
+  "auras": [
+    {
+      "guid": 1250926,
+      "name": "Greater Cleric's Elixir",
+      "abilityIcon": "inv_potion_150.jpg"
+    },
+    {
+      "guid": 11371,
+      "name": "Gift of Arthas",
+      "abilityIcon": "spell_shadow_fingerofdeath.jpg"
+    },
+    {
+      "guid": 10667,
+      "name": "Rage of Ages",
+      "abilityIcon": "spell_nature_strength.jpg"
+    },
+    {
+      "guid": 10669,
+      "name": "Strike of the Scorpok",
+      "abilityIcon": "spell_nature_forceofnature.jpg"
+    },
+    {
+      "guid": 1249927,
+      "name": "Well Fed",
+      "abilityIcon": "inv_misc_food_01.jpg"
+    },
+    {
+      "guid": 11405,
+      "name": "Elixir of the Giants",
+      "abilityIcon": "inv_potion_61.jpg"
+    },
+    {
+      "guid": 1248421,
+      "name": "Well Fed",
+      "abilityIcon": "inv_misc_food_01.jpg"
+    },
+    {
+      "guid": 1249520,
+      "name": "Well Fed",
+      "abilityIcon": "inv_misc_food_01.jpg"
+    },
+    {
+      "guid": 1248422,
+      "name": "Well Fed",
+      "abilityIcon": "inv_misc_food_01.jpg"
+    },
+    {
+      "guid": 1250985,
+      "name": "Elixir of Ferocity",
+      "abilityIcon": "inv_potion_161.jpg"
+    },
+    {
+      "guid": 1249519,
+      "name": "Well Fed",
+      "abilityIcon": "inv_misc_food_01.jpg"
+    },
+    {
+      "guid": 17538,
+      "name": "Elixir of the Mongoose",
+      "abilityIcon": "inv_potion_32.jpg"
+    },
+    {
+      "guid": 1310077,
+      "name": "Holy Power",
+      "abilityIcon": "inv_potion_62.jpg"
+    },
+    {
+      "guid": 1248420,
+      "name": "Well Fed",
+      "abilityIcon": "inv_misc_food_01.jpg"
+    },
+    {
+      "guid": 11390,
+      "name": "Arcane Elixir",
+      "abilityIcon": "inv_potion_30.jpg"
+    },
+    {
+      "guid": 17539,
+      "name": "Greater Arcane Elixir",
+      "abilityIcon": "inv_potion_25.jpg"
+    },
+    {
+      "guid": 17626,
+      "name": "Flask of the Titans",
+      "abilityIcon": "inv_potion_62.jpg"
+    },
+    {
+      "guid": 1248406,
+      "name": "Well Fed",
+      "abilityIcon": "inv_misc_food_01.jpg"
+    },
+    {
+      "guid": 1250981,
+      "name": "Elixir of the Whale",
+      "abilityIcon": "inv_potion_163.jpg"
+    },
+    {
+      "guid": 17627,
+      "name": "Distilled Wisdom",
+      "abilityIcon": "inv_potion_97.jpg"
+    },
+    {
+      "guid": 1245249,
+      "name": "Elixir of Minor Force",
+      "abilityIcon": "inv_potion_77.jpg"
+    },
+    {
+      "guid": 3222,
+      "name": "Strong Troll's Blood Elixir",
+      "abilityIcon": "inv_potion_79.jpg"
+    },
+    {
+      "guid": 11474,
+      "name": "Shadow Power",
+      "abilityIcon": "inv_potion_46.jpg"
+    },
+    {
+      "guid": 11334,
+      "name": "Greater Agility",
+      "abilityIcon": "inv_potion_93.jpg"
+    },
+    {
+      "guid": 17628,
+      "name": "Supreme Power",
+      "abilityIcon": "inv_potion_41.jpg"
+    },
+    {
+      "guid": 11348,
+      "name": "Greater Armor",
+      "abilityIcon": "inv_potion_86.jpg"
+    },
+    {
+      "guid": 1250920,
+      "name": "Elixir of the Phalanx",
+      "abilityIcon": "trade_alchemy_dpotion_a25.jpg"
+    },
+    {
+      "guid": 17038,
+      "name": "Winterfall Firewater",
+      "abilityIcon": "inv_potion_92.jpg"
+    },
+    {
+      "guid": 1250940,
+      "name": "Elixir of the Owl",
+      "abilityIcon": "inv_potion_164.jpg"
+    },
+    {
+      "guid": 1243969,
+      "name": "Well Fed XP Boost",
+      "abilityIcon": "xp_icon.jpg"
+    },
+    {
+      "guid": 16591,
+      "name": "Noggenfogger Elixir",
+      "abilityIcon": "spell_shadow_raisedead.jpg"
+    }
+  ],
+  "potions": [
+    {
+      "guid": 1251924,
+      "name": "Greater Spellblasting Potion"
+    },
+    {
+      "guid": 1251931,
+      "name": "Superior Spellblasting Potion"
+    },
+    {
+      "guid": 1251940,
+      "name": "Major Frenzy Potion"
+    },
+    {
+      "guid": 17528,
+      "name": "Mighty Rage"
+    },
+    {
+      "guid": 1251938,
+      "name": "Superior Frenzy Potion"
+    },
+    {
+      "guid": 1252559,
+      "name": "Potion of Beast Slaying"
+    }
+  ],
+  "players": [
+    {
+      "type": "Paladin",
+      "icon": "Paladin",
+      "gear": [
+        {
+          "slot": 0,
+          "id": 226976,
+          "icon": "inv_helmet_08.jpg"
+        },
+        {
+          "slot": 0,
+          "id": 18718,
+          "icon": "inv_helmet_10.jpg"
+        },
+        {
+          "slot": 4,
+          "id": 226973,
+          "icon": "inv_chest_plate03.jpg"
+        },
+        {
+          "slot": 4,
+          "id": 14624,
+          "icon": "inv_chest_chain_15.jpg",
+          "permanentEnchant": 1892,
+          "permanentEnchantName": "+10 Health"
+        },
+        {
+          "slot": 15,
+          "id": 19323,
+          "icon": "inv_hammer_13.jpg",
+          "permanentEnchant": 1900,
+          "permanentEnchantName": "Crusader"
+        },
+        {
+          "slot": 15,
+          "id": 22332,
+          "icon": "inv_sword_25.jpg",
+          "permanentEnchant": 1900,
+          "permanentEnchantName": "Crusader",
+          "temporaryEnchant": 2627
+        },
+        {
+          "slot": 16,
+          "id": 0,
+          "icon": "inv_axe_02.jpg"
+        },
+        {
+          "slot": 16,
+          "id": 12602,
+          "icon": "inv_shield_20.jpg",
+          "permanentEnchant": 863,
+          "permanentEnchantName": "+2 Parry"
+        },
+        {
+          "slot": 16,
+          "id": 13375,
+          "icon": "inv_shield_19.jpg",
+          "permanentEnchant": 463,
+          "permanentEnchantName": "Mithril Spike"
+        }
+      ]
+    },
+    {
+      "type": "Mage",
+      "icon": "Mage-Frost",
+      "gear": [
+        {
+          "slot": 0,
+          "id": 18727,
+          "icon": "inv_helmet_51.jpg",
+          "permanentEnchant": 2544,
+          "permanentEnchantName": "+3 Spell Power"
+        },
+        {
+          "slot": 4,
+          "id": 280057,
+          "icon": "inv_chest_cloth_25.jpg",
+          "permanentEnchant": 1893,
+          "permanentEnchantName": "+45 Mana"
+        },
+        {
+          "slot": 15,
+          "id": 13964,
+          "icon": "inv_weapon_shortblade_25.jpg",
+          "permanentEnchant": 8217,
+          "permanentEnchantName": "Revelation",
+          "temporaryEnchant": 2627
+        },
+        {
+          "slot": 16,
+          "id": 18316,
+          "icon": "inv_misc_orb_04.jpg",
+          "permanentEnchant": 7661,
+          "permanentEnchantName": "+6 Intellect and +5 Spirit"
+        }
+      ]
+    },
+    {
+      "type": "Rogue",
+      "icon": "Rogue-Subtlety",
+      "gear": [
+        {
+          "slot": 0,
+          "id": 226829,
+          "icon": "inv_helmet_41.jpg",
+          "permanentEnchant": 1508,
+          "permanentEnchantName": "+3 Agility"
+        },
+        {
+          "slot": 4,
+          "id": 226825,
+          "icon": "inv_chest_leather_07.jpg",
+          "permanentEnchant": 1891,
+          "permanentEnchantName": "+2 All Stats"
+        },
+        {
+          "slot": 15,
+          "id": 19324,
+          "icon": "inv_sword_29.jpg",
+          "permanentEnchant": 1900,
+          "permanentEnchantName": "Crusader",
+          "temporaryEnchant": 1643
+        },
+        {
+          "slot": 16,
+          "id": 18392,
+          "icon": "inv_weapon_shortblade_05.jpg",
+          "permanentEnchant": 1900,
+          "permanentEnchantName": "Crusader",
+          "temporaryEnchant": 1643
+        }
+      ]
+    },
+    {
+      "type": "Shaman",
+      "icon": "Shaman",
+      "gear": [
+        {
+          "slot": 0,
+          "id": 260212,
+          "icon": "inv_helmet_50.jpg"
+        },
+        {
+          "slot": 0,
+          "id": 272486,
+          "icon": "inv_helmet_09.jpg"
+        },
+        {
+          "slot": 4,
+          "id": 16666,
+          "icon": "inv_chest_chain_11.jpg",
+          "permanentEnchant": 1893,
+          "permanentEnchantName": "+45 Mana"
+        },
+        {
+          "slot": 15,
+          "id": 276404,
+          "icon": "inv_hammer_02.jpg",
+          "permanentEnchant": 8216,
+          "permanentEnchantName": "Insight",
+          "temporaryEnchant": 2625
+        },
+        {
+          "slot": 15,
+          "id": 281586,
+          "icon": "inv_hammer_08.jpg",
+          "permanentEnchant": 8217,
+          "permanentEnchantName": "Revelation",
+          "temporaryEnchant": 2627
+        },
+        {
+          "slot": 16,
+          "id": 15805,
+          "icon": "inv_misc_flower_04.jpg"
+        },
+        {
+          "slot": 16,
+          "id": 22253,
+          "icon": "inv_misc_book_06.jpg"
+        }
+      ]
+    },
+    {
+      "type": "Warlock",
+      "icon": "Warlock-Affliction",
+      "gear": [
+        {
+          "slot": 0,
+          "id": 22267,
+          "icon": "inv_helmet_62.jpg"
+        },
+        {
+          "slot": 4,
+          "id": 280057,
+          "icon": "inv_chest_cloth_25.jpg",
+          "permanentEnchant": 8492,
+          "permanentEnchantName": "Spell Power +6 and Armor +40"
+        },
+        {
+          "slot": 15,
+          "id": 13964,
+          "icon": "inv_weapon_shortblade_25.jpg",
+          "permanentEnchant": 8217,
+          "permanentEnchantName": "Revelation"
+        },
+        {
+          "slot": 16,
+          "id": 22253,
+          "icon": "inv_misc_book_06.jpg",
+          "permanentEnchant": 7661,
+          "permanentEnchantName": "+6 Intellect and +5 Spirit"
+        }
+      ]
+    },
+    {
+      "type": "Priest",
+      "icon": "Priest-Holy",
+      "gear": [
+        {
+          "slot": 0,
+          "id": 260212,
+          "icon": "inv_helmet_50.jpg"
+        },
+        {
+          "slot": 4,
+          "id": 13346,
+          "icon": "inv_chest_cloth_08.jpg",
+          "permanentEnchant": 8489,
+          "permanentEnchantName": "Spell Power +5 and Armor +32"
+        },
+        {
+          "slot": 15,
+          "id": 18491,
+          "icon": "inv_weapon_shortblade_21.jpg",
+          "permanentEnchant": 8217,
+          "permanentEnchantName": "Revelation"
+        },
+        {
+          "slot": 16,
+          "id": 15805,
+          "icon": "inv_misc_flower_04.jpg"
+        }
+      ]
+    },
+    {
+      "type": "Paladin",
+      "icon": "Paladin-Protection",
+      "gear": [
+        {
+          "slot": 0,
+          "id": 22411,
+          "icon": "inv_helmet_01.jpg",
+          "permanentEnchant": 2544,
+          "permanentEnchantName": "+3 Spell Power"
+        },
+        {
+          "slot": 4,
+          "id": 14624,
+          "icon": "inv_chest_chain_15.jpg",
+          "permanentEnchant": 1892,
+          "permanentEnchantName": "+10 Health"
+        },
+        {
+          "slot": 15,
+          "id": 2243,
+          "icon": "inv_mace_14.jpg",
+          "permanentEnchant": 8217,
+          "permanentEnchantName": "Revelation"
+        },
+        {
+          "slot": 16,
+          "id": 12602,
+          "icon": "inv_shield_20.jpg",
+          "permanentEnchant": 1886,
+          "permanentEnchantName": "+5 Stamina"
+        }
+      ]
+    },
+    {
+      "type": "Shaman",
+      "icon": "Shaman-Restoration",
+      "gear": [
+        {
+          "slot": 0,
+          "id": 227013,
+          "icon": "inv_helmet_04.jpg"
+        },
+        {
+          "slot": 4,
+          "id": 227016,
+          "icon": "inv_chest_chain_11.jpg",
+          "permanentEnchant": 913,
+          "permanentEnchantName": "+18 Mana"
+        },
+        {
+          "slot": 15,
+          "id": 276404,
+          "icon": "inv_hammer_02.jpg",
+          "permanentEnchant": 8216,
+          "permanentEnchantName": "Insight"
+        },
+        {
+          "slot": 16,
+          "id": 13205,
+          "icon": "inv_shield_14.jpg",
+          "permanentEnchant": 907,
+          "permanentEnchantName": "+4 Versatility"
+        }
+      ]
+    },
+    {
+      "type": "Shaman",
+      "icon": "Shaman-Elemental",
+      "gear": [
+        {
+          "slot": 0,
+          "id": 227002,
+          "icon": "inv_helmet_04.jpg",
+          "permanentEnchant": 2543,
+          "permanentEnchantName": "+4 Haste"
+        },
+        {
+          "slot": 4,
+          "id": 227004,
+          "icon": "inv_chest_chain_11.jpg",
+          "permanentEnchant": 928,
+          "permanentEnchantName": "+3 All Stats"
+        },
+        {
+          "slot": 15,
+          "id": 18048,
+          "icon": "inv_hammer_06.jpg",
+          "permanentEnchant": 8217,
+          "permanentEnchantName": "Revelation"
+        },
+        {
+          "slot": 16,
+          "id": 18316,
+          "icon": "inv_misc_orb_04.jpg"
+        }
+      ]
+    },
+    {
+      "type": "Warrior",
+      "icon": "Warrior-Fury",
+      "gear": [
+        {
+          "slot": 0,
+          "id": 20521,
+          "icon": "inv_helmet_01.jpg"
+        },
+        {
+          "slot": 4,
+          "id": 15056,
+          "icon": "inv_chest_leather_08.jpg"
+        },
+        {
+          "slot": 15,
+          "id": 12940,
+          "icon": "inv_sword_43.jpg",
+          "permanentEnchant": 1900,
+          "permanentEnchantName": "Crusader",
+          "temporaryEnchant": 1643
+        },
+        {
+          "slot": 16,
+          "id": 12939,
+          "icon": "inv_sword_40.jpg",
+          "permanentEnchant": 1900,
+          "permanentEnchantName": "Crusader",
+          "temporaryEnchant": 1643
+        }
+      ]
+    },
+    {
+      "type": "Druid",
+      "icon": "Druid-Restoration",
+      "gear": [
+        {
+          "slot": 0,
+          "id": 252561,
+          "icon": "inv_helmet_32.jpg"
+        },
+        {
+          "slot": 4,
+          "id": 22272,
+          "icon": "inv_chest_leather_08.jpg",
+          "permanentEnchant": 928,
+          "permanentEnchantName": "+3 All Stats"
+        },
+        {
+          "slot": 15,
+          "id": 276404,
+          "icon": "inv_hammer_02.jpg",
+          "permanentEnchant": 8216,
+          "permanentEnchantName": "Insight",
+          "temporaryEnchant": 2625
+        },
+        {
+          "slot": 16,
+          "id": 15805,
+          "icon": "inv_misc_flower_04.jpg",
+          "permanentEnchant": 7661,
+          "permanentEnchantName": "+6 Intellect and +5 Spirit"
+        }
+      ]
+    },
+    {
+      "type": "Priest",
+      "icon": "Priest-Shadow",
+      "gear": [
+        {
+          "slot": 0,
+          "id": 16698,
+          "icon": "inv_helmet_29.jpg"
+        },
+        {
+          "slot": 4,
+          "id": 11924,
+          "icon": "inv_chest_cloth_16.jpg",
+          "permanentEnchant": 8489,
+          "permanentEnchantName": "Spell Power +5 and Armor +32"
+        },
+        {
+          "slot": 15,
+          "id": 281586,
+          "icon": "inv_hammer_08.jpg",
+          "permanentEnchant": 8217,
+          "permanentEnchantName": "Revelation",
+          "temporaryEnchant": 2626
+        },
+        {
+          "slot": 16,
+          "id": 13353,
+          "icon": "inv_misc_book_06.jpg",
+          "permanentEnchant": 7661,
+          "permanentEnchantName": "+6 Intellect and +5 Spirit"
+        }
+      ]
+    },
+    {
+      "type": "Mage",
+      "icon": "Mage-Fire",
+      "gear": [
+        {
+          "slot": 0,
+          "id": 22267,
+          "icon": "inv_helmet_62.jpg",
+          "permanentEnchant": 2544,
+          "permanentEnchantName": "+3 Spell Power"
+        },
+        {
+          "slot": 4,
+          "id": 14152,
+          "icon": "inv_chest_cloth_38.jpg",
+          "permanentEnchant": 8492,
+          "permanentEnchantName": "Spell Power +6 and Armor +40"
+        },
+        {
+          "slot": 15,
+          "id": 13964,
+          "icon": "inv_weapon_shortblade_25.jpg",
+          "permanentEnchant": 8217,
+          "permanentEnchantName": "Revelation"
+        },
+        {
+          "slot": 16,
+          "id": 19311,
+          "icon": "inv_misc_book_09.jpg",
+          "permanentEnchant": 7661,
+          "permanentEnchantName": "+6 Intellect and +5 Spirit"
+        }
+      ]
+    },
+    {
+      "type": "Rogue",
+      "icon": "Rogue",
+      "gear": [
+        {
+          "slot": 0,
+          "id": 226829,
+          "icon": "inv_helmet_41.jpg",
+          "permanentEnchant": 1508,
+          "permanentEnchantName": "+3 Agility"
+        },
+        {
+          "slot": 4,
+          "id": 226825,
+          "icon": "inv_chest_leather_07.jpg",
+          "permanentEnchant": 1891,
+          "permanentEnchantName": "+2 All Stats"
+        },
+        {
+          "slot": 15,
+          "id": 19324,
+          "icon": "inv_sword_29.jpg",
+          "permanentEnchant": 1900,
+          "permanentEnchantName": "Crusader",
+          "temporaryEnchant": 1643
+        },
+        {
+          "slot": 15,
+          "id": 12940,
+          "icon": "inv_sword_43.jpg",
+          "permanentEnchant": 1900,
+          "permanentEnchantName": "Crusader",
+          "temporaryEnchant": 1643
+        },
+        {
+          "slot": 16,
+          "id": 18392,
+          "icon": "inv_weapon_shortblade_05.jpg",
+          "permanentEnchant": 1900,
+          "permanentEnchantName": "Crusader",
+          "temporaryEnchant": 1643
+        },
+        {
+          "slot": 16,
+          "id": 12939,
+          "icon": "inv_sword_40.jpg",
+          "permanentEnchant": 1900,
+          "permanentEnchantName": "Crusader",
+          "temporaryEnchant": 1643
+        }
+      ]
+    }
+  ]
+}

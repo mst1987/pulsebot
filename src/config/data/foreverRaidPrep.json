@@ -256,7 +256,7 @@
             "potions": {"best": [250949, 13444, 12662], "ok": [18253, 20008]}
         },
         "Rogue-Assassination": {
-            "flask": {"best": [274273], "ok": [274274, 274275, 274276]},
+            "flask": {"best": [274273], "ok": [274274, 274275, 274276, 13510]},
             "food": {"best": [13928], "ok": [13934, 250072, 12217]},
             "elixirs": {"best": [13452], "ok": [9187, 9206, 12451, 12460, 12820, 8412, 250335, 250329]},
             "weapon": {"best": [8928, 8985], "ok": [18262, 2892, 6947]},
@@ -264,7 +264,7 @@
             "other": {"best": [], "ok": [7676, 9224]}
         },
         "Rogue-Combat": {
-            "flask": {"best": [274273], "ok": [274274, 274275, 274276]},
+            "flask": {"best": [274273], "ok": [274274, 274275, 274276, 13510]},
             "food": {"best": [13928], "ok": [13934, 250072, 12217]},
             "elixirs": {"best": [13452], "ok": [9187, 9206, 12451, 12460, 12820, 8412, 250335, 250329]},
             "weapon": {"best": [8928, 8985], "ok": [18262, 2892, 6947]},
@@ -272,7 +272,7 @@
             "other": {"best": [], "ok": [7676, 9224]}
         },
         "Rogue-Subtlety": {
-            "flask": {"best": [274273], "ok": [274274, 274275, 274276]},
+            "flask": {"best": [274273], "ok": [274274, 274275, 274276, 13510]},
             "food": {"best": [13928], "ok": [13934, 250072, 12217]},
             "elixirs": {"best": [13452], "ok": [9187, 9206, 12451, 12460, 12820, 8412, 250335, 250329]},
             "weapon": {"best": [8928, 8985], "ok": [18262, 2892, 6947]},
@@ -302,7 +302,7 @@
         }
     },
     "hints": {
-        "flask": {"de": "Fläschchen halten 2 Stunden und bleiben über den Tod hinaus.", "en": "Flasks last 2 hours and stay through death."},
+        "flask": {"de": "Fläschchen halten 2 Stunden und bleiben über den Tod hinaus. Die natürlichen Fläschchen geben ihre 2 % nur in Hyjal und den Barrow Deeps, sonst nur +30 Ausdauer.", "en": "Flasks last 2 hours and stay through death. The natural flasks give their 2 % only in Hyjal and the Barrow Deeps, elsewhere just +30 stamina."},
         "elixirs": {"de": "Elixiere stapeln sich, je Wert zählt nur das stärkste.", "en": "Elixirs stack, per stat only the strongest counts."},
         "weapon": {"de": "Gifte und Öle halten 30 Minuten.", "en": "Poisons and oils last 30 minutes."},
         "potions": {"de": "Tränke teilen sich 2 Minuten Abklingzeit, Runen und Gesundheitsstein haben eine eigene.", "en": "Potions share a 2 minute cooldown, runes and healthstones have their own."}

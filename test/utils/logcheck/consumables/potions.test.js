@@ -137,4 +137,13 @@ describe("logcheck/potions with a version's own potions", () => {
         expect(players).toHaveLength(1);
         expect(players[0]).toMatchObject({ name: "Brokk", combat: 3, mana: 0, healing: 3, protection: 1, total: 7 });
     });
+
+    test("counts every potion of a real Forever report (its cast id is its aura id)", async () => {
+        const report = require("../../../fixtures/wcl/forever-consumables.json");
+        expect(report.potions.map((p) => p.guid)).toEqual(expect.arrayContaining([1251924, 1251931, 1251938, 1251940]));
+        const abilities = report.potions.map((p) => ({ guid: p.guid, total: 1 }));
+        const wcl = makeWcl({ entries: [{ name: "A", type: "Mage", abilities }] });
+        const { players } = await analyzePotions(wcl, "rep", fights, rules);
+        expect(players[0]).toMatchObject({ combat: report.potions.length, total: report.potions.length });
+    });
 });

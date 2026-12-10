@@ -94,3 +94,34 @@ describe("enchantIssue", () => {
         expect(Object.keys(SLOT_NAMES).map(Number)).toEqual([0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
     });
 });
+
+describe("enchantIssue on the gear of a real Forever report (test/fixtures/wcl/forever-consumables.json)", () => {
+    const report = require("../../../fixtures/wcl/forever-consumables.json");
+    const gear = report.players.flatMap((p) => p.gear);
+
+    it("reads permanentEnchant as the number a log gives, and knows every enchant worn", () => {
+        const enchanted = gear.filter((g) => g.permanentEnchant);
+        expect(enchanted.length).toBeGreaterThan(10);
+        for (const g of enchanted) {
+            expect(typeof g.permanentEnchant).toBe("number");
+            expect([g.permanentEnchantName, Boolean(table.enchants[String(g.permanentEnchant)])]).toEqual([g.permanentEnchantName, true]);
+        }
+    });
+
+    it("calls no off hand weak whose icon it cannot tell (orbs, books, flowers ...)", () => {
+        const kinds = /^inv_(shield|sword|axe|mace|hammer|knife|weapon)_/;
+        for (const player of report.players) {
+            const off = player.gear.find((g) => g.slot === 16);
+            if (!off || kinds.test(off.icon)) continue;
+            expect([off.icon, armoryEnchant(table, player, off).status]).not.toEqual([off.icon, "bad"]);
+        }
+    });
+
+    it("judges a real shield as a shield", () => {
+        const prot = report.players.find((p) => p.icon === "Paladin-Protection");
+        const shield = prot.gear.find((g) => g.slot === 16);
+        expect(shield.icon).toBe("inv_shield_20.jpg");
+        const bare = { ...shield, permanentEnchant: undefined };
+        expect(enchantIssue(table, { ...prot, gear: [bare] }, bare)).toMatchObject({ kind: "noEnchant" });
+    });
+});

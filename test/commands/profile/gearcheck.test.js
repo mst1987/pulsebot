@@ -98,17 +98,19 @@ describe("commands/profile/gearcheck", () => {
             expect(command.MAX_ITEMS).toBe(4);
             const r = result();
             const elixirs = r.prep.groups.find((g) => g.kind === "elixirs");
-            const flask = r.prep.groups.find((g) => g.kind === "flask");
+            const food = r.prep.groups.find((g) => g.kind === "food");
             const total = elixirs.best.length + elixirs.ok.length;
             expect(total).toBeGreaterThan(4);
-            expect(flask.best.length + flask.ok.length).toBeLessThanOrEqual(4);
+            expect(food.best.length + food.ok.length).toBeLessThanOrEqual(4);
             const line = (lang, label) => cardText(command.view(r, lang)).split("\n").find((l) => l.startsWith(`**${label}**`));
             const de = line("de", "Elixiere");
             expect(de.split(" · oder ")).toHaveLength(4);
             expect(de).toContain(`**Elixiere**: ${elixirs.best[0].de}`);
             expect(de.endsWith(` · +${total - 4} weitere`)).toBe(true);
             expect(line("en", "Elixirs").endsWith(` · +${total - 4} more`)).toBe(true);
-            expect(line("de", "Fläschchen")).not.toContain("weitere");
+            expect(line("de", "Essen")).not.toContain("weitere");
+            // the rogue flask has five since Titans counts too (seen in real logs, 2026-12-11)
+            expect(line("de", "Fläschchen").endsWith(" · +1 weitere")).toBe(true);
         });
 
         it("counts best items past the fourth as more, too", () => {
