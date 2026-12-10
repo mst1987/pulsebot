@@ -282,6 +282,14 @@ describe("config/gameVersions", () => {
             expect(gv.instanceForZone("")).toBe("");
         });
 
+        it("places Forever bosses under the names WCL also uses", () => {
+            for (const name of ["Ravus and Darlissa", "Ravus & Darlissa", "Elder Tangleclaw", "Khalith the Dreadspinner"]) {
+                expect(gv.instanceForBoss(name, "forever")).toBe("forever-barrow");
+            }
+            expect(gv.instanceForBoss("Bandalar", "forever")).toBe("forever-hyjal");
+            expect(gv.instanceForBoss("Bandalar, Summit Guardian", "forever")).toBe("forever-hyjal");
+        });
+
         it("serves every version with a suggestion per allowed size", () => {
             const versions = gv.publicVersions();
             const kara = versions[0].instances.find((i) => i.id === "kara");

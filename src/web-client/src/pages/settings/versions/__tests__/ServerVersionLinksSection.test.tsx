@@ -102,7 +102,7 @@ describe("ServerVersionLinksSection (#923)", () => {
         const input = screen.getByRole("textbox", { name: "Armory-Link" });
         await user.clear(input);
         await user.type(input, "https://armory.test/kein-platzhalter");
-        expect(screen.getByText("Eine http(s)-Adresse mit {char}.")).toBeInTheDocument();
+        expect(screen.getByText("Eine http(s)-Adresse mit {char} oder {name}.")).toBeInTheDocument();
         expect(saveButton()).toBeDisabled();
     });
 

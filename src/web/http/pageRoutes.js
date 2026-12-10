@@ -316,7 +316,7 @@ const PAGE_ROUTES = [
     { name: "calendar-event", method: "GET", pattern: /^\/r\/cal\/([a-zA-Z0-9_-]+)\.ics$/, handler: eventCalendar },
     { name: "event-comp", method: "GET", pattern: /^\/e\/([a-zA-Z0-9_-]+)\/comp\/?$/, handler: eventComp },
     { name: "event-page", method: "GET", pattern: /^\/e\/([a-zA-Z0-9_-]+)\/?$/, handler: eventPage },
-    { name: "raidplan-map", method: "GET", pattern: /^\/rp-map\/((?:[te]\/[a-z0-9-]{3,40}\/)?[a-z0-9]+(?:\/[a-z0-9-]+)?)$/, handler: raidplanMap },
+    { name: "raidplan-map", method: "GET", pattern: /^\/rp-map\/((?:[te]\/[a-z0-9-]{3,40}\/)?[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9-]+)?)$/, handler: raidplanMap },
     { name: "report-asset", method: "GET", prefix: "/r-assets/", handler: reportAsset },
     { name: "docs", method: "GET", exact: ["/docs", "/docs/"], handler: docs },
     { name: "report-player", method: "GET", pattern: /^\/r\/([a-zA-Z0-9]+)\/p\/(\d+)\/?$/, handler: playerPage },

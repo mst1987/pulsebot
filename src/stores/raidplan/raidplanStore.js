@@ -119,7 +119,9 @@ function bossesForInstances(instanceIds) {
 }
 
 const GENERAL_KEY = "general";
-const BOSS_KEY = /^([a-z0-9]+)\/([a-z0-9-]+)$/;
+// instance ids may carry a hyphen (forever-hyjal, forever-barrow); instanceById decides whether one is real
+const INSTANCE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const BOSS_KEY = /^([a-z0-9]+(?:-[a-z0-9]+)*)\/([a-z0-9-]+)$/;
 
 function isBossKey(k) {
     const m = k.match(BOSS_KEY);
@@ -138,7 +140,7 @@ function isBossKey(k) {
  */
 function isMapKey(key) {
     const k = str(key);
-    if (/^[a-z0-9]+$/.test(k)) return !!instanceById(k);
+    if (INSTANCE_ID.test(k)) return !!instanceById(k);
     if (isBossKey(k)) return true;
     const m = k.match(/^([te])\/([a-z0-9-]{3,40})\/(.+)$/);
     return !!m && isBossKey(m[3]);

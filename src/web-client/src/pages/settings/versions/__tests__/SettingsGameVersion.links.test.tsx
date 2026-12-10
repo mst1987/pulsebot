@@ -69,7 +69,7 @@ describe("VersionSettingsCard (#542)", () => {
         const armory = screen.getByRole("textbox", { name: "Armory-Link" });
         await userEvent.clear(armory);
         await userEvent.type(armory, "https://armory.test/no-placeholder");
-        expect(screen.getByRole("alert")).toHaveTextContent("Eine http(s)-Adresse mit {char}.");
+        expect(screen.getByRole("alert")).toHaveTextContent("Eine http(s)-Adresse mit {char} oder {name}.");
         expect(armory).toHaveAttribute("aria-invalid", "true");
     });
 

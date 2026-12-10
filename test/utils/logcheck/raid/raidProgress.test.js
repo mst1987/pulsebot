@@ -270,6 +270,19 @@ describe("raidProgress — Classic Era", () => {
             expect(done.complete).toBe(true);
         });
 
+        it("counts Forever bosses WCL writes short or with \"&\" as ours", () => {
+            const hyjal = analyzeRaidProgress(report([{ name: "Bandalar", kill: true }], "Hyjal Summit (Forever)"), { versionId: "forever" });
+            expect(hyjal.raids.map((r) => r.contentId)).toEqual(["forever-hyjal"]);
+            expect(hyjal.raids[0].bosses.find((b) => b.name === "Bandalar, Summit Guardian").killed).toBe(true);
+            const barrow = analyzeRaidProgress(report([
+                { name: "Ravus & Darlissa", kill: true }, { name: "Elder Tangleclaw", kill: true }, { name: "Khalith the Dreadspinner", kill: true },
+            ], "Barrow Deeps"), { versionId: "forever" });
+            expect(barrow.raids.map((r) => r.contentId)).toEqual(["forever-barrow"]);
+            expect(barrow.raids[0].killed).toBe(3);
+            expect(barrow.raids[0].bosses.filter((b) => b.killed).map((b) => b.name))
+                .toEqual(["Khalith the Dreadspinner", "Ravus and Darlissa", "Elder Tangleclaw"]);
+        });
+
         it("reads the same fights as the TBC Hyjal for a TBC log (default)", () => {
             const tbc = analyzeRaidProgress(report([{ name: "Archimonde", kill: true }], "Hyjal Summit"), { versionId: "tbc" });
             expect(tbc.raids.map((r) => r.contentId)).toEqual(["hyjal"]);

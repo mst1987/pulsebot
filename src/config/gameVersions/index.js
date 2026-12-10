@@ -8,7 +8,7 @@
 // Instance ids are unique across every version, so `instanceById()` needs no
 // version and a stored id stays unambiguous.
 
-const { normalizeBoss } = require("../data/tbcContent");
+const { encounterKey } = require("../data/tbcContent");
 const { ROLES, ROLE_LABELS } = require("./classes");
 const tbc = require("./tbc");
 const classic = require("./classic");
@@ -178,7 +178,8 @@ for (const v of VERSIONS) {
     if (v.id === "tbc") continue;
     for (const i of v.instances) {
         for (const name of [...(i.bosses || []), ...(i.finalBossNames || []), ...(i.bossHints || [])]) {
-            const key = normalizeBoss(name);
+            // folded like a log's encounter name (WCL's "Ravus & Darlissa" is our "Ravus and Darlissa")
+            const key = encounterKey(name);
             if (key && !byBoss.has(key)) byBoss.set(key, i.id);
         }
     }
@@ -194,7 +195,7 @@ function searchedVersions(versionId) {
 
 /** The non-TBC instance an encounter name belongs to (within `versionId` when given), or "". */
 function instanceForBoss(name, versionId = "") {
-    const key = normalizeBoss(name);
+    const key = encounterKey(name);
     for (const v of searchedVersions(versionId)) {
         const hit = BOSS_INSTANCE.get(v.id).get(key);
         if (hit) return hit;

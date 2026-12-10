@@ -72,6 +72,9 @@ describe("overrides, own entries, hiding and reset", () => {
         expect(catalog.save("mobs", { id: r.entry.id, bossKey: "bt/supremus", icon: "Spell_Fire_Fireball" }).entry).toMatchObject({ bossKey: "bt/supremus", icon: "spell_fire_fireball", name: "Boss Add" });
         expect(catalog.remove("mobs", r.entry.id)).toEqual({ removed: true, hidden: false });
         expect(catalog.getMob(r.entry.id)).toBeNull();
+        // a Forever instance id carries a hyphen
+        const f = catalog.save("mobs", { name: "Wild Add", instanceId: "forever-hyjal", bossKey: "forever-hyjal/the-wild-king", versions: ["forever"] });
+        expect(f.entry).toMatchObject({ instanceId: "forever-hyjal", bossKey: "forever-hyjal/the-wild-king" });
         expect(catalog.save("mobs", { name: "" }).code).toBe("invalid");
         // #544: an own entry names at least one game version
         expect(catalog.save("mobs", { name: "No version" })).toMatchObject({ code: "invalid", error: "Wähle mindestens eine Spielversion." });
