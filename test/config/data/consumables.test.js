@@ -30,7 +30,22 @@ describe("config/data/consumables", () => {
 
     it("judges no spec whose flask and food nothing settles", () => {
         expect(table.specs["Priest-Discipline"]).toBeUndefined();
-        expect(Object.keys(table.specs).filter((k) => k.startsWith("Rogue-"))).toEqual([]);
+    });
+
+    it("judges rogues by Method.gg's natural flask, with the Flask of the Titans real rogues wear as ok", () => {
+        expect(Object.keys(table.specs).filter((k) => k.startsWith("Rogue-"))).toEqual(["Rogue-Assassination", "Rogue-Combat", "Rogue-Subtlety"]);
+        for (const spec of ["Rogue-Assassination", "Rogue-Combat", "Rogue-Subtlety"]) {
+            expect(table.specs[spec].flask.best).toEqual(["1293740"]);
+            expect(table.specs[spec].flask.ok).toContain("17626");
+            expect(table.specs[spec].food.best).toEqual(["1249523"]);
+        }
+    });
+
+    it("lists Forever's own potions of every rank seen in logs, each with its item", () => {
+        const byId = (id) => Object.values(table.potions).find((p) => p.ids.map(String).includes(id));
+        for (const [id, itemId] of [["1251924", 250935], ["1251931", 250936], ["1251932", 250937], ["1251936", 250940], ["1251937", 250941], ["1251938", 250942], ["1251940", 250943]]) {
+            expect([id, byId(id) && byId(id).itemId, byId(id) && byId(id).group]).toEqual([id, itemId, "combat"]);
+        }
     });
 
     it("puts every potion into one of the four groups, no cast twice", () => {
