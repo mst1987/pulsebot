@@ -66,6 +66,23 @@ describe("the manage menu", () => {
         expect(lib.manageMenu({ ...base, invite: true }).find((e) => e.id === "invite").sub).toContain("/w");
     });
 
+    it("names the groups Invite callen pings from the server's number, 1–5 when it sent none", () => {
+        const sub = (inviteGroups?: number) => lib.manageMenu({ ...base, invite: true, inviteGroups }).find((e) => e.id === "invite").sub;
+        expect(sub(2)).toBe("Gruppe 1–2 pingen: /w dein Charakter inv");
+        expect(sub(8)).toBe("Gruppe 1–8 pingen: /w dein Charakter inv");
+        expect(sub(1)).toBe("Gruppe 1 pingen: /w dein Charakter inv");
+        expect(sub(undefined)).toBe("Gruppe 1–5 pingen: /w dein Charakter inv");
+    });
+
+    it("says in the invite dialog who waits: the groups above the pinged ones and the bench, or only the bench", () => {
+        expect(lib.groupRange(1, 1)).toBe("1");
+        expect(lib.groupRange(3, 8)).toBe("3–8");
+        expect(lib.inviteWhoSub({ inviteGroups: 2, lastGroup: 2 })).toBe("Alle Raider aus Gruppe 1–2 des freigegebenen Setups, du selbst nicht. Die Bank wartet.");
+        expect(lib.inviteWhoSub({ inviteGroups: 5, lastGroup: 8 })).toBe("Alle Raider aus Gruppe 1–5 des freigegebenen Setups, du selbst nicht. Gruppe 6–8 und die Bank warten.");
+        expect(lib.inviteWhoSub({ inviteGroups: 1, lastGroup: 2 })).toBe("Alle Raider aus Gruppe 1 des freigegebenen Setups, du selbst nicht. Gruppe 2 und die Bank warten.");
+        expect(lib.inviteWhoSub({ inviteGroups: 8, lastGroup: 8 })).toMatch(/Gruppe 1–8 .* Die Bank wartet\.$/);
+    });
+
     it("says open or close depending on the state and counts the log", () => {
         expect(lib.manageMenu(base).find((e) => e.id === "signups").label).toBe("Anmeldung schließen");
         expect(lib.manageMenu({ ...base, signupsClosed: true }).find((e) => e.id === "signups").label).toBe("Anmeldung öffnen");

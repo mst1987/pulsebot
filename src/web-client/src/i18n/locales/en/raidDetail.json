@@ -325,7 +325,10 @@
         },
         "eventRemoved": "Event is removed",
         "invite": "Call invites",
-        "inviteSub": "Ping groups 1–5: /w your character inv",
+        "inviteSub": {
+            "one": "Ping group {range}: /w your character inv",
+            "other": "Ping groups {range}: /w your character inv"
+        },
         "raidplanOn": "Activate raid plan",
         "raidplanOnSub": "Boards per boss – the line-up comes from Raid-Helper",
         "raidplanOff": "Raid plan active ✓ – deactivate",

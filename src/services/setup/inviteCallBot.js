@@ -1,6 +1,6 @@
 // "Invite callen" in Discord: a button under the setup message in the event
 // channel (setupMessage.js). The click answers privately with what would go
-// out — how many raiders of groups 1–5, and the line "/w <Charakter> inv" — and
+// out — how many raiders of the raid groups (1–2 for 10, 1–5 for 25), and the line "/w <Charakter> inv" — and
 // only "Jetzt pingen" posts it, so a stray click never pings the raid.
 //
 //   invite-call:p:<eventId>   the public button → private preview
@@ -11,7 +11,7 @@
 const { ButtonBuilder, ButtonStyle, MessageFlags } = require("discord.js");
 const { card } = require("../../utils/discord/card");
 const eventStore = require("../../stores/events/eventStore");
-const { invitePlan, callInvite, INVITE_GROUPS } = require("./inviteCall");
+const { invitePlan, callInvite, groupRange } = require("./inviteCall");
 const { INVITE_PREFIX, inviteId } = require("./setupCore");
 
 const EVENT_ID = /^eh-[a-z0-9]{1,40}$/;
@@ -32,7 +32,7 @@ function previewMessage(event, plan) {
         kind: "info",
         title: `Invite callen · ${event.title || "Raid"}`,
         text: [
-            `Pingt **${plan.userIds.length} Raider** aus Gruppe 1–${INVITE_GROUPS} im Event-Kanal mit:`,
+            `Pingt **${plan.userIds.length} Raider** aus Gruppe ${groupRange(1, plan.inviteGroups)} im Event-Kanal mit:`,
             `\`${plan.text}\``,
         ].join("\n"),
         buttons: [new ButtonBuilder().setCustomId(inviteId("c", event.id)).setLabel("Jetzt pingen").setStyle(ButtonStyle.Primary)],

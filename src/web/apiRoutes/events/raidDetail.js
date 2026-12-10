@@ -219,10 +219,11 @@ const postPingMissing = withUser(ORGA, async ({ body, req, res }) => {
 });
 
 /**
- * POST /api/raids/invite-call — "Invite callen": ping groups 1–5 of the
- * approved setup in the event channel with "/w <Charakter> inv", the character
- * being the caller's own (inviteCall.js). Body: `{ event, dryRun }`; `dryRun`
- * answers who and what without posting (the dialog's preview).
+ * POST /api/raids/invite-call — "Invite callen": ping the raid groups of the
+ * approved setup (1..ceil(size / 5)) in the event channel with "/w <Charakter> inv",
+ * the character being the caller's own (inviteCall.js). Body: `{ event, dryRun }`;
+ * `dryRun` answers who and what without posting (the dialog's preview), with
+ * `inviteGroups` (groups 1..n are called) and `lastGroup` (groups above n wait).
  */
 const postInviteCall = withUser(ORGA, async ({ user, body, req, res }) => {
     const eventId = q.str(body, "event");
@@ -233,11 +234,14 @@ const postInviteCall = withUser(ORGA, async ({ user, body, req, res }) => {
             ? invitePlan(event, user.id)
             : { error: { status: 404, code: "not_found", message: "Event nicht gefunden." } };
         if (plan.error) return sendResult(res, plan);
-        return ok(res, { count: plan.userIds.length, text: plan.text, groups: plan.groups });
+        return ok(res, {
+            count: plan.userIds.length, text: plan.text, groups: plan.groups,
+            inviteGroups: plan.inviteGroups, lastGroup: plan.lastGroup,
+        });
     }
     const result = await callInvite({ guildId, eventId, userId: user.id, byName: user.name || "" });
     if (result.error) return sendResult(res, result);
-    ok(res, { message: result.message, count: result.count, text: result.text });
+    ok(res, { message: result.message, count: result.count, text: result.text, inviteGroups: result.inviteGroups });
 });
 
 /**
