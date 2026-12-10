@@ -23,12 +23,13 @@ beforeEach(() => jest.clearAllMocks());
 describe("POST /api/raids/invite-call", () => {
     it("previews for the logged-in user without posting", async () => {
         getEvent.mockReturnValue({ id: "eh-1", guildId: "g1" });
-        invitePlan.mockReturnValue({ userIds: ["u2", "u3"], character: "Naphfß", text: "/w Naphfß inv", groups: [1, 2] });
+        invitePlan.mockReturnValue({ userIds: ["u2", "u3"], character: "Naphfß", text: "/w Naphfß inv", groups: [1, 2], inviteGroups: 2, lastGroup: 3 });
         readJsonBody.mockResolvedValue({ event: "eh-1", dryRun: true });
         const r = mockRes();
         await postInviteCall({}, r);
         expect(invitePlan).toHaveBeenCalledWith({ id: "eh-1", guildId: "g1" }, "u-lead");
-        expect(json(r).data).toEqual({ count: 2, text: "/w Naphfß inv", groups: [1, 2] });
+        // the dialog names the range from the server's numbers, it never derives them from the size itself
+        expect(json(r).data).toEqual({ count: 2, text: "/w Naphfß inv", groups: [1, 2], inviteGroups: 2, lastGroup: 3 });
         expect(callInvite).not.toHaveBeenCalled();
     });
 
@@ -42,12 +43,12 @@ describe("POST /api/raids/invite-call", () => {
     });
 
     it("posts as the logged-in user on the active server", async () => {
-        callInvite.mockResolvedValue({ message: "2 Raider aus Gruppe 1–5 gepingt: /w Naphfß inv", count: 2, text: "/w Naphfß inv" });
+        callInvite.mockResolvedValue({ message: "2 Raider aus Gruppe 1–2 gepingt: /w Naphfß inv", count: 2, text: "/w Naphfß inv", inviteGroups: 2 });
         readJsonBody.mockResolvedValue({ event: "eh-1" });
         const r = mockRes();
         await postInviteCall({}, r);
         expect(callInvite).toHaveBeenCalledWith({ guildId: "g1", eventId: "eh-1", userId: "u-lead", byName: "Nerathil" });
-        expect(json(r).data.message).toBe("2 Raider aus Gruppe 1–5 gepingt: /w Naphfß inv");
+        expect(json(r).data).toEqual({ message: "2 Raider aus Gruppe 1–2 gepingt: /w Naphfß inv", count: 2, text: "/w Naphfß inv", inviteGroups: 2 });
     });
 
     it("passes the service's refusal on with its status", async () => {

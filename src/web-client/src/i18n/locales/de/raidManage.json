@@ -100,7 +100,18 @@
             "other": "{count} Raider"
         },
         "whoTip": "Wer gepingt wird",
-        "whoSub": "Alle Raider aus Gruppe 1–5 des freigegebenen Setups, du selbst nicht. Gruppe 6–8 und die Bank warten.",
-        "groups": "Gruppe {groups}"
+        "whoSub": {
+            "one": "Alle Raider aus Gruppe {range} des freigegebenen Setups, du selbst nicht. {wait}",
+            "other": "Alle Raider aus Gruppe {range} des freigegebenen Setups, du selbst nicht. {wait}"
+        },
+        "waitGroups": {
+            "one": "Gruppe {range} und die Bank warten.",
+            "other": "Gruppe {range} und die Bank warten."
+        },
+        "waitBench": "Die Bank wartet.",
+        "groups": {
+            "one": "Gruppe {groups}",
+            "other": "Gruppe {groups}"
+        }
     }
 }

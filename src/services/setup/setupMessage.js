@@ -6,7 +6,7 @@
 // message follows (`refreshLiveSetup`, no ping, no DMs); before the first post
 // a changed draft waits for the approval.
 //
-// The message is its own post beside the signup message: groups 1–5 as inline
+// The message is its own post beside the signup message: every filled group as inline
 // blocks (spec icon · name), the bench in one line — only when the orga ticks
 // "Bench mitposten" (#517, `setupPost.bench`, off by default; the pool of who
 // signed up and was not placed is never posted) — a line of role totals. It is
@@ -27,7 +27,8 @@
 // them; the outcome (sent, failed with the reason) is stored for the editor.
 //
 // Under the message sits one button, "Invite callen" (inviteCallBot.js): the
-// orga pings groups 1–5 with "/w <Charakter> inv". A cancelled event has none.
+// orga pings the raid groups (1..ceil(size / 5)) with "/w <Charakter> inv". A
+// cancelled event has none.
 //
 // The bar carries the **same colour as the signup message** (#307,
 // embedLook.embedColor): the two posts sit in one channel and belong together.

@@ -100,7 +100,18 @@
             "other": "{count} raiders"
         },
         "whoTip": "Who gets pinged",
-        "whoSub": "Every raider in groups 1–5 of the approved setup, except you. Groups 6–8 and the bench wait.",
-        "groups": "Group {groups}"
+        "whoSub": {
+            "one": "Every raider in group {range} of the approved setup, except you. {wait}",
+            "other": "Every raider in groups {range} of the approved setup, except you. {wait}"
+        },
+        "waitGroups": {
+            "one": "Group {range} and the bench wait.",
+            "other": "Groups {range} and the bench wait."
+        },
+        "waitBench": "The bench waits.",
+        "groups": {
+            "one": "Group {groups}",
+            "other": "Groups {groups}"
+        }
     }
 }

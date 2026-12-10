@@ -137,6 +137,8 @@ export type RaidDetailEvent = {
     cancelReason?: string;
     cancelArchived?: boolean;
     logCount?: number;
+    /** Own event: "Invite callen" pings groups 1..inviteGroups (ceil(size / 5), src/services/setup/inviteCall.js). */
+    inviteGroups?: number;
     /** The event has a raid plan: always an own event, a Raid-Helper event once the orga switched it on (docs/raidplan.md). */
     raidplanEnabled?: boolean;
     /** Raid-Helper is switched off in the settings: a Raid-Helper event's plan works from the line-up it saved last. */
@@ -297,13 +299,18 @@ export function pingMissingRaiders(
     return send("POST", "/api/raids/ping-missing", input);
 }
 
-/** "Invite callen": who of groups 1–5 would be pinged, and the line — nothing is posted. */
-export function previewInviteCall(event: string): Promise<{ count: number; text: string; groups: number[] }> {
+/**
+ * "Invite callen": who of groups 1..inviteGroups (from the raid size) would be pinged, and the line — nothing
+ * is posted. lastGroup is the highest filled group of the setup (groups above inviteGroups wait).
+ */
+export function previewInviteCall(
+    event: string,
+): Promise<{ count: number; text: string; groups: number[]; inviteGroups: number; lastGroup: number }> {
     return send("POST", "/api/raids/invite-call", { event, dryRun: true });
 }
 
-/** "Invite callen": ping groups 1–5 of the approved setup with "/w <Charakter> inv". */
-export function callInvite(event: string): Promise<{ message: string; count: number; text: string }> {
+/** "Invite callen": ping groups 1..inviteGroups of the approved setup with "/w <Charakter> inv". */
+export function callInvite(event: string): Promise<{ message: string; count: number; text: string; inviteGroups: number }> {
     return send("POST", "/api/raids/invite-call", { event });
 }
 

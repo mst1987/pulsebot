@@ -1,4 +1,5 @@
-// "Invite callen": pings the raiders of groups 1–5 of the approved setup in the
+// "Invite callen": pings the raiders of the raid groups of the approved setup
+// (groups 1..inviteGroups, from the raid size: a 10 pings groups 1–2) in the
 // event channel with "/w <Charakter> inv" — the character being the one the
 // caller raids with (inviteCall.js). The dialog shows exactly that line and how
 // many are pinged, straight from the server's dry run, before anything goes out.
@@ -7,10 +8,11 @@ import { callInvite, previewInviteCall, type ApiError } from "../../../api";
 import { Modal } from "../../../components/ui/overlay/Modal";
 import { Button } from "../../../components/ui/Button";
 import { useToast } from "../../../components/shell/Jobs";
+import { inviteWhoSub } from "../../../lib/raids/eventManage";
 import type { RaidCtx } from "../meta";
 import { useT } from "../../../i18n";
 
-type Preview = { count: number; text: string; groups: number[] };
+type Preview = { count: number; text: string; groups: number[]; inviteGroups: number; lastGroup: number };
 
 export default function InviteModal({ ctx, open, onClose }: { ctx: RaidCtx; open: boolean; onClose: () => void }) {
     const { data, eventId, onChanged } = ctx;
@@ -75,9 +77,9 @@ export default function InviteModal({ ctx, open, onClose }: { ctx: RaidCtx; open
                             className="em-sub"
                             tabIndex={0}
                             data-tip={t("raidManage.invite.whoTip")}
-                            data-tip-sub={t("raidManage.invite.whoSub")}
+                            data-tip-sub={preview ? inviteWhoSub(preview) : ""}
                         >
-                            {preview ? t("raidManage.invite.groups", { groups: preview.groups.join(", ") }) : ""}
+                            {preview ? t("raidManage.invite.groups", { count: preview.groups.length, groups: preview.groups.join(", ") }) : ""}
                         </span>
                     </div>
                 </div>

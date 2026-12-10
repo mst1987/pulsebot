@@ -1,7 +1,7 @@
 // Tab "Anmeldungen" (id "roster"): the raidplan and the attendance in one place,
 // because both answer the same question — who is coming? No card head repeating
 // the tab: one line with the state and the tab's actions, role and status counts
-// as badges, raid groups 1–5 (an own event: role columns) and below them the two
+// as badges, the raid groups (an own event: role columns) and below them the two
 // lists a raid lead acts on: who has not reacted, and who reacted but is not in the plan.
 // Those lists and the tab's actions are the orga's (Oct 2026): drawn in an OrgaZone for
 // the orga, left out for a raider — who sees the lineup, names, specs and roles only.

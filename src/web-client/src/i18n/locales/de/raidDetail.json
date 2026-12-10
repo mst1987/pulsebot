@@ -325,7 +325,10 @@
         },
         "eventRemoved": "Event wird entfernt",
         "invite": "Invite callen",
-        "inviteSub": "Gruppe 1–5 pingen: /w dein Charakter inv",
+        "inviteSub": {
+            "one": "Gruppe {range} pingen: /w dein Charakter inv",
+            "other": "Gruppe {range} pingen: /w dein Charakter inv"
+        },
         "raidplanOn": "Raidplan aktivieren",
         "raidplanOnSub": "Boards je Boss – die Aufstellung kommt aus Raid-Helper",
         "raidplanOff": "Raidplan aktiv ✓ – deaktivieren",
