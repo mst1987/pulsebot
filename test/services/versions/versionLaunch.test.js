@@ -176,7 +176,7 @@ describe("loadChecklist", () => {
         mockBanks = [{ key: "forever:r:g", gameVersion: "forever", guild: "Gilde", realm: "Realm", guildId: "" }, { key: "tbc:r:g", gameVersion: "tbc", guild: "Alt", realm: "R", guildId: "g1" }];
         const list = launch.loadChecklist("forever");
         expect(itemOf(list, "categories")).toMatchObject({ status: "done", total: 2, target: [{ id: "c2", name: "Mittwoch" }] });
-        expect(itemOf(list, "templates")).toMatchObject({ status: "done", count: 1, names: ["Barrow"], incomplete: ["Barrow Deeps"] });
+        expect(itemOf(list, "templates")).toMatchObject({ status: "done", count: 1, names: ["Barrow"], incomplete: [] });
         // c1 plays TBC: its Forever template is not this checklist's business
         expect(itemOf(list, "series").problems).toEqual([
             { categoryId: "c2", name: "Mittwoch", kind: "default", template: "SSC + TK" },

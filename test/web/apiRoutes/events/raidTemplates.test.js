@@ -141,7 +141,8 @@ describe("web/apiRoutes/raidTemplates", () => {
             expect(data.categoryNames).toEqual({ cat1: "Donnerstag" });
             expect(data.templates.map((t) => [t.id, t.needsSize, t.incomplete, t.defaultFor])).toEqual([
                 ["k1", false, false, ["cat1"]],
-                ["f1", false, true, []],
+                // Forever's Onyxia is complete since 9 Dec 2026; the badge itself is tested in the service
+                ["f1", false, false, []],
                 ["rh-3", true, false, []],
             ]);
         });

@@ -1,6 +1,6 @@
 // A hand-made WoW Forever report in the shape the Warcraft-Logs v1 API gives out:
-// the API does not serve Forever yet (services/logcheck/apiClosed.js), so there is
-// no recorded one. Zone and bosses are invented on purpose - the log check takes
+// it was made while the API did not serve Forever yet (services/logcheck/apiClosed.js),
+// so there is no recorded one. Zone and bosses are invented on purpose - the log check takes
 // them from the report and knows no Forever encounter list.
 //
 //   Brokk  Fury warrior       everything right, two elixirs beside the flask
@@ -59,9 +59,10 @@ const POTIONS = [
     { id: 3, name: "Elun", type: "Priest", icon: "Priest-Discipline", abilities: [{ guid: 17531, name: "Restore Mana", total: 3, icon: "mana.jpg" }, { guid: 16666, name: "Demonic Rune", total: 1, icon: "rune.jpg" }] },
 ];
 
-/** What the v1 API answers for Forever today. */
-function apiClosedError() {
-    return Object.assign(new Error("Request failed with status code 404"), { response: { status: 404, data: { message: "" } } });
+/** What the Forever API answers a key that is not opted into its new rate limits. */
+function keyNotOptedInError() {
+    const error = "To use the WoW Forever API, the API key must be opted into the new API rate limits. Visit your profile page to opt in.";
+    return Object.assign(new Error("Request failed with status code 401"), { status: 401, response: { status: 401, data: { error } } });
 }
 
 /** The client; `mock` so that a jest.mock factory may use it. */
@@ -81,4 +82,4 @@ function mockForeverWcl() {
     };
 }
 
-module.exports = { mockForeverWcl, apiClosedError };
+module.exports = { mockForeverWcl, keyNotOptedInError };

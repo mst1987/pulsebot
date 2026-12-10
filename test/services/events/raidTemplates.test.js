@@ -3,6 +3,16 @@
 // Raid-Helper list and the badges the list shows.
 let mockConfig = {};
 jest.mock("../../../src/stores/settings/configStore", () => ({ getConfig: () => mockConfig }));
+// Since 9 Dec 2026 no shipped instance is incomplete any more: a test-only Forever
+// instance "forever-wip" stands in for one that still lacks its data.
+jest.mock("../../../src/config/gameVersions", () => {
+    const actual = jest.requireActual("../../../src/config/gameVersions");
+    return {
+        ...actual,
+        instance: (versionId, id) => (versionId === "forever" && id === "forever-wip"
+            ? { id, name: "WIP", status: "incomplete" } : actual.instance(versionId, id)),
+    };
+});
 
 const {
     isLegacy, migrateLegacy, normalizeTemplate, validateTemplate, proposeComposition, decorateTemplate, legacyId,
@@ -157,8 +167,10 @@ describe("raidTemplates", () => {
 
     describe("decorateTemplate", () => {
         it("badges a missing size, an incomplete instance and the categories using it", () => {
-            const forever = { ...valid({ versionId: "forever", instanceIds: ["forever-hyjal"], size: 20 }), id: "f" };
-            expect(decorateTemplate(forever, { c1: "f", c2: "x" })).toMatchObject({ needsSize: false, incomplete: true, defaultFor: ["c1"] });
+            const wip = { ...normalizeTemplate({ name: "WIP", versionId: "forever", instanceIds: ["forever-wip"], size: 20 }), id: "f" };
+            expect(decorateTemplate(wip, { c1: "f", c2: "x" })).toMatchObject({ needsSize: false, incomplete: true, defaultFor: ["c1"] });
+            const hyjal = { ...valid({ versionId: "forever", instanceIds: ["forever-hyjal"], size: 20 }), id: "h" };
+            expect(decorateTemplate(hyjal)).toMatchObject({ incomplete: false });
             const migrated = migrateLegacy({ id: "3" });
             expect(decorateTemplate(migrated)).toMatchObject({ needsSize: true, incomplete: false, defaultFor: [] });
         });

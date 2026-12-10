@@ -106,7 +106,8 @@ function contentsOf(versionId) {
 
 // Which versions a raid could be from: its own, plus every other version that
 // knows a raid of the same name or one of the same bosses. TBC's SSC is TBC
-// only; TBC's Hyjal is also Forever's, Forever's Onyxia also Classic's. Read
+// only; TBC's Hyjal is also Forever's (same zone, other bosses), Forever's
+// Onyxia also Classic's. A "(Forever)" in the name is cut before comparing. Read
 // once per id, the rule sets do not change at run time.
 const VERSIONS_OF_CONTENT = new Map();
 
@@ -123,7 +124,7 @@ function versionsOfContent(contentId) {
     let versions = [];
     if (inst) {
         const bosses = [...(inst.bosses || []), ...(inst.finalBossNames || []), ...(inst.bossHints || [])];
-        const zones = [String(inst.name || "").replace(/s*(.*?)s*/g, " ").trim(), ...(inst.zoneNames || [])].filter(Boolean);
+        const zones = [String(inst.name || "").replace(/\s*\(.*?\)\s*/g, " ").trim(), ...(inst.zoneNames || [])].filter(Boolean);
         const others = gameVersions.VERSIONS.map((v) => v.id).filter((v) => v !== inst.versionId
             && (bosses.some((b) => contentForBoss(b, { versionId: v })) || zones.some((z) => contentForInstance(z, { versionId: v }))));
         versions = [inst.versionId, ...others];

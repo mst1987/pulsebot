@@ -45,6 +45,15 @@ describe("lib/settings/versionLinks", () => {
         expect(fillCharTemplate("https://x.test/{char}", "Bärli Bär")).toBe("https://x.test/B%C3%A4rli-B%C3%A4r");
     });
 
+    it("keeps the space as %20 for {name}, the way Forever's Warcraft Logs finds a character", () => {
+        const tpl = "https://forever.warcraftlogs.com/character/{region}/normal/{name}";
+        expect(fillCharTemplate(tpl, " devi  re ", { region: "eu" })).toBe("https://forever.warcraftlogs.com/character/eu/normal/devi%20re");
+        expect(fillCharTemplate(tpl, "devi re")).toBe("");
+        expect(fillCharTemplate("https://x.test/{char}/{name}", "Devi Ra")).toBe("https://x.test/Devi-Ra/Devi%20Ra");
+        expect(templateOk(tpl)).toBe(true);
+        expect(templateOk("https://x.test/{region}")).toBe(false);
+    });
+
     it("names the fields the server would refuse, never an empty one", () => {
         expect(blockProblems(TBC)).toEqual([]);
         expect(blockProblems(emptyBlock())).toEqual([]);

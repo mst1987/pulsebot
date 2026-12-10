@@ -1405,7 +1405,7 @@
         "namespaceSub": "Profile namespace of the Blizzard API, e.g. profile-classicann-eu for TBC Anniversary. Empty = no armory lookup for this version.",
         "armoryUrl": "Armory link",
         "wclUrl": "Warcraft Logs link",
-        "templateSub": "An address with {char} where the character name goes; {region} and {realm} insert the region and realm from above. Empty = no link.",
+        "templateSub": "An address with {char} where the character name goes ({name} keeps the space of a Forever name, for Warcraft Logs); {region} and {realm} insert the region and realm from above. Empty = no link.",
         "wowhead": "Wowhead path",
         "wowheadSub": "The part after wowhead.com/, e.g. tbc or classic. Empty = no Wowhead links and no item search.",
         "softres": "Softres edition",

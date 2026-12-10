@@ -261,11 +261,13 @@ describe("raidProgress — Classic Era", () => {
     });
 
     describe("version-aware lookup (#749)", () => {
-        it("places Archimonde in the Forever Hyjal within a Forever log and never blocks on it", () => {
-            const p = analyzeRaidProgress(report([{ name: "Archimonde", kill: true }], "Hyjal Summit (Forever)"), { versionId: "forever" });
-            expect(p.raids.map((r) => r.contentId)).toEqual(["forever-hyjal"]);
-            expect(p.complete).toBe(true);
-            expect(p.raids[0].killed).toBe(1);
+        it("places the Forever Hyjal's bosses within a Forever log and waits for The Wild King", () => {
+            const early = analyzeRaidProgress(report([{ name: "Bandalar, Summit Guardian", kill: true }], "Hyjal Summit (Forever)"), { versionId: "forever" });
+            expect(early.raids.map((r) => r.contentId)).toEqual(["forever-hyjal"]);
+            expect(early.complete).toBe(false);
+            expect(early.raids[0].killed).toBe(1);
+            const done = analyzeRaidProgress(report([{ name: "The Wild King", kill: true }], "Hyjal Summit (Forever)"), { versionId: "forever" });
+            expect(done.complete).toBe(true);
         });
 
         it("reads the same fights as the TBC Hyjal for a TBC log (default)", () => {

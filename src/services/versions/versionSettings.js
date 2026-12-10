@@ -94,19 +94,23 @@ function versionColor(versionId, opts = {}) {
  * no link rather than one with a hole. A name with a space (Forever's first
  * and last name) goes in with "-": Blizzard's armory finds "devi-ra" but
  * answers 404 for "Devi%20Ra"; names of the other versions have no space.
+ * {name} is the same name with its space kept ("Devi%20Ra"): Forever's
+ * Warcraft Logs character page needs it that way.
  * @param {string} template
  * @param {string} character
  * @param {{ region?: string, realm?: string }} [place]
  */
 function fillChar(template, character, { region = "", realm = "" } = {}) {
-    const name = str(character).replace(/\s+/g, "-");
+    const spaced = str(character).replace(/\s+/g, " ");
+    const name = spaced.replace(/ /g, "-");
     if (!template || !name) return "";
     const text = String(template);
     if ((text.includes("{region}") && !str(region)) || (text.includes("{realm}") && !str(realm))) return "";
     return externalLink(text
         .replace(/\{region\}/g, encodeURIComponent(str(region)))
         .replace(/\{realm\}/g, encodeURIComponent(str(realm)))
-        .replace(/\{char\}/g, encodeURIComponent(name)));
+        .replace(/\{char\}/g, encodeURIComponent(name))
+        .replace(/\{name\}/g, encodeURIComponent(spaced)));
 }
 
 // The Warcraft Logs site of a log template: stores/settings/versionSettingsSchema.js (the

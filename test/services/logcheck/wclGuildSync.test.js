@@ -78,10 +78,15 @@ describe("services/logcheck/wclGuildSync (#922)", () => {
             expect(sync.errorMessage(new Error("ECONNRESET"))).toBe("Warcraft Logs nicht erreichbar.");
         });
 
-        it("says that Warcraft Logs does not give out Forever logs yet, for Forever only", () => {
+        it("no longer calls a bare Forever 404 a closed API (open since 2026-12-09)", () => {
             const closed = { response: { status: 404, data: { message: "" } } };
-            expect(sync.errorMessage(closed, "forever")).toBe("Warcraft Logs gibt Forever-Logs noch nicht über die Schnittstelle heraus.");
-            expect(sync.errorMessage(closed, "tbc")).not.toMatch(/Schnittstelle/);
+            expect(sync.errorMessage(closed, "forever")).toBe("Warcraft Logs antwortete mit HTTP 404.");
+        });
+
+        it("says where to opt the key in when the Forever API refuses it", () => {
+            const optIn = { response: { status: 401, data: { error: "To use the WoW Forever API, the API key must be opted into the new API rate limits." } } };
+            expect(sync.errorMessage(optIn, "forever")).toMatch(/forever\.warcraftlogs\.com\/profile freischalten/);
+            expect(sync.errorMessage({ response: { status: 401, data: { error: "Invalid key" } } }, "forever")).toBe("Warcraft Logs lehnt den API-Schlüssel ab.");
         });
     });
 

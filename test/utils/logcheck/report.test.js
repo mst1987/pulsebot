@@ -731,20 +731,19 @@ describe("logcheck/report — the version of a log (#746)", () => {
         expect(report).toMatchObject({ versionId: "tbc", reportUrl: "https://www.warcraftlogs.com/reports/RPT9" });
     });
 
-    it("refuses a Forever log from its raid clearly, before any request to Warcraft Logs", async () => {
-        const run = buildReport("https://fresh.warcraftlogs.com/reports/RPT1", { event: { id: "e1", versionId: "forever" } });
-        await expect(run).rejects.toThrow(UnsupportedVersionError);
-        await expect(run).rejects.toThrow("Logs von WoW Forever werden noch nicht ausgewertet.");
-        await expect(run).rejects.toMatchObject({ unsupported: true, versionId: "forever" });
-        expect(mockWclCtorArgs).toEqual([]);
-        expect(mockGetFights).not.toHaveBeenCalled();
-        expect(mockSaveReport).not.toHaveBeenCalled();
+    it("a Forever log from its raid asks Forever's own log site (the standard log template names it)", async () => {
+        const { report } = await buildReport("https://fresh.warcraftlogs.com/reports/RPT1", { event: { id: "e1", versionId: "forever" } });
+        expect(mockWclCtorArgs).toEqual([[undefined, { site: "https://forever.warcraftlogs.com" }]]);
+        expect(report).toMatchObject({ versionId: "forever" });
     });
 
     it("the stored version of a tracked log decides when no raid is handed in", async () => {
-        await expect(buildReport("RPT1", { versionId: "forever" })).rejects.toThrow(ReportError);
-        await expect(buildReport("RPT1", { versionId: "classic" })).rejects.toMatchObject({ unsupported: true, versionId: "classic" });
-        expect(mockGetFights).not.toHaveBeenCalled();
+        const { report } = await buildReport("RPT1", { versionId: "forever" });
+        expect(report).toMatchObject({ versionId: "forever", reportUrl: "https://forever.warcraftlogs.com/reports/RPT1" });
+        const run = buildReport("RPT1", { versionId: "classic" });
+        await expect(run).rejects.toThrow(UnsupportedVersionError);
+        await expect(run).rejects.toThrow(ReportError);
+        await expect(run).rejects.toMatchObject({ unsupported: true, versionId: "classic" });
     });
 
     it("carries the version and host into a merged page", async () => {

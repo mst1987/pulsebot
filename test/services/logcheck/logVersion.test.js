@@ -48,6 +48,8 @@ const config = {
     },
     categoryVersion: { catF: "forever" },
 };
+// Forever's settings with the Warcraft-Logs link emptied: the default fills one since the raids opened (Dec 2026)
+const noSite = { versionSettings: { forever: { wclUrlTemplate: "" } } };
 
 beforeEach(() => mockWclCtor.mockClear());
 
@@ -161,9 +163,10 @@ describe("services/logcheck/logVersion — the version of a report", () => {
 });
 
 describe("services/logcheck/logVersion — what the log check reads", () => {
-    it("evaluates TBC; Forever has rules but no Warcraft-Logs site by default, Classic has no rules", () => {
+    it("evaluates TBC and Forever (its default Warcraft-Logs site), Classic has no rules", () => {
         expect(lv.logcheckSupported("tbc")).toBe(true);
-        expect(lv.logcheckSupported("forever")).toBe(false);
+        expect(lv.logcheckSupported("forever")).toBe(true);
+        expect(lv.logcheckSupported("forever", { config: noSite })).toBe(false);
         expect(lv.logcheckSupported("classic")).toBe(false);
         expect(lv.logcheckSupported("")).toBe(false);
     });
@@ -179,7 +182,7 @@ describe("services/logcheck/logVersion — what the log check reads", () => {
 
         it("says Forever is possible with a site, and names the missing site without one", () => {
             expect(lv.logcheckCapability("forever", { config })).toMatchObject({ possible: true, reason: "", message: "" });
-            expect(lv.logcheckCapability("forever", { config: {} })).toMatchObject({ possible: false, reason: "no_site" });
+            expect(lv.logcheckCapability("forever", { config: noSite })).toMatchObject({ possible: false, reason: "no_site" });
         });
 
         it("names a version without rules and an unknown one", () => {
@@ -198,8 +201,8 @@ describe("services/logcheck/logVersion — what the log check reads", () => {
                     return { ...actual, logcheckRules: (v) => (v === "forever" ? readyForever : actual.logcheckRules(v)) };
                 });
                 const fresh = require("../../../src/services/logcheck/logVersion");
-                expect(fresh.logcheckCapability("forever", { config: {} })).toMatchObject({ possible: false, reason: "no_site", message: "Für WoW Forever ist keine Warcraft-Logs-Seite eingetragen." });
-                expect(fresh.logcheckSupported("forever", { config: {} })).toBe(false);
+                expect(fresh.logcheckCapability("forever", { config: noSite })).toMatchObject({ possible: false, reason: "no_site", message: "Für WoW Forever ist keine Warcraft-Logs-Seite eingetragen." });
+                expect(fresh.logcheckSupported("forever", { config: noSite })).toBe(false);
                 expect(fresh.logcheckCapability("forever", { config })).toEqual({ possible: true, reason: "", message: "", missing: [] });
                 expect(fresh.logcheckSupported("forever", { config })).toBe(true);
             });
@@ -209,13 +212,15 @@ describe("services/logcheck/logVersion — what the log check reads", () => {
     it("asks the classic v1 host for TBC, unchanged; another version its settings' site", () => {
         expect(lv.wclApiSite("tbc", { config })).toBe("https://classic.warcraftlogs.com");
         expect(lv.wclApiSite("classic", { config })).toBe("https://vanilla.warcraftlogs.com");
-        expect(lv.wclApiSite("forever", { config: {} })).toBe("");
+        expect(lv.wclApiSite("forever", { config: noSite })).toBe("");
+        // nothing entered: Forever's default link names its site
+        expect(lv.wclApiSite("forever", { config: {} })).toBe("https://forever.warcraftlogs.com");
         expect(lv.wclApiSite("nope", { config })).toBe("");
     });
 
     it("builds a client on the version's site, none for a version without one", () => {
         expect(lv.wclClientFor("tbc", { config, apiKey: "k" })).toEqual({ args: ["k", { site: "https://classic.warcraftlogs.com" }] });
-        expect(lv.wclClientFor("forever", { config: {} })).toBeNull();
+        expect(lv.wclClientFor("forever", { config: noSite })).toBeNull();
         expect(mockWclCtor).toHaveBeenCalledTimes(1);
     });
 
@@ -225,7 +230,7 @@ describe("services/logcheck/logVersion — what the log check reads", () => {
         expect(lv.reportLink({ reportId: "A1", versionId: "forever" }, { config })).toBe("https://forever.warcraftlogs.com/reports/A1");
         expect(lv.reportLink({ reportId: "A1" }, { config })).toBe("https://fresh.warcraftlogs.com/reports/A1");
         expect(lv.reportLink({ host: "evil.example.com", reportId: "A1" }, { config })).toBe("https://fresh.warcraftlogs.com/reports/A1");
-        expect(lv.reportLink({ reportId: "A1", versionId: "forever" }, { config: {} })).toBe("");
+        expect(lv.reportLink({ reportId: "A1", versionId: "forever" }, { config: noSite })).toBe("");
         expect(lv.reportLink({ reportId: "../x" }, { config })).toBe("");
     });
 

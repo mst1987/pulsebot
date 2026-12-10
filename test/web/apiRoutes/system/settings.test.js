@@ -446,9 +446,10 @@ describe("web/apiRoutes/settings", () => {
                 expect(data.gameVersions[0].realms).toBe(true);
                 // "Standardwerte übernehmen" (#553): Classic has checked values, Forever none yet
                 expect(data.versionDefaults.classic).toMatchObject({ wowheadPath: "classic", softresEdition: "classic", blizzardRealmSlug: "" });
-                // Forever: its Wowhead section (#750), Blizzard's armory and profile namespace, no realm or log site
+                // Forever: its Wowhead section (#750), Blizzard's armory and profile namespace, its realmless log link, no realm
                 expect(data.versionDefaults.forever).toMatchObject({
-                    wowheadPath: "forever", blizzardRealmSlug: "", blizzardNamespace: "profile-forever-eu", wclUrlTemplate: "",
+                    wowheadPath: "forever", blizzardRealmSlug: "", blizzardNamespace: "profile-forever-eu",
+                    wclUrlTemplate: "https://forever.warcraftlogs.com/character/{region}/normal/{name}",
                     armoryUrlTemplate: "https://worldofwarcraft.blizzard.com/de-de/forever/{region}/armory/character/{char}",
                 });
                 // "Funktionen je Version" (#761): every version with every feature, from the one source
@@ -456,7 +457,7 @@ describe("web/apiRoutes/settings", () => {
                 expect(Object.keys(data.versionCapabilities.versions)).toEqual(["tbc", "classic", "forever"]);
                 expect(data.versionCapabilities.versions.tbc.raidSheet).toMatchObject({ possible: true, enabled: true, on: true, reason: "" });
                 expect(data.versionCapabilities.versions.forever.wowheadLinks).toMatchObject({ on: true });
-                expect(data.versionCapabilities.versions.forever.logcheck).toMatchObject({ possible: false, reason: "no_site" });
+                expect(data.versionCapabilities.versions.forever.logcheck).toMatchObject({ possible: true, reason: "" }); // its default Warcraft-Logs site (2026-12-09)
                 expect(data.versionCapabilities.versions.forever.raidSheet).toMatchObject({ possible: false, reason: "no_sheet_layout" });
             });
 

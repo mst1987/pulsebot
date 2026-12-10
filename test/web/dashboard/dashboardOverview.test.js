@@ -61,7 +61,7 @@ describe("web/dashboard/dashboardOverview", () => {
 
         it("gives a Forever event its own icon, not TBC's Hyjal", () => {
             const f = zoneForEvent({ source: "eventhelper", title: "Hyjal", versionId: "forever", instanceIds: [] });
-            expect(f).toEqual({ contentId: "forever-hyjal", icon: "achievement_boss_archimonde-" });
+            expect(f).toEqual({ contentId: "forever-hyjal", icon: "inv_offhand_hyjal_d_01" });
             expect(zoneForEvent({ source: "eventhelper", title: "x", instanceIds: ["forever-ony"] }).contentId).toBe("forever-ony");
         });
     });

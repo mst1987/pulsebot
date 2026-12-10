@@ -41,10 +41,18 @@ describe("config/raidContent", () => {
     });
 
     describe("contentForBoss", () => {
-        it("places Archimonde per version", () => {
-            expect(raidContent.contentForBoss("Archimonde", { versionId: "forever" })).toBe("forever-hyjal");
+        it("places Archimonde per version: TBC only, Forever has no Archimonde", () => {
+            expect(raidContent.contentForBoss("Archimonde", { versionId: "forever" })).toBe("");
             expect(raidContent.contentForBoss("Archimonde", { versionId: "tbc" })).toBe("hyjal");
             expect(raidContent.contentForBoss("Archimonde")).toBe("hyjal");
+        });
+
+        it("places the Forever bosses in their raids", () => {
+            expect(raidContent.contentForBoss("The Wild King", { versionId: "forever" })).toBe("forever-hyjal");
+            expect(raidContent.contentForBoss("Bandalar, Summit Guardian", { versionId: "forever" })).toBe("forever-hyjal");
+            expect(raidContent.contentForBoss("Sonya Darkhollow", { versionId: "forever" })).toBe("forever-barrow");
+            expect(raidContent.contentForBoss("Chillhowl", { versionId: "forever" })).toBe("forever-barrow");
+            expect(raidContent.contentForBoss("The Wild King", { versionId: "tbc" })).toBe("");
         });
 
         it("keeps Onyxia in Classic and Forever apart", () => {

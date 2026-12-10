@@ -239,7 +239,16 @@ function afterForeverArmory(config) {
     const namespace = `profile-forever-${forever.blizzardRegion || "eu"}`;
     return { ...config, versionSettings: { ...config.versionSettings, forever: { ...forever, blizzardNamespace: namespace } } };
 }
-const schemaOnly = frozen.map((g, i) => ({ ...g, config: afterForeverArmory(afterTwitch(after952(after925(after921(after924(after917(after897(after896(after894(after890(afterAddons(afterDungeonRecords(afterTempVoice(afterSignupCharacters(afterVisuals(afterLaunch(afterEras(afterOrgaRoles(after691(after542(g.config)))))))))))))))), cases[i].config), cases[i].config)))) }));
+// Forever's raids (2026-12-09): its standard values gained the Warcraft Logs page of a character
+// on forever.warcraftlogs.com - a block that is the standard values reads it.
+const FOREVER_WCL = "https://forever.warcraftlogs.com/character/{region}/normal/{name}";
+function afterForeverRaids(config, stored) {
+    const forever = config.versionSettings && config.versionSettings.forever;
+    const own = stored && stored.versionSettings && stored.versionSettings.forever;
+    if (!forever || forever.wclUrlTemplate || own) return config;
+    return { ...config, versionSettings: { ...config.versionSettings, forever: { ...forever, wclUrlTemplate: FOREVER_WCL } } };
+}
+const schemaOnly = frozen.map((g, i) => ({ ...g, config: afterForeverRaids(afterForeverArmory(afterTwitch(after952(after925(after921(after924(after917(after897(after896(after894(after890(afterAddons(afterDungeonRecords(afterTempVoice(afterSignupCharacters(afterVisuals(afterLaunch(afterEras(afterOrgaRoles(after691(after542(g.config)))))))))))))))), cases[i].config), cases[i].config)))), cases[i].config) }));
 // #927: the start hands Raid-Helper to the server it ran for (the stored raidhelperServerId, else the first
 // server) with the old switch and the .env key (`envKey`, the key itself is never copied) - only for a
 // stored file naming that id; every other server keeps no block and so has Raid-Helper off.

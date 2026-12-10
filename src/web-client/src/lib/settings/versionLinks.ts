@@ -52,7 +52,7 @@ export function isWebLink(url: string): boolean {
 }
 
 /**
- * A template the server accepts: http(s), with a {char} placeholder; {region}
+ * A template the server accepts: http(s), with a {char} or {name} placeholder; {region}
  * and {realm} may stand in for the block's own fields (#553). "" counts as
  * fine (= no link). At most TEMPLATE_MAX characters, as on the server
  * (src/stores/settings/versionSettingsSchema.js), which drops a longer one.
@@ -62,7 +62,7 @@ export const TEMPLATE_MAX = 300;
 export function templateOk(tpl: string): boolean {
     const text = tpl.trim();
     if (!text) return true;
-    return text.length <= TEMPLATE_MAX && text.includes("{char}") && isWebLink(text.replace(/\{(char|region|realm)\}/g, "x"));
+    return text.length <= TEMPLATE_MAX && (text.includes("{char}") || text.includes("{name}")) && isWebLink(text.replace(/\{(char|name|region|realm)\}/g, "x"));
 }
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
@@ -89,10 +89,12 @@ export function blockProblems(block: VersionSettingsBlock): (keyof VersionSettin
  * no working link. {region}/{realm} (#553) take the version's region and
  * realm — a template needing one that is not set gives no link. A name with a
  * space (Forever's first and last name) goes in with "-", as Blizzard's armory
- * needs it (the same rule as services/versions/versionSettings.js fillChar).
+ * needs it (the same rule as services/versions/versionSettings.js fillChar);
+ * {name} keeps the space ("Devi%20Ra"), as Forever's Warcraft Logs needs it.
  */
 export function fillCharTemplate(tpl: string, character: string, place: { region?: string; realm?: string } = {}): string {
-    const name = character.trim().replace(/\s+/g, "-");
+    const spaced = character.trim().replace(/\s+/g, " ");
+    const name = spaced.replace(/ /g, "-");
     if (!tpl || !name) return "";
     const region = (place.region || "").trim();
     const realm = (place.realm || "").trim();
@@ -100,7 +102,8 @@ export function fillCharTemplate(tpl: string, character: string, place: { region
     const url = tpl
         .replace(/\{region\}/g, encodeURIComponent(region))
         .replace(/\{realm\}/g, encodeURIComponent(realm))
-        .replace(/\{char\}/g, encodeURIComponent(name));
+        .replace(/\{char\}/g, encodeURIComponent(name))
+        .replace(/\{name\}/g, encodeURIComponent(spaced));
     return isWebLink(url) ? url : "";
 }
 
