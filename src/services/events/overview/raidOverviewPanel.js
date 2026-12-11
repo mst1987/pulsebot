@@ -13,8 +13,9 @@
 //                   <#channel> · [crown] led by <@leader>
 //                   (server overview: "10er · <#channel> · …", the raid's category first)
 //                   -# [fill bar of five app emojis] 17 / 25 signed up
-//                   (once the places are taken: "16 signed up · signups open", no bar;
-//                   an approved setup: "[icon] Setup ready" - never "full", that keeps people away)
+//                   (once the places are taken a full green bar per full raid and a new one for the
+//                   next: "[bar][bar] 29 signed up · raid 2 9 / 20"; an approved setup:
+//                   "[icon] Setup ready" - never "full", that keeps people away)
 //   footer        "Updates itself · last change <t:…:t>"
 //
 // Raids that began and cancelled ones are left out. Discord allows 40 components
@@ -51,6 +52,8 @@ const MAX_COMPONENTS = 40;
 const BAR_SEGMENTS = 5;
 const BAR_LOW = 1 / 3;
 const BAR_FALLBACK = { g: "🟩", n: "⬜", e: "▫️" };
+/** At most this many bars side by side (full raids and the next one): each costs five app emojis of the text budget. */
+const MAX_BARS = 3;
 /** Discord: 4000 characters of text in all text displays of one message; some room is left for the footer. */
 const TEXT_BUDGET = 3700;
 
@@ -84,19 +87,31 @@ function raidPicture(event) {
 const setupDone = (event) => !!(event && event.setupDone);
 
 /**
- * The fill bar: five segments, as many filled as the signups fill the places (at least one
- * once somebody is in). Grey while under a third, otherwise green. "" without a size
- * (Raid-Helper rows), once the places are taken and once the setup stands: the bar of a
- * "full" raid reads as "no point signing up" - the line says what matters.
+ * Which raid the signups are filling now: the full raids before it, its number (1 = the first)
+ * and how many of its places are taken. 20 / 20 opens raid 2 with 0 / 20 - a full raid reads
+ * as "room for one more raid", not as "no point signing up".
+ */
+function nextRaid(counts, size) {
+    const full = Math.max(0, Math.floor(counts / size));
+    return { full, number: full + 1, taken: counts - full * size };
+}
+
+/**
+ * The fill bars: a full green bar per full raid (at most MAX_BARS - 1), then the bar of the raid
+ * being filled - five segments, as many filled as its signups fill the places (at least one once
+ * somebody is in), grey while under a third, otherwise green. "" without a size (Raid-Helper rows)
+ * and once the setup stands (the line says "Setup ready").
  */
 function fillBar(event, counts, emojis) {
     const size = Number(event.size) || 0;
-    if (!size || counts >= size || setupDone(event)) return "";
-    const share = Math.min(1, Math.max(0, counts / size));
-    const filled = counts > 0 ? Math.max(1, Math.round(share * BAR_SEGMENTS)) : 0;
-    const kind = share < BAR_LOW ? "n" : "g";
+    if (!size || setupDone(event)) return "";
+    const { full, taken } = nextRaid(Math.max(0, counts), size);
     const seg = (k) => icon(emojis, `bar${k}`, BAR_FALLBACK[k]);
-    return seg(kind).repeat(filled) + seg("e").repeat(BAR_SEGMENTS - filled);
+    const share = taken / size;
+    const filled = taken > 0 ? Math.max(1, Math.round(share * BAR_SEGMENTS)) : 0;
+    const current = seg(share < BAR_LOW ? "n" : "g").repeat(filled) + seg("e").repeat(BAR_SEGMENTS - filled);
+    const done = Array.from({ length: Math.min(full, MAX_BARS - 1) }, () => seg("g").repeat(BAR_SEGMENTS));
+    return [...done, current].join(" ");
 }
 
 /** "Sat 18.10." - weekday and date of a unix-seconds time in server time, in the language. */
@@ -122,9 +137,9 @@ function idTitle(id, now, lang) {
 
 /**
  * Where a raid stands, from what the row knows - never "full", which keeps raiders from signing up:
- * "Setup ready" once an own event's setup is approved, "signups closed", "16 signed up · signups open"
- * once the places are taken, "17 / 25 signed up", or just "17 signed up" without a size (Raid-Helper
- * rows have none). `counts` = the accounts that are coming (talkOverview's attendingCount).
+ * "Setup ready" once an own event's setup is approved, "signups closed", "29 signed up · raid 2 9 / 20"
+ * once the places are taken (the next raid is being filled), "17 / 25 signed up", or just "17 signed up"
+ * without a size (Raid-Helper rows have none). `counts` = the accounts that are coming (talkOverview's attendingCount).
  * `emojis` (optional) puts the setup icon in front of "Setup ready".
  */
 function fillLine(event, counts, lang, now, emojis) {
@@ -133,7 +148,10 @@ function fillLine(event, counts, lang, now, emojis) {
     const deadline = Number(event.signupDeadline) || 0;
     if (event.signupsClosed === true || (deadline && Math.floor(now / 1000) > deadline)) return tr(lang, "signups closed");
     if (!size) return tr(lang, "{count} signed up", { count: counts });
-    if (counts >= size) return tr(lang, "{count} signed up · signups open", { count: counts });
+    if (counts >= size) {
+        const { number, taken } = nextRaid(counts, size);
+        return tr(lang, "{count} signed up · raid {number} {taken} / {size}", { count: counts, number, taken, size });
+    }
     return tr(lang, "{count} / {size} signed up", { count: counts, size });
 }
 

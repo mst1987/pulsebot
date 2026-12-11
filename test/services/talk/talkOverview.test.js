@@ -504,8 +504,8 @@ describe("services/talk/talkOverview — buildOverviewMessage", () => {
             expect(say({ size: 10, signUps: signed(3) })).toContain("3 / 10 signed up");
             // 28 entries: 26 signed, 2 late — one of the late ones is a second character of a signed account
             const twice = { userId: "signed-3", specName: "Holy", status: "late" };
-            expect(say({ size: 25, signUps: [...signed(26), ...signed(1, "late"), twice, ...signed(2, "tentative"), ...signed(1, "absence")] })).toContain("27 signed up · signups open");
-            expect(say({ size: 10, overflow: "waitlist", signUps: signed(10) })).toContain("10 signed up · signups open");
+            expect(say({ size: 25, signUps: [...signed(26), ...signed(1, "late"), twice, ...signed(2, "tentative"), ...signed(1, "absence")] })).toContain("27 signed up · raid 2 2 / 25");
+            expect(say({ size: 10, overflow: "waitlist", signUps: signed(10) })).toContain("10 signed up · raid 2 0 / 10");
             expect(say({ size: 10, setupDone: true, signUps: signed(12) })).toContain("Setup ready");
             expect(say({ size: 10, signupsClosed: true, signUps: signed(3) })).toContain("signups closed");
         });
