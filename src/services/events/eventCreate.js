@@ -498,7 +498,7 @@ async function publishOwnEvent(eventId, body) {
     const discordEventError = warningOf(await discordEvent.createForEvent(eventId).catch((e) => ({ warning: (e && e.message) || "Fehler" })));
     scheduleOverviewSync();
     // A PuG server's newest raids (docs/discord-servers.md); debounced, so a series posts one message.
-    scheduleNewestRaids();
+    scheduleNewestRaids({ since: (eventStore.getEvent(eventId) || {}).createdAt });
     // "Beim Anlegen ankündigen" (#306): the category's switch unless the body
     // names its own. It runs after the signup message so the ping can link it,
     // and it never fails the create — a refused post comes back as announceError.

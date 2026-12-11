@@ -128,6 +128,9 @@ describe("services/events/eventCreate", () => {
         expect(scheduleOverviewSync).toHaveBeenCalledWith();
         // a PuG server's newest raids, debounced inside (a series ends in one message)
         expect(scheduleNewestRaids).toHaveBeenCalledTimes(1);
+        // with the raid's creation time, so a channel seen first in that run still counts it
+        expect(scheduleNewestRaids).toHaveBeenCalledWith({ since: stored.createdAt });
+        expect(stored.createdAt).toEqual(expect.any(Number));
         // absences and attendances of the period sign raiders off / up
         expect(availability.applyToEvent).toHaveBeenCalledWith(result.body.id);
     });

@@ -7,14 +7,18 @@ let mockLinks = [];
 let mockEvents = [];
 let mockChannels = {};
 let mockFailFetch = null;
+let mockGuildOf = {};
+let mockDefaultGuild = "";
+let mockCategoryMap = {};
 jest.mock("../../../src/logger", () => ({ ...mockLog, child: () => mockLog }));
 jest.mock("../../../src/services/discord/discord", () => ({
     isOnline: () => mockOnline,
     fetchTextChannel: jest.fn(async (id) => {
         if (mockFailFetch) throw mockFailFetch;
-        if (!mockChannels[id]) mockChannels[id] = mockChannel(id);
+        if (!mockChannels[id]) mockChannels[id] = mockChannel(id, mockGuildOf[id] || mockDefaultGuild);
         return mockChannels[id];
     }),
+    getChannelCategoryMap: jest.fn((gid) => mockCategoryMap[gid] || {}),
 }));
 jest.mock("../../../src/services/discord/roles/guildRoles", () => ({ links: () => mockLinks }));
 jest.mock("../../../src/stores/events/raidOverviewStore", () => ({
@@ -31,10 +35,11 @@ jest.mock("../../../src/services/discord/linkCheck", () => ({
 }));
 
 /** A text channel whose messages the test can read back. */
-function mockChannel(id) {
+function mockChannel(id, guildId) {
     let next = 0;
     const channel = {
         id,
+        guildId,
         sent: [],
         deleted: [],
         edited: [],
@@ -113,6 +118,9 @@ describe("services/talk/newestRaids", () => {
         mockEvents = [];
         mockChannels = {};
         mockFailFetch = null;
+        mockGuildOf = { [LINK_CHANNEL]: MAIN };
+        mockDefaultGuild = PUG;
+        mockCategoryMap = {};
         seq = 0;
     });
 
@@ -379,6 +387,116 @@ describe("services/talk/newestRaids", () => {
         });
     });
 
+    describe("safety", () => {
+        it("sends nothing into a channel that lies on another server (Falle #22) and logs it once", async () => {
+            mockOverviews = [];
+            mockLinks = [{ from: PUG, to: MAIN, channelId: LINK_CHANNEL }];
+            mockGuildOf[LINK_CHANNEL] = OTHER;
+            await run(NOW);
+            mockEvents = [raid()];
+            const first = await run(NOW + 2 * HOUR);
+            await run(NOW + 3 * HOUR);
+            expect(first.results[0]).toMatchObject({ status: "error", error: "wrong_guild" });
+            expect(channel(LINK_CHANNEL).send).not.toHaveBeenCalled();
+            expect(store.getChannel(LINK_CHANNEL)).toMatchObject({ error: "wrong_guild", messageId: "" });
+            expect(mockLog.warn).toHaveBeenCalledTimes(1);
+        });
+
+        it("deletes nothing in a channel on another server when its target is gone, and keeps the record", async () => {
+            store.setChannel(OV_CHANNEL, { guildId: PUG, messageId: "m1", since: NOW });
+            mockOverviews = [];
+            mockGuildOf[OV_CHANNEL] = OTHER;
+            const result = await run(NOW);
+            expect(result.results).toEqual([{ channelId: OV_CHANNEL, status: "error", error: "wrong_guild" }]);
+            expect(channel(OV_CHANNEL).messages.fetch).not.toHaveBeenCalled();
+            expect(store.getChannel(OV_CHANNEL)).toMatchObject({ messageId: "m1", error: "wrong_guild" });
+        });
+
+        it("keeps the record of a dropped target on an unclear failure (no text channel), forgets it on 404", async () => {
+            store.setChannel(OV_CHANNEL, { guildId: PUG, messageId: "m1", since: NOW });
+            mockOverviews = [];
+            mockFailFetch = Object.assign(new Error("Kanal nicht gefunden oder kein Textkanal."), { code: "channel_not_found" });
+            await run(NOW);
+            expect(store.getChannel(OV_CHANNEL)).toMatchObject({ messageId: "m1" });
+            mockFailFetch = Object.assign(new Error("Not Found"), { status: 404 });
+            await run(NOW + HOUR);
+            expect(store.getChannel(OV_CHANNEL)).toBeNull();
+        });
+
+        it("keeps the old message when sending the new one fails, and tries again on the next run", async () => {
+            await run(NOW);
+            const first = raid();
+            mockEvents = [first];
+            await run(NOW + 2 * HOUR);
+            const ch = channel(OV_CHANNEL);
+            const oldId = ch.sent[0].id;
+            const before = store.getChannel(OV_CHANNEL);
+            mockEvents = [first, raid({ createdAt: NOW + 3 * HOUR })];
+            ch.send.mockRejectedValueOnce(new Error("Missing Permissions"));
+            const failed = await run(NOW + 4 * HOUR);
+            expect(failed.results[0]).toMatchObject({ status: "error", error: "Missing Permissions" });
+            expect([...ch.messages.keys()]).toEqual([oldId]);
+            expect(store.getChannel(OV_CHANNEL)).toEqual({ ...before, error: "Missing Permissions" });
+
+            const retried = await run(NOW + 5 * HOUR);
+            expect(retried.results[0]).toMatchObject({ status: "posted" });
+            expect([...ch.messages.keys()]).toEqual([ch.sent[1].id]);
+            expect(ch.deleted).toEqual([oldId]);
+        });
+
+        it("remembers the new message although deleting the old one fails", async () => {
+            await run(NOW);
+            const first = raid();
+            mockEvents = [first];
+            await run(NOW + 2 * HOUR);
+            const ch = channel(OV_CHANNEL);
+            const fetchOld = ch.messages.fetch;
+            ch.messages.fetch = jest.fn(async () => {
+                throw new Error("Missing Access");
+            });
+            mockEvents = [first, raid({ createdAt: NOW + 3 * HOUR })];
+            const result = await run(NOW + 4 * HOUR);
+            ch.messages.fetch = fetchOld;
+            expect(result.results[0]).toMatchObject({ status: "posted", messageId: ch.sent[1].id });
+            expect(store.getChannel(OV_CHANNEL)).toMatchObject({ messageId: ch.sent[1].id, postedAt: NOW + 4 * HOUR, error: "" });
+            expect(mockLog.warn).toHaveBeenCalledTimes(1);
+        });
+
+        it("writes the record only when something changed", async () => {
+            await run(NOW);
+            mockEvents = [raid()];
+            await run(NOW + 2 * HOUR);
+            const spy = jest.spyOn(store, "setChannel");
+            const unchanged = await run(NOW + 3 * HOUR);
+            mockEvents = [];
+            await run(NOW + 4 * HOUR); // emptied: written
+            const writes = spy.mock.calls.length;
+            const idle = await run(NOW + 5 * HOUR);
+            expect(unchanged.results[0].status).toBe("unchanged");
+            expect(idle.results[0].status).toBe("idle");
+            expect(writes).toBe(1);
+            expect(spy.mock.calls.length).toBe(writes);
+            spy.mockRestore();
+        });
+
+        it("groups a raid by the live category of its channel, like the raid overviews", async () => {
+            mockOverviews = [
+                { guildId: PUG, channelId: OV_CHANNEL, categoryId: CAT },
+                { guildId: PUG, channelId: SERVER_CHANNEL, scope: "server" },
+            ];
+            const cfg = { ...config, categoryServerOverview: { [CAT2]: false } };
+            const moved = raid({ title: "Verschoben" });
+            mockCategoryMap = { [PUG]: { [moved.channelId]: { categoryId: CAT2 } } };
+            mockEvents = [moved];
+            expect(freshRaids(cfg, NOW)[0].categoryId).toBe(CAT2);
+            await runSync({ now: NOW, config: cfg });
+            mockEvents = [moved, raid({ createdAt: NOW + 2 * HOUR, title: "Bleibt" })];
+            await runSync({ now: NOW + 3 * HOUR, config: cfg });
+            expect(textOf(channel(OV_CHANNEL).sent[0].payload)).not.toContain("Verschoben");
+            expect(textOf(channel(SERVER_CHANNEL).sent[0].payload)).not.toContain("Verschoben");
+        });
+    });
+
     describe("runs", () => {
         afterEach(() => {
             newestRaids.stopNewestRaids();
@@ -391,6 +509,50 @@ describe("services/talk/newestRaids", () => {
             expect(a.status).toBe("done");
             expect(b.status).toBe("done");
             expect(getConfig).toHaveBeenCalled();
+        });
+
+        it("sends once when two runs start at the same time", async () => {
+            getConfig.mockReturnValue(config);
+            store.setChannel(OV_CHANNEL, { guildId: PUG, since: NOW });
+            mockEvents = [raid()];
+            await Promise.all([
+                newestRaids.syncNewestRaids({ now: NOW + 2 * HOUR }),
+                newestRaids.syncNewestRaids({ now: NOW + 2 * HOUR }),
+            ]);
+            expect(channel(OV_CHANNEL).send).toHaveBeenCalledTimes(1);
+        });
+
+        it("counts the raid behind a nudge in a channel seen for the first time", async () => {
+            jest.useFakeTimers();
+            getConfig.mockReturnValue(config);
+            const ev = raid({ createdAt: Date.now() - 1000, startTime: Math.floor(Date.now() / 1000) + 72 * 3600 });
+            mockEvents = [ev];
+            newestRaids.scheduleNewestRaids({ since: ev.createdAt });
+            await jest.advanceTimersByTimeAsync(newestRaids.DEBOUNCE_MS);
+            expect(store.getChannel(OV_CHANNEL)).toMatchObject({ since: ev.createdAt });
+            expect(channel(OV_CHANNEL).send).toHaveBeenCalledTimes(1);
+        });
+
+        it("counts raids created after the job started, but not older ones, on the first sweep", async () => {
+            jest.useFakeTimers();
+            getConfig.mockReturnValue(config);
+            const started = Date.now();
+            const older = raid({ createdAt: started - 1000, startTime: Math.floor(started / 1000) + 72 * 3600, title: "Davor" });
+            mockEvents = [older];
+            newestRaids.startNewestRaids({ intervalMs: 60 * 60 * 1000, firstDelayMs: 1000 });
+            await jest.advanceTimersByTimeAsync(1000);
+            expect(channel(OV_CHANNEL)).toBeUndefined();
+            expect(store.getChannel(OV_CHANNEL).since).toBe(started);
+
+            store.removeChannel(OV_CHANNEL);
+            newestRaids.stopNewestRaids();
+            newestRaids.startNewestRaids({ intervalMs: 60 * 60 * 1000, firstDelayMs: 1000 });
+            const restart = Date.now();
+            mockEvents = [older, raid({ createdAt: restart + 500, startTime: Math.floor(restart / 1000) + 72 * 3600, title: "Danach" })];
+            await jest.advanceTimersByTimeAsync(1000);
+            const text = textOf(channel(OV_CHANNEL).sent[0].payload);
+            expect(text).toContain("Danach");
+            expect(store.getChannel(OV_CHANNEL).since).toBe(restart);
         });
 
         it("collapses a burst of nudges into one run after the pause", async () => {

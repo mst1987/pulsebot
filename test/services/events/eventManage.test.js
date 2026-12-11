@@ -20,6 +20,7 @@ jest.mock("../../../src/services/discord/discordChannels", () => ({
 jest.mock("../../../src/services/discord/channelNaming", () => ({ ...jest.requireActual("../../../src/services/discord/channelNaming"), deriveChannelName: jest.fn() }));
 jest.mock("../../../src/services/events/eventMessage", () => ({ refreshEventMessage: jest.fn(async () => null) }));
 jest.mock("../../../src/services/talk/talkOverview", () => ({ scheduleOverviewSync: jest.fn() }));
+jest.mock("../../../src/services/talk/newestRaids", () => ({ scheduleNewestRaids: jest.fn() }));
 jest.mock("../../../src/services/discord/pingDelivery", () => ({
     deliverUserPing: jest.fn(async () => ({})),
     sendDms: jest.fn(async (ids) => ({ sent: ids, failed: [] })),
@@ -45,6 +46,7 @@ const channelNaming = require("../../../src/services/discord/channelNaming");
 const { refreshEventMessage } = require("../../../src/services/events/eventMessage");
 const { refreshSetupMessage } = require("../../../src/services/setup/setupMessage");
 const { scheduleOverviewSync } = require("../../../src/services/talk/talkOverview");
+const { scheduleNewestRaids } = require("../../../src/services/talk/newestRaids");
 const { deliverUserPing, sendDms } = require("../../../src/services/discord/pingDelivery");
 const { cardText, cardColor } = require("../../helpers/cardText");
 const { KIND_COLORS } = require("../../../src/utils/discord/card");
@@ -176,6 +178,7 @@ describe("moving an event", () => {
         expect(reminderStore.getSent(event.id).missing).toBeUndefined();
         expect(refreshEventMessage).toHaveBeenCalledWith(event.id);
         expect(scheduleOverviewSync).toHaveBeenCalled();
+        expect(scheduleNewestRaids).toHaveBeenCalled();
         expect(deliverUserPing).toHaveBeenCalledWith(expect.objectContaining({ userIds: [RAIDER], text: expect.any(Function) }));
         // #894: always the raid's server, there is no target any more
         expect(deliverUserPing.mock.calls[0][0]).not.toHaveProperty("target");
@@ -327,6 +330,7 @@ describe("cancelling an event", () => {
         expect(archiveStore.listArchived("g1")).toEqual([expect.objectContaining({ channelId: "c1", by: ORGA.id })]);
         expect(refreshEventMessage).toHaveBeenCalledWith(event.id);
         expect(scheduleOverviewSync).toHaveBeenCalled();
+        expect(scheduleNewestRaids).toHaveBeenCalled();
         expect(ev.log.at(-1)).toMatchObject({ action: "cancel", byName: "Orga", detail: expect.stringContaining("Kanal archiviert") });
 
         // nobody signs up any more — not even the orga — and nothing else can be done to it
@@ -352,6 +356,7 @@ describe("cancelling an event", () => {
         const result = await manage.reopenEvent({ guildId: "g1", eventId: event.id, user: ORGA, byName: "Orga" });
         expect(result.body.message).toMatch(/Archiv/);
         expect(eventStore.getEvent(event.id)).toMatchObject({ status: "active", signupsClosed: false, cancel: null });
+        expect(scheduleNewestRaids).toHaveBeenCalledTimes(2);
         expect((await manage.reopenEvent({ guildId: "g1", eventId: event.id, user: ORGA })).error.code).toBe("unchanged");
         expect(eventStore.getEvent(event.id).log.map((l) => l.action)).toEqual(["cancel", "reopen"]);
     });
@@ -402,6 +407,7 @@ describe("deleting an event", () => {
         expect(sendDms).not.toHaveBeenCalled();
         expect(discordChannels.archiveChannel).not.toHaveBeenCalled();
         expect(scheduleOverviewSync).toHaveBeenCalled();
+        expect(scheduleNewestRaids).toHaveBeenCalled();
         // who deleted what goes to the console — the event's own log is gone
         expect(logSpy).toHaveBeenCalledWith(expect.stringMatching(/Event eh-\S+ „SSC \+ TK“ .*gelöscht von Orga/));
         expect((await manage.deleteEvent({ guildId: "g1", eventId: event.id, user: ORGA })).error.code).toBe("not_found");

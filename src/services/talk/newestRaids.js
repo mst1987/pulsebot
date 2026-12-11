@@ -16,18 +16,24 @@
 //
 // Per channel (newestRaidsStore.js), on every run:
 //   1. a raid it never announced and created after the channel became a target
-//      (`since`): the old message goes, a new one lists every fresh raid.
+//      (`since`): a new message lists every fresh raid, then the old one goes
+//      (sending fails: the old one stays, the next run tries again).
 //   2. else the message has stood 48 hours: it goes, without a successor.
 //   3. else what it lists changed (a raid cancelled, renamed, started): edited
 //      in place; nothing left = deleted.
 //   A channel that is no target any more loses its message and its record.
+//   Every channel must lie on the server it is expected on (Falle #22), else
+//   nothing is sent and the record keeps the error `wrong_guild`.
 // `since` is why the first run after the deploy (and a newly linked channel)
 // posts nothing for raids that already exist: only a raid created later starts
-// a message - and that one then lists the older fresh raids too.
+// a message - and that one then lists the older fresh raids too. A channel seen
+// first gets the start of the job in this process resp. the creation of the
+// raid that nudged the run as `since`, so that raid still counts.
 //
-// Runs: a debounced nudge after an event is created (eventCreate.js, 30 s, so a
-// series ends in one message) and a sweep every 5 minutes (web/http/jobs.js).
-// One run at a time; nothing while the bot is offline.
+// Runs: a debounced nudge after an event is created, edited, cancelled, reopened
+// or deleted (eventCreate.js, eventManage.js; 30 s, so a series ends in one
+// message) and a sweep every 5 minutes (web/http/jobs.js). One run at a time;
+// nothing while the bot is offline.
 const discord = require("../discord/discord");
 const guildRoles = require("../discord/roles/guildRoles");
 const linkCheck = require("../discord/linkCheck");
@@ -56,9 +62,31 @@ function isUnknownMessage(e) {
     return !!(e && (e.code === 10008 || /unknown message/i.test(e.message || "")));
 }
 
+/** Only a channel Discord says is gone (10003 / 404) counts as missing; anything unclear keeps the record. */
 function isMissingChannel(e) {
-    return !!(e && (e.code === "channel_not_found" || e.code === 10003 || /unknown channel/i.test(e.message || "")));
+    return !!(e && (e.code === 10003 || e.status === 404 || e.httpStatus === 404));
 }
+
+const WRONG_GUILD = "wrong_guild";
+
+/**
+ * The text channel of a target, but only on the server it is expected on (link: `to`, overview: its
+ * guildId). Channels of links and overviews are not bound to their server when saved (Falle #22).
+ */
+async function channelOf(channelId, guildId) {
+    const channel = await discord.fetchTextChannel(channelId, CHANNEL_MISSING);
+    if (!guildId || String(channel.guildId || "") !== String(guildId)) {
+        throw Object.assign(new Error("Kanal liegt auf einem anderen Server."), { code: WRONG_GUILD });
+    }
+    return channel;
+}
+
+const errorText = (e, fallback) => (e && e.code === WRONG_GUILD ? WRONG_GUILD : (e && e.message) || fallback);
+
+const sameAnnounced = (a, b) => {
+    const ka = Object.keys(a || {});
+    return ka.length === Object.keys(b || {}).length && ka.every((k) => (b || {})[k] === a[k]);
+};
 
 /**
  * Every channel a PuG server's newest raids go to: channelId ->
@@ -69,7 +97,7 @@ function targetsOf(config, { overviews = raidOverviewStore.listOverviews(), link
     const targets = new Map();
     const add = (channelId, guildId, lang, accepts) => {
         const id = str(channelId);
-        if (!id) return;
+        if (!id || !str(guildId)) return;
         if (!targets.has(id)) targets.set(id, { channelId: id, guildId: str(guildId), lang, accepts: [] });
         targets.get(id).accepts.push(accepts);
     };
@@ -95,13 +123,32 @@ function targetsOf(config, { overviews = raidOverviewStore.listOverviews(), link
     return targets;
 }
 
-/** The own events of the PuG servers created in the last 72 hours that are still ahead and shown. */
+/** The live channel -> category map of a server; empty when the bot does not see it. */
+function categoryMapOf(guildId) {
+    try {
+        return discord.getChannelCategoryMap(guildId) || {};
+    } catch {
+        return {};
+    }
+}
+
+/**
+ * The own events of the PuG servers created in the last 72 hours that are still ahead and shown. Their
+ * category is the one the raid overviews group them by (eventSources placement): the live category of the
+ * raid's channel first, the stored one second.
+ */
 function freshRaids(config, now = Date.now()) {
     const nowSec = Math.floor(now / 1000);
     const cutoff = now - FRESH_MS;
-    return pugServerIds(config).flatMap((gid) => eventStore.listEvents(gid, {
-        where: (raw) => (Number(raw.createdAt) || 0) >= cutoff && raw.status !== "cancelled",
-    })).filter((e) => (Number(e.startTime) || 0) > nowSec
+    return pugServerIds(config).flatMap((gid) => {
+        const catMap = categoryMapOf(gid);
+        return eventStore.listEvents(gid, {
+            where: (raw) => (Number(raw.createdAt) || 0) >= cutoff && raw.status !== "cancelled",
+        }).map((e) => {
+            const meta = catMap[e.channelId];
+            return meta && meta.categoryId ? { ...e, categoryId: meta.categoryId } : e;
+        });
+    }).filter((e) => (Number(e.startTime) || 0) > nowSec
         && !isRaidSibling(e)
         && isVersionVisible(versionOfEvent(e, { config }), config));
 }
@@ -123,18 +170,22 @@ async function deleteMessage(channel, messageId) {
 }
 
 /** One channel's run, following the steps above. Returns its result. */
-async function syncChannel(target, raids, { now }) {
+async function syncChannel(target, raids, { now, since = now }) {
     let entry = store.getChannel(target.channelId);
-    if (!entry) entry = store.setChannel(target.channelId, { guildId: target.guildId, since: now });
+    if (!entry) entry = store.setChannel(target.channelId, { guildId: target.guildId, since });
     const base = { channelId: target.channelId, guildId: target.guildId };
     const mine = raids.filter((e) => target.accepts.some((fn) => fn(e)));
     const announced = recentAnnounced(entry.announced, now);
-    const isNew = mine.some((e) => !announced[e.id] && (Number(e.createdAt) || 0) > entry.since);
+    const isNew = mine.some((e) => !announced[e.id] && (Number(e.createdAt) || 0) >= (Number(entry.since) || 0));
     const cleared = { messageId: "", eventIds: [], hash: "" };
+    // nothing to do but the bookkeeping: written only when it changed
+    const keep = () => {
+        if (!sameAnnounced(announced, entry.announced) || entry.error) store.setChannel(target.channelId, { announced, error: "" });
+    };
     try {
         if (isNew) {
-            const channel = await discord.fetchTextChannel(target.channelId, CHANNEL_MISSING);
-            if (entry.messageId) await deleteMessage(channel, entry.messageId);
+            // the new message first: when sending fails, the old one stays and the next run tries again
+            const channel = await channelOf(target.channelId, target.guildId);
             const payload = buildNewestRaidsMessage(mine, { lang: target.lang });
             const posted = await channel.send(payload);
             for (const e of mine) announced[e.id] = Number(e.createdAt) || now;
@@ -142,15 +193,22 @@ async function syncChannel(target, raids, { now }) {
                 guildId: target.guildId, messageId: posted.id, postedAt: now, eventIds: mine.map((e) => e.id),
                 announced, hash: payloadHash(payload, target.lang), error: "",
             });
+            if (entry.messageId) {
+                try {
+                    await deleteMessage(channel, entry.messageId);
+                } catch (e) {
+                    logger.warn(`Kanal ${target.channelId}: alte Nachricht nicht gelöscht: ${(e && e.message) || e}`);
+                }
+            }
             return { ...base, status: "posted", messageId: posted.id };
         }
         if (!entry.messageId) {
-            store.setChannel(target.channelId, { guildId: target.guildId, announced, error: "" });
+            keep();
             return { ...base, status: "idle" };
         }
         const expired = now - entry.postedAt >= LIFETIME_MS;
         if (expired || !mine.length) {
-            const channel = await discord.fetchTextChannel(target.channelId, CHANNEL_MISSING);
+            const channel = await channelOf(target.channelId, target.guildId);
             await deleteMessage(channel, entry.messageId);
             store.setChannel(target.channelId, { ...cleared, announced, error: "" });
             return { ...base, status: expired ? "expired" : "emptied" };
@@ -158,10 +216,10 @@ async function syncChannel(target, raids, { now }) {
         const payload = buildNewestRaidsMessage(mine, { lang: target.lang });
         const hash = payloadHash(payload, target.lang);
         if (hash === entry.hash) {
-            store.setChannel(target.channelId, { announced, error: "" });
+            keep();
             return { ...base, status: "unchanged", messageId: entry.messageId };
         }
-        const channel = await discord.fetchTextChannel(target.channelId, CHANNEL_MISSING);
+        const channel = await channelOf(target.channelId, target.guildId);
         const message = await channel.messages.fetch(entry.messageId);
         await message.edit(payload);
         store.setChannel(target.channelId, { eventIds: mine.map((e) => e.id), announced, hash, error: "" });
@@ -172,26 +230,33 @@ async function syncChannel(target, raids, { now }) {
             store.setChannel(target.channelId, { ...cleared, announced, error: "" });
             return { ...base, status: "forgotten" };
         }
-        const message = (e && e.message) || "Neueste Raids konnten nicht aktualisiert werden.";
+        const message = errorText(e, "Neueste Raids konnten nicht aktualisiert werden.");
         // logged once per failure, not on every sweep
-        if (entry.error !== message) logger.warn(`Kanal ${target.channelId}: ${message}`);
-        store.setChannel(target.channelId, { error: message });
+        if (entry.error !== message) {
+            logger.warn(`Kanal ${target.channelId}: ${e && e.code === WRONG_GUILD ? e.message : message}`);
+            store.setChannel(target.channelId, { error: message });
+        }
         return { ...base, status: "error", error: message };
     }
 }
 
-/** A channel that is no target any more: its message goes, then its record. */
+/**
+ * A channel that is no target any more: its message goes, then its record. A channel Discord says is gone
+ * (10003/404) is forgotten too; on any other failure (or a channel on another server) the record stays.
+ */
 async function dropChannel(entry) {
     try {
         if (entry.messageId) {
-            const channel = await discord.fetchTextChannel(entry.channelId, CHANNEL_MISSING);
+            const channel = await channelOf(entry.channelId, entry.guildId);
             await deleteMessage(channel, entry.messageId);
         }
     } catch (e) {
         if (!isMissingChannel(e)) {
-            const message = (e && e.message) || "Nachricht nicht gelöscht.";
-            if (entry.error !== message) logger.warn(`Kanal ${entry.channelId} (kein Ziel mehr): ${message}`);
-            store.setChannel(entry.channelId, { error: message });
+            const message = errorText(e, "Nachricht nicht gelöscht.");
+            if (entry.error !== message) {
+                logger.warn(`Kanal ${entry.channelId} (kein Ziel mehr): ${e && e.code === WRONG_GUILD ? e.message : message}`);
+                store.setChannel(entry.channelId, { error: message });
+            }
             return { channelId: entry.channelId, status: "error", error: message };
         }
     }
@@ -199,14 +264,26 @@ async function dropChannel(entry) {
     return { channelId: entry.channelId, status: "dropped" };
 }
 
+// The earliest moment a channel seen for the first time may count raids from (its `since`): the start of the
+// job in this process, or the creation of the raid that nudged the run. Consumed by the next run.
+let seedFloor = null;
+
+function lowerSeedFloor(at) {
+    const t = Number(at);
+    if (!Number.isFinite(t) || t <= 0) return;
+    seedFloor = seedFloor === null ? t : Math.min(seedFloor, t);
+}
+
 async function runSync({ now = Date.now(), config = getConfig() } = {}) {
     if (!discord.isOnline()) return { status: "offline", results: [] };
+    const since = seedFloor === null ? now : Math.min(now, seedFloor);
+    seedFloor = null;
     const targets = targetsOf(config);
     const raids = freshRaids(config, now);
     // the raid channels' state (link or "channel missing") before the lines are built
     if (targets.size && raids.length) await linkCheck.checkChannels(raids.map((e) => ({ guildId: e.guildId, channelId: e.channelId })));
     const results = [];
-    for (const target of targets.values()) results.push(await syncChannel(target, raids, { now }));
+    for (const target of targets.values()) results.push(await syncChannel(target, raids, { now, since }));
     for (const entry of store.listChannels()) {
         if (!targets.has(entry.channelId)) results.push(await dropChannel(entry));
     }
@@ -224,8 +301,12 @@ function syncNewestRaids(opts = {}) {
 
 let debounceTimer = null;
 
-/** Sync after a pause; a burst of created events (a series) collapses into one run. */
-function scheduleNewestRaids({ delayMs = DEBOUNCE_MS } = {}) {
+/**
+ * Sync after a pause; a burst of nudges (a series, a cancel) collapses into one run. `since`: the creation
+ * time of the raid behind the nudge, so a channel seen for the first time in that run still counts it.
+ */
+function scheduleNewestRaids({ delayMs = DEBOUNCE_MS, since } = {}) {
+    lowerSeedFloor(since === undefined ? Date.now() : since);
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
         debounceTimer = null;
@@ -240,6 +321,7 @@ let stopFn = null;
 /** The sweep every `intervalMs` (the first after `firstDelayMs`, once the bot is logged in). Idempotent. */
 function startNewestRaids({ intervalMs = SWEEP_MS, firstDelayMs = 60 * 1000 } = {}) {
     if (stopFn) return stopFn;
+    lowerSeedFloor(Date.now());
     const run = () => syncNewestRaids().catch((e) => logger.error(e.message));
     const first = setTimeout(run, firstDelayMs);
     if (first.unref) first.unref();
@@ -250,6 +332,7 @@ function startNewestRaids({ intervalMs = SWEEP_MS, firstDelayMs = 60 * 1000 } = 
         clearInterval(interval);
         clearTimeout(debounceTimer);
         debounceTimer = null;
+        seedFloor = null;
         stopFn = null;
     };
     return stopFn;

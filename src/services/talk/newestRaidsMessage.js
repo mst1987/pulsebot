@@ -17,7 +17,7 @@ const { ContainerBuilder, MessageFlags, TextDisplayBuilder } = require("discord.
 const { embedAccentColor } = require("../../config/variables");
 const { tr } = require("../../utils/i18n/botText");
 const { discordTimestamp } = require("../../utils/time");
-const { dayLabel, TEXT_BUDGET } = require("../events/overview/raidOverviewPanel");
+const { dayLabel, plain, TEXT_BUDGET } = require("../events/overview/raidOverviewPanel");
 const { plainCategoryName } = require("../../utils/signup/availabilityDialog");
 const linkCheck = require("../discord/linkCheck");
 
@@ -26,11 +26,6 @@ const MORE = "+{count} more";
 const CHANNEL_MISSING = "channel missing";
 // No wall of raids: a series of a whole month is read in the channel itself.
 const MAX_LINES = 25;
-
-/** Markdown that would break a line (bold, links) taken out of a title. */
-function plain(text) {
-    return String(text || "").replace(/[*_`~|[\]\\]/g, "").replace(/\s+/g, " ").trim();
-}
 
 /** The channel part of a line: a link only when the channel works, "channel missing" when it is gone, else its name. */
 function channelPart(event, { channelInfo, lang }) {
