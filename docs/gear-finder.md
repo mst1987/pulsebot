@@ -39,6 +39,25 @@ Fixture. Bausteine: `adb.js` (DBCache.bin lesen), `csv.js`/`tables.js` (Tabellen
 Nur Rüstung (`cls` 4) und Waffen (`cls` 2) mit Ausrüstungsplatz. `classes` ist die `AllowableClass`-Maske
 (-1 oder 0 = alle), `de` ist `null`, wenn der Cache keinen deutschen Namen kennt.
 
+## Raid-Ladebildschirme (`npm run forever:raidart`)
+
+`scripts/forever-raidart/build.js [--client <WoW-Ordner>] [--product wowf] [--flavor _forever_] [--out <ordner>]`
+holt die Ladebildschirme der Forever-Raids aus dem installierten Client und schreibt
+`data/cache/forever-raidart/<instanceId>.jpg` (höchstens 1280 px breit, unter 900 KB). **Die Bilder gehören Blizzard
+und kommen nie ins Repo**; der Client wird nur gelesen und darf dabei laufen.
+
+- **Kette:** wago.tools `Map.csv` zum Client-Build (Map → `LoadingScreenID`, Download-Cache wie beim Item-Generator)
+  → `LoadingScreens.db2` (FileDataID 1266541) aus dem CASC des Clients → Bild-FileDataID (`MainImageFileDataID`,
+  sonst die alten Wide-/Narrow-Felder) → BLP2 → durchsichtige Balken abschneiden → JPEG (eigener Encoder, keine
+  Abhängigkeit).
+- **Verschlüsselung:** neue Zeilen und Bilder sind mit TACT-Schlüsseln verschlüsselt. Die Schlüssel kommen aus dem
+  Client selbst (`TactKey.db2`/`TactKeyLookup.db2` plus Hotfix-Cache `<flavor>/Cache/ADB/enUS/DBCache.bin`); fehlt
+  einer, nennt das Skript seinen Namen.
+- **Zuordnung** in `INSTANCES`: `forever-barrow` → Map 3052, `forever-hyjal` → Map 2981, `forever-ony` → Map 249.
+  Forever hat keine eigene Onyxia-Map, dort kommt der klassische Ladebildschirm (512×512).
+- Bausteine: `casc.js` (Build-Info, Encoding, Root, Index, Daten), `blte.js` + `salsa20.js`, `db2.js` (WDC5),
+  `tactKeys.js`, `blp.js`, `image.js`, `jpeg.js`.
+
 ## Upload (System, nur Super-Admins)
 
 - `GET /api/system/forever-items` → `{ present, count, build, uploadedAt, uploadedBy }`.

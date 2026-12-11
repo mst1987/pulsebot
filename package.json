@@ -33,7 +33,8 @@
         "backup:list": "node scripts/backup/list.js",
         "backup:restore": "node scripts/backup/restore.js",
         "backup:restore-test": "node scripts/backup/restore-test.js",
-        "forever:items": "node scripts/forever-items/build.js"
+        "forever:items": "node scripts/forever-items/build.js",
+        "forever:raidart": "node scripts/forever-raidart/build.js"
     },
     "nodemonConfig": {
         "ignore": [
