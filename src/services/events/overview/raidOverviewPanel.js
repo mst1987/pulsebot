@@ -13,6 +13,8 @@
 //                   <#channel> · [crown] led by <@leader>
 //                   (server overview: "10er · <#channel> · …", the raid's category first)
 //                   -# [fill bar of five app emojis] 17 / 25 signed up
+//                   (once the places are taken: "16 signed up · signups open", no bar;
+//                   an approved setup: "[icon] Setup ready" - never "full", that keeps people away)
 //   footer        "Updates itself · last change <t:…:t>"
 //
 // Raids that began and cancelled ones are left out. Discord allows 40 components
@@ -45,10 +47,10 @@ const MAX_IDS = 3;
 const MAX_RAIDS = 15;
 /** Discord: 40 components in all of one Components V2 message, the container and every nested one included. */
 const MAX_COMPONENTS = 40;
-/** The bar: five segments; below this share of the places it is grey, full is orange, in between green. */
+/** The bar: five segments; below this share of the places it is grey, otherwise green. Never orange: "full" keeps raiders away. */
 const BAR_SEGMENTS = 5;
 const BAR_LOW = 1 / 3;
-const BAR_FALLBACK = { g: "🟩", o: "🟧", n: "⬜", e: "▫️" };
+const BAR_FALLBACK = { g: "🟩", n: "⬜", e: "▫️" };
 /** Discord: 4000 characters of text in all text displays of one message; some room is left for the footer. */
 const TEXT_BUDGET = 3700;
 
@@ -78,17 +80,21 @@ function raidPicture(event) {
     return usableUrl(art) ? art : "";
 }
 
+/** Whether an own event has an approved setup (setupCore.approvedSetupOf, carried on the row as `setupDone`). */
+const setupDone = (event) => !!(event && event.setupDone);
+
 /**
  * The fill bar: five segments, as many filled as the signups fill the places (at least one
- * once somebody is in). Orange when full, grey while under a third, otherwise green.
- * "" without a size (Raid-Helper rows).
+ * once somebody is in). Grey while under a third, otherwise green. "" without a size
+ * (Raid-Helper rows), once the places are taken and once the setup stands: the bar of a
+ * "full" raid reads as "no point signing up" - the line says what matters.
  */
 function fillBar(event, counts, emojis) {
     const size = Number(event.size) || 0;
-    if (!size) return "";
+    if (!size || counts >= size || setupDone(event)) return "";
     const share = Math.min(1, Math.max(0, counts / size));
     const filled = counts > 0 ? Math.max(1, Math.round(share * BAR_SEGMENTS)) : 0;
-    const kind = share >= 1 ? "o" : share < BAR_LOW ? "n" : "g";
+    const kind = share < BAR_LOW ? "n" : "g";
     const seg = (k) => icon(emojis, `bar${k}`, BAR_FALLBACK[k]);
     return seg(kind).repeat(filled) + seg("e").repeat(BAR_SEGMENTS - filled);
 }
@@ -115,19 +121,19 @@ function idTitle(id, now, lang) {
 }
 
 /**
- * How full a raid is, from what the row knows: "signups closed", "10 / 10 full · waiting list open",
- * "17 / 25 signed up", or just "17 signed up" without a size (Raid-Helper rows have none).
- * `counts` = the accounts that are coming (talkOverview's attendingCount).
+ * Where a raid stands, from what the row knows - never "full", which keeps raiders from signing up:
+ * "Setup ready" once an own event's setup is approved, "signups closed", "16 signed up · signups open"
+ * once the places are taken, "17 / 25 signed up", or just "17 signed up" without a size (Raid-Helper
+ * rows have none). `counts` = the accounts that are coming (talkOverview's attendingCount).
+ * `emojis` (optional) puts the setup icon in front of "Setup ready".
  */
-function fillLine(event, counts, lang, now) {
+function fillLine(event, counts, lang, now, emojis) {
+    if (setupDone(event)) return `${emojis ? icon(emojis, "orgaapproved") : ""} ${tr(lang, "Setup ready")}`.trim();
     const size = Number(event.size) || 0;
     const deadline = Number(event.signupDeadline) || 0;
     if (event.signupsClosed === true || (deadline && Math.floor(now / 1000) > deadline)) return tr(lang, "signups closed");
     if (!size) return tr(lang, "{count} signed up", { count: counts });
-    if (counts >= size) {
-        const full = tr(lang, "{count} / {size} full", { count: counts, size });
-        return event.overflow === "waitlist" ? `${full} · ${tr(lang, "waiting list open")}` : full;
-    }
+    if (counts >= size) return tr(lang, "{count} signed up · signups open", { count: counts });
     return tr(lang, "{count} / {size} signed up", { count: counts, size });
 }
 
@@ -149,7 +155,7 @@ function raidLines(event, { lang, now, attending, emojis, server = false }) {
         event.channelId ? `<#${event.channelId}>` : "",
         leader ? `${icon(emojis, "leader")} ${tr(lang, "led by {leader}", { leader })}`.trim() : "",
     ].filter(Boolean).join(" · ");
-    const fill = [fillBar(event, counts, emojis), fillLine(event, counts, lang, now)].filter(Boolean).join(" ");
+    const fill = [fillBar(event, counts, emojis), fillLine(event, counts, lang, now, emojis)].filter(Boolean).join(" ");
     return [head, where, `-# ${fill}`].filter(Boolean).join("\n");
 }
 

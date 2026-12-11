@@ -6,8 +6,8 @@
 //   NEXT ID   Wed 14.10. – Tue 20.10.
 //   [WED 14] [THU 15] [FRI 16] [SAT 17] [SUN 18] [MON 19] [TUE 20]
 //
-// A day with a raid gets a border in the colour of its fill (green, orange when full, grey
-// under a third - the same rule as the fill bar of the text), the start time of its first
+// A day with a raid gets a border in the colour of its fill (green, grey under a third, never
+// orange for a full one - the same rule as the fill bar of the text), the start time of its first
 // raid, a tag per raid ("HYJAL", "KARA", "HYJAL + BT"; two raids a day stacked, a third
 // and more as "+n") and a thin fill bar. In the running ID the days already over are
 // dimmed and today is marked purple. Weekday names in the language of the category.
@@ -53,7 +53,8 @@ function fillState(event, counts) {
     const size = Number(event.size) || 0;
     if (!size) return { share: null, color: PALETTE.grey, size: 0 };
     const share = Math.min(1, Math.max(0, counts / size));
-    const color = share >= 1 ? PALETTE.orange : share < LOW_SHARE ? PALETTE.grey : PALETTE.green;
+    // never orange for a full raid: "full" keeps raiders from signing up (raidOverviewPanel's fill bar)
+    const color = share < LOW_SHARE ? PALETTE.grey : PALETTE.green;
     return { share, color, size };
 }
 

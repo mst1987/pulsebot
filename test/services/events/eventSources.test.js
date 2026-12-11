@@ -82,6 +82,16 @@ describe("services/events/eventSources", () => {
         expect(categoryName).toBe("Raids live");
     });
 
+    it("marks a raid whose setup is approved (setupDone), a draft or no setup is not", () => {
+        eventStore.listEvents.mockReturnValue([
+            ownEvent({ id: "eh-1", setup: { approved: { groups: [] } } }),
+            ownEvent({ id: "eh-2", setup: { status: "draft", groups: [] } }),
+            ownEvent({ id: "eh-3" }),
+        ]);
+        const rows = sources.ownEventGroupRows("g1", { catMap: {} }).map((r) => r.row);
+        expect(rows.map((r) => [r.id, r.setupDone])).toEqual([["eh-1", true], ["eh-2", false], ["eh-3", false]]);
+    });
+
     it("asks the store for upcoming events by default and for the lookback when given", () => {
         sources.ownEventGroupRows("g1", { now: 1000 * 1000 });
         expect(eventStore.listEvents).toHaveBeenCalledWith("g1", { sinceSeconds: 1000, siblings: true });

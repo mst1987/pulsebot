@@ -17,6 +17,7 @@ const { visibleRows, versionOfEvent } = require("../versions/mainVersion");
 const { signupEventIdOf, raidIndexOf } = require("../../utils/raidGroup");
 const { raidhelperActive, activeRaidhelperGuilds } = require("../../utils/raidhelper/servers");
 const { firstServerId, storedCategoryGuilds } = require("../discord/servers/serverOf");
+const { approvedSetupOf } = require("../setup/setupCore");
 
 const SOURCES = ["raidhelper", "eventhelper"];
 const DEFAULT_SOURCE = "raidhelper";
@@ -204,6 +205,8 @@ function planFields(ev) {
         color: ev.color || "", image: ev.image || { mode: "thumbnail", url: "" },
         // #288: readers skip or mark a cancelled event (reminders, talk overview).
         status: ev.status || "active", signupsClosed: !!ev.signupsClosed,
+        // an approved setup: the raid overviews read "Setup ready" instead of how full the raid is
+        setupDone: !!approvedSetupOf(ev),
         // the cancellation's reason and author, for the lists that mark a cancelled raid
         cancel: ev.cancel || null,
         // #811: a raid group — the first raid's id on every raid of it ("" = none) and the raid's place

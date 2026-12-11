@@ -96,10 +96,19 @@ describe("services/events/overview/raidOverviewPanel", () => {
             expect(fillLine({}, 4, "en", n)).toBe("4 signed up");
         });
 
-        it("says full, and whether the waiting list takes more", () => {
-            expect(fillLine({ size: 10 }, 10, "en", n)).toBe("10 / 10 full");
-            expect(fillLine({ size: 10, overflow: "waitlist" }, 12, "en", n)).toBe("12 / 10 full · waiting list open");
-            expect(fillLine({ size: 10, overflow: "waitlist" }, 10, "de", n)).toBe("10 / 10 voll · Warteliste offen");
+        it("never says full: once the places are taken it says the signup is open", () => {
+            expect(fillLine({ size: 10 }, 10, "en", n)).toBe("10 signed up · signups open");
+            expect(fillLine({ size: 10, overflow: "waitlist" }, 16, "en", n)).toBe("16 signed up · signups open");
+            expect(fillLine({ size: 10 }, 16, "de", n)).toBe("16 angemeldet · Anmeldung offen");
+            expect(fillLine({ size: 10 }, 16, "de", n)).not.toMatch(/voll|full/);
+        });
+
+        it("says the setup stands once it is approved, before closed or how full", () => {
+            expect(fillLine({ size: 10, setupDone: true }, 16, "de", n)).toBe("Setup steht");
+            expect(fillLine({ size: 10, setupDone: true, signupsClosed: true }, 4, "en", n)).toBe("Setup ready");
+            const icons = { eh_ui_orgaapproved: { id: "9", name: "eh_ui_orgaapproved" } };
+            expect(fillLine({ size: 10, setupDone: true }, 10, "en", n, icons)).toBe("<:eh_ui_orgaapproved:9> Setup ready");
+            expect(fillLine({ size: 10, setupDone: true }, 10, "en", n, {})).toBe("Setup ready");
         });
 
         it("says closed when the orga closed the signup or the deadline passed", () => {
@@ -215,14 +224,15 @@ describe("services/events/overview/raidOverviewPanel", () => {
             expect(bar(24)).toBe(e("g").repeat(5));
         });
 
-        it("is orange when full", () => {
-            expect(bar(25)).toBe(e("o").repeat(5));
-            expect(bar(30)).toBe(e("o").repeat(5));
+        it("is gone once the places are taken or the setup stands - a full bar keeps people from signing up", () => {
+            expect(bar(25)).toBe("");
+            expect(bar(30)).toBe("");
+            expect(fillBar({ size: 25, setupDone: true }, 13, emojis)).toBe("");
         });
 
         it("has no bar without a size, and falls back to unicode without the emojis", () => {
             expect(fillBar({}, 4, emojis)).toBe("");
-            expect(fillBar({ size: 25 }, 25, {})).toBe("🟧🟧🟧🟧🟧");
+            expect(fillBar({ size: 25 }, 24, {})).toBe("🟩🟩🟩🟩🟩");
             expect(fillBar({ size: 25 }, 13, {})).toBe("🟩🟩🟩▫️▫️");
             expect(fillBar({ size: 25 }, 1, {})).toBe("⬜▫️▫️▫️▫️");
         });
