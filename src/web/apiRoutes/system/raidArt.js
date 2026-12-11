@@ -53,9 +53,14 @@ function overview() {
     };
 }
 
-/** Redraw the messages showing the picture, not awaited; the service never throws. */
+/** Redraw the messages showing the picture, not awaited: an unhandled rejection would end the process. */
 function redrawLater(id) {
-    raidArtRedraw.afterRaidArtChange(id);
+    const warn = (e) => console.warn(`[raidArt] ${id}: ${(e && e.message) || e}`);
+    try {
+        Promise.resolve(raidArtRedraw.afterRaidArtChange(id)).catch(warn);
+    } catch (e) {
+        warn(e);
+    }
 }
 
 /** GET /api/system/raid-art */
