@@ -138,3 +138,21 @@
     .sy-cmd-table th, .sy-cmd-table td, .sy-cmd-people th, .sy-cmd-people td, .sy-cmd-subs th, .sy-cmd-subs td { padding: 8px 6px; }
     .sy-cmd-detail-body { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---- Raidbilder (RaidArtSection.tsx): one version at a time, one row per raid, the picture as Discord shows it ---- */
+.sy-art-versions { margin: 0 0 10px; }
+.sy-art .sy-items-line { margin: 0 0 8px; color: var(--muted); }
+.sy-art-table { border: 1px solid var(--line); background: var(--panel); }
+.sy-art-table td { vertical-align: middle; }
+.sy-art-table td.sy-art-pic { width: 1%; padding-right: 4px; }
+.sy-art-thumb { display: block; width: 96px; height: 48px; object-fit: cover; border: 1px solid var(--line); }
+.sy-art-empty { background: var(--panel2); border-style: dashed; }
+.sy-art-name { font-weight: 600; }
+.sy-art-muted { color: var(--muted); }
+.sy-art-date { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sy-art-table td.sy-art-actions { width: 1%; white-space: nowrap; text-align: right; }
+.sy-art-actions > * + * { margin-left: 6px; vertical-align: middle; }
+@media (max-width: 560px) {
+    .sy-art-thumb { width: 64px; height: 32px; }
+    .sy-art-table th:nth-child(4), .sy-art-table td.sy-art-date { display: none; }
+}

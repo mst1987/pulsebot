@@ -16,6 +16,7 @@ vi.mock("../../../api", async (orig) => ({
     getSystemStatus: vi.fn(),
     getBackupStatus: vi.fn(() => new Promise(() => undefined)),
     getForeverItems: vi.fn(() => new Promise(() => undefined)),
+    getRaidArt: vi.fn(() => new Promise(() => undefined)),
 }));
 
 beforeEach(() => {

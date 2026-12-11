@@ -371,6 +371,9 @@
     "/api/system/command-usage",
     "/api/system/forever-items",
     "/api/system/forever-items",
+    "/api/system/raid-art",
+    "/api/system/raid-art",
+    "/api/system/raid-art/delete",
     "/api/system/status"
   ],
   "serverAdmin": [

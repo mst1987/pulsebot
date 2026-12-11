@@ -21,7 +21,7 @@ describe("web/http/pageRoutes", () => {
     it("keeps the order the checks had in server.handle()", () => {
         expect(PAGE_ROUTES.map((r) => r.name)).toEqual([
             "api", "legacy-admin2", "legacy-admin", "auth-login", "auth-callback", "auth-logout", "report-delete",
-            "health", "health-head", "calendar-user", "calendar-event", "event-comp", "event-page", "raidplan-map", "report-asset", "docs",
+            "health", "health-head", "calendar-user", "calendar-event", "event-comp", "event-page", "raidplan-map", "raid-art", "report-asset", "docs",
             "report-player", "report",
         ]);
     });
@@ -42,6 +42,7 @@ describe("web/http/pageRoutes", () => {
         ["GET", "/rp-map/t/abc/kara", "raidplan-map", ["t/abc/kara"]],
         ["GET", "/rp-map/e/abc/forever-hyjal/the-wild-king", "raidplan-map", ["e/abc/forever-hyjal/the-wild-king"]],
         ["GET", "/rp-map/forever-barrow", "raidplan-map", ["forever-barrow"]],
+        ["GET", "/raid-art/forever-barrow", "raid-art", ["forever-barrow"]],
         ["GET", "/r-assets/report.css", "report-asset", []],
         ["GET", "/docs/", "docs", []],
         ["GET", "/r/abc/p/3", "report-player", ["abc", "3"]],
