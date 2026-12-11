@@ -37,6 +37,7 @@ jest.mock("../../../src/services/discord/discordEvent", () => ({
 }));
 jest.mock("../../../src/services/events/eventAnnounce", () => ({ announceEvent: jest.fn(async () => ({ announced: true })) }));
 jest.mock("../../../src/services/talk/talkOverview", () => ({ scheduleOverviewSync: jest.fn(), RAIDHELPER_CREATE_DELAY_MS: 35000 }));
+jest.mock("../../../src/services/talk/newestRaids", () => ({ scheduleNewestRaids: jest.fn() }));
 jest.mock("../../../src/services/signups/availability", () => ({ applyToEvent: jest.fn(async () => []) }));
 jest.mock("../../../src/stores/events/raidEventStore", () => ({ getRaidEvent: jest.fn(() => null), listRaidEvents: jest.fn(() => []) }));
 jest.mock("../../../src/services/events/raidEventGroups", () => ({
@@ -54,6 +55,7 @@ const { getConfig, getRaidTemplate } = require("../../../src/stores/settings/set
 const { postEventMessage, refreshEventMessage } = require("../../../src/services/events/eventMessage");
 const { announceEvent } = require("../../../src/services/events/eventAnnounce");
 const { scheduleOverviewSync } = require("../../../src/services/talk/talkOverview");
+const { scheduleNewestRaids } = require("../../../src/services/talk/newestRaids");
 const { createFromTemplate } = discordChannels;
 const channelArchiveStore = require("../../../src/stores/discord/channelArchiveStore");
 const raidEventGroups = require("../../../src/services/events/raidEventGroups");
@@ -93,6 +95,8 @@ describe("services/events/eventCreate", () => {
         });
         expect(result).toEqual({ status: 201, body: { id: "rh-1", channelId: "c1" } });
         expect(scheduleOverviewSync).toHaveBeenCalledWith({ delayMs: 35000 });
+        // newest raids only list own events
+        expect(scheduleNewestRaids).not.toHaveBeenCalled();
         expect(eventStore.listEvents("g1")).toEqual([]);
         expect(postEventMessage).not.toHaveBeenCalled();
     });
@@ -122,6 +126,8 @@ describe("services/events/eventCreate", () => {
         });
         expect(postEventMessage).toHaveBeenCalledWith(result.body.id);
         expect(scheduleOverviewSync).toHaveBeenCalledWith();
+        // a PuG server's newest raids, debounced inside (a series ends in one message)
+        expect(scheduleNewestRaids).toHaveBeenCalledTimes(1);
         // absences and attendances of the period sign raiders off / up
         expect(availability.applyToEvent).toHaveBeenCalledWith(result.body.id);
     });
@@ -685,6 +691,7 @@ describe("services/events/eventCreate", () => {
             });
             expect(refreshEventMessage).toHaveBeenCalledWith(ev.id);
             expect(scheduleOverviewSync).toHaveBeenCalledWith();
+            expect(scheduleNewestRaids).toHaveBeenCalled();
         });
 
         it("counts the deadline hours from the (new) Berlin start and stores the switches", async () => {

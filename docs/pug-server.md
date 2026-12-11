@@ -107,6 +107,9 @@ Eine Verknüpfung teilt keine Vermerke, außer ihr Schalter „Vermerke teilen�
    PuG-Server keinen Basiszugang `signup`, sagt die Seite, dass der Raid nicht offen ist, und führt zurück.
 3. **Auf dem PuG-Server** an der Anmelde-Nachricht im Raid-Kanal, wie auf jedem Raid-Server.
 
+Neu angelegte Raids kündigt die Nachricht „Neueste Raids“ in allen Kanälen mit Raid-Übersicht an, auf dem
+PuG-Server und in den Kanälen seiner Verknüpfungen (48 h sichtbar; docs/discord-servers.md „Neueste Raids“).
+
 ## Recruitment der Partnergilden als Forum
 
 Partnergilden können sich im PuG-Server in einem **Forum** vorstellen: je Gilde ein Beitrag mit Titel, darunter

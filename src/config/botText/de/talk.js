@@ -1,4 +1,5 @@
-// German bot texts of the raid list per link (services/talk/talkOverview.js, #892).
+// German bot texts of the raid list per link (services/talk/talkOverview.js, #892)
+// and of a PuG server's newest raids (services/talk/newestRaidsMessage.js).
 module.exports = {
     "channel missing": "Kanal fehlt",
     "No category": "Ohne Kategorie",
@@ -13,4 +14,5 @@ module.exports = {
     "Web overview": "Web-Übersicht",
     "My signups": "Meine Anmeldungen",
     "My profile": "Mein Profil",
+    "Newest raids": "Neueste Raids",
 };
