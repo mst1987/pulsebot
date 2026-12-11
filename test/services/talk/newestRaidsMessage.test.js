@@ -1,25 +1,27 @@
-// The "Newest raids" message: heading, the three soonest raids (as text lines or
-// as the drawn card with their channel links), the footer "+n more until <day> ·
-// All raids on the web", channel links only through linkCheck, German and English.
+// The "Newest raids" message: heading, the three raids added last ordered by start
+// (as text lines or as the drawn card with their channel links), no word about the
+// older ones, channel links only through linkCheck, German and English.
 const { MessageFlags } = require("discord.js");
 const {
-    buildNewestRaidsMessage, payloadHash, sortRaids, MAX_RAIDS, IMAGE_NAME, WEB_PATH,
+    buildNewestRaidsMessage, payloadHash, pickRaids, MAX_RAIDS, IMAGE_NAME,
 } = require("../../../src/services/talk/newestRaidsMessage");
 
 const GUILD = "111111111111111111";
 // Thu 17.12.2026 20:00 Berlin
 const START = Math.floor(Date.UTC(2026, 11, 17, 19, 0) / 1000);
 const DAY = 86400;
-const WEB = "https://pulse.example/signups";
 const raid = (over = {}) => ({
     id: "e1", guildId: GUILD, channelId: "c1", channelName: "kara-do", title: "Karazhan", startTime: START, ...over,
 });
 const ok = (gid, cid) => ({ state: "ok", url: `https://discord.com/channels/${gid}/${cid}` });
-const build = (raids, opts = {}) => buildNewestRaidsMessage(raids, { channelInfo: ok, webUrl: "", ...opts });
+const build = (raids, opts = {}) => buildNewestRaidsMessage(raids, { channelInfo: ok, ...opts });
 const texts = (payload) => payload.components[0].components.map((c) => c.content);
 const linesOf = (payload) => (texts(payload)[1] || "").split("\n");
 const card = { covers: {}, leaders: {} };
-const many = (n) => Array.from({ length: n }, (_, i) => raid({ id: `e${i}`, channelId: `c${i}`, channelName: `raid-${i}`, title: `Raid ${i}`, startTime: START + i * DAY }));
+// raid i starts on day i and was added at i: the higher, the later it starts and the newer it is
+const many = (n) => Array.from({ length: n }, (_, i) => raid({
+    id: `e${i}`, channelId: `c${i}`, channelName: `raid-${i}`, title: `Raid ${i}`, startTime: START + i * DAY, createdAt: 1000 + i,
+}));
 
 describe("services/talk/newestRaidsMessage", () => {
     it("builds a Components V2 message without pings", () => {
@@ -47,13 +49,31 @@ describe("services/talk/newestRaidsMessage", () => {
 
     it("lists the soonest raid first and strips markdown from titles", () => {
         const payload = build([
-            raid({ id: "late", title: "Spät", startTime: START + DAY }),
-            raid({ id: "soon", title: "**Gruul** [x]", startTime: START }),
+            raid({ id: "late", title: "Spät", startTime: START + DAY, createdAt: 1 }),
+            raid({ id: "soon", title: "**Gruul** [x]", startTime: START, createdAt: 2 }),
         ]);
         const lines = linesOf(payload);
         expect(lines[0]).toContain("· Gruul x ·");
         expect(lines[1]).toContain("· Spät ·");
-        expect(sortRaids([{ startTime: 3 }, { startTime: 1 }]).map((e) => e.startTime)).toEqual([1, 3]);
+    });
+
+    it("picks the three raids added last and orders them by start", () => {
+        const raids = [
+            raid({ id: "old", startTime: START, createdAt: 1 }),
+            raid({ id: "b", startTime: START + 3 * DAY, createdAt: 4 }),
+            raid({ id: "a", startTime: START + 2 * DAY, createdAt: 3 }),
+            raid({ id: "c", startTime: START + DAY, createdAt: 2 }),
+        ];
+        expect(pickRaids(raids).map((e) => e.id)).toEqual(["c", "a", "b"]);
+        expect(pickRaids(undefined)).toEqual([]);
+        // the same creation time: the sooner start wins the place
+        const tie = [
+            raid({ id: "a", startTime: START + 2 * DAY, createdAt: 8 }),
+            raid({ id: "b", startTime: START + 3 * DAY, createdAt: 7 }),
+            raid({ id: "x", startTime: START + DAY, createdAt: 5 }),
+            raid({ id: "y", startTime: START, createdAt: 5 }),
+        ];
+        expect(pickRaids(tie).map((e) => e.id)).toEqual(["y", "a", "b"]);
     });
 
     it("says channel missing for a deleted channel and shows the plain name when unknown", () => {
@@ -76,48 +96,34 @@ describe("services/talk/newestRaidsMessage", () => {
         expect(empty.images).toBeUndefined();
     });
 
-    it("shows three raids and counts the rest until the last one's day", () => {
+    it("shows the three raids added last and says nothing about the others", () => {
         const lines = linesOf(build(many(MAX_RAIDS + 2)));
         expect(MAX_RAIDS).toBe(3);
-        expect(lines).toHaveLength(4);
-        expect(lines[2]).toContain("Raid 2");
-        expect(lines[3]).toBe("-# +2 weitere bis Mo 21.12.");
-        expect(linesOf(build(many(5), { lang: "en" }))[3]).toBe("-# +2 more until Mon 21.12.");
-    });
-
-    it("links all raids on the web in the footer, and leaves the link out without a web address", () => {
-        expect(linesOf(build([raid()], { webUrl: WEB }))[1]).toBe(`-# [Alle Raids im Web](${WEB})`);
-        expect(linesOf(build(many(4), { lang: "en", webUrl: WEB }))[3])
-            .toBe(`-# +1 more until Sun 20.12. · [All raids on the web](${WEB})`);
-        expect(linesOf(build([raid()], { webUrl: "" }))).toHaveLength(1);
-        expect(WEB_PATH).toBe("/signups");
+        expect(lines).toHaveLength(3);
+        expect(lines.map((l) => l.match(/Raid \d/)[0])).toEqual(["Raid 2", "Raid 3", "Raid 4"]);
+        expect(lines.join("\n")).not.toMatch(/weitere|Web/);
+        expect(linesOf(build(many(5), { lang: "en" })).join("\n")).not.toMatch(/more|web/);
     });
 
     it("stays below Discord's 4000 characters with long titles", () => {
         const long = Array.from({ length: 20 }, (_, i) => raid({ id: `e${i}`, title: "X".repeat(300), startTime: START + i }));
-        const payload = build(long, { webUrl: WEB });
+        const payload = build(long);
         expect(texts(payload).join("\n").length).toBeLessThan(4000);
     });
 
     describe("with the drawn card", () => {
-        it("shows the picture with the raids as alt text, the channel links and the footer below a line", () => {
-            const payload = build(many(5), { card, webUrl: WEB });
+        it("shows the picture of the three raids added last as alt text and their channel links, no footer", () => {
+            const payload = build(many(5), { card });
             const parts = payload.components[0].components;
-            expect(parts.map((c) => c.type)).toEqual([10, 12, 10, 14, 10]);
+            expect(parts.map((c) => c.type)).toEqual([10, 12, 10]);
             const item = parts[1].items[0];
             expect(item.media.url).toBe(`attachment://${IMAGE_NAME}`);
-            expect(item.description).toContain("Raid 0");
             expect(item.description).toContain("Raid 2");
-            expect(item.description).not.toContain("Raid 3");
+            expect(item.description).toContain("Raid 4");
+            expect(item.description).not.toContain("Raid 1");
             expect(item.description.length).toBeLessThanOrEqual(1024);
-            expect(parts[2].content).toBe([0, 1, 2].map((i) => `[#raid-${i}](https://discord.com/channels/${GUILD}/c${i})`).join(" · "));
-            expect(parts[4].content).toBe(`-# +2 weitere bis Mo 21.12. · [Alle Raids im Web](${WEB})`);
+            expect(parts[2].content).toBe([2, 3, 4].map((i) => `[#raid-${i}](https://discord.com/channels/${GUILD}/c${i})`).join(" · "));
             expect(payload.images).toEqual([{ name: IMAGE_NAME, svg: expect.stringMatching(/^<svg/) }]);
-        });
-
-        it("has no footer line with three raids and no web address", () => {
-            const parts = build(many(3), { card }).components[0].components;
-            expect(parts.map((c) => c.type)).toEqual([10, 12, 10]);
         });
 
         it("draws into the picture what the card brings (lead names)", () => {

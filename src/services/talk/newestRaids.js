@@ -2,11 +2,11 @@
 // (pugServers.js) creates raids, every channel that shows its raid overviews
 // gets one short message about the raids it created in the last 72 hours.
 //
-// Form: a drawn card (newestRaidsImage.js) of the next three raids by start -
-// zone picture, title, day + time, lead, fill bar - with the channel links below
-// and "+n more until <day> - All raids on the web" (newestRaidsMessage.js). The
+// Form: a drawn card (newestRaidsImage.js) of the three raids added last,
+// ordered by start - zone picture, title, day + time, lead, fill bar - with the
+// channel links below (newestRaidsMessage.js); nothing about older raids. The
 // card follows the visual switch `overviewWeekStrip` (discordVisuals, per server).
-// Switched off, or the render failing, the text form takes over (also top three);
+// Switched off, or the render failing, the text form takes over (also three);
 // after a failed render no fingerprint is kept, so the next run draws again.
 // Zone pictures come through loadCover; a URL that failed is not tried again for
 // an hour (loadCover caches only hits).
@@ -26,8 +26,8 @@
 // Per channel (newestRaidsStore.js), on every run:
 //   1. a raid it never announced and created after the channel became a target
 //      (`since`): a new message shows the fresh raids, then the old one goes
-//      (sending fails: the old one stays, the next run tries again). Also when
-//      the new raid lands outside the top three - it is counted in "+n more".
+//      (sending fails: the old one stays, the next run tries again). The new
+//      raid is always among the three added last.
 //   2. else the message has stood 48 hours: it goes, without a successor.
 //   3. else what it shows changed (a raid cancelled, renamed, started, the fill
 //      moved - hash over the payload incl. the SVG): edited in place with the
@@ -68,7 +68,7 @@ const { nameFromSignups } = require("../../utils/discord/mentionName");
 const { raidPicture } = require("../events/overview/raidOverviewPanel");
 const { loadCover } = require("../discord/discordEventCover");
 const { visualOn, withImages } = require("../discord/discordImage");
-const { buildNewestRaidsMessage, payloadHash, sortRaids, MAX_RAIDS } = require("./newestRaidsMessage");
+const { buildNewestRaidsMessage, payloadHash, pickRaids, MAX_RAIDS } = require("./newestRaidsMessage");
 const logger = require("../../logger").child("newestRaids");
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -216,7 +216,7 @@ async function coverOf(url, now) {
  */
 async function cardFor(target, raids, config, now) {
     if (!visualOn(config, VISUAL_KEY, target.guildId)) return null;
-    const shown = sortRaids(raids).slice(0, MAX_RAIDS);
+    const shown = pickRaids(raids);
     const covers = {};
     const leaders = {};
     const unnamed = [];
@@ -253,8 +253,8 @@ function rendered(target, payload, raids, now) {
     }
 }
 
-/** The raids a message shows in full (the first three by start), the ones whose signups change it. */
-const shownIdsOf = (raids) => sortRaids(raids).slice(0, MAX_RAIDS).map((e) => String(e.id));
+/** The raids a message shows (the three added last), the ones whose signups change it. */
+const shownIdsOf = (raids) => pickRaids(raids).map((e) => String(e.id));
 
 /** The message of a channel (card or text) and its fingerprint. */
 async function messageFor(target, raids, config, now) {
@@ -425,9 +425,9 @@ function scheduleNewestRaids({ delayMs = DEBOUNCE_MS, since } = {}) {
 let stopFn = null;
 
 /**
- * Whether a message shows the raid `eventId` in full (one of its three columns or lines - its fill is
- * drawn, so a signup changes it); the raids under "+n more" are only counted. A record from before
- * `shownIds` falls back to its first three `eventIds`.
+ * Whether a message shows the raid `eventId` (one of its three columns or lines - its fill is drawn, so
+ * a signup changes it); the older fresh raids are not in it. A record from before `shownIds` falls back
+ * to its first three `eventIds`.
  */
 function isShown(eventId) {
     const id = str(eventId);
