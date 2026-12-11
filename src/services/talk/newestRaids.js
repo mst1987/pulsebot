@@ -6,7 +6,8 @@
 // zone picture, title, day + time, lead, fill bar - with the channel links below
 // and "+n more until <day> - All raids on the web" (newestRaidsMessage.js). The
 // card follows the visual switch `overviewWeekStrip` (discordVisuals, per server).
-// Switched off, or the render failing, the text form takes over (also top three).
+// Switched off, or the render failing, the text form takes over (also top three);
+// after a failed render no fingerprint is kept, so the next run draws again.
 // Zone pictures come through loadCover; a URL that failed is not tried again for
 // an hour (loadCover caches only hits).
 //
@@ -42,8 +43,8 @@
 //
 // Runs: a debounced nudge after an event is created, edited, cancelled, reopened
 // or deleted (eventCreate.js, eventManage.js; 30 s, so a series ends in one
-// message), a debounced nudge when signups of a shown raid change
-// (signupStore.onSignupsChanged) and a sweep every 5 minutes (web/http/jobs.js). One run at a time;
+// message), a debounced nudge when signups of one of the (at most three) raids
+// a message shows in full change (`shownIds`, signupStore.onSignupsChanged) and a sweep every 5 minutes (web/http/jobs.js). One run at a time;
 // nothing while the bot is offline.
 const discord = require("../discord/discord");
 const guildRoles = require("../discord/roles/guildRoles");
@@ -236,18 +237,24 @@ const renderWarned = new Set();
 
 /**
  * The payload for discord.js: the card rendered into its file (replacing the old one on an edit), or -
- * when rendering fails - the text form, which drops the old file. Warned once per channel.
+ * when rendering fails - the text form, which drops the old file (`ok: false`: the caller stores no
+ * fingerprint, so the next run draws again). Warned once per channel until a picture comes through again.
  */
 function rendered(target, payload, raids, now) {
     const key = `newest:${target.channelId}`;
     try {
-        return withImages(payload, { key });
+        const out = withImages(payload, { key });
+        renderWarned.delete(key);
+        return { payload: out, ok: true };
     } catch (e) {
         if (!renderWarned.has(key)) logger.warn(`Kanal ${target.channelId}: Bild nicht gezeichnet, nur Text: ${(e && e.message) || e}`);
         renderWarned.add(key);
-        return withImages(buildNewestRaidsMessage(raids, { lang: target.lang, now }));
+        return { payload: withImages(buildNewestRaidsMessage(raids, { lang: target.lang, now })), ok: false };
     }
 }
+
+/** The raids a message shows in full (the first three by start), the ones whose signups change it. */
+const shownIdsOf = (raids) => sortRaids(raids).slice(0, MAX_RAIDS).map((e) => String(e.id));
 
 /** The message of a channel (card or text) and its fingerprint. */
 async function messageFor(target, raids, config, now) {
@@ -273,7 +280,7 @@ async function syncChannel(target, raids, { now, since = now, config = {} }) {
     const mine = raids.filter((e) => target.accepts.some((fn) => fn(e)));
     const announced = recentAnnounced(entry.announced, now);
     const isNew = mine.some((e) => !announced[e.id] && (Number(e.createdAt) || 0) >= (Number(entry.since) || 0));
-    const cleared = { messageId: "", eventIds: [], hash: "" };
+    const cleared = { messageId: "", eventIds: [], shownIds: [], hash: "" };
     // nothing to do but the bookkeeping: written only when it changed
     const keep = () => {
         if (!sameAnnounced(announced, entry.announced) || entry.error) store.setChannel(target.channelId, { announced, error: "" });
@@ -283,11 +290,12 @@ async function syncChannel(target, raids, { now, since = now, config = {} }) {
             // the new message first: when sending fails, the old one stays and the next run tries again
             const channel = await channelOf(target.channelId, target.guildId);
             const { payload, hash } = await messageFor(target, mine, config, now);
-            const posted = await channel.send(rendered(target, payload, mine, now));
+            const out = rendered(target, payload, mine, now);
+            const posted = await channel.send(out.payload);
             for (const e of mine) announced[e.id] = Number(e.createdAt) || now;
             store.setChannel(target.channelId, {
                 guildId: target.guildId, messageId: posted.id, postedAt: now, eventIds: mine.map((e) => e.id),
-                announced, hash, error: "",
+                shownIds: shownIdsOf(mine), announced, hash: out.ok ? hash : "", error: "",
             });
             if (entry.messageId) {
                 try {
@@ -316,8 +324,11 @@ async function syncChannel(target, raids, { now, since = now, config = {} }) {
         }
         const channel = await channelOf(target.channelId, target.guildId);
         const message = await channel.messages.fetch(entry.messageId);
-        await message.edit(rendered(target, payload, mine, now));
-        store.setChannel(target.channelId, { eventIds: mine.map((e) => e.id), announced, hash, error: "" });
+        const out = rendered(target, payload, mine, now);
+        await message.edit(out.payload);
+        store.setChannel(target.channelId, {
+            eventIds: mine.map((e) => e.id), shownIds: shownIdsOf(mine), announced, hash: out.ok ? hash : "", error: "",
+        });
         return { ...base, status: "edited", messageId: entry.messageId };
     } catch (e) {
         // deleted by hand in Discord: forgotten, never posted again for the same raids
@@ -413,10 +424,18 @@ function scheduleNewestRaids({ delayMs = DEBOUNCE_MS, since } = {}) {
 
 let stopFn = null;
 
-/** Whether a message shows the raid `eventId` (its fill is drawn, so a signup changes it). */
+/**
+ * Whether a message shows the raid `eventId` in full (one of its three columns or lines - its fill is
+ * drawn, so a signup changes it); the raids under "+n more" are only counted. A record from before
+ * `shownIds` falls back to its first three `eventIds`.
+ */
 function isShown(eventId) {
     const id = str(eventId);
-    return !!id && store.listChannels().some((entry) => entry.messageId && (entry.eventIds || []).map(String).includes(id));
+    return !!id && store.listChannels().some((entry) => {
+        if (!entry.messageId) return false;
+        const shown = entry.shownIds.length ? entry.shownIds : entry.eventIds.slice(0, MAX_RAIDS);
+        return shown.map(String).includes(id);
+    });
 }
 
 /** The sweep every `intervalMs` (the first after `firstDelayMs`, once the bot is logged in). Idempotent. */

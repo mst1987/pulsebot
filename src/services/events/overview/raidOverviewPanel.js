@@ -320,4 +320,4 @@ function payloadHash(payload, lang = "") {
     return crypto.createHash("sha1").update(`${lang}|${JSON.stringify(payload.components)}${pictures ? `|${pictures}` : ""}`).digest("hex").slice(0, 16);
 }
 
-module.exports = { raidOverviewPayload, shownRaids, plain, payloadHash, groupByRaidId, rangeLabel, dayLabel, idTitle, fillLine, fillBar, raidPicture, MAX_IDS, MAX_RAIDS, MAX_COMPONENTS, TEXT_BUDGET };
+module.exports = { raidOverviewPayload, shownRaids, plain, payloadHash, groupByRaidId, rangeLabel, dayLabel, idTitle, fillLine, fillBar, nextRaid, raidPicture, MAX_IDS, MAX_RAIDS, MAX_COMPONENTS, TEXT_BUDGET };

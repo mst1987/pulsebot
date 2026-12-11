@@ -615,9 +615,25 @@ describe("services/talk/newestRaids", () => {
             expect(payload.files).toEqual([]);
             expect(gallery(payload)).toBeUndefined();
             expect(textOf(payload)).toContain("Gruul");
+            // no fingerprint kept: the next run tries the picture again
+            expect(store.getChannel(OV_CHANNEL).hash).toBe("");
             mockEvents.push(raid({ createdAt: NOW + 3 * HOUR }));
             await runCard(NOW + 4 * HOUR);
             expect(mockLog.warn).toHaveBeenCalledTimes(1);
+            const ch = channel(OV_CHANNEL);
+            const failedPosts = ch.sent.length;
+            mockRenderFail = false;
+            const retry = await runCard(NOW + 5 * HOUR);
+            expect(retry.results[0]).toMatchObject({ status: "edited" });
+            expect(ch.sent).toHaveLength(failedPosts);
+            expect(ch.edited[ch.edited.length - 1].payload.files[0].name).toBe("newest-raids.png");
+            expect(store.getChannel(OV_CHANNEL).hash).not.toBe("");
+            expect((await runCard(NOW + 6 * HOUR)).results[0]).toMatchObject({ status: "unchanged" });
+            // a success clears the warning: a later failure warns again
+            mockRenderFail = true;
+            mockEvents.push(raid({ title: "Magtheridon", createdAt: NOW + 7 * HOUR }));
+            await runCard(NOW + 8 * HOUR);
+            expect(mockLog.warn).toHaveBeenCalledTimes(2);
         });
 
         it("draws a raid without a loaded picture and does not fetch that picture again within the hour", async () => {
@@ -666,6 +682,29 @@ describe("services/talk/newestRaids", () => {
             mockSignupListeners[0](ev.id);
             await jest.advanceTimersByTimeAsync(newestRaids.DEBOUNCE_MS);
             expect(spy.mock.calls.length).toBeGreaterThan(afterOther + 1);
+            newestRaids.stopNewestRaids();
+            expect(mockSignupListeners).toHaveLength(0);
+            spy.mockRestore();
+            jest.useRealTimers();
+        });
+
+        it("nudges only for the three raids in the picture, not for one counted under +n more", async () => {
+            jest.useFakeTimers();
+            const shown = ["e1", "e2", "e3"];
+            store.setChannel(OV_CHANNEL, { guildId: PUG, since: NOW, messageId: "m1", eventIds: [...shown, "e4"], shownIds: shown });
+            newestRaids.startNewestRaids({ intervalMs: 60 * 60 * 1000, firstDelayMs: 60 * 60 * 1000 });
+            const spy = jest.spyOn(store, "listChannels");
+            mockSignupListeners[0]("e4");
+            await jest.advanceTimersByTimeAsync(newestRaids.DEBOUNCE_MS);
+            const afterHidden = spy.mock.calls.length;
+            // only the lookup itself, no run
+            expect(afterHidden).toBe(1);
+            expect(newestRaids._internal.isShown("e4")).toBe(false);
+            expect(newestRaids._internal.isShown("e3")).toBe(true);
+            const beforeShown = spy.mock.calls.length;
+            mockSignupListeners[0]("e2");
+            await jest.advanceTimersByTimeAsync(newestRaids.DEBOUNCE_MS);
+            expect(spy.mock.calls.length).toBeGreaterThan(beforeShown + 1);
             newestRaids.stopNewestRaids();
             expect(mockSignupListeners).toHaveLength(0);
             spy.mockRestore();

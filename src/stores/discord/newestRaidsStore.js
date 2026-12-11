@@ -3,7 +3,7 @@
 //
 // `data/settings/newest-raids.json` = { channels: { [channelId]: entry } }
 //
-//   entry = { guildId, channelId, messageId, postedAt, since, eventIds, announced, hash, error }
+//   entry = { guildId, channelId, messageId, postedAt, since, eventIds, shownIds, announced, hash, error }
 //
 // At most one message per channel: the channel id is the key. `messageId` is ""
 // while none stands (expired after 48 hours, or nothing to show). `postedAt` is
@@ -11,7 +11,8 @@
 // target (ms) - a raid created before it never makes a new post there, so
 // neither the first run after a deploy nor a newly linked channel posts a
 // burst of raids that are already known. `eventIds` are the raids the standing
-// message lists, `announced` every raid ever posted there `{ eventId: createdAt }`
+// message lists, `shownIds` the (at most three) of them it shows in full - their
+// fill is drawn, so only their signups change it -, `announced` every raid ever posted there `{ eventId: createdAt }`
 // (ms; the sync drops what is older than 72 hours), `hash` fingerprints the
 // standing message, `error` the last failure ("" = none, logged once).
 const { settingsPath } = require("../../config/paths");
@@ -39,6 +40,7 @@ function cleanEntry(channelId, raw) {
         postedAt: num(e.postedAt),
         since: num(e.since),
         eventIds: Array.isArray(e.eventIds) ? e.eventIds.map(str).filter(Boolean) : [],
+        shownIds: Array.isArray(e.shownIds) ? e.shownIds.map(str).filter(Boolean) : [],
         announced: cleanAnnounced(e.announced),
         hash: str(e.hash),
         error: String(e.error || ""),

@@ -9,13 +9,14 @@
 //   ■■■□□           ■■□□□           ■■■■■
 //   7 / 10 signed up …
 //
-// The fill bar follows the colours of the emoji bar (raidOverviewPanel fillBar): grey under a
-// third, green above, orange once every place is taken (the words never say "full"); no bar
-// without a size. Start times in server time (config/timezone.js), like the week strip.
+// The fill bar follows the emoji bar (raidOverviewPanel fillBar): grey under a third, green
+// above, never orange and never "full" - once the places are taken it shows the raid being
+// filled (nextRaid: 12 at size 10 = raid 2 with 2 / 10; a raid group's signups count against
+// its first raid's size). No bar without a size or once the setup stands. Start times in server time (config/timezone.js), like the week strip.
 // No gradients, no glows: hierarchy through size and weight only.
 const { serverDateTime } = require("../../utils/time");
 const { tr } = require("../../utils/i18n/botText");
-const { dayLabel, plain } = require("../events/overview/raidOverviewPanel");
+const { dayLabel, plain, nextRaid } = require("../events/overview/raidOverviewPanel");
 const { PALETTE, num, text, rect, image, svgDocument } = require("../../utils/image/svg");
 const { textWidth, fitSize } = require("../../utils/image/fontMetrics");
 
@@ -42,22 +43,37 @@ const ALT_MAX = 1024;
 /** The width of a picture with `n` columns. */
 const widthFor = (n) => PAD * 2 + n * COL_W + (Math.max(1, n) - 1) * GAP;
 
-/** How full a raid is: the colour and the filled segments; null without a size. */
+/**
+ * How full a raid is: the colour and the filled segments of the raid being filled (nextRaid: 12 signups
+ * at size 10 fill raid 2 with 2 / 10); null without a size. Grey while all signups are under a third of
+ * the places, otherwise green - never orange, a full raid opens the next one.
+ */
 function barState(size, counts) {
     if (!size) return null;
-    const share = Math.min(1, Math.max(0, counts / size));
-    const filled = counts > 0 ? Math.max(1, Math.round(share * SEGMENTS)) : 0;
-    const color = counts >= size ? PALETTE.orange : share < LOW_SHARE ? PALETTE.grey : PALETTE.green;
-    return { share, filled, color };
+    const total = Math.max(0, counts);
+    const { number, taken } = nextRaid(total, size);
+    const share = taken / size;
+    const filled = taken > 0 ? Math.max(1, Math.round(share * SEGMENTS)) : 0;
+    const color = total / size < LOW_SHARE ? PALETTE.grey : PALETTE.green;
+    return { share, filled, color, number };
 }
 
-/** Where a raid stands, as runs of text: [bold, regular] ("7 / 10" + "signed up"). */
+/**
+ * Where a raid stands, as runs of text: [bold, regular] ("7 / 10" + "signed up"; "12" + "signed up ·
+ * raid 2 2 / 10" once the places are taken - never "full"). The words are fillLine's catalog keys.
+ */
 function countRuns(raid, lang, now) {
     if (raid.setupDone) return [tr(lang, "Setup ready"), ""];
     const deadline = Number(raid.signupDeadline) || 0;
     if (raid.signupsClosed === true || (deadline && Math.floor(now / 1000) > deadline)) return ["", tr(lang, "signups closed")];
     const counts = Number(raid.counts) || 0;
     const size = Number(raid.size) || 0;
+    if (size && counts >= size) {
+        const { number, taken } = nextRaid(counts, size);
+        const line = tr(lang, "{count} signed up · raid {number} {taken} / {size}", { count: counts, number, taken, size });
+        const head = String(counts);
+        return line.startsWith(head) ? [head, line.slice(head.length).trim()] : ["", line];
+    }
     return [size ? `${counts} / ${size}` : String(counts), tr(lang, "signed up")];
 }
 
@@ -103,8 +119,9 @@ function column(raid, x, k, { lang, now, cover, leader }) {
     else parts.push(text(left, y, tr(lang, "lead missing"), { size: 25, fill: PALETTE.muted, maxWidth: w }));
 
     y += 30;
+    // no bar once the setup stands (the line says so), like the overview's fillBar
     const bar = barState(Number(raid.size) || 0, Number(raid.counts) || 0);
-    if (bar) {
+    if (bar && !raid.setupDone) {
         const segW = (w - (SEGMENTS - 1) * SEG_GAP) / SEGMENTS;
         for (let i = 0; i < SEGMENTS; i++) {
             const sx = left + i * (segW + SEG_GAP);
@@ -116,7 +133,9 @@ function column(raid, x, k, { lang, now, cover, leader }) {
 
     y += SEG_H + 36;
     const [strong, rest] = countRuns(raid, lang, now);
-    parts.push(runs(left, y, strong, rest, { size: 24, maxWidth: w }));
+    // "12 signed up · raid 2 2 / 10" is long: smaller before it is cut (bold run measured a bit wider)
+    const countSize = fitSize(`${strong}  ${rest}`, w - 4, 24, 18);
+    parts.push(runs(left, y, strong, rest, { size: countSize, maxWidth: w }));
     return parts.join("");
 }
 

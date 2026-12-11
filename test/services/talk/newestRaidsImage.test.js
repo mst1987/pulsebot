@@ -46,19 +46,37 @@ describe("services/talk/newestRaidsImage", () => {
         expect(alt).toBe("Fri 11.12. 19:30 · Barrow mit Hraker · lead missing · 7 signed up");
     });
 
-    it("colours the bar like the emoji bar: grey below a third, green above, orange when every place is taken", () => {
+    it("colours the bar like the emoji bar: grey below a third, green above, never orange", () => {
         expect(barState(0, 5)).toBeNull();
-        expect(barState(10, 2)).toMatchObject({ color: PALETTE.grey, filled: 1 });
+        expect(barState(10, 2)).toMatchObject({ color: PALETTE.grey, filled: 1, number: 1 });
         expect(barState(10, 0)).toMatchObject({ color: PALETTE.grey, filled: 0 });
         expect(barState(10, 5)).toMatchObject({ color: PALETTE.green, filled: 3 });
-        expect(barState(10, 10)).toMatchObject({ color: PALETTE.orange, filled: 5 });
-        expect(barState(10, 12)).toMatchObject({ color: PALETTE.orange, filled: 5 });
+        // places taken: the bar shows the raid being filled (nextRaid), green
+        expect(barState(10, 10)).toMatchObject({ color: PALETTE.green, filled: 0, number: 2 });
+        expect(barState(10, 12)).toMatchObject({ color: PALETTE.green, filled: 1, number: 2 });
         const full = draw([raid({ size: 20, counts: 20 })]).svg;
-        expect(full).toContain(PALETTE.orange);
-        expect(full).not.toContain(EMPTY_SEGMENT);
+        expect(full).not.toContain(PALETTE.orange);
+        expect(full).toContain(EMPTY_SEGMENT);
+        const over = draw([raid({ size: 10, counts: 12 })]).svg;
+        expect(over).not.toContain(PALETTE.orange);
+        expect(over).toContain(PALETTE.green);
         const low = draw([raid({ size: 40, counts: 12 })]).svg;
         expect(low).toContain(PALETTE.grey);
         expect(low).toContain(EMPTY_SEGMENT);
+    });
+
+    it("never says full: an overbooked raid (or a raid group's signups) counts the next raid", () => {
+        const { svg, alt } = draw([raid({ size: 10, counts: 12 })]);
+        expect(alt).toContain("12 angemeldet · 2. Raid 2 / 10");
+        expect(svg).toContain("2. Raid 2 / 10");
+        expect(alt).not.toMatch(/voll/i);
+        expect(draw([raid({ size: 10, counts: 12 })], { lang: "en" }).alt).toContain("12 signed up · raid 2 2 / 10");
+    });
+
+    it("draws no bar once the setup stands", () => {
+        const { svg } = draw([raid({ setupDone: true, size: 10, counts: 7 })]);
+        expect(svg).not.toContain(EMPTY_SEGMENT);
+        expect(svg).not.toContain(PALETTE.green);
     });
 
     it("draws no bar without a size", () => {
