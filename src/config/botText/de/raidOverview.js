@@ -6,7 +6,7 @@ module.exports = {
     "ID": "ID",
     "signups closed": "Anmeldung geschlossen",
     "Setup ready": "Setup steht",
-    "{count} signed up · signups open": "{count} angemeldet · Anmeldung offen",
+    "{count} signed up · raid {number} {taken} / {size}": "{count} angemeldet · {number}. Raid {taken} / {size}",
     "{count} / {size} signed up": "{count} / {size} angemeldet",
     "led by {leader}": "geleitet von {leader}",
     "+{count} more raids": "+{count} weitere Raids",

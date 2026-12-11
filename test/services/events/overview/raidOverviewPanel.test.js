@@ -96,10 +96,11 @@ describe("services/events/overview/raidOverviewPanel", () => {
             expect(fillLine({}, 4, "en", n)).toBe("4 signed up");
         });
 
-        it("never says full: once the places are taken it says the signup is open", () => {
-            expect(fillLine({ size: 10 }, 10, "en", n)).toBe("10 signed up · signups open");
-            expect(fillLine({ size: 10, overflow: "waitlist" }, 16, "en", n)).toBe("16 signed up · signups open");
-            expect(fillLine({ size: 10 }, 16, "de", n)).toBe("16 angemeldet · Anmeldung offen");
+        it("never says full: once the places are taken it counts the next raid from 0", () => {
+            expect(fillLine({ size: 20 }, 20, "en", n)).toBe("20 signed up · raid 2 0 / 20");
+            expect(fillLine({ size: 20 }, 29, "en", n)).toBe("29 signed up · raid 2 9 / 20");
+            expect(fillLine({ size: 10, overflow: "waitlist" }, 32, "en", n)).toBe("32 signed up · raid 4 2 / 10");
+            expect(fillLine({ size: 10 }, 16, "de", n)).toBe("16 angemeldet · 2. Raid 6 / 10");
             expect(fillLine({ size: 10 }, 16, "de", n)).not.toMatch(/voll|full/);
         });
 
@@ -224,10 +225,24 @@ describe("services/events/overview/raidOverviewPanel", () => {
             expect(bar(24)).toBe(e("g").repeat(5));
         });
 
-        it("is gone once the places are taken or the setup stands - a full bar keeps people from signing up", () => {
-            expect(bar(25)).toBe("");
-            expect(bar(30)).toBe("");
+        it("opens a new bar for the next raid once the places are taken, the full one stays green", () => {
+            const full = e("g").repeat(5);
+            expect(bar(25)).toBe(`${full} ${e("e").repeat(5)}`);
+            expect(bar(30)).toBe(`${full} ${e("n") + e("e").repeat(4)}`);
+            expect(bar(38)).toBe(`${full} ${e("g").repeat(3) + e("e").repeat(2)}`);
+            expect(bar(50)).toBe(`${full} ${full} ${e("e").repeat(5)}`);
+        });
+
+        it("draws at most three bars: two full ones and the raid being filled", () => {
+            const full = e("g").repeat(5);
+            // 80 / 25: three raids full, the fourth has 5 - two full bars shown, then the fourth's
+            expect(bar(80)).toBe(`${full} ${full} ${e("n") + e("e").repeat(4)}`);
+            expect(bar(80).split(" ")).toHaveLength(3);
+        });
+
+        it("has no bar once the setup stands", () => {
             expect(fillBar({ size: 25, setupDone: true }, 13, emojis)).toBe("");
+            expect(fillBar({ size: 25, setupDone: true }, 30, emojis)).toBe("");
         });
 
         it("has no bar without a size, and falls back to unicode without the emojis", () => {
@@ -235,6 +250,7 @@ describe("services/events/overview/raidOverviewPanel", () => {
             expect(fillBar({ size: 25 }, 24, {})).toBe("🟩🟩🟩🟩🟩");
             expect(fillBar({ size: 25 }, 13, {})).toBe("🟩🟩🟩▫️▫️");
             expect(fillBar({ size: 25 }, 1, {})).toBe("⬜▫️▫️▫️▫️");
+            expect(fillBar({ size: 20 }, 29, {})).toBe("🟩🟩🟩🟩🟩 🟩🟩▫️▫️▫️");
         });
 
         it("goes before the fill line, and the small icons before time, leader and ID", () => {
