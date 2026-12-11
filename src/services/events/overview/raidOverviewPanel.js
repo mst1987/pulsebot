@@ -248,9 +248,11 @@ function raidOverviewPayload({
         c.addSeparatorComponents(line());
         if (weekStrip) {
             // The picture carries the ID's title and range, so it takes the title line's place (same component count).
+            // It draws every raid of the ID, also those the text budget cut off ("+n more raids") - the
+            // picture costs the same however many raids it holds, so the week stays complete there.
             const name = `raid-id-${listedIds + 1}.png`;
             const strip = raidWeekStripSvg({
-                id: group.id, events: rows.map((r) => r.event), title: idTitle(group.id, now, lang), range: rangeLabel(group.id, lang),
+                id: group.id, events: group.events, title: idTitle(group.id, now, lang), range: rangeLabel(group.id, lang),
                 now, lang, attending,
             });
             images.push({ name, svg: strip.svg });

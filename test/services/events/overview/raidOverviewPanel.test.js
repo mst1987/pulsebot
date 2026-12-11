@@ -325,6 +325,20 @@ describe("services/events/overview/raidOverviewPanel", () => {
             expect(payloadHash(tomorrow, "en")).not.toBe(payloadHash(a, "en"));
         });
 
+        it("draws every raid of the ID in its picture, also those the text cut off as \"+n more raids\"", () => {
+            // 16 raids this ID: the text lists at most MAX_RAIDS, the picture all of them
+            const many = Array.from({ length: 16 }, (_, i) => raid(`r${i}`, `2026-10-${i < 8 ? 17 : 18}T${String(12 + (i % 8)).padStart(2, "0")}:00:00`,
+                { instanceIds: [i === 15 ? "ssc" : "kara"], size: 10 }));
+            const payload = build(many, { weekStrip: true });
+            expect(shownRaids({ categoryName: "🔥 PUG Raids", events: many, now: NOW, lang: "en", attending }).length).toBeLessThan(16);
+            expect(texts(payload)).toMatch(/\+\d+ more raids/);
+            const alt = nodes(payload).find((n) => n.type === 12).items[0].description;
+            expect(alt.match(/ 0\/10/g)).toHaveLength(16);
+            // the last raid of Sunday is one the text left out - it is in the picture
+            expect(alt).toContain("Sun 18.10. SSC 0/10");
+            expect(payload.images[0].svg).toContain(">+7<");
+        });
+
         it("stays within Discord's 40 components with pictures on", () => {
             const many = Array.from({ length: 30 }, (_, i) => raid(`r${i}`, `2026-10-${String(15 + (i % 14)).padStart(2, "0")}T20:00:00`));
             const payload = build(many, { weekStrip: true });

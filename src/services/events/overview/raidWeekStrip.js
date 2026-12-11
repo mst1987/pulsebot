@@ -94,7 +94,7 @@ function raidRows(raids, x, top, width) {
  * The picture of one raid ID.
  * @param {object} o
  * @param {number} o.id the ID (its Wednesday as UTC midnight, utils/time/raidId.js)
- * @param {object[]} o.events the raids of the ID that are listed (any order)
+ * @param {object[]} o.events all upcoming raids of the ID, also those the text does not list (any order)
  * @param {string} o.title "NEXT ID" / "THIS ID" / "ID" in the language (any case; drawn in capitals)
  * @param {string} o.range "Wed 14.10. – Tue 20.10."
  * @param {number} [o.now] ms
