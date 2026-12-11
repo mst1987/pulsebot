@@ -25,6 +25,7 @@ import Verdict from "./Verdict";
 import { Tiles, HostDetails } from "./Tiles";
 import BackupSection from "./BackupSection";
 import ForeverItemsSection from "./ForeverItemsSection";
+import RaidArtSection from "./RaidArtSection";
 import RoutesSection from "./RoutesSection";
 import { DiskSection, ProcessesSection } from "./HostSections";
 import "../../styles/system.css";
@@ -84,6 +85,7 @@ export default function SystemPage() {
                         <HostDetails status={d} />
                         <BackupSection />
                         <ForeverItemsSection />
+                        <RaidArtSection />
                         <RoutesSection requests={d.requests} />
                         {d.processes && d.processes.list.length > 0 && <ProcessesSection processes={d.processes} />}
                         {d.disk && <DiskSection disk={d.disk} />}
