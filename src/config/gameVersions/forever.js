@@ -2,11 +2,11 @@
 // BlizzCon 2026 (launch 4 Nov 2026, the first raids open 9 Dec 2026).
 //
 // Classes, specs and buffs are Classic's. The instances are Forever's own and
-// all `incomplete`: sizes are announced, bosses and final bosses are not. An
-// incomplete instance is plannable, the menu marks it "Infos fehlen", and the
-// unfinished-raid guard never blocks on it — it has no final boss to wait for.
-// Fill in bosses once the raids are out (by hand or with a scan script like
-// scripts/fetch-tbc-loot.js).
+// complete since the raids opened (9 Dec 2026): bosses in kill order and the
+// final boss, read from Warcraft Logs (forever zones 3001-3003), the Wowhead
+// guides 35415/35417 and warcraft.wiki.gg (11.12.2026). English names only;
+// logs are placed by these names, so no WCL encounter id mapping is needed
+// (the extra zones 3004-3006 and 3500-3503 carry the same boss names).
 //
 // Deliberately not listed: the two raids announced for spring 2027 and the
 // reworked "iconic" raid of summer 2027 (no names yet), and the Classic raids
@@ -24,10 +24,10 @@ const classic = require("./classic");
 const { buildBuffs } = require("./buffs");
 const { buildDebuffs } = require("./debuffs");
 
-// Suggested tanks/healers per size are an ESTIMATE (10.10.2026): the bosses are
-// unknown, so each size takes the curve of the comparable Classic/TBC raid
-// (10 = Karazhan 2/3, 20 = Zul'Gurub 2/5, 40 = Onyxia 2/8). Correct them when
-// the first raids are out.
+// Suggested tanks/healers per size are an ESTIMATE (10.10.2026): each size takes
+// the curve of the comparable Classic/TBC raid (10 = Karazhan 2/3, 20 =
+// Zul'Gurub 2/5, 40 = Onyxia 2/8). The bosses are known now, the tactics not
+// yet checked against them - correct the numbers once raid leaders report.
 
 // Buffs and boss debuffs: Classic's, with Forever's changes. Read from the spell
 // tables of the live client (build 1.60.1.71139, wago.tools; Nov 2026) and checked
@@ -66,8 +66,8 @@ const raidDebuffs = buildDebuffs(classic.classes, {
     looks: { coe: { icon: "warlock_curse_shadow" } },
 });
 
-// Lockouts: all weekly (gameVersions.resetDaysOf standard 7) - unconfirmed,
-// check after launch and set `resetDays` per instance where it differs.
+// Lockouts: all weekly (gameVersions.resetDaysOf standard 7), confirmed after
+// the raids opened (11.12.2026) - no `resetDays` needed.
 const instances = [
     {
         id: "forever-barrow", name: "Barrow Deeps", short: "Barrow", sizes: [10], defaultSize: 10,
@@ -77,23 +77,31 @@ const instances = [
         art: "auchenai-crypts",
         color: "#5a6f8f",
         zoneNames: ["barrow deeps"],
-        bosses: [], finalBoss: "", finalBossNames: [],
+        bosses: [
+            "Chillhowl", "Khalith the Dreadspinner", "Amethrax", "Ravus and Darlissa",
+            "Elder Tangleclaw", "Well of Sorrow", "Del'lynar Songwood", "Sonya Darkhollow",
+        ],
+        finalBoss: "Sonya Darkhollow", finalBossNames: ["Sonya Darkhollow"],
         composition: { 10: { tanks: 2, healers: 3 } },
-        status: "incomplete",
+        status: "complete",
     },
     {
         id: "forever-hyjal", name: "Hyjal Summit (Forever)", short: "Hyjal F", sizes: [20], defaultSize: 20,
-        icon: "achievement_boss_archimonde-",
+        // Forever's Hyjal has no Archimonde; a Hyjal-made off-hand instead of his portrait.
+        icon: "inv_offhand_hyjal_d_01",
         art: "the-battle-for-mount-hyjal",
         color: "#2f7a4f",
         // What a log or a title says: Forever's Hyjal Summit, not TBC's ("hyjal").
         zoneNames: ["hyjal summit", "hyjalgipfel", "hyjal"],
-        // Encounter names known before the raid is filled in: they place a log in
-        // this raid without making it a final boss (the guard stays off).
-        bossHints: ["Archimonde"],
-        bosses: [], finalBoss: "", finalBossNames: [],
+        bosses: [
+            "Bandalar, Summit Guardian", "Old Gloomlurker", "Time-Lost Battalion", "Sylvestris Dusksong",
+            "Anara Chillwind", "Elder Minderel", "Tracker Stillwind", "Ancient of Decay",
+            "Gharalis the Abyssal", "Kathris the Haunted", "Council of Thorns", "Nythus the Dreambound",
+            "The Wild King",
+        ],
+        finalBoss: "The Wild King", finalBossNames: ["The Wild King"],
         composition: { 20: { tanks: 2, healers: 5 } },
-        status: "incomplete",
+        status: "complete",
     },
     {
         id: "forever-ony", name: "Onyxias Hort (Forever)", short: "Ony F", sizes: [40], defaultSize: 40,
@@ -101,10 +109,9 @@ const instances = [
         art: "onyxias-lair",
         color: "#8b2f4f",
         zoneNames: ["onyxia's lair", "onyxias hort"],
-        bossHints: ["Onyxia"],
-        bosses: [], finalBoss: "", finalBossNames: [],
+        bosses: ["Onyxia"], finalBoss: "Onyxia", finalBossNames: ["Onyxia"],
         composition: { 40: { tanks: 2, healers: 8 } },
-        status: "incomplete",
+        status: "complete",
     },
 ];
 
@@ -158,12 +165,17 @@ module.exports = {
     // rulesets, not realms; the realm index is a 404), the summary has no
     // `realm` but `surname` and `ruleset`, `name` is the first name only.
     // /equipment and /professions answer 200, characters from level 10 and
-    // after a logout. The log site is not known yet (Epic #540 phase 2).
+    // after a logout.
+    // The log site is forever.warcraftlogs.com (raids from 9 Dec 2026): the
+    // character page is /character/<region>/<ruleset>/<first last> with the
+    // space kept as %20 - the `{name}` placeholder (versionSettings fillChar),
+    // not `{char}` (which turns the space into "-"). Ruleset "normal".
     // Forever was in versionDefaultsApplied before the armory came, so an
     // existing install takes these with "Standardwerte übernehmen".
     settingsDefaults: {
         blizzardNamespace: "profile-forever-{region}",
         armoryUrlTemplate: "https://worldofwarcraft.blizzard.com/de-de/forever/{region}/armory/character/{char}",
+        wclUrlTemplate: "https://forever.warcraftlogs.com/character/{region}/normal/{name}",
         wowheadPath: "forever",
     },
     // No realms (rulesets instead): the profile API path has no realm segment

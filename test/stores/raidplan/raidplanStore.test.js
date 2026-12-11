@@ -41,6 +41,15 @@ describe("bosses of an event", () => {
         expect(store.isMapKey(BOSS)).toBe(true);
         for (const bad of ["", "nope", "bt/nope", "../etc/passwd", "bt/../x", "bt/supremus/x", "BT"]) expect(store.isMapKey(bad)).toBe(false);
     });
+
+    it("accepts Forever instances, whose ids carry a hyphen", () => {
+        for (const ok of ["forever-hyjal", "forever-hyjal/the-wild-king", "forever-barrow/trash", "e/abc123/forever-barrow/chillhowl"]) {
+            expect(store.isMapKey(ok)).toBe(true);
+        }
+        for (const bad of ["forever-nope", "forever-hyjal/nope", "-forever", "forever--hyjal/the-wild-king", "forever-hyjal-/x"]) {
+            expect(store.isMapKey(bad)).toBe(false);
+        }
+    });
 });
 
 describe("saving a plan", () => {
@@ -190,6 +199,14 @@ describe("room maps", () => {
         expect(store.deleteMap(BOSS)).toBe(true);
         expect(store.deleteMap(BOSS)).toBe(false);
         expect(store.readMap("bt").mime).toBe("image/webp");
+    });
+
+    it("stores and deletes a map for a Forever boss", () => {
+        const key = "forever-hyjal/the-wild-king";
+        expect(store.saveMap(key, PNG)).toEqual({ ok: true, mime: "image/png" });
+        expect(store.readMap(key)).toMatchObject({ mime: "image/png" });
+        expect(store.deleteMap(key)).toBe(true);
+        expect(store.readMap(key)).toBeNull();
     });
 
     it("refuses unknown keys, non-images and files over 3 MB", () => {

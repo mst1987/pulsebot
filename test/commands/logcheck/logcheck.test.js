@@ -128,27 +128,24 @@ describe("commands/logcheck/logcheck", () => {
         );
     });
 
-    describe("a log whose version Warcraft Logs does not give out over its API", () => {
-        const closed = () => Object.assign(new Error("Request failed with status code 404"), { response: { status: 404, data: { message: "" } } });
+    describe("a Forever log while the API key is not opted into the Forever API", () => {
+        const optIn = () => Object.assign(new Error("Request failed with status code 401"), {
+            status: 401,
+            response: { status: 401, data: { error: "To use the WoW Forever API, the API key must be opted into the new API rate limits." } },
+        });
         beforeEach(() => {
             saveConfig({ versionSettings: { forever: { wclUrlTemplate: "https://forever.warcraftlogs.com/character/{char}" } } });
-            WarcraftLogs.__getFights.mockRejectedValueOnce(closed());
+            WarcraftLogs.__getFights.mockRejectedValueOnce(optIn());
         });
 
-        it.each([
-            ["de", "Warcraft Logs gibt Logs von WoW Forever noch nicht über die Schnittstelle heraus."],
-            ["en-US", "Warcraft Logs does not give out logs from WoW Forever over its interface yet."],
-        ])("says so instead of a 404 (%s)", async (locale, expected) => {
+        it("says where to opt the key in instead of blaming the link", async () => {
             const interaction = mockInteraction({ options: { link: "https://forever.warcraftlogs.com/reports/xyz" } });
-            interaction.locale = locale;
 
             await command.execute(interaction);
 
             expect(saveReport).not.toHaveBeenCalled();
-            expect(botEditReply).not.toHaveBeenCalled();
-            const text = cardText(interaction.editReply.mock.calls[0][0]);
-            expect(text).toContain(expected);
-            expect(text).not.toContain("404");
+            expect(botEditReply).toHaveBeenCalledWith(interaction, "Fehler", expect.stringContaining("forever.warcraftlogs.com/profile freischalten"));
+            expect(botEditReply.mock.calls[0][2]).not.toMatch(/Stimmt der Link/);
         });
     });
 

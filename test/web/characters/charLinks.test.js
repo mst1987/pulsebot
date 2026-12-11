@@ -28,9 +28,9 @@ describe("web/characters/charLinks", () => {
 });
 
 describe("web/characters/charLinks je Spielversion (#543)", () => {
-    it("verlinkt jeden Charakter mit den Einstellungen seiner Version - ohne Forever-Log-Vorlage kein Log-Link", () => {
+    it("verlinkt jeden Charakter mit den Einstellungen seiner Version - Forever-Log-Link mit vollem Namen", () => {
         expect(armoryUrlFor("Devihra", "tbc")).toContain("Devihra");
         expect(armoryUrlFor("Devi Res", "forever")).toBe("https://worldofwarcraft.blizzard.com/de-de/forever/eu/armory/character/Devi-Res");
-        expect(wclUrlFor("Devi Res", "forever")).toBe("");
+        expect(wclUrlFor("Devi Res", "forever")).toBe("https://forever.warcraftlogs.com/character/eu/normal/Devi%20Res");
     });
 });

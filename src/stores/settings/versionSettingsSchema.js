@@ -44,16 +44,21 @@ const HEX_COLOR = /^#[0-9a-f]{6}$/;
 
 const str = (v) => (v === undefined || v === null ? "" : String(v)).trim();
 
+/** Does a template name the character, as {char} or as {name}? */
+const hasNamePlaceholder = (text) => text.includes("{char}") || text.includes("{name}");
+
 /**
- * A URL template with a {char} placeholder that is a well-formed http(s)
+ * A URL template with a {char} or {name} placeholder that is a well-formed http(s)
  * address once filled, else "". {region} and {realm} may stand in for the
  * version's Battle.net region and realm (#553) — the standard values use them,
- * so a template follows the realm field instead of repeating it.
+ * so a template follows the realm field instead of repeating it. {name} is
+ * the character name with its space kept ("%20", Forever's log site), {char}
+ * the name with "-" for a space (services/versions/versionSettings.js fillChar).
  */
 function normalizeTemplate(raw) {
     const text = str(raw);
-    if (!text || text.length > TEMPLATE_MAX || !text.includes("{char}")) return "";
-    const filled = text.replace(/\{(char|region|realm)\}/g, "x");
+    if (!text || text.length > TEMPLATE_MAX || !hasNamePlaceholder(text)) return "";
+    const filled = text.replace(/\{(char|name|region|realm)\}/g, "x");
     if (!/^https?:\/\/[^\s<>()"]+$/i.test(filled)) return "";
     try {
         return new URL(filled).hostname ? text : "";
@@ -72,7 +77,7 @@ function wclSiteOf(template) {
     const text = str(template);
     if (!text) return "";
     try {
-        const url = new URL(text.replace(/\{(char|region|realm)\}/g, "x"));
+        const url = new URL(text.replace(/\{(char|name|region|realm)\}/g, "x"));
         return /(^|\.)warcraftlogs\.com$/i.test(url.hostname) && url.protocol === "https:" ? url.origin : "";
     } catch {
         return "";

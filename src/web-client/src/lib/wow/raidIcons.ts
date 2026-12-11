@@ -39,7 +39,7 @@ export const RAID_CONTENTS: Record<string, RaidContent> = {
     naxx: content("naxx", "achievement_boss_kelthuzad_01", "Naxx"),
     // WoW Forever
     "forever-barrow": content("forever-barrow", "spell_shadow_raisedead", "Barrow"),
-    "forever-hyjal": content("forever-hyjal", "achievement_boss_archimonde-", "Hyjal F"),
+    "forever-hyjal": content("forever-hyjal", "inv_offhand_hyjal_d_01", "Hyjal F"),
     "forever-ony": content("forever-ony", "achievement_boss_onyxia", "Ony F"),
 };
 

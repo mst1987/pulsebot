@@ -236,10 +236,12 @@ describe("stores/settings/settingsMigration standard values and recruitment vers
         expect(config.versionDefaultsApplied).toEqual(["tbc", "classic", "forever"]);
         expect(config.versionSettings.classic).toMatchObject({ wowheadPath: "classic-own", softresEdition: "classic", blizzardNamespace: "profile-classic1x-eu", blizzardRealmSlug: "" });
         expect(config.versionSettings.tbc).toMatchObject({ blizzardRealmSlug: "thunderstrike", wowheadPath: "tbc", softresEdition: "tbc", blizzardNamespace: "profile-classicann-eu" });
-        // Forever gets its Wowhead section (#750), Blizzard's armory and profile namespace, realm and logs stay empty
+        // Forever gets its Wowhead section (#750), Blizzard's armory and profile namespace and its
+        // Warcraft-Logs link (Dec 2026, realmless, {name} keeps the space); the realm stays empty
         expect(config.versionSettings.forever).toEqual({
             ...EMPTY, blizzardRegion: "eu", wowheadPath: "forever", blizzardNamespace: "profile-forever-eu",
             armoryUrlTemplate: "https://worldofwarcraft.blizzard.com/de-de/forever/{region}/armory/character/{char}",
+            wclUrlTemplate: "https://forever.warcraftlogs.com/character/{region}/normal/{name}",
         });
         // the links work with the TBC realm, and stay out for Classic without one;
         // Forever's armory needs no realm
@@ -247,6 +249,7 @@ describe("stores/settings/settingsMigration standard values and recruitment vers
         expect(versionLinks("tbc").wcl("Nera")).toBe("https://fresh.warcraftlogs.com/character/eu/thunderstrike/Nera");
         expect(versionLinks("classic").wcl("Nera")).toBe("");
         expect(versionLinks("forever").armory("Devi Ra")).toBe("https://worldofwarcraft.blizzard.com/de-de/forever/eu/armory/character/Devi-Ra");
+        expect(versionLinks("forever").wcl("Devi Ra")).toBe("https://forever.warcraftlogs.com/character/eu/normal/Devi%20Ra");
 
         fs.writeFileSync.mockClear();
         expect(migrateSettings(quiet)).toEqual({ changes: [] });

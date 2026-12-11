@@ -123,6 +123,20 @@ describe("services/versions/versionSettings", () => {
             expect(vs.fillChar("https://x.test/{char}", "Devi   Ra")).toBe("https://x.test/Devi-Ra");
             expect(vs.fillChar("https://x.test/{char}", "Bärli Bär")).toBe("https://x.test/B%C3%A4rli-B%C3%A4r");
         });
+
+        it("keeps the space as %20 for {name}, the way Forever's Warcraft Logs finds a character", () => {
+            const tpl = "https://forever.warcraftlogs.com/character/{region}/normal/{name}";
+            expect(vs.fillChar(tpl, " devi  re ", { region: "eu" })).toBe("https://forever.warcraftlogs.com/character/eu/normal/devi%20re");
+            expect(vs.fillChar(tpl, "Nera", { region: "eu" })).toBe("https://forever.warcraftlogs.com/character/eu/normal/Nera");
+            expect(vs.fillChar(tpl, "devi re")).toBe("");
+            expect(vs.fillChar("https://x.test/{char}/{name}", "Devi Ra")).toBe("https://x.test/Devi-Ra/Devi%20Ra");
+        });
+
+        it("links a Forever character to forever.warcraftlogs.com from the standard values", () => {
+            const { settingsDefaults } = require("../../../src/config/gameVersions/forever");
+            expect(vs.fillChar(settingsDefaults.wclUrlTemplate, "Devi Re", { region: "eu" }))
+                .toBe("https://forever.warcraftlogs.com/character/eu/normal/Devi%20Re");
+        });
     });
 
     describe("blizzardFor", () => {

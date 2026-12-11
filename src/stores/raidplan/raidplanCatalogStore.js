@@ -53,7 +53,7 @@ const cleanIcon = (v) => (ICON.test(str(v).toLowerCase()) ? str(v).toLowerCase()
 function cleanMob(raw, id) {
     const r = raw && typeof raw === "object" ? raw : {};
     const instanceId = instanceById(str(r.instanceId)) ? str(r.instanceId) : "";
-    const bossKey = /^[a-z0-9]+\/[a-z0-9-]+$/.test(str(r.bossKey)) && str(r.bossKey).startsWith(`${instanceId}/`) ? str(r.bossKey) : "";
+    const bossKey = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9-]+$/.test(str(r.bossKey)) && str(r.bossKey).startsWith(`${instanceId}/`) ? str(r.bossKey) : "";
     return {
         id, name: str(r.name).slice(0, LIMITS.name), kind: KINDS.includes(r.kind) ? r.kind : "add",
         instanceId, bossKey, icon: cleanIcon(r.icon), note: str(r.note).slice(0, LIMITS.note), ...versionsOf(r),

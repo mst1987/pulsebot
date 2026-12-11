@@ -178,12 +178,17 @@ describe("config/gameVersions", () => {
             expect(gv.hasSheetLayout("nope")).toBe(false);
         });
 
-        it("has the three announced raids, all incomplete", () => {
+        it("has its three raids, complete with bosses and final boss", () => {
             expect(forever.instances.map((i) => [i.id, i.defaultSize, i.status])).toEqual([
-                ["forever-barrow", 10, "incomplete"],
-                ["forever-hyjal", 20, "incomplete"],
-                ["forever-ony", 40, "incomplete"],
+                ["forever-barrow", 10, "complete"],
+                ["forever-hyjal", 20, "complete"],
+                ["forever-ony", 40, "complete"],
             ]);
+            expect(forever.instances.map((i) => [i.bosses.length, i.finalBoss])).toEqual([
+                [8, "Sonya Darkhollow"], [13, "The Wild King"], [1, "Onyxia"],
+            ]);
+            for (const i of forever.instances) expect(i.bosses[i.bosses.length - 1]).toBe(i.finalBoss);
+            expect(forever.instances.some((i) => i.bossHints)).toBe(false);
         });
 
         it("keeps its Onyxia and Hyjal apart from Classic's and TBC's", () => {
@@ -215,15 +220,21 @@ describe("config/gameVersions", () => {
             }
         });
 
-        it("never block an evaluation over their unknown final boss", () => {
-            // a kill of some boss: a log without any kill is refused everywhere (raidProgress.js)
-            const p = analyzeRaidProgress({
+        it("Forever's raids are complete since 9 Dec 2026: the guard waits for their final boss", () => {
+            // only the first boss of the Barrow Deeps: the raid is not finished
+            const early = analyzeRaidProgress({
                 zoneName: "Barrow Deeps",
-                fights: [{ id: 1, boss: 9001, name: "Unknown Barrow Lord", kill: true }],
+                fights: [{ id: 1, boss: 9001, name: "Chillhowl", kill: true }],
             });
-            expect(p.complete).toBe(true);
-            expect(p.raids).toEqual([expect.objectContaining({ contentId: "forever-barrow", done: true })]);
-            expect(raidSummary(p)[0]).toMatchObject({ contentId: "forever-barrow", finalKilled: true, label: "Barrow" });
+            expect(early.complete).toBe(false);
+            expect(early.raids).toEqual([expect.objectContaining({ contentId: "forever-barrow", done: false })]);
+            // Sonya Darkhollow down: done
+            const done = analyzeRaidProgress({
+                zoneName: "Barrow Deeps",
+                fights: [{ id: 1, boss: 9001, name: "Chillhowl", kill: true }, { id: 2, boss: 9008, name: "Sonya Darkhollow", kill: true }],
+            });
+            expect(done.complete).toBe(true);
+            expect(raidSummary(done)[0]).toMatchObject({ contentId: "forever-barrow", finalKilled: true, label: "Barrow" });
         });
     });
 
@@ -269,6 +280,14 @@ describe("config/gameVersions", () => {
             expect(gv.instanceForBoss("Lady Vashj")).toBe("");
             expect(gv.instanceForZone("Molten Core")).toBe("mc");
             expect(gv.instanceForZone("")).toBe("");
+        });
+
+        it("places Forever bosses under the names WCL also uses", () => {
+            for (const name of ["Ravus and Darlissa", "Ravus & Darlissa", "Elder Tangleclaw", "Khalith the Dreadspinner"]) {
+                expect(gv.instanceForBoss(name, "forever")).toBe("forever-barrow");
+            }
+            expect(gv.instanceForBoss("Bandalar", "forever")).toBe("forever-hyjal");
+            expect(gv.instanceForBoss("Bandalar, Summit Guardian", "forever")).toBe("forever-hyjal");
         });
 
         it("serves every version with a suggestion per allowed size", () => {

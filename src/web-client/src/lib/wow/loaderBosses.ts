@@ -57,13 +57,13 @@ const CLASSIC_BOSSES: LoaderBoss[] = [
 ];
 
 // Forever's own raids (src/config/gameVersions/forever.js) on top of Classic's
-// bosses. Barrow Deeps' end boss, Sonya Darkhallow, is the name from the beta
-// client files (warcraft.wiki.gg, 10/2026) and may still change; it has no icon
-// of its own yet, so it takes the raid's. Labels stay short: the boss name is
-// cut at about 15 characters (.rl-boss .rl-name).
+// bosses: Barrow Deeps ends with Sonya Darkhollow, Forever's Hyjal Summit with
+// The Wild King (finalBoss in forever.js). Neither has an icon of its own, so
+// they take the raid's. Labels stay short: the boss name is cut at about 15
+// characters (.rl-boss .rl-name).
 const FOREVER_BOSSES: LoaderBoss[] = [
     endBoss("forever-barrow", "Sonya"),
-    endBoss("forever-hyjal", "Archimonde"),
+    endBoss("forever-hyjal", "The Wild King"),
     ...CLASSIC_BOSSES,
 ];
 

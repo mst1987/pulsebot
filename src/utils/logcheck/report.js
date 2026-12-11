@@ -26,8 +26,8 @@ const { saveReport, getReport } = require("../../stores/loot/reportStore");
 const { getConfig } = require("../../stores/settings/settingsStore");
 const WarcraftLogsV2 = require("../../classes/warcraftlogsV2");
 const { publicBaseUrl } = require("../../config/variables");
-const { isApiClosed, apiClosedMessage } = require("../../services/logcheck/apiClosed");
-const { resolveReportVersion, logcheckSupported, wclClientFor, reportLink, unsupportedMessage } = require("../../services/logcheck/logVersion");
+const { isApiClosed, apiClosedMessage, isKeyNotOptedIn, keyOptInMessage } = require("../../services/logcheck/apiClosed");
+const { resolveReportVersion, logcheckSupported, wclClientFor, wclApiSite, reportLink, unsupportedMessage } = require("../../services/logcheck/logVersion");
 
 // A user-facing failure whose message is safe to show directly.
 class ReportError extends Error {}
@@ -221,6 +221,7 @@ async function loadFromWcl(request, versionId) {
         return await request();
     } catch (e) {
         if (isApiClosed(versionId, e)) throw new ApiClosedError(versionId);
+        if (isKeyNotOptedIn(e)) throw new ReportError(keyOptInMessage(wclApiSite(versionId)));
         const status = e.response ? ` (HTTP ${e.response.status})` : "";
         throw new ReportError(`Report konnte nicht geladen werden${status}. Stimmt der Link und ist der Report öffentlich?`);
     }

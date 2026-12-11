@@ -9,8 +9,8 @@ jest.mock("../../../src/stores/settings/configStore.js", () => ({
 jest.mock("../../../src/stores/loot/reportStore.js", () => ({ saveReport: () => "forever1", getReport: () => null }));
 jest.mock("../../../src/config/variables.js", () => ({ publicBaseUrl: "http://localhost:3005" }));
 
-const { mockForeverWcl, apiClosedError } = require("../../helpers/fakeForeverWcl");
-const { buildReport, ApiClosedError, ReportError } = require("../../../src/utils/logcheck/report.js");
+const { mockForeverWcl, keyNotOptedInError } = require("../../helpers/fakeForeverWcl");
+const { buildReport, ReportError } = require("../../../src/utils/logcheck/report.js");
 const { buildRecommendations } = require("../../../src/utils/logcheck/recommendations/recommendations");
 const { renderReportPage, renderPlayerPage } = require("../../../src/web/report/render");
 
@@ -108,11 +108,11 @@ describe("logcheck/report — a WoW Forever report", () => {
         }
     });
 
-    it("says that Warcraft Logs does not give Forever logs out yet instead of a 404", async () => {
-        mockClient.getFights.mockRejectedValue(apiClosedError());
+    it("says where to opt the key in when the Forever API refuses it, instead of a broken link", async () => {
+        mockClient.getFights.mockRejectedValue(keyNotOptedInError());
         const error = await buildReport(LINK, { versionId: "forever" }).catch((e) => e);
-        expect(error).toBeInstanceOf(ApiClosedError);
         expect(error).toBeInstanceOf(ReportError);
-        expect(error).toMatchObject({ unsupported: true, apiClosed: true, versionId: "forever", message: "Warcraft Logs gibt Forever-Logs noch nicht über die Schnittstelle heraus." });
+        expect(error.apiClosed).toBeUndefined();
+        expect(error.message).toBe("Warcraft Logs nimmt den API-Schlüssel hier noch nicht an: Schlüssel auf forever.warcraftlogs.com/profile freischalten (neue API-Ratenlimits).");
     });
 });

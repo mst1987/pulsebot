@@ -304,9 +304,13 @@ function encountersFor(contentId) {
 // Encounters Warcraft Logs names differently than this table (and the loot data) does: the
 // Reliquary is WCL's encounter 606 "Reliquary of Souls" (its room is "of the Lost"), Zul'jin
 // is logged as "Daakara" (1194). Folded like the opera, so a log's kill counts for the boss.
+// WoW Forever's rule set (config/gameVersions/forever.js) uses the v1 zone list's names; WCL
+// and the client also write them short or with "&", so those fold onto ours as well.
 const WCL_ALIASES = new Map([
     ["Reliquary of Souls", "Reliquary of the Lost"],
     ["Daakara", "Zul'jin"],
+    ["Ravus & Darlissa", "Ravus and Darlissa"],
+    ["Bandalar", "Bandalar, Summit Guardian"],
 ].map(([wcl, own]) => [normalizeBoss(wcl), normalizeBoss(own)]));
 
 /** A boss name folded onto the encounter it counts as (an opera boss → "Opera Event", a WCL name → ours). */

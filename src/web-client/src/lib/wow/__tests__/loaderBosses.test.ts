@@ -2,14 +2,14 @@
 import { describe, expect, it } from "vitest";
 import { bossesFor, pickBoss } from "../loaderBosses";
 
-/** The TBC raid bosses — none of them belongs in the Forever part (Archimonde does: Forever's Hyjal). */
-const TBC_ONLY = ["Malchezaar", "Gruul", "Magtheridon", "Lady Vashj", "Kael'thas", "Zul'jin", "Illidan", "Kil'jaeden"];
+/** The TBC raid bosses — none of them belongs in the Forever part (Forever's Hyjal ends with The Wild King). */
+const TBC_ONLY = ["Malchezaar", "Gruul", "Magtheridon", "Lady Vashj", "Kael'thas", "Archimonde", "Zul'jin", "Illidan", "Kil'jaeden"];
 
 const labels = (version: string) => bossesFor(version).map((b) => b.label);
 
 describe("bossesFor", () => {
     it("draws Forever's own raids and Classic's bosses in the Forever part — no TBC boss", () => {
-        expect(labels("forever")).toEqual(expect.arrayContaining(["Sonya", "Archimonde", "Onyxia", "Ragnaros", "VanCleef"]));
+        expect(labels("forever")).toEqual(expect.arrayContaining(["Sonya", "The Wild King", "Onyxia", "Ragnaros", "VanCleef"]));
         expect(labels("forever").filter((l) => TBC_ONLY.includes(l))).toEqual([]);
     });
 
@@ -17,7 +17,7 @@ describe("bossesFor", () => {
         expect(labels("tbc")).toEqual(expect.arrayContaining(TBC_ONLY));
         for (const version of ["classic", ""]) {
             expect(labels(version)).toContain("Ragnaros");
-            expect(labels(version).filter((l) => TBC_ONLY.includes(l) || l === "Archimonde")).toEqual([]);
+            expect(labels(version).filter((l) => TBC_ONLY.includes(l))).toEqual([]);
         }
     });
 

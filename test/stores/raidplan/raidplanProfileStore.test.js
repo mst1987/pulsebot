@@ -40,6 +40,11 @@ describe("profiles", () => {
         expect(profiles.createProfile(S, { name: "b" }).profile.bossKey).toBe("");
     });
 
+    it("takes a Forever boss, whose instance id carries a hyphen", () => {
+        expect(profiles.createProfile(S, { name: "f", bossKey: "forever-hyjal/the-wild-king" }).profile.bossKey).toBe("forever-hyjal/the-wild-king");
+        expect(profiles.createProfile(S, { name: "g", bossKey: "forever-hyjal/nope" }).code).toBe("invalid");
+    });
+
     it("lists by category, then name, and offers the categories in use", () => {
         profiles.createProfile(S, { name: "Zeta", category: "Heiler" });
         profiles.createProfile(S, { name: "Alpha", category: "Tank" });

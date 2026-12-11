@@ -1378,9 +1378,10 @@ describe("web/apiRoutes/history", () => {
             expect(mockGetEquipment).not.toHaveBeenCalled();
             expect(mockGetCharacterSummary).not.toHaveBeenCalled();
             // the link is Blizzard's Forever armory (a standard value, no namespace needed);
-            // the gear lookup stays off without a namespace
+            // the gear lookup stays off without a namespace; the log link is Forever's standard template
             expect(data).toMatchObject({
-                versionId: "forever", gearConfigured: false, wclUrl: "", wowheadPath: "",
+                versionId: "forever", gearConfigured: false, wowheadPath: "",
+                wclUrl: "https://forever.warcraftlogs.com/character/eu/normal/Anna",
                 armoryUrl: "https://worldofwarcraft.blizzard.com/de-de/forever/eu/armory/character/Anna",
                 gearError: "Armory für WoW Forever nicht eingerichtet (Einstellungen → Spielversion).",
             });
