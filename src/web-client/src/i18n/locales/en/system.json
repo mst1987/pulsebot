@@ -284,5 +284,33 @@
         "badFile": "The file is not valid JSON.",
         "tooLarge": "The file is too large for the server (at most 1 MB packed, 8 MB unpacked). Generate it again with npm run forever:items and upload exactly that file.",
         "noCompression": "Your browser cannot pack the file, please use a current browser."
+    },
+    "raidArt": {
+        "title": "Raid pictures",
+        "tip": "An own picture per raid for the Discord messages",
+        "tipSub": "Replaces Blizzard's zone art wherever a raid picture shows. JPEG or PNG, at most {mb} MB, ideally 1280 px wide. The pictures stay on the server.",
+        "versions": "Game version",
+        "count": "{version}: {own} of {total} raids with an own picture",
+        "colRaid": "Raid",
+        "colSource": "Picture",
+        "colSourceTip": "Where the picture in Discord comes from",
+        "colDate": "Uploaded",
+        "sourceOwn": "Own picture",
+        "sourceBlizzard": "Blizzard zone art",
+        "sourceNone": "No picture",
+        "previewAlt": "Raid picture of {name}",
+        "upload": "Upload",
+        "replace": "Replace",
+        "remove": "Remove picture",
+        "removeTitle": "Remove the picture of {name}?",
+        "removeTextFallback": "Discord then shows Blizzard's zone art again.",
+        "removeTextNone": "Discord then shows no picture for this raid.",
+        "done": "Picture for {name} saved.",
+        "removed": "Picture of {name} removed.",
+        "failed": "Failed: {error}",
+        "loadFailed": "Raid pictures unavailable: {error}",
+        "badFile": "JPEG or PNG pictures only.",
+        "tooLarge": "The picture is larger than {mb} MB.",
+        "empty": "This game version has no raids."
     }
 }

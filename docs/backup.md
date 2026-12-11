@@ -13,7 +13,7 @@ Wie PulseBot gesichert wird, vor allem die **verschlüsselte nächtliche Kopie a
 Der Ablauf einer Nacht: der Bot-Job hat unter `$BACKUP_DIR/latest` den neuesten Schnappschuss hingelegt, `offsite.sh` sammelt dazu die Server-Konfiguration und schickt alles mit restic nach R2. Das Skript läuft **außerhalb des Bots** (auch bei abgestürztem Bot) und beendet sich danach wieder: kein Dauerprozess, im Ruhezustand 0 MB RAM. Es läuft mit `nice -n 19`, `ionice -c3`, einer Sperre gegen einen zweiten Lauf und einer Zeitgrenze (2 Stunden).
 
 **Was gesichert wird:**
-- der neueste Schnappschuss aus #691 (`data/` mit `settings/`, `sessions.json`, Reports, Raumkarten und `manifest.json`)
+- der neueste Schnappschuss aus #691 (`data/` mit `settings/`, `sessions.json`, Reports, Raumkarten, eigene Raidbilder unter `raid-art/` und `manifest.json`)
 - die `.env` des Bots (`$DEPLOY_DIR/.env`), die nur auf dem Server liegt
 - Server-Konfiguration (Staging in `$BACKUP_DIR/server-config/`): `/etc/nginx`, `/etc/letsencrypt`, `/etc/cron.d`, die Zertifikate (`*.cer`) und privaten Schlüssel (`*private_key.key`) in `/root`, `/root/.pm2/dump.pm2`, die Crontab von root, eigene Units aus `/etc/systemd/system` (nur echte Dateien, keine Verweise nach `/lib`), die Paketliste (`dpkg --get-selections`) und die Node-Versionen (nvm)
 - ein `pg_dumpall` von PostgreSQL, **nur** wenn `pg_dumpall` vorhanden ist und der Dienst läuft

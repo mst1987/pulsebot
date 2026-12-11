@@ -31,8 +31,13 @@
 //     the message from going out, so `lookOf` drops an unusable one and warns
 //     into the log instead of throwing.
 //
-// Pure apart from that one console.warn: no store, no Discord, no clock.
+// The raid picture (`ruleSetLook().art`) is the one thing read from a store: a
+// picture a super admin uploaded for the instance (raidArtStore, docs/web-admin.md
+// "Raidbilder") wins over Blizzard's zone art. Apart from that and the one
+// console.warn: no Discord, no clock.
 const { instanceById } = require("../../config/gameVersions");
+const { artVersion } = require("../../stores/events/raidArtStore");
+const { publicBaseUrl } = require("../../utils/publicUrl");
 const { wowIconUrl } = require("../../config/menu");
 const { embedAccentColor } = require("../../config/variables");
 
@@ -143,7 +148,7 @@ function ruleSetLook(instanceIds) {
         // 56 px, the largest size the icon CDN has — Discord shows a thumbnail
         // at up to 80 px and never upscales, so it stays crisp.
         thumbnail: inst.icon ? wowIconUrl(inst.icon, 56) : "",
-        art: raidArtUrl(inst.art),
+        art: uploadedArtUrl(inst.id) || raidArtUrl(inst.art),
         instanceId: inst.id,
     };
 }
@@ -156,6 +161,18 @@ const RAID_ART_BASE = "https://render.worldofwarcraft.com/eu/zones";
 function raidArtUrl(slug) {
     const s = String(slug || "").trim();
     return /^[a-z0-9-]+$/.test(s) ? `${RAID_ART_BASE}/${s}-small.jpg` : "";
+}
+
+/**
+ * The public address of an uploaded raid picture, "" without one. Discord
+ * fetches the picture itself, so only an https base counts; `?v=` changes with
+ * every upload, which lets Discord and browsers cache it for long.
+ */
+function uploadedArtUrl(instanceId) {
+    const mtime = artVersion(instanceId);
+    const base = publicBaseUrl();
+    if (!mtime || !base.startsWith("https://")) return "";
+    return `${base}/raid-art/${instanceId}?v=${mtime}`;
 }
 
 // The look of the signup message a category can switch (Einstellungen ›
@@ -253,5 +270,5 @@ module.exports = {
     IMAGE_MODES, DEFAULT_IMAGE_MODE, MAX_URL, TITLE_SIZES, MESSAGE_LOOK_DEFAULTS, RAID_ART_BASE,
     normalizeColor, colorProblem, colorValue, usableUrl, normalizeImage, imageProblem, normalizeLook,
     leadInstance, ruleSetLook, lookOf, embedColor, embedImageFields,
-    raidArtUrl, normalizeCategoryMessageLook, messageLookOf,
+    raidArtUrl, uploadedArtUrl, normalizeCategoryMessageLook, messageLookOf,
 };

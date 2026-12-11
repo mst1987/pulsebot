@@ -284,5 +284,33 @@
         "badFile": "Die Datei ist kein gültiges JSON.",
         "tooLarge": "Die Datei ist zu groß für den Server (gepackt höchstens 1 MB, entpackt höchstens 8 MB). Erzeuge sie mit npm run forever:items neu und lade genau diese Datei hoch.",
         "noCompression": "Dein Browser kann die Datei nicht packen, bitte einen aktuellen Browser nutzen."
+    },
+    "raidArt": {
+        "title": "Raidbilder",
+        "tip": "Eigenes Bild je Raid für die Discord-Nachrichten",
+        "tipSub": "Ersetzt Blizzards Zonenbild überall, wo ein Raidbild erscheint. JPEG oder PNG, höchstens {mb} MB, am besten 1280 px breit. Die Bilder liegen nur auf dem Server.",
+        "versions": "Spielversion",
+        "count": "{version}: {own} von {total} Raids mit eigenem Bild",
+        "colRaid": "Raid",
+        "colSource": "Bild",
+        "colSourceTip": "Woher das Bild in Discord kommt",
+        "colDate": "Hochgeladen",
+        "sourceOwn": "Eigenes Bild",
+        "sourceBlizzard": "Blizzard-Zonenbild",
+        "sourceNone": "Kein Bild",
+        "previewAlt": "Raidbild von {name}",
+        "upload": "Hochladen",
+        "replace": "Ersetzen",
+        "remove": "Bild entfernen",
+        "removeTitle": "Bild von {name} entfernen?",
+        "removeTextFallback": "Danach zeigt Discord wieder Blizzards Zonenbild.",
+        "removeTextNone": "Danach zeigt Discord für diesen Raid kein Bild.",
+        "done": "Bild für {name} gespeichert.",
+        "removed": "Bild von {name} entfernt.",
+        "failed": "Fehlgeschlagen: {error}",
+        "loadFailed": "Raidbilder nicht abrufbar: {error}",
+        "badFile": "Nur JPEG- oder PNG-Bilder.",
+        "tooLarge": "Das Bild ist größer als {mb} MB.",
+        "empty": "Diese Spielversion hat keine Raids."
     }
 }

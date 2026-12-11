@@ -2,12 +2,16 @@
 // Bild-Adresse, der Regelsatz-Fallback (Farbe + Boss-Icon der führenden
 // Instanz) und die Regel, dass eine kaputte Adresse die Nachricht nie
 // verhindert.
-jest.mock("../../../src/config/variables", () => ({ embedAccentColor: 7 }));
+jest.mock("../../../src/config/variables", () => ({ embedAccentColor: 7, publicBaseUrl: "" }));
 
+const path = require("path");
+const variables = require("../../../src/config/variables");
+const raidArtStore = require("../../../src/stores/events/raidArtStore");
+const { tempStoreFile } = require("../../helpers/tempStore");
 const {
     normalizeColor, colorProblem, colorValue, usableUrl, normalizeImage, imageProblem, normalizeLook,
     leadInstance, ruleSetLook, lookOf, embedColor, embedImageFields, MAX_URL,
-    raidArtUrl, normalizeCategoryMessageLook, messageLookOf,
+    raidArtUrl, uploadedArtUrl, normalizeCategoryMessageLook, messageLookOf,
 } = require("../../../src/services/events/embedLook");
 
 describe("Aussehen der Anmelde-Nachricht je Kategorie", () => {
@@ -118,6 +122,40 @@ describe("services/events/embedLook", () => {
             expect(ruleSetLook([]).art).toBe("");
             expect(raidArtUrl("")).toBe("");
             expect(raidArtUrl("../x")).toBe("");
+        });
+
+        describe("hochgeladenes Raidbild", () => {
+            const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+            beforeEach(() => raidArtStore.useDir(path.dirname(tempStoreFile("x"))));
+            afterEach(() => {
+                raidArtStore.useDir();
+                variables.publicBaseUrl = "";
+            });
+
+            it("hat Vorrang vor Blizzards Zonenbild, mit Version in der Adresse", () => {
+                variables.publicBaseUrl = "https://pulse.example/";
+                const { mtime } = raidArtStore.saveArt("bt", JPEG);
+                expect(ruleSetLook(["bt"]).art).toBe(`https://pulse.example/raid-art/bt?v=${mtime}`);
+                expect(usableUrl(ruleSetLook(["bt"]).art)).toBe(true);
+                // andere Instanz ohne Upload: weiter das Zonenbild
+                expect(ruleSetLook(["ssc"]).art).toContain("serpentshrine-cavern");
+            });
+
+            it("gilt für jede Spielversion, auch für Forever-Raids", () => {
+                variables.publicBaseUrl = "https://pulse.example";
+                const { mtime } = raidArtStore.saveArt("forever-barrow", JPEG);
+                expect(uploadedArtUrl("forever-barrow")).toBe(`https://pulse.example/raid-art/forever-barrow?v=${mtime}`);
+            });
+
+            it("fällt ohne https-Adresse oder nach dem Löschen auf das Zonenbild zurück", () => {
+                raidArtStore.saveArt("bt", JPEG);
+                variables.publicBaseUrl = "http://localhost:3010";
+                expect(ruleSetLook(["bt"]).art).toContain("render.worldofwarcraft.com");
+                variables.publicBaseUrl = "https://pulse.example";
+                raidArtStore.deleteArt("bt");
+                expect(uploadedArtUrl("bt")).toBe("");
+                expect(ruleSetLook(["bt"]).art).toContain("black-temple-small.jpg");
+            });
         });
 
         it("jede TBC- und Classic-Instanz hat ein Raid-Bild", () => {

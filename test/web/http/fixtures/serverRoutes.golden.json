@@ -564,6 +564,52 @@
     "body": "SPA:/rp-map/bt/a/b"
   },
   {
+    "request": "GET /raid-art/bt?v=1",
+    "status": 200,
+    "headers": {
+      "Content-Type": "image/jpeg",
+      "Cache-Control": "public, max-age=604800",
+      "X-Content-Type-Options": "nosniff"
+    },
+    "body": "ART:bt"
+  },
+  {
+    "request": "GET /raid-art/nope",
+    "status": 404,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-cache"
+    },
+    "body": "NOT_FOUND"
+  },
+  {
+    "request": "GET /raid-art/BT",
+    "status": 404,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-cache"
+    },
+    "body": "NOT_FOUND"
+  },
+  {
+    "request": "GET /raid-art/..%2f.env",
+    "status": 404,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-cache"
+    },
+    "body": "NOT_FOUND"
+  },
+  {
+    "request": "GET /raid-art/bt.jpg",
+    "status": 404,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-cache"
+    },
+    "body": "NOT_FOUND"
+  },
+  {
     "request": "GET /r-assets/report.css?v=1",
     "status": 200,
     "headers": {

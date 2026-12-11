@@ -87,6 +87,10 @@ jest.mock("../../../src/stores/raidplan/raidplanStore", () => ({
     ...jest.requireActual("../../../src/stores/raidplan/raidplanStore"),
     readMap: jest.fn((key) => (key === "bt/supremus" || key === "t/abc/kara" ? { buffer: Buffer.from(`MAP:${key}`), mime: "image/png" } : null)),
 }));
+jest.mock("../../../src/stores/events/raidArtStore", () => ({
+    ...jest.requireActual("../../../src/stores/events/raidArtStore"),
+    readArt: jest.fn((id) => (id === "bt" ? { buffer: Buffer.from(`ART:${id}`), mime: "image/jpeg", mtime: 1 } : null)),
+}));
 
 // The asset files themselves change with every report-style tweak; what the
 // server owns is only "ask serveAsset, else 404" (their content: reportAssets tests).
@@ -203,6 +207,11 @@ const CASES = [
     ["GET", "/rp-map/bt"],
     ["GET", "/rp-map/BT"],
     ["GET", "/rp-map/bt/a/b"],
+    ["GET", "/raid-art/bt?v=1"],
+    ["GET", "/raid-art/nope"],
+    ["GET", "/raid-art/BT"],
+    ["GET", "/raid-art/..%2f.env"],
+    ["GET", "/raid-art/bt.jpg"],
     ["GET", "/r-assets/report.css?v=1"],
     ["GET", "/r-assets/report.js?v=old"],
     ["GET", "/r-assets/nope.js"],
