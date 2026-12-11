@@ -109,8 +109,9 @@ function saveArt(id, buffer) {
     const target = fileOf(id, type);
     const tmp = `${target}.tmp`;
     fs.writeFileSync(tmp, buffer);
-    for (const t of TYPES) if (t !== type) fs.rmSync(fileOf(id, t), { force: true });
+    // new picture in place first, then drop the one of the other type: a failed rename keeps the old picture
     fs.renameSync(tmp, target);
+    for (const t of TYPES) if (t !== type) fs.rmSync(fileOf(id, t), { force: true });
     const mtime = Math.floor(fs.statSync(target).mtimeMs);
     loadIndex().set(String(id), { mtime, type });
     return { ok: true, mime: type.mime, mtime };

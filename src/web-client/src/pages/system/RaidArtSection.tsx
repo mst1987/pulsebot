@@ -4,15 +4,16 @@ import { useApi } from "../../hooks/useApi";
 import { useT } from "../../i18n";
 import { PartHead } from "../../components/ui/layout/PartHead";
 import { Badge, Button, IconButton, useConfirm } from "../../components/ui";
-import Chip from "../../components/ui/Chip";
 import DataTable, { type Column } from "../../components/ui/table/DataTable";
-import { TrashIcon } from "../../components/ui/icons/icons";
+import Chip from "../../components/ui/Chip";
+import { ImageIcon, TrashIcon } from "../../components/ui/icons/icons";
+import { useContentVersion } from "../../hooks/useContentVersion";
 import { useTableSort, type SortValue } from "../../lib/ui/tableSort";
 import { formatDateTime } from "../../lib/format";
 
 // "Raidbilder": an own picture per instance, which replaces Blizzard's zone art in
 // every Discord message showing a raid picture (embedLook.ruleSetLook). One game
-// version at a time (chips), one row per raid: the picture as it shows now, where
+// version at a time (chips, starting on the content switch's version), one row per raid: the picture as it shows now, where
 // it comes from, when it was uploaded, and the two actions. Only a super admin
 // gets here; the server checks the file again (JPEG/PNG, at most 1 MB).
 
@@ -33,15 +34,18 @@ export default function RaidArtSection() {
     const sort = useTableSort<SortKey>("sy-raid-art-sort", SORT_DEFAULTS, "name");
     const input = useRef<HTMLInputElement>(null);
     const target = useRef<string>("");
-    const [picked, setPicked] = useState("");
+    const content = useContentVersion();
     const [busy, setBusy] = useState("");
     const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
 
+    const [picked, setPicked] = useState("");
+
     const versions = useMemo(() => status.data?.versions ?? [], [status.data]);
-    // first look: the version that still has a raid without any picture (Forever), else the first
-    const fallbackVersion = versions.find((v) => v.instances.some((i) => sourceRank(i) === 2))?.id || versions[0]?.id || "";
-    const versionId = versions.some((v) => v.id === picked) ? picked : fallbackVersion;
-    const version = versions.find((v) => v.id === versionId);
+    // Systemstatus is a neutral page (menu.json), the content switch is hidden there, so the
+    // chips stay: they start on the version of the content switch (outside the shell the main
+    // version), a chip picked here wins, else the first version
+    const wanted = content.version || content.mainVersion;
+    const version = versions.find((v) => v.id === picked) || versions.find((v) => v.id === wanted) || versions[0];
     const maxMb = Math.round(((status.data?.maxBytes ?? 1048576) / 1048576) * 10) / 10;
 
     const choose = (id: string) => {
@@ -53,6 +57,8 @@ export default function RaidArtSection() {
         const id = target.current;
         const name = version?.instances.find((i) => i.id === id)?.name || id;
         setNote(null);
+        // the same file may be picked again after a refusal or an upload
+        if (input.current) input.current.value = "";
         if (!/^image\/(jpeg|png)$/.test(file.type)) {
             setNote({ tone: "bad", text: t("system.raidArt.badFile") });
             return;
@@ -74,7 +80,6 @@ export default function RaidArtSection() {
             setNote({ tone: "bad", text });
         } finally {
             setBusy("");
-            if (input.current) input.current.value = "";
         }
     };
 
@@ -110,12 +115,13 @@ export default function RaidArtSection() {
                     : <span className="sy-art-thumb sy-art-empty" aria-hidden="true" />;
             },
         },
-        { id: "name", label: t("system.raidArt.colRaid"), sortKey: "name", cell: (row) => <span className="sy-art-name">{row.name}</span> },
+        { id: "name", label: t("system.raidArt.colRaid"), sortKey: "name", className: "sy-art-raid", cell: (row) => <span className="sy-art-name">{row.name}</span> },
         {
             id: "source",
             label: t("system.raidArt.colSource"),
             sortKey: "source",
             tip: t("system.raidArt.colSourceTip"),
+            className: "sy-art-src",
             cell: (row) => (row.present
                 ? <span>{t("system.raidArt.sourceOwn")}</span>
                 : row.fallback
@@ -135,7 +141,7 @@ export default function RaidArtSection() {
             className: "sy-art-actions",
             cell: (row) => (
                 <>
-                    <Button variant="go" size="sm" running={busy === row.id} disabled={!!busy} onClick={() => choose(row.id)}>
+                    <Button variant="go" size="sm" icon={<ImageIcon />} running={busy === row.id} disabled={!!busy} onClick={() => choose(row.id)}>
                         {row.present ? t("system.raidArt.replace") : t("system.raidArt.upload")}
                     </Button>
                     {row.present && (
@@ -173,17 +179,17 @@ export default function RaidArtSection() {
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }}
             />
             {status.error && !status.data && <p className="hint" role="alert">{t("system.raidArt.loadFailed", { error: status.error.message })}</p>}
-            {versions.length > 0 && (
+            {note && <p className={`sy-backup-note${note.tone === "bad" ? " sy-backup-note-bad" : ""}`} role="status">{note.text}</p>}
+            {versions.length > 1 && version && (
                 <div className="chip-row sy-art-versions" role="group" aria-label={t("system.raidArt.versions")}>
                     {versions.map((v) => (
-                        <Chip key={v.id} pressed={v.id === versionId} onClick={() => setPicked(v.id)}>{v.label}</Chip>
+                        <Chip key={v.id} pressed={v.id === version.id} onClick={() => setPicked(v.id)}>{v.label}</Chip>
                     ))}
                 </div>
             )}
-            {note && <p className={`sy-backup-note${note.tone === "bad" ? " sy-backup-note-bad" : ""}`} role="status">{note.text}</p>}
             {version && (
                 <>
-                    <p className="sy-items-line">{t("system.raidArt.count", { own, total: version.instances.length })}</p>
+                    <p className="sy-items-line">{t("system.raidArt.count", { version: version.label, own, total: version.instances.length })}</p>
                     <DataTable
                         rows={version.instances}
                         columns={columns}

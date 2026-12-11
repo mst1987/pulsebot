@@ -64,6 +64,18 @@ describe("raidArtStore", () => {
         expect(store.deleteArt("nope")).toBe(false);
     });
 
+    it("keeps the old picture of the other type when the new one cannot be put in place", () => {
+        store.saveArt("bt", JPG);
+        const rename = jest.spyOn(fs, "renameSync").mockImplementationOnce(() => { throw new Error("EPERM"); });
+        try {
+            expect(() => store.saveArt("bt", PNG)).toThrow("EPERM");
+        } finally {
+            rename.mockRestore();
+        }
+        expect(fs.existsSync(path.join(dir, "bt.jpg"))).toBe(true);
+        expect(store.readArt("bt").mime).toBe("image/jpeg");
+    });
+
     it("reads the folder again after a restart and skips stray files", () => {
         store.saveArt("bt", JPG);
         fs.writeFileSync(path.join(dir, "nope.jpg"), JPG);

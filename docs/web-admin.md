@@ -235,12 +235,12 @@ Wer im Client etwas Aufklappbares, ein Formularfeld, ein Badge oder eine Tabelle
 
 ## Raidbilder (`stores/events/raidArtStore.js`, `apiRoutes/system/raidArt.js`, `pages/system/RaidArtSection.tsx`)
 
-Das Banner unter einer Event-Nachricht ist sonst Blizzards Zonenbild (`render.worldofwarcraft.com/…/zones/<slug>-small.jpg`, `art` in `config/gameVersions/*.js`). Für Instanzen ohne Zonenbild (die Forever-Raids) lädt ein Super-Admin unter **Systemstatus › Raidbilder** ein eigenes Bild je Instanz hoch.
+Das Banner unter einer Event-Nachricht ist sonst Blizzards Zonenbild (`render.worldofwarcraft.com/…/zones/<slug>-small.jpg`, `art` in `config/gameVersions/*.js`). Für Instanzen mit Platzhalter-Zonenbild (die Forever-Raids, z. B. Barrow mit dem Bild der Auchenai-Krypta) lädt ein Super-Admin unter **Systemstatus › Raidbilder** ein eigenes Bild je Instanz hoch. Die Seite startet auf der Spielversion des Content-Umschalters (`useContentVersion`, leer = Hauptversion); weil Systemstatus `neutral` ist und den Umschalter oben ausblendet, wechseln eigene Versions-Chips (nur bei mehr als einer Version) die Liste; unter 560 px stapelt sich die Tabelle (Bild links, Raid und Quelle untereinander, Aktionen rechts).
 
 - **Ablage:** `data/raid-art/<instanceId>.jpg|png`, nur auf dem Server, nie im Repo (data-storage.md). Nur JPEG oder PNG (geprüft an den ersten Bytes, nicht an der Endung), höchstens 1 MB (nginx-Grenze, deployment.md); die Instanz muss in einem Regelsatz stehen (`instanceById`).
 - **API (`adminOnly`):** `GET /api/system/raid-art` (je Spielversion die Instanzen mit `present`, `url`, `uploadedAt`, `fallback`), `POST /api/system/raid-art?instance=<id>` (rohe Bilddaten, Fehler 404 `unknown_instance`, 413 `too_large`, 400 `invalid`), `POST /api/system/raid-art/delete` `{ instance }`.
 - **Auslieferung:** `/raid-art/<instanceId>` ohne Login (`http/pageRoutes.js`), nur Ids aus Kleinbuchstaben, Ziffern und Bindestrichen, also kein Pfad nach außen; alles andere unter `/raid-art/` antwortet 404, nie mit der SPA; `Cache-Control: public, max-age=604800`. Die Adresse trägt `?v=<mtime>`, ein neues Bild bekommt damit eine neue Adresse.
-- **Vorrang:** `services/events/embedLook.js` `ruleSetLook` nimmt `uploadedArtUrl(id)` vor `raidArtUrl(art)` — für alle Spielversionen, aber nur mit einer `https://`-`PUBLIC_BASE_URL` (Discord muss das Bild selbst abrufen). Ohne sie und nach dem Löschen gilt wieder das Zonenbild.
+- **Vorrang:** `services/events/embedLook.js` `ruleSetLook` nimmt `uploadedArtUrl(id)` vor `raidArtUrl(art)` — für alle Spielversionen, aber nur mit einer `https://`-`PUBLIC_BASE_URL` (Discord muss das Bild selbst abrufen). Ohne sie und nach dem Löschen gilt wieder das Zonenbild. Bereits gepostete Discord-Nachrichten behalten die alte Adresse und können nach dem Löschen ein kaputtes Bild zeigen, bis sie neu gerendert werden.
 
 ## The help page `/docs` (`src/web/pages/docsPage.js`)
 

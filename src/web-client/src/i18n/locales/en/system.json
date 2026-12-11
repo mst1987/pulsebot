@@ -290,7 +290,7 @@
         "tip": "An own picture per raid for the Discord messages",
         "tipSub": "Replaces Blizzard's zone art wherever a raid picture shows. JPEG or PNG, at most {mb} MB, ideally 1280 px wide. The pictures stay on the server.",
         "versions": "Game version",
-        "count": "{own} of {total} raids with an own picture",
+        "count": "{version}: {own} of {total} raids with an own picture",
         "colRaid": "Raid",
         "colSource": "Picture",
         "colSourceTip": "Where the picture in Discord comes from",

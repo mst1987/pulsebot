@@ -290,7 +290,7 @@
         "tip": "Eigenes Bild je Raid für die Discord-Nachrichten",
         "tipSub": "Ersetzt Blizzards Zonenbild überall, wo ein Raidbild erscheint. JPEG oder PNG, höchstens {mb} MB, am besten 1280 px breit. Die Bilder liegen nur auf dem Server.",
         "versions": "Spielversion",
-        "count": "{own} von {total} Raids mit eigenem Bild",
+        "count": "{version}: {own} von {total} Raids mit eigenem Bild",
         "colRaid": "Raid",
         "colSource": "Bild",
         "colSourceTip": "Woher das Bild in Discord kommt",
