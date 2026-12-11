@@ -587,23 +587,28 @@ describe("services/talk/newestRaids", () => {
             expect((await runCard(NOW + 4 * HOUR)).results[0]).toMatchObject({ status: "unchanged" });
         });
 
-        it("shows the next three raids and counts the rest in the footer; a new raid outside them still reposts", async () => {
+        it("shows the three raids added last, nothing about the older ones; a new raid joins them and reposts", async () => {
             await runCard(NOW);
             const startAt = (h) => Math.floor((NOW + h * HOUR) / 1000);
-            const raids = [10, 20, 30, 40].map((h, i) => raid({ title: `Raid${i}`, startTime: startAt(h) }));
+            // Raid0 added first, Raid3 last; the start order is the other way round for Raid0
+            const raids = [40, 10, 20, 30].map((h, i) => raid({ title: `Raid${i}`, startTime: startAt(h), createdAt: NOW + HOUR + i * 60000 }));
             mockEvents = raids;
             await runCard(NOW + 2 * HOUR);
             const ch = channel(OV_CHANNEL);
             const first = ch.sent[0].payload;
-            expect(gallery(first).items[0].description).not.toContain("Raid3");
-            expect(textOf(first)).toMatch(/\+1 weitere bis/);
-            expect(textOf(first)).not.toContain(raids[3].channelId);
+            const alt = gallery(first).items[0].description;
+            expect(alt).not.toContain("Raid0");
+            expect(alt.indexOf("Raid1")).toBeLessThan(alt.indexOf("Raid3"));
+            expect(textOf(first)).not.toMatch(/weitere|Web/);
+            expect(textOf(first)).not.toContain(raids[0].channelId);
+            expect(store.getChannel(OV_CHANNEL).shownIds).toEqual([raids[1].id, raids[2].id, raids[3].id]);
             mockEvents = [...raids, raid({ title: "Spaet", startTime: startAt(60), createdAt: NOW + 3 * HOUR })];
             const result = await runCard(NOW + 4 * HOUR);
             expect(result.results[0]).toMatchObject({ status: "posted" });
             expect(ch.deleted).toEqual([ch.sent[0].id]);
-            expect(textOf(ch.sent[1].payload)).toMatch(/\+2 weitere bis/);
-            expect(gallery(ch.sent[1].payload).items[0].description).not.toContain("Spaet");
+            const next = gallery(ch.sent[1].payload).items[0].description;
+            expect(next).toContain("Spaet");
+            expect(next).not.toContain("Raid1");
         });
 
         it("falls back to the text form when the picture cannot be drawn, warning once", async () => {
@@ -688,7 +693,7 @@ describe("services/talk/newestRaids", () => {
             jest.useRealTimers();
         });
 
-        it("nudges only for the three raids in the picture, not for one counted under +n more", async () => {
+        it("nudges only for the three raids in the picture, not for an older fresh one left out", async () => {
             jest.useFakeTimers();
             const shown = ["e1", "e2", "e3"];
             store.setChannel(OV_CHANNEL, { guildId: PUG, since: NOW, messageId: "m1", eventIds: [...shown, "e4"], shownIds: shown });
