@@ -15,8 +15,9 @@
 //             library tactic is for any raid); applying one ADDS its steps under the board's (nothing is replaced)
 //   targets   the old row titles (profiles from before the steps): read as "note" steps, never lost
 //   notes     the note the board gets when the profile is applied
-// Nothing is shipped: no boss mechanics are invented here, the orga writes the
-// profiles.
+// The orga writes its own profiles. Besides them every server's list carries the shipped boss guides of WoW Forever
+// (services/raidplan/raidplanProfileDefaults.js: id `def:<bossKey>`, `builtin: true`, version "forever"): never stored,
+// read-only (update and delete refuse them), not counted against LIMITS.profiles.
 const fs = require("fs");
 const path = require("path");
 const { settingsPath } = require("../../config/paths");
@@ -26,11 +27,14 @@ const { instanceById, rulesFor, LEGACY_VERSION } = require("../../config/gameVer
 const stepsOf = require("../../services/raidplan/raidplanSteps");
 const { str } = require("../../utils/text");
 const { isSnowflake, newId } = require("../../utils/ids");
+const { defaultProfiles, isDefaultId } = require("../../services/raidplan/raidplanProfileDefaults");
 
 const DEFAULT_FILE = settingsPath("raidplan-profiles.json");
 
 const LIMITS = { profiles: 200, name: 40, category: 30, title: 80, targets: 30, notes: 1000 };
 
+/** What update and delete answer for a shipped profile. */
+const BUILTIN_REFUSED = Object.freeze({ code: "invalid", error: "Mitgelieferte Taktiken lassen sich nicht ändern." });
 
 const store = createJsonStore({
     file: DEFAULT_FILE,
@@ -88,11 +92,12 @@ function serverKey(serverId) {
     return isSnowflake(key) ? key : "";
 }
 
-/** The profiles of one server, by category then name; [] without a server. */
+/** The profiles of one server and the shipped ones (raidplanProfileDefaults.js), by category then name; [] without a server. */
 function listProfiles(serverId) {
     const server = serverKey(serverId);
     if (!server) return [];
-    return readAll().map(normalize).filter((p) => p.id && p.name && p.serverId === server)
+    const own = readAll().map(normalize).filter((p) => p.id && p.name && p.serverId === server && !isDefaultId(p.id));
+    return [...own, ...defaultProfiles()]
         .sort((a, b) => a.category.localeCompare(b.category, "de") || a.name.localeCompare(b.name, "de"));
 }
 
@@ -175,6 +180,7 @@ function createProfile(serverId, input, { now = Date.now() } = {}) {
 /** Changes the given fields of a profile. Returns `{ profile }` or `{ code, error }`. */
 function updateProfile(serverId, id, input, { now = Date.now() } = {}) {
     const key = str(id);
+    if (isDefaultId(key)) return BUILTIN_REFUSED;
     const all = readAll();
     const idx = indexOn(all, serverId, key);
     if (idx === -1) return { code: "not_found", error: "Profil nicht gefunden." };
@@ -186,8 +192,9 @@ function updateProfile(serverId, id, input, { now = Date.now() } = {}) {
     return { profile };
 }
 
-/** Deletes a profile of the server. True when there was one. */
+/** Deletes a profile of the server. True when there was one; a shipped one is refused (`{ code, error }`, nothing changes). */
 function deleteProfile(serverId, id) {
+    if (isDefaultId(str(id))) return BUILTIN_REFUSED;
     const all = readAll();
     const idx = indexOn(all, serverId, id);
     if (idx === -1) return false;

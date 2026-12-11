@@ -270,7 +270,9 @@ export default function RaidplanTab({ ctx }: { ctx: RaidCtx }) {
     const pickProfile = (profile: RaidplanProfile) => {
         editBoard((b) => applyTactic(b, profile));
         setModal("");
-        toast(t("raidBoard.steps.library.applied", { name: profile.name, n: (profile.steps || []).length }));
+        const n = (profile.steps || []).length;
+        // a note-only tactic (a shipped boss guide without confirmed steps) adds no step: say "applied", not "0 steps added"
+        toast(n ? t("raidBoard.steps.library.applied", { name: profile.name, n }) : t("raidBoard.profile.applied", { name: profile.name }));
     };
     // the tactics of the plan's game version only (#544); the name of an applied one is looked up in all of them
     const planVersion = view ? view.versionId : "";

@@ -8,9 +8,21 @@ import { Button, Modal, useConfirm } from "../../ui";
 import { CheckIcon, SaveIcon, TrashIcon } from "../../ui/icons/icons";
 import { useToast } from "../../shell/Jobs";
 import { ActionIcon } from "../ActionIcon";
-import { groupProfiles, profilesFor } from "../../../lib/raidplan";
+import { groupProfiles, localProfile, profilesFor } from "../../../lib/raidplan";
 import { libraryCategories, libraryView, stepsOf } from "../../../lib/raidplan/steps";
-import { useT } from "../../../i18n";
+import { useLang, useT } from "../../../i18n";
+
+/** The profiles in the reader's language (shipped tactics carry English beside German). */
+function useLocalProfiles(profiles: RaidplanProfile[]): RaidplanProfile[] {
+    const lang = useLang();
+    return useMemo(() => profiles.map((p) => localProfile(p, lang)), [profiles, lang]);
+}
+
+/** The quiet mark of a shipped tactic: muted text with an explaining tooltip, no badge. */
+function BuiltinMark() {
+    const t = useT();
+    return <span className="rp-muted rp-lib-builtin" data-tip={t("raidBoard.profile.builtinTitle")}>{t("raidBoard.profile.builtin")}</span>;
+}
 
 /** Where a profile applies, as the short line under its name. */
 function useScopeLabel(bosses: RaidplanBoss[]) {
@@ -49,7 +61,8 @@ export function LibraryModal({ open, onClose, profiles, bosses, bossKey, bossNam
     const [query, setQuery] = useState("");
     const [cat, setCat] = useState("");
     const scope = useScopeLabel(bosses);
-    const fit = useMemo(() => profilesFor(profiles, bossKey), [profiles, bossKey]);
+    const local = useLocalProfiles(profiles);
+    const fit = useMemo(() => profilesFor(local, bossKey), [local, bossKey]);
     const cats = useMemo(() => libraryCategories(fit), [fit]);
     const view = libraryView(fit, cat, query, TILES);
     useEffect(() => { if (open) { setQuery(""); setCat(""); } }, [open]);
@@ -80,12 +93,12 @@ export function LibraryModal({ open, onClose, profiles, bosses, bossKey, bossNam
                     return (
                         <div key={p.id} className="rp-lib-tile">
                             <div className="rp-lib-tile-head"><ActionIcon action={steps[0] ? steps[0].action : "note"} size={26} /><b>{p.name}</b></div>
-                            <div className="rp-lib-meta">{p.category && <span className="rp-lib-cat">{p.category}</span>}<span className="rp-muted">{t("raidBoard.steps.nSteps", { n: steps.length })} · {scope(p)}</span></div>
+                            <div className="rp-lib-meta">{p.category && <span className="rp-lib-cat">{p.category}</span>}<span className="rp-muted">{t("raidBoard.steps.nSteps", { n: steps.length })} · {scope(p)}</span>{p.builtin && <BuiltinMark />}</div>
                             <ul>
                                 {steps.slice(0, 2).map((s) => <li key={s.id}><ActionIcon action={s.action} size={18} /><span>{s.sentence || t(`raidBoard.steps.actions.${s.action}`)}</span></li>)}
                                 {steps.length > 2 && <li className="rp-muted">{t("raidBoard.steps.library.moreSteps", { n: steps.length - 2 })}</li>}
                             </ul>
-                            <Button variant="go" size="sm" icon={<CheckIcon />} disabled={steps.length === 0} onClick={() => onPick(p)}>{t("raidBoard.steps.library.apply")}</Button>
+                            <Button variant="go" size="sm" icon={<CheckIcon />} disabled={steps.length === 0 && !(p.notes || "").trim()} onClick={() => onPick(p)}>{t("raidBoard.steps.library.apply")}</Button>
                         </div>
                     );
                 })}
@@ -128,7 +141,8 @@ export function ProfilesModal({ open, onClose, profiles, categories, bosses, bos
     const [form, setForm] = useState<FormState>({ name: "", category: "", bossKey: "" });
     const [busy, setBusy] = useState(false);
     const boss = bosses.find((b) => b.key === bossKey) || null;
-    const groups = useMemo(() => groupProfiles(profiles, ""), [profiles]);
+    const local = useLocalProfiles(profiles);
+    const groups = useMemo(() => groupProfiles(local, ""), [local]);
     const offered = useMemo(() => libraryCategories(profiles).concat(categories.filter((c) => libraryCategories(profiles).indexOf(c) < 0)), [profiles, categories]);
 
     useEffect(() => {
@@ -228,10 +242,19 @@ export function ProfilesModal({ open, onClose, profiles, categories, bosses, bos
                             <ul className="rp-pick">
                                 {g.profiles.map((p) => (
                                     <li key={p.id}>
-                                        <button type="button" className="rp-pick-row rp-pick-profile" onClick={() => startEdit(p)}>
-                                            <span className="rp-pick-name">{p.name}</span>
-                                            <span className="rp-muted">{stepCount(p)} · {scope(p)}</span>
-                                        </button>
+                                        {p.builtin ? (
+                                            // shipped with the bot: read-only, so no editor behind it (the store refuses changes)
+                                            <div className="rp-pick-row rp-pick-profile rp-pick-static">
+                                                <span className="rp-pick-name">{p.name}</span>
+                                                <span className="rp-muted">{stepCount(p)} · {scope(p)}</span>
+                                                <BuiltinMark />
+                                            </div>
+                                        ) : (
+                                            <button type="button" className="rp-pick-row rp-pick-profile" onClick={() => startEdit(p)}>
+                                                <span className="rp-pick-name">{p.name}</span>
+                                                <span className="rp-muted">{stepCount(p)} · {scope(p)}</span>
+                                            </button>
+                                        )}
                                     </li>
                                 ))}
                             </ul>

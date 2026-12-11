@@ -145,7 +145,9 @@ const putPlan = withUser(EVENT_PLAN, async ({ user, body, res }) => {
         bossKeys: raidplan.planKeys(event),
         // a Raid-Helper line-up that could not be loaded right now drops nobody
         allowedUserIds: rosterSource.allowedFor(found),
-        profileIds: profileStore.listProfiles(raidplan.planServer(event)).map((p) => p.id),
+        // the shipped boss guides only for a plan of their own version: a TBC plan never keeps a Forever tactic
+        profileIds: profileStore.listProfiles(raidplan.planServer(event))
+            .filter((p) => !p.builtin || p.versionId === raidplan.planVersion(event)).map((p) => p.id),
         userId: user.id,
         knownRoster: knownRosterOf(found),
     });
@@ -390,7 +392,10 @@ const patchProfile = withUser(LIBRARY_WRITE, async ({ user, req, body, res }) =>
 const deleteProfile = withUser(LIBRARY_WRITE, async ({ user, req, body, res }) => {
     const server = libraryWriteServer(res, user, req, body.libraryGuildId);
     if (server === null) return;
-    if (!profileStore.deleteProfile(server, body.id)) return error(res, 404, "not_found", "Profil nicht gefunden.");
+    const result = profileStore.deleteProfile(server, body.id);
+    // a shipped tactic (raidplanProfileDefaults.js) is read-only: the store answers `{ code, error }`
+    if (result && result.error) return sendFailure(res, result);
+    if (!result) return error(res, 404, "not_found", "Profil nicht gefunden.");
     ok(res, profileList(server));
 });
 

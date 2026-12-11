@@ -93,6 +93,8 @@
     },
     "profile": {
         "label": "Tactic",
+        "builtin": "Built-in",
+        "builtinTitle": "Ships with the bot and is read-only: you can apply it, not change it.",
         "pick": "Pick a tactic",
         "current": "Tactic: {name}",
         "pickTitle": "Pick a tactic",

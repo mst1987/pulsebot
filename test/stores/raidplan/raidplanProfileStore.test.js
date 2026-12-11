@@ -3,13 +3,29 @@ const { tempStoreFile } = require("../../helpers/tempStore");
 const profiles = require("../../../src/stores/raidplan/raidplanProfileStore");
 const S = "100000000000000001";
 
+/** The server's own profiles, without the shipped Forever guides. */
+const own = (server = S) => profiles.listProfiles(server).filter((p) => !p.builtin);
+
 beforeEach(() => profiles.useFile(tempStoreFile("raidplan-profiles.json")));
 afterAll(() => profiles.useFile());
 
 describe("profiles", () => {
-    it("ships nothing and starts empty", () => {
-        expect(profiles.listProfiles(S)).toEqual([]);
-        expect(profiles.categories(profiles.listProfiles(S))).toEqual([]);
+    it("starts with only the shipped Forever guides", () => {
+        expect(own()).toEqual([]);
+        const shipped = profiles.listProfiles(S);
+        expect(shipped.length).toBe(19);
+        expect(shipped.every((p) => p.builtin && p.versionId === "forever" && p.id.startsWith("def:") && p.serverId === "")).toBe(true);
+        expect(profiles.categories(shipped)).toEqual(["Bosskunde"]);
+        expect(profiles.listProfiles("")).toEqual([]);
+    });
+
+    it("finds a shipped guide by id but refuses to change or delete it", () => {
+        const id = "def:forever-hyjal/the-wild-king";
+        expect(profiles.getProfile(S, id)).toMatchObject({ id, builtin: true, bossKey: "forever-hyjal/the-wild-king" });
+        expect(profiles.getProfile("", id)).toBeNull();
+        expect(profiles.updateProfile(S, id, { name: "Mine" })).toMatchObject({ code: "invalid" });
+        expect(profiles.deleteProfile(S, id)).toMatchObject({ code: "invalid" });
+        expect(profiles.getProfile(S, id).name).not.toBe("Mine");
     });
 
     it("creates a profile with rows and keeps only the row titles", () => {
@@ -32,7 +48,7 @@ describe("profiles", () => {
         expect(profiles.createProfile(S, { name: "a", targets: "rows" }).code).toBe("invalid");
         expect(profiles.createProfile(S, { name: "a", targets: Array.from({ length: 31 }, () => ({ title: "t" })) }).code).toBe("invalid");
         expect(profiles.createProfile(S, { name: "a", notes: "n".repeat(1001) }).code).toBe("invalid");
-        expect(profiles.listProfiles(S)).toEqual([]);
+        expect(own()).toEqual([]);
     });
 
     it("takes a whole instance or no boss (every boss) as scope", () => {
@@ -50,8 +66,8 @@ describe("profiles", () => {
         profiles.createProfile(S, { name: "Alpha", category: "Tank" });
         profiles.createProfile(S, { name: "Beta", category: "Heiler" });
         profiles.createProfile(S, { name: "Ohne" });
-        expect(profiles.listProfiles(S).map((p) => p.name)).toEqual(["Ohne", "Beta", "Zeta", "Alpha"]);
-        expect(profiles.categories(profiles.listProfiles(S))).toEqual(["Heiler", "Tank"]);
+        expect(own().map((p) => p.name)).toEqual(["Ohne", "Beta", "Zeta", "Alpha"]);
+        expect(profiles.categories(profiles.listProfiles(S))).toEqual(["Bosskunde", "Heiler", "Tank"]);
     });
 
     it("renames and changes a profile without touching the other fields", () => {

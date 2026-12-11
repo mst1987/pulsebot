@@ -9,6 +9,23 @@ export function profilesFor(profiles: RaidplanProfile[], bossKey: string): Raidp
     return profiles.filter((p) => !p.bossKey || p.bossKey === bossKey || p.bossKey === instance);
 }
 
+/**
+ * A profile in the reader's language: a shipped tactic (`builtin`) carries its English name, category, note and sentences beside the
+ * German ones, so the library shows and a board receives the reader's. The English fields never travel on (a saved board has none).
+ */
+export function localProfile(p: RaidplanProfile, lang: string): RaidplanProfile {
+    if (!p.builtin) return p;
+    const en = lang === "en";
+    const { nameEn, categoryEn, notesEn, ...rest } = p;
+    return {
+        ...rest,
+        name: (en && nameEn) || p.name,
+        category: (en && categoryEn) || p.category,
+        notes: (en && notesEn) || p.notes,
+        steps: (p.steps || []).map(({ sentenceEn, ...s }) => ({ ...s, sentence: (en && sentenceEn) || s.sentence })),
+    };
+}
+
 /** Profiles matching a search text (name or category), grouped by category; "no category" comes last. */
 export function groupProfiles(profiles: RaidplanProfile[], query: string): { category: string; profiles: RaidplanProfile[] }[] {
     const q = query.trim().toLowerCase();

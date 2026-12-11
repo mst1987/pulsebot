@@ -297,9 +297,11 @@ const GROUP_BUFF_PLAN = {
         fallback: ["windfury-totem", "grace-of-air-totem", "wrath-of-air-totem", "strength-of-earth-totem", "mana-spring-totem"],
     },
 };
-/** A default spell of the catalog by its slug, with its classes, or null (hidden by the admin, another game version). */
+/** A default spell of the catalog by its slug (TBC `d:<slug>` or Forever `d:f-<slug>`), with its classes, or null (hidden by the admin, another game version). */
 function spellBySlug(type, slug, versionId = "") {
-    const hit = catalogSpellsOfType(type, versionId).find((x) => x.id === `d:${slug}`);
+    const list = catalogSpellsOfType(type, versionId);
+    // the Forever block only for a Forever plan: without a version the catalog shows both blocks, never mix them
+    const hit = versionId === "forever" ? list.find((x) => x.id === `d:f-${slug}`) : list.find((x) => x.id === `d:${slug}`);
     return hit ? { id: hit.id, name: hit.name, icon: hit.icon, classes: hit.classes } : null;
 }
 /** A spell as a row stores it: the id with a snapshot of name and icon. */
@@ -579,7 +581,7 @@ const RANK_POINTS = { role: 100, spell: 50, tank: -40, healer: -20, load: -3, lo
 /** Kinds of task a tank does himself: no tank penalty (thunder clap and demoralizing shout are a warrior tank's; a protection paladin blesses and has an aura). */
 const TANK_OK_TYPES = [...AUTO_TANK_TYPES, "heal", "thunderclap", "demoshout", "blessing", "aura"];
 /** Spells a tank keeps up himself (#536): no tank penalty on a debuff row with one of them (Sunder Armor, the Faerie Fire of a bear). */
-const TANK_OK_SPELLS = ["d:sunder-armor", "d:faerie-fire"];
+const TANK_OK_SPELLS = ["d:sunder-armor", "d:faerie-fire", "d:f-sunder-armor", "d:f-faerie-fire"];
 /** Damage dealers' utility: a healer is only suggested for it when no damage dealer can. */
 const DPS_UTILITY_TYPES = ["kick", "cc", "curse", "md", "debuff"];
 /** Whether a tank may do this row without a penalty: a kind of task of his, or a spell he keeps up anyway. */

@@ -123,7 +123,9 @@ describe("suggest: class based, never wrong, empty when nobody fits", () => {
     });
     it("nothing fits, nothing is suggested", () => {
         const none = [person("x", "Druid", "ranged")];
-        for (const type of ["kick", "md", "ss", "fearward", "curse", "thunderclap", "demoshout"]) expect(assign.suggest(type, { roster: none, slots })).toEqual([]);
+        for (const type of ["kick", "md", "ss", "fearward", "curse", "thunderclap", "demoshout"]) expect(assign.suggest(type, { roster: none, slots, versionId: "tbc" })).toEqual([]);
+        // in Forever a druid interrupts with Feral Charge (raidplanCatalogDefaults.js), in TBC he cannot
+        expect(assign.suggest("kick", { roster: none, slots, versionId: "forever" })).not.toEqual([]);
         expect(assign.suggest("md", { roster, slots: [] })).toEqual([]);
         expect(assign.suggest("special", { roster, slots })).toEqual([]);
         expect(assign.suggest("trashtank", {})).toEqual([]);

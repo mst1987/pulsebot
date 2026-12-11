@@ -1,4 +1,5 @@
-// The defaults of the catalog are TBC-correct (src/services/raidplan/raidplanCatalogDefaults.js): nothing that only exists in a later game version, and the game version filter.
+// The defaults of the catalog are TBC-correct (src/services/raidplan/raidplanCatalogDefaults.js): nothing that only exists in a later game version,
+// and the game version filter. The Forever block (d:f-<slug>) is kept apart: only ["forever"], never mixed with a TBC entry.
 const defaults = require("../../../src/services/raidplan/raidplanCatalogDefaults");
 const store = require("../../../src/stores/raidplan/raidplanCatalogStore");
 const assign = require("../../../src/services/raidplan/raidplanAssign");
@@ -7,6 +8,9 @@ const { tempStoreFile } = require("../../helpers/tempStore");
 // classes and spells per the TBC (2.4.3) class lists; Death Knights only came with Wrath of the Lich King
 const TBC_CLASSES = ["Warrior", "Paladin", "Hunter", "Rogue", "Priest", "Shaman", "Mage", "Warlock", "Druid"];
 const ORDER = ["classic", "tbc", "wotlk"];
+const isForever = (e) => e.id.startsWith("d:f-");
+const TBC_SPELLS = defaults.SPELLS.filter((s) => !isForever(s));
+const TBC_MOBS = defaults.MOBS.filter((m) => !isForever(m));
 
 describe("catalog defaults", () => {
     beforeEach(() => store.useFile(tempStoreFile("catalog-audit.json")));
@@ -15,7 +19,7 @@ describe("catalog defaults", () => {
         for (const s of defaults.SPELLS) for (const c of s.classes) expect(TBC_CLASSES).toContain(c);
     });
     it("a spell that exists only after TBC is limited to those versions (SINCE), everything else is a TBC one", () => {
-        for (const s of defaults.SPELLS) {
+        for (const s of TBC_SPELLS) {
             const slug = s.id.replace(/^d:/, "");
             const since = defaults.SINCE[slug] || "classic";
             if (ORDER.indexOf(since) > ORDER.indexOf("tbc")) expect({ slug, versions: s.versions }).toEqual({ slug, versions: [since] });
@@ -28,7 +32,7 @@ describe("catalog defaults", () => {
             expect({ id: e.id, has: Array.isArray(e.versions) && e.versions.length > 0 }).toEqual({ id: e.id, has: true });
             for (const v of e.versions) expect(known).toContain(v);
         }
-        for (const m of defaults.MOBS) expect({ id: m.id, versions: m.versions }).toEqual({ id: m.id, versions: ["tbc"] });
+        for (const m of TBC_MOBS) expect({ id: m.id, versions: m.versions }).toEqual({ id: m.id, versions: ["tbc"] });
     });
     it("Misdirection is a hunter's in TBC; Tricks of the Trade is not offered there", () => {
         const md = defaults.SPELLS.filter((s) => s.type === "md");
@@ -48,8 +52,44 @@ describe("catalog defaults", () => {
         expect(assign.suggest("md", { slots: [{ kind: "tank", n: 1, userId: "t" }], roster: [roster[0]], groups: [1], versionId: "tbc" })).toEqual([]);
     });
     it("keeps the rest of the audit: kicks by class, curses to warlocks, Fear Ward to priests", () => {
-        const of = (type) => defaults.SPELLS.filter((s) => s.type === type).map((s) => [s.name, s.classes]);
+        const of = (type) => TBC_SPELLS.filter((s) => s.type === type).map((s) => [s.name, s.classes]);
         expect(of("kick")).toEqual([["Kick", ["Rogue"]], ["Pummel", ["Warrior"]], ["Shield Bash", ["Warrior"]], ["Earth Shock", ["Shaman"]], ["Counterspell", ["Mage"]]]);
+        for (const [, cls] of of("curse")) expect(cls).toEqual(["Warlock"]);
+        expect(of("fearward")).toEqual([["Fear Ward", ["Priest"]]]);
+    });
+    it("the TBC block is unchanged by the Forever block: 46 mobs, 78 spells, every one d:<slug> without f-", () => {
+        expect(TBC_MOBS).toHaveLength(46);
+        expect(TBC_SPELLS).toHaveLength(78);
+        for (const e of [...TBC_MOBS, ...TBC_SPELLS]) expect(e.versions).not.toContain("forever");
+    });
+    it("a Forever entry (d:f-<slug>) is only ever [\"forever\"], and no entry mixes tbc and forever", () => {
+        const fmobs = defaults.MOBS.filter(isForever);
+        const fspells = defaults.SPELLS.filter(isForever);
+        expect(fmobs.length).toBeGreaterThan(0);
+        expect(fspells.length).toBeGreaterThan(0);
+        for (const e of [...fmobs, ...fspells]) expect({ id: e.id, versions: e.versions }).toEqual({ id: e.id, versions: ["forever"] });
+        for (const e of [...defaults.MOBS, ...defaults.SPELLS]) {
+            expect({ id: e.id, mixed: e.versions.includes("tbc") && e.versions.includes("forever") }).toEqual({ id: e.id, mixed: false });
+            if (e.versions.includes("forever")) expect(isForever(e)).toBe(true);
+        }
+        const ids = [...defaults.MOBS, ...defaults.SPELLS].map((e) => e.id);
+        expect(new Set(ids).size).toBe(ids.length);
+    });
+    it("Forever mobs have no borrowed TBC portrait, a known kind and a Forever instance; the views keep the versions apart", () => {
+        for (const m of defaults.MOBS.filter(isForever)) {
+            expect({ id: m.id, icon: m.icon, similar: m.similar }).toEqual({ id: m.id, icon: "", similar: false });
+            expect(["add", "trash"]).toContain(m.kind);
+            expect(m.instanceId).toMatch(/^forever-/);
+        }
+        const tbc = store.catalogView("tbc");
+        const fv = store.catalogView("forever");
+        expect([...tbc.mobs, ...tbc.spells].some(isForever)).toBe(false);
+        expect([...fv.mobs, ...fv.spells].every((e) => isForever(e) || !e.id.startsWith("d:"))).toBe(true);
+        expect(fv.spells.length).toBeGreaterThan(0);
+    });
+    it("Forever kicks and Fear Ward per the doubly checked Forever spell list", () => {
+        const of = (type) => defaults.SPELLS.filter((s) => isForever(s) && s.type === type).map((s) => [s.name, s.classes]);
+        expect(of("kick")).toEqual([["Kick", ["Rogue"]], ["Pummel", ["Warrior"]], ["Shield Bash", ["Warrior"]], ["Earth Shock", ["Shaman"]], ["Counterspell", ["Mage"]], ["Feral Charge", ["Druid"]]]);
         for (const [, cls] of of("curse")) expect(cls).toEqual(["Warlock"]);
         expect(of("fearward")).toEqual([["Fear Ward", ["Priest"]]]);
     });
