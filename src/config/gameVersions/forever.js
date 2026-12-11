@@ -71,9 +71,11 @@ const raidDebuffs = buildDebuffs(classic.classes, {
 const instances = [
     {
         id: "forever-barrow", name: "Barrow Deeps", short: "Barrow", sizes: [10], defaultSize: 10,
-        icon: "spell_shadow_raisedead",
-        // Placeholder: Blizzard's zone art has no "barrow-deeps" yet (403). The Auchenai crypt shares the theme
-        // (a crypt, skulls, the risen dead); swap in the real slug when it exists.
+        // The icon of Blizzard's own raid achievement "Conqueror of the Deeps" (Achievement 62035, client
+        // build 1.60.1.71346); Hyjal below likewise ("Conqueror of the Wilds", 62034).
+        icon: "achievement_dungeon_vaultofthewardens",
+        // Fallback only: Blizzard's zone art has no "barrow-deeps" (403). The picture the messages show is the
+        // loading screen a super-admin uploads (Systemstatus › Raidbilder, `npm run forever:raidart`).
         art: "auchenai-crypts",
         color: "#5a6f8f",
         zoneNames: ["barrow deeps"],
@@ -87,8 +89,8 @@ const instances = [
     },
     {
         id: "forever-hyjal", name: "Hyjal Summit (Forever)", short: "Hyjal F", sizes: [20], defaultSize: 20,
-        // Forever's Hyjal has no Archimonde; a Hyjal-made off-hand instead of his portrait.
-        icon: "inv_offhand_hyjal_d_01",
+        // Forever's Hyjal has no Archimonde, so not TBC's boss portrait.
+        icon: "achievement_zone_mount-hyjal",
         art: "the-battle-for-mount-hyjal",
         color: "#2f7a4f",
         // What a log or a title says: Forever's Hyjal Summit, not TBC's ("hyjal").
