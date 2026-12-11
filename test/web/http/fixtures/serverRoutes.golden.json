@@ -584,27 +584,30 @@
   },
   {
     "request": "GET /raid-art/BT",
-    "status": 200,
+    "status": 404,
     "headers": {
-      "Content-Type": "text/html"
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-cache"
     },
-    "body": "SPA:/raid-art/BT"
+    "body": "NOT_FOUND"
   },
   {
     "request": "GET /raid-art/..%2f.env",
-    "status": 200,
+    "status": 404,
     "headers": {
-      "Content-Type": "text/html"
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-cache"
     },
-    "body": "SPA:/raid-art/../.env"
+    "body": "NOT_FOUND"
   },
   {
     "request": "GET /raid-art/bt.jpg",
-    "status": 200,
+    "status": 404,
     "headers": {
-      "Content-Type": "text/html"
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-cache"
     },
-    "body": "SPA:/raid-art/bt.jpg"
+    "body": "NOT_FOUND"
   },
   {
     "request": "GET /r-assets/report.css?v=1",

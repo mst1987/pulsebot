@@ -42,7 +42,7 @@ describe("web/http/pageRoutes", () => {
         ["GET", "/rp-map/t/abc/kara", "raidplan-map", ["t/abc/kara"]],
         ["GET", "/rp-map/e/abc/forever-hyjal/the-wild-king", "raidplan-map", ["e/abc/forever-hyjal/the-wild-king"]],
         ["GET", "/rp-map/forever-barrow", "raidplan-map", ["forever-barrow"]],
-        ["GET", "/raid-art/forever-barrow", "raid-art", ["forever-barrow"]],
+        ["GET", "/raid-art/forever-barrow", "raid-art", []],
         ["GET", "/r-assets/report.css", "report-asset", []],
         ["GET", "/docs/", "docs", []],
         ["GET", "/r/abc/p/3", "report-player", ["abc", "3"]],

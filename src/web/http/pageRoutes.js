@@ -275,9 +275,10 @@ function raidplanMap({ res, params }) {
 // Own raid pictures per instance (docs/web-admin.md "Raidbilder"): /raid-art/<instanceId>,
 // no login - Discord fetches them for the signup message and the event cover. The id is
 // checked against the known instances before any file is touched (raidArtStore.isArtId);
-// the url carries ?v=<mtime>, so the week-long cache never hides a new upload.
-function raidArt({ res, params }) {
-    const art = raidArtStore.readArt(params[0]);
+// the url carries ?v=<mtime>, so the week-long cache never hides a new upload. The whole
+// prefix belongs to this route: anything that is not a plain id answers 404, never the SPA.
+function raidArt({ res, rest }) {
+    const art = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(rest) ? raidArtStore.readArt(rest) : null;
     if (!art) return send(res, 404, renderNotFound());
     res.writeHead(200, {
         "Content-Type": art.mime,
@@ -333,7 +334,7 @@ const PAGE_ROUTES = [
     { name: "event-comp", method: "GET", pattern: /^\/e\/([a-zA-Z0-9_-]+)\/comp\/?$/, handler: eventComp },
     { name: "event-page", method: "GET", pattern: /^\/e\/([a-zA-Z0-9_-]+)\/?$/, handler: eventPage },
     { name: "raidplan-map", method: "GET", pattern: /^\/rp-map\/((?:[te]\/[a-z0-9-]{3,40}\/)?[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9-]+)?)$/, handler: raidplanMap },
-    { name: "raid-art", method: "GET", pattern: /^\/raid-art\/([a-z0-9]+(?:-[a-z0-9]+)*)$/, handler: raidArt },
+    { name: "raid-art", method: "GET", prefix: "/raid-art/", handler: raidArt },
     { name: "report-asset", method: "GET", prefix: "/r-assets/", handler: reportAsset },
     { name: "docs", method: "GET", exact: ["/docs", "/docs/"], handler: docs },
     { name: "report-player", method: "GET", pattern: /^\/r\/([a-zA-Z0-9]+)\/p\/(\d+)\/?$/, handler: playerPage },
