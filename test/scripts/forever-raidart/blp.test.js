@@ -40,6 +40,14 @@ describe("decodeBlp", () => {
         expect(pixel(three, 1)).toEqual([0, 0, 0, 0]);
     });
 
+    it("decodes textures without alpha (alphaDepth 0) as opaque", () => {
+        const argb = decodeBlp(blp({ width: 1, height: 1, compression: 3, alphaDepth: 0, pixels: Buffer.from([30, 20, 10, 0]) }));
+        expect(pixel(argb, 0)).toEqual([10, 20, 30, 255]);
+        const dxt1 = decodeBlp(blp({ width: 2, height: 1, compression: 2, alphaDepth: 0, pixels: colorBlock(BLUE, RED, [2, 3]) }));
+        expect(pixel(dxt1, 0)).toEqual([127, 0, 127, 255]);
+        expect(pixel(dxt1, 1)).toEqual([0, 0, 0, 255]);
+    });
+
     it("decodes DXT3 alpha nibbles", () => {
         const alpha = Buffer.alloc(8);
         alpha[0] = 0x0f;

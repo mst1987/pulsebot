@@ -40,6 +40,11 @@ describe("parseEncoding", () => {
     it("rejects a buffer without the EN head", () => {
         expect(() => casc.parseEncoding(Buffer.from("XX"))).toThrow("Kopf fehlt");
     });
+
+    it("names a cut encoding file instead of reading past its end", () => {
+        const whole = encodingFile([[hex16(1), hex16(2)]]);
+        expect(() => casc.parseEncoding(whole.subarray(0, whole.length - 10))).toThrow("Encoding: Datei ist abgeschnitten");
+    });
 });
 
 describe("parseRoot", () => {
@@ -85,6 +90,42 @@ describe("openCasc", () => {
         const dir = path.join(path.dirname(tempStoreFile("x")), "WoW");
         writeClient(dir, new Map());
         expect(() => casc.openCasc(dir, "wow_classic")).toThrow("Produkt wow_classic fehlt");
+    });
+
+    /** Runs openCasc expecting `message`; returns whether every data.### it opened was closed again. */
+    function failsAndCloses(dir, message) {
+        const archiveFds = [];
+        const realOpen = fs.openSync;
+        const open = jest.spyOn(fs, "openSync").mockImplementation((file, ...rest) => {
+            const fd = realOpen(file, ...rest);
+            if (/data\.\d{3}$/.test(String(file))) archiveFds.push(fd);
+            return fd;
+        });
+        const close = jest.spyOn(fs, "closeSync");
+        try {
+            expect(() => casc.openCasc(dir, "wowf")).toThrow(message);
+            return archiveFds.length > 0 && archiveFds.every((fd) => close.mock.calls.some(([closed]) => closed === fd));
+        } finally {
+            open.mockRestore();
+            close.mockRestore();
+        }
+    }
+
+    it("names a root missing from the encoding and closes its handles", () => {
+        const dir = path.join(path.dirname(tempStoreFile("x")), "WoW");
+        const { buildKey } = writeClient(dir, new Map([[1, plainBlte(Buffer.from("x"))]]));
+        const config = path.join(dir, "Data", "config", "ab", "cd", buildKey);
+        fs.writeFileSync(config, fs.readFileSync(config, "utf8").replace(/root = \w+/, `root = ${hex16(0xdead)}`));
+        expect(failsAndCloses(dir, `CASC: Root-Datei ${hex16(0xdead)} fehlt im Encoding`)).toBe(true);
+    });
+
+    it("names a short archive read and closes its handles", () => {
+        const dir = path.join(path.dirname(tempStoreFile("x")), "WoW");
+        writeClient(dir, new Map([[1, plainBlte(Buffer.from("x"))]]));
+        const archive = path.join(dir, "Data", "data", "data.000");
+        const data = fs.readFileSync(archive);
+        fs.writeFileSync(archive, data.subarray(0, data.length - 5));
+        expect(failsAndCloses(dir, "CASC: data.000 bei Offset")).toBe(true);
     });
 
     it("never opens client files for writing", () => {

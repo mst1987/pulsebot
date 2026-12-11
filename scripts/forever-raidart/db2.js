@@ -37,11 +37,15 @@ function parseHeader(buf) {
  * Parses a WDC5 buffer. Returns `{ header, rows: Map id -> [field values], encrypted: [{ key, records }] }`.
  * A field value is a number, or an array of numbers for pallet arrays and wide "none" fields (bytes then).
  * The id is the row key. With an id list (the usual case) the fields do not contain it; otherwise it stays in
- * its inline position `header.idIndex`.
+ * its inline position `header.idIndex`. `requireIdList` refuses tables without an id list (flag 0x4): callers that
+ * read fields by fixed position would otherwise read shifted fields without noticing.
  */
-function parseDb2(buf, { keyName = (hash) => hash } = {}) {
+function parseDb2(buf, { keyName = (hash) => hash, requireIdList = false } = {}) {
     const h = parseHeader(buf);
     if (h.flags & 0x1) throw new Error("DB2: Offset-Map-Tabellen werden nicht unterstützt.");
+    if (requireIdList && !(h.flags & 0x4)) {
+        throw new Error(`DB2: Tabelle hat keine ID-Liste (ID inline an Feld ${h.idIndex}) - die Feldpositionen wären verschoben.`);
+    }
     let p = HEADER_SIZE;
     const sections = [];
     for (let i = 0; i < h.sectionCount; i++, p += SECTION_SIZE) {

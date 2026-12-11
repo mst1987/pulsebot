@@ -42,14 +42,15 @@ const DEFAULTS = {
     product: "wowf",
     flavor: "_forever_",
     out: CACHE_DIR,
+    build: "", // wago build for Map.csv; empty = the client's build, looked up in the wago build list
 };
-const USAGE = "Aufruf: node scripts/forever-raidart/build.js [--client <WoW-Ordner>] [--product wowf] [--flavor _forever_] [--out <ordner>]";
+const USAGE = "Aufruf: node scripts/forever-raidart/build.js [--client <WoW-Ordner>] [--product wowf] [--flavor _forever_] [--out <ordner>] [--build <version>]";
 
 function parseArgs(argv) {
     const opts = { ...DEFAULTS };
     for (let i = 0; i < argv.length; i++) {
         const key = argv[i].replace(/^--/, "");
-        if (!(key in DEFAULTS) || argv[i] === key || i + 1 >= argv.length) throw new Error(`Unbekannte oder unvollständige Option: ${argv[i]}\n${USAGE}`);
+        if (!Object.hasOwn(DEFAULTS, key) || argv[i] === key || i + 1 >= argv.length) throw new Error(`Unbekannte oder unvollständige Option: ${argv[i]}\n${USAGE}`);
         opts[key] = argv[++i];
     }
     return opts;
@@ -87,19 +88,45 @@ function toJpeg(blp) {
     return { ...encodeFitting(image), width: image.width, height: image.height, source: { width: decoded.width, height: decoded.height } };
 }
 
-/** Reads a DB2 from CASC; throws with the key names when an encrypted part cannot be read. */
+/**
+ * Reads a DB2 from CASC. Encrypted parts stay zero-filled and show up in `table.encrypted`. All tables read here
+ * are taken by fixed field position, so a table without id list (inline id) is refused instead of read shifted.
+ */
 function readTable(casc, fdid, keys, name) {
     const file = casc.readFile(fdid, { missingKey: "zero", keys });
     if (!file) throw new Error(`${name} (FileDataID ${fdid}) liegt nicht im Client.`);
-    return { file, table: parseDb2(file.data, { keyName: keyNameHex }) };
+    try {
+        return { file, table: parseDb2(file.data, { keyName: keyNameHex, requireIdList: true }) };
+    } catch (err) {
+        throw new Error(`${name}: ${err.message}`, { cause: err });
+    }
+}
+
+/** Says where the TACT keys come from, for every message about a missing key. */
+function keyHint(adbFile) {
+    return `Die Schlüssel stammen aus TactKey.db2 und dem Hotfix-Cache ${adbFile} - den Client einmal starten und einloggen, dann erneut versuchen.`;
+}
+
+/** Reads a texture; a missing TACT key becomes a message that says where the keys come from. */
+function readImage(casc, image, keys, inst, adbFile) {
+    let file;
+    try {
+        file = casc.readFile(image.fdid, { keys });
+    } catch (err) {
+        if (!/^BLTE: Schlüssel/.test(err.message)) throw err;
+        throw new Error(`Bild ${image.fdid} (${inst.id}): ${err.message} ${keyHint(adbFile)}`, { cause: err });
+    }
+    if (!file) throw new Error(`Bild ${image.fdid} (${inst.id}) liegt nicht im Client.`);
+    return file;
 }
 
 async function main(argv = process.argv.slice(2), { log = console.log, fetchImpl = fetch, cacheDir = CACHE_DIR } = {}) {
     const opts = parseArgs(argv);
     const casc = openCasc(opts.client, opts.product, { log });
     try {
-        const build = casc.info.Version;
-        log(`Client ${opts.product} ${build}`);
+        const clientVersion = casc.info.Version;
+        const build = opts.build || (await sources.resolveBuild(clientVersion.split(".").pop(), fetchImpl));
+        log(`Client ${opts.product} ${clientVersion}, Map.csv von wago.tools für ${build}${opts.build ? " (--build)" : ""}`);
 
         const adbFile = path.join(opts.client, opts.flavor, "Cache", "ADB", "enUS", "DBCache.bin");
         const adbEntries = fs.existsSync(adbFile) ? readAdb(fs.readFileSync(adbFile)).entries : [];
@@ -125,12 +152,11 @@ async function main(argv = process.argv.slice(2), { log = console.log, fetchImpl
             const row = screens.rows.get(map.loadingScreen);
             if (!row) {
                 const locked = screens.encrypted.map((e) => e.key).join(", ");
-                throw new Error(`LoadingScreen ${map.loadingScreen} (${inst.id}) fehlt in LoadingScreens.db2${locked ? ` - verschlüsselt mit ${locked}, Schlüssel fehlt` : ""}.`);
+                throw new Error(`LoadingScreen ${map.loadingScreen} (${inst.id}) fehlt in LoadingScreens.db2${locked ? ` - verschlüsselt mit ${locked}, Schlüssel fehlt. ${keyHint(adbFile)}` : "."}`);
             }
             const image = pickImage(row);
             if (!image) throw new Error(`LoadingScreen ${map.loadingScreen} (${inst.id}) hat kein Bild.`);
-            const file = casc.readFile(image.fdid, { keys });
-            if (!file) throw new Error(`Bild ${image.fdid} (${inst.id}) liegt nicht im Client.`);
+            const file = readImage(casc, image, keys, inst, adbFile);
             const out = toJpeg(file.data);
             const target = path.join(opts.out, `${inst.id}.jpg`);
             fs.writeFileSync(target, out.jpeg);

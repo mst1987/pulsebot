@@ -63,13 +63,15 @@ function parseIndex(buffer) {
  * ESpec strings, the CE page table (first key + MD5 per page) and the CE pages.
  */
 function parseEncoding(buffer) {
-    if (buffer.toString("latin1", 0, 2) !== "EN") throw new Error("Encoding: Kopf fehlt.");
+    if (buffer.length < 22 || buffer.toString("latin1", 0, 2) !== "EN") throw new Error("Encoding: Kopf fehlt.");
     const ckeySize = buffer[3];
     const ekeySize = buffer[4];
     const pageSize = buffer.readUInt16BE(5) * 1024;
     const pageCount = buffer.readUInt32BE(9);
     const especSize = buffer.readUInt32BE(18);
     let p = 22 + especSize + pageCount * (ckeySize + 16);
+    const needed = p + pageCount * pageSize;
+    if (needed > buffer.length) throw new Error(`Encoding: Datei ist abgeschnitten (${buffer.length} von ${needed} Byte).`);
     const map = new Map();
     for (let page = 0; page < pageCount; page++, p += pageSize) {
         let q = p;
@@ -159,7 +161,10 @@ function openCasc(clientDir, product, { keys = new Map(), log = () => {} } = {})
         if (!e) return null;
         if (!handles.has(e.archive)) handles.set(e.archive, fs.openSync(path.join(dataDir, "data", `data.${String(e.archive).padStart(3, "0")}`), "r"));
         const buf = Buffer.alloc(e.size);
-        fs.readSync(handles.get(e.archive), buf, 0, e.size, e.offset);
+        const read = fs.readSync(handles.get(e.archive), buf, 0, e.size, e.offset);
+        if (read !== e.size || e.size < 30) {
+            throw new Error(`CASC: data.${String(e.archive).padStart(3, "0")} bei Offset ${e.offset} zu kurz gelesen (${read} von ${e.size} Byte) - Client-Daten unvollständig?`);
+        }
         return buf.subarray(30); // local header: reversed key (16), size u32, flags u16, checksums (2 x u32)
     }
     function readEkey(ekey, opts = {}) {
@@ -168,10 +173,26 @@ function openCasc(clientDir, product, { keys = new Map(), log = () => {} } = {})
         return decodeBlte(raw, { keys, ...opts });
     }
 
-    const encoding = parseEncoding(readEkey(buildConfig.encoding[1]).data);
-    log(`Encoding: ${encoding.size} Inhalte`);
-    const root = parseRoot(readEkey(encoding.get(buildConfig.root[0])).data);
-    log(`Root: ${root.size} FileDataIDs`);
+    function close() {
+        for (const fd of handles.values()) fs.closeSync(fd);
+        handles.clear();
+    }
+
+    let encoding;
+    let root;
+    try {
+        if (!buildConfig.encoding || !buildConfig.encoding[1]) throw new Error(`CASC: Build-Config ${buildKey} ohne encoding-Eintrag.`);
+        if (!buildConfig.root || !buildConfig.root[0]) throw new Error(`CASC: Build-Config ${buildKey} ohne root-Eintrag.`);
+        encoding = parseEncoding(readEkey(buildConfig.encoding[1]).data);
+        log(`Encoding: ${encoding.size} Inhalte`);
+        const rootEkey = encoding.get(buildConfig.root[0]);
+        if (!rootEkey) throw new Error(`CASC: Root-Datei ${buildConfig.root[0]} fehlt im Encoding.`);
+        root = parseRoot(readEkey(rootEkey).data);
+        log(`Root: ${root.size} FileDataIDs`);
+    } catch (err) {
+        close();
+        throw err;
+    }
 
     /** Reads one file by FileDataID: `{ data, missing, used }`, or null when the client does not have it. */
     function readFile(fdid, opts = {}) {
@@ -180,10 +201,6 @@ function openCasc(clientDir, product, { keys = new Map(), log = () => {} } = {})
         const ekey = encoding.get(ckey);
         if (!ekey || !index.has(ekey.slice(0, 18))) return null;
         return readEkey(ekey, opts);
-    }
-    function close() {
-        for (const fd of handles.values()) fs.closeSync(fd);
-        handles.clear();
     }
     return { info, buildConfig, readFile, has: (fdid) => root.has(fdid), close };
 }

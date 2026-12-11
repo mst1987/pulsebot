@@ -3,6 +3,7 @@
 // Header (148 bytes): "BLP2", type u32 (1 = direct), compression u8 (1 palette, 2 DXT, 3 plain ARGB8888),
 // alphaDepth u8, alphaType u8, hasMips u8, width u32, height u32, mip offsets u32[16], mip sizes u32[16]; then a
 // 256-entry BGRA palette (1024 bytes). DXT variant: alphaDepth 0/1 -> DXT1, alphaType 1 -> DXT3, 7 -> DXT5.
+// alphaDepth 0 means the texture has no alpha: every pixel is opaque, whatever the stored bytes say.
 
 const HEADER_SIZE = 148;
 const COMPRESSION = { PALETTE: 1, DXT: 2, ARGB8888: 3 };
@@ -34,7 +35,7 @@ function rgb565(c) {
 }
 
 /** Decodes the color half of a DXT block (8 bytes) into 16 [r, g, b, a] entries. */
-function colorBlock(buf, p, dxt1) {
+function colorBlock(buf, p, dxt1, opaque = false) {
     const c0 = buf.readUInt16LE(p);
     const c1 = buf.readUInt16LE(p + 2);
     const a = rgb565(c0);
@@ -45,7 +46,7 @@ function colorBlock(buf, p, dxt1) {
         palette.push([0, 1, 2].map((i) => Math.round((a[i] + 2 * b[i]) / 3)).concat(255));
     } else {
         palette.push([0, 1, 2].map((i) => (a[i] + b[i]) >> 1).concat(255));
-        palette.push([0, 0, 0, 0]);
+        palette.push([0, 0, 0, opaque ? 255 : 0]);
     }
     const bits = buf.readUInt32LE(p + 4);
     const out = [];
@@ -90,7 +91,7 @@ function decodeDxt(buf, h, rgba) {
     for (let by = 0; by < bh; by++) {
         for (let bx = 0; bx < bw; bx++, p += blockSize) {
             const alpha = variant === 5 ? dxt5Alpha(buf, p) : variant === 3 ? dxt3Alpha(buf, p) : null;
-            const colors = colorBlock(buf, variant === 1 ? p : p + 8, variant === 1);
+            const colors = colorBlock(buf, variant === 1 ? p : p + 8, variant === 1, h.alphaDepth === 0);
             for (let i = 0; i < 16; i++) {
                 const x = bx * 4 + (i & 3);
                 const y = by * 4 + (i >> 2);
@@ -134,7 +135,7 @@ function decodeBlp(buf) {
             rgba[i * 4] = buf[p + 2];
             rgba[i * 4 + 1] = buf[p + 1];
             rgba[i * 4 + 2] = buf[p];
-            rgba[i * 4 + 3] = buf[p + 3];
+            rgba[i * 4 + 3] = h.alphaDepth === 0 ? 255 : buf[p + 3];
         }
     } else throw new Error(`BLP: Kompression ${h.compression} wird nicht unterstützt.`);
     return { width: h.width, height: h.height, data: rgba };

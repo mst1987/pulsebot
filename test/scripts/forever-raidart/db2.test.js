@@ -68,6 +68,14 @@ describe("parseDb2", () => {
         expect(rows.has(9)).toBe(false);
     });
 
+    it("refuses a table without id list when the caller needs one", () => {
+        const fields = [{ type: STORAGE.NONE, offsetBits: 0, sizeBits: 32 }, { type: STORAGE.NONE, offsetBits: 32, sizeBits: 32 }];
+        const inline = wdc5({ fields, records: [u32s(4, 50)] });
+        expect(() => parseDb2(inline, { requireIdList: true })).toThrow("keine ID-Liste");
+        const listed = wdc5({ fields, records: [u32s(50, 60)], ids: [4] });
+        expect(parseDb2(listed, { requireIdList: true }).rows.get(4)).toEqual([50, 60]);
+    });
+
     it("reports a still zero-filled encrypted section and reads a decrypted one", () => {
         const opts = { sectionKey: "0011223344556677" };
         const locked = parseDb2(plainTable([4], [[1, [5]]], { ...opts, zeroBody: true }), { keyName: keyNameHex });

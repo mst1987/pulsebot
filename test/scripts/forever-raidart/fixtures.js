@@ -133,10 +133,11 @@ function indexFile(entries, { version = 7, offsetBits = 30 } = {}) {
 
 /**
  * WDC5 table. `fields`: storage infos [{ type, offsetBits, sizeBits, additional, v1, v2, v3 }], `records`: one
- * Buffer per row (all `recordSize` long), `ids`: id list (empty = ids inline at `idIndex`), `copies`: [[new, src]].
+ * Buffer per row (all `recordSize` long), `ids`: id list (empty = ids inline at `idIndex`; flag 0x4 follows it
+ * unless `flags` is given), `copies`: [[new, src]].
  * `sectionKey`: hex key name (then the section counts as encrypted), `zeroBody`: write the records as zeros.
  */
-function wdc5({ fields, records, ids = [], copies = [], idIndex = 0, pallet = Buffer.alloc(0), common = Buffer.alloc(0), sectionKey = null, zeroBody = false, flags = 0 }) {
+function wdc5({ fields, records, ids = [], copies = [], idIndex = 0, pallet = Buffer.alloc(0), common = Buffer.alloc(0), sectionKey = null, zeroBody = false, flags = ids.length ? 0x4 : 0 }) {
     const recordSize = records.length ? records[0].length : 4;
     const head = Buffer.alloc(204);
     head.write("WDC5", 0, "latin1");
@@ -198,7 +199,7 @@ function plainTable(widths, rows, opts = {}) {
         });
         return rec;
     });
-    return wdc5({ fields, records, ids: rows.map(([id]) => id), ...opts });
+    return wdc5({ fields, records, ids: rows.map(([id]) => id), flags: 0x4, ...opts });
 }
 
 /** BLP2 texture. `compression` 1 palette / 2 DXT / 3 ARGB8888; `pixels`: the first mip level bytes. */
