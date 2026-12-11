@@ -10,6 +10,12 @@ let mockFailFetch = null;
 let mockGuildOf = {};
 let mockDefaultGuild = "";
 let mockCategoryMap = {};
+let mockSignups = {};
+let mockSetups = {};
+let mockCovers = {};
+let mockNames = {};
+let mockRenderFail = false;
+const mockSignupListeners = [];
 jest.mock("../../../src/logger", () => ({ ...mockLog, child: () => mockLog }));
 jest.mock("../../../src/services/discord/discord", () => ({
     isOnline: () => mockOnline,
@@ -19,7 +25,31 @@ jest.mock("../../../src/services/discord/discord", () => ({
         return mockChannels[id];
     }),
     getChannelCategoryMap: jest.fn((gid) => mockCategoryMap[gid] || {}),
+    resolveUserNames: jest.fn(async (gid, ids) => Object.fromEntries(ids.filter((id) => mockNames[id]).map((id) => [id, mockNames[id]]))),
 }));
+jest.mock("../../../src/stores/events/signupStore", () => ({
+    onSignupsChanged: jest.fn((fn) => {
+        mockSignupListeners.push(fn);
+        return () => mockSignupListeners.splice(mockSignupListeners.indexOf(fn), 1);
+    }),
+}));
+jest.mock("../../../src/services/events/eventSources", () => ({ ownSignUps: (id) => mockSignups[id] || [] }));
+jest.mock("../../../src/services/setup/setupCore", () => ({ approvedSetupOf: (e) => mockSetups[e.id] || null }));
+jest.mock("../../../src/services/events/overview/raidOverviewPanel", () => ({
+    ...jest.requireActual("../../../src/services/events/overview/raidOverviewPanel"),
+    raidPicture: (e) => e.picture || "",
+}));
+jest.mock("../../../src/services/discord/discordEventCover", () => ({ loadCover: jest.fn(async (url) => mockCovers[url] || null) }));
+jest.mock("../../../src/services/discord/discordImage", () => {
+    const actual = jest.requireActual("../../../src/services/discord/discordImage");
+    return {
+        ...actual,
+        withImages: jest.fn((payload, opts) => {
+            if (mockRenderFail && payload.images && payload.images.length) throw new Error("resvg kaputt");
+            return actual.withImages(payload, opts);
+        }),
+    };
+});
 jest.mock("../../../src/services/discord/roles/guildRoles", () => ({ links: () => mockLinks }));
 jest.mock("../../../src/stores/events/raidOverviewStore", () => ({
     listOverviews: () => mockOverviews,
@@ -32,6 +62,7 @@ jest.mock("../../../src/stores/settings/settingsStore", () => ({ getConfig: jest
 jest.mock("../../../src/services/discord/linkCheck", () => ({
     channelInfo: (gid, cid) => ({ state: "ok", url: `https://discord.com/channels/${gid}/${cid}` }),
     checkChannels: jest.fn(async () => {}),
+    webLink: (path) => (path ? `https://pulse.example${path}` : ""),
 }));
 
 /** A text channel whose messages the test can read back. */
@@ -88,7 +119,9 @@ const LINK_CHANNEL = "600000000000000003";
 const HOUR = 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 11, 11, 12, 0);
 
+// The drawn card is off here (text form); "the drawn card" switches it on.
 const config = {
+    discordVisuals: { overviewWeekStrip: false },
     discordServers: { servers: [{ guildId: PUG, pug: true }, { guildId: MAIN }, { guildId: OTHER }] },
 };
 let seq = 0;
@@ -121,6 +154,13 @@ describe("services/talk/newestRaids", () => {
         mockGuildOf = { [LINK_CHANNEL]: MAIN };
         mockDefaultGuild = PUG;
         mockCategoryMap = {};
+        mockSignups = {};
+        mockSetups = {};
+        mockCovers = {};
+        mockNames = {};
+        mockRenderFail = false;
+        mockSignupListeners.length = 0;
+        newestRaids._internal.clearCoverMemo();
         seq = 0;
     });
 
@@ -494,6 +534,142 @@ describe("services/talk/newestRaids", () => {
             await runSync({ now: NOW + 3 * HOUR, config: cfg });
             expect(textOf(channel(OV_CHANNEL).sent[0].payload)).not.toContain("Verschoben");
             expect(textOf(channel(SERVER_CHANNEL).sent[0].payload)).not.toContain("Verschoben");
+        });
+    });
+
+    describe("the drawn card", () => {
+        const cardConfig = { ...config, discordVisuals: {} };
+        const runCard = (at) => runSync({ now: at, config: cardConfig });
+        const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+        const gallery = (payload) => payload.components[0].components.find((c) => c.type === 12);
+        const signedUp = (n) => Array.from({ length: n }, (_, i) => ({ userId: `9000000000000000${10 + i}`, character: `Char${i}` }));
+
+        it("posts the card as a picture with the raids as alt text and the channel links below", async () => {
+            await runCard(NOW);
+            const ev = raid({ title: "Karazhan", size: 10, picture: "https://img.example/kara.jpg", leaderId: "900000000000000010" });
+            mockSignups[ev.id] = signedUp(4);
+            mockCovers["https://img.example/kara.jpg"] = "data:image/jpeg;base64,AAAA";
+            mockEvents = [ev];
+            await runCard(NOW + 2 * HOUR);
+            const { payload } = channel(OV_CHANNEL).sent[0];
+            expect(payload.files).toHaveLength(1);
+            expect(payload.files[0].name).toBe("newest-raids.png");
+            expect(payload.files[0].attachment.subarray(0, 4)).toEqual(PNG);
+            expect(payload.attachments).toEqual([]);
+            expect(payload.images).toBeUndefined();
+            const item = gallery(payload).items[0];
+            expect(item.media.url).toBe("attachment://newest-raids.png");
+            expect(item.description).toContain("Karazhan");
+            expect(item.description).toContain("Char0");
+            expect(item.description).toContain("4 / 10");
+            expect(textOf(payload)).toContain(`https://discord.com/channels/${PUG}/${ev.channelId}`);
+        });
+
+        it("redraws on a signup and edits the message with the new picture, without reposting", async () => {
+            await runCard(NOW);
+            const ev = raid({ size: 10 });
+            mockSignups[ev.id] = signedUp(2);
+            mockEvents = [ev];
+            await runCard(NOW + 2 * HOUR);
+            const ch = channel(OV_CHANNEL);
+            const before = ch.sent[0].payload.files[0].attachment;
+            mockSignups[ev.id] = signedUp(7);
+            const result = await runCard(NOW + 3 * HOUR);
+            expect(result.results[0]).toMatchObject({ status: "edited" });
+            expect(ch.sent).toHaveLength(1);
+            expect(ch.deleted).toEqual([]);
+            const edit = ch.edited[0].payload;
+            expect(edit.attachments).toEqual([]);
+            expect(edit.files[0].name).toBe("newest-raids.png");
+            expect(edit.files[0].attachment.equals(before)).toBe(false);
+            expect(gallery(edit).items[0].description).toContain("7 / 10");
+            // nothing changed: no edit
+            expect((await runCard(NOW + 4 * HOUR)).results[0]).toMatchObject({ status: "unchanged" });
+        });
+
+        it("shows the next three raids and counts the rest in the footer; a new raid outside them still reposts", async () => {
+            await runCard(NOW);
+            const startAt = (h) => Math.floor((NOW + h * HOUR) / 1000);
+            const raids = [10, 20, 30, 40].map((h, i) => raid({ title: `Raid${i}`, startTime: startAt(h) }));
+            mockEvents = raids;
+            await runCard(NOW + 2 * HOUR);
+            const ch = channel(OV_CHANNEL);
+            const first = ch.sent[0].payload;
+            expect(gallery(first).items[0].description).not.toContain("Raid3");
+            expect(textOf(first)).toMatch(/\+1 weitere bis/);
+            expect(textOf(first)).not.toContain(raids[3].channelId);
+            mockEvents = [...raids, raid({ title: "Spaet", startTime: startAt(60), createdAt: NOW + 3 * HOUR })];
+            const result = await runCard(NOW + 4 * HOUR);
+            expect(result.results[0]).toMatchObject({ status: "posted" });
+            expect(ch.deleted).toEqual([ch.sent[0].id]);
+            expect(textOf(ch.sent[1].payload)).toMatch(/\+2 weitere bis/);
+            expect(gallery(ch.sent[1].payload).items[0].description).not.toContain("Spaet");
+        });
+
+        it("falls back to the text form when the picture cannot be drawn, warning once", async () => {
+            await runCard(NOW);
+            mockRenderFail = true;
+            mockEvents = [raid({ title: "Gruul" })];
+            await runCard(NOW + 2 * HOUR);
+            const { payload } = channel(OV_CHANNEL).sent[0];
+            expect(payload.files).toEqual([]);
+            expect(gallery(payload)).toBeUndefined();
+            expect(textOf(payload)).toContain("Gruul");
+            mockEvents.push(raid({ createdAt: NOW + 3 * HOUR }));
+            await runCard(NOW + 4 * HOUR);
+            expect(mockLog.warn).toHaveBeenCalledTimes(1);
+        });
+
+        it("draws a raid without a loaded picture and does not fetch that picture again within the hour", async () => {
+            const { loadCover } = require("../../../src/services/discord/discordEventCover");
+            await runCard(NOW);
+            const ev = raid({ picture: "https://img.example/broken.jpg" });
+            mockEvents = [ev];
+            await runCard(NOW + 2 * HOUR);
+            await runCard(NOW + 2 * HOUR + 1000);
+            expect(loadCover).toHaveBeenCalledTimes(1);
+            expect(channel(OV_CHANNEL).sent[0].payload.files).toHaveLength(1);
+            await runCard(NOW + 4 * HOUR);
+            expect(loadCover).toHaveBeenCalledTimes(2);
+        });
+
+        it("names a lead who did not sign up through Discord, never as a mention", async () => {
+            const discord = require("../../../src/services/discord/discord");
+            mockNames["900000000000000077"] = "Hraker";
+            const ev = raid({ leaderId: "900000000000000077" });
+            const card = await newestRaids._internal.cardFor({ guildId: PUG, channelId: OV_CHANNEL }, [{ ...ev, signUps: [] }], cardConfig, NOW);
+            expect(card.leaders[ev.id]).toBe("Hraker");
+            expect(discord.resolveUserNames).toHaveBeenCalledWith(PUG, ["900000000000000077"], expect.any(Object));
+            expect(await newestRaids._internal.cardFor({ guildId: PUG }, [ev], config, NOW)).toBeNull();
+        });
+
+        it("keeps the text form while the drawn overviews are switched off for the server", async () => {
+            const off = { ...config, discordVisuals: {}, serverSettings: { [PUG]: { discordVisuals: { overviewWeekStrip: false } } } };
+            await runSync({ now: NOW, config: off });
+            mockEvents = [raid({ title: "Nur Text" })];
+            await runSync({ now: NOW + 2 * HOUR, config: off });
+            const { payload } = channel(OV_CHANNEL).sent[0];
+            expect(payload.files).toEqual([]);
+            expect(textOf(payload)).toContain("Nur Text");
+        });
+
+        it("nudges a run on a signup change only for a raid a message shows", async () => {
+            jest.useFakeTimers();
+            const ev = raid();
+            store.setChannel(OV_CHANNEL, { guildId: PUG, since: NOW, messageId: "m1", eventIds: [ev.id] });
+            newestRaids.startNewestRaids({ intervalMs: 60 * 60 * 1000, firstDelayMs: 60 * 60 * 1000 });
+            const spy = jest.spyOn(store, "listChannels");
+            expect(mockSignupListeners).toHaveLength(1);
+            mockSignupListeners[0]("other-event");
+            await jest.advanceTimersByTimeAsync(newestRaids.DEBOUNCE_MS);
+            const afterOther = spy.mock.calls.length;
+            mockSignupListeners[0](ev.id);
+            await jest.advanceTimersByTimeAsync(newestRaids.DEBOUNCE_MS);
+            expect(spy.mock.calls.length).toBeGreaterThan(afterOther + 1);
+            newestRaids.stopNewestRaids();
+            expect(mockSignupListeners).toHaveLength(0);
+            spy.mockRestore();
+            jest.useRealTimers();
         });
     });
 
