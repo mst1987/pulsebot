@@ -15,4 +15,7 @@ module.exports = {
     "My signups": "Meine Anmeldungen",
     "My profile": "Mein Profil",
     "Newest raids": "Neueste Raids",
+    "lead missing": "Leitung fehlt",
+    "+{count} more until {day}": "+{count} weitere bis {day}",
+    "All raids on the web": "Alle Raids im Web",
 };

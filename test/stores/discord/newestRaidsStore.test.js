@@ -26,11 +26,11 @@ describe("stores/discord/newestRaidsStore", () => {
         const created = store.setChannel(CHANNEL, { guildId: GUILD, since: 1000 });
         expect(created).toEqual({
             guildId: GUILD, channelId: CHANNEL, messageId: "", postedAt: 0, since: 1000,
-            eventIds: [], announced: {}, hash: "", error: "",
+            eventIds: [], shownIds: [], announced: {}, hash: "", error: "",
         });
-        store.setChannel(CHANNEL, { messageId: "m1", postedAt: 2000, eventIds: ["e1"], announced: { e1: 1500 } });
+        store.setChannel(CHANNEL, { messageId: "m1", postedAt: 2000, eventIds: ["e1"], shownIds: ["e1"], announced: { e1: 1500 } });
         expect(store.getChannel(CHANNEL)).toMatchObject({
-            guildId: GUILD, since: 1000, messageId: "m1", postedAt: 2000, eventIds: ["e1"], announced: { e1: 1500 },
+            guildId: GUILD, since: 1000, messageId: "m1", postedAt: 2000, eventIds: ["e1"], shownIds: ["e1"], announced: { e1: 1500 },
         });
         expect(store.listChannels()).toHaveLength(1);
         expect(JSON.parse(fs.readFileSync(FILE, "utf8")).channels[CHANNEL].messageId).toBe("m1");
@@ -57,12 +57,12 @@ describe("stores/discord/newestRaidsStore", () => {
 
     it("cleans a hand-edited file", () => {
         fs.writeFileSync(FILE, JSON.stringify({ channels: {
-            [CHANNEL]: { guildId: 4, postedAt: "abc", since: -5, eventIds: "e1", announced: ["x"], error: null },
+            [CHANNEL]: { guildId: 4, postedAt: "abc", since: -5, eventIds: "e1", shownIds: "e1", announced: ["x"], error: null },
             "": { guildId: GUILD },
         } }));
         expect(store.listChannels()).toEqual([{
             guildId: "4", channelId: CHANNEL, messageId: "", postedAt: 0, since: 0,
-            eventIds: [], announced: {}, hash: "", error: "",
+            eventIds: [], shownIds: [], announced: {}, hash: "", error: "",
         }]);
         fs.writeFileSync(FILE, JSON.stringify({ channels: [] }));
         expect(store.listChannels()).toEqual([]);
