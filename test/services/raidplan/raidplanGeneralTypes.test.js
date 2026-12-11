@@ -37,7 +37,8 @@ describe("catalog defaults of the new types", () => {
         }
     });
     it("each new type has its spells, with the classes that cast them in TBC", () => {
-        const of = (type) => defaults.SPELLS.filter((s) => s.type === type);
+        // the TBC block (d:<slug>); the Forever block (d:f-<slug>) is checked in raidplanCatalogAudit.test.js
+        const of = (type) => defaults.SPELLS.filter((s) => s.type === type && !s.id.startsWith("d:f-"));
         for (const type of NEW_TYPES) expect(of(type).length).toBeGreaterThan(0);
         for (const s of of("blessing")) expect(s.classes).toEqual(["Paladin"]);
         for (const s of of("totem")) expect(s.classes).toEqual(["Shaman"]);
@@ -143,6 +144,21 @@ describe("suggestions of the new types (event)", () => {
         const left = assign.suggest("debuff", { roster, versionId: "tbc" }).map(spellOf);
         expect(left).not.toContain("sunder-armor");
         expect(left).toContain("faerie-fire");
+    });
+});
+
+describe("suggestions in WoW Forever take the Forever spells (d:f-<slug>)", () => {
+    it("debuffs, blessings, auras and totems find their Forever entries; spells Forever lacks are left out", () => {
+        const ids = (type) => assign.suggest(type, { roster, versionId: "forever" }).map((a) => a.spell.id);
+        expect(ids("debuff")).toEqual(["d:f-sunder-armor", "d:f-faerie-fire", "d:f-hunters-mark", "d:f-judgement-of-wisdom", "d:f-judgement-of-light"]);
+        expect(ids("blessing")).toEqual(["d:f-blessing-of-kings", "d:f-blessing-of-might", "d:f-blessing-of-wisdom"]);
+        expect(ids("aura")).toEqual(["d:f-devotion-aura", "d:f-retribution-aura", "d:f-concentration-aura"]);
+        for (const type of ["totem", "brez"]) expect(ids(type).length).toBeGreaterThan(0);
+        for (const type of ["debuff", "blessing", "aura", "totem", "brez"]) for (const id of ids(type)) expect(id).toMatch(/^d:f-/);
+        // and a TBC plan never gets a Forever entry
+        for (const type of ["debuff", "blessing", "aura", "totem", "brez"]) {
+            for (const a of assign.suggest(type, { roster, versionId: "tbc" })) expect(a.spell.id).not.toMatch(/^d:f-/);
+        }
     });
 });
 

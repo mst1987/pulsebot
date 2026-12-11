@@ -12,10 +12,12 @@ const { icon } = require("../../factories/raidplan");
 const DIR = path.join(__dirname, "..", "..", "..", "src", "web-client", "public", "mobs");
 // Their Wowhead pages name no display, so there is no model render: they keep the placeholder icon.
 const PLACEHOLDERS = ["doomfire-spirit", "towering-infernal", "hyjal-giant-infernal"];
+// the TBC block only: the Forever mobs (d:f-<slug>) get no TBC portrait and no placeholder (raidplanCatalogAudit.test.js)
+const TBC_MOBS = defaults.MOBS.filter((m) => !m.id.startsWith("d:f-"));
 
 describe("mob portraits", () => {
     it("the NPC table names a default mob each, and only these mobs keep a placeholder", () => {
-        const slugs = defaults.MOBS.map((m) => m.id.replace(/^d:/, ""));
+        const slugs = TBC_MOBS.map((m) => m.id.replace(/^d:/, ""));
         for (const slug of Object.keys(MOB_NPCS)) expect(slugs).toContain(slug);
         expect(slugs.filter((s) => !MOB_NPCS[s]).sort()).toEqual([...PLACEHOLDERS].sort());
         expect(new Set(Object.values(MOB_NPCS)).size).toBe(Object.keys(MOB_NPCS).length);
@@ -43,7 +45,7 @@ describe("mob portraits", () => {
     });
 
     it("the catalog uses the portrait, and only the rest is marked as a placeholder", () => {
-        for (const m of defaults.MOBS) {
+        for (const m of TBC_MOBS) {
             const slug = m.id.replace(/^d:/, "");
             if (MOB_NPCS[slug]) {
                 expect(m.icon).toBe(`mob:${MOB_NPCS[slug]}`);

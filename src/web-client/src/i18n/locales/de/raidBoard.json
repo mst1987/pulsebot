@@ -93,6 +93,8 @@
     },
     "profile": {
         "label": "Taktik",
+        "builtin": "Mitgeliefert",
+        "builtinTitle": "Kommt mit dem Bot und ist schreibgesch\u00fctzt: anwenden geht, \u00e4ndern nicht.",
         "pick": "Taktik wählen",
         "current": "Taktik: {name}",
         "pickTitle": "Taktik wählen",

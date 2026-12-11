@@ -259,7 +259,7 @@ describe("the orga of a category (a manager of its roster)", () => {
             expect([status(r), code(r)]).toEqual([403, "forbidden"]);
         }
         expect(templateStore.listTemplates("700000")).toEqual([]);
-        expect(profileStore.listProfiles("700000")).toEqual([]);
+        expect(profileStore.listProfiles("700000").filter((p) => !p.builtin)).toEqual([]);
         // a default map (boss, instance) and a template's map are the library's: no event named, refused
         for (const key of [BOSS, "bt", "t/abcdef/bt/supremus"]) {
             const r = await uploadMap(key);
@@ -383,5 +383,28 @@ describe("`raidplan` write, the global orga and everybody else", () => {
         }
         expect(code(await detail.post("/api/raids/post-raidplan", { event: own.id }))).toBe("forbidden");
         expect(planStore.getPlan(own.id)).toBeFalsy();
+    });
+});
+
+describe("the shipped Forever boss guides (def:<bossKey>)", () => {
+    const WILD_KING = "def:forever-hyjal/the-wild-king";
+
+    it("are in the library list but answer 400 invalid to PATCH and DELETE, even with `raidplan` write", async () => {
+        mockUser = TACTICIAN;
+        const list = body(await api.get("/api/raidplan/profiles", { guildId: "700000" }));
+        expect(list.profiles.filter((p) => p.builtin)).toHaveLength(19);
+        expect(list.profiles.find((p) => p.id === WILD_KING)).toMatchObject({ builtin: true, versionId: "forever", serverId: "" });
+        expect(list.categories).toContain("Bosskunde");
+        for (const r of [
+            await api.patch("/api/raidplan/profiles", { libraryGuildId: "700000", id: WILD_KING, name: "Meins" }),
+            await api.request("DELETE", "/api/raidplan/profiles", { libraryGuildId: "700000", id: WILD_KING }),
+        ]) expect([status(r), code(r)]).toEqual([400, "invalid"]);
+        expect(profileStore.getProfile("700000", WILD_KING).name).not.toBe("Meins");
+    });
+
+    it("are not offered in the editor of a TBC raid", async () => {
+        mockUser = TACTICIAN;
+        const view = body(await api.get("/api/raidplan", { event: own.id }));
+        expect(view.profiles.filter((p) => p.builtin)).toEqual([]);
     });
 });

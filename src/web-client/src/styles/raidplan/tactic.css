@@ -106,6 +106,7 @@ dialog.dlg.rp-lib { width: min(860px, calc(100vw - 32px)) !important; }
 .rp-lib-tile-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .rp-lib-tile-head b { font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rp-lib-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; }
+.rp-lib-builtin { margin-left: auto; font-style: italic; }
 .rp-lib-cat { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font-weight: 600; }
 .rp-lib-cats { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
 .rp-form-field { display: flex; flex-direction: column; gap: 6px; }

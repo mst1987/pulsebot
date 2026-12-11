@@ -67,8 +67,11 @@ describe("templates carry their game version", () => {
         expect(tbc.versionId).toBe("tbc");
         expect(fv.versionId).toBe("forever");
         expect(tbc.catalog.mobs.length).toBeGreaterThan(30);
-        // everything of the catalog is TBC so far: a Forever template offers none of it
-        expect(fv.catalog).toMatchObject({ mobs: [], spells: [] });
+        // a Forever template offers only the Forever entries (`d:f-<slug>`, raidplanCatalogDefaults.js), nothing of TBC
+        const onlyForever = (list) => list.every((e) => e.id.startsWith("d:f-") && e.versions.join() === "forever");
+        expect(fv.catalog.spells.length).toBeGreaterThan(0);
+        expect(onlyForever(fv.catalog.mobs) && onlyForever(fv.catalog.spells)).toBe(true);
+        expect(tbc.catalog.mobs.concat(tbc.catalog.spells).some((e) => e.id.startsWith("d:f-"))).toBe(false);
         // the version's rule set decides the offered types and classes (#751): no Misdirection card in a Forever plan
         expect(fv.catalog.types).not.toContain("md");
         expect(tbc.catalog.types).toContain("md");
@@ -116,10 +119,11 @@ describe("an event plan and its version", () => {
     });
 
     it("a Forever plan gets no TBC catalog entry; a Forever entry shows there and not in TBC", async () => {
-        expect(body(await call(route.getPlan, ORGA, null, "event=eh-fv")).catalog).toMatchObject({ mobs: [], spells: [] });
+        const shipped = body(await call(route.getPlan, ORGA, null, "event=eh-fv")).catalog;
+        expect(shipped.mobs.concat(shipped.spells).every((e) => e.id.startsWith("d:f-"))).toBe(true);
         const own = body(await call(route.postMob, ORGA, { name: "Onyxian Whelp", kind: "add", instanceId: "forever-ony", versions: ["forever"] })).entry;
         const fvCatalog = body(await call(route.getPlan, ORGA, null, "event=eh-fv")).catalog;
-        expect(fvCatalog.mobs.map((m) => m.id)).toEqual([own.id]);
+        expect(fvCatalog.mobs.map((m) => m.id).sort()).toEqual([...shipped.mobs.map((m) => m.id), own.id].sort());
         const tbcCatalog = body(await call(route.getPlan, ORGA, null, "event=eh-tbc")).catalog;
         expect(tbcCatalog.mobs.some((m) => m.id === own.id)).toBe(false);
         expect(tbcCatalog.mobs.length).toBeGreaterThan(30);
@@ -131,11 +135,12 @@ describe("an event plan and its version", () => {
         expect(tbcCurses.length).toBeGreaterThan(0);
         expect(tbcCurses[0].spell).toMatchObject({ id: "d:curse-of-the-elements" });
         for (const type of ["curse", "ss", "totem", "debuff", "blessing"]) {
-            for (const a of await rows("eh-fv", type)) expect({ type, spell: a.spell || null }).toEqual({ type, spell: null });
+            // a Forever plan names a Forever spell (`d:f-<slug>`) or none, never a TBC one
+            for (const a of await rows("eh-fv", type)) expect({ type, forever: !a.spell || a.spell.id.startsWith("d:f-") }).toEqual({ type, forever: true });
         }
         // a template's suggestion names its version
         const tpl = body(await call(route.postSuggest, ORGA, { type: "curse", versionId: "forever", slots: [] })).assignments;
-        for (const a of tpl) expect(a.spell || null).toBeNull();
+        for (const a of tpl) expect(!a.spell || a.spell.id.startsWith("d:f-")).toBe(true);
     });
 });
 
@@ -147,6 +152,16 @@ describe("tactic profiles carry their game version", () => {
         expect(status(await call(route.postProfile, ORGA, { name: "X", versionId: "nope" }))).toBe(400);
         expect(body(await call(route.patchProfile, ORGA, { id: made.id, versionId: "tbc" }, "PATCH")).profile.versionId).toBe("tbc");
         expect(body(await call(route.getProfiles, ORGA)).profiles.every((p) => typeof p.versionId === "string")).toBe(true);
+    });
+
+    it("a shipped Forever tactic sticks to a Forever plan and is dropped from a TBC plan", async () => {
+        const ID = "def:forever-ony/onyxia";
+        const saved = (event, boss) => plans.getPlan(event).bosses[boss].profileId;
+        expect(status(await call(route.putPlan, ORGA, { event: "eh-fv", version: 0, bosses: { "forever-ony/onyxia": { notes: "x", profileId: ID } } }))).toBe(200);
+        expect(saved("eh-fv", "forever-ony/onyxia")).toBe(ID);
+        // a TBC plan never keeps it, even when a request names it on purpose
+        expect(status(await call(route.putPlan, ORGA, { event: "eh-tbc", version: 0, bosses: { "bt/supremus": { notes: "x", profileId: ID } } }))).toBe(200);
+        expect(saved("eh-tbc", "bt/supremus") || "").toBe("");
     });
 });
 
