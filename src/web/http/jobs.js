@@ -25,6 +25,7 @@ const reminders = require("../events/reminders");
 const roleSync = require("../../services/discord/roles/roleSync");
 const rosterRoleSync = require("../../services/roster/rosterRoleSync");
 const talkOverview = require("../../services/talk/talkOverview");
+const newestRaids = require("../../services/talk/newestRaids");
 const eventSeries = require("../events/eventSeries");
 const applicationState = require("../../utils/recruitment/applicationState");
 const availabilityPanel = require("../../services/signups/availabilityPanel");
@@ -72,6 +73,9 @@ const JOBS = [
     { name: "rosterRoleSync", start: () => rosterRoleSync.startRosterRoleSync(), stop: () => rosterRoleSync.stopRosterRoleSync() },
     // The raid list of every link (#257, #892); does nothing until configured.
     { name: "talkOverview", start: () => talkOverview.startTalkOverview(), stop: () => talkOverview.stopTalkOverview() },
+    // A PuG server's newest raids (docs/discord-servers.md) in every overview and link channel: swept every
+    // 5 minutes (posting a new raid, deleting after 48 h); nothing without a PuG server.
+    { name: "newestRaids", start: () => newestRaids.startNewestRaids(), stop: () => newestRaids.stopNewestRaids() },
     // Recurring events per category (#289): creates each date's event in time; nothing until a series exists.
     { name: "eventSeries", start: () => eventSeries.startEventSeries(), stop: () => eventSeries.stopEventSeries() },
     // Drop /apply applications that were started and then abandoned.
