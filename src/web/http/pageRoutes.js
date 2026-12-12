@@ -301,16 +301,23 @@ function docs({ req, res }) {
     return send(res, 200, renderDocsPage(auth.getUser(req)));
 }
 
+/** The view options of a report page from its query string (?kampf=&rolle=&bereich=&ansicht=). */
+function viewOpts(url) {
+    const q = url && url.searchParams;
+    const get = (k) => (q && q.get(k)) || "";
+    return { kampf: get("kampf"), rolle: get("rolle"), bereich: get("bereich"), ansicht: get("ansicht") };
+}
+
 // per-raider detail page: /r/<id>/p/<idx>
-function playerPage({ req, res, params }) {
+function playerPage({ req, res, params, url }) {
     const report = getReport(params[0]);
-    if (report) return send(res, 200, renderPlayerPage(report, Number(params[1]), auth.getUser(req)));
+    if (report) return send(res, 200, renderPlayerPage(report, Number(params[1]), auth.getUser(req), viewOpts(url)));
     return send(res, 404, renderNotFound());
 }
 
-function reportPage({ req, res, params }) {
+function reportPage({ req, res, params, url }) {
     const report = getReport(params[0]);
-    if (report) return send(res, 200, renderReportPage(report, auth.getUser(req)));
+    if (report) return send(res, 200, renderReportPage(report, auth.getUser(req), viewOpts(url)));
     return send(res, 404, renderNotFound());
 }
 

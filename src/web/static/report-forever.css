@@ -1,0 +1,120 @@
+/*
+ * The Forever report view (variant A, "one table like Warcraft Logs"), served as
+ * /r-assets/report-forever.css next to report.css; only the pages under
+ * src/web/report/forever/ link it. Tables and lines instead of cards, colour only
+ * where it means something: red (required, missing), amber (recommended or
+ * weaker), green (kill), the class colours and the item qualities of the game.
+ * Every rule sits under .fa so it never reaches the classic pages.
+ */
+.fa { max-width:1120px; margin:0 auto; padding:16px 16px 48px; font-size:14px; }
+.fa h1 { font-size:22px; margin:0; line-height:1.25; }
+.fa .h2 { font-size:15px; font-weight:650; margin:22px 0 8px; }
+.fa .meta { color:var(--muted); margin:4px 0 0; }
+.fa .lead { margin:10px 0 0; }
+.fa .note { margin:10px 0 0; }
+.fa .muted { color:var(--muted); }
+.fa .bad { color:var(--high); }
+.fa .mid { color:var(--medium); }
+.fa .good { color:var(--good); }
+.fa .okt { color:var(--muted); }
+.fa .none { color:var(--muted); opacity:.6; }
+
+/* head: title and facts left, the two links right */
+.fa-head { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:10px 16px;
+  padding-bottom:12px; border-bottom:1px solid var(--line); }
+.fa-head .acts { display:flex; gap:8px; flex-wrap:wrap; }
+.fa-nav { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+.fa-nav .sp { flex:1; }
+
+/* the pickers and the tabs */
+.fa .pick { display:flex; gap:8px; flex-wrap:wrap; margin:12px 0 0; }
+.fa .pick select { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px;
+  padding:6px 8px; font:inherit; max-width:100%; }
+.fa .tabs { display:flex; gap:2px; margin:14px 0 0; border-bottom:1px solid var(--line); overflow-x:auto; }
+.fa .tabs a { padding:8px 12px; color:var(--muted); text-decoration:none; border-bottom:2px solid transparent; margin-bottom:-1px; white-space:nowrap; }
+.fa .tabs a:hover { color:var(--text); }
+.fa .tabs a.on { color:var(--text); border-bottom-color:var(--accent); font-weight:600; }
+
+/* the table */
+.fa .scroll { overflow-x:auto; margin-top:4px; }
+.fa table.g { width:100%; border-collapse:collapse; }
+.fa table.g th, .fa table.g td { padding:6px 10px; text-align:left; border-bottom:1px solid var(--line-soft); vertical-align:middle; }
+.fa table.g thead th { font-size:12px; font-weight:600; color:var(--muted); border-bottom:1px solid var(--line); white-space:nowrap; }
+.fa table.g th[data-sort-key] { cursor:pointer; user-select:none; }
+.fa table.g th[data-sort-key]:hover { color:var(--text); }
+.fa table.g th[aria-sort="ascending"]::after { content:" ▲"; font-size:9px; }
+.fa table.g th[aria-sort="descending"]::after { content:" ▼"; font-size:9px; }
+.fa table.g tbody tr:hover { background:var(--panel); }
+.fa table.g tr.on { background:var(--panel2); }
+.fa table.g tr.wipe td:first-child { color:var(--muted); }
+.fa table.g .num { white-space:nowrap; }
+.fa table.g tfoot td { color:var(--muted); font-size:12.5px; border-bottom:0; border-top:1px solid var(--line); }
+.fa table.kv th { width:110px; font-weight:500; color:var(--muted); font-size:13px; vertical-align:top; }
+
+/* raider name with the spec icon */
+.fa .who { display:inline-flex; align-items:center; gap:8px; }
+.fa .si { width:20px; height:20px; border-radius:3px; vertical-align:middle; flex:none; }
+.fa .si.big { width:32px; height:32px; }
+.fa .rn { color:var(--cc, currentColor); font-weight:600; text-decoration:none; white-space:nowrap; }
+/* class colours are made for a dark ground: priest white and rogue yellow vanish on light, so darken them there */
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .fa .rn { color:color-mix(in srgb, var(--cc, currentColor) 52%, #000); } }
+:root[data-theme="light"] .fa .rn { color:color-mix(in srgb, var(--cc, currentColor) 52%, #000); }
+.fa a.rn:hover { text-decoration:underline; }
+
+/* icons: 22 px like the action bar, a count in the corner */
+.fa .cc { display:inline-flex; align-items:center; gap:4px; flex-wrap:nowrap; }
+.fa .cc.many { flex-wrap:wrap; max-width:236px; }
+.fa .gt { display:inline-block; max-width:220px; }
+.fa table.g tfoot td { white-space:nowrap; }
+.fa .stack { display:flex; flex-direction:column; gap:4px; }
+.fa .stack .cc { gap:8px; }
+.fa .ii { position:relative; display:inline-block; width:22px; height:22px; border:1px solid var(--line); border-radius:3px;
+  line-height:0; flex:none; }
+.fa .ii img { width:100%; height:100%; border-radius:2px; }
+.fa .ii b { position:absolute; right:-2px; bottom:-3px; font-size:10px; line-height:1; font-weight:700; color:var(--text);
+  background:var(--bg); padding:1px 2px; border-radius:2px; }
+.fa .ii.miss { border-style:dashed; opacity:.45; }
+.fa .ii.miss img { filter:grayscale(1); }
+.fa .ii.miss.bad { border-color:var(--high); opacity:.6; }
+.fa .ii.miss.mid { border-color:var(--medium); }
+.fa .ii.sub::after { content:""; position:absolute; right:-1px; top:-1px; border-style:solid; border-width:0 7px 7px 0;
+  border-color:transparent var(--medium) transparent transparent; }
+
+/* item qualities of the game, as the frame of a gear icon and the item name */
+.fa .gi.q2 { border-color:#1eff00; }
+.fa .gi.q3 { border-color:#0070dd; }
+.fa .gi.q4 { border-color:#a335ee; }
+.fa .gi.q5 { border-color:#ff8000; }
+.fa .qn.q2 { color:#1eff00; }
+.fa .qn.q3 { color:#0070dd; }
+.fa .qn.q4 { color:#a335ee; }
+.fa .qn.q5 { color:#ff8000; }
+:root[data-theme="light"] .fa .qn.q2 { color:#138a00; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .fa .qn.q2 { color:#138a00; } }
+
+/* gaps: "8 von 17" beside the icons */
+.fa .gap { font-size:12.5px; white-space:nowrap; }
+.fa .gap.bad { color:var(--high); }
+.fa .gap.mid { color:var(--medium); }
+.fa .gt { font-size:13px; }
+.fa .gt.bad { color:var(--high); }
+.fa .gt.mid { color:var(--medium); }
+
+/* raider page: two columns, the gear narrow on the right */
+.fa .cols { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:28px; }
+.fa table.gear td { white-space:nowrap; }
+.fa table.gear .qn { display:inline-block; max-width:220px; overflow:hidden; text-overflow:ellipsis; vertical-align:middle; }
+.fa table.fights td:nth-child(-n+2) { white-space:nowrap; }
+@media (max-width: 860px) {
+  .fa .cols { grid-template-columns:minmax(0, 1fr); gap:0; }
+}
+@media (max-width: 520px) {
+  .fa { padding:12px 10px 40px; }
+  .fa table.g th, .fa table.g td { padding:5px 6px; }
+  .fa .pick select { flex:1 1 140px; }
+  .fa table.gear td { white-space:normal; }
+  .fa table.gear .cc { flex-wrap:wrap; }
+  .fa table.gear .qn { max-width:170px; }
+}
+.fa .stack .cc { flex-wrap:wrap; white-space:normal; }
+.fa .stack .muted { white-space:nowrap; }

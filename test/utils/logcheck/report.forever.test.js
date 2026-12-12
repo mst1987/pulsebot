@@ -114,7 +114,7 @@ describe("logcheck/report — a WoW Forever report", () => {
     });
 
     it.each([["reader", null], ["lead", LEAD]])("renders the raid page without empty parts or TBC's words (%s)", async (who, user) => {
-        const html = shown(renderReportPage(await build(), user));
+        const html = shown(renderReportPage(await build(), user, { ansicht: "klassisch" }));
         for (const id of ["consumables", "potions", "gear", "rpbinterrupts", "sunder", "bosses", "rpbdamage", "rpbvalidate"]) expect(html).toContain(`id="rs-${id}"`);
         for (const id of ["raidbuffs", "raiddebuffs", "drums", "shadowresi", "totems", "healers", "mechanics", "rpbspells", "activity", "cooldowns"]) expect(html).not.toContain(`id="rs-${id}"`);
         expect(html).toContain("Raid › Consumables · Tränke · Gear");

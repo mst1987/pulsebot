@@ -69,6 +69,26 @@ describe("stackingPlayer", () => {
         row(warrior(), [aura(17626, [1], { abilityIcon: "f.jpg" }), aura(17628, [1], { abilityIcon: "f2.jpg" }), aura(11405, [1], { abilityIcon: "e.jpg" }), aura(5, [1], { name: "Satt", abilityIcon: "w.jpg" })], icons);
         expect(icons).toEqual({ flask: "f.jpg", battle: "e.jpg", food: "w.jpg" });
     });
+
+    it("lists what was worn, fight by fight, for the report page's icons", () => {
+        const r = row(warrior({ gear: [{ slot: 15, id: 19019, temporaryEnchant: 2506 }] }), [
+            aura(17626, [1, 2], { name: "Flask of the Titans", abilityIcon: "f.jpg" }),
+            aura(11405, [1], { name: "Elixir of Giants", abilityIcon: "e.jpg" }),
+            aura(10667, [1, 2, 3], { name: "Rage of Ages" }),
+            aura(5, [2], { name: "Satt", abilityIcon: "w.jpg" }),
+            aura(99, [4]),
+        ]);
+        expect(r.spec).toBe("Warrior-Fury");
+        expect(r.fights).toEqual([1, 2, 3, 4]);
+        expect(r.used.flask).toEqual([{ id: 17626, name: "Flask of the Titans", icon: "f.jpg", fights: [1, 2] }]);
+        expect(r.used.elixir.map((e) => [e.id, e.fights])).toEqual([[10667, [1, 2, 3]], [11405, [1]]]);
+        expect(r.used.food).toEqual([{ id: 5, name: "Satt", icon: "w.jpg", fights: [2] }]);
+        expect(r.weaponEnchant).toBe(2506);
+    });
+
+    it("lists nothing and no enchant for a raider without consumables", () => {
+        expect(row(warrior(), [])).toMatchObject({ fights: [], used: { flask: [], elixir: [], food: [] }, weaponEnchant: null });
+    });
 });
 
 describe("weaponState", () => {
