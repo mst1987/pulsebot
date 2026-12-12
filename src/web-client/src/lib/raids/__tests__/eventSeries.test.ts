@@ -119,3 +119,63 @@ describe("the modal's draft", () => {
         expect(Object.fromEntries(q)).toEqual({ category: "cat", id: "", leader: "", weekdays: "1,3,6", time: "19:30", daysBefore: "6", template: "", skip: "2026-09-23", enabled: "1" });
     });
 });
+
+describe("the page's filter", () => {
+    const tpl = (instanceIds: string[], name = "") => ({ id: "t", name, instanceIds, size: 25 });
+    const s = (over: Record<string, unknown> = {}) => ({
+        id: "s", leaderId: "l1", enabled: true, weekdays: [3], title: "", summary: "Mi 19:30 · Hyjal 25er · 6 Tage vorher",
+        template: tpl(["hyjal"], "Hyjal 25er"), upcoming: [date({ previewName: "mi-23-09-hyjal" })], ...over,
+    });
+    const hyjal = s({ id: "a" });
+    const kara = s({ id: "b", leaderId: "l2", weekdays: [6], title: "Kara", summary: "Sa 20:00 · Kara · 4 Tage vorher", template: tpl(["kara"], "Kara"),
+        upcoming: [date({ date: "2026-09-26", previewName: "sa-26-09-kara" })] });
+    const paused = s({ id: "c", enabled: false, template: tpl(["ssc", "tk"], "SSC + TK"), upcoming: [date({ state: "failed" })] });
+    const cats = [
+        { id: "c1", name: "Mittwoch", source: "eventhelper", series: [hyjal, kara] },
+        { id: "c2", name: "Samstag", source: "eventhelper", series: [paused] },
+        { id: "c3", name: "Leer", source: "eventhelper", series: [] },
+    ];
+    const names: Record<string, string> = { l1: "Devihra", l2: "Frosty" };
+    const run = (over: Record<string, unknown>) => lib.filterCategories(cats, { ...lib.NO_FILTER, ...over }, (id: string) => names[id] || "");
+    const ids = (r: { categories: { series: { id: string }[] }[] }) => r.categories.flatMap((c) => c.series.map((x) => x.id));
+
+    it("leaves the list alone without a filter, empty categories included", () => {
+        const r = run({});
+        expect(r.categories).toBe(cats);
+        expect([r.shown, r.total]).toEqual([3, 3]);
+        expect(lib.isFiltered(lib.NO_FILTER)).toBe(false);
+        expect(lib.isFiltered({ ...lib.NO_FILTER, q: "  " })).toBe(false);
+    });
+
+    it("narrows by state: running, paused (also a resting category) and with errors", () => {
+        expect(ids(run({ state: "active" }))).toEqual(["a", "b"]);
+        expect(ids(run({ state: "off" }))).toEqual(["c"]);
+        expect(ids(run({ state: "problem" }))).toEqual(["c"]);
+        expect(lib.seriesRuns({ source: "raidhelper" }, hyjal)).toBe(false);
+        expect(lib.seriesRuns({ source: "eventhelper", inactive: true }, hyjal)).toBe(false);
+    });
+
+    it("narrows by raid, leader and weekday, and drops categories without a match", () => {
+        const r = run({ raid: "tk" });
+        expect(ids(r)).toEqual(["c"]);
+        expect(r.categories.map((c: { id: string }) => c.id)).toEqual(["c2"]);
+        expect([r.shown, r.total]).toEqual([1, 3]);
+        expect(ids(run({ leader: "l2" }))).toEqual(["b"]);
+        expect(ids(run({ day: 6 }))).toEqual(["b"]);
+        expect(ids(run({ day: 3, leader: "l1" }))).toEqual(["a", "c"]);
+    });
+
+    it("searches title, summary, leader, category, channel and raid name", () => {
+        expect(ids(run({ q: "kara" }))).toEqual(["b"]);
+        expect(ids(run({ q: "FROSTY" }))).toEqual(["b"]);
+        expect(ids(run({ q: "samstag" }))).toEqual(["c"]);
+        expect(ids(run({ q: "mi-23-09-hyjal" }))).toEqual(["a"]);
+        expect(ids(run({ q: "Festung der Stürme" }))).toEqual(["c"]);
+        expect(ids(run({ q: "gibt es nicht" }))).toEqual([]);
+    });
+
+    it("offers only the raids, leaders and weekdays the series have", () => {
+        expect(lib.filterOptions(cats)).toEqual({ raids: ["hyjal", "kara", "ssc", "tk"], leaders: ["l1", "l2"], days: [3, 6] });
+        expect(lib.seriesRaids(s({ template: null }))).toEqual([]);
+    });
+});

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
     deleteEventSeries, getEventSeries, previewEventSeries, runEventSeries, saveEventSeries,
@@ -7,8 +7,11 @@ import { useApi } from "../hooks/useApi";
 import { useContentVersion } from "../hooks/useContentVersion";
 import AsyncView from "../components/ui/layout/AsyncView";
 import { useCollectionEditor } from "../lib/ui/collectionEditor";
+import { usePersistedState } from "../lib/ui/persistedState";
 import {
-    WEEKDAYS, channelOf, dateLine, dayLabel, draftOf, editTarget, lastCreatedLine, newSeriesKey, nextDate, previewQuery, stateBadge, toggleSkip, toggleWeekday, weekdayLong, weekdayShort } from "../lib/raids/eventSeries";
+    NO_FILTER, WEEKDAYS, channelOf, dateLine, dayLabel, draftOf, editTarget, filterCategories, filterOptions, lastCreatedLine, newSeriesKey, nextDate, previewQuery,
+    seriesProblems, seriesRaids, seriesRuns, stateBadge, toggleSkip, toggleWeekday, weekdayLong, weekdayShort, type SeriesFilter } from "../lib/raids/eventSeries";
+import { raidLabel } from "../lib/wow/raidIcons";
 import { tParts, useT } from "../i18n";
 import { useToast } from "../components/shell/Jobs";
 import { Modal, useConfirm } from "../components/ui/overlay/Modal";
@@ -19,6 +22,8 @@ import RaidLoader from "../components/ui/layout/RaidLoader";
 import NamingBadge from "../components/channels/NamingBadge";
 import { SwitchRow } from "../components/raid/RaidFields";
 import Switch from "../components/ui/form/Switch";
+import RaidIcon from "../components/raid/RaidIcon";
+import SeriesFilterBar from "../components/raid/SeriesFilterBar";
 import { PenIcon, PlusIcon, RefreshIcon, SaveIcon, TrashIcon, WarnIcon } from "../components/ui/icons/icons";
 import "../styles/series.css";
 
@@ -29,6 +34,8 @@ import "../styles/series.css";
 // "angelegt am … als #…"). Everything else sits in the modal (?edit=<series>),
 // which previews the next four dates with the channel each would get, so the
 // logic is visible before anything is saved. The scheduler is src/web/events/eventSeries.js.
+// Each row leads with the raid picture of its template (an own upload, else Blizzard's zone art), and
+// a filter line above the list narrows it once there are more series than fit at a glance.
 
 const ICON = "raids";
 
@@ -237,12 +244,17 @@ function SeriesModal({ category, series, data, canWrite, onChanged, onClose }: {
 function SeriesRow({ c, s, leader, canWrite, onOpen }: { c: SeriesCategory; s: SeriesEntry; leader: string; canWrite: boolean; onOpen: () => void }) {
     const t = useT();
     const next = nextDate(s.upcoming);
-    const failed = s.upcoming.filter((o) => o.state === "failed" || o.state === "interrupted").length;
+    const failed = seriesProblems(s);
+    const raids = seriesRaids(s);
+    const art = (s.template && s.template.art) || "";
     const about = [s.title, leader ? t("series.row.leader", { name: leader }) : ""].filter(Boolean).join(" · ");
 
     return (
-        <li className={`sr-row${s.enabled && c.source === "eventhelper" && !c.inactive ? "" : " sr-off"}`} data-series={s.id}>
+        <li className={`sr-row${seriesRuns(c, s) ? "" : " sr-off"}`} data-series={s.id}>
             <button type="button" className="sr-open" onClick={onOpen} aria-label={t("series.row.openAria", { name: s.title || s.summary })} />
+            {art
+                ? <span className="sr-art" data-tip={raidLabel(raids) || (s.template && s.template.name) || undefined}><img src={art} alt="" loading="lazy" /></span>
+                : <span className="sr-art sr-art-none"><RaidIcon contentIds={raids} size="sm" /></span>}
             <div className="sr-main">
                 <div className="sr-sum">
                     {s.summary}
@@ -306,6 +318,19 @@ function CategoryGroup({ c, data, canWrite, onOpen }: { c: SeriesCategory; data:
     );
 }
 
+/** The filter line with the choices the loaded series offer (worked out once per load). */
+function FilterLine({ data, filter, onChange, leaderName: nameOf, shown, total }: {
+    data: EventSeriesData;
+    filter: SeriesFilter;
+    onChange: (f: SeriesFilter) => void;
+    leaderName: (id: string) => string;
+    shown: number;
+    total: number;
+}) {
+    const options = useMemo(() => filterOptions(data.categories), [data.categories]);
+    return <SeriesFilterBar filter={filter} onChange={onChange} options={options} leaderName={nameOf} shown={shown} total={total} />;
+}
+
 export default function EventSeriesPage() {
     const t = useT();
     const editor = useCollectionEditor("edit");
@@ -314,6 +339,9 @@ export default function EventSeriesPage() {
     const { version } = useContentVersion();
     const series = useApi(() => (version ? getEventSeries(version) : getEventSeries()), [version]);
     const [running, setRunning] = useState(false);
+    // remembered like every list filter; "n von m Serien · Zurücksetzen" shows while it narrows the list
+    const [storedFilter, setFilter] = usePersistedState<SeriesFilter>("series-filter", NO_FILTER);
+    const filter: SeriesFilter = { ...NO_FILTER, ...storedFilter };
 
     return (
         <AsyncView state={series} loading={<RaidLoader text={t("series.page.loading")} />} error={(err) => <div className="empty">{tParts("series.page.loadError", { message: err.message })}</div>}>
@@ -322,6 +350,8 @@ export default function EventSeriesPage() {
                 // per row (#728): the global orga reading only sees every series, writes those of its own categories
                 const canWriteRow = (id: string) => canWrite && (!data.writableCategoryIds || data.writableCategoryIds.includes(id));
                 const editing = editor.editId ? editTarget(data.categories, editor.editId) : null;
+                const nameOf = (id: string) => leaderName(data, id);
+                const list = filterCategories(data.categories, filter, nameOf);
 
                 const runNow = async () => {
                     setRunning(true);
@@ -353,11 +383,20 @@ export default function EventSeriesPage() {
                             // the settings are not theirs, so no pointer there
                             ? <div className="empty">{t(data.writableCategoryIds && data.writableCategoryIds.length ? "series.page.emptyManager" : "series.page.empty")}</div>
                             : (
-                                <ul className="sr-list">
-                                    {data.categories.map((c) => (
-                                        <CategoryGroup key={c.id} c={c} data={data} canWrite={canWriteRow(c.id)} onOpen={editor.startEdit} />
-                                    ))}
-                                </ul>
+                                <>
+                                    {list.total > 0 && (
+                                        <FilterLine data={data} filter={filter} onChange={setFilter} leaderName={nameOf} shown={list.shown} total={list.total} />
+                                    )}
+                                    {list.categories.length
+                                        ? (
+                                            <ul className="sr-list">
+                                                {list.categories.map((c) => (
+                                                    <CategoryGroup key={c.id} c={c} data={data} canWrite={canWriteRow(c.id)} onOpen={editor.startEdit} />
+                                                ))}
+                                            </ul>
+                                        )
+                                        : <div className="empty">{t("series.filter.none")}</div>}
+                                </>
                             )}
 
                         {editing && (

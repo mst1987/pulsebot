@@ -21,7 +21,10 @@ describe("the page", () => {
     const page = read("pages", "EventSeriesPage.tsx");
 
     it("is one line per series, with the summary and the next date, and a modal for the rest", () => {
-        expect(page).toMatch(/data\.categories\.map\(\(c\) => \(\s*<CategoryGroup/);
+        // the categories as the filter leaves them (unfiltered: every one, December 2026)
+        expect(page).toMatch(/list\.categories\.map\(\(c\) => \(\s*<CategoryGroup/);
+        expect(page).toContain("filterCategories(data.categories, filter, nameOf)");
+        expect(page).toContain("usePersistedState<SeriesFilter>(\"series-filter\", NO_FILTER)");
         expect(page).toMatch(/c\.series\.map\(\(s\) => \(\s*<SeriesRow/);
         expect(page).toContain("{s.summary}");
         says(page, "series.row.next", "Nächster Termin");
