@@ -41,6 +41,40 @@ describe("logcheck/sunder analyzeSunder", () => {
         expect(rows[0].total).toBe(2);
     });
 
+    describe("refreshes without a stack count (WoW Forever)", () => {
+        // the shape of a real Forever log: refreshes carry no stack, two targets at once
+        const events = [
+            { type: "applydebuff", sourceID: 1, targetID: 10, targetInstance: 1 },
+            { type: "applydebuffstack", sourceID: 1, targetID: 10, targetInstance: 1, stack: 5 },
+            { type: "applydebuff", sourceID: 2, targetID: 10, targetInstance: 2 },
+            { type: "refreshdebuff", sourceID: 1, targetID: 10, targetInstance: 1 },   // at 5
+            { type: "refreshdebuff", sourceID: 2, targetID: 10, targetInstance: 2 },   // at 1
+            { type: "removedebuff", targetID: 10, targetInstance: 1 },
+            { type: "refreshdebuff", sourceID: 1, targetID: 10, targetInstance: 1 },   // gone: 1
+        ];
+
+        test("count at the stack the target holds with refreshKeepsStack", async () => {
+            const rows = await analyzeSunder(makeWcl(events), "rep", fights, idToPlayer, { refreshKeepsStack: true });
+            expect(rows).toEqual([
+                { name: "Warri", type: "Warrior", total: 4, below5: 2 },
+                { name: "Pala", type: "Paladin", total: 2, below5: 2 },
+            ]);
+        });
+
+        test("count as stack 1 without the flag, as before", async () => {
+            const rows = await analyzeSunder(makeWcl(events), "rep", fights, idToPlayer);
+            expect(rows[0]).toEqual({ name: "Warri", type: "Warrior", total: 4, below5: 3 });
+        });
+
+        test("a stack from a source outside the raid still counts for the target", async () => {
+            const rows = await analyzeSunder(makeWcl([
+                { type: "applydebuffstack", sourceID: 99, targetID: 10, stack: 5 },
+                { type: "refreshdebuff", sourceID: 1, targetID: 10 },
+            ]), "rep", fights, idToPlayer, { refreshKeepsStack: true });
+            expect(rows).toEqual([{ name: "Warri", type: "Warrior", total: 1, below5: 0 }]);
+        });
+    });
+
     test("no matching events returns null", async () => {
         expect(await analyzeSunder(makeWcl([]), "rep", fights, idToPlayer)).toBeNull();
     });

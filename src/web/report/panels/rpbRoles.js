@@ -48,7 +48,9 @@ function rpbTools(rows, roles, orient) {
         counts[k] = (counts[k] || 0) + 1;
     }
     const btn = (key, label, icon, n, active) => `<button type="button" class="seg-btn${active ? " active" : ""}" data-frole="${esc(key)}">${icon ? hicon(icon, "") : ""}${esc(label)}<span class="n">${esc(n)}</span></button>`;
-    const seg = [btn("all", "Alle", "", rows.length, true), ...RPB_ROLE_ORDER.filter((r) => counts[r]).map((r) => btn(r, ROLE_META[r].label, ROLE_META[r].icon, counts[r], false))].join("");
+    // without roles (a version whose RPB does not assign them, Forever) everyone would land in Nahkampf
+    const byRole = roles ? RPB_ROLE_ORDER.filter((r) => counts[r]).map((r) => btn(r, ROLE_META[r].label, ROLE_META[r].icon, counts[r], false)) : [];
+    const seg = [btn("all", "Alle", "", rows.length, true), ...byRole].join("");
     const o = orient
         ? `<nav class="seg sm"><button type="button" class="seg-btn active" data-orient="p" data-tip="Spieler als Zeilen" aria-label="Spieler als Zeilen">${LINE.rows}</button><button type="button" class="seg-btn" data-orient="a" data-tip="Fähigkeiten als Zeilen" aria-label="Fähigkeiten als Zeilen">${LINE.cols}</button></nav>`
         : "";

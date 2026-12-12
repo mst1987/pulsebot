@@ -83,25 +83,36 @@ function topAvoidableAbilities(byAbility) {
     return found.slice(0, MAX_ABILITIES);
 }
 
+/** The columns of the section; each can be switched off by the rule set (rules.rpbParts). */
+const DAMAGE_PARTS = ["avoidable", "reflected", "friendlyFire", "deaths"];
+
 /**
- * Full avoidable-damage / deaths / self-inflicted analysis.
+ * Avoidable-damage / deaths / self-inflicted analysis. `parts` picks the columns
+ * (all of them by default); a column that is off makes no Warcraft-Logs call and
+ * its fields are left out of the rows. Without "avoidable", `abilities` is null:
+ * the avoidable list is TBC's table and there is nothing to rank by it.
  *
  * @param {WarcraftLogs} wcl
  * @param {string} reportId
  * @param {object} fights   WCL fights response
  * @param {Array<{id:number,name:string,type:string}>} players
+ * @param {{ parts?: string[] }} [opts]
  * @returns {Promise<null | object>}
  */
-async function analyzeDamage(wcl, reportId, fights, players) {
+async function analyzeDamage(wcl, reportId, fights, players, { parts = DAMAGE_PARTS } = {}) {
     if (!players || players.length === 0) return null;
     const end = fights.end || 999999999999;
+    const on = (part) => parts.includes(part);
 
-    const byAbility = await wcl.getDamageTaken(reportId, 0, end, {
-        by: "ability",
-        options: OPTIONS_BY_ABILITY,
-        filter: EXCLUDE_KALECGOS,
-    });
-    const abilities = topAvoidableAbilities(byAbility);
+    let abilities = null;
+    if (on("avoidable")) {
+        const byAbility = await wcl.getDamageTaken(reportId, 0, end, {
+            by: "ability",
+            options: OPTIONS_BY_ABILITY,
+            filter: EXCLUDE_KALECGOS,
+        });
+        abilities = topAvoidableAbilities(byAbility);
+    }
 
     // raid-wide extra tables (one call each). Best-effort: a failing table only
     // drops its part of the RPB rather than the whole report, so failures are
@@ -111,10 +122,16 @@ async function analyzeDamage(wcl, reportId, fights, players) {
         return null;
     };
     const [reflected, hostile, deathsAll, deathsTrash] = await Promise.all([
-        wcl.getDamageTaken(reportId, 0, end, { filter: reflectFilter() }).catch(onTableError("reflected damage")),
-        wcl.getDamageDone(reportId, 0, end, { targetclass: "player", by: "source", filter: EXCLUDE_KALECGOS }).catch(onTableError("hostile/friendly-fire damage")),
-        wcl.getDeaths(reportId, 0, end, { filter: EXCLUDE_KALECGOS }).catch(onTableError("deaths (all fights)")),
-        trashFights(fights).length
+        on("reflected")
+            ? wcl.getDamageTaken(reportId, 0, end, { filter: reflectFilter() }).catch(onTableError("reflected damage"))
+            : Promise.resolve(null),
+        on("friendlyFire")
+            ? wcl.getDamageDone(reportId, 0, end, { targetclass: "player", by: "source", filter: EXCLUDE_KALECGOS }).catch(onTableError("hostile/friendly-fire damage"))
+            : Promise.resolve(null),
+        on("deaths")
+            ? wcl.getDeaths(reportId, 0, end, { filter: EXCLUDE_KALECGOS }).catch(onTableError("deaths (all fights)"))
+            : Promise.resolve(null),
+        on("deaths") && trashFights(fights).length
             ? wcl.getDeaths(reportId, 0, end, { encounter: 0, filter: EXCLUDE_KALECGOS }).catch(onTableError("deaths (trash)"))
             : Promise.resolve(null),
     ]);
@@ -127,54 +144,58 @@ async function analyzeDamage(wcl, reportId, fights, players) {
     // per-player avoidable damage: one damage-taken table per player
     const rows = [];
     for (const p of players) {
-        let table = null;
-        try {
-            table = await wcl.getDamageTaken(reportId, 0, end, {
-                sourceid: p.id,
-                options: OPTIONS_PER_PLAYER,
-                filter: EXCLUDE_KALECGOS,
-            });
-        } catch {
-            // a single player failing must not sink the section
+        const row = { name: p.name, type: p.type };
+        if (abilities) Object.assign(row, await avoidableForPlayer(wcl, reportId, end, p, abilities));
+        if (on("reflected")) row.reflected = reflectByName[p.name] || 0;
+        if (on("friendlyFire")) row.hostile = hostileByName[p.name] || 0;
+        if (on("deaths")) {
+            row.deaths = deathsByName[p.name] || 0;
+            row.deathsTrash = deathsTrashByName[p.name] || 0;
         }
-        const entries = (table && table.entries) || [];
-        const byGuid = new Map();
-        for (const e of entries) {
-            if (e && e.guid !== undefined && e.guid !== null) byGuid.set(String(e.guid), e);
-        }
-
-        const perAbility = {};
-        let avoidableTotal = 0;
-        abilities.forEach((ab, i) => {
-            let total = 0;
-            for (const id of ab.ids) {
-                const hit = byGuid.get(String(id));
-                if (hit) total += hit.total || 0;
-            }
-            perAbility[i] = total;
-            avoidableTotal += total;
-        });
-
-        rows.push({
-            name: p.name,
-            type: p.type,
-            perAbility,
-            avoidableTotal,
-            reflected: reflectByName[p.name] || 0,
-            hostile: hostileByName[p.name] || 0,
-            deaths: deathsByName[p.name] || 0,
-            deathsTrash: deathsTrashByName[p.name] || 0,
-        });
+        rows.push(row);
     }
 
-    rows.sort((a, b) => b.avoidableTotal - a.avoidableTotal);
+    if (abilities) rows.sort((a, b) => b.avoidableTotal - a.avoidableTotal);
+    else if (on("deaths")) rows.sort((a, b) => b.deaths - a.deaths);
     return {
         heading: rpbData.HEADINGS.damageTaken,
-        abilities: abilities.map((a) => ({
+        abilities: abilities && abilities.map((a) => ({
             label: a.label, name: a.name, sources: a.sources, total: a.total, icon: a.icon, spellId: a.spellId,
         })),
         players: rows,
     };
+}
+
+/** One player's share of the tracked avoidable abilities (one damage-taken table). */
+async function avoidableForPlayer(wcl, reportId, end, player, abilities) {
+    let table = null;
+    try {
+        table = await wcl.getDamageTaken(reportId, 0, end, {
+            sourceid: player.id,
+            options: OPTIONS_PER_PLAYER,
+            filter: EXCLUDE_KALECGOS,
+        });
+    } catch {
+        // a single player failing must not sink the section
+    }
+    const entries = (table && table.entries) || [];
+    const byGuid = new Map();
+    for (const e of entries) {
+        if (e && e.guid !== undefined && e.guid !== null) byGuid.set(String(e.guid), e);
+    }
+
+    const perAbility = {};
+    let avoidableTotal = 0;
+    abilities.forEach((ab, i) => {
+        let total = 0;
+        for (const id of ab.ids) {
+            const hit = byGuid.get(String(id));
+            if (hit) total += hit.total || 0;
+        }
+        perAbility[i] = total;
+        avoidableTotal += total;
+    });
+    return { perAbility, avoidableTotal };
 }
 
 /** Sum `total` per entry name from a WCL table keyed by source/target name. */
@@ -199,6 +220,7 @@ function countDeaths(table) {
 
 module.exports = {
     analyzeDamage,
+    DAMAGE_PARTS,
     topAvoidableAbilities,
     reflectFilter,
     REFLECT_EXCLUDED_IDS,

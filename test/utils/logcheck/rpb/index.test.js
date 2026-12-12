@@ -1,5 +1,6 @@
 const { analyzeRpb, rpbSummaryLines } = require("../../../../src/utils/logcheck/rpb");
 const { makeWcl: wclDouble } = require("../../../factories/wcl");
+const { logcheckRules } = require("../../../../src/utils/logcheck/rules");
 
 const fights = {
     end: 10000,
@@ -83,6 +84,43 @@ describe("rpb analyzeRpb", () => {
     test("no players returns null", async () => {
         expect(await analyzeRpb(makeWcl(), "rep", fights, [])).toBeNull();
         expect(await analyzeRpb(makeWcl(), "rep", fights, null)).toBeNull();
+    });
+});
+
+describe("rpb analyzeRpb with the Forever rule set (rules.rpbParts)", () => {
+    const forever = logcheckRules("forever");
+
+    test("runs deaths, friendly fire, interrupts and the boss count only, with no TBC table call", async () => {
+        const wcl = makeWcl({
+            getDeaths: jest.fn(async () => ({ entries: [{ name: "Mage" }] })),
+            getInterrupts: jest.fn(async () => ({ entries: [] })),
+        });
+        const result = await analyzeRpb(wcl, "rep", fights, players, { rules: forever });
+        for (const call of ["getSummary", "getCasts", "getBuffs", "getDamageTaken"]) expect(wcl[call]).not.toHaveBeenCalled();
+        expect(result.roles).toEqual({});
+        expect(result.byRole).toBeNull();
+        expect(result.usage).toBeNull();
+        expect(result.activity).toBeNull();
+        expect(result.damage.abilities).toBeNull();
+        expect(result.damage.players.find((p) => p.name === "Mage")).toMatchObject({ deaths: 1, hostile: 0 });
+        expect(result.validation).toMatchObject({ requirementsOnFile: false, valid: null, bossesKilled: 1, bossesTotal: 1 });
+    });
+
+    test("summarises without roles and without a verdict", async () => {
+        const result = await analyzeRpb(makeWcl(), "rep", fights, players, { rules: forever });
+        const text = rpbSummaryLines(result).join("\n");
+        expect(text).not.toContain("Rollen");
+        expect(text).toContain("**0**");
+        expect(text).not.toContain("Trash-Anforderungen");
+    });
+
+    test("TBC still runs every part", async () => {
+        const wcl = makeWcl();
+        const result = await analyzeRpb(wcl, "rep", fights, players, { rules: logcheckRules("tbc") });
+        expect(wcl.getSummary).toHaveBeenCalled();
+        expect(wcl.getDamageTaken).toHaveBeenCalled();
+        expect(result.byRole).not.toBeNull();
+        expect(result.usage).toEqual(expect.any(Array));
     });
 });
 

@@ -96,13 +96,52 @@ describe("web/report/raidGroups", () => {
 
         it("leaves out the areas whose analyzer the report's version does not run (#747)", () => {
             const forever = groupsOf({ ...fixture("case02-report"), versionId: "forever" });
-            for (const id of ["drums", "shadowresi", "rpbspells", "rpbinterrupts", "rpbdamage", "rpbvalidate", "sunder", "bosses"]) {
+            // drums/shadow resistance do not run; of RPB Forever runs no spell usage (rules.rpbParts)
+            for (const id of ["drums", "shadowresi", "rpbspells"]) {
                 expect([id, card(forever, id)]).toEqual([id, null]);
             }
             // what Forever runs stays
-            expect(card(forever, "gear")).not.toBeNull();
+            for (const id of ["gear", "rpbinterrupts", "rpbdamage", "rpbvalidate", "sunder", "bosses"]) {
+                expect([id, card(forever, id)]).not.toEqual([id, null]);
+            }
             // a report without a version is TBC: every area as before
             expect(card(groupsOf({ ...fixture("case02-report"), versionId: "tbc" }), "drums")).toMatchObject({ value: "5" });
+        });
+    });
+
+    describe("a Forever report: the RPB without avoidable damage and trash requirements", () => {
+        const report = {
+            id: "x", versionId: "forever",
+            players: [{ name: "A", type: "Mage", issues: [] }, { name: "B", type: "Priest", issues: [] }],
+            rpb: {
+                damage: { abilities: null, players: [
+                    { name: "A", type: "Mage", hostile: 1200, deaths: 2, deathsTrash: 1 },
+                    { name: "B", type: "Priest", hostile: 0, deaths: 0, deathsTrash: 0 },
+                ] },
+                validation: { requirements: [], valid: null, bossesKilled: 2, bossesTotal: 3, requirementsOnFile: false, note: "n" },
+            },
+        };
+        const groups = groupsOf(report);
+        const html = groups.map((g) => g.html).join("");
+
+        it("shows the deaths instead of avoidable damage, with the raiders who died", () => {
+            const deaths = card(groups, "rpbdamage");
+            expect(deaths).toMatchObject({ tone: "bad", value: "2", unit: "Tode" });
+            expect(deaths.html).toContain("1,2k auf Spieler");
+            expect(deaths.html).toContain(">A</span>");
+            expect(deaths.html).not.toContain(">B</span>");
+        });
+
+        it("counts the bosses without a verdict on trash requirements", () => {
+            const v = card(groups, "rpbvalidate");
+            expect(v).toMatchObject({ tone: "", value: "2 / 3", unit: "Bosse gelegt" });
+            expect(v.html).toContain("keine Anforderungen hinterlegt");
+            expect(html).not.toMatch(/Anforderungen? offen|vermeidbar/i);
+        });
+
+        it("names in the crumb only the areas it shows", () => {
+            expect(html).toContain("Raid › Tode · Log-Prüfung");
+            expect(byId(groups).err.flagged).toBe(1);
         });
     });
 

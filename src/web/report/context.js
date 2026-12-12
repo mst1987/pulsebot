@@ -14,6 +14,12 @@ function analyzersRan(report) {
     return new Set(analyzersFor(recordVersion(report)));
 }
 
+/** The RPB parts the report's version runs (rules.rpbParts); a version without rules runs every part. */
+function rpbPartsRan(report) {
+    const rules = logcheckRules(recordVersion(report));
+    return rules && rules.rpbParts ? new Set(rules.rpbParts) : null;
+}
+
 /** What the gear check of the report's version looks at: a version judged by its own enchants has no sockets and metas. */
 function gearChecks(report) {
     const rules = logcheckRules(recordVersion(report));
@@ -55,6 +61,7 @@ function reportContext(report, user) {
     return {
         report, user, linkFor, reviewer, rec, recItems, roleOf, fights,
         ran: analyzersRan(report),
+        rpbParts: rpbPartsRan(report),
         recByName: byName(rec ? rec.players : []),
         gearByName: byName(report.players),
         consByName: byName(report.consumables && report.consumables.players),
@@ -77,5 +84,5 @@ function reportContext(report, user) {
 }
 
 module.exports = {
-    ROLE_LABEL, reportContext, analyzersRan, gearChecks,
+    ROLE_LABEL, reportContext, analyzersRan, rpbPartsRan, gearChecks,
 };

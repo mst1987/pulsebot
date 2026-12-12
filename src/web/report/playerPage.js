@@ -66,7 +66,7 @@ function playerKpis(ctx, p) {
     const mech = ctx.mechByName.get(name);
     const avoidable = mech ? mech.avoidableDeaths || 0 : ctx.fights.reduce((n, f) => n + (f.deaths || []).filter((d) => d.name === name && d.avoidable).length, 0);
     if (ctx.fights.length || mech) {
-        out.push(kpi("ability_creature_cursed_05", "Tode", String(mech ? mech.deaths || 0 : deaths), avoidable ? { text: `${avoidable} vermeidbar`, bad: true } : null, avoidable ? "high" : deaths ? "medium" : "good", "", "Tode in allen Boss-Kämpfen", "Vermeidbar: der Todesstoß kam von einer Mechanik, der man ausweichen kann."));
+        out.push(kpi("ability_creature_cursed_05", "Tode", String(mech ? mech.deaths || 0 : deaths), avoidable ? { text: `${avoidable} vermeidbar`, bad: true } : null, avoidable ? "high" : deaths ? "medium" : "good", "", "Tode in allen Boss-Kämpfen", !ctx.ran || ctx.ran.has("mechanics") ? "Vermeidbar: der Todesstoß kam von einer Mechanik, der man ausweichen kann." : ""));
     }
     const cons = ctx.consByName.get(name);
     const issues = ((ctx.gearByName.get(name) || {}).issues || p.issues || []);

@@ -82,6 +82,19 @@ describe("web/report/panels/damage", () => {
         });
     });
 
+    it("shows deaths and damage on players only when avoidable damage did not run (Forever)", () => {
+        const html = renderRpbDamagePanel({ abilities: null, players: [
+            { name: "A", type: "Mage", hostile: 1200, deaths: 2, deathsTrash: 1 },
+            { name: "B", type: "Priest", hostile: 0, deaths: 0, deathsTrash: 0 },
+        ] }, null, () => null);
+        expect(html).toContain(">Auf Spieler</th><th class=\"n\">Tode</th>");
+        expect(html).not.toContain("Summe");
+        // no roles to filter by: only "Alle"
+        expect(html).toContain("data-frole=\"all\">Alle<span class=\"n\">2</span></button></nav>");
+        expect(html.indexOf("data-name=\"A\"")).toBeLessThan(html.indexOf("data-name=\"B\""));
+        expect(html).toContain("<span class=\"badge bad count\">2</span>");
+    });
+
     it("handles a report without abilities", () => {
         const html = renderRpbDamagePanel({ players: [{ name: "A", type: "Mage", perAbility: [], avoidableTotal: 5 }] }, null, () => null);
         expect(html).toContain("<tr><th class=\"pcol\">Spieler</th><th class=\"n\" data-tip=\"Summe\"");

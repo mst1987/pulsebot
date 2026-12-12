@@ -10,9 +10,13 @@ const APPLY_TYPES = new Set(["applydebuff", "applydebuffstack", "refreshdebuff"]
  * @param {string} reportId
  * @param {object} fights   WCL fights response
  * @param {object} idToPlayer  { [sourceId]: { name, type } }
+ * @param {{ refreshKeepsStack?: boolean }} [opts] a refresh without a stack count
+ *   counts at the stack its target holds (applies, stack-ups and removals walked
+ *   per target). WoW Forever's logs leave the count off refreshes (seen in a real
+ *   Barrow report); without the flag such a refresh counts as stack 1, as before.
  * @returns {Promise<null | Array<{name,type,total,below5}>>}
  */
-async function analyzeSunder(wcl, reportId, fights, idToPlayer) {
+async function analyzeSunder(wcl, reportId, fights, idToPlayer, { refreshKeepsStack = false } = {}) {
     const end = fights.end || 999999999999;
     let events;
     try {
@@ -21,10 +25,15 @@ async function analyzeSunder(wcl, reportId, fights, idToPlayer) {
         return null;
     }
     const bySource = {};
+    const held = {}; // target -> its current stack, for refreshes without one
     for (const ev of events) {
-        if (!APPLY_TYPES.has(ev.type) || ev.sourceID === undefined || ev.sourceID === null) continue;
+        const target = `${ev.targetID}:${ev.targetInstance || 0}`;
+        if (ev.type === "removedebuff") delete held[target];
+        if (!APPLY_TYPES.has(ev.type)) continue;
+        const stack = ev.stack || (refreshKeepsStack && ev.type === "refreshdebuff" && held[target]) || 1; // applydebuff = first stack
+        held[target] = stack;
+        if (ev.sourceID === undefined || ev.sourceID === null) continue;
         const rec = bySource[ev.sourceID] || (bySource[ev.sourceID] = { total: 0, below5: 0 });
-        const stack = ev.stack || 1; // applydebuff = first stack
         rec.total++;
         if (stack < 5) rec.below5++;
     }
