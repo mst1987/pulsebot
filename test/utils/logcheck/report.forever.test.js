@@ -131,7 +131,7 @@ describe("logcheck/report — a WoW Forever report", () => {
     });
 
     it("leaves the boss table's columns out whose analyzers Forever does not run", async () => {
-        const html = renderReportPage(await build(), LEAD);
+        const html = renderReportPage(await build(), LEAD, { ansicht: "klassisch" });
         const head = html.match(/<table class="idx boss-table"><thead><tr>(.*?)<\/tr><\/thead>/)[1];
         expect(head).toBe("<th>Boss</th><th>Kampf</th><th>Tode</th><th></th>");
         const row = html.match(/<tbody><tr data-boss-open="[^"]+">(.*?)<\/tr>/)[1];
@@ -143,7 +143,7 @@ describe("logcheck/report — a WoW Forever report", () => {
         const rows = report.rpb.damage.players.filter((r) => r.deaths > 0);
         expect(rows.length).toBeGreaterThan(0);
         for (const r of rows) {
-            const html = renderPlayerPage(report, report.roster.findIndex((p) => p.name === r.name), LEAD);
+            const html = renderPlayerPage(report, report.roster.findIndex((p) => p.name === r.name), LEAD, { ansicht: "klassisch" });
             expect(html).toContain("Tode in allen Kämpfen, Boss und Trash");
             expect(html).not.toContain("Tode in allen Boss-Kämpfen");
         }
