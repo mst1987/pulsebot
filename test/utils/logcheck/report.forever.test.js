@@ -45,8 +45,8 @@ describe("logcheck/report — a WoW Forever report", () => {
             expect([key, report[key] || null]).toEqual([key, null]);
         }
         for (const name of ["getEvents", "getDamageTaken", "getHealing"]) expect(mockClient[name]).not.toHaveBeenCalled();
-        // the only events asked for are the Sunder debuffs
-        expect(mockClient.getAllEvents.mock.calls.map((c) => c[1])).toEqual(["debuffs"]);
+        // the only events asked for are the Sunder debuffs and casts
+        expect(mockClient.getAllEvents.mock.calls.map((c) => c[1])).toEqual(["debuffs", "casts"]);
     });
 
     it("runs the timeline, boss uptimes and Sunder over all fights, without any totem band", async () => {
@@ -128,6 +128,25 @@ describe("logcheck/report — a WoW Forever report", () => {
         expect(html).not.toMatch(/Consumables · Buffs|vermeidbar|Totem/i);
         expect(html).not.toMatch(TBC_WORDS);
         expect(html).not.toMatch(/Keine Daten|undefined|NaN/);
+    });
+
+    it("leaves the boss table's columns out whose analyzers Forever does not run", async () => {
+        const html = renderReportPage(await build(), LEAD);
+        const head = html.match(/<table class="idx boss-table"><thead><tr>(.*?)<\/tr><\/thead>/)[1];
+        expect(head).toBe("<th>Boss</th><th>Kampf</th><th>Tode</th><th></th>");
+        const row = html.match(/<tbody><tr data-boss-open="[^"]+">(.*?)<\/tr>/)[1];
+        expect(row.match(/<td/g)).toHaveLength(4);
+    });
+
+    it("counts a raider's deaths on the player page like the raider card does: boss and trash", async () => {
+        const report = await build();
+        const rows = report.rpb.damage.players.filter((r) => r.deaths > 0);
+        expect(rows.length).toBeGreaterThan(0);
+        for (const r of rows) {
+            const html = renderPlayerPage(report, report.roster.findIndex((p) => p.name === r.name), LEAD);
+            expect(html).toContain("Tode in allen Kämpfen, Boss und Trash");
+            expect(html).not.toContain("Tode in allen Boss-Kämpfen");
+        }
     });
 
     it("renders every raider's page without empty parts or TBC's words", async () => {

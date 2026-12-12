@@ -7,7 +7,7 @@
 //
 // Ported from RPB.js (~L2648-3400).
 const rpbData = require("../../../config/data/rpbData");
-const { EXCLUDE_KALECGOS, bossFights } = require("./common");
+const { exclusionOf, withExclusion, bossFights } = require("./common");
 
 /**
  * Count uses of each tracked entry, split into trash and boss usage.
@@ -103,11 +103,11 @@ function interruptedSpellsOf(table) {
  *
  * @returns {Promise<null | { heading, players: Array<{name,type,count,spells}> }>}
  */
-async function analyzeInterrupts(wcl, reportId, fights) {
+async function analyzeInterrupts(wcl, reportId, fights, { excluded = exclusionOf() } = {}) {
     const end = fights.end || 999999999999;
     let table;
     try {
-        table = await wcl.getInterrupts(reportId, 0, end, { filter: EXCLUDE_KALECGOS });
+        table = await wcl.getInterrupts(reportId, 0, end, withExclusion({}, excluded));
     } catch {
         return null;
     }
@@ -172,9 +172,9 @@ function usageForPlayer(player, allEntries, trashEntries, bossSeconds) {
 }
 
 /** Total boss combat time in seconds (used for the "possible uses" of a cooldown). */
-function bossSecondsOf(fights) {
+function bossSecondsOf(fights, excluded = exclusionOf()) {
     return Math.round(
-        bossFights(fights).reduce((s, f) => s + Math.max(0, f.end_time - f.start_time), 0) / 1000,
+        bossFights(fights, excluded).reduce((s, f) => s + Math.max(0, f.end_time - f.start_time), 0) / 1000,
     );
 }
 

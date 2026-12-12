@@ -8,7 +8,7 @@
 // The requirement tables come from the config sheet's validate*Log tabs
 // (scripts/data-sources/rpb/config/validate*.csv) via scripts/build-rpb-data.js.
 const rpbData = require("../../../config/data/rpbData");
-const { EXCLUDE_KALECGOS, bossFights } = require("./common");
+const { exclusionOf, withExclusion, bossFights } = require("./common");
 // WCL zone id -> zone tag, used only to label the result (TBC data,
 // config/data/logcheckTables.js); detection itself runs off the killed npcs (detectZones).
 const { ZONE_TAGS } = require("../../../config/data/logcheckTables");
@@ -70,8 +70,8 @@ function detectZones(kills) {
  *   kill table is fetched; the result says that nothing is on file (valid null).
  * @returns {Promise<null | object>}
  */
-async function analyzeValidation(wcl, reportId, fights, { trashRequirements = true } = {}) {
-    const bosses = bossFights(fights);
+async function analyzeValidation(wcl, reportId, fights, { trashRequirements = true, excluded = exclusionOf() } = {}) {
+    const bosses = bossFights(fights, excluded);
     const bossesKilled = bosses.filter((f) => f.kill).length;
 
     if (!trashRequirements) {
@@ -86,7 +86,7 @@ async function analyzeValidation(wcl, reportId, fights, { trashRequirements = tr
     const end = (fights && fights.end) || 999999999999;
     let deaths;
     try {
-        deaths = await wcl.getDeaths(reportId, 0, end, { hostility: 1, filter: EXCLUDE_KALECGOS });
+        deaths = await wcl.getDeaths(reportId, 0, end, withExclusion({ hostility: 1 }, excluded));
     } catch {
         return null;
     }

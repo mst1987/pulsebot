@@ -100,7 +100,7 @@ function renderReportPageIn(report, user) {
 
     const views = [
         { id: "raid", icon: "ability_warrior_rallyingcry", label: "Raid", count: groups.length, tone: flagged ? "mid" : "", html: groups.length ? groups.map((g) => g.html).join("") : "<div class=\"empty\">Keine raid-weiten Auswertungen in diesem Report.</div>" },
-        { id: "bosse", icon: "achievement_boss_illidan", label: "Bosse", count: bosses.length, html: renderBossView(report.timeline, linkFor, rec ? rec.raid : [], reviewer, { seriesRan: ctx.ran.has("fightSeries") }) },
+        { id: "bosse", icon: "achievement_boss_illidan", label: "Bosse", count: bosses.length, html: renderBossView(report.timeline, linkFor, rec ? rec.raid : [], reviewer, { seriesRan: ctx.ran.has("fightSeries"), ran: ctx.ran }) },
         { id: "raider", icon: "inv_misc_grouplooking", label: "Raider", count: roster.length, html: renderRaiderView(ctx, null) },
         // a version without the Kampfverlauf has no bosses to open
     ].filter((v) => v.id !== "bosse" || hasTimeline || ctx.ran.has("timeline"));

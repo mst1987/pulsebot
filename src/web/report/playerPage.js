@@ -67,8 +67,13 @@ function playerKpis(ctx, p) {
     const deaths = ctx.fights.reduce((n, f) => n + (f.deaths || []).filter((d) => d.name === name).length, 0);
     const mech = ctx.mechByName.get(name);
     const avoidable = mech ? mech.avoidableDeaths || 0 : ctx.fights.reduce((n, f) => n + (f.deaths || []).filter((d) => d.name === name && d.avoidable).length, 0);
-    if (ctx.fights.length || mech) {
-        out.push(kpi("ability_creature_cursed_05", "Tode", String(mech ? mech.deaths || 0 : deaths), avoidable ? { text: `${avoidable} vermeidbar`, bad: true } : null, avoidable ? "high" : deaths ? "medium" : "good", "", "Tode in allen Boss-Kämpfen", !ctx.ran || ctx.ran.has("mechanics") ? "Vermeidbar: der Todesstoß kam von einer Mechanik, der man ausweichen kann." : ""));
+    // a version without avoidable-damage tables (Forever): the RPB counts trash
+    // deaths too, the same count as the raider card's Fehler (raiderView.raiderErr)
+    const dmg = ctx.rpbDmgByName.get(name);
+    const withTrash = !mech && !!dmg && !!(report.rpb && report.rpb.damage && report.rpb.damage.abilities === null);
+    const nDeaths = mech ? mech.deaths || 0 : withTrash ? Math.max(deaths, dmg.deaths || 0) : deaths;
+    if (ctx.fights.length || mech || withTrash) {
+        out.push(kpi("ability_creature_cursed_05", "Tode", String(nDeaths), avoidable ? { text: `${avoidable} vermeidbar`, bad: true } : null, avoidable ? "high" : nDeaths ? "medium" : "good", "", withTrash ? "Tode in allen Kämpfen, Boss und Trash" : "Tode in allen Boss-Kämpfen",!ctx.ran || ctx.ran.has("mechanics") ? "Vermeidbar: der Todesstoß kam von einer Mechanik, der man ausweichen kann." : ""));
     }
     const cons = ctx.consByName.get(name);
     const issues = ((ctx.gearByName.get(name) || {}).issues || p.issues || []);

@@ -5,7 +5,7 @@ const { esc } = require("./layout");
 const { badge, groupHead, detailDialog, whoList, whatList, metricCard, barCell, hicon, fmtK, sumOf, avgOf } = require("./widgets");
 const { renderGearPanel, renderConsumablesPanel, renderShadowResiPanel, renderDrumsPanel } = require("./panels/consumables");
 const { renderPotionsPanel } = require("./panels/potions");
-const { renderSunderPanel, renderBossUptimesPanel, renderRaidDebuffsPanel } = require("./panels/debuffs");
+const { renderSunderPanel, appliedMetrics, renderBossUptimesPanel, renderRaidDebuffsPanel } = require("./panels/debuffs");
 const { groupByBoss } = require("./fightTopics");
 const { renderHealersPanel } = require("./panels/healers");
 const { renderRaidBuffsPanel } = require("./panels/buffs");
@@ -246,8 +246,10 @@ function sunderArea({ report, linkFor }) {
 
 function bossUptimesArea({ report }) {
     if (!has(report.bossUptimes, "rows")) return null;
-    const { rows, metrics } = report.bossUptimes;
-    const meanOf = (r) => ((metrics || []).length ? avgOf(metrics, (m) => r[m.key] || 0) : 0);
+    const { rows } = report.bossUptimes;
+    // a debuff nobody applied on any boss neither lowers the mean nor flags the area (same columns as the panel)
+    const metrics = appliedMetrics(report.bossUptimes);
+    const meanOf = (r) => (metrics.length ? avgOf(metrics, (m) => r[m.key] || 0) : 0);
     const avg = avgOf(rows, meanOf);
     const lowest = rows.slice().sort((a, b) => meanOf(a) - meanOf(b));
     return area({ id: "bosses", icon: "achievement_boss_illidan", label: "Boss-Uptimes", crumb: "Raid › Leistung › Boss-Uptimes · je Boss-Kampf",
@@ -366,7 +368,7 @@ const AREA_ANALYZER = new Map([
 
 // The RPB part each RPB area stands for (rules.rpbParts): Forever runs only some.
 const AREA_RPB_PART = new Map([
-    [rpbSpellsArea, "usage"], [rpbInterruptsArea, "interrupts"], [rpbDamageArea, "deaths"], [rpbValidationArea, "validation"],
+    [rpbSpellsArea, "activity"], [rpbInterruptsArea, "interrupts"], [rpbDamageArea, "deaths"], [rpbValidationArea, "validation"],
 ]);
 
 /** Whether an area's analyzer ran (a context without `ran` counts every one as run), and for an RPB area its part. */

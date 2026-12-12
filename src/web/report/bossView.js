@@ -73,8 +73,8 @@ function deathsText(x) {
     return `${head} · ${x.avoidable === x.deaths ? "alle" : x.avoidable} vermeidbar`;
 }
 
-/** One row of the boss table; the whole row opens the boss. */
-function bossRow(b) {
+/** One row of the boss table; the whole row opens the boss. `cols` names the analyzer columns shown. */
+function bossRow(b, cols) {
     const x = bossFacts(b);
     const icon = bossIconUrl(b.encounterId);
     const dash = "<span class=\"mute\">–</span>";
@@ -82,12 +82,12 @@ function bossRow(b) {
         `<td><button type="button" class="boss-open" data-boss-open="${esc(b.key)}">${icon ? `<img class="boss-ico" src="${esc(icon)}" alt="">` : "<span class=\"boss-ico\"></span>"}<b>${esc(b.name)}</b></button></td>`,
         `<td>${badge(outcomeText(x), x.kill ? "ok" : "bad")}${x.tries > 1 ? ` <span class="mute">${triesWord(x.tries)}</span>` : ""}</td>`,
         `<td>${badge(deathsText(x), x.avoidable ? "bad" : x.deaths ? "mid" : "ok")}</td>`,
-        `<td>${x.debuffs === null ? dash : x.debuffs.missing ? badge(`${x.debuffs.missing} von ${x.debuffs.expected} fehlten`, "bad") : badge("alle da", "ok")}</td>`,
-        `<td>${x.lacking === null ? dash : x.lacking ? badge(`${x.lacking} Raider ohne`, "mid") : badge("alle da", "ok")}</td>`,
-        `<td>${x.undispelled === null ? dash : x.undispelled ? badge(`${x.undispelled} nie dispellt`, x.undispelled >= 3 ? "mid" : "") : badge("alles dispellt", "ok")}</td>`,
+        cols.debuffs && `<td>${x.debuffs === null ? dash : x.debuffs.missing ? badge(`${x.debuffs.missing} von ${x.debuffs.expected} fehlten`, "bad") : badge("alle da", "ok")}</td>`,
+        cols.buffs && `<td>${x.lacking === null ? dash : x.lacking ? badge(`${x.lacking} Raider ohne`, "mid") : badge("alle da", "ok")}</td>`,
+        cols.dispel && `<td>${x.undispelled === null ? dash : x.undispelled ? badge(`${x.undispelled} nie dispellt`, x.undispelled >= 3 ? "mid" : "") : badge("alles dispellt", "ok")}</td>`,
         "<td class=\"boss-go\">Öffnen ›</td>",
     ];
-    return `<tr data-boss-open="${esc(b.key)}">${cells.join("")}</tr>`;
+    return `<tr data-boss-open="${esc(b.key)}">${cells.filter(Boolean).join("")}</tr>`;
 }
 
 /** Raid recommendations that name this boss in their title, text or evidence. */
@@ -124,7 +124,7 @@ function bossDetail(b, i, n, linkFor, raidRecs, reviewer) {
 }
 
 /** Sicht Bosse: the table of all bosses, each boss's own page hidden behind its row. */
-function renderBossView(timeline, linkFor, raidRecs, reviewer, { seriesRan = true } = {}) {
+function renderBossView(timeline, linkFor, raidRecs, reviewer, { seriesRan = true, ran = null } = {}) {
     const fights = (timeline && timeline.fights) || [];
     if (fights.length === 0) return "<div class=\"empty\">Keine Boss-Kämpfe im Log.</div>";
     const bosses = groupByBoss(fights);
@@ -134,7 +134,12 @@ function renderBossView(timeline, linkFor, raidRecs, reviewer, { seriesRan = tru
     const noSeries = !seriesRan || fights.some((f) => f.series && (f.series.dps || f.series.hps))
         ? ""
         : "<p class=\"note\">Raid-DPS/HPS und Boss-Leben brauchen den Warcraft-Logs-v2-Zugang (Einstellungen → Verbindungen → Warcraft Logs); bei einer neuen Auswertung erscheinen sie dann als Bereich „Kampfverlauf“.</p>";
-    const table = `<div class="boss-index" id="bossIndex">${noSeries}<div class="tbl-wrap"><table class="idx boss-table"><thead><tr><th>Boss</th><th>Kampf</th><th>Tode</th><th>Debuffs</th><th>Buffs</th><th>Dispel</th><th></th></tr></thead><tbody>${bosses.map(bossRow).join("")}</tbody></table></div></div>`;
+    // A column whose analyzer the version's rule set does not run would only
+    // ever show a dash (WoW Forever: no raid debuffs, buffs or healers yet), so it is left out.
+    const has = (key) => !ran || ran.has(key);
+    const cols = { debuffs: has("raidDebuffs"), buffs: has("raidBuffs"), dispel: has("healers") };
+    const head = ["<th>Boss</th>", "<th>Kampf</th>", "<th>Tode</th>", cols.debuffs && "<th>Debuffs</th>", cols.buffs && "<th>Buffs</th>", cols.dispel && "<th>Dispel</th>", "<th></th>"].filter(Boolean).join("");
+    const table = `<div class="boss-index" id="bossIndex">${noSeries}<div class="tbl-wrap"><table class="idx boss-table"><thead><tr>${head}</tr></thead><tbody>${bosses.map((b) => bossRow(b, cols)).join("")}</tbody></table></div></div>`;
     return `${table}${bosses.map((b, i) => bossDetail(b, i, bosses.length, linkFor, raidRecs, reviewer)).join("")}`;
 }
 
