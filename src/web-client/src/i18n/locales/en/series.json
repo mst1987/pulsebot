@@ -116,5 +116,27 @@
         "runNowSub": "Creates all due dates right away instead of waiting for the next run (every 5 minutes).",
         "empty": "No raid categories yet — they are switched on under Settings → Categories.",
         "emptyManager": "Your category is no raid category yet, so there is no series here. An admin switches it on under Settings → Categories."
+    },
+    "filter": {
+        "aria": "Filter series",
+        "search": "Search series, raid, leader or channel",
+        "searchShort": "Raid, leader, channel …",
+        "stateAria": "State of the series",
+        "all": "All",
+        "active": "Running",
+        "activeTip": "Creates its dates",
+        "off": "Paused",
+        "offTip": "Switched off, category inactive or a Raid-Helper category",
+        "problem": "With errors",
+        "problemTip": "A coming date failed or was interrupted",
+        "raid": "Raid",
+        "anyRaid": "All raids",
+        "leader": "Raid leader",
+        "anyLeader": "All raid leaders",
+        "day": "Weekday",
+        "anyDay": "All days",
+        "count": "{shown} of {total} series",
+        "reset": "Reset",
+        "none": "No series matches the filter."
     }
 }

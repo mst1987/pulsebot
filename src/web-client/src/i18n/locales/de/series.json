@@ -116,5 +116,27 @@
         "runNowSub": "Legt alle fälligen Termine sofort an, statt auf den nächsten Durchlauf zu warten (alle 5 Minuten).",
         "empty": "Noch keine Raid-Kategorien — sie werden unter Einstellungen → Kategorien eingeschaltet.",
         "emptyManager": "Deine Kategorie ist noch keine Raid-Kategorie, darum gibt es hier noch keine Serie. Ein Admin schaltet sie unter Einstellungen → Kategorien ein."
+    },
+    "filter": {
+        "aria": "Serien filtern",
+        "search": "Serie, Raid, Leitung oder Kanal suchen",
+        "searchShort": "Raid, Leitung, Kanal …",
+        "stateAria": "Status der Serie",
+        "all": "Alle",
+        "active": "Läuft",
+        "activeTip": "Legt ihre Termine an",
+        "off": "Pausiert",
+        "offTip": "Ausgeschaltet, Kategorie inaktiv oder Raid-Helper-Kategorie",
+        "problem": "Mit Fehlern",
+        "problemTip": "Ein kommender Termin ist fehlgeschlagen oder wurde unterbrochen",
+        "raid": "Raid",
+        "anyRaid": "Alle Raids",
+        "leader": "Raidleitung",
+        "anyLeader": "Alle Raidleiter",
+        "day": "Wochentag",
+        "anyDay": "Alle Tage",
+        "count": "{shown} von {total} Serien",
+        "reset": "Zurücksetzen",
+        "none": "Keine Serie passt zum Filter."
     }
 }

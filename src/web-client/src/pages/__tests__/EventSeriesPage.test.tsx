@@ -112,6 +112,47 @@ describe("the series page", () => {
         expect(api.runEventSeries).toHaveBeenCalledWith({ categoryId: "c1", id: "s2", retryDate: "2026-09-23" });
     });
 
+    it("leads each row with the raid picture of its template, a grey one while paused", async () => {
+        const hyjal = { id: "t1", name: "Hyjal 25er", instanceIds: ["hyjal"], size: 25, art: "/raid-art/hyjal?v=1" };
+        vi.mocked(api.getEventSeries).mockResolvedValue({ ...DATA, categories: [{ ...DATA.categories[0], series: [entry({ template: hyjal }), entry({ id: "s2", enabled: false })] }] });
+        const { container } = renderPage(<EventSeriesPage />, { route: "/raids/series" });
+        await screen.findByRole("heading", { name: "Mittwochsraid" });
+        const img = container.querySelector(".sr-art img") as HTMLImageElement;
+        expect(img).toHaveAttribute("src", "/raid-art/hyjal?v=1");
+        // without a template the row keeps its place with the plain raid icon
+        expect(container.querySelector("[data-series='s2'] .sr-art-none")).not.toBeNull();
+    });
+
+    it("filters the series by search, state and leader, and resets", async () => {
+        const kara = entry({ id: "s2", leaderId: "l1", title: "Kara", summary: "Sa 20:00 · Kara · 4 Tage vorher", weekdays: [6], enabled: false });
+        vi.mocked(api.getEventSeries).mockResolvedValue({ ...DATA, categories: [{ ...DATA.categories[0], series: [entry(), kara] }, DATA.categories[1]] });
+        const { container } = renderPage(<EventSeriesPage />, { route: "/raids/series" });
+        const search = await screen.findByRole("searchbox", { name: "Serie, Raid, Leitung oder Kanal suchen" });
+        const rows = () => [...container.querySelectorAll("[data-series]")].map((r) => r.getAttribute("data-series"));
+        expect(rows()).toEqual(["c1", "s2"]);
+
+        await userEvent.type(search, "kara");
+        expect(rows()).toEqual(["s2"]);
+        expect(screen.getByText("1 von 2 Serien")).toBeInTheDocument();
+        // a category without a match drops out while filtering
+        expect(screen.queryByText("Pug")).toBeNull();
+
+        await userEvent.click(screen.getByRole("button", { name: "Zurücksetzen" }));
+        expect(rows()).toEqual(["c1", "s2"]);
+        expect(screen.getByText("Pug")).toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("radio", { name: "Läuft" }));
+        expect(rows()).toEqual(["c1"]);
+        await userEvent.click(screen.getByRole("radio", { name: "Alle" }));
+        // two leaders and two weekdays: their choices show up
+        const search2 = screen.getByRole("search");
+        await userEvent.selectOptions(within(search2).getByRole("combobox", { name: "Raidleitung" }), "Orga");
+        expect(rows()).toEqual(["s2"]);
+        await userEvent.selectOptions(within(search2).getByRole("combobox", { name: "Wochentag" }), "Mittwoch");
+        expect(rows()).toEqual([]);
+        expect(screen.getByText("Keine Serie passt zum Filter.")).toBeInTheDocument();
+    });
+
     it("marks a deactivated category, whose series rest (#744)", async () => {
         vi.mocked(api.getEventSeries).mockResolvedValue({ ...DATA, categories: [{ ...DATA.categories[0], inactive: true }] });
         renderPage(<EventSeriesPage />, { route: "/raids/series" });
