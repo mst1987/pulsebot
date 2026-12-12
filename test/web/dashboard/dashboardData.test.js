@@ -675,6 +675,24 @@ describe("web/dashboard/dashboardData logs of the active server only (#920)", ()
         expect(buildRecentEvents.mock.calls[0][1].logs.map((l) => l.id)).toEqual(["a"]);
     });
 
+    it("gives each past raid the icon of the raids it names, Forever ones included", async () => {
+        listLogs.mockReturnValue([]);
+        const past = (over) => ({ source: "eventhelper", startTime: 1, logs: [], pendingLogs: [], instanceIds: [], ...over });
+        buildRecentEvents.mockReturnValueOnce([
+            past({ id: "barrow", title: "Barrow Deeps mit Frosty", versionId: "forever", instanceIds: ["forever-barrow"] }),
+            past({ id: "hyjal", title: "Hyjal mit Hraker", versionId: "forever" }),
+            past({ id: "ony", title: "Onyxia", versionId: "forever", instanceIds: ["forever-ony"] }),
+            past({ id: "bt", title: "Black Temple", versionId: "tbc" }),
+        ]);
+        const { events } = await loadRecentEvents("gA");
+        expect(Object.fromEntries(events.map((e) => [e.id, e.icon]))).toEqual({
+            barrow: "achievement_dungeon_vaultofthewardens",
+            hyjal: "achievement_zone_mount-hyjal",
+            ony: "achievement_boss_onyxia",
+            bt: "achievement_boss_illidan",
+        });
+    });
+
     it("matches the upcoming raids only against server A's logs", () => {
         listLogs.mockReturnValue(logs);
         annotateUpcomingExtras([{ id: "e1" }], "gA");
