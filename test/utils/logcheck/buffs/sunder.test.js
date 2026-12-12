@@ -149,9 +149,46 @@ describe("logcheck/sunder analyzeSunder", () => {
             expect(wcl.getAllEvents).toHaveBeenCalledTimes(1);
         });
 
-        test("a failing casts query returns null", async () => {
+        test("a failing casts query falls back to the debuff's source", async () => {
             const wcl = wclDouble({ getAllEvents: jest.fn(async (r, view) => { if (view === "casts") throw new Error("fail"); return debuffs; }) });
-            expect(await analyzeSunder(wcl, "rep", fights, idToPlayer, { creditCaster: true })).toBeNull();
+            const rows = await analyzeSunder(wcl, "rep", fights, idToPlayer, { creditCaster: true });
+            expect(rows).toEqual([{ name: "Warri", type: "Warrior", total: 4, below5: 4 }]);
+        });
+
+        test("credits the latest cast before the debuff, not an earlier parried one", async () => {
+            const wcl = wclDouble({
+                getAllEvents: jest.fn(async (r, view) => (view === "casts"
+                    ? [
+                        { timestamp: 5000, type: "cast", sourceID: 2, targetID: 10 }, // parried
+                        { timestamp: 5010, type: "cast", sourceID: 1, targetID: 10 },
+                    ]
+                    : [{ timestamp: 5011, type: "applydebuff", sourceID: 2, targetID: 10 }])),
+            });
+            const rows = await analyzeSunder(wcl, "rep", fights, idToPlayer, { creditCaster: true });
+            expect(rows).toEqual([{ name: "Warri", type: "Warrior", total: 1, below5: 1 }]);
+        });
+
+        test("credits the tank's cast 30 ms after a parried one", async () => {
+            const wcl = wclDouble({
+                getAllEvents: jest.fn(async (r, view) => (view === "casts"
+                    ? [
+                        { timestamp: 5000, type: "cast", sourceID: 2, targetID: 10 }, // parried
+                        { timestamp: 5030, type: "cast", sourceID: 1, targetID: 10 },
+                    ]
+                    : [{ timestamp: 5031, type: "applydebuff", sourceID: 2, targetID: 10 }])),
+            });
+            const rows = await analyzeSunder(wcl, "rep", fights, idToPlayer, { creditCaster: true });
+            expect(rows).toEqual([{ name: "Warri", type: "Warrior", total: 1, below5: 1 }]);
+        });
+
+        test("a cast more than 20 ms before the debuff is not its cast", async () => {
+            const wcl = wclDouble({
+                getAllEvents: jest.fn(async (r, view) => (view === "casts"
+                    ? [{ timestamp: 5000, type: "cast", sourceID: 2, targetID: 10 }]
+                    : [{ timestamp: 5021, type: "applydebuff", sourceID: 1, targetID: 10 }])),
+            });
+            const rows = await analyzeSunder(wcl, "rep", fights, idToPlayer, { creditCaster: true });
+            expect(rows).toEqual([{ name: "Warri", type: "Warrior", total: 1, below5: 1 }]);
         });
     });
 

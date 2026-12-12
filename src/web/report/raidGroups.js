@@ -5,7 +5,7 @@ const { esc } = require("./layout");
 const { badge, groupHead, detailDialog, whoList, whatList, metricCard, barCell, hicon, fmtK, sumOf, avgOf } = require("./widgets");
 const { renderGearPanel, renderConsumablesPanel, renderShadowResiPanel, renderDrumsPanel } = require("./panels/consumables");
 const { renderPotionsPanel } = require("./panels/potions");
-const { renderSunderPanel, renderBossUptimesPanel, renderRaidDebuffsPanel } = require("./panels/debuffs");
+const { renderSunderPanel, appliedMetrics, renderBossUptimesPanel, renderRaidDebuffsPanel } = require("./panels/debuffs");
 const { groupByBoss } = require("./fightTopics");
 const { renderHealersPanel } = require("./panels/healers");
 const { renderRaidBuffsPanel } = require("./panels/buffs");
@@ -247,11 +247,8 @@ function sunderArea({ report, linkFor }) {
 function bossUptimesArea({ report }) {
     if (!has(report.bossUptimes, "rows")) return null;
     const { rows } = report.bossUptimes;
-    // a debuff nobody applied on any boss (e.g. Expose Armor without a rogue on it) neither lowers
-    // the mean nor flags the area; with nothing applied at all every metric still counts
-    const all = report.bossUptimes.metrics || [];
-    const seen = all.filter((m) => rows.some((r) => (r[m.key] || 0) > 0));
-    const metrics = seen.length ? seen : all;
+    // a debuff nobody applied on any boss neither lowers the mean nor flags the area (same columns as the panel)
+    const metrics = appliedMetrics(report.bossUptimes);
     const meanOf = (r) => (metrics.length ? avgOf(metrics, (m) => r[m.key] || 0) : 0);
     const avg = avgOf(rows, meanOf);
     const lowest = rows.slice().sort((a, b) => meanOf(a) - meanOf(b));

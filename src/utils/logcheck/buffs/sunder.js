@@ -1,9 +1,12 @@
 // Sunder Armor stacking analysis. Uses debuff events (which carry the resulting
-// stack count + the applying player) so it also captures Devastate-applied stacks.
+// stack count) so it also captures Devastate-applied stacks. In TBC their source is
+// the applying player. In WoW Forever it is the stack's owner, so applications go to
+// the player of the matching Sunder cast; Devastate stacks (no Sunder cast) and every
+// stack when the casts query fails keep the debuff's source.
 const APPLY_TYPES = new Set(["applydebuff", "applydebuffstack", "refreshdebuff"]);
 const SUNDER_FILTER = "ability.name=\"Sunder Armor\"";
 // a Forever debuff event lands 0-12 ms after its cast (real Barrow report)
-const CAST_WINDOW_MS = 50;
+const CAST_WINDOW_MS = 20;
 
 const targetKey = (ev) => `${ev.targetID}:${ev.targetInstance || 0}`;
 
@@ -14,14 +17,16 @@ function isPairedRefresh(ev, prev) {
 }
 
 /**
- * The player whose Sunder cast an application came from: the first unused cast on
- * the same target at most CAST_WINDOW_MS before it, else the debuff's own source.
+ * The player whose Sunder cast an application came from: of the unused casts on the
+ * same target at most CAST_WINDOW_MS before it (or in the same ms), the latest one;
+ * else the debuff's own source. The latest, not the first: a parried or dodged cast
+ * just before leaves no debuff and must not take the next cast's credit.
  */
 function makeCasterLookup(casts) {
     const byTarget = {};
     for (const c of casts || []) {
         if (c.type !== "cast") continue;
-        (byTarget[targetKey(c)] || (byTarget[targetKey(c)] = [])).push(c);
+        (byTarget[targetKey(c)] || (byTarget[targetKey(c)] = [])).push({ sourceID: c.sourceID, timestamp: c.timestamp, used: false });
     }
     const cursor = {};
     return (ev) => {
@@ -31,11 +36,13 @@ function makeCasterLookup(casts) {
         let i = cursor[key] || 0;
         while (i < list.length && list[i].timestamp < ev.timestamp - CAST_WINDOW_MS) i++;
         cursor[key] = i;
-        if (i < list.length && list[i].timestamp <= ev.timestamp) {
-            cursor[key] = i + 1;
-            return list[i].sourceID;
+        let hit = null;
+        for (let j = i; j < list.length && list[j].timestamp <= ev.timestamp; j++) {
+            if (!list[j].used) hit = list[j];
         }
-        return ev.sourceID;
+        if (!hit) return ev.sourceID;
+        hit.used = true;
+        return hit.sourceID;
     };
 }
 
@@ -55,7 +62,8 @@ function makeCasterLookup(casts) {
  *     refresh with the same time, source and target; the refresh is not counted;
  *   - creditCaster: a debuff event names the debuff's owner, not who cast the Sunder
  *     (a DPS warrior's Sunder on the tank's stack shows as the tank's), so each
- *     application goes to the player of its Sunder cast (one more events query).
+ *     application goes to the player of its Sunder cast (one more events query; if
+ *     that query fails, the debuff's source counts as without the flag).
  * @returns {Promise<null | Array<{name,type,total,below5}>>}
  */
 async function analyzeSunder(wcl, reportId, fights, idToPlayer, { refreshKeepsStack = false, skipPairedRefresh = false, creditCaster = false } = {}) {
@@ -64,9 +72,15 @@ async function analyzeSunder(wcl, reportId, fights, idToPlayer, { refreshKeepsSt
     let casterOf = (ev) => ev.sourceID;
     try {
         events = await wcl.getAllEvents(reportId, "debuffs", 0, end, { hostility: 1, filter: SUNDER_FILTER });
-        if (creditCaster) casterOf = makeCasterLookup(await wcl.getAllEvents(reportId, "casts", 0, end, { filter: SUNDER_FILTER }));
     } catch {
         return null;
+    }
+    if (creditCaster) {
+        try {
+            casterOf = makeCasterLookup(await wcl.getAllEvents(reportId, "casts", 0, end, { filter: SUNDER_FILTER }));
+        } catch {
+            // without the casts every application stays with the debuff's source
+        }
     }
     const bySource = {};
     const held = {}; // target -> its current stack, for refreshes without one
