@@ -249,8 +249,9 @@ const FOREVER = makeRuleSet({
         excludedEncounterIds: [],
         hasteRatingPerPercent: null,
         bloodlust: null,
-        // a real Forever log leaves the stack count off Sunder refreshes (buffs/sunder.js)
-        sunderRefreshKeepsStack: true,
+        // how a real Forever log writes Sunder Armor (buffs/sunder.js): refreshes without
+        // a stack count, stack-ups doubled by a refresh, debuff events naming the owner
+        sunderLog: Object.freeze({ refreshKeepsStack: true, skipPairedRefresh: true, creditCaster: true }),
     }),
     missing: FOREVER_MISSING,
     leftOut: FOREVER_LEFT_OUT,

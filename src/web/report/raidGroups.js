@@ -246,8 +246,13 @@ function sunderArea({ report, linkFor }) {
 
 function bossUptimesArea({ report }) {
     if (!has(report.bossUptimes, "rows")) return null;
-    const { rows, metrics } = report.bossUptimes;
-    const meanOf = (r) => ((metrics || []).length ? avgOf(metrics, (m) => r[m.key] || 0) : 0);
+    const { rows } = report.bossUptimes;
+    // a debuff nobody applied on any boss (e.g. Expose Armor without a rogue on it) neither lowers
+    // the mean nor flags the area; with nothing applied at all every metric still counts
+    const all = report.bossUptimes.metrics || [];
+    const seen = all.filter((m) => rows.some((r) => (r[m.key] || 0) > 0));
+    const metrics = seen.length ? seen : all;
+    const meanOf = (r) => (metrics.length ? avgOf(metrics, (m) => r[m.key] || 0) : 0);
     const avg = avgOf(rows, meanOf);
     const lowest = rows.slice().sort((a, b) => meanOf(a) - meanOf(b));
     return area({ id: "bosses", icon: "achievement_boss_illidan", label: "Boss-Uptimes", crumb: "Raid › Leistung › Boss-Uptimes · je Boss-Kampf",
@@ -366,7 +371,7 @@ const AREA_ANALYZER = new Map([
 
 // The RPB part each RPB area stands for (rules.rpbParts): Forever runs only some.
 const AREA_RPB_PART = new Map([
-    [rpbSpellsArea, "usage"], [rpbInterruptsArea, "interrupts"], [rpbDamageArea, "deaths"], [rpbValidationArea, "validation"],
+    [rpbSpellsArea, "activity"], [rpbInterruptsArea, "interrupts"], [rpbDamageArea, "deaths"], [rpbValidationArea, "validation"],
 ]);
 
 /** Whether an area's analyzer ran (a context without `ran` counts every one as run), and for an RPB area its part. */

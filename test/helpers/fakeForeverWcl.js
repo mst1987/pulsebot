@@ -68,7 +68,17 @@ const DEATHS = [
 const deathsTable = (opts) => ({ entries: opts && opts.encounter === 0 ? DEATHS.filter((d) => d.fight === 1) : DEATHS });
 const BOSS_DEBUFFS = [{ guid: 9907, name: "Faerie Fire", totalUptime: 80000 }, { guid: 20355, name: "Judgement of Wisdom", totalUptime: 50000 }];
 // Brokk builds the stack on each boss and keeps it up
-const SUNDER = [1, 2, 3, 4, 5, 5].map((stack, i) => ({ type: i ? "applydebuffstack" : "applydebuff", sourceID: 1, stack, timestamp: 61000 + i * 1500 }));
+// Sunder as a Forever log writes it: stack-ups to 3, 4 and 5 come twice (the stack-up and
+// a refresh at the same time), refreshes carry no stack; the casts view holds the casts
+const SUNDER_AT = [61000, 62500, 64000, 65500, 67000, 68500];
+const SUNDER = SUNDER_AT.flatMap((timestamp, i) => {
+    const hit = { sourceID: 1, targetID: 50, targetInstance: 1, timestamp };
+    const refresh = { ...hit, type: "refreshdebuff" };
+    if (i === 0) return [{ ...hit, type: "applydebuff" }];
+    if (i === 5) return [refresh];
+    return i >= 2 ? [{ ...hit, type: "applydebuffstack", stack: i + 1 }, refresh] : [{ ...hit, type: "applydebuffstack", stack: i + 1 }];
+});
+const SUNDER_CASTS = SUNDER_AT.map((timestamp) => ({ type: "cast", sourceID: 1, targetID: 50, targetInstance: 1, timestamp }));
 const INTERRUPTS = { entries: [{ entries: [{ guid: 31972, name: "Grip of the Legion", abilityIcon: "grip.jpg", details: [{ name: "Shiv", type: "Rogue", total: 3, abilities: [{ name: "Kick", total: 3 }] }] }] }] };
 const FRIENDLY_FIRE = { entries: [{ name: "Ayla", type: "Mage", total: 1200 }] };
 
@@ -96,6 +106,7 @@ function mockForeverWcl() {
         getDebuffs: jest.fn(async () => ({ auras: BOSS_DEBUFFS })),
         getAllEvents: jest.fn(async (report, type, start, end, opts) => {
             if (type === "debuffs" && opts && /Sunder Armor/.test(opts.filter || "")) return SUNDER;
+            if (type === "casts" && opts && /Sunder Armor/.test(opts.filter || "")) return SUNDER_CASTS;
             throw new Error(`unexpected WCL call for Forever: getAllEvents ${type}`);
         }),
         getInterrupts: jest.fn(async () => INTERRUPTS),
