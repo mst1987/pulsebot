@@ -5,13 +5,14 @@
 
 const { esc } = require("../layout");
 const { classIconUrl, iconUrl } = require("../widgets");
-const { icon, missing } = require("./icons");
+const { icon, missing, gearIcon } = require("./icons");
 const { classLabel, classColor, ROLE_NAME } = require("./model");
 const { th } = require("./parts");
 
 const FALLBACK_ICON = { flask: "inv_potion_97", food: "inv_misc_food_01", elixir: "inv_potion_168" };
 const LABEL = { flask: "Fläschchen", food: "Essen", elixir: "Elixier" };
 const NONE = "<span class=\"none\">–</span>";
+const NO_DATA = "<span class=\"none\" data-tip=\"Keine Daten\" data-tip-sub=\"Zu diesem Raider stehen keine Verbrauchsgüter im Log.\">–</span>";
 
 function raiderCell(r, reportId) {
     const pic = r.info && r.info.icon ? iconUrl(r.info.icon) : classIconUrl(r.type);
@@ -22,16 +23,24 @@ function raiderCell(r, reportId) {
     return `<td data-v="${esc(r.name.toLowerCase())}"><span class="who"><img class="si" src="${esc(pic)}" alt="" data-tip="${esc(who)}" data-tip-sub="${esc(ROLE_NAME[r.role] || "")}">${name}</span></td>`;
 }
 
+/**
+ * The gear: the items with a gap as their icons (Wowhead's tooltip with the enchant
+ * on hover), then the short text; on a narrow screen the text gives way to the count.
+ */
 function gearTd(r) {
     if (!r.gear.count && !r.armory.length) return `<td data-v="-1">${NONE}</td>`;
     if (!r.gear.count) return "<td data-v=\"0\"><span class=\"okt\">in Ordnung</span></td>";
     const weight = r.gear.count + (r.gear.tone === "bad" ? 100 : 0);
-    return `<td data-v="${weight}"><span class="gt ${r.gear.tone}" data-tip="${esc(r.gear.lines[0])}" data-tip-sub="${esc(r.gear.lines.slice(1).join(" · "))}">${esc(r.gear.text)}</span></td>`;
+    const items = r.gear.slots.map((slot) => r.armory.find((a) => Number(a.slot) === Number(slot))).filter(Boolean);
+    const icons = items.map((a) => gearIcon(a)).join("");
+    const tip = ` data-tip="${esc(r.gear.lines[0])}" data-tip-sub="${esc(r.gear.lines.slice(1).join(" · "))}"`;
+    const short = `${r.gear.count} ${r.gear.count === 1 ? "Lücke" : "Lücken"}`;
+    return `<td data-v="${weight}"><span class="cc gear">${icons}<span class="gt ${r.gear.tone}"${tip}><span class="lg">${esc(r.gear.text)}</span><span class="sh">${esc(short)}</span></span></span></td>`;
 }
 
 /** One consumable column of a raider. */
 function consumableTd(cell, report, picked) {
-    if (cell.none) return `<td data-v="-1">${NONE}</td>`;
+    if (cell.nodata) return `<td data-v="-1">${NO_DATA}</td>`;
     const generic = (report.icons && report.icons[cell.key === "elixir" ? "battle" : cell.key]) || FALLBACK_ICON[cell.key];
     if (cell.pct) {
         const pic = icon({ icon: generic, cls: cell.have ? "" : `miss ${cell.required ? "bad" : "mid"}`, tip: `${LABEL[cell.key]}: ${cell.have} % der Kämpfe` });
@@ -57,12 +66,14 @@ function consumableTd(cell, report, picked) {
     return `<td data-v="${v}"><span class="cc${cell.key === "elixir" ? " many" : ""}">${icons}${gap}</span></td>`;
 }
 
+/**
+ * The weapon's state as a word, not the weapon's icon: which oil or stone it was
+ * cannot be told from the log (only an enchant id without a sourced item table).
+ */
 function weaponTd(w) {
-    const item = w.item;
-    const pic = (item && item.icon) || "inv_misc_questionmark";
-    const on = item ? `auf ${item.itemName}` : "";
-    if (w.state === "ok") return `<td data-v="2"><span class="cc">${icon({ icon: pic, tip: "Waffe behandelt", tipSub: `Öl, Stein oder Gift ${on}`.trim() })}</span></td>`;
-    if (w.state === "missing") return `<td data-v="0"><span class="cc">${missing(pic, "bad", "Waffe ohne Öl, Stein oder Gift", on)}</span></td>`;
+    const on = w.item ? `auf ${w.item.itemName}` : "";
+    if (w.state === "ok") return `<td data-v="2"><span class="okt" data-tip="Öl, Stein oder Gift auf der Waffe" data-tip-sub="${esc(on)}">behan­delt</span></td>`;
+    if (w.state === "missing") return `<td data-v="0"><span class="gt bad" data-tip="Waffe ohne Öl, Stein oder Gift" data-tip-sub="${esc(on)}">fehlt</span></td>`;
     return "<td data-v=\"1\"><span class=\"none\" data-tip=\"Nicht bewertet\" data-tip-sub=\"Keine Waffe im Log oder eine Klasse ohne Waffenöl\">–</span></td>";
 }
 
@@ -76,7 +87,7 @@ function potionTd(p) {
 function footRow(rows, picked) {
     const withGaps = rows.filter((r) => r.gear.count).length;
     const share = (i) => {
-        const list = rows.map((r) => r.cells[i]).filter((c) => !c.none && !c.pct && c.of);
+        const list = rows.map((r) => r.cells[i]).filter((c) => !c.nodata && !c.pct && c.of);
         const of = list.reduce((s, c) => s + c.of, 0);
         return of ? `${Math.round((list.reduce((s, c) => s + c.have, 0) * 100) / of)} % der Kämpfe` : "–";
     };
@@ -94,9 +105,12 @@ function footRow(rows, picked) {
  */
 function renderPrepTable(report, rows, picked) {
     if (!rows.length) return "<p class=\"note\">Niemand passt zur Auswahl.</p>";
-    const head = `<thead><tr>${th("Raider")}${th("Ausrüstung", { num: true })}${rows[0].cells.map((c) => th({ flask: "Fläschchen", food: "Essen", elixir: "Elixiere" }[c.key], { num: true })).join("")}${th("Waffe", { num: true, tip: "Öl, Stein oder Gift auf der Waffe" })}${picked ? "" : th("Tränke", { num: true, tip: "Über den ganzen Raid" })}</tr></thead>`;
+    // soft hyphens (­) let the narrow grid break long words at a sensible place
+    const head = `<thead><tr>${th("Raider")}${th("Aus­rüstung", { num: true })}${rows[0].cells.map((c) => th({ flask: "Fläsch­chen", food: "Essen", elixir: "Elixiere" }[c.key], { num: true })).join("")}${th("Waffe", { num: true, tip: "Öl, Stein oder Gift auf der Waffe" })}${picked ? "" : th("Tränke", { num: true, tip: "Über den ganzen Raid" })}</tr></thead>`;
     const body = rows.map((r) => `<tr>${raiderCell(r, report.id)}${gearTd(r)}${r.cells.map((c) => consumableTd(c, report, picked)).join("")}${weaponTd(r.weapon)}${picked ? "" : potionTd(r.potions)}</tr>`).join("");
-    return `<table class="g" data-sort>${head}<tbody>${body}</tbody>${footRow(rows, picked)}</table>`;
+    // the value columns after the name, for the narrow layout (name above, values below)
+    const n = rows[0].cells.length + (picked ? 2 : 3);
+    return `<table class="g prep" data-sort style="--n:${n}">${head}<tbody>${body}</tbody>${footRow(rows, picked)}</table>`;
 }
 
 module.exports = { renderPrepTable };

@@ -78,8 +78,17 @@ function fightList(report) {
     });
 }
 
+/**
+ * A neutral cell for a raider the log says nothing about: no consumables entry, or
+ * one without a single fight (the aura call failed or nothing was up). Never red.
+ */
+function noDataCell(col) {
+    return { key: col.key, items: [], have: 0, of: 0, tone: "", required: col.required, nodata: true };
+}
+
 /** One column's cell of a raider: the items worn, how many fights they covered, the tone. */
 function consumableCell(c, col, fightIds, picked) {
+    if (!fightIds.size) return noDataCell(col);
     const used = (c.used && c.used[col.key]) || [];
     const wrong = new Map((c.wrong || []).filter((w) => w.kind === col.key).map((w) => [w.name, w.better]));
     const inScope = (f) => (picked ? f === picked : fightIds.has(f));
@@ -145,6 +154,8 @@ function gearCell(issues, armory) {
     const tone = list.some((i) => i.severity === "high") ? "bad" : list.length ? "mid" : "";
     return {
         text: parts.join(" · "), tone, count: list.length,
+        // the slots whose item is worn but weak or unenchanted, for the item icons
+        slots: [...new Set(list.filter((i) => i.kind !== "noItem").map((i) => Number(i.slot)).filter(Number.isFinite))],
         lines: list.map((i) => `${slotName(i.slot)}: ${i.itemName ? `${i.itemName}, ` : ""}${i.label}`),
     };
 }
@@ -162,6 +173,14 @@ function raiders(report, picked = null) {
     const types = report.potions && report.potions.types;
     const roster = report.roster || [];
     const names = [...roster.map((r) => r.name), ...cons.map((c) => c.name).filter((n) => !roster.some((r) => r.name === n))];
+    // who died where: a death shows the raider was in that fight, auras or not
+    const diedIn = new Map();
+    for (const f of (report.timeline && report.timeline.fights) || []) {
+        for (const d of f.deaths || []) {
+            if (!diedIn.has(d.name)) diedIn.set(d.name, new Set());
+            diedIn.get(d.name).add(f.id);
+        }
+    }
     return names.map((name) => {
         const idx = roster.findIndex((r) => r.name === name);
         const r = idx >= 0 ? roster[idx] : null;
@@ -169,15 +188,19 @@ function raiders(report, picked = null) {
         const type = (r && r.type) || (c && c.type) || "";
         const spec = (c && c.spec) || "";
         const fightIds = new Set((c && c.fights) || []);
-        const present = picked ? fightIds.has(picked) : true;
+        const legacy = !!(c && !c.used);
+        const nodata = !legacy && !fightIds.size;
+        // with a fight picked: in it by its auras or by a death there; a raider without
+        // any aura data stays, since nothing says they were absent
+        const present = picked ? fightIds.has(picked) || (diedIn.has(name) && diedIn.get(name).has(picked)) || nodata : true;
         const cells = COLUMNS.map((col) => {
-            if (!c) return { key: col.key, items: [], have: 0, of: 0, tone: "", required: col.required, none: true };
-            if (!c.used) return legacyCell(c, col);
+            if (!c) return { ...noDataCell(col), none: true };
+            if (legacy) return legacyCell(c, col);
             return consumableCell(c, col, fightIds, picked);
         });
         return {
             name, type, idx, spec, info: spec ? specInfo(spec) : null, role: roleOf(spec, type),
-            fights: [...fightIds], present, cells,
+            fights: [...fightIds], present, nodata, cells,
             weapon: weaponCell(c, r && r.armory),
             potions: potionCell(potBy.get(name), types),
             gear: gearCell(gearBy.get(name), r && r.armory),
@@ -203,6 +226,6 @@ function guideFor(spec) {
 }
 
 module.exports = {
-    RED, YELLOW, COLUMNS, ROLE_NAME,
+    RED, YELLOW, COLUMNS, ROLE_NAME, ROLE_ORDER,
     itemOfAura, auraLabel, classLabel, classColor, roleOf, toneOf, fightList, raiders, rolesPresent, guideFor, gearCell, potionCell,
 };

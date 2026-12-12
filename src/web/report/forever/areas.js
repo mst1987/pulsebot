@@ -63,7 +63,11 @@ function renderDebuffs(report, { picked }) {
     const fights = (report.timeline && report.timeline.fights) || [];
     const bu = report.bossUptimes || {};
     const rows = bu.rows || [];
-    const sameOrder = rows.length === fights.length;
+    // match by WCL fight id; older reports without it fall back to the order, if the counts agree
+    const byId = rows.some((r) => r.fightId !== undefined && r.fightId !== null);
+    const sameOrder = !byId && rows.length === fights.length;
+    const fightOf = (r, i) => (byId ? fights.find((f) => f.id === r.fightId) || null : sameOrder ? fights[i] : null);
+    let unmatched = false;
     const metrics = (bu.metrics || []).filter((m) => rows.some((r) => Number(r[m.key]) > 0));
     const tries = triesOf(fights);
     const counter = new Map();
@@ -72,12 +76,13 @@ function renderDebuffs(report, { picked }) {
         const body = rows.map((r, i) => {
             const n = (counter.get(r.boss) || 0) + 1;
             counter.set(r.boss, n);
-            const f = sameOrder ? fights[i] : null;
+            const f = fightOf(r, i);
+            if (picked && !f) unmatched = true;
             if (picked && (!f || f.id !== picked)) return "";
             const label = fightName({ boss: r.boss, try: n }, tries.get(r.boss) || 1);
             return `<tr><td data-v="${i}">${esc(label)}</td><td data-v="${r.kill ? 1 : 0}">${r.kill ? "<span class=\"good\">Kill</span>" : "Wipe"}</td>${metrics.map((m) => `<td class="num" data-v="${Number(r[m.key]) || 0}">${Number(r[m.key]) || 0} %</td>`).join("")}</tr>`;
         }).join("");
-        html += `<h2 class="h2">Debuffs am Boss</h2><table class="g" data-sort><thead><tr>${th("Kampf", { num: true })}${th("Ergebnis", { num: true })}${metrics.map((m) => th(m.label, { num: true, tip: "Anteil der Kampfzeit" })).join("")}</tr></thead><tbody>${body}</tbody></table>`;
+        html += `<h2 class="h2">Debuffs am Boss</h2><table class="g" data-sort><thead><tr>${th("Kampf", { num: true })}${th("Ergebnis", { num: true })}${metrics.map((m) => th(m.label, { num: true, tip: "Anteil der Kampfzeit" })).join("")}</tr></thead><tbody>${body}</tbody></table>${unmatched ? "<p class=\"note\">Nicht jeder Zeile lässt sich ein Kampf zuordnen; ohne Zuordnung bleibt sie beim gewählten Kampf weg.</p>" : ""}`;
     }
     const sunder = report.sunder || [];
     if (sunder.length) {

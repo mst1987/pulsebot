@@ -13,6 +13,8 @@ describe("forever/raidPage — state", () => {
         const report = foreverReport();
         expect(stateOf(report, { kampf: "2", bereich: "fehler", rolle: "healer" })).toMatchObject({ kampf: "2", picked: 2, bereich: "fehler", rolle: "healer" });
         expect(stateOf(report, { kampf: "99", bereich: "quatsch" })).toMatchObject({ kampf: "", picked: null, bereich: "" });
+        expect(stateOf(report, { rolle: "quatsch" }).rolle).toBe("");
+        expect(stateOf(report, { rolle: "tank" }).rolle).toBe("tank");
     });
 });
 
@@ -67,6 +69,13 @@ describe("forever/raidPage", () => {
         expect(page({ bereich: "fehler" })).toContain(">Friendly Fire</th>");
         expect(page({ bereich: "debuffs" })).toContain("Debuffs am Boss");
         expect(page({ bereich: "kaempfe", kampf: "1" })).toContain("Tode in diesem Kampf");
+    });
+
+    test("a raider without aura data who died in the picked fight stays in the table", () => {
+        const html = page({ kampf: "1" }, {
+            consumables: { players: [{ name: "Holyone", type: "Priest", spec: "Priest-Holy", fights: [], used: { flask: [], food: [], elixir: [] } }] },
+        });
+        expect(html).toContain(">Holyone</a>");
     });
 
     test("a picked fight keeps the picker on it", () => {

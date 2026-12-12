@@ -11,8 +11,15 @@ function render(picked = null, filter = () => true) {
 describe("forever/prepTable", () => {
     test("one sortable table with the areas as columns", () => {
         const html = render();
-        expect(html).toContain("<table class=\"g\" data-sort>");
-        for (const label of ["Raider", "Ausrüstung", "Fläschchen", "Essen", "Elixiere", "Waffe", "Tränke"]) expect(html).toContain(`>${label}</th>`);
+        expect(html).toContain("<table class=\"g prep\" data-sort style=\"--n:6\">");
+        expect(render(2)).toContain("style=\"--n:5\"");
+        for (const label of ["Raider", "Aus­rüstung", "Fläsch­chen", "Essen", "Elixiere", "Waffe", "Tränke"]) expect(html).toContain(`>${label}</th>`);
+    });
+
+    test("long words carry soft hyphens for the narrow grid", () => {
+        const html = render();
+        expect(html).toContain(">Aus­rüstung</th>");
+        expect(html).toContain(">behan­delt</span>");
     });
 
     test("item icons link to Wowhead for its tooltip", () => {
@@ -36,7 +43,33 @@ describe("forever/prepTable", () => {
     test("missing things show a pale tile, red when required, yellow when recommended", () => {
         const html = render();
         expect(html).toContain("class=\"ii miss mid\" data-tip=\"Kein Elixier\" data-tip-sub=\"in keinem von 3 Kämpfen\"");
-        expect(html).toContain("class=\"ii miss bad\" data-tip=\"Waffe ohne Öl, Stein oder Gift\"");
+    });
+
+    test("the weapon is a word, not the weapon's icon", () => {
+        const html = render();
+        expect(html).toContain("data-tip=\"Öl, Stein oder Gift auf der Waffe\" data-tip-sub=\"auf Gorehowl\">behan­delt</span>");
+        expect(html).toContain("<span class=\"gt bad\" data-tip=\"Waffe ohne Öl, Stein oder Gift\" data-tip-sub=\"\">fehlt</span>");
+        expect(html).not.toContain("item=28773");
+    });
+
+    test("gear gaps show the items with Wowhead's tooltip, the text and a short count", () => {
+        const html = render();
+        expect(html).toContain("href=\"https://www.wowhead.com/forever/item=30120\"");
+        expect(html).toContain("href=\"https://www.wowhead.com/forever/item=30115\"");
+        expect(html).toContain("<span class=\"sh\">2 Lücken</span>");
+        expect(html).toContain("<span class=\"cc gear\">");
+    });
+
+    test("a raider without aura data gets a neutral dash, never red", () => {
+        const report = foreverReport();
+        const holy = report.consumables.players.find((p) => p.name === "Holyone");
+        holy.fights = [];
+        holy.used = { flask: [], food: [], elixir: [] };
+        const rows = raiders(report).filter((r) => r.name === "Holyone");
+        const html = withReportVersion(report, () => renderPrepTable(report, rows, null));
+        expect(html).not.toContain("in keinem von 0");
+        expect(html).not.toContain("miss bad");
+        expect(html.match(/data-tip="Keine Daten"/g)).toHaveLength(3);
     });
 
     test("potions show their count in the icon", () => {

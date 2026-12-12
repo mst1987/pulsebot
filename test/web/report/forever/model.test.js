@@ -96,6 +96,28 @@ describe("forever/model — raiders", () => {
         expect(l.cells.every((c) => c.none)).toBe(true);
     });
 
+    test("empty aura lists are no data: neutral cells, never 'in none of 0 fights'", () => {
+        const report = foreverReport();
+        const holy = report.consumables.players.find((p) => p.name === "Holyone");
+        holy.fights = [];
+        holy.used = { flask: [], food: [], elixir: [] };
+        const h = byName(raiders(report), "Holyone");
+        expect(h.nodata).toBe(true);
+        expect(h.cells.every((c) => c.nodata && c.tone === "" && c.of === 0)).toBe(true);
+        expect(byName(raiders(report), "Armsy").nodata).toBe(false);
+    });
+
+    test("with a fight picked, a death there or missing data keeps a raider present", () => {
+        const report = foreverReport();
+        const holy = report.consumables.players.find((p) => p.name === "Holyone");
+        holy.fights = [2, 3];
+        expect(byName(raiders(report, 1), "Holyone").present).toBe(true);
+        expect(byName(raiders(report, 1), "Armsy").present).toBe(true);
+        holy.fights = [3];
+        expect(byName(raiders(report, 2), "Holyone").present).toBe(false);
+        expect(byName(raiders(report, 2), "Lurker").present).toBe(true);
+    });
+
     test("an old log keeps its shares in percent", () => {
         const o = byName(raiders(foreverReport()), "Oldlog");
         const flask = o.cells.find((c) => c.key === "flask");
@@ -111,6 +133,7 @@ describe("forever/model — raiders", () => {
         expect(a.potions.total).toBe(3);
         expect(a.gear.tone).toBe("bad");
         expect(a.gear.count).toBe(2);
+        expect(a.gear.slots).toEqual([4, 0]);
         expect(byName(list, "Holyone").weapon.state).toBe("none");
     });
 });

@@ -657,6 +657,13 @@ describe("static/report.js — Forever view", () => {
         expect(h.sortOrder([null, "a"], false, "asc")).toEqual([0, 1]);
     });
 
+    it("builds a picker link without empty fields", () => {
+        expect(h.pickHref("/r/a", [{ name: "kampf", value: "" }, { name: "rolle", value: "" }])).toBe("/r/a");
+        expect(h.pickHref("/r/a", [{ name: "kampf", value: "12" }, { name: "rolle", value: "tank" }])).toBe("/r/a?kampf=12&rolle=tank");
+        expect(h.pickHref("/r/a", [{ name: "x y", value: "a&b" }, null])).toBe("/r/a?x%20y=a%26b");
+        expect(h.pickHref("/r/a")).toBe("/r/a");
+    });
+
     it("starts a number column high and a text column at A, then flips", () => {
         expect(h.nextSortDir(null, true)).toBe("desc");
         expect(h.nextSortDir(null, false)).toBe("asc");
@@ -706,15 +713,22 @@ describe("static/report.js — Forever view", () => {
         expect(th.hasAttribute("aria-sort")).toBe(false);
     });
 
-    it("submits the picker form when a fight or role is chosen", () => {
-        const { fire } = load();
-        const form = { submit: jest.fn() };
+    it("opens the picker link with only the filled fields when a fight or role is chosen", () => {
+        const { fire, env } = load({ pathname: "/r/abc123" });
+        const fields = [{ name: "kampf", value: "4" }, { name: "rolle", value: "" }, { name: "bereich", value: "tode" }];
+        const form = { querySelectorAll: jest.fn(() => fields) };
         const sel = el({}, { form });
         sel.links.closest["select[data-autosubmit]"] = sel;
         fire("change", { target: sel });
-        expect(form.submit).toHaveBeenCalled();
+        expect(form.querySelectorAll).toHaveBeenCalledWith("select[name], input[name]");
+        expect(env.location.href).toBe("/r/abc123?kampf=4&bereich=tode");
+        fields[0].value = "";
+        fields[2].value = "";
+        fire("change", { target: sel });
+        expect(env.location.href).toBe("/r/abc123");
+        env.location.href = "unchanged";
         fire("change", { target: el() });
-        expect(form.submit).toHaveBeenCalledTimes(1);
+        expect(env.location.href).toBe("unchanged");
     });
 
     it("copies the page link and says so, or says it could not", async () => {

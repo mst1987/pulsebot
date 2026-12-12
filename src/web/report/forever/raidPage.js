@@ -4,7 +4,7 @@
 // query string (?kampf=&rolle=&bereich=), so every view is a link to share.
 
 const { esc, shellPage } = require("../layout");
-const { raiders, rolesPresent, fightList, RED, YELLOW } = require("./model");
+const { raiders, rolesPresent, fightList, RED, YELLOW, ROLE_ORDER } = require("./model");
 const { renderPrepTable } = require("./prepTable");
 const { areasOf, renderErrors, renderDebuffs, renderFights } = require("./areas");
 const { hoursMinutes, outcome, fightName, triesOf, dayOf, query } = require("./parts");
@@ -15,7 +15,7 @@ function stateOf(report, opts = {}) {
     const kampf = fights.some((f) => String(f.id) === String(opts.kampf || "")) ? String(opts.kampf) : "";
     const areas = areasOf(report);
     const bereich = areas.some((a) => a.key === opts.bereich) ? opts.bereich : "";
-    return { kampf, rolle: String(opts.rolle || ""), bereich, picked: kampf ? Number(kampf) : null, areas, fights };
+    return { kampf, rolle: ROLE_ORDER.includes(String(opts.rolle || "")) ? String(opts.rolle) : "", bereich, picked: kampf ? Number(kampf) : null, areas, fights };
 }
 
 /** The raid name for the heading: the raids the log covered, else the log's title (report.zone is only an id). */
@@ -46,7 +46,7 @@ function fightSelect(fights, state) {
         if (!g) groups.push(g = { boss: f.boss, list: [] });
         g.list.push(f);
     }
-    const opt = (f) => `<option value="${f.id}"${String(f.id) === state.kampf ? " selected" : ""}>${esc(`${fightName(f, tries.get(f.boss))} · ${outcome(f)}`)}</option>`;
+    const opt = (f) => `<option value="${esc(String(f.id))}"${String(f.id) === state.kampf ? " selected" : ""}>${esc(`${fightName(f, tries.get(f.boss))} · ${outcome(f)}`)}</option>`;
     const body = groups.map((g) => (g.list.length > 1 ? `<optgroup label="${esc(g.boss)}">${g.list.map(opt).join("")}</optgroup>` : opt(g.list[0]))).join("");
     return `<select name="kampf" data-autosubmit aria-label="Kampf"><option value="">Alle Kämpfe (${fights.length})</option>${body}</select>`;
 }

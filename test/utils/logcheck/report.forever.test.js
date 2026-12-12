@@ -55,8 +55,8 @@ describe("logcheck/report — a WoW Forever report", () => {
         expect(timeline.fights[1].deaths[0]).toMatchObject({ at: 60000, ability: "Doomfire", abilityId: 31944 });
         for (const f of timeline.fights) expect(f.totems).toBeNull();
         expect(bossUptimes.rows).toEqual([
-            { boss: "Wächter Eins", kill: true, faerie: 80, expose: 0, jWisdom: 50, jLight: 0 },
-            { boss: "Wächter Zwei", kill: true, faerie: 40, expose: 0, jWisdom: 25, jLight: 0 },
+            { fightId: 2, boss: "Wächter Eins", kill: true, faerie: 80, expose: 0, jWisdom: 50, jLight: 0 },
+            { fightId: 3, boss: "Wächter Zwei", kill: true, faerie: 40, expose: 0, jWisdom: 25, jLight: 0 },
         ]);
         expect(sunder).toEqual([{ name: "Brokk", type: "Warrior", total: 6, below5: 4 }]);
     });

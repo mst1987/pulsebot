@@ -63,6 +63,26 @@ describe("forever/areas — Debuffs", () => {
         expect(html).toContain("Rüstung zerreißen gibt es nur über alle Kämpfe.");
     });
 
+    test("rows with a fight id follow the id, not the order", () => {
+        const report = foreverReport();
+        report.bossUptimes.rows = [
+            { fightId: 3, boss: "Anetheron", kill: true, sunder: 90, curse: 0 },
+            { fightId: 1, boss: "Rage Winterchill", kill: false, sunder: 80, curse: 0 },
+        ];
+        const html = renderDebuffs(report, { picked: 3 });
+        expect(html).toContain("Anetheron");
+        expect(html).not.toContain("Rage Winterchill");
+        expect(html).not.toContain("lässt sich ein Kampf zuordnen");
+    });
+
+    test("rows without ids and a different count say they cannot be matched", () => {
+        const report = foreverReport();
+        report.bossUptimes.rows = report.bossUptimes.rows.slice(0, 2);
+        const html = renderDebuffs(report, { picked: 2 });
+        expect(html).toContain("Nicht jeder Zeile lässt sich ein Kampf zuordnen");
+        expect(renderDebuffs(report, { picked: null })).not.toContain("lässt sich ein Kampf zuordnen");
+    });
+
     test("nothing without data", () => {
         expect(renderDebuffs(foreverReport({ bossUptimes: {}, sunder: [] }), { picked: null })).toBe("");
     });

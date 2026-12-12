@@ -154,11 +154,23 @@
         return num ? "desc" : "asc";
     }
 
+    /**
+     * The link of a picker form: only the fields with a value, so a reset picker
+     * leaves no empty "?kampf=&rolle=" behind.
+     * @param {string} path
+     * @param {Array<{name: string, value: string}>} fields
+     */
+    function pickHref(path, fields) {
+        var qs = (fields || []).filter(function (f) { return f && f.name && f.value; })
+            .map(function (f) { return encodeURIComponent(f.name) + "=" + encodeURIComponent(f.value); }).join("&");
+        return path + (qs ? "?" + qs : "");
+    }
+
     var helpers = {
         csrfFrom: csrfFrom, errorText: errorText, reportIdOf: reportIdOf, reviewState: reviewState, reviewBody: reviewBody,
         phraseBody: phraseBody, phraseDoneText: phraseDoneText, mappingLabel: mappingLabel, statusLine: statusLine,
         previewText: previewText, progressText: progressText, sendResult: sendResult, viewTarget: viewTarget, cardVisible: cardVisible, rowVisible: rowVisible,
-        sortOrder: sortOrder, nextSortDir: nextSortDir,
+        sortOrder: sortOrder, nextSortDir: nextSortDir, pickHref: pickHref,
         STATE_LABEL: STATE_LABEL, STATE_TONE: STATE_TONE,
     };
     if (typeof module !== "undefined" && module.exports) module.exports = helpers;
@@ -228,7 +240,9 @@
     });
     document.addEventListener("change", function (e) {
         var sel = e.target.closest && e.target.closest("select[data-autosubmit]");
-        if (sel && sel.form) sel.form.submit();
+        if (!sel || !sel.form) return;
+        var fields = sel.form.querySelectorAll ? sel.form.querySelectorAll("select[name], input[name]") : [];
+        location.href = pickHref(location.pathname, Array.prototype.slice.call(fields));
     });
     document.addEventListener("click", function (e) {
         var b = e.target.closest("[data-copy]");

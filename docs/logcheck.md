@@ -160,14 +160,25 @@ Forever report too — the recommendations live only there.
   in `static/report.js` (`th[data-sort-key]` sorting, `select[data-autosubmit]`, `[data-copy]`).
 - **Query string** (`pageRoutes.viewOpts`): `kampf=<fight id>`, `rolle=tank|healer|melee|ranged|dps`,
   `bereich=fehler|debuffs|kaempfe` (empty = Vorbereitung), `ansicht=klassisch`. Unknown values fall back to
-  the default, so every view is a link to share.
+  the default (`rolle` too: only `ROLE_ORDER`), so every view is a link to share. The picker writes only filled
+  fields into the URL (`pickHref` in `report.js`).
 - **Preparation table:** flask and food are required, elixirs recommended; each counted as "x von N" over the
   raider's own boss fights (a picked fight judges that fight). Red under 70 %, yellow under 90 % (`RED`,
   `YELLOW`); potions are counted, never judged, and only over all fights. Items link to Wowhead (`power.js`
   tooltip); the item comes from the aura's English name in `foreverRaidPrep.json` (an aura without item links
   the spell). Missing = pale dashed icon (red required, yellow recommended), a weaker substitute = yellow
-  corner with "Ersatz, besser: …". Gear: quality frame, Wowhead link with `ench=`. A report from before the icon
-  lists shows its percentages.
+  corner with "Ersatz, besser: …". Gear: the slots with a gap as icons (quality frame, Wowhead link with
+  `ench=`, so the hover is Wowhead's item tooltip) plus our own text. Weapon: a word ("behandelt" / "fehlt"),
+  never the weapon's icon — there is no sourced mapping enchant → oil/stone item yet (`weaponEnchant` in
+  `stackingConsumables.js` keeps the enchant for it). A raider with no aura at all (`fights` and `used` empty, or
+  `getBuffs` failed) is **no data**: neutral "–" with a tooltip, never red, raider page "Keine Verbrauchsgüter im
+  Log."; with a fight picked he counts as present through an aura fight, a death in that fight, or no data. A
+  report from before the icon lists shows its percentages. Under 520 px the table rows become a grid (name on
+  its own line, all columns below it, gear as "N Lücken"); the other tables get a scroll shadow.
+- **Boss uptimes** rows carry `fightId`; `areas.js` matches them to the picked fight by id, by index only when the
+  counts agree, and says so below the table when a row has no fight.
+- **Recommendations link** on the raider page follows `playerPage.js`: reviewers (`canReview`) see it for every
+  recommendation, everyone else only for released ones (`approved === true`).
 - **Areas:** a tab only exists where its data does (`areasOf`); with one area there are no tabs. Friendly fire,
   interrupts and Sunder exist only over all fights (a note says so when a fight is picked); boss-uptime metrics
   that are 0 everywhere are left out.
