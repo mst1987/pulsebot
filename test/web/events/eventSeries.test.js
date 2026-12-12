@@ -444,6 +444,9 @@ describe("saving and the overview", () => {
         expect(row.series).toHaveLength(1);
         const [only] = row.series;
         expect(only).toMatchObject({ id: "cat1", leaderId: "", summary: "Mi 19:30 · SSC + TK 25er · 6 Tage vorher" });
+        // the raid picture of the template's leading instance, for the row on the page
+        expect(only.template).toMatchObject({ id: "tpl-ssc", instanceIds: ["ssc", "tk"] });
+        expect(only.template.art).toContain("serpentshrine-cavern");
         expect(only.upcoming).toHaveLength(4);
         expect(only.upcoming[0]).toMatchObject({ date: "2026-09-16", state: "due", previewName: "mi-16-09-ssc-tk" });
         expect(only.upcoming[0].naming.label).toMatch(/abgeleitet/);

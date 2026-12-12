@@ -11,7 +11,7 @@ const { tempStoreFile } = require("../../helpers/tempStore");
 const {
     normalizeColor, colorProblem, colorValue, usableUrl, normalizeImage, imageProblem, normalizeLook,
     leadInstance, ruleSetLook, lookOf, embedColor, embedImageFields, MAX_URL,
-    raidArtUrl, uploadedArtUrl, normalizeCategoryMessageLook, messageLookOf,
+    raidArtUrl, uploadedArtUrl, webRaidArt, normalizeCategoryMessageLook, messageLookOf,
 } = require("../../../src/services/events/embedLook");
 
 describe("Aussehen der Anmelde-Nachricht je Kategorie", () => {
@@ -145,6 +145,17 @@ describe("services/events/embedLook", () => {
                 variables.publicBaseUrl = "https://pulse.example";
                 const { mtime } = raidArtStore.saveArt("forever-barrow", JPEG);
                 expect(uploadedArtUrl("forever-barrow")).toBe(`https://pulse.example/raid-art/forever-barrow?v=${mtime}`);
+            });
+
+            it("zeigt im Web das hochgeladene Bild als Pfad dieses Servers, auch ohne https-Adresse", () => {
+                variables.publicBaseUrl = "http://localhost:3010";
+                const { mtime } = raidArtStore.saveArt("hyjal", JPEG);
+                expect(webRaidArt(["hyjal"])).toBe(`/raid-art/hyjal?v=${mtime}`);
+                expect(webRaidArt(["bt"])).toContain("black-temple-small.jpg");
+                raidArtStore.deleteArt("hyjal");
+                expect(webRaidArt(["hyjal"])).toContain("the-battle-for-mount-hyjal-small.jpg");
+                expect(webRaidArt([])).toBe("");
+                expect(webRaidArt(["gibtsnicht"])).toBe("");
             });
 
             it("fällt ohne https-Adresse oder nach dem Löschen auf das Zonenbild zurück", () => {

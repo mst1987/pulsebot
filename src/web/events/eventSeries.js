@@ -46,6 +46,7 @@ const { createEvent } = require("../../services/events/eventCreate");
 const { leaderOf, seriesIdOf, takesDate, withSeries } = require("../../services/events/seriesDates");
 const { templateVersionProblem } = require("../../services/categories/categoryEras");
 const { isCategoryActive } = require("../../services/categories/categoryLifecycle");
+const { webRaidArt } = require("../../services/events/embedLook");
 const WEEKDAY_SHORT = ["", "Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 const MIN_DAYS_BEFORE = 1;
 const MAX_DAYS_BEFORE = 28;
@@ -207,12 +208,13 @@ function planSeries(series, runs = {}, { now = Date.now(), count = 4, events = [
 
 /**
  * "SSC + TK 25er" — the template a series uses: its own, else the category's default. Looked up on the
- * series' server (#1076); `guildId` only counts for a series that has none stored.
+ * series' server (#1076); `guildId` only counts for a series that has none stored. `art`: the raid
+ * picture the series page shows in front of the row.
  */
 function templateFor(series, config = getConfig(), guildId = "") {
     const id = (series && series.raidTemplateId) || (config.categoryRaidTemplate || {})[series && series.categoryId] || "";
     const t = id ? getRaidTemplate((series && series.guildId) || guildId, id) : null;
-    return t ? { id: t.id, name: t.name || "", instanceIds: t.instanceIds || [], size: t.size || null, isDefault: !series.raidTemplateId } : null;
+    return t ? { id: t.id, name: t.name || "", instanceIds: t.instanceIds || [], size: t.size || null, isDefault: !series.raidTemplateId, art: webRaidArt(t.instanceIds) } : null;
 }
 
 /** "Mi + Sa 19:30 · SSC + TK 25er · 6 Tage vorher". Pure. */

@@ -50,7 +50,8 @@ export type SeriesDate = {
     messageError?: string;
 };
 
-export type SeriesTemplate = { id: string; name: string; instanceIds: string[]; size: number | null; isDefault?: boolean };
+/** `art`: the raid picture of its leading instance (an own upload, else Blizzard's zone art), "" without one. */
+export type SeriesTemplate = { id: string; name: string; instanceIds: string[]; size: number | null; isDefault?: boolean; art?: string };
 
 /** A stored series with its next dates. */
 export type SeriesEntry = EventSeries & {
