@@ -2112,6 +2112,41 @@ describe("web/apiRoutes/settings", () => {
                     expect(settingsStore.saveConfig).not.toHaveBeenCalled();
                 });
 
+                // #1169: Bot & Verbund edits the defaults by their own keys, whichever server is active
+                it("writes the defaults by their own keys with an active server, never the server's own value", async () => {
+                    activeGuildFor.mockReturnValue(MAIN);
+                    readJsonBody.mockResolvedValue({ botLanguageDefault: "EN", discordVisualsDefault: { setupImage: false, other: true } });
+                    await updateSettings({ headers: {} }, mockRes());
+                    expect(settingsStore.saveConfig).toHaveBeenCalledWith({ botLanguage: "en", discordVisuals: { setupImage: false } });
+                });
+
+                it("falls back to German for an unknown default language", async () => {
+                    activeGuildFor.mockReturnValue("");
+                    readJsonBody.mockResolvedValue({ botLanguageDefault: "fr" });
+                    await updateSettings({ headers: {} }, mockRes());
+                    expect(settingsStore.saveConfig).toHaveBeenCalledWith({ botLanguage: "de" });
+                });
+
+                it("lists the servers with an own value for full admins only (#1169)", async () => {
+                    settingsStore.getConfig.mockReturnValue(withDefault({
+                        [MAIN]: { versionOverrides: { tbc: { blizzardRealmSlug: "spineshatter" }, forever: { wclUrlTemplate: "https://x/{name}" } } },
+                    }));
+                    activeGuildFor.mockReturnValue(MAIN);
+                    const res = mockRes();
+                    await getSettings({}, res);
+                    const list = body(res).serverDeviations;
+                    expect(list).toEqual(expect.arrayContaining([
+                        expect.objectContaining({ guildId: PUGS, botLanguage: "de", realm: [], links: [] }),
+                        expect.objectContaining({ guildId: MAIN, realm: ["tbc"], links: ["forever"] }),
+                    ]));
+                    expect(list.find((s) => s.guildId === MAIN)).not.toHaveProperty("botLanguage");
+
+                    requireAdmin.mockReturnValue({ id: "7", isAdmin: false, access: { settings: { read: true, write: true } } });
+                    const limited = mockRes();
+                    await getSettings({}, limited);
+                    expect(body(limited).serverDeviations).toEqual([]);
+                });
+
                 it("still refuses a default write from a tab loaded on a server (409)", async () => {
                     activeGuildFor.mockReturnValue("");
                     readJsonBody.mockResolvedValue({ botLanguage: "en", serverSettingsGuildId: MAIN });
@@ -3397,10 +3432,14 @@ describe("web/apiRoutes/settings: content switch (#563)", () => {
         // only a full admin writes - reading stays open, the pages need it.
         it("lists the shared keys that only a full admin writes", () => {
             const { SHARED_WRITE_KEYS } = require("../../../../src/web/apiRoutes/system/settings");
-            expect([...SHARED_WRITE_KEYS].sort()).toEqual(["blizzard", "guildId", "hideOtherVersions", "mainVersion", "versionSettings"]);
+            expect([...SHARED_WRITE_KEYS].sort()).toEqual([
+                "blizzard", "botLanguageDefault", "discordVisualsDefault", "guildId", "hideOtherVersions", "mainVersion", "versionSettings",
+            ]);
         });
 
         it.each([
+            ["botLanguageDefault", "en"],
+            ["discordVisualsDefault", { setupImage: false }],
             ["blizzard", { region: "eu" }],
             ["mainVersion", "tbc"],
             ["hideOtherVersions", true],

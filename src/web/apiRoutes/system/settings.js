@@ -264,7 +264,10 @@ const FULL_ADMIN_KEYS = [...ACCESS_KEYS, ...CREDENTIAL_KEYS, ...GUILD_KEYS, ...T
 // not change what all servers use. The client leaves them out on System › Einstellungen.
 // `guildId` (#1072): the fallback home server, which no page sends; whoever moves it
 // decides which server counts as the home of everything without a server of its own.
-const SHARED_WRITE_KEYS = ["blizzard", "mainVersion", "hideOtherVersions", "versionSettings", "guildId"];
+// `botLanguageDefault`/`discordVisualsDefault` (#1169): the default language and pictures of
+// every server, edited under Bot & Verbund › Spielversionen whichever server is active - the
+// server page only shows them and sets its own value over them.
+const SHARED_WRITE_KEYS = ["blizzard", "mainVersion", "hideOtherVersions", "versionSettings", "guildId", "botLanguageDefault", "discordVisualsDefault"];
 
 // #1073 part B: what a settings writer bound to the active server (settingsBound: the server-admin
 // rank, anybody on a server without the mark) may send in a PATCH. A list of what is allowed,
@@ -565,6 +568,8 @@ const getSettings = withUser({}, async ({ user, req, res }) => {
         // One card per server (cheap: names, member counts, rights). The member
         // overlap needs a full member fetch and loads with the section itself.
         servers: user.isAdmin ? serverCards(config) : null,
+        // #1169: which servers set an own value over a default (Bot & Verbund). Full admins only.
+        serverDeviations: user.isAdmin ? serverDeviations(config) : [],
         // The full admin roles hold on every server (#925): their picker lists
         // the roles of all servers, named with their server. Full admins only.
         adminRoles: user.isAdmin ? adminRolesOf(config) : [],
@@ -652,6 +657,39 @@ function serverCards(config) {
     } catch (e) {
         console.warn("server status failed:", e.message);
         return { events: [] };
+    }
+}
+
+/**
+ * "Abweichende Server" of Bot & Verbund › Spielversionen › Standardwerte (#1169): every
+ * configured server that set an own value over a default - its language, its own picture
+ * switches, its realm or links per version (versionOverrides). Only servers with at least one;
+ * names from Discord (the label of the server list first). A failure reads as "none".
+ * @returns {Array<{ guildId: string, name: string, botLanguage?: "de"|"en",
+ *   discordVisuals?: Object<string, boolean>, realm: string[], links: string[] }>}
+ */
+function serverDeviations(config) {
+    try {
+        const names = new Map((typeof discord.listGuilds === "function" ? discord.listGuilds() || [] : []).map((g) => [g.id, g.name]));
+        const has = (value) => typeof value === "string" && value.trim() !== "";
+        return guildRoles.configuredGuildIds(config).map((gid) => {
+            const block = (config.serverSettings || {})[gid] || {};
+            const overrides = block.versionOverrides && typeof block.versionOverrides === "object" ? block.versionOverrides : {};
+            const versions = (fields) => Object.keys(overrides).filter((v) => fields.some((f) => has((overrides[v] || {})[f])));
+            const visuals = ownVisualsOf(block.discordVisuals);
+            const out = {
+                guildId: gid,
+                name: guildRoles.serverLabel(gid, config) || names.get(gid) || gid,
+                realm: versions(["blizzardRegion", "blizzardRealmSlug"]),
+                links: versions(["armoryUrlTemplate", "wclUrlTemplate"]),
+            };
+            if (block.botLanguage === "de" || block.botLanguage === "en") out.botLanguage = block.botLanguage;
+            if (Object.keys(visuals).length) out.discordVisuals = visuals;
+            return out;
+        }).filter((s) => s.botLanguage || s.discordVisuals || s.realm.length || s.links.length);
+    } catch (e) {
+        console.warn("server deviations failed:", e.message);
+        return [];
     }
 }
 
@@ -1264,6 +1302,9 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
         const before = ownVisualsOf(((getConfig().serverSettings || {})[server.guildId] || {}).discordVisuals);
         ownServer.discordVisuals = { ...before, ...sentVisuals };
     }
+    // #1169: the defaults of every server by their own keys (guarded above), whichever server is active
+    if (body.botLanguageDefault !== undefined) partial.botLanguage = String(body.botLanguageDefault || "").trim().toLowerCase() === "en" ? "en" : "de";
+    if (body.discordVisualsDefault && typeof body.discordVisualsDefault === "object") partial.discordVisuals = ownVisualsOf(body.discordVisualsDefault);
     if (Object.keys(ownServer).length) {
         const guildId = server ? server.guildId : "";
         if (!guildId || !settingGuildsOf(getConfig()).has(guildId)) {
