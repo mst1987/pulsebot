@@ -10,6 +10,7 @@
 //   availability:p:<categoryId>   "Enter attendance" → modal availability:mp:<categoryId>
 //   availability:l:<categoryId>   "My entries"       → the list with a delete select availability:del
 //   availability:<token>:c | :r   picker selects (character · spec, raids) — redraw
+//   availability:<token>:k        picker select of the server's raid categories (none picked = all) — redraw
 //   availability:<token>:d | :w   picker selects of the filter (weekdays, raid leaders and series) — redraw
 //   availability:<token>:save     save the entry (applies it, DM)
 //   availability:<token>:x        cancel
@@ -17,6 +18,8 @@
 // The picks live under the token for two hours (stores/availabilitySessionStore,
 // on disk, so a restart does not end them), only for the member who started —
 // a modal cannot carry them and a customId has 100 characters.
+// The picker is a card (Components V2, utils/discord/card.js), and so is every
+// answer that replaces it (saved, cancelled, expired) - V2 never edits back to an embed.
 const crypto = require("crypto");
 const { DateTime } = require("luxon");
 const {
@@ -28,6 +31,7 @@ const { VERSIONS } = require("../../config/gameVersions");
 const { TIMEZONE } = require("../../config/timezone");
 const { tr, serviceText, specLabel, dateLocale } = require("../i18n/botText");
 const { buildEmbed } = require("../discord/reply");
+const { card } = require("../discord/card");
 const { charactersOf } = require("../../services/signups/availabilityScope");
 const { filterOf, weekdayText, seriesText } = require("../../services/signups/availabilityFilter");
 
@@ -35,8 +39,6 @@ const PREFIX = "availability";
 // long enough to look up the raids in between; the picker survives a restart (availabilitySessionStore)
 const SESSION_TTL = 2 * 60 * 60 * 1000;
 const MAX_OPTIONS = 25;
-const COLOR_ABSENCE = 0xef4444;
-const COLOR_PRESENCE = 0x22c55e;
 const COLOR_PANEL = 0x38bdf8;
 
 const str = (v) => String(v === undefined || v === null ? "" : v).trim();
@@ -172,13 +174,36 @@ function readWhoValues(values) {
     return { leaderIds: of("l:"), seriesIds: of("s:") };
 }
 
+/** The card's accent: red for an absence, green for an attendance (card kinds, no colours of its own). */
+const kindOf = (kind) => (kind === "absence" ? "error" : "ok");
+
+/**
+ * The select of the server's raid categories (`categories` = [{ id, name }], the
+ * command finds them): those the entry counts for are picked, none picked means
+ * every category of the server. Left out with fewer than two to choose from.
+ */
+function categoryRow(token, session, categories, lang) {
+    const list = (categories || []).slice(0, MAX_OPTIONS);
+    if (list.length < 2) return null;
+    const scope = Array.isArray(session.scope) ? session.scope : [];
+    const picked = new Set(scope.flatMap((s) => (Array.isArray(s.categoryIds) ? s.categoryIds : [])).map(String));
+    return new ActionRowBuilder().addComponents(new StringSelectMenuBuilder()
+        .setCustomId(pickId(token, "k"))
+        .setPlaceholder(tr(lang, "Categories: all"))
+        .setMinValues(0)
+        .setMaxValues(list.length)
+        .addOptions(list.map((c) => ({
+            label: (plainCategoryName(c.name) || String(c.id)).slice(0, 100), value: String(c.id), default: picked.has(String(c.id)),
+        }))));
+}
+
 /**
  * The two selects of the filter (availabilityFilter.js): the weekdays, and the raid
  * leaders and series in one - nothing picked means all of them. `filters` are
- * filterOptions; not shown where there is nothing to choose between.
+ * filterOptions; the weekdays always show, the leaders and series as soon as there is one.
  */
 function filterRows(token, filter, filters, lang) {
-    if (!filters || !filters.useful) return [];
+    if (!filters) return [];
     const { weekdays, leaderIds, seriesIds } = filter;
     const rows = [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder()
         .setCustomId(pickId(token, "d"))
@@ -187,13 +212,13 @@ function filterRows(token, filter, filters, lang) {
         .setMaxValues(7)
         .addOptions([1, 2, 3, 4, 5, 6, 7].map((d) => ({ label: weekdayText(d, lang, "long"), value: String(d), default: weekdays.includes(d) }))))];
     const who = [
-        ...filters.series.map((s) => ({
+        ...(filters.series || []).map((s) => ({
             label: seriesText(s, lang).slice(0, 100),
             value: `s:${s.id}`,
             description: [s.weekdays.map((d) => weekdayText(d, lang)).join(", "), s.time].filter(Boolean).join(" ") || tr(lang, "Series"),
             default: seriesIds.includes(s.id),
         })),
-        ...filters.leaders.map((l) => ({ label: (l.name || l.id).slice(0, 100), value: `l:${l.id}`, description: tr(lang, "Raid leader"), default: leaderIds.includes(l.id) })),
+        ...(filters.leaders || []).map((l) => ({ label: (l.name || l.id).slice(0, 100), value: `l:${l.id}`, description: tr(lang, "Raid leader"), default: leaderIds.includes(l.id) })),
     ];
     // more than Discord shows: what is picked goes first, so it never falls out
     const shown = who.length > MAX_OPTIONS ? [...who.filter((o) => o.default), ...who.filter((o) => !o.default)].slice(0, MAX_OPTIONS) : who;
@@ -209,11 +234,14 @@ function filterRows(token, filter, filters, lang) {
 }
 
 /**
- * The picker after the modal: the period, for an attendance the character ·
- * spec select, the filter's selects (`filters` = filterOptions, `filterLabel` = the
- * filter in words), the raids of the period (all picked at first) and Save.
+ * The picker after the modal, a card: the period, for an attendance the character ·
+ * spec select, the server's raid categories (`categories`, categoryRow), the filter's
+ * selects (`filters` = filterOptions, `filterLabel` = the filter in words), the raids
+ * of the period (all picked at first) and Save - six rows at most.
  */
-function pickerPayload(token, session, raids, { profile, versions = null, notice = "", lang = "de", filters = null, filterLabel = "" } = {}) {
+function pickerPayload(token, session, raids, {
+    profile, versions = null, notice = "", lang = "de", filters = null, filterLabel = "", categories = [],
+} = {}) {
     const absence = session.kind === "absence";
     const selected = session.selected || raids.map((e) => e.id);
     const counts = { picked: selected.length, total: raids.length };
@@ -255,6 +283,8 @@ function pickerPayload(token, session, raids, { profile, versions = null, notice
                 })))));
         }
     }
+    const cats = categoryRow(token, session, categories, lang);
+    if (cats) rows.push(cats);
     rows.push(...filterRows(token, filterOf(session), filters, lang));
     if (raids.length) {
         const shown = raids.slice(0, MAX_OPTIONS);
@@ -270,20 +300,18 @@ function pickerPayload(token, session, raids, { profile, versions = null, notice
                 default: selected.includes(e.id),
             })))));
     }
-    rows.push(new ActionRowBuilder().addComponents(
-        new ButtonBuilder().setCustomId(pickId(token, "save"))
-            .setLabel(absence ? tr(lang, "Save absence") : tr(lang, "Save attendance"))
-            .setStyle(absence ? ButtonStyle.Danger : ButtonStyle.Success),
-        new ButtonBuilder().setCustomId(pickId(token, "x")).setLabel(tr(lang, "Cancel")).setStyle(ButtonStyle.Secondary),
-    ));
-    return {
-        content: "",
-        embeds: [buildEmbed({
-            title: absence ? tr(lang, "Enter absence") : tr(lang, "Enter attendance"),
-            description: lines.join("\n"), color: absence ? COLOR_ABSENCE : COLOR_PRESENCE,
-        })],
-        components: rows,
-    };
+    return card({
+        kind: kindOf(session.kind),
+        title: absence ? tr(lang, "Enter absence") : tr(lang, "Enter attendance"),
+        text: lines.join("\n"),
+        parts: rows,
+        buttons: [
+            new ButtonBuilder().setCustomId(pickId(token, "save"))
+                .setLabel(absence ? tr(lang, "Save absence") : tr(lang, "Save attendance"))
+                .setStyle(absence ? ButtonStyle.Danger : ButtonStyle.Success),
+            new ButtonBuilder().setCustomId(pickId(token, "x")).setLabel(tr(lang, "Cancel")).setStyle(ButtonStyle.Secondary),
+        ],
+    });
 }
 
 /** An attendance's characters as "Name · Spec, Name · Spec" (an older entry's single one too). */
@@ -329,15 +357,11 @@ function listPayload(entries, { categoryId = "", notice = "", lang = "de", place
     };
 }
 
-/** The answer after saving: the same summary the DM carries. */
+/** The answer after saving, a card in place of the picker: the same summary the DM carries. */
 function savedPayload(summary, { kind, dm, lang = "de" }) {
     const lines = [summary.description];
     if (dm === false) lines.push("", tr(lang, "⚠️ I could not send you a DM – are your DMs closed for this server?"));
-    return {
-        content: "",
-        embeds: [buildEmbed({ title: summary.title, description: lines.join("\n"), color: kind === "absence" ? COLOR_ABSENCE : COLOR_PRESENCE })],
-        components: [],
-    };
+    return card({ kind: kindOf(kind), title: summary.title, text: lines.join("\n") });
 }
 
 module.exports = {

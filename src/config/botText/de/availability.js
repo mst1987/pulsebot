@@ -67,6 +67,7 @@ module.exports = {
     "No raid in this period fits yet.": "In diesem Zeitraum passt noch kein Raid.",
     "Raids created later sign you off automatically when they fit: **{filter}**.": "Später eingestellte Raids melden dich nur ab, wenn sie dazu passen: **{filter}**.",
     "Raids created later sign you up automatically when they fit: **{filter}**.": "Später eingestellte Raids melden dich nur an, wenn sie dazu passen: **{filter}**.",
+    "Categories: all": "Kategorien: alle",
     "Raid days: all": "Raidtage: alle",
     "Raid leader or series: all": "Raidleiter oder Serie: alle",
     "Raid leader": "Raidleiter",

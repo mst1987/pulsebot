@@ -252,12 +252,12 @@ function absentFor(userId, event, { excludeId = "", config } = {}) {
 
 /**
  * Whether an entry was made at one category's panel: a single category, not
- * from the web (anybody can pick any category there). Such an absence signs
- * off whatever the raider roles say - the panel sits where only that
- * category's raiders are.
+ * from the web nor picked freely in the Discord picker ("pick" - anybody can
+ * pick any category there). Such an absence signs off whatever the raider
+ * roles say - the panel sits where only that category's raiders are.
  */
 function fromPanel(entry) {
-    if (entry.via === "web") return false;
+    if (entry.via === "web" || entry.via === "pick") return false;
     const scope = scopeOf(entry);
     return !!scope && scope.length === 1 && scope[0].categoryIds.length === 1;
 }
@@ -281,7 +281,8 @@ async function applyOutcome(entry, event, { now, config, members }) {
         // whatever the roles say (the panel sits where only that category's raiders are). One for every
         // category (/availability) leaves the raids of categories the raider is no raider of alone — quietly,
         // they were never theirs. So does one from the web dialog, category or not: anybody can pick any
-        // category there. Entries without `via` predate the web dialog and come from Discord.
+        // category there, and so does one whose categories were picked freely in the Discord picker (via "pick").
+        // Entries without `via` predate the web dialog and come from Discord.
         if (!fromPanel(entry) && !previous && !byOrga) {
             const access = await checkRaiderRole(event, entry.userId, { previous: null, config });
             if (access.error) return { ok: false, skipped: "not_raider" };

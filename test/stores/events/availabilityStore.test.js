@@ -21,12 +21,13 @@ describe("Einträge", () => {
         expect(store.listEntries({ userId: "someone" })).toEqual([]);
     });
 
-    it("merkt sich, wo ein Eintrag entstand (Panel/Web), Unbekanntes und Alt-Einträge als leer", () => {
+    it("merkt sich, wo ein Eintrag entstand (Panel/frei gewählt/Web), Unbekanntes und Alt-Einträge als leer", () => {
         expect(store.addEntry(entry({ via: "panel" })).entry.via).toBe("panel");
+        expect(store.addEntry(entry({ via: "pick" })).entry.via).toBe("pick");
         expect(store.addEntry(entry({ via: "web" })).entry.via).toBe("web");
         expect(store.addEntry(entry({ via: "irgendwo" })).entry.via).toBe("");
         expect(store.addEntry(entry()).entry.via).toBe("");
-        expect(store.VIAS).toEqual(["panel", "web"]);
+        expect(store.VIAS).toEqual(["panel", "pick", "web"]);
     });
 
     it("lehnt unvollständige Einträge ab", () => {

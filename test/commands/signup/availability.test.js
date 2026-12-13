@@ -6,6 +6,7 @@ const { DateTime } = require("luxon");
 const { TIMEZONE } = require("../../../src/config/timezone");
 const { answerOf } = require("../../helpers/signupMocks");
 const { cardText } = require("../../helpers/cardText");
+const { cardButtons, isCardPayload } = require("../../helpers/card");
 
 jest.mock("../../../src/stores/events/eventStore", () => require("../../helpers/signupMocks").eventStore());
 jest.mock("../../../src/stores/events/signupStore", () => require("../../helpers/signupMocks").signupStore());
@@ -81,9 +82,11 @@ const modalPayload = (i) => {
     expect(i.reply).not.toHaveBeenCalled();
     return i.editReply.mock.calls[0][0];
 };
-const componentIds = (payload) => payload.components.flatMap((row) => row.components.map((c) => c.data.custom_id).filter(Boolean));
+// the picker is a card, the list still rows of an embed: cardButtons reads both
+const componentIds = (payload) => cardButtons(payload).map((c) => c.custom_id).filter(Boolean);
 const tokenOf = (payload) => componentIds(payload).find((id) => /^availability:[a-f0-9]{8}:save$/.test(id)).split(":")[1];
-const raidSelect = (payload) => payload.components.map((r) => r.components[0]).find((c) => /:r$/.test(c.data.custom_id || ""));
+const raidSelect = (payload) => cardButtons(payload).find((c) => /:r$/.test(c.custom_id || ""));
+const controlOf = (payload, action) => cardButtons(payload).find((c) => new RegExp(`^availability:[a-f0-9]{8}:${action}$`).test(c.custom_id || ""));
 
 describe("/availability", () => {
     it("ist ein Befehl für alle mit gleichnamigen Knöpfen", () => {
@@ -140,7 +143,7 @@ describe("Abwesenheit", () => {
         expect(answerOf(picker).description).toContain("Reason: Urlaub");
         expect(answerOf(picker).description).toContain("Pick the raids to sign off from (2 of 2).");
         // only the panel's category, every raid picked at first
-        expect(raidSelect(picker).options.map((o) => [o.data.value, o.data.default])).toEqual([["eh-a", true], ["eh-b", true]]);
+        expect(raidSelect(picker).options.map((o) => [o.value, o.default])).toEqual([["eh-a", true], ["eh-b", true]]);
 
         const token = tokenOf(picker);
         const pick = select(`availability:${token}:r`, ["eh-b"]);
@@ -180,7 +183,7 @@ describe("Abwesenheit", () => {
         const who = select(`availability:${token}:w`, [`l:${LEAD}`]);
         await command.execute(who);
         const led = who.update.mock.calls[0][0];
-        expect(raidSelect(led).options.map((o) => [o.data.value, o.data.default])).toEqual([["eh-a", true]]);
+        expect(raidSelect(led).options.map((o) => [o.value, o.default])).toEqual([["eh-a", true]]);
         expect(answerOf(led).description).toContain(`when they fit: **${LEAD}**`);
 
         // a day nobody raids on: nothing fits, the leader stays chosen
@@ -285,7 +288,7 @@ describe("Anwesenheit", () => {
         await command.execute(modal);
         const picker = modalPayload(modal);
         expect(answerOf(picker).description).toContain("Character: **Zibbo** · Holy");
-        expect(raidSelect(picker).options.map((o) => o.data.value)).toEqual(["eh-a", "eh-b", "eh-c"]);
+        expect(raidSelect(picker).options.map((o) => o.value)).toEqual(["eh-a", "eh-b", "eh-c"]);
         const token = tokenOf(picker);
 
         const swap = select(`availability:${token}:c`, ["zibbowar|Warrior-Protection"]);
@@ -602,7 +605,7 @@ describe("Gemeinsame Raid-Zentrale (availability:<x>:h<12 hex>)", () => {
         const modal = submit(`availability:ma:${hub.id}`, { from: dayPlus(0), to: dayPlus(5), reason: "Urlaub" }, HERE);
         await command.execute(modal);
         const picker = modalPayload(modal);
-        const offered = raidSelect(picker).options.map((o) => o.data.value);
+        const offered = raidSelect(picker).options.map((o) => o.value);
         expect(offered).toEqual(["eh-h1", "eh-h2"]);
         const save = click(`availability:${tokenOf(picker)}:save`, HERE);
         await command.execute(save);
@@ -762,7 +765,7 @@ describe("Gemeinsame Raid-Zentrale (availability:<x>:h<12 hex>)", () => {
             const modal = submit(`availability:ma:${own.id}`, { from: dayPlus(0), to: dayPlus(5) }, HERE2);
             await command.execute(modal);
             const picker = modalPayload(modal);
-            expect(raidSelect(picker).options.map((o) => o.data.value)).toEqual(["eh-h3"]);
+            expect(raidSelect(picker).options.map((o) => o.value)).toEqual(["eh-h3"]);
             await command.execute(click(`availability:${tokenOf(picker)}:save`, HERE2));
             const [entry] = store.listEntries({ userId: ANNA });
             expect(entry).toMatchObject({ kind: "absence", scope: [{ guildId: "g2", categoryIds: [RAID_C] }] });
@@ -778,5 +781,135 @@ describe("Gemeinsame Raid-Zentrale (availability:<x>:h<12 hex>)", () => {
         await command.execute(i);
         const ids = componentIds(replyPayload(i));
         expect(ids).toEqual(expect.arrayContaining([`availability:a:${hub.id}`, `availability:p:${hub.id}`]));
+    });
+});
+
+describe("Kategorien, Raidleiter und Wochentage im Picker (availability:<token>:k)", () => {
+    const RAID_A = "300000000000000001";
+    const RAID_B = "300000000000000002";
+    let foreign;
+    beforeEach(() => {
+        mocks.access.config = {
+            guildId: "g1", botLanguage: "en", categoryIds: [RAID_A, RAID_B],
+            categoryVersion: { [RAID_A]: "tbc", [RAID_B]: "forever" }, serverSettings: { g1: { botLanguage: "en" } },
+        };
+        for (const [id, days, cat] of [["eh-k1", 2, RAID_A], ["eh-k2", 4, RAID_B]]) {
+            mocks.events.set(id, mocks.ownEvent({ id, title: `Raid ${id}`, categoryId: cat, startTime: sec() + days * DAY, signupDeadline: sec() + days * DAY - 3600 }));
+        }
+        foreign = jest.spyOn(availability, "foreignRaids").mockResolvedValue([]);
+    });
+    afterEach(() => foreign.mockRestore());
+
+    const openPicker = async (customId, fields = { from: dayPlus(0), to: dayPlus(5) }) => {
+        const modal = submit(customId, fields, HERE);
+        await command.execute(modal);
+        return modalPayload(modal);
+    };
+    const picked = (payload) => controlOf(payload, "k").options.filter((o) => o.default).map((o) => o.value);
+    const pickCategories = async (token, values) => {
+        const i = mockInteraction({ customId: `availability:${token}:k`, userId: ANNA, values, ...HERE });
+        await command.execute(i);
+        expect(i.deferUpdate).toHaveBeenCalled();
+        expect(i.update).not.toHaveBeenCalled();
+        return i.editReply.mock.calls[0][0];
+    };
+    const save = async (token) => command.execute(click(`availability:${token}:save`, HERE));
+
+    it("der Picker ist eine Karte mit den Kategorien des Servers, die eigene vorgehakt", async () => {
+        const picker = await openPicker(`availability:ma:${RAID_A}`);
+        // ephemeral through the deferReply of modalPayload
+        expect(isCardPayload(picker)).toBe(true);
+        expect(controlOf(picker, "k").options.map((o) => o.value)).toEqual([RAID_A, RAID_B]);
+        expect(picked(picker)).toEqual([RAID_A]);
+        // Raid days are always there, even without a leader or series to pick
+        expect(controlOf(picker, "d")).toBeTruthy();
+        // the own panel shows only its raiders: nothing is asked or hidden
+        expect(foreign).not.toHaveBeenCalled();
+        expect(raidSelect(picker).options.map((o) => o.value)).toEqual(["eh-k1"]);
+    });
+
+    it("am eigenen Panel unverändert gespeichert: via panel", async () => {
+        const picker = await openPicker(`availability:ma:${RAID_A}`);
+        await save(tokenOf(picker));
+        expect(store.listEntries({ userId: ANNA })[0]).toMatchObject({ scope: [{ guildId: "g1", categoryIds: [RAID_A] }], via: "panel" });
+    });
+
+    it("eine andere Kategorie: neuer Bereich, alle Raids neu gewählt, verborgene neu gefragt, gespeichert als via pick", async () => {
+        const picker = await openPicker(`availability:ma:${RAID_A}`);
+        const token = tokenOf(picker);
+        const next = await pickCategories(token, [RAID_A, RAID_B]);
+        expect(picked(next)).toEqual([RAID_A, RAID_B]);
+        expect(foreign).toHaveBeenCalledWith(ANNA, expect.objectContaining({ scope: [{ guildId: "g1", categoryIds: [RAID_A, RAID_B] }] }), expect.anything());
+        expect(raidSelect(next).options.map((o) => [o.value, o.default])).toEqual([["eh-k1", true], ["eh-k2", true]]);
+        await save(token);
+        expect(store.listEntries({ userId: ANNA })[0]).toMatchObject({ scope: [{ guildId: "g1", categoryIds: [RAID_A, RAID_B] }], via: "pick" });
+    });
+
+    it("blendet Raids aus, deren Raider man nicht ist, sobald die Kategorie frei gewählt ist", async () => {
+        foreign.mockResolvedValue(["eh-k2"]);
+        const picker = await openPicker(`availability:ma:${RAID_A}`);
+        const next = await pickCategories(tokenOf(picker), [RAID_B]);
+        expect(raidSelect(next)).toBeUndefined();
+        expect(picked(next)).toEqual([RAID_B]);
+    });
+
+    it("/availability hakt nichts vor (= alle), speichert als via pick", async () => {
+        const picker = await openPicker("availability:ma:");
+        expect(picked(picker)).toEqual([]);
+        expect(controlOf(picker, "k").placeholder).toBe("Categories: all");
+        const token = tokenOf(picker);
+        const none = await pickCategories(token, []);
+        expect(picked(none)).toEqual([]);
+        await save(token);
+        expect(store.listEntries({ userId: ANNA })[0]).toMatchObject({ scope: [{ guildId: "g1", categoryIds: [] }], via: "pick" });
+    });
+
+    it("lässt die Auswahl weg, wenn der Server nur eine Raid-Kategorie hat", async () => {
+        mocks.access.config = { ...mocks.access.config, categoryIds: [RAID_A] };
+        const picker = await openPicker(`availability:ma:${RAID_A}`);
+        expect(controlOf(picker, "k")).toBeUndefined();
+    });
+
+    it("Anwesenheit: der Charakter folgt der Version der gewählten Kategorien", async () => {
+        profiles.addCharacter(ANNA, { name: "Zibbo", className: "Priest", specs: [{ key: "Priest-Holy", gear: "ready" }] });
+        profiles.addCharacter(ANNA, { name: "Devi Res", className: "Mage", versionId: "forever", specs: [{ key: "Mage-Arcane", gear: "usable" }] });
+        const picker = await openPicker(`availability:mp:${RAID_A}`);
+        expect(controlOf(picker, "c").options.map((o) => o.label)).toEqual(["Zibbo \u00b7 Holy"]);
+        const token = tokenOf(picker);
+        const next = await pickCategories(token, [RAID_B]);
+        expect(controlOf(next, "c").options.map((o) => [o.label, o.default])).toEqual([["Devi Res \u00b7 Arcane", true]]);
+        // nothing picked = every category of the server: both versions
+        const all = await pickCategories(token, []);
+        expect(controlOf(all, "c").options.map((o) => o.label)).toEqual(["Zibbo \u00b7 Holy", "Devi Res \u00b7 Arcane"]);
+    });
+
+    it("Anwesenheit ohne passenden Charakter sagt es, statt einen fremden zu behalten", async () => {
+        profiles.addCharacter(ANNA, { name: "Zibbo", className: "Priest", specs: [{ key: "Priest-Holy", gear: "ready" }] });
+        const picker = await openPicker(`availability:mp:${RAID_A}`);
+        const next = await pickCategories(tokenOf(picker), [RAID_B]);
+        expect(answerOf(next).text).toContain("no character with a usable spec");
+    });
+
+    it("wirft Raidleiter und Serien weg, die der neue Bereich nicht mehr anbietet", async () => {
+        const picker = await openPicker(`availability:ma:${RAID_A}`);
+        const token = tokenOf(picker);
+        const dialog = require("../../../src/utils/signup/availabilityDialog");
+        const open = dialog.getSession(token, ANNA);
+        open.filter = { weekdays: [4], leaderIds: ["gone"], seriesIds: ["gone"] };
+        dialog.saveSession(token, open);
+        await pickCategories(token, [RAID_B]);
+        expect(dialog.getSession(token, ANNA).filter).toMatchObject({ weekdays: [4], leaderIds: [], seriesIds: [] });
+    });
+
+    it("Abbrechen und eine abgelaufene Auswahl antworten als Karte", async () => {
+        const picker = await openPicker(`availability:ma:${RAID_A}`);
+        const cancel = click(`availability:${tokenOf(picker)}:x`, HERE);
+        await command.execute(cancel);
+        expect(isCardPayload(cancel.update.mock.calls[0][0])).toBe(true);
+        expect(answerOf(cancel.update.mock.calls[0][0]).text).toContain("Cancelled");
+        const late = mockInteraction({ customId: `availability:${tokenOf(picker)}:k`, userId: ANNA, values: [RAID_B], ...HERE });
+        await command.execute(late);
+        expect(isCardPayload(late.update.mock.calls[0][0])).toBe(true);
+        expect(answerOf(late.update.mock.calls[0][0]).text).toContain("expired");
     });
 });

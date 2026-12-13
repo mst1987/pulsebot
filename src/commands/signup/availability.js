@@ -9,7 +9,11 @@
 //   availability:ma|mp:<categoryId>  the submitted modal → the raid picker (a session)
 //   availability:l:<categoryId>      "My entries"; availability:del:<categoryId> deletes one
 //   availability:<token>:c|r|save|x  the picker: character · spec, raids, save, cancel
+//   availability:<token>:k           the picker's categories of the entry's server (none picked = all of them):
+//                                    a new scope, the hidden raids asked anew (acknowledged first)
 //   availability:<token>:d|w         the picker's filter: weekdays, raid leaders and series (availabilityFilter.js)
+//
+// The picker and every answer that replaces it are cards (Components V2) - a V2 message never turns back into an embed.
 //   availability:r:<categoryId>      the organizer's "My raid": the category's next raid and the own signup
 //   availability:o:<categoryId>      the organizer's "Evaluation": the newest evaluation with an own character
 //   availability:b:<categoryId>      the organizer's guild bank: "Make a request" → with stock data the pick card
@@ -178,7 +182,7 @@ async function onModal(interaction, kind, categoryId, lang) {
     input.scope = categoryId ? panelScope(categoryId, config) : commandScope(interaction);
     let pick = null;
     if (kind === "presence") {
-        const versions = versionsFor(categoryId, config);
+        const versions = scopeVersions({ scope: input.scope, categoryId }, config);
         pick = defaultCharacter(profiles.getProfile(uid), versions[0], versions);
         if (!pick) return answer(noCharacterPayload(lang));
         Object.assign(input, { characters: [{ character: pick.key, spec: pick.spec }] });
@@ -186,7 +190,7 @@ async function onModal(interaction, kind, categoryId, lang) {
     const checked = availability.checkInput(uid, input, { config });
     if (checked.error) return answer(answerPayload(`⚠️ ${serviceText(lang, checked.error)}`, { lang, components: [retryButton(kind, categoryId, lang)] }));
     // every category (/availability) or a shared hub's: the raids of categories the raider is no raider of are not offered at all
-    const hidden = categoryId && !raidHubStore.isHubId(categoryId) ? [] : await availability.foreignRaids(uid, checked.value, { config });
+    const hidden = await hiddenRaids(uid, { ...checked.value, categoryId }, config);
     // the picker shows and changes one character: its fields beside the entry's list
     const first = checked.value.characters[0];
     const one = first ? { character: first.character, spec: first.spec, versionId: first.versionId } : {};
@@ -380,13 +384,115 @@ function offeredRaids(session, config) {
     return availability.raidsInRange(session, { config }).filter((e) => !hidden.has(e.id));
 }
 
+/** The server an entry of the picker counts on: its scope's (one server from Discord), "" when unknown. */
+const placeServer = (session) => String((Array.isArray(session.scope) && session.scope[0] && session.scope[0].guildId) || "");
+
+/** The raid categories of a server the picker offers (config.categoryIds there, the hub rule), in the settings' order. */
+const serverCategories = (guildId, config) => (guildId ? hubCategories({ guildId, categoryIds: config.categoryIds || [] }, config) : []);
+
+/** The categories an entry is limited to; [] = every category of its server. */
+const scopeCategories = (session) => (Array.isArray(session.scope) ? session.scope : []).flatMap((s) => s.categoryIds || []);
+
+/**
+ * The game versions an attendance of the picker may pick characters of: those of
+ * the categories it is limited to, else of every raid category of its server -
+ * the panel's (versionsFor) when neither tells.
+ */
+function scopeVersions(session, config) {
+    const cats = scopeCategories(session);
+    const ids = cats.length ? cats : serverCategories(placeServer(session), config);
+    const versions = [...new Set(ids.map((categoryId) => mainVersionFor({ categoryId, config })).filter(Boolean))];
+    return versions.length ? versions : versionsFor(session.categoryId, config);
+}
+
+/** The versions "Enter attendance" may pick characters of: the panel's place, else every raid category of the clicked server. */
+const clickVersions = (categoryId, interaction, config) => scopeVersions({ scope: categoryId ? panelScope(categoryId, config) : commandScope(interaction), categoryId }, config);
+
+/** Two scopes naming the same servers and categories (order aside). */
+function samePlace(a, b) {
+    const norm = (scope) => JSON.stringify((Array.isArray(scope) ? scope : [])
+        .map((s) => [String(s.guildId || ""), [...(s.categoryIds || [])].map(String).sort()])
+        .sort((x, y) => x[0].localeCompare(y[0])));
+    return norm(a) === norm(b);
+}
+
+/**
+ * Whether the entry still counts where its panel sits: a category's or shared hub's
+ * panel, its scope unchanged in the picker. Only then is it stored as made at the
+ * panel (via "panel") - an absence of one category from there signs off without a
+ * raider role check (availability.fromPanel); a category picked freely does not.
+ */
+function atPanel(session, config) {
+    const ref = session.categoryId;
+    if (!ref) return false;
+    if (raidHubStore.isHubId(ref)) return samePlace(session.scope, panelScope(ref, config));
+    // a category's panel: just its category (an older one without a resolvable server included)
+    const cats = scopeCategories(session);
+    return cats.length === 1 && cats[0] === String(ref);
+}
+
+/**
+ * The raids the picker leaves out: none at a category's own panel (only its raiders
+ * see it), else those of categories the raider is no raider of (asks Discord).
+ */
+async function hiddenRaids(uid, session, config) {
+    if (atPanel(session, config) && !raidHubStore.isHubId(session.categoryId)) return [];
+    return availability.foreignRaids(uid, session, { config });
+}
+
+/** The one character · spec the Discord picker carries (the web dialog takes several). */
+function setCharacter(session, option) {
+    Object.assign(session, {
+        character: option.character, characterKey: option.key, spec: option.spec, versionId: option.versionId,
+        characters: [{ character: option.character, spec: option.spec, versionId: option.versionId }],
+    });
+}
+
 function picker(token, session, config, lang, notice = "") {
     const raids = offeredRaids(session, config);
-    const versions = versionsFor(session.categoryId, config);
+    const categories = serverCategories(placeServer(session), config).map((id) => ({ id, name: categoryNameFor(id, { config }) || id }));
     return pickerPayload(token, session, raids, {
-        profile: profiles.getProfile(session.userId), versions, notice, lang,
+        profile: profiles.getProfile(session.userId), versions: scopeVersions(session, config), notice, lang, categories,
         filters: filterOptions(session, { config }), filterLabel: filterText(session, lang, { config }),
     });
+}
+
+/**
+ * The categories picked in the picker (none = every category of the server): a new
+ * scope, so other raids are offered - all picked again, the hidden ones asked anew,
+ * leaders and series no longer among the options dropped, and an attendance's
+ * character changed when its version plays none of them. Asks Discord, so the
+ * click is acknowledged first.
+ */
+async function onCategories(interaction, token, session, config, lang) {
+    await interaction.deferUpdate();
+    const uid = interaction.user.id;
+    const guildId = placeServer(session);
+    const offered = serverCategories(guildId, config);
+    const picked = new Set((interaction.values || []).map(String));
+    if (guildId && offered.length > 1) {
+        session.scope = [{ guildId, categoryIds: offered.filter((id) => picked.has(id)) }];
+        session.selected = null;
+        session.hidden = await hiddenRaids(uid, session, config);
+    }
+    let notice = "";
+    if (session.kind === "presence") {
+        const versions = scopeVersions(session, config);
+        if (!versions.includes(session.versionId)) {
+            const pick = defaultCharacter(profiles.getProfile(uid), versions[0], versions);
+            if (pick) setCharacter(session, pick);
+            else notice = `⚠️ ${tr(lang, "Your profile has no character with a usable spec for these raids yet – add one first.")}`;
+        }
+    }
+    // the options of the new scope alone (filterOptions keeps a chosen leader or series offered)
+    const filter = filterOf(session);
+    const options = filterOptions({ ...session, filter: { weekdays: filter.weekdays, leaderIds: [], seriesIds: [] } }, { config });
+    const leaders = new Set(options.leaders.map((l) => l.id));
+    const series = new Set(options.series.map((s) => s.id));
+    session.filter = filterOf({ filter: { ...filter, leaderIds: filter.leaderIds.filter((id) => leaders.has(id)), seriesIds: filter.seriesIds.filter((id) => series.has(id)) } });
+    saveSession(token, session);
+    await loadFilterOptions(session, { config });
+    return interaction.editReply(picker(token, session, config, lang, notice));
 }
 
 /**
@@ -416,17 +522,14 @@ async function onPicker(interaction, token, action, lang) {
         endSession(token);
         return interaction.update(answerUpdate(switchedOffText(lang), { lang }));
     }
+    if (action === "k") return onCategories(interaction, token, session, config, lang);
     if (action === "c") {
         const [key, spec] = String((interaction.values || [])[0] || "").split("|");
-        const option = characterOptions(profiles.getProfile(uid), versionsFor(session.categoryId, config))
+        const option = characterOptions(profiles.getProfile(uid), scopeVersions(session, config))
             .find((o) => o.key === key && o.spec === spec);
         if (option) {
             const changedVersion = option.versionId !== session.versionId;
-            Object.assign(session, {
-                character: option.character, characterKey: option.key, spec: option.spec, versionId: option.versionId,
-                // the one character the Discord picker carries (the web dialog takes several)
-                characters: [{ character: option.character, spec: option.spec, versionId: option.versionId }],
-            });
+            setCharacter(session, option);
             // another game version has other raids: start from all of them again
             if (changedVersion) session.selected = null;
             saveSession(token, session);
@@ -461,7 +564,8 @@ async function onPicker(interaction, token, action, lang) {
         }
         // nothing picked by hand = every raid offered (the hidden ones of other categories stay out)
         const eventIds = session.selected || ((session.hidden || []).length ? offeredRaids(session, config).map((e) => e.id) : undefined);
-        const result = await availability.createEntry(uid, input, { eventIds, config, via: "panel" });
+        // categories picked freely are no panel's: their absence keeps the raider role check (availability.fromPanel)
+        const result = await availability.createEntry(uid, input, { eventIds, config, via: atPanel(session, config) ? "panel" : "pick" });
         if (result.error) return interaction.editReply(picker(token, session, config, lang, `⚠️ ${serviceText(lang, result.error)}`));
         endSession(token);
         const summary = availability.entrySummary(result.entry, result.results, lang);
@@ -513,8 +617,7 @@ module.exports = {
         }
         if (action === "a") return interaction.showModal(periodModal("absence", categoryId, lang));
         if (action === "p") {
-            const versions = versionsFor(categoryId, config);
-            if (!characterOptions(profiles.getProfile(uid), versions).length) return ephemeral(interaction, noCharacterPayload(lang));
+            if (!characterOptions(profiles.getProfile(uid), clickVersions(categoryId, interaction, config)).length) return ephemeral(interaction, noCharacterPayload(lang));
             return interaction.showModal(periodModal("presence", categoryId, lang));
         }
         if (action === "ma" || action === "mp") return onModal(interaction, action === "ma" ? "absence" : "presence", categoryId, lang);
