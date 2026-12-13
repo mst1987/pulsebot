@@ -133,8 +133,10 @@ export default function WclGuildsSection({ value, activeGuildId, versions, chann
                             {rows.map((r, i) => {
                                 const key = wclGuildKey(r);
                                 const saved = savedByKey.get(key);
-                                // only a stored row can be fetched (the server reads it from the settings)
-                                const canFetch = !!saved && saved.interval === r.interval;
+                                // only a stored row can be fetched (the server reads it from the settings,
+                                // so a changed fallback channel would not be used yet)
+                                const canFetch = !!saved && saved.interval === r.interval
+                                    && (saved.fallbackChannelId || "") === (r.fallbackChannelId || "");
                                 const n = i + 1;
                                 return (
                                     <tr key={i}>

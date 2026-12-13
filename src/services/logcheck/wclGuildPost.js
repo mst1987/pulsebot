@@ -15,10 +15,12 @@
 // A size that is not unique, or two candidates in the raid's category or of the
 // size, count as no match.
 //
-// A log whose message is already stored (buttonMessageId) is never posted again;
-// the message is stored on the log (setButtonMessage), so a link posted by hand
-// in the same channel later finds it (logButtonExists). Best-effort: errors are
-// collected per log and logged, never thrown.
+// A log whose message is already stored (buttonMessageId) is never posted again
+// (read again right before each post); the message is stored on the log
+// (setButtonMessage), so a link posted by hand in the same channel later finds it
+// (logButtonExists), and its postPending mark is cleared. Bot offline or server
+// unavailable: nothing is posted, the marks stay for the next fetch.
+// Best-effort: errors are collected per log and logged, never thrown.
 const logStore = require("../../stores/loot/logStore");
 const discord = require("../discord/discord");
 const { logChannelsOf } = require("./logChannelSettings");
@@ -29,6 +31,7 @@ const logger = require("../../logger").child("wclGuildPost");
 
 // a size written into a name: "10er", "25-man", "40 man", "20 Spieler"
 const SIZE_IN_NAME = /(?:^|[^\d])(10|20|25|40)\s*-?\s*(?:er|man|spieler|players?)\b/gi;
+const OFFLINE_MESSAGE = "Discord nicht verbunden, Logs werden beim nächsten Abruf gepostet.";
 
 function settingsStore() {
     return require("../../stores/settings/settingsStore");
@@ -116,6 +119,15 @@ async function postGuildLogs(guildId, entry, logs) {
     const out = { posted: 0, skipped: 0, error: "" };
     const list = (Array.isArray(logs) ? logs : []).filter((l) => l && l.id);
     if (!guildId || !entry || !list.length) return out;
+    // Without the bot (web started alone, login failed) or with the server in an
+    // outage its channels and categories are unknown: a raid log would fall
+    // through to the fallback channel. Post nothing; the logs stay postPending
+    // and the next fetch catches them up (wclGuildSync.pendingLogs).
+    if (!discord.isOnline() || !discord.isGuildAvailable(guildId)) {
+        out.skipped = list.length;
+        out.error = OFFLINE_MESSAGE;
+        return out;
+    }
     const config = settingsStore().getConfig();
     const catMap = safeCategoryMap(guildId);
     const candidates = logChannelsOf(guildId, { config })
@@ -134,8 +146,17 @@ async function postGuildLogs(guildId, entry, logs) {
         }
     }
     const errors = [];
-    for (const log of fresh) {
-        if (log.buttonMessageId) { out.skipped++; continue; }
+    for (const loaded of fresh) {
+        // read again right before the post: the raids were awaited and an earlier
+        // post awaited Discord, meanwhile a link posted by hand may have stored its
+        // button message, or the log was deleted
+        const log = logStore.getLog(loaded.id);
+        if (!log) { out.skipped++; continue; }
+        if (log.buttonMessageId) {
+            if (log.postPending) logStore.setPostPending(log.id, false);
+            out.skipped++;
+            continue;
+        }
         const target = targetFor(log, { guildId, entry, candidates, events, config });
         if (!target) { out.skipped++; continue; }
         try {
@@ -147,6 +168,7 @@ async function postGuildLogs(guildId, entry, logs) {
                 doneSections: logStore.evaluatedSections(log),
             }), { guildId });
             logStore.setButtonMessage(log.id, { buttonChannelId: sent.channelId || target.channelId, buttonMessageId: sent.messageId });
+            logStore.setPostPending(log.id, false);
             out.posted++;
         } catch (e) {
             const msg = e && e.code === "wrong_guild" ? "Kanal gehört nicht zu diesem Server." : String((e && e.message) || e).slice(0, 120);

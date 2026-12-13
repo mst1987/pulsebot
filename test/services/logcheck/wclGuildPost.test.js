@@ -4,13 +4,17 @@
 // noted. raidContent and gameVersions are the real data; Discord and the stores
 // are stand-ins.
 let mockConfig;
+let mockLogs;
 jest.mock("../../../src/stores/settings/settingsStore", () => ({ getConfig: jest.fn(() => mockConfig) }));
 jest.mock("../../../src/stores/loot/logStore", () => ({
     getLog: jest.fn(() => null),
     evaluatedSections: jest.fn(() => ["consumes"]),
     setButtonMessage: jest.fn(),
+    setPostPending: jest.fn(),
 }));
 jest.mock("../../../src/services/discord/discord", () => ({
+    isOnline: jest.fn(() => true),
+    isGuildAvailable: jest.fn(() => true),
     getChannelCategoryMap: jest.fn(() => ({})),
     logButtonPayload: jest.fn((o) => ({ content: o.title, logId: o.logId })),
     postPayload: jest.fn(async (channelId) => ({ guildId: "g1", channelId, messageId: `m-${channelId}`, url: "u" })),
@@ -28,6 +32,12 @@ const post = require("../../../src/services/logcheck/wclGuildPost");
 
 const entry = (over = {}) => ({ versionId: "tbc", guildName: "Pulse", fallbackChannelId: "", ...over });
 const log = (over = {}) => ({ id: "L1", reportId: "R1", title: "Karazhan", link: "https://fresh.warcraftlogs.com/reports/R1", reportStart: 1000, ...over });
+// a log as the store holds it (postGuildLogs reads every log again before it posts)
+const stored = (over = {}) => {
+    const l = log(over);
+    mockLogs.set(l.id, l);
+    return l;
+};
 // two log channels in the categories "10er Raids" and "25er Raids"
 const channels = (map = {}) => {
     logChannelsOf.mockReturnValue([{ channelId: "c10", versionId: "tbc" }, { channelId: "c25", versionId: "" }]);
@@ -41,7 +51,10 @@ const channels = (map = {}) => {
 beforeEach(() => {
     jest.clearAllMocks();
     mockConfig = { serverSettings: {} };
-    logStore.getLog.mockReturnValue(null);
+    mockLogs = new Map();
+    logStore.getLog.mockImplementation((id) => mockLogs.get(id) || null);
+    discord.isOnline.mockReturnValue(true);
+    discord.isGuildAvailable.mockReturnValue(true);
     logChannelsOf.mockReturnValue([]);
     discord.getChannelCategoryMap.mockReturnValue({});
     loadMatchableEvents.mockResolvedValue({ events: [] });
@@ -125,18 +138,19 @@ describe("services/logcheck/wclGuildPost", () => {
     describe("postGuildLogs", () => {
         it("posts the button message straight into the channel and stores it on the log", async () => {
             channels();
-            const r = await post.postGuildLogs("g1", entry(), [log()]);
+            const r = await post.postGuildLogs("g1", entry(), [stored({ postPending: true })]);
             expect(r).toEqual({ posted: 1, skipped: 0, error: "" });
             expect(discord.logButtonPayload).toHaveBeenCalledWith({
                 logId: "L1", title: "Karazhan", link: "https://fresh.warcraftlogs.com/reports/R1", startMs: 1000, doneSections: ["consumes"],
             });
             expect(discord.postPayload).toHaveBeenCalledWith("c10", expect.objectContaining({ logId: "L1" }), { guildId: "g1" });
             expect(logStore.setButtonMessage).toHaveBeenCalledWith("L1", { buttonChannelId: "c10", buttonMessageId: "m-c10" });
+            expect(logStore.setPostPending).toHaveBeenCalledWith("L1", false);
         });
 
         it("reads the log anew (the auto link set its raid) and loads the raids only then", async () => {
             channels();
-            await post.postGuildLogs("g1", entry(), [log()]);
+            await post.postGuildLogs("g1", entry(), [stored()]);
             expect(loadMatchableEvents).not.toHaveBeenCalled();
 
             logStore.getLog.mockReturnValue(log({ eventId: "ev1" }));
@@ -161,9 +175,50 @@ describe("services/logcheck/wclGuildPost", () => {
             expect(discord.postPayload).not.toHaveBeenCalled();
         });
 
+        it("a log that got its message while the raids loaded (link posted by hand) is not posted", async () => {
+            channels();
+            stored({ eventId: "ev1", postPending: true });
+            loadMatchableEvents.mockImplementation(async () => {
+                mockLogs.set("L1", log({ eventId: "ev1", postPending: true, buttonMessageId: "m-hand" }));
+                return { events: [] };
+            });
+            await expect(post.postGuildLogs("g1", entry(), [log()])).resolves.toEqual({ posted: 0, skipped: 1, error: "" });
+            expect(discord.postPayload).not.toHaveBeenCalled();
+            expect(logStore.setPostPending).toHaveBeenCalledWith("L1", false);
+        });
+
+        it("a log deleted meanwhile is skipped, the others still go out", async () => {
+            channels();
+            stored({ id: "B" });
+            const r = await post.postGuildLogs("g1", entry(), [log({ id: "A" }), log({ id: "B" })]);
+            expect(r).toEqual({ posted: 1, skipped: 1, error: "" });
+            expect(discord.postPayload).toHaveBeenCalledTimes(1);
+            expect(logStore.setButtonMessage).toHaveBeenCalledWith("B", expect.anything());
+        });
+
+        it("Discord not connected: nothing posted, a note that the next fetch posts them", async () => {
+            channels();
+            discord.isOnline.mockReturnValue(false);
+            const r = await post.postGuildLogs("g1", entry({ fallbackChannelId: "999999999999" }), [stored({ postPending: true })]);
+            expect(r).toEqual({ posted: 0, skipped: 1, error: "Discord nicht verbunden, Logs werden beim nächsten Abruf gepostet." });
+            expect(discord.postPayload).not.toHaveBeenCalled();
+            expect(logStore.setPostPending).not.toHaveBeenCalled();
+        });
+
+        it("server unavailable (outage): no fallback post with an empty category map", async () => {
+            logChannelsOf.mockReturnValue([{ channelId: "c10", versionId: "tbc" }]);
+            discord.isGuildAvailable.mockReturnValue(false);
+            const r = await post.postGuildLogs("g1", entry({ fallbackChannelId: "999999999999" }), [stored({ postPending: true })]);
+            expect(r.posted).toBe(0);
+            expect(r.error).toMatch(/Discord nicht verbunden/);
+            expect(discord.isGuildAvailable).toHaveBeenCalledWith("g1");
+            expect(discord.postPayload).not.toHaveBeenCalled();
+            expect(discord.getChannelCategoryMap).not.toHaveBeenCalled();
+        });
+
         it("no target and no fallback channel: not posted", async () => {
             channels();
-            await expect(post.postGuildLogs("g1", entry(), [log({ title: "Pulse Mittwoch" })])).resolves.toEqual({ posted: 0, skipped: 1, error: "" });
+            await expect(post.postGuildLogs("g1", entry(), [stored({ title: "Pulse Mittwoch" })])).resolves.toEqual({ posted: 0, skipped: 1, error: "" });
             expect(discord.postPayload).not.toHaveBeenCalled();
         });
 
@@ -173,7 +228,7 @@ describe("services/logcheck/wclGuildPost", () => {
                 cc: { name: "logs", categoryId: "kc", categoryName: "10er Classic" },
                 c10: { name: "logs", categoryId: "k10", categoryName: "10er Raids" },
             });
-            await post.postGuildLogs("g1", entry(), [log()]);
+            await post.postGuildLogs("g1", entry(), [stored()]);
             expect(discord.postPayload).toHaveBeenCalledWith("c10", expect.anything(), { guildId: "g1" });
         });
 
@@ -182,11 +237,14 @@ describe("services/logcheck/wclGuildPost", () => {
             discord.postPayload
                 .mockRejectedValueOnce(Object.assign(new Error("Kanal liegt auf einem anderen Server."), { code: "wrong_guild" }))
                 .mockRejectedValueOnce(new Error("Missing Access"));
-            const r = await post.postGuildLogs("g1", entry(), [log({ id: "A" }), log({ id: "B" }), log({ id: "C" })]);
+            const r = await post.postGuildLogs("g1", entry(), [stored({ id: "A" }), stored({ id: "B" }), stored({ id: "C" })]);
             expect(r.posted).toBe(1);
             expect(r.error).toBe("2 Log(s) nicht gepostet: Kanal gehört nicht zu diesem Server.");
             expect(logStore.setButtonMessage).toHaveBeenCalledTimes(1);
             expect(logStore.setButtonMessage).toHaveBeenCalledWith("C", expect.anything());
+            // the failed ones keep their mark for the next fetch
+            expect(logStore.setPostPending).toHaveBeenCalledTimes(1);
+            expect(logStore.setPostPending).toHaveBeenCalledWith("C", false);
         });
 
         it("nothing to do without a server, an entry or logs", async () => {
@@ -199,7 +257,7 @@ describe("services/logcheck/wclGuildPost", () => {
         it("a broken category map counts as no categories", async () => {
             logChannelsOf.mockReturnValue([{ channelId: "c10", versionId: "tbc" }]);
             discord.getChannelCategoryMap.mockImplementation(() => { throw new Error("no cache"); });
-            const r = await post.postGuildLogs("g1", entry({ fallbackChannelId: "999999999999" }), [log()]);
+            const r = await post.postGuildLogs("g1", entry({ fallbackChannelId: "999999999999" }), [stored()]);
             expect(r.posted).toBe(1);
             expect(discord.postPayload).toHaveBeenCalledWith("999999999999", expect.anything(), { guildId: "g1" });
         });

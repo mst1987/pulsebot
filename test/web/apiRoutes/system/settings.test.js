@@ -759,6 +759,42 @@ describe("web/apiRoutes/settings", () => {
                     expect(settingsStore.saveConfig).not.toHaveBeenCalled();
                 });
 
+                describe("the fallback channel", () => {
+                    const row = (fallbackChannelId) => ({ versionId: "tbc", guildName: "Pulse", realm: "Thunderstrike", region: "EU", interval: 60, fallbackChannelId });
+                    const cache = (entries) => discord.getClient.mockReturnValue({ channels: { cache: new Map(entries) } });
+                    beforeEach(() => activeGuildFor.mockReturnValue("guild-1"));
+                    afterEach(() => discord.getClient.mockReturnValue(null));
+
+                    it("refuses a newly named channel of another server, for a full admin too", async () => {
+                        cache([["555555555555", { guildId: "guild-2" }]]);
+                        const res = await patch("/api/settings", { serverSettingsGuildId: "guild-1", wclGuilds: [row("555555555555")] });
+                        expect(res.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
+                        expect(json(res).error.code).toBe("other_server");
+                        expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+                    });
+
+                    it("saves a channel of this server", async () => {
+                        cache([["444444444444", { guildId: "guild-1" }]]);
+                        const res = await patch("/api/settings", { serverSettingsGuildId: "guild-1", wclGuilds: [row("444444444444")] });
+                        expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                        expect(settingsStore.saveConfig.mock.calls.at(-1)[0].serverSettings["guild-1"].wclGuilds[0].fallbackChannelId).toBe("444444444444");
+                    });
+
+                    it("a settings writer who is not a full admin cannot send the list at all", async () => {
+                        auth.getUser.mockReturnValue({ id: "7", name: "Bob", isAdmin: false, access: { ...emptyAccess(), settings: { read: true, write: true } } });
+                        const res = await patch("/api/settings", { serverSettingsGuildId: "guild-1", wclGuilds: [row("666666666666")] });
+                        expect(res.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
+                        expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+                    });
+
+                    it("keeps a stored channel even while the bot cannot place it", async () => {
+                        settingsStore.getConfig.mockReturnValue({ ...knownServers("guild-1"), serverSettings: { "guild-1": { wclGuilds: [{ ...stored, fallbackChannelId: "777777777777" }] } } });
+                        cache([["777777777777", { guildId: "guild-2" }]]);
+                        const res = await patch("/api/settings", { serverSettingsGuildId: "guild-1", wclGuilds: [row("777777777777")] });
+                        expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                    });
+                });
+
                 it("a save without the list leaves it alone and sends none back", async () => {
                     activeGuildFor.mockReturnValue("guild-1");
                     // #924: officerRoleId is per server now, so a global key stands in for "another field"

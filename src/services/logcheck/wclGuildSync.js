@@ -3,7 +3,8 @@
 // new reports. A new report becomes a log of that server and version exactly
 // like a link posted in a log channel (logStore.saveLog + autoLinkLogs, no
 // evaluation); a report the bot already knows creates nothing. A new, recent
-// log is then posted into the server's matching log channel (wclGuildPost.js).
+// log is then posted into the server's matching log channel (wclGuildPost.js);
+// one it could not post (Discord down) stays marked and the next fetch retries.
 //
 // One run at a time (a run still going when the next minute comes is joined,
 // not doubled), one fetch per entry at a time (the page's "Jetzt abrufen" joins
@@ -129,10 +130,12 @@ async function fetchAndStore(guildId, entry, now) {
             channelVersionId: entry.versionId,
         });
         if (!log) continue;
-        if (Number(r.start) > 0) logStore.setReportStart(log.id, r.start);
+        const reportStart = Number(r.start) || 0;
+        if (reportStart > 0) logStore.setReportStart(log.id, r.start);
         // saveLog runs synchronously right after getByReportId, so this is a new log
         found++;
-        fresh.push({ log, start: Number(r.start) || 0 });
+        fresh.push({ log, start: reportStart });
+        if (isPostable(entry, reportStart, now)) logStore.setPostPending(log.id, true);
     }
     if (found) {
         try {
@@ -145,16 +148,51 @@ async function fetchAndStore(guildId, entry, now) {
 }
 
 /**
- * Post the new logs into the server's log channel (wclGuildPost.js), after the
- * auto link so a log of a raid finds the raid's channel. Not on the first fetch
- * of an entry (it brings up to 14 days of old raids at once) and not a report
- * that started more than LOOKBACK_MS ago. Each log only once: the fetch of an
- * entry is joined (inFlight), and a log that is new here was created by this
- * fetch. Never throws: a failure is only a note in the result.
+ * Whether a log this fetch creates is one the post owes its channel: not on the
+ * first fetch of an entry (it brings up to 14 days of old raids at once) and not
+ * a report that started more than LOOKBACK_MS ago.
+ */
+function isPostable(entry, start, now) {
+    return Number(entry && entry.lastSuccessAt) > 0 && start > 0 && now - start <= LOOKBACK_MS;
+}
+
+/**
+ * The logs of this entry the post still owes (postPending): marked by an earlier
+ * fetch of this server and version but never posted (Discord was down, the
+ * server unavailable). A mark older than LOOKBACK_MS is dropped instead - such a
+ * late post would only be noise. Only marked logs, so logs fetched before the
+ * post existed (or on a first fetch) are never posted afterwards.
+ */
+function pendingLogs(guildId, entry, now) {
+    const out = [];
+    for (const log of logStore.listLogs()) {
+        if (!log || !log.postPending || log.source !== "guild") continue;
+        if ((log.postGuildId || log.guildId) !== guildId || log.channelVersionId !== entry.versionId) continue;
+        const start = Number(log.reportStart) || 0;
+        if (log.buttonMessageId || !(start > 0) || now - start > LOOKBACK_MS) {
+            logStore.setPostPending(log.id, false);
+            continue;
+        }
+        out.push(log);
+    }
+    return out;
+}
+
+/**
+ * Post the marked logs into the server's log channel (wclGuildPost.js), after
+ * the auto link so a log of a raid finds the raid's channel: the new ones of this
+ * fetch plus the ones an earlier fetch could not post. Each log only once: the
+ * fetch of an entry is joined (inFlight), the post re-reads every log right
+ * before it posts and clears the mark. Never throws: a failure is only a note in
+ * the result.
  */
 async function postNew(guildId, entry, fresh, now) {
-    if (!fresh.length || !(Number(entry.lastSuccessAt) > 0)) return { posted: 0, postError: "" };
-    const recent = fresh.filter((f) => f.start > 0 && now - f.start <= LOOKBACK_MS).map((f) => f.log);
+    if (!(Number(entry.lastSuccessAt) > 0)) return { posted: 0, postError: "" };
+    const freshIds = new Set(fresh.map((f) => f.log.id));
+    const recent = fresh.filter((f) => isPostable(entry, f.start, now)).map((f) => f.log);
+    for (const log of pendingLogs(guildId, entry, now)) {
+        if (!freshIds.has(log.id)) recent.push(log);
+    }
     if (!recent.length) return { posted: 0, postError: "" };
     try {
         const r = await require("./wclGuildPost").postGuildLogs(guildId, entry, recent);

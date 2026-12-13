@@ -3,7 +3,7 @@ jest.mock("fs", () => require("../../helpers/memoryFs").memoryFs());
 
 const fs = require("fs");
 const {
-    listLogs, logsBetween, playedAtOf, getLog, getByReportId, getByReportRefId, saveLog, setButtonMessage,
+    listLogs, logsBetween, playedAtOf, getLog, getByReportId, getByReportRefId, saveLog, setButtonMessage, setPostPending,
     markEvaluated, evaluatedSections, clearEvaluation, clearSection, setLogTitle, setReportStart, setLogRaids, deleteLog,
     linkEvent, unlinkEvent, listLogsForEvent, migrateGuilds,
 } = require("../../../src/stores/loot/logStore.js");
@@ -69,6 +69,21 @@ describe("stores/loot/logStore", () => {
 
         it("returns null for an unknown id", () => {
             expect(setButtonMessage("nope", {})).toBeNull();
+        });
+    });
+
+    describe("setPostPending", () => {
+        it("sets and clears the mark, and a refresh via saveLog keeps it", () => {
+            const a = saveLog(base());
+            expect(setPostPending(a.id, true).postPending).toBe(true);
+            saveLog(base({ title: "Refresh" }));
+            expect(getLog(a.id).postPending).toBe(true);
+            setPostPending(a.id, false);
+            expect("postPending" in getLog(a.id)).toBe(false);
+        });
+
+        it("returns null for an unknown id", () => {
+            expect(setPostPending("nope", true)).toBeNull();
         });
     });
 

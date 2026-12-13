@@ -2,7 +2,7 @@
 // rows of the active server, saved with the server the page loaded, "Jetzt
 // abrufen" only for a stored row, a switched tab gets the server_switched toast.
 import { useState } from "react";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../../../api";
@@ -132,16 +132,24 @@ describe("WclGuildsSection (#922)", () => {
     it("the fallback channel is picked by name (no channel = not posted) and saved with the row", async () => {
         const user = userEvent.setup();
         vi.mocked(api.updateSettings).mockResolvedValue({ wclGuilds: [{ ...SAVED, fallbackChannelId: "222222222222" }] } as never);
-        show();
+        const { onSaved } = show();
         expect(fallbackPicker()).toHaveValue("");
         expect((fallbackPicker() as HTMLSelectElement).options[0]).toHaveTextContent(t("settings.wclGuilds.fallbackNone"));
         await user.selectOptions(fallbackPicker(), "222222222222");
-        expect(fetchButton()).toBeEnabled();
+        // the fetch would still post with the stored (old) fallback: save first
+        expect(fetchButton()).toBeDisabled();
         await user.click(saveButton());
         expect(api.updateSettings).toHaveBeenCalledWith({
             wclGuilds: [{ versionId: "tbc", guildName: "Pulse", realm: "Thunderstrike", region: "EU", interval: 60, fallbackChannelId: "222222222222" }],
             serverSettingsGuildId: "g1",
         });
+        await waitFor(() => expect(onSaved).toHaveBeenCalledWith([{ ...SAVED, fallbackChannelId: "222222222222" }]));
+    });
+
+    it("a stored fallback channel that matches the row can be fetched", () => {
+        show([{ ...SAVED, fallbackChannelId: "222222222222" }]);
+        expect(fallbackPicker()).toHaveValue("222222222222");
+        expect(fetchButton()).toBeEnabled();
     });
 
     it("an older stored row without the field counts as no fallback channel", () => {
