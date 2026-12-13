@@ -297,7 +297,7 @@
         "recreate": "Neu erstellen",
         "create": "Erstellen",
         "addKey": "Schlüssel hinterlegen",
-        "noKey": "Ohne Anthropic-Schlüssel (Einstellungen › Verbindungen) gibt es keine KI-Begründung.",
+        "noKey": "Ohne Anthropic-Schlüssel (Bot & Verbund › Zugangsdaten) gibt es keine KI-Begründung.",
         "outdated": "zu Version {version} – veraltet",
         "version": "Version {version}",
         "none": "Noch keine Begründung für dieses Setup."

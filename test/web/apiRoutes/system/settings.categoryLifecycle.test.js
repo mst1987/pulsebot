@@ -101,9 +101,9 @@ describe("web/apiRoutes/settings: categories per server (#925)", () => {
             seen.push([res.writeHead.mock.calls[0][0], json(res).error && json(res).error.code]);
         }
         expect(seen).toEqual(tries.map(() => [403, "other_server"]));
-        // #957: the reminder rules are full admins' only - even its own server's
-        const reminders = await patch("/api/settings", { categoryReminders: FOREIGN.categoryReminders });
-        expect([reminders.writeHead.mock.calls[0][0], json(reminders).error.code]).toEqual([403, "forbidden"]);
+        // #1169: settings write keeps the reminder rules of its own server - another server's category stays closed
+        const reminders = await patch("/api/settings", { categoryReminders: { ...FOREIGN.categoryReminders, far: { missingHours: 6, signedHours: 0, target: "event" } } });
+        expect([reminders.writeHead.mock.calls[0][0], json(reminders).error.code]).toEqual([403, "other_server"]);
         expect(settingsStore.saveConfig).not.toHaveBeenCalled();
         // #1073 part B: bound to the server like the rank - a map without "far" keeps "far", it removes nothing
         settingsStore.saveConfig.mockImplementation((cfg) => cfg);

@@ -119,7 +119,7 @@ export function RaidsheetsSection({ sheets, onChanged }: {
                                 <tr key={s.id}>
                                     <td><strong>{s.name || t("settings.noName")}</strong></td>
                                     <td className="small">{s.sheetName || "—"}</td>
-                                    <td className="small">{s.keywords.length ? s.keywords.join(", ") : "—"}</td>
+                                    <td className="small rsh-kw">{s.keywords.length ? s.keywords.join(", ") : "—"}</td>
                                     <td className="cell-act">
                                         {s.spreadsheetId && (
                                             <a className="ibtn sm" target="_blank" rel="noopener noreferrer" aria-label={t("settings.raidsheets.open")} data-tip={t("settings.raidsheets.open")}

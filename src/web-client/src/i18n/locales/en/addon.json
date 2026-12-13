@@ -56,7 +56,7 @@
         "exe": "Start the exe. Windows may ask the first time: \"More info\", then \"Run anyway\"."
     },
     "settings": {
-        "sectionSub": "Which addons the page \"Addons\" offers: repo on GitHub, release files, game versions. Private repos need the GitHub token under Connections.",
+        "sectionSub": "Which addons the page \"Addons\" offers: repo on GitHub, release files, game versions. Private repos need the GitHub token under Bot & network › Credentials.",
         "note": "Members download through the EventHelper, never directly from GitHub.",
         "new": "Add addon",
         "editTitle": "Edit {name}",
@@ -94,7 +94,7 @@
         "deleteAsk": "Remove {name}?",
         "deleteText": "The page \"Addons\" no longer offers it. The repo on GitHub stays as it is.",
         "tokenHint": "Private addons need the GitHub token.",
-        "toConnections": "To the connections",
+        "toConnections": "To the credentials",
         "restore": "Restore defaults",
         "restoreTip": "Resets the list to the three own addons: LevelHelper, ProfessionKit and EventHelper Sync.",
         "restoreAsk": "Restore the default addons?",

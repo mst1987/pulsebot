@@ -21,7 +21,7 @@ import PartHead from "../../../components/ui/layout/PartHead";
 import RaidLoader from "../../../components/ui/layout/RaidLoader";
 import { AdminOnlyBadge } from "../../../components/settings/settingsUi";
 
-// Einstellungen → Verbindungen → Discord-Server, part "Rollen & Onboarding" (#906).
+// Bot & Verbund → Server & Verbund, part "Rollen & Onboarding" (#906).
 // For a PuG server: version and class roles, the PuG categories closed to everyone
 // without the version role, and the two onboarding questions. The page shows wanted
 // next to actual; only "In Discord übernehmen" (after a preview) writes. A switch per

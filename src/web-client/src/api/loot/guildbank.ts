@@ -3,7 +3,7 @@ import { get, send } from "../client";
 // ── Gildenbank ───────────────────────────────────────────────────────────────
 // The guild bank stock the addon uploads (src/web/apiRoutes/loot/guildBank.js): the
 // page "Gildenbank" (#632) and the assignment of a bank to a Discord server in
-// Einstellungen → Verbindungen.
+// Bot & Verbund → Zugangsdaten.
 
 /** What the orga decided for an item; "new" only ever comes from a scan. */
 export type GuildBankStatus = "new" | "hide" | "show" | "give";

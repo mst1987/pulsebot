@@ -1,4 +1,4 @@
-// Einstellungen → Server → Top-Items (#952, variant B "Boss-Schalter"): raids
+// Server-Einstellungen → Spielversion → Top-Items (#952, variant B "Boss-Schalter"): raids
 // and bosses with "n gewählt" on the left, the whole loot of one boss with a
 // switch per item on the right; a switch saves at once for the loaded server.
 import { screen, waitFor, within } from "@testing-library/react";

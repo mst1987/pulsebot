@@ -25,7 +25,7 @@ import "../../../styles/addon.css";
 // { addonDownloads } - the server refuses it next to anything else, so no other
 // save can ever wipe it), full admins only like the GitHub token it is fetched
 // with. "Standard wiederherstellen" sends { addonDownloadsReset: true }. The
-// token itself lives under Verbindungen; this section only says whether it is set.
+// token itself lives under Bot & Verbund › Zugangsdaten; this section only says whether it is set.
 // Under the list: the download centre in Discord (AddonCenterCard, its own route).
 
 type Version = { id: string; label: string; short: string };
@@ -183,7 +183,7 @@ export default function AddonsSection({ data, onConfig }: {
                 <div className="conn-status mid dlp-token-hint">
                     <Badge tone="mid" icon={<WarnIcon />}>{t("settings.state.tokenMissing")}</Badge>
                     <span>{t("addon.settings.tokenHint")}</span>
-                    <Link className={buttonClass("ghost", "sm")} to="/settings/all?section=verbindungen">{t("addon.settings.toConnections")}</Link>
+                    <Link className={buttonClass("ghost", "sm")} to="/settings/all?section=zugangsdaten">{t("addon.settings.toConnections")}</Link>
                 </div>
             )}
             <ListSection

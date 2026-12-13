@@ -13,6 +13,7 @@ import RolePermissionsEditor from "../access/RolePermissions";
 import CategoryMatrix from "../categories/CategoryMatrix";
 import BotCommandAccess from "../access/BotCommandAccess";
 import DiscordServersSection from "../discord/SettingsDiscordServers";
+import RemindersPart from "../discord/SettingsReminders";
 
 vi.mock("../../../api", async (orig) => ({
     ...(await orig<typeof import("../../../api")>()),
@@ -53,7 +54,7 @@ describe("the Einstellungen panels in English", () => {
                 crumb="Access"
             />,
         );
-        expect(screen.getByText("Permissions")).toBeInTheDocument();
+        expect(screen.getByText("Access")).toBeInTheDocument();
         expect(screen.getByText("Full admins")).toBeInTheDocument();
         expect(screen.getByText("Everyone signed in")).toBeInTheDocument();
         expect(screen.getByText("1 × read · 0 × write")).toBeInTheDocument();
@@ -111,16 +112,18 @@ describe("the Einstellungen panels in English", () => {
         vi.mocked(api.getDiscordServers).mockResolvedValue(data);
         renderPage(<DiscordServersSection onConfig={noop} crumb="Connections" />);
         expect(await screen.findByText("No server yet — add the Discord your raids run on.")).toBeInTheDocument();
-        expect(screen.getByText("Add a server first, then its channels can be picked.")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Add server" })).toBeInTheDocument();
         expect(screen.getByText("0 servers")).toBeInTheDocument();
-        // design B: the tabs in English, the links and the reminders behind their own tab
+        // design B: the tabs in English, the links behind their own tab (the reminders moved to Categories, #1169)
         expect(screen.getByRole("tablist", { name: "Parts of the Discord servers" })).toBeInTheDocument();
-        expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Servers0", "Links0", "Roles", "Reminders"]);
+        expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Servers0", "Links0", "Roles"]);
         fireEvent.click(screen.getByRole("tab", { name: /^Links/ }));
         expect(await screen.findByText("No link yet — without a link the bot posts no raid list.")).toBeInTheDocument();
         expect(screen.getByText("0 links")).toBeInTheDocument();
-        fireEvent.click(screen.getByRole("tab", { name: /^Reminders/ }));
+    });
+
+    it("words the reminders under the categories", async () => {
+        renderPage(<RemindersPart onConfig={noop} onlyIds={[]} />);
         expect(await screen.findByText("Reminders", { selector: ".part-title *" })).toBeInTheDocument();
     });
 });

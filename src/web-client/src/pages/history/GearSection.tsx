@@ -146,7 +146,7 @@ export function GearSection({ data, onOpen }: { data: HistoryCharData; onOpen: (
                 <div className="ros-note">
                     {data.gearConfigured || data.gearError
                         ? (data.gearError || t("history.gear.noLiveGear"))
-                        : <>{`${t("history.gear.bnetHintBefore")} `}<AllSettingsLink inline section="verbindungen">{t("history.shared.settings")}</AllSettingsLink>{` ${t("history.gear.bnetHintAfter")}`}</>}
+                        : <>{`${t("history.gear.bnetHintBefore")} `}<AllSettingsLink inline section="zugangsdaten">{t("history.shared.settings")}</AllSettingsLink>{` ${t("history.gear.bnetHintAfter")}`}</>}
                 </div>
                 {!!issues.length && (
                     <div className="ros-gear-grid is-single">
@@ -185,7 +185,7 @@ export function GearSection({ data, onOpen }: { data: HistoryCharData; onOpen: (
             />
             {wrongLevel && (
                 <div className="flash flash-err ros-flash">
-                    {t("history.gear.wrongLevel")} <strong>{tParts("history.gear.wrongLevelValue", { level: s!.level })}</strong> {t("history.gear.wrongLevelNamespace", { namespace: data.gearNamespace || "?" })} <Link to="/settings?section=versionlinks">{t("history.shared.settings")}</Link>.
+                    {t("history.gear.wrongLevel")} <strong>{tParts("history.gear.wrongLevelValue", { level: s!.level })}</strong> {t("history.gear.wrongLevelNamespace", { namespace: data.gearNamespace || "?" })} <Link to="/settings?section=version">{t("history.shared.settings")}</Link>.
                 </div>
             )}
             {body}

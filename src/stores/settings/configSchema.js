@@ -36,8 +36,7 @@ const CONFIG_DEFAULTS = {
     // With discordServers.servers set, getConfig() reports the first one here —
     // this key is only the fallback for an install that never picked one.
     guildId: guildId || "",
-    // The Discord servers the bot works with (Einstellungen → Verbindungen →
-    // Discord-Server), the server federation of #893: `servers` lists every
+    // The Discord servers the bot works with (Bot & Verbund → Server & Verbund), the server federation of #893: `servers` lists every
     // server as an equal ({ guildId, label }), `links` are directed
     // ({ from, to, channelId }: the raid list of `from` is posted to channelId
     // on `to`; from = to is allowed). All empty = no server configured yet. The channels
@@ -69,7 +68,7 @@ const CONFIG_DEFAULTS = {
         clientSecret: blizzardClientSecret || "",
     },
     // Twitch app credentials for the stream announcements (docs/twitch.md): full
-    // admins only, on Einstellungen → Verbindungen. Empty → the job does nothing.
+    // admins only, on Bot & Verbund → Zugangsdaten. Empty → the job does nothing.
     twitch: {
         clientId: twitchClientId || "",
         clientSecret: twitchClientSecret || "",
@@ -103,7 +102,7 @@ const CONFIG_DEFAULTS = {
     // install; an install from before #291 keeps "raidhelper" for the categories
     // it already had (signupSourcesOf() pins them once, nothing flips silently).
     signupSourceDefault: "eventhelper",
-    // Switching Raid-Helper off (#291, Verbindungen → Raid-Helper): with
+    // Switching Raid-Helper off (#291, Server-Einstellungen → Quellen): with
     // `disabled` no request goes to raid-helper.xyz any more (utils/
     // raidhelper/client.js); the stored history stays readable.
     raidhelperRetirement: { disabled: false, at: 0, byName: "" },
@@ -196,7 +195,7 @@ const CONFIG_DEFAULTS = {
     // target version: { [versionId]: { [itemId]: { at, byName } } } — item ids
     // of VERSION_LAUNCH_MANUAL only (services/versions/versionLaunch.js).
     versionLaunch: {},
-    // Drawn pictures in bot messages (a test, Oct 2026; Einstellungen -> Raid-Standardwerte
+    // Drawn pictures in bot messages (a test, Oct 2026; Server-Einstellungen -> Bot-Auftritt
     // -> "Bilder in Bot-Nachrichten"): the raid overview's week strip
     // (services/events/overview/raidWeekStrip.js), the setup as a graphic (services/setup/setupImage.js)
     // and the raid's picture as the cover of the Discord server event (discordEventCover.js).
@@ -206,13 +205,13 @@ const CONFIG_DEFAULTS = {
     // serverSettings[guildId].topItems (services/loot/topItems.js). The global
     // list of before stays as `topItemsLegacy` for one release (legacyTopItems).
     // Claude phrases the log recommendations for the raiders (Einstellungen →
-    // Verbindungen → KI-Formulierung). Empty key = the rules' own text is shown.
+    // Zugangsdaten → KI-Formulierung). Empty key = the rules' own text is shown.
     anthropic: { apiKey: "", model: "" },
-    // Warcraft Logs v2 API client (Einstellungen → Verbindungen → Warcraft
+    // Warcraft Logs v2 API client (Bot & Verbund → Zugangsdaten → Warcraft
     // Logs): the raid DPS/HPS and boss-health curves of the fight timeline.
     // Empty = the report has no such curves; the v1 key in .env does the rest.
     warcraftlogsV2: { clientId: "", clientSecret: "" },
-    // GitHub (Einstellungen -> Verbindungen -> GitHub, #818): a fine-grained token
+    // GitHub (Bot & Verbund -> Zugangsdaten -> GitHub, #818): a fine-grained token
     // with read-only "Contents" on the addon repos, for the private ones among
     // the addon downloads. Never sent to the browser (publicConfig: hasToken).
     github: { token: "" },

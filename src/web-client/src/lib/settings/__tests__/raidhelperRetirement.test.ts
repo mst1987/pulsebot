@@ -1,4 +1,4 @@
-// Umstieg von Raid-Helper (#291) in Einstellungen → Verbindungen: the card's
+// Umstieg von Raid-Helper (#291) in Server-Einstellungen → Quellen: the card's
 // rules (lib/settings/raidhelperRetirement.ts) run for real. The card's structure is
 // checked on the source in test/web-client/raidhelperRetirement.test.js.
 import { describe, expect, it } from "vitest";

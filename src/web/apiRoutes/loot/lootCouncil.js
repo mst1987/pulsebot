@@ -644,7 +644,7 @@ const postArmoryRefresh = withUser({ write: "lootcouncil", csrf: true, body: tru
         if (result.reason === "version_not_configured") {
             return apiError(res, 400, "armory_not_configured", "Armory für diese Spielversion nicht eingerichtet (Einstellungen → Spielversion).");
         }
-        return apiError(res, 400, "armory_not_configured", "Für die Armory fehlen die Battle.net-Zugangsdaten (Einstellungen → Verbindungen).");
+        return apiError(res, 400, "armory_not_configured", "Für die Armory fehlen die Battle.net-Zugangsdaten (Einstellungen → Bot & Verbund → Zugangsdaten).");
     }
     ok(res, result);
 });

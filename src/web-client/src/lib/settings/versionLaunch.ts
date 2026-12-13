@@ -151,8 +151,8 @@ export function itemLink(item: LaunchItem, { canExport = false }: { canExport?: 
         case "templates": return route("/raids/raid-templates");
         case "series": return route("/raids/series");
         case "rosters": return route("/roster");
-        case "guildBank": return route("/settings/all?section=verbindungen");
-        case "talk": return route("/settings/all?section=discordserver&tab=links");
+        case "guildBank": return route("/settings/all?section=zugangsdaten");
+        case "talk": return route("/settings/all?section=verbund&tab=links");
         default: return null;
     }
 }

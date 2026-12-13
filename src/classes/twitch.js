@@ -3,7 +3,7 @@ const { createClient, ApiError } = require("./httpClient");
 // Twitch Helix client for the stream announcements (docs/twitch.md).
 //
 // App access token (client credentials) only: GET /streams needs no user. The
-// credentials live in `config.twitch` (Einstellungen → Verbindungen, full admins
+// credentials live in `config.twitch` (Bot & Verbund → Zugangsdaten, full admins
 // only), TWITCH_CLIENT_ID / TWITCH_CLIENT_SECRET in the env are the fallback.
 //
 // Failure contract: getStreams() THROWS an ApiError on anything but a clean answer

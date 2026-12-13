@@ -1,6 +1,6 @@
 // The message with "Vielleicht" / "Absagen": a raider who picks one of the two
 // may leave a short note, and the bot posts it into one channel the orga reads
-// (Einstellungen → Verbindungen → Discord-Server). Since #924 that channel is
+// (Server-Einstellungen → Kanäle). Since #924 that channel is
 // per server (`serverSettings[guildId].signupNoteChannelId`): a raid's note goes
 // to the channel of the raid's server (guildOfEvent); a server without one posts nothing.
 // A category may name its own channel instead (`config.categorySignupNoteChannel`,

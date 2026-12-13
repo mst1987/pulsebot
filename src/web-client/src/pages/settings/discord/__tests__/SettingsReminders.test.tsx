@@ -86,6 +86,29 @@ describe("Erinnerungen part", () => {
         }));
     });
 
+    // #1169: the part sits under Server-Einstellungen → Kategorien and shows the active server only
+    it("lists only the categories it is given, the save keeps the others", async () => {
+        const user = userEvent.setup();
+        vi.mocked(api.getReminders).mockResolvedValue(reminders());
+        renderPage(<RemindersPart onlyIds={["c2"]} onConfig={vi.fn()} />);
+        await screen.findByText("Raids Sonntag");
+        expect(screen.queryByText("Raids Mittwoch")).not.toBeInTheDocument();
+        await user.click(within(row("Raids Sonntag")).getByRole("button", { name: "Erinnerungen bearbeiten" }));
+        await user.type(within(screen.getByRole("dialog")).getByLabelText("Fehlende · h vorher"), "6");
+        await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Speichern" }));
+        await waitFor(() => expect(api.updateSettings).toHaveBeenCalledWith({
+            categoryReminders: { c1: { missingHours: 24, signedHours: 1 }, c2: { missingHours: 6, signedHours: 0 } },
+        }));
+    });
+
+    it("shows nothing for someone who may not edit reminders", async () => {
+        vi.mocked(api.getReminders).mockRejectedValue({ code: "forbidden", message: "Kein Zugriff" });
+        const { container } = renderPage(<RemindersPart onConfig={vi.fn()} />);
+        await waitFor(() => expect(api.getReminders).toHaveBeenCalled());
+        await waitFor(() => expect(container.textContent).toBe(""));
+        expect(screen.queryByText("Kein Zugriff")).not.toBeInTheDocument();
+    });
+
     it("speaks English once the page is switched", async () => {
         await switchLang("en");
         const user = userEvent.setup();

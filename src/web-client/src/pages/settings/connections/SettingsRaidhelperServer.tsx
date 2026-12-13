@@ -9,7 +9,7 @@ import { useT } from "../../../i18n";
 import RaidhelperRetirementCard from "./SettingsRaidhelperRetirement";
 import RaidhelperSyncCard from "./SettingsRaidhelperSync";
 
-// Einstellungen → Server → Raid-Helper (#927): Raid-Helper per Discord server.
+// Server-Einstellungen → Quellen (#927): Raid-Helper per Discord server.
 // Off by default; a server without it sends Raid-Helper no request and offers
 // only EventHelper. The key is never shown: the page only learns whether there
 // is one and its last 4 characters, and can replace or clear it.

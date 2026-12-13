@@ -2,7 +2,7 @@
 // so a save on one server never overwrites another server's values.
 import { describe, expect, it } from "vitest";
 import type { AdminConfig } from "../../../api";
-import { serverDefaultsChanges, toDraft, type Draft } from "../settingsDraft";
+import { defaultsChanges, serverDefaultsChanges, toDraft, type Draft } from "../settingsDraft";
 
 function draft(over: Partial<AdminConfig> = {}): Draft {
     return toDraft({
@@ -23,7 +23,8 @@ describe("serverDefaultsChanges", () => {
         expect(serverDefaultsChanges(saved, { ...saved, officerRoleId: " r9 " })).toEqual({ officerRoleId: "r9" });
         expect(serverDefaultsChanges(saved, { ...saved, applicationChannelId: "" })).toEqual({ applicationChannelId: "" });
         expect(serverDefaultsChanges(saved, { ...saved, raidChannelId: "c7" })).toEqual({ raidDefaults: { channelId: "c7" } });
-        expect(serverDefaultsChanges(saved, { ...saved, botLanguage: "en" })).toEqual({ botLanguage: "en" });
+        // #1169: without an own value the language is the default and never sent from here
+        expect(serverDefaultsChanges(saved, { ...saved, botLanguage: "en" })).toEqual({});
     });
 
     it("treats whitespace around an unchanged id as no change", () => {
@@ -33,10 +34,24 @@ describe("serverDefaultsChanges", () => {
 
     it("sends all four when all changed", () => {
         const saved = draft();
-        const next = { ...saved, officerRoleId: "r2", applicationChannelId: "c3", raidChannelId: "", botLanguage: "en" as const };
+        const next = { ...saved, officerRoleId: "r2", applicationChannelId: "c3", raidChannelId: "", botLanguage: "en" as const, botLanguageOwn: true };
         expect(serverDefaultsChanges(saved, next)).toEqual({
             officerRoleId: "r2", applicationChannelId: "c3", raidDefaults: { channelId: "" }, botLanguage: "en",
         });
+    });
+});
+
+describe("serverDefaultsChanges: the two signup channels of the server (#1169)", () => {
+    it("reads both from the config and empty when missing", () => {
+        expect(draft({ signupNoteChannelId: "c4", guildBankChannelId: "c5" })).toMatchObject({ signupNoteChannelId: "c4", guildBankChannelId: "c5" });
+        expect(draft()).toMatchObject({ signupNoteChannelId: "", guildBankChannelId: "" });
+    });
+
+    it("sends only the changed channel, trimmed, and nothing for whitespace alone", () => {
+        const saved = draft({ signupNoteChannelId: "c4", guildBankChannelId: "c5" });
+        expect(serverDefaultsChanges(saved, { ...saved, guildBankChannelId: " c6 " })).toEqual({ guildBankChannelId: "c6" });
+        expect(serverDefaultsChanges(saved, { ...saved, signupNoteChannelId: "" })).toEqual({ signupNoteChannelId: "" });
+        expect(serverDefaultsChanges(saved, { ...saved, signupNoteChannelId: " c4 " })).toEqual({});
     });
 });
 
@@ -82,15 +97,32 @@ describe("serverDefaultsChanges: picture switches default and own value (#961)",
         expect(serverDefaultsChanges(saved, { ...saved, discordVisualsOwn: true })).toEqual({ discordVisuals: on });
     });
 
-    it("sends changed own switches, and changed default switches without a server", () => {
+    it("sends changed own switches, never the default (#1169)", () => {
         const own = draft({ discordVisualsOwn: true });
         expect(serverDefaultsChanges(own, { ...own, discordVisuals: { ...on, eventCover: false } })).toEqual({ discordVisuals: { ...on, eventCover: false } });
         const def = draft({});
-        expect(serverDefaultsChanges(def, { ...def, discordVisuals: { ...on, setupImage: false } })).toEqual({ discordVisuals: { ...on, setupImage: false } });
+        expect(serverDefaultsChanges(def, { ...def, discordVisuals: { ...on, setupImage: false } })).toEqual({});
+        expect(serverDefaultsChanges(def, { ...def, discordVisualsDefault: { ...on, setupImage: false } })).toEqual({});
     });
 
     it("sends null when the own switches are dropped", () => {
         const saved = draft({ discordVisuals: { setupImage: false }, discordVisualsDefault: {}, discordVisualsOwn: true });
         expect(serverDefaultsChanges(saved, { ...saved, discordVisuals: on, discordVisualsOwn: false })).toEqual({ discordVisuals: null });
+    });
+});
+
+describe("defaultsChanges: the defaults of all servers, edited under Bot & Verbund (#1169)", () => {
+    const on = { overviewWeekStrip: true, setupImage: true, eventCover: true };
+
+    it("sends nothing while no default changed, whatever the server's own values do", () => {
+        const saved = draft({ botLanguage: "en", botLanguageDefault: "de", botLanguageOwn: true });
+        expect(defaultsChanges(saved, { ...saved, botLanguage: "de", discordVisuals: { ...on, eventCover: false } })).toEqual({});
+    });
+
+    it("sends only the changed default", () => {
+        const saved = draft({ botLanguageDefault: "de", discordVisualsDefault: {} });
+        expect(defaultsChanges(saved, { ...saved, botLanguageDefault: "en" })).toEqual({ botLanguageDefault: "en" });
+        expect(defaultsChanges(saved, { ...saved, discordVisualsDefault: { ...on, setupImage: false } }))
+            .toEqual({ discordVisualsDefault: { ...on, setupImage: false } });
     });
 });

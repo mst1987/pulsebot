@@ -1,28 +1,30 @@
-// The layout of the Einstellungen page: one section per topic, in the same two
-// blocks as the menu (#918, Epic #926 "Daten je Server"):
+// The layout of the two settings pages (#1169, canvas variant A): one section per topic.
 //
-//   Server       — what belongs to the active Discord server: who gets in, its
-//                  raid categories, raid defaults, logs, recruitment, raid
-//                  sheets, top items
-//   Alle Server  — what the whole bot shares: the server list and its links,
-//                  the external connections, game versions, addons,
-//                  the plan of each server
+//   Server-Einstellungen (/settings) — what belongs to the active Discord server:
+//       <server>  Zugang, Kategorien
+//       Discord   Kanäle, Bot-Auftritt
+//       Spiel     Spielversion, Quellen
+//   Bot & Verbund (/settings/all, full admins) — what the whole bot shares:
+//       Verbund   Server & Verbund, Voll-Admins
+//       Technik   Zugangsdaten, Spielversionen, Addons
 //
-// Each section carries an icon of the app's set (#951), and the two that can be incomplete a count.
+// Only the surface moved: every setting keeps its storage key (#1169).
 
 import { t } from "../../i18n";
 
 export type SettingsGroup = "server" | "global";
 
+/** The heading a section is listed under in the page's text navigation. */
+export type SettingsNavGroup = "server" | "discord" | "game" | "verbund" | "technik";
+
 export type SettingsSection = {
     /** Also the key of its texts: settings.sections.<id>.label / .crumb. */
     id: string;
+    /** Which page: the active server's (server) or Bot & Verbund (global). */
     group: SettingsGroup;
-    /**
-     * Icon of the sidebar entry and the part head: a key of the app's set (#951,
-     * lib/ui/iconSet.ts). The version sections take a glyph too: Classic and
-     * TBC share one launcher icon, and that icon never stands without its label.
-     */
+    /** The heading in the navigation. */
+    navGroup: SettingsNavGroup;
+    /** Icon of the part head: a key of the app's set (#951, lib/ui/iconSet.ts). */
     icon: string;
     /**
      * Full admins only. Mirrors what the API enforces (ACCESS_KEYS with
@@ -37,37 +39,34 @@ export type SettingsSection = {
 };
 
 export const SETTINGS_SECTIONS: SettingsSection[] = [
-    // the active server's block
-    { id: "berechtigungen", group: "server", icon: "permissions", adminOnly: true },
-    { id: "kategorien", group: "server", icon: "categories" },
-    { id: "raids", group: "server", icon: "raids" },
-    { id: "logs", group: "server", icon: "warcraftLogs" },
-    { id: "recruitment", group: "server", icon: "recruitment" },
-    // #923: this server's own armory/log links and realm per version, saved on its own
-    { id: "versionlinks", group: "server", icon: "links", standalone: true },
-    { id: "raidsheets", group: "server", icon: "googleSheets", standalone: true },
-    // #927: Raid-Helper per server - switch, id, key, the sync and the retirement; full admins only
-    { id: "raidhelper", group: "server", icon: "raidHelper", adminOnly: true, standalone: true },
-    // #957: stays with the server - #952 turns it into a setting per server and version
-    { id: "topitems", group: "server", icon: "loot", standalone: true },
-    // Twitch stream announcements of this server, saved on their own (docs/twitch.md)
-    { id: "twitch", group: "server", icon: "twitch", standalone: true },
+    // the active server's page
+    // who gets in: areas per role, single accounts, the bot commands
+    { id: "zugang", group: "server", navGroup: "server", icon: "permissions", adminOnly: true },
+    // the raid categories and their reminders
+    { id: "kategorien", group: "server", navGroup: "server", icon: "categories" },
+    // every channel and role the bot uses on this server, in one table
+    { id: "kanaele", group: "server", navGroup: "discord", icon: "channels" },
+    // language and pictures of the bot's posts (own value or the default), Twitch announcements
+    { id: "auftritt", group: "server", navGroup: "discord", icon: "message" },
+    // this server's links and realm per version, its WCL guilds, its top items — each saved on its own
+    { id: "version", group: "server", navGroup: "game", icon: "links", standalone: true },
+    // where raids come from: Raid-Helper (full admins) and the raid sheets
+    { id: "quellen", group: "server", navGroup: "game", icon: "raidHelper", standalone: true },
 
-    // the block "Alle Server"
-    { id: "discordserver", group: "global", icon: "discordServer", adminOnly: true, standalone: true },
-    // #925: the one access setting every server shares - the rest is per server (berechtigungen)
-    { id: "vollAdmins", group: "global", icon: "fullAdmin", adminOnly: true },
-    { id: "verbindungen", group: "global", icon: "apiToken", standalone: true },
-    // #541: the main game version, hiding the others, version links, features and the launch -
-    // which version each category plays is the server's (kategorien)
-    { id: "spielversion", group: "global", icon: "catalog" },
-    // #818: the addons of the page "Addons" - saved on its own, full admins only (ADDON_KEYS)
-    { id: "addons", group: "global", icon: "addons", adminOnly: true, standalone: true },
-    // #1080: which plan each server is on - saved on its own, full admins only
-    { id: "serverplans", group: "global", icon: "settings", adminOnly: true, standalone: true },
+    // Bot & Verbund
+    // the server list with its plan, the links, the role sync, the guild banks
+    { id: "verbund", group: "global", navGroup: "verbund", icon: "discordServer", adminOnly: true, standalone: true },
+    // #925: the one access setting every server shares — the rest is per server (zugang)
+    { id: "vollAdmins", group: "global", navGroup: "verbund", icon: "fullAdmin", adminOnly: true },
+    // API keys and tokens only
+    { id: "zugangsdaten", group: "global", navGroup: "technik", icon: "apiToken", standalone: true },
+    // main version, hiding, features, launch and the defaults every server starts from
+    { id: "spielversionen", group: "global", navGroup: "technik", icon: "catalog" },
+    // #818: the addons of the page "Addons" — saved on its own, full admins only (ADDON_KEYS)
+    { id: "addons", group: "global", navGroup: "technik", icon: "addons", adminOnly: true, standalone: true },
 ];
 
-/** Sidebar entry and the part head's title, in the active language. */
+/** Navigation entry and the part head's title, in the active language. */
 export function sectionLabel(section: SettingsSection): string {
     return t(`settings.sections.${section.id}.label`);
 }
@@ -77,26 +76,41 @@ export function sectionCrumb(section: SettingsSection): string {
     return t(`settings.sections.${section.id}.crumb`);
 }
 
-/** The heading of a sidebar group. */
-export function groupLabel(group: SettingsGroup): string {
-    return t(`settings.groups.${group}`);
+/** The heading of a navigation group; the first one carries the active server's name. */
+export function groupLabel(group: SettingsNavGroup, serverName = ""): string {
+    return group === "server" && serverName ? serverName : t(`settings.groups.${group}`);
 }
 
 /**
  * Ids of the sections that were merged away, and where they went. A link such
  * as `?section=raidchars` or a section remembered from an older build must land
- * on the section that holds the setting now, not on the first one.
+ * on the section that holds the setting now, not on the first one — also when
+ * that section now lives on the other page (sectionElsewhere).
  */
 export const LEGACY_SECTIONS: Record<string, string> = {
-    zugang: "berechtigungen",
-    discord: "verbindungen",
-    battlenet: "verbindungen",
-    anthropic: "verbindungen",
-    warcraftlogs: "verbindungen",
-    lootsync: "verbindungen",
+    // before #1169: the server page
+    berechtigungen: "zugang",
+    raids: "kanaele",
+    logs: "kanaele",
+    recruitment: "kanaele",
+    twitch: "auftritt",
+    versionlinks: "version",
+    topitems: "version",
+    loot: "version",
+    raidsheets: "quellen",
+    raidhelper: "quellen",
     raidchars: "kategorien",
     kategorieversion: "kategorien",
-    loot: "topitems",
+    // before #1169: the page of all servers
+    discordserver: "verbund",
+    serverplans: "verbund",
+    verbindungen: "zugangsdaten",
+    discord: "zugangsdaten",
+    battlenet: "zugangsdaten",
+    anthropic: "zugangsdaten",
+    warcraftlogs: "zugangsdaten",
+    lootsync: "zugangsdaten",
+    spielversion: "spielversionen",
 };
 
 /** Every id the url may carry: the current ones plus the redirected old ones. */
@@ -108,9 +122,9 @@ export function visibleSections(canManageAccess: boolean): SettingsSection[] {
 }
 
 /**
- * Which page a section lives on (#957): the active server's sections under
- * System › Einstellungen (/settings), the shared ones under Alle Server ›
- * Einstellungen (/settings/all, full admins only).
+ * Which page a section lives on (#957, #1169): the active server's sections under
+ * Server-Einstellungen (/settings), the shared ones under Bot & Verbund
+ * (/settings/all, full admins only).
  */
 export type SettingsScope = "server" | "all";
 
@@ -130,9 +144,20 @@ export function sectionParamIds(scope: SettingsScope): string[] {
 }
 
 /**
+ * #1169: the reminders were a tab of Discord-Server on the page of all servers
+ * (`?section=discordserver&tab=reminders`); they now sit under the categories of
+ * each server. The link that leads there, or null for any other url.
+ */
+export function legacyTabTarget(section: string | null, tab: string | null): string | null {
+    if (tab !== "reminders") return null;
+    if (section && section !== "discordserver" && section !== "verbund") return null;
+    return `${SCOPE_PATH.server}?section=kategorien`;
+}
+
+/**
  * The other page a `?section=` belongs to, when it is not this one's: an old
- * link /settings?section=discordserver leads to /settings/all?section=discordserver
- * (legacy ids followed first). Null when the id is this page's or unknown.
+ * link /settings?section=discordserver leads to /settings/all (legacy ids
+ * followed first). Null when the id is this page's or unknown.
  */
 export function sectionElsewhere(param: string | null, scope: SettingsScope): SettingsScope | null {
     if (!param) return null;
@@ -151,13 +176,13 @@ export function resolveSection(stored: string, sections: SettingsSection[]): str
     return sections.some((s) => s.id === id) ? id : sections[0].id;
 }
 
-/** The sections in sidebar order, bundled under their group heading. */
-export function groupedSections(sections: SettingsSection[]): { group: SettingsGroup; items: SettingsSection[] }[] {
-    const out: { group: SettingsGroup; items: SettingsSection[] }[] = [];
+/** The sections in navigation order, bundled under their heading. */
+export function groupedSections(sections: SettingsSection[]): { group: SettingsNavGroup; items: SettingsSection[] }[] {
+    const out: { group: SettingsNavGroup; items: SettingsSection[] }[] = [];
     for (const section of sections) {
         const last = out[out.length - 1];
-        if (last && last.group === section.group) last.items.push(section);
-        else out.push({ group: section.group, items: [section] });
+        if (last && last.group === section.navGroup) last.items.push(section);
+        else out.push({ group: section.navGroup, items: [section] });
     }
     return out;
 }

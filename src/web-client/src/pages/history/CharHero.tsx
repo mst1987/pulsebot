@@ -80,8 +80,8 @@ export function CharHero({ data, roster, loading, onReload }: { data: HistoryCha
                         ? <Button variant="run" icon="armory" running={loading} onClick={onReload}>{t("history.hero.reloadGear")}</Button>
                         // no realm for the character's version (#542): the fix is this server's realm per version (#923), not Battle.net
                         : data.gearError
-                            ? <Link className={buttonClass("ghost", "md", true)} to="/settings?section=versionlinks"><WowIcon name="settings" size={22} />{t("history.hero.setupVersion")}</Link>
-                            : <AllSettingsLink className={buttonClass("ghost", "md", true)} section="verbindungen"><WowIcon name="settings" size={22} />{t("history.hero.setupBnet")}</AllSettingsLink>}
+                            ? <Link className={buttonClass("ghost", "md", true)} to="/settings?section=version"><WowIcon name="settings" size={22} />{t("history.hero.setupVersion")}</Link>
+                            : <AllSettingsLink className={buttonClass("ghost", "md", true)} section="zugangsdaten"><WowIcon name="settings" size={22} />{t("history.hero.setupBnet")}</AllSettingsLink>}
                 </div>
             </div>
             <div className="ros-hero-foot">
