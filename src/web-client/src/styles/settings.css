@@ -759,9 +759,13 @@ tr.perm-foreign .perm-who-label { color: var(--muted); }
 .raid-hubs { margin-top: 28px; display: flex; flex-direction: column; gap: 12px; }
 .raid-hubs > .note { margin: 0; }
 .raid-hubs-table td.raid-hubs-expand { width: 1%; text-align: right; }
+/* the categories may be long single words (a category id as fallback): break them, never widen the table */
+.raid-hubs-table tbody tr:not(.raid-hubs-detail) > td:nth-child(2) { overflow-wrap: anywhere; }
 .raid-hubs-table tr.raid-hubs-detail > td { background: var(--panel2); }
 .raid-hubs-table tr.raid-hubs-detail:hover > td { background: var(--panel2); }
-.raid-hub-edit { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 8px; }
+/* width 0 + min-width 100%: the editor adds nothing to the table's min-content width (long channel
+   names, link inputs) and still fills the cell, so it can never push the table past its scroll box. */
+.raid-hub-edit { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 8px; width: 0; min-width: 100%; }
 .raid-hub-field { display: flex; flex-direction: column; gap: 6px; }
 .raid-hub-field > label, .raid-hub-field > span { font-size: var(--fs-label); color: var(--muted); font-weight: 600; }
 .raid-hub-field > input { max-width: 320px; }
@@ -773,6 +777,6 @@ tr.perm-foreign .perm-who-label { color: var(--muted); }
     .raid-hubs-table tr.raid-hubs-detail > td { padding-left: 8px; padding-right: 8px; }
     .raid-hub-field > input, .raid-hub-new > input { max-width: none; }
     .raid-hub-edit .cat-panel { flex-direction: column; align-items: stretch; }
-    .raid-hub-edit .cat-panel > select { width: 100%; }
+    .raid-hub-edit .cat-panel > select { width: 100%; flex: 0 0 auto; }
     .raid-hub-edit .cat-panel-state { flex-wrap: wrap; }
 }
