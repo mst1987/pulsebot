@@ -40,7 +40,7 @@ export default function SharedRaidHubs({ channels }: { channels: HubChannel[] })
     const drop = (id: string) => setData({ ...data, hubs: data.hubs.filter((h) => h.id !== id) });
     const toggle = (id: string) => setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
     const full = data.hubs.length >= data.maxHubs;
-    const categoriesOf = (hub: RaidHub) => hub.categoryIds.filter((id) => catName.has(id)).map((id) => catName.get(id)).join(", ");
+    const categoriesOf = (hub: RaidHub) => hub.categoryIds.filter((id) => catName.has(id)).map((id) => catName.get(id) || id).join(", ");
     const channelOf = (hub: RaidHub) => (hub.channelId ? `#${channelName.get(hub.channelId) || hub.channelId}` : "");
     const rows = sort.apply(data.hubs, (hub, key) => (key === "name" ? hub.name : key === "categories" ? categoriesOf(hub) : channelOf(hub)).toLowerCase());
     const head = { sort: sort.sort, dir: sort.dir, onSort: sort.onSort };
@@ -117,7 +117,7 @@ export default function SharedRaidHubs({ channels }: { channels: HubChannel[] })
                                     <div className="chip-row" role="group" aria-label={t("settings.raidHubs.categories")}>
                                         {data.categories.map((c) => (
                                             <Chip key={c.id} pressed={picked.includes(c.id)} onClick={() => toggle(c.id)}
-                                                disabled={!picked.includes(c.id) && picked.length >= data.maxCategories}>{c.name}</Chip>
+                                                disabled={!picked.includes(c.id) && picked.length >= data.maxCategories}>{c.name || c.id}</Chip>
                                         ))}
                                     </div>
                                     <Button size="sm" icon={<PlusIcon />} disabled={!picked.length} running={creating} onClick={create}>

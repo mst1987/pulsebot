@@ -6,7 +6,8 @@
 // another server a 403 / 400.
 //
 // GET    /api/raid-hubs           area settings — the active server's hubs { id, name, categoryIds, links, features,
-//                                                  channelId, postedAt, url }, its raid categories [{ id, name }],
+//                                                  channelId, postedAt, url, mixedVersions (no guild bank) },
+//                                                  its raid categories [{ id, name }],
 //                                                  maxHubs, maxCategories, maxLinks, featureKeys
 // POST   /api/raid-hubs           area settings — create one; body { name?, categoryIds } (no name = the server's name)
 // PUT    /api/raid-hubs           area settings — rename it / choose its categories; body { id, name, categoryIds }; redrawn
@@ -26,6 +27,7 @@ const linkCheck = require("../../../services/discord/linkCheck");
 const discord = require("../../../services/discord/discord");
 const { mayUseServer, mayUseChannel, guildOfChannel, OTHER_SERVER } = require("../../http/serverQuery");
 const { activeGuildFor } = require("../../http/activeGuild");
+const { categoryContext } = require("../../../services/categories/categoryGuild");
 
 const str = (v) => String(v === undefined || v === null ? "" : v).trim();
 const NOT_FOUND = "Diese Raid-Zentrale gibt es nicht (mehr).";
@@ -41,24 +43,39 @@ function hubFor(user, req, id) {
     return hub && mayUseServer(user, req, hub.guildId) ? hub : null;
 }
 
-/** The raid categories of a server: the active ones whose server it is. */
-function serverCategories(guildId, config) {
-    return raidHubPanel.hubCategories({ guildId, categoryIds: config.categoryIds || [] }, config);
+/**
+ * The raid categories of a server: the active ones whose server it is, by the one rule of
+ * services/categories/categoryGuild.js (live, then the snapshot as proof, then stored records).
+ */
+function serverCategories(guildId, config, ctx = categoryContext(config)) {
+    return raidHubPanel.hubCategories({ guildId, categoryIds: config.categoryIds || [] }, config, ctx);
 }
 
-/** Whether every chosen category is a raid category of the hub's server; the store checks the rest. */
+/**
+ * Whether every chosen category is a raid category of the hub's server - and, where the bot
+ * sees the category right now, really lives there (like a category's own panel). The store
+ * checks the rest.
+ */
 function categoriesOnServer(categoryIds, guildId, config) {
     const own = new Set(serverCategories(guildId, config));
-    return (Array.isArray(categoryIds) ? categoryIds : []).map(str).filter(Boolean).every((id) => own.has(id));
+    return (Array.isArray(categoryIds) ? categoryIds : []).map(str).filter(Boolean).every((id) => {
+        const live = str(guildOfChannel(id));
+        return own.has(id) && (!live || live === guildId);
+    });
 }
 
-function hubView(hub) {
+/** A hub as the web shows it; `ctx` (categoryContext) when viewing several. */
+function hubView(hub, ctx = null) {
+    const config = getConfig();
+    const counted = raidHubPanel.hubCategories(hub, config, ctx);
     return {
         id: hub.id,
         name: hub.name,
         categoryIds: hub.categoryIds,
         links: hub.links,
         features: hub.features,
+        // its categories play different game versions: the guild bank section stays out of the message
+        mixedVersions: counted.length > 1 && !raidHubPanel.hubOneVersion(counted, config),
         channelId: hub.channelId,
         postedAt: hub.postedAt,
         url: linkCheck.messageLink(hub.guildId, hub.channelId, hub.messageId) || "",
@@ -82,12 +99,14 @@ function answer(res, result) {
 const getHubs = withUser({}, async ({ req, res }) => {
     const config = getConfig();
     const guildId = str(activeGuildFor(req));
+    // one look at the servers and stores for the categories and every hub
+    const ctx = guildId ? categoryContext(config) : null;
     const categories = guildId
-        ? serverCategories(guildId, config).map((id) => ({ id, name: availabilityPanel.categoryNameFor(id, { config }) || "" }))
+        ? serverCategories(guildId, config, ctx).map((id) => ({ id, name: availabilityPanel.categoryNameFor(id, { config }) || "" }))
         : [];
     ok(res, {
         guildId,
-        hubs: guildId ? hubStore.listHubs(guildId).map(hubView) : [],
+        hubs: guildId ? hubStore.listHubs(guildId).map((hub) => hubView(hub, ctx)) : [],
         categories,
         maxHubs: hubStore.MAX_HUBS,
         maxCategories: hubStore.MAX_CATEGORIES,

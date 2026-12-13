@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { ApiError } from "../../../api";
 import { useToast } from "../../../components/shell/Jobs";
 import Switch from "../../../components/ui/form/Switch";
@@ -13,7 +13,7 @@ import { useT } from "../../../i18n";
 
 export type HubFeatureKind = "raid" | "orga";
 
-export default function HubFeatureSwitches({ kind, categoryId, keys, features, save, onSaved }: {
+export default function HubFeatureSwitches({ kind, categoryId, keys, features, save, onSaved, posted = true, hints = {} }: {
     kind: HubFeatureKind;
     categoryId: string;
     /** The hub's parts in their order (from the server). */
@@ -22,6 +22,10 @@ export default function HubFeatureSwitches({ kind, categoryId, keys, features, s
     features: Record<string, boolean>;
     save: (categoryId: string, features: Record<string, boolean>) => Promise<{ features: Record<string, boolean> }>;
     onSaved: (categoryId: string, features: Record<string, boolean>) => void;
+    /** Whether the hub's message is posted: only then the toast says it is redrawn. */
+    posted?: boolean;
+    /** A short note under a switch, by key (e.g. why a part does not show). */
+    hints?: Record<string, string>;
 }) {
     const t = useT();
     const toast = useToast();
@@ -34,7 +38,7 @@ export default function HubFeatureSwitches({ kind, categoryId, keys, features, s
         try {
             const res = await save(categoryId, { [key]: on });
             onSaved(categoryId, res.features);
-            toast(t("settings.categories.hubFeatureSaved"));
+            toast(t(posted ? "settings.categories.hubFeatureSaved" : "settings.categories.hubFeatureSavedQuiet"));
         } catch (e) {
             toast((e as ApiError).message, "err");
         } finally {
@@ -47,8 +51,11 @@ export default function HubFeatureSwitches({ kind, categoryId, keys, features, s
         <div className="cat-features" role="group" aria-labelledby={`catfeat-${kind}-${categoryId}`}>
             <strong id={`catfeat-${kind}-${categoryId}`}>{t("settings.categories.hubFeatures")}</strong>
             {keys.map((key) => (
-                <Switch key={key} checked={isOn(key)} disabled={!!busy} onChange={(on) => flip(key, on)}
-                    label={t(`settings.categories.hubFeature.${kind}.${key}`)} tip={t(`settings.categories.hubFeatureTip.${kind}.${key}`)} />
+                <Fragment key={key}>
+                    <Switch checked={isOn(key)} disabled={!!busy} onChange={(on) => flip(key, on)}
+                        label={t(`settings.categories.hubFeature.${kind}.${key}`)} tip={t(`settings.categories.hubFeatureTip.${kind}.${key}`)} />
+                    {hints[key] && <span className="note">{hints[key]}</span>}
+                </Fragment>
             ))}
             {allOff && <span className="note">{t("settings.categories.hubFeaturesAllOff")}</span>}
         </div>

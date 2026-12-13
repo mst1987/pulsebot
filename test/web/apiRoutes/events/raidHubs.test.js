@@ -18,11 +18,14 @@ jest.mock("../../../../src/stores/settings/settingsStore", () => ({
 const mockCatGuild = { "211111111111111111": "111111111111111111", "222222222222222222": "111111111111111111", "233333333333333333": "999999999999999999" };
 jest.mock("../../../../src/services/signups/raidHubPanel", () => ({
     hubCategories: (hub, cfg) => (hub.categoryIds || []).filter((id) => (cfg.categoryIds || []).includes(id) && mockCatGuild[id] === hub.guildId),
+    hubOneVersion: (ids, cfg) => new Set(ids.map((id) => (cfg.categoryVersion || {})[id] || "tbc")).size === 1,
     postHub: jest.fn(),
     removeHub: jest.fn(),
     deleteHub: jest.fn(),
     refreshHubs: jest.fn(async () => {}),
 }));
+// the server/category context is read once per request and handed to hubCategories (mocked above)
+jest.mock("../../../../src/services/categories/categoryGuild", () => ({ categoryContext: jest.fn(() => ({})) }));
 jest.mock("../../../../src/services/signups/availabilityPanel", () => ({
     categoryNameFor: (id) => ({ "211111111111111111": "Kara PuG", "222222222222222222": "Gruul PuG" })[id] || "",
 }));
@@ -73,6 +76,13 @@ describe("apiRoutes/raidHubs", () => {
         expect(data.featureKeys.length).toBeGreaterThan(0);
     });
 
+    it("says whether a hub's categories play different game versions", async () => {
+        makeHub();
+        expect(body(await get("/api/raid-hubs")).hubs[0].mixedVersions).toBe(false);
+        mockConfig.categoryVersion = { [CAT_A]: "tbc", [CAT_B]: "forever" };
+        expect(body(await get("/api/raid-hubs")).hubs[0].mixedVersions).toBe(true);
+    });
+
     it("lists nothing without an active server", async () => {
         mockActive = "";
         mockUser = ADMIN;
@@ -98,6 +108,15 @@ describe("apiRoutes/raidHubs", () => {
         expect(hubStore.listHubs()).toHaveLength(0);
         mockActive = "";
         expect(status(await post("/api/raid-hubs", { categoryIds: [CAT_A] }))).toBe(400);
+    });
+
+    it("refuses a category the bot sees live on another server (403), on create and update", async () => {
+        const hub = makeHub(G1, [CAT_B]);
+        mockChannels.set(CAT_A, { guildId: G2 }); // moved: the stored records still say G1
+        expect(status(await post("/api/raid-hubs", { name: "X", categoryIds: [CAT_A] }))).toBe(403);
+        expect(status(await request("PUT", "/api/raid-hubs", { id: hub.id, name: "Y", categoryIds: [CAT_A, CAT_B] }))).toBe(403);
+        mockChannels.set(CAT_A, { guildId: G1 });
+        expect(status(await post("/api/raid-hubs", { name: "X", categoryIds: [CAT_A] }))).toBe(200);
     });
 
     it("answers a store refusal with 400", async () => {

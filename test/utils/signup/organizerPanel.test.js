@@ -278,6 +278,15 @@ describe("myRaidPayload", () => {
         expect(payload.components).toEqual([]);
     });
 
+    // Several raids in one answer (a shared hub): each button names its raid, cut to Discord's 80.
+    it("nennt den Raid im Knopf, wenn ein tag gesetzt ist, höchstens 80 Zeichen", () => {
+        const labelsOf = (payload) => payload.components[0].components.map((c) => c.data.label);
+        expect(labelsOf(myRaidPayload({ event, ...urls, lang: "en" }))).toEqual(["Sign up", "Raid plan"]);
+        expect(labelsOf(myRaidPayload({ event, ...urls, lang: "en", tag: "╭・ TBC Montag" }))).toEqual(["Sign up · TBC Montag", "Raid plan · TBC Montag"]);
+        const long = labelsOf(myRaidPayload({ event, ...urls, lang: "en", tag: "x".repeat(120) }));
+        expect(long.every((l) => l.length === 80)).toBe(true);
+    });
+
     // The bot's own icons where it has them: spec icon before the name, status and date icons.
     it("zeigt Spec-, Status- und Datums-Icon des Bots, wenn es sie gibt", () => {
         const emojis = {

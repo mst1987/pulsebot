@@ -13,6 +13,8 @@ export type RaidHub = {
     links: AvailabilityLink[];
     /** Sections switched off (#969); a missing key = on. */
     features: Record<string, boolean>;
+    /** Its categories play different game versions: the message has no guild bank. */
+    mixedVersions?: boolean;
     /** Empty while it is not posted. */
     channelId: string;
     postedAt: number;

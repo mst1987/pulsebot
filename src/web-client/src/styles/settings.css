@@ -26,13 +26,14 @@
 
 /* ---- form controls inside the page's own field wrappers ---- */
 .set-field input:not([type=checkbox]):not([type=radio]), .dlg-field input:not([type=checkbox]):not([type=radio]),
-.cat-detail input, .rch-row input, .inline-add input, .secret-row input {
+.cat-detail input, .rch-row input, .inline-add input, .secret-row input, .raid-hubs input:not([type=checkbox]):not([type=radio]) {
     width: 100%; min-height: var(--ctl-h); padding: 8px 12px; background-color: var(--bg); color: var(--text);
     border: 1px solid var(--line); border-radius: var(--ctl-radius); font: inherit; font-size: 14px; line-height: 1.35;
     transition: border-color .15s ease, box-shadow .15s ease;
 }
 .set-field input.mono, .dlg-field input.mono, .cat-detail input.mono, .secret-row input.mono, .inline-add input.mono { font-family: var(--font-mono); font-size: 13.5px; }
-.set-field input:focus, .dlg-field input:focus, .cat-detail input:focus, .rch-row input:focus, .inline-add input:focus, .secret-row input:focus {
+.set-field input:focus, .dlg-field input:focus, .cat-detail input:focus, .rch-row input:focus, .inline-add input:focus, .secret-row input:focus,
+.raid-hubs input:focus {
     border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft), 0 0 18px -6px var(--accent);
 }
 .set-field input:disabled, .secret-row input:disabled { opacity: .6; background-color: var(--panel2); }
@@ -767,3 +768,11 @@ tr.perm-foreign .perm-who-label { color: var(--muted); }
 .raid-hub-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .raid-hub-new { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding-top: 12px; border-top: 1px solid var(--line); }
 .raid-hub-new > input { width: 100%; max-width: 320px; }
+/* a phone: the editor takes the full width under its row, every field below the other */
+@media (max-width: 640px) {
+    .raid-hubs-table tr.raid-hubs-detail > td { padding-left: 8px; padding-right: 8px; }
+    .raid-hub-field > input, .raid-hub-new > input { max-width: none; }
+    .raid-hub-edit .cat-panel { flex-direction: column; align-items: stretch; }
+    .raid-hub-edit .cat-panel > select { width: 100%; }
+    .raid-hub-edit .cat-panel-state { flex-wrap: wrap; }
+}

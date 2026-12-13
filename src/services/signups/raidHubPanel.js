@@ -8,8 +8,10 @@
 //
 // The categories are the ones the orga picked when creating or editing the
 // hub; a new category never joins by itself. Only the raid categories of the
-// hub's server count (Einstellungen › Kategorien, the stored channel snapshot):
-// one deleted or moved away drops out of the message without a word.
+// hub's server count (services/categories/categoryGuild.js decides the server,
+// as for every category): one deleted or moved away drops out of the message
+// without a word. The guild bank section only shows while all of them play
+// one game version.
 //
 // Language: the categories' language when they all speak the same one, else
 // the server's (as the raid overview decides it). Redrawn with the category
@@ -23,7 +25,8 @@ const settingsStore = require("../../stores/settings/settingsStore");
 const { categoryLang, serverLang } = require("../discord/botLanguage");
 const { organizerPayload } = require("../../utils/signup/organizerPanel");
 const { guildBankChannelId } = require("../../utils/signup/guildBankPost");
-const { storedCategoryGuilds, firstServerId } = require("../discord/servers/serverOf");
+const { categoryContext, categoryState, idsOnServer } = require("../categories/categoryGuild");
+const { mainVersionFor } = require("../versions/mainVersion");
 const { nextRaidSummary } = require("./organizer");
 const { payloadHash } = require("../../utils/signup/organizerPanel");
 const { appEmojiMap } = require("../discord/appEmojis");
@@ -36,25 +39,29 @@ function raidCategorySet(cfg) {
     return new Set((Array.isArray(cfg && cfg.categoryIds) ? cfg.categoryIds : []).map(str).filter(Boolean));
 }
 
-/** The server a raid category belongs to: its stored server, else the first one (#924). */
-function serverOfCategory(categoryId, cfg) {
-    let stored;
-    try {
-        stored = str(storedCategoryGuilds().get(str(categoryId)));
-    } catch {
-        stored = "";
-    }
-    return stored || str(firstServerId(cfg));
+/**
+ * The hub's categories that still count, in the hub's order: raid categories
+ * the bot keeps whose server is the hub's by the same rule as everywhere else
+ * (categoryGuild.js: live first, the snapshot only as a proof, then the stored
+ * records) and that are not proven deleted. Any other one drops out silently.
+ * `ctx` is categoryContext(cfg) - pass it when asking several times, it reads
+ * the servers and stores once.
+ */
+function hubCategories(hub, cfg, ctx = null) {
+    if (!hub) return [];
+    const raid = raidCategorySet(cfg);
+    const context = ctx || categoryContext(cfg);
+    const ids = (hub.categoryIds || []).map(str).filter((id) => raid.has(id));
+    return idsOnServer(ids, str(hub.guildId), context).filter((id) => categoryState(id, context).state !== "missing");
 }
 
 /**
- * The hub's categories that still count, in the hub's order: raid categories
- * the bot keeps, on the hub's server. Any other one drops out silently.
+ * Whether a hub may offer the guild bank: only while all its categories play the
+ * same game version (each category's own, mainVersionFor) - with mixed versions
+ * it would be unclear whose bank a request means, so the section is left out.
  */
-function hubCategories(hub, cfg) {
-    if (!hub) return [];
-    const raid = raidCategorySet(cfg);
-    return (hub.categoryIds || []).map(str).filter((id) => raid.has(id) && serverOfCategory(id, cfg) === str(hub.guildId));
+function hubOneVersion(categoryIds, cfg) {
+    return new Set((categoryIds || []).map((categoryId) => mainVersionFor({ categoryId, config: cfg }))).size === 1;
 }
 
 /** The hub's language: the one its categories share, else the server's. */
@@ -74,8 +81,8 @@ function categoryNames(guildId) {
 }
 
 /** The hub's game versions are the categories' own — the command reads them; here only the message. */
-function currentHubPayload(hub, cfg, { now = Date.now() } = {}) {
-    const categoryIds = hubCategories(hub, cfg);
+function currentHubPayload(hub, cfg, { now = Date.now(), ctx = null } = {}) {
+    const categoryIds = hubCategories(hub, cfg, ctx);
     const names = categoryNames(hub.guildId);
     return organizerPayload({
         ref: hub.id,
@@ -88,8 +95,9 @@ function currentHubPayload(hub, cfg, { now = Date.now() } = {}) {
         links: hub.links,
         features: hub.features,
         emojis: appEmojiMap(),
-        // like a category's panel: shown while the server has its guild bank channel set
-        guildBank: !!guildBankChannelId(cfg, hub.guildId),
+        // like a category's panel: shown while the server has its guild bank channel set - and
+        // only while all the hub's categories play one game version
+        guildBank: !!guildBankChannelId(cfg, hub.guildId) && hubOneVersion(categoryIds, cfg),
     });
 }
 
@@ -143,10 +151,13 @@ const warned = new Set();
 async function refreshHubs({ config, onlyStale = false, hubId = "", now = Date.now() } = {}) {
     const cfg = config || settingsStore.getConfig();
     const out = { edited: 0, failed: 0, unchanged: 0 };
-    for (const hub of hubStore.listHubs()) {
-        if (!hub.messageId || (hubId && hub.id !== str(hubId))) continue;
+    const hubs = hubStore.listHubs().filter((hub) => hub.messageId && (!hubId || hub.id === str(hubId)));
+    if (!hubs.length) return out;
+    // one look at the servers and stores for every hub of this sweep
+    const ctx = categoryContext(cfg);
+    for (const hub of hubs) {
         try {
-            const payload = currentHubPayload(hub, cfg, { now });
+            const payload = currentHubPayload(hub, cfg, { now, ctx });
             const hash = payloadHash(payload);
             if (onlyStale && hub.hash === hash) {
                 out.unchanged += 1;
@@ -173,4 +184,4 @@ function onHubMessageDeleted(messageId) {
     return hub.id;
 }
 
-module.exports = { hubCategories, hubLang, currentHubPayload, postHub, removeHub, deleteHub, refreshHubs, onHubMessageDeleted };
+module.exports = { hubCategories, hubOneVersion, hubLang, currentHubPayload, postHub, removeHub, deleteHub, refreshHubs, onHubMessageDeleted };

@@ -1167,6 +1167,7 @@
         "hubFeatures": "Parts in Discord",
         "hubFeaturesAllOff": "Every part is off – the message only shows its heading and a note that nothing is switched on.",
         "hubFeatureSaved": "Saved – the message is redrawn",
+        "hubFeatureSavedQuiet": "Saved",
         "hubFeature": {
             "raid": {
                 "nextRaid": "Next raid",
@@ -1958,7 +1959,9 @@
         "create": "Create",
         "created": "Hub created – now pick a channel and post it",
         "full": { "one": "No more than {count} hub.", "other": "No more than {count} hubs." },
-        "saved": "Saved – a posted hub is redrawn",
+        "saved": "Saved – the message is redrawn",
+        "savedQuiet": "Saved",
+        "mixedVersions": "No guild bank: the categories play different game versions.",
         "deleteTitle": "Delete hub?",
         "deleteText": "“{name}” is deleted, together with its message in Discord.",
         "deleted": "Hub deleted",

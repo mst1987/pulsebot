@@ -109,7 +109,8 @@ describe("SharedRaidHubs", () => {
         await user.click(editor().getByRole("button", { name: "Gruul" }));
         await user.click(screen.getByRole("button", { name: t("common.save") }));
         expect(api.updateRaidHub).toHaveBeenCalledWith(HUB.id, "Alle Raids", ["c1"]);
-        expect(await screen.findByText(t("settings.raidHubs.saved"))).toBeInTheDocument();
+        // not posted yet: nothing to redraw
+        expect(await screen.findByText(t("settings.raidHubs.savedQuiet"))).toBeInTheDocument();
         expect(screen.getByRole("cell", { name: "Karazhan" })).toBeInTheDocument();
     });
 
@@ -126,7 +127,7 @@ describe("SharedRaidHubs", () => {
 
         await user.click(screen.getByRole("button", { name: t("settings.raidHubs.takeDown") }));
         expect(await screen.findByText(t("settings.raidHubs.takeDownTitle"))).toBeInTheDocument();
-        await user.click(screen.getAllByRole("button", { name: t("common.remove") }).at(-1)!);
+        await user.click(screen.getAllByRole("button", { name: t("settings.raidHubs.takeDown") }).at(-1)!);
         expect(api.removeRaidHubPanel).toHaveBeenCalledWith(HUB.id);
         expect(await screen.findByText(t("settings.raidHubs.notPosted"))).toBeInTheDocument();
     });
@@ -158,5 +159,28 @@ describe("SharedRaidHubs", () => {
         expect(api.deleteRaidHub).toHaveBeenCalledWith(HUB.id);
         expect(await screen.findByText(t("settings.raidHubs.deleted"))).toBeInTheDocument();
         expect(screen.queryByText("Karazhan, Gruul")).not.toBeInTheDocument();
+    });
+    it("falls back to the id of a category without a name", async () => {
+        show(list({ categories: [...CATEGORIES, { id: "c4", name: "" }], hubs: [{ ...HUB, categoryIds: ["c1", "c4"] }] }));
+        expect(await screen.findByText("Karazhan, c4")).toBeInTheDocument();
+        const chips = within(screen.getByRole("group", { name: t("settings.raidHubs.categories") }));
+        expect(chips.getByRole("button", { name: "c4" })).toBeInTheDocument();
+    });
+
+    it("says at the guild bank switch why mixed versions have none", async () => {
+        const user = userEvent.setup();
+        show(list({ hubs: [{ ...POSTED, mixedVersions: true }] }));
+        await openHub(user);
+        expect(screen.getByText(t("settings.raidHubs.mixedVersions"))).toBeInTheDocument();
+    });
+
+    it("announces a redraw only for a posted hub", async () => {
+        const user = userEvent.setup();
+        vi.mocked(api.updateRaidHub).mockResolvedValue({ hub: { ...POSTED, name: "Alle Raids" } });
+        show(list({ hubs: [POSTED] }));
+        await openHub(user);
+        await user.click(screen.getByRole("button", { name: t("common.save") }));
+        expect(await screen.findByText(t("settings.raidHubs.saved"))).toBeInTheDocument();
+        expect(screen.queryByText(t("settings.raidHubs.savedQuiet"))).not.toBeInTheDocument();
     });
 });

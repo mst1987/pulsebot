@@ -35,6 +35,7 @@ const { examplesOf } = require("../../../src/config/gameVersions");
 const { mainVersionFor } = require("../../../src/services/versions/mainVersion");
 const { mockInteraction } = require("../../helpers/mockInteraction");
 const { tempStoreFile } = require("../../helpers/tempStore");
+const linkCheck = require("../../../src/services/discord/linkCheck");
 
 const ANNA = "200000000000000001";
 const DAY = 86400;
@@ -683,6 +684,93 @@ describe("Gemeinsame Raid-Zentrale (availability:<x>:h<12 hex>)", () => {
         await command.execute(sent);
         expect(answerOf(sent.editReply.mock.calls[0][0]).title).toContain("Request sent");
         expect(bankStore.listRequests()).toEqual([expect.objectContaining({ userId: ANNA, categoryId: "", amount: 2 })]);
+    });
+
+    it("Mein Raid macht den Anmelde-Knopf je Raid eindeutig", async () => {
+        const link = jest.spyOn(linkCheck, "eventLink").mockImplementation((e) => `https://discord.com/channels/g1/${e.id}`);
+        try {
+            const i = click(`availability:r:${hub.id}`, HERE);
+            await command.execute(i);
+            const labels = replyPayload(i).components.flatMap((row) => row.components.map((c) => c.data.label)).filter(Boolean);
+            const signUps = labels.filter((l) => l.startsWith("Sign up"));
+            expect(signUps).toEqual(["Sign up · Raid eh-h1", "Sign up · Raid eh-h2"]);
+        } finally {
+            link.mockRestore();
+        }
+    });
+
+    it("hat bei gemischten Spielversionen keine Gildenbank: ein alter Knopf bekommt eine Absage", async () => {
+        mocks.access.config = {
+            ...mocks.access.config,
+            categoryVersion: { [RAID_A]: "tbc", [RAID_B]: "forever" },
+            serverSettings: { g1: { botLanguage: "en", guildBankChannelId: "900000" } },
+        };
+        for (const id of [`availability:b:${hub.id}`, `availability:mb:${hub.id}`]) {
+            const i = id.includes(":mb:") ? submit(id, { item: "Flask", amount: "2" }, HERE) : click(id, HERE);
+            await command.execute(i);
+            expect(i.showModal).not.toHaveBeenCalled();
+            expect(replyPayload(i).flags & MessageFlags.Ephemeral).toBe(MessageFlags.Ephemeral);
+            expect(answerOf(replyPayload(i)).text).toContain("This raid hub has no guild bank because its raids belong to different game versions.");
+        }
+    });
+
+    it("Meine Einträge und Löschen aus der eigenen Antwort gehen auch ohne Zentrale weiter", async () => {
+        const ref = hub.id;
+        hubStore.deleteHub(ref);
+        const own = { message: { flags: { has: (f) => f === MessageFlags.Ephemeral } } };
+        const list = click(`availability:l:${ref}`, { ...HERE, ...own });
+        await command.execute(list);
+        expect(list.update).toHaveBeenCalled();
+        expect(list.reply).not.toHaveBeenCalled();
+        const fresh = click(`availability:l:${ref}`, HERE); // from the posted hub: refused
+        await command.execute(fresh);
+        expect(answerOf(replyPayload(fresh)).text).toContain(NOT_HERE);
+    });
+
+    it("speichert nicht, wenn die Zentrale während der Auswahl verschwindet", async () => {
+        const modal = submit(`availability:ma:${hub.id}`, { from: dayPlus(0), to: dayPlus(5) }, HERE);
+        await command.execute(modal);
+        const token = tokenOf(modalPayload(modal));
+        hubStore.deleteHub(hub.id);
+        const save = click(`availability:${token}:save`, HERE);
+        await command.execute(save);
+        expect(answerOf(save.update.mock.calls[0][0]).text).toContain(NOT_HERE);
+        expect(store.listEntries({ userId: ANNA })).toEqual([]);
+    });
+
+    it("ordnet eine Kategorie ohne Snapshot nach ihrem Live-Server zu: auf g1 fehlt sie, auf g2 geht die Abwesenheit", async () => {
+        const RAID_C = "300000000000000003";
+        const HERE2 = { guild: { id: "g2" } };
+        mocks.access.config = {
+            ...mocks.access.config,
+            categoryIds: [RAID_A, RAID_B, RAID_C],
+            discordServers: { servers: [{ guildId: "g1" }, { guildId: "g2" }] },
+            serverSettings: { g1: { botLanguage: "en" }, g2: { botLanguage: "en" } },
+        };
+        mocks.events.set("eh-h3", mocks.ownEvent({ id: "eh-h3", title: "Raid eh-h3", guildId: "g2", categoryId: RAID_C, startTime: sec() + 3 * DAY, signupDeadline: sec() + 3 * DAY - 3600 }));
+        const live = { g1: [{ id: RAID_A, name: "A" }, { id: RAID_B, name: "B" }], g2: [{ id: RAID_C, name: "C" }] };
+        discord.listGuilds = jest.fn(() => [{ id: "g1" }, { id: "g2" }]);
+        discord.listCategories = jest.fn((g) => live[g] || []);
+        discord.isGuildAvailable = jest.fn(() => true);
+        try {
+            // a hub of g1 that names RAID_C (stored before the category moved) only counts A
+            const mixed = hubStore.createHub({ guildId: "g1", name: "Alt", categoryIds: [RAID_C] }).hub;
+            const refused = click(`availability:a:${mixed.id}`, HERE);
+            await command.execute(refused);
+            expect(answerOf(replyPayload(refused)).text).toContain(NOT_HERE);
+            const own = hubStore.createHub({ guildId: "g2", name: "B-Hub", categoryIds: [RAID_C] }).hub;
+            const modal = submit(`availability:ma:${own.id}`, { from: dayPlus(0), to: dayPlus(5) }, HERE2);
+            await command.execute(modal);
+            const picker = modalPayload(modal);
+            expect(raidSelect(picker).options.map((o) => o.data.value)).toEqual(["eh-h3"]);
+            await command.execute(click(`availability:${tokenOf(picker)}:save`, HERE2));
+            const [entry] = store.listEntries({ userId: ANNA });
+            expect(entry).toMatchObject({ kind: "absence", scope: [{ guildId: "g2", categoryIds: [RAID_C] }] });
+        } finally {
+            delete discord.listGuilds;
+            delete discord.listCategories;
+            delete discord.isGuildAvailable;
+        }
     });
 
     it("Meine Einträge behält die Zentrale in den Knöpfen", async () => {

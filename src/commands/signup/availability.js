@@ -54,7 +54,7 @@ const {
 const { asEphemeral } = require("../../utils/discord/card");
 const availabilityStore = require("../../stores/events/availabilityStore");
 const raidHubStore = require("../../stores/events/raidHubStore");
-const { hubCategories } = require("../../services/signups/raidHubPanel");
+const { hubCategories, hubOneVersion } = require("../../services/signups/raidHubPanel");
 
 /**
  * The section of the raider organizer each step belongs to (availabilityStore.FEATURE_KEYS): the panel
@@ -336,17 +336,19 @@ function hubRaids(userId, ref, config, lang) {
         .sort((a, b) => (Number(a.event.startTime) || 0) - (Number(b.event.startTime) || 0))
         .slice(0, 5);
     if (!withRaid.length) return myRaidPayload({ event: null, lang });
-    const parts = withRaid.map((r) => myRaid(userId, r.categoryId, config, lang));
+    // one row of buttons per raid: each says whose raid it opens, else they would all read "Sign up | Raid plan"
+    const parts = withRaid.map((r) => myRaid(userId, r.categoryId, config, lang, { tagged: true }));
     return { embeds: parts.flatMap((p) => p.embeds), components: parts.flatMap((p) => p.components) };
 }
 
-/** The organizer's "My raid", for this member. */
-function myRaid(userId, categoryId, config, lang) {
+/** The organizer's "My raid", for this member; `tagged` names the raid in its buttons (several in one answer). */
+function myRaid(userId, categoryId, config, lang, { tagged = false } = {}) {
     if (raidHubStore.isHubId(categoryId)) return hubRaids(userId, categoryId, config, lang);
     const event = organizer.nextRaid(categoryId);
     const signup = event ? organizer.signupOf(event.id, userId) : null;
     const first = signup && Array.isArray(signup.characters) && signup.characters[0];
     const specKey = (first && first.spec) || (signup && signup.spec) || "";
+    const categoryName = categoryNameFor(categoryId, { config });
     return myRaidPayload({
         event,
         signup: signup ? { status: signup.status, character: (first && first.character) || signup.character } : null,
@@ -354,9 +356,10 @@ function myRaid(userId, categoryId, config, lang) {
         specKey,
         signupUrl: event ? linkCheck.eventLink(event) : "",
         planUrl: event ? linkCheck.webTarget("raidplan", event.id) : "",
-        categoryName: categoryNameFor(categoryId, { config }),
+        categoryName,
         lang,
         emojis: appEmojiMap(),
+        tag: tagged && event ? categoryName || event.title || "" : "",
     });
 }
 
@@ -444,6 +447,11 @@ async function onPicker(interaction, token, action, lang) {
         return interaction.update(picker(token, session, config, lang));
     }
     if (action === "save") {
+        // a shared hub deleted, moved or emptied while the picker was open: nothing is saved for it
+        if (raidHubStore.isHubId(session.categoryId) && !hubHere(session.categoryId, interaction, config)) {
+            endSession(token);
+            return interaction.update(answerUpdate(tr(lang, "This raid hub is not available on this server."), { lang }));
+        }
         await interaction.deferUpdate();
         // a shared hub's id is no category: the entry counts through its scope
         const input = { ...session, categoryId: serviceCategory(session.categoryId) };
@@ -485,9 +493,15 @@ module.exports = {
         }
         const { token, action, categoryId } = parseId(interaction.customId);
         if (token) return onPicker(interaction, token, action, lang);
-        // a shared raid hub must exist on the clicked server and still have a raid category there
-        if (raidHubStore.isHubId(categoryId) && !hubHere(categoryId, interaction, config)) {
+        // a shared raid hub must exist on the clicked server and still have a raid category there -
+        // "My entries" from an own answer stays usable, it only shows and deletes the raider's own entries
+        const ownList = (action === "l" || action === "del") && fromEphemeral(interaction);
+        if (raidHubStore.isHubId(categoryId) && !ownList && !hubHere(categoryId, interaction, config)) {
             return ephemeral(interaction, answerPayload(tr(lang, "This raid hub is not available on this server."), { lang }));
+        }
+        // a shared hub of several game versions has no guild bank - an older message may still show the button
+        if (PANEL_FEATURES[action] === "guildBank" && raidHubStore.isHubId(categoryId) && !hubOneVersion(hubCats(categoryId, config), config)) {
+            return ephemeral(interaction, answerPayload(tr(lang, "This raid hub has no guild bank because its raids belong to different game versions. Please use the raid hub of your raid's category."), { lang }));
         }
         // the same for the buttons and modals of an older list without a category
         if (["a", "p", "ma", "mp"].includes(action) && !categoryId && !onServerList(interaction, config)) {

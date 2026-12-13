@@ -59,7 +59,7 @@ export default function SharedRaidHubRow({ hub, categories, channels, maxCategor
         const res = await updateRaidHub(hub.id, name.trim(), picked);
         setName(res.hub.name);
         onChange(res.hub);
-        toast(t("settings.raidHubs.saved"));
+        toast(t(res.hub.channelId ? "settings.raidHubs.saved" : "settings.raidHubs.savedQuiet"));
     });
 
     const remove = async () => {
@@ -78,7 +78,7 @@ export default function SharedRaidHubRow({ hub, categories, channels, maxCategor
     });
 
     const takeDown = async () => {
-        if (!(await ask({ title: t("settings.raidHubs.takeDownTitle"), text: t("settings.raidHubs.takeDownText"), action: t("common.remove") }))) return;
+        if (!(await ask({ title: t("settings.raidHubs.takeDownTitle"), text: t("settings.raidHubs.takeDownText"), action: t("settings.raidHubs.takeDown") }))) return;
         await run("down", async () => {
             const res = await removeRaidHubPanel(hub.id);
             onChange(res.hub);
@@ -114,7 +114,7 @@ export default function SharedRaidHubRow({ hub, categories, channels, maxCategor
                 <div className="chip-row" role="group" aria-labelledby={`raidhub-cats-${hub.id}`}>
                     {categories.map((c) => (
                         <Chip key={c.id} pressed={picked.includes(c.id)} onClick={() => toggle(c.id)}
-                            disabled={!picked.includes(c.id) && picked.length >= maxCategories}>{c.name}</Chip>
+                            disabled={!picked.includes(c.id) && picked.length >= maxCategories}>{c.name || c.id}</Chip>
                     ))}
                 </div>
             </div>
@@ -156,7 +156,8 @@ export default function SharedRaidHubRow({ hub, categories, channels, maxCategor
             </div>
 
             <HubFeatureSwitches kind="raid" categoryId={hub.id} keys={featureKeys} features={hub.features || {}}
-                save={saveFeatures} onSaved={() => undefined} />
+                save={saveFeatures} onSaved={() => undefined} posted={posted}
+                hints={hub.mixedVersions ? { guildBank: t("settings.raidHubs.mixedVersions") } : {}} />
 
             <div className="cat-links" role="group" aria-labelledby={`raidhublinks-${hub.id}`}>
                 <strong id={`raidhublinks-${hub.id}`}>{t("settings.raidHubs.links")}</strong>

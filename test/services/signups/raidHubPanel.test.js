@@ -4,16 +4,24 @@ let mockConfig;
 jest.mock("../../../src/stores/settings/settingsStore", () => ({ getConfig: () => mockConfig }));
 let mockNext = {};
 jest.mock("../../../src/services/signups/organizer", () => ({ nextRaidSummary: jest.fn((id) => mockNext[id] || null) }));
-jest.mock("../../../src/logger", () => ({ warn: jest.fn(), debug: jest.fn(), info: jest.fn(), error: jest.fn() }));
+jest.mock("../../../src/logger", () => {
+    const log = { warn: jest.fn(), debug: jest.fn(), info: jest.fn(), error: jest.fn() };
+    log.child = () => log;
+    return log;
+});
 let mockGuilds = new Map();
 jest.mock("../../../src/services/discord/servers/serverOf", () => ({
     ...jest.requireActual("../../../src/services/discord/servers/serverOf"),
     storedCategoryGuilds: () => mockGuilds,
 }));
+// the live categories of each server (mockLive): a category the snapshot does not know still counts
+let mockLive = {};
+let mockOnline = true;
 jest.mock("../../../src/services/discord/discord", () => ({
-    listCategories: jest.fn((guildId) => (guildId === "111111111111111111"
-        ? [{ id: "211111111111111111", name: "Kara PuG" }, { id: "222222222222222222", name: "Gruul PuG" }]
-        : [])),
+    isOnline: jest.fn(() => mockOnline),
+    listGuilds: jest.fn(() => Object.keys(mockLive).map((id) => ({ id }))),
+    isGuildAvailable: jest.fn(() => true),
+    listCategories: jest.fn((guildId) => mockLive[guildId] || []),
     postPayload: jest.fn(async (channelId) => ({ guildId: "111111111111111111", channelId, messageId: `m-${channelId}`, url: `https://x/${channelId}` })),
     deleteMessage: jest.fn(async () => true),
     editPayload: jest.fn(async () => ({})),
@@ -57,6 +65,11 @@ beforeEach(() => {
         serverSettings: { [G1]: { botLanguage: "de" } },
     };
     mockGuilds = new Map([[CAT_A, G1], [CAT_B, G1], [CAT_OTHER, G2]]);
+    mockOnline = true;
+    mockLive = {
+        [G1]: [{ id: CAT_A, name: "Kara PuG" }, { id: CAT_B, name: "Gruul PuG" }],
+        [G2]: [{ id: CAT_OTHER, name: "Fremd" }],
+    };
     mockNext = {};
     jest.clearAllMocks();
     for (const h of hubStore.listHubs()) hubStore.deleteHub(h.id);
@@ -67,6 +80,42 @@ describe("raidHubPanel", () => {
         const hub = { guildId: G1, categoryIds: [CAT_B, CAT_OTHER, "244444444444444444", CAT_A] };
         expect(service.hubCategories(hub, mockConfig)).toEqual([CAT_B, CAT_A]);
         expect(service.hubCategories(null, mockConfig)).toEqual([]);
+    });
+
+    it("ordnet eine Kategorie ohne Snapshot nach ihrem Live-Server zu, nicht nach dem ersten Server", () => {
+        const CAT_NEW = "255555555555555555";
+        mockConfig.categoryIds.push(CAT_NEW);
+        mockLive[G2].push({ id: CAT_NEW, name: "Neu" }); // not in mockGuilds (the snapshot)
+        expect(service.hubCategories({ guildId: G1, categoryIds: [CAT_A, CAT_NEW] }, mockConfig)).toEqual([CAT_A]);
+        expect(service.hubCategories({ guildId: G2, categoryIds: [CAT_NEW, CAT_OTHER] }, mockConfig)).toEqual([CAT_NEW, CAT_OTHER]);
+    });
+
+    it("lässt eine live gelöschte Kategorie weg", () => {
+        mockLive[G1] = [{ id: CAT_A, name: "Kara PuG" }];
+        expect(service.hubCategories({ guildId: G1, categoryIds: [CAT_A, CAT_B] }, mockConfig)).toEqual([CAT_A]);
+    });
+
+    it("zeigt die Gildenbank nur, wenn alle Kategorien dieselbe Spielversion haben", () => {
+        const hub = freshHub();
+        mockConfig.serverSettings[G1].guildBankChannelId = "411111111111111111";
+        mockConfig.categoryVersion = { [CAT_A]: "tbc", [CAT_B]: "tbc" };
+        expect(service.hubOneVersion([CAT_A, CAT_B], mockConfig)).toBe(true);
+        expect(customIds(service.currentHubPayload(hub, mockConfig))).toContain(`availability:b:${hub.id}`);
+        mockConfig.categoryVersion = { [CAT_A]: "tbc", [CAT_B]: "forever" };
+        expect(service.hubOneVersion([CAT_A, CAT_B], mockConfig)).toBe(false);
+        expect(customIds(service.currentHubPayload(hub, mockConfig))).not.toContain(`availability:b:${hub.id}`);
+    });
+
+    it("liest Server und Kategorien beim Neuzeichnen einmal für alle Zentralen", async () => {
+        const one = freshHub([CAT_A], "Eins");
+        const two = freshHub([CAT_B], "Zwei");
+        await service.postHub({ hubId: one.id, channelId: "c1" });
+        await service.postHub({ hubId: two.id, channelId: "c2" });
+        discord.listGuilds.mockClear();
+        mockNext = { [CAT_A]: { startTime: 1900000000, attending: 3 }, [CAT_B]: { startTime: 1900000000, attending: 4 } };
+        await service.refreshHubs({});
+        expect(discord.editPayload).toHaveBeenCalledTimes(2);
+        expect(discord.listGuilds).toHaveBeenCalledTimes(1);
     });
 
     it("spricht die gemeinsame Sprache der Kategorien, sonst die des Servers", () => {
@@ -187,9 +236,8 @@ describe("raidHubPanel", () => {
 
     it("zeichnet ohne Discord die Zeilen ohne Namen", () => {
         const hub = freshHub();
-        discord.listCategories.mockImplementationOnce(() => {
-            throw new Error("offline");
-        });
+        mockOnline = false;
+        mockLive = {};
         mockConfig.categoryLanguage = { [CAT_A]: "en", [CAT_B]: "en" };
         const payload = service.currentHubPayload(hub, mockConfig);
         expect(texts(payload).join("\n")).toContain("No raid planned yet.");

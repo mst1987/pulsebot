@@ -37,6 +37,8 @@ const COLOR_PANEL = 0x1ea1f1;
 const COLOR_PERSONAL = 0x5865f2;
 /** Link buttons per category: one action row. */
 const MAX_LINKS = 5;
+// Discord's longest button label
+const BUTTON_LABEL_MAX = 80;
 
 const id = (action, categoryId = "") => `availability:${action}:${categoryId}`;
 const text = (content) => new TextDisplayBuilder().setContent(content);
@@ -217,8 +219,9 @@ const SIGNUP_LINE = {
  * @param {string} [o.categoryName]
  * @param {string} [o.lang]
  * @param {object} [o.emojis] the bot's application emojis by name
+ * @param {string} [o.tag] names the raid in the buttons too, for an answer with several raids (a shared hub)
  */
-function myRaidPayload({ event, signup = null, specText = "", specKey = "", signupUrl = "", planUrl = "", categoryName = "", lang = "de", emojis = {} } = {}) {
+function myRaidPayload({ event, signup = null, specText = "", specKey = "", signupUrl = "", planUrl = "", categoryName = "", lang = "de", emojis = {}, tag = "" } = {}) {
     const category = plainCategoryName(categoryName);
     if (!event) {
         return { embeds: [buildEmbed({ title: tr(lang, "Next raid"), description: tr(lang, "No raid planned yet."), color: COLOR_PERSONAL })], components: [] };
@@ -235,9 +238,11 @@ function myRaidPayload({ event, signup = null, specText = "", specKey = "", sign
     const statusIcon = signup ? emojiText(emojis, statusEmojiName(signup.status)) : "";
     if (statusIcon) status = `${statusIcon} ${status}`;
     const title = [event.title, category].filter(Boolean).join(" · ") || tr(lang, "Next raid");
+    // several raids in one answer (a shared hub): each button says whose raid it opens
+    const named = (label) => (tag ? `${label} · ${plainCategoryName(tag)}`.slice(0, BUTTON_LABEL_MAX) : label);
     const buttons = [
-        signupUrl ? linkButton(signup ? tr(lang, "To the signup") : tr(lang, "Sign up"), signupUrl) : null,
-        planUrl ? linkButton(tr(lang, "Raid plan"), planUrl) : null,
+        signupUrl ? linkButton(named(signup ? tr(lang, "To the signup") : tr(lang, "Sign up")), signupUrl) : null,
+        planUrl ? linkButton(named(tr(lang, "Raid plan")), planUrl) : null,
     ].filter(Boolean);
     return {
         embeds: [buildEmbed({ title, description: `${DATE_ICON(emojis)} ${shortWhen(start)} · <t:${start}:R>\n\n${status}`, color: COLOR_PERSONAL })],
