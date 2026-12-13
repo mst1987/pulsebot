@@ -122,10 +122,6 @@
             "one": "{count} aktive Raid-Kategorien",
             "other": "{count} aktive Raid-Kategorien"
         },
-        "badgeTwitch": {
-            "one": "{count} offene Twitch-Anfrage",
-            "other": "{count} offene Twitch-Anfragen"
-        },
         "unsaved": {
             "one": "{count} ungespeicherte Änderung",
             "other": "{count} ungespeicherte Änderungen"
@@ -573,7 +569,7 @@
         "bank": "Gildenbank",
         "twitch": "Twitch-Ankündigungen",
         "twitchHint": "je Streamer festgelegt",
-        "twitchLink": "Zum Bot-Auftritt",
+        "twitchLink": "Zur Twitch-Seite",
         "adminOnlyRead": "Nur Voll-Admins ändern diesen Kanal.",
         "foot": "Kanäle einer Kategorie (Anmeldung, Setup, Zentrale) bleiben bei der Kategorie."
     },
@@ -1804,9 +1800,6 @@
         "readOnly": "Nur lesen – Ändern braucht Schreibrecht für Einstellungen."
     },
     "twitch": {
-        "sub": "Der Bot postet und pingt, sobald ein Streamer auf Twitch live geht.",
-        "loading": "Lade Stream-Ankündigungen …",
-        "add": "Hinzufügen",
         "check": "Jetzt prüfen",
         "checking": "Prüfe …",
         "empty": "Noch kein Streamer eingetragen.",
@@ -1837,7 +1830,6 @@
             "one": "{first} und {count} weiteres",
             "other": "{first} und {count} weitere"
         },
-        "roleNone": "Kein Ping",
         "channelUnknown": "Unbekannter Kanal",
         "roleUnknown": "Unbekannte Rolle",
         "status": {
@@ -1943,7 +1935,12 @@
             "too_many_games": "Der Spielfilter ist voll, mehr Spiele gehen nicht.",
             "invalid_list": "Der Spielfilter ist ungültig.",
             "not_found": "Diesen Streamer gibt es nicht mehr in der Liste.",
-            "other_server": "Kanal oder Rolle gehört nicht zu diesem Server."
+            "other_server": "Kanal oder Rolle gehört nicht zu diesem Server.",
+            "invalid_member": "Diese Person gibt es auf diesem Server nicht.",
+            "not_member": "Diese Person ist auf diesem Server nicht Mitglied.",
+            "member_unknown": "Discord antwortet gerade nicht. Bitte gleich noch einmal versuchen.",
+            "member_request_open": "Für diese Person wartet schon eine Anfrage mit einem anderen Kanal.",
+            "member_has_channel": "Diese Person ist schon mit einem anderen Kanal eingetragen."
         }
     },
     "serverVersionLinks": {

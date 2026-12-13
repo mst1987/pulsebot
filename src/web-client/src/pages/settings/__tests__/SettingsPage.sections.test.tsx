@@ -206,11 +206,20 @@ describe("the channel table (#1169)", () => {
         expect(document.querySelector(".skt-read")).toHaveAttribute("data-tip", "Nur Voll-Admins ändern diesen Kanal.");
     });
 
-    it("opens the bot appearance from the Twitch row", async () => {
+    it("opens the Twitch page from the Twitch row", async () => {
         const user = userEvent.setup();
-        renderPage(<SettingsPage />, { route: "/settings?section=kanaele" });
-        await user.click(await screen.findByRole("button", { name: "Zum Bot-Auftritt" }));
-        await waitFor(() => expect(entry("Bot-Auftritt")).toHaveAttribute("aria-current", "true"));
+        renderPage(<SettingsPage />, { route: "/settings?section=kanaele", path: "/settings" });
+        await user.click(await screen.findByRole("button", { name: "Zur Twitch-Seite" }));
+        // the settings route is left: the streamers live on their own page (Gilde > Twitch)
+        await waitFor(() => expect(screen.queryByRole("table")).not.toBeInTheDocument());
+    });
+
+    it("keeps only a line with the link to the Twitch page in the bot appearance", async () => {
+        vi.mocked(api.getSettings).mockResolvedValue(settings({ twitchRequestsOpen: 2 }));
+        renderPage(<SettingsPage />, { route: "/settings?section=auftritt" });
+        const link = await screen.findByRole("link", { name: "Zur Twitch-Seite" });
+        expect(link).toHaveAttribute("href", "/twitch");
+        expect(screen.getByText(/2 offene Anfragen/)).toBeInTheDocument();
     });
 });
 

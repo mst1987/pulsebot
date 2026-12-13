@@ -23,7 +23,11 @@ jest.mock("../../../../src/services/discord/discord", () => ({
     findRolesAnywhere: jest.fn(),
     isNonTextChannel: jest.fn(),
     mentionInfoIn: jest.fn(),
+    guildMembership: jest.fn(),
+    resolveUserNames: jest.fn(),
 }));
+jest.mock("../../../../src/services/roster/rosterMemberSearch", () => ({ searchMembers: jest.fn() }));
+jest.mock("../../../../src/services/twitch/twitchHistory", () => ({ historyOf: jest.fn() }));
 jest.mock("../../../../src/services/twitch/twitchJob", () => ({
     runTwitchCheck: jest.fn(),
     twitchStatusOf: jest.fn(),
@@ -40,8 +44,10 @@ const twitchJob = require("../../../../src/services/twitch/twitchJob");
 const { AREA_BY_PATH } = require("../../../../src/web/http/apiAccess");
 const { mockRes, status, body, json } = require("../../../helpers/http");
 const {
-    getStreamers, postStreamer, putStreamer, deleteStreamer, postCheck, approveRequest, postRejectRequest, routes,
+    getStreamers, postStreamer, putStreamer, deleteStreamer, postCheck, approveRequest, postRejectRequest, getMembers, getHistory, routes,
 } = require("../../../../src/web/apiRoutes/system/twitch");
+const { searchMembers } = require("../../../../src/services/roster/rosterMemberSearch");
+const { historyOf } = require("../../../../src/services/twitch/twitchHistory");
 const { tempStoreFile } = require("../../../helpers/tempStore");
 const requestStore = require("../../../../src/stores/discord/twitchRequestStore");
 const { fileRequest, statusOf, withdrawRequest } = require("../../../../src/services/twitch/twitchRequests");
@@ -56,10 +62,10 @@ const SECRET = "geheim-123";
 
 const stored = (over = {}) => ({ login: "foo", channelId: CHANNEL_A, roleId: "", text: "", games: [], source: "orga", ...over });
 
-async function call(handler, payload) {
+async function call(handler, payload, url = "http://localhost/api/settings/twitch") {
     if (payload !== undefined) readJsonBody.mockResolvedValueOnce(payload);
     const res = mockRes();
-    await handler({}, res, new URL("http://localhost/api/settings/twitch"));
+    await handler({}, res, new URL(url));
     return res;
 }
 
@@ -96,6 +102,8 @@ beforeEach(() => {
         login: e.login, state: "offline", since: "", endedAt: 0, title: "", game: "", viewers: 0, messageGone: false, error: "",
     })));
     twitchJob.runTwitchCheck.mockResolvedValue({ checked: 1, live: 0 });
+    discord.guildMembership.mockResolvedValue(true);
+    discord.resolveUserNames.mockResolvedValue({});
 });
 
 describe("the route table", () => {
@@ -108,7 +116,11 @@ describe("the route table", () => {
             "POST /api/settings/twitch/check settings",
             "POST /api/settings/twitch/requests/approve settings",
             "POST /api/settings/twitch/requests/reject settings",
+            "GET /api/settings/twitch/members settings",
+            "GET /api/settings/twitch/history settings",
         ]);
+        expect(AREA_BY_PATH["/api/settings/twitch/members"]).toBe("settings");
+        expect(AREA_BY_PATH["/api/settings/twitch/history"]).toBe("settings");
         expect(AREA_BY_PATH["/api/settings/twitch/requests/approve"]).toBe("settings");
         expect(AREA_BY_PATH["/api/settings/twitch/requests/reject"]).toBe("settings");
         expect(AREA_BY_PATH["/api/settings/twitch"]).toBe("settings");
@@ -134,8 +146,10 @@ describe("GET /api/settings/twitch", () => {
             streamers: [{
                 ...stored(),
                 status: { state: "live", since: "2026-11-03T18:00:00Z", endedAt: 0, title: "Raid", game: "WoW", viewers: 7, messageGone: false, postedChannelId: "", error: "" },
+                owner: null,
             }],
             requests: [],
+            lastUsed: { channelId: CHANNEL_A, roleId: "", games: [] },
         });
     });
 
@@ -689,5 +703,178 @@ describe("writes without a target", () => {
         const res = await write(postStreamer, { login: "bar", channelId: CHANNEL_A });
         expect(status(res)).toBe(400);
         expect(code(res)).toBe("unknown_server");
+    });
+});
+
+describe("handing an entry to a member", () => {
+    const MEMBER = "700001";
+    const OTHER = "700002";
+    const entryOf = (login, guildId = GUILD_A) => listOf(guildId).find((e) => e.login === login);
+
+    it("adds an entry with a raider: the member is checked, the entry counts as approved", async () => {
+        discord.resolveUserNames.mockResolvedValueOnce({ [MEMBER]: "Anna" });
+        const res = await write(postStreamer, { login: "anna", channelId: CHANNEL_A, userId: MEMBER, userName: "egal" });
+        expect(status(res)).toBe(200);
+        expect(discord.guildMembership).toHaveBeenCalledWith(GUILD_A, MEMBER);
+        expect(entryOf("anna").source).toBe("raider");
+        expect(requestStore.requestOf(GUILD_A, MEMBER)).toEqual(expect.objectContaining({ login: "anna", status: "approved", userName: "Anna" }));
+        expect(body(res).streamers.find((s) => s.login === "anna").owner).toEqual({ userId: MEMBER, userName: "Anna" });
+    });
+
+    it("takes the body's name only when Discord has none at hand", async () => {
+        await write(postStreamer, { login: "anna", channelId: CHANNEL_A, userId: MEMBER, userName: "Anna aus dem Dialog" });
+        expect(requestStore.requestOf(GUILD_A, MEMBER).userName).toBe("Anna aus dem Dialog");
+    });
+
+    it("adds an entry without a raider as the orga's own", async () => {
+        const res = await write(postStreamer, { login: "anna", channelId: CHANNEL_A, userId: "" });
+        expect(status(res)).toBe(200);
+        expect(entryOf("anna").source).toBe("orga");
+        expect(discord.guildMembership).not.toHaveBeenCalled();
+        expect(body(res).streamers.find((s) => s.login === "anna").owner).toBeNull();
+    });
+
+    it("refuses a malformed id, a non-member and a member Discord cannot confirm", async () => {
+        let res = await write(postStreamer, { login: "anna", channelId: CHANNEL_A, userId: "abc" });
+        expect([status(res), code(res)]).toEqual([400, "invalid_member"]);
+        discord.guildMembership.mockResolvedValueOnce(false);
+        res = await write(postStreamer, { login: "anna", channelId: CHANNEL_A, userId: MEMBER });
+        expect([status(res), code(res)]).toEqual([403, "not_member"]);
+        discord.guildMembership.mockResolvedValueOnce(null);
+        res = await write(postStreamer, { login: "anna", channelId: CHANNEL_A, userId: MEMBER });
+        expect([status(res), code(res)]).toEqual([503, "member_unknown"]);
+        expect(entryOf("anna")).toBeUndefined();
+        expect(requestStore.requestOf(GUILD_A, MEMBER)).toBeFalsy();
+    });
+
+    it("refuses a member who already has another channel here, without saving the entry", async () => {
+        await write(postStreamer, { login: "anna", channelId: CHANNEL_A, userId: MEMBER });
+        const res = await write(postStreamer, { login: "anna2", channelId: CHANNEL_A, userId: MEMBER });
+        expect([status(res), code(res)]).toEqual([409, "member_has_channel"]);
+        expect(entryOf("anna2")).toBeUndefined();
+        expect(requestStore.requestOf(GUILD_A, MEMBER).login).toBe("anna");
+    });
+
+    it("refuses a member with an open request for another channel", async () => {
+        fileRequest({ guildId: GUILD_A, userId: MEMBER, userName: "Anna", login: "annalive", now: 1, config: mockConfig });
+        const res = await write(postStreamer, { login: "anna", channelId: CHANNEL_A, userId: MEMBER });
+        expect([status(res), code(res)]).toEqual([409, "member_request_open"]);
+        expect(entryOf("anna")).toBeUndefined();
+    });
+
+    it("hands an existing entry to a member, frees it again and hands it to another", async () => {
+        let res = await write(putStreamer, { login: "foo", userId: MEMBER });
+        expect(status(res)).toBe(200);
+        expect(entryOf("foo").source).toBe("raider");
+        expect(statusOf(requestStore.requestOf(GUILD_A, MEMBER), mockConfig)).toBe("approved");
+
+        res = await write(putStreamer, { login: "foo", userId: "" });
+        expect(status(res)).toBe(200);
+        expect(entryOf("foo").source).toBe("orga");
+        expect(requestStore.requestOf(GUILD_A, MEMBER)).toBeFalsy();
+        expect(body(res).streamers.find((s) => s.login === "foo").owner).toBeNull();
+
+        res = await write(putStreamer, { login: "foo", userId: OTHER });
+        expect(status(res)).toBe(200);
+        expect(body(res).streamers.find((s) => s.login === "foo").owner.userId).toBe(OTHER);
+        expect(requestStore.requestOf(GUILD_A, MEMBER)).toBeFalsy();
+    });
+
+    it("does not ask Discord again for an unchanged owner (one who left must not block a new text)", async () => {
+        await write(putStreamer, { login: "foo", userId: MEMBER });
+        discord.guildMembership.mockClear();
+        discord.guildMembership.mockResolvedValue(false);
+        const res = await write(putStreamer, { login: "foo", userId: MEMBER, text: "neu" });
+        expect(status(res)).toBe(200);
+        expect(discord.guildMembership).not.toHaveBeenCalled();
+        expect(entryOf("foo")).toEqual(expect.objectContaining({ text: "neu", source: "raider" }));
+    });
+
+    it("leaves the owner alone when the body says nothing about it", async () => {
+        await write(putStreamer, { login: "foo", userId: MEMBER });
+        const res = await write(putStreamer, { login: "foo", text: "neu" });
+        expect(status(res)).toBe(200);
+        expect(entryOf("foo").source).toBe("raider");
+        expect(statusOf(requestStore.requestOf(GUILD_A, MEMBER), mockConfig)).toBe("approved");
+    });
+
+    it("refuses a change of an entry of another server before asking Discord", async () => {
+        mockConfig.serverSettings[GUILD_B].twitchStreamers = [stored({ login: "nurb", channelId: CHANNEL_B })];
+        const res = await write(putStreamer, { login: "nurb", userId: MEMBER });
+        expect([status(res), code(res)]).toEqual([404, "not_found"]);
+        expect(discord.guildMembership).not.toHaveBeenCalled();
+    });
+
+    it("hands a new entry the values used last", async () => {
+        await write(postStreamer, { login: "anna", channelId: CHANNEL_A, roleId: ROLE_A, games: ["WoW"] });
+        const res = await call(getStreamers);
+        expect(body(res).lastUsed).toEqual({ channelId: CHANNEL_A, roleId: ROLE_A, games: ["WoW"] });
+    });
+});
+
+describe("GET /api/settings/twitch/members", () => {
+    const urlOf = (q) => `http://localhost/api/settings/twitch/members?q=${encodeURIComponent(q)}`;
+
+    it("searches the active server only and marks who owns a channel here", async () => {
+        await write(putStreamer, { login: "foo", userId: "700001" });
+        searchMembers.mockResolvedValueOnce({ results: [
+            { userId: "700001", displayName: "Anna", inRoster: true, chars: ["Annabelle"] },
+            { userId: "700002", displayName: "Bert", inRoster: false, chars: [] },
+        ] });
+        const res = await call(getMembers, undefined, urlOf("an"));
+        expect(status(res)).toBe(200);
+        expect(searchMembers).toHaveBeenCalledWith({ guildId: GUILD_A, versionId: "", query: "an" });
+        expect(body(res).results).toEqual([
+            { userId: "700001", displayName: "Anna", login: "foo" },
+            { userId: "700002", displayName: "Bert", login: "" },
+        ]);
+    });
+
+    it("cuts a long query", async () => {
+        searchMembers.mockResolvedValueOnce({ results: [] });
+        await call(getMembers, undefined, urlOf("x".repeat(200)));
+        expect(searchMembers.mock.calls[0][0].query).toHaveLength(64);
+    });
+
+    it("answers 503 when the member list cannot be read", async () => {
+        searchMembers.mockResolvedValueOnce({ error: "offline" });
+        const res = await call(getMembers, undefined, urlOf("an"));
+        expect([status(res), code(res)]).toEqual([503, "offline"]);
+    });
+
+    it("refuses without an active server", async () => {
+        activeGuildFor.mockReturnValue("");
+        const res = await call(getMembers, undefined, urlOf("an"));
+        expect([status(res), code(res)]).toEqual([400, "no_active_server"]);
+        expect(searchMembers).not.toHaveBeenCalled();
+    });
+});
+
+describe("GET /api/settings/twitch/history", () => {
+    const HISTORY_URL = "http://localhost/api/settings/twitch/history";
+    const row = (over = {}) => ({
+        login: "foo", streamId: "s1", userId: "", startedAt: "2026-12-01T18:00:00Z", firstSeenAt: 1, lastSeenAt: 2,
+        title: "Raid", game: "WoW", channelId: CHANNEL_A, messageId: "m1", outcome: "announced", peakViewers: 9,
+        running: false, durationMs: 3600000, guildId: GUILD_A, ...over,
+    });
+
+    it("answers the rows of the active server with the raider's name", async () => {
+        historyOf.mockReturnValueOnce([row({ userId: "700001" }), row({ streamId: "s0" })]);
+        discord.resolveUserNames.mockResolvedValueOnce({ 700001: "Anna" });
+        const res = await call(getHistory, undefined, HISTORY_URL);
+        expect(status(res)).toBe(200);
+        expect(historyOf).toHaveBeenCalledWith(GUILD_A);
+        expect(discord.resolveUserNames).toHaveBeenCalledWith(GUILD_A, ["700001"], expect.any(Object));
+        const { guildId, rows } = body(res);
+        expect(guildId).toBe(GUILD_A);
+        expect(rows.map((r) => [r.streamId, r.userName])).toEqual([["s1", "Anna"], ["s0", ""]]);
+        expect(rows[0]).not.toHaveProperty("guildId");
+    });
+
+    it("refuses without an active server", async () => {
+        activeGuildFor.mockReturnValue("");
+        const res = await call(getHistory, undefined, HISTORY_URL);
+        expect([status(res), code(res)]).toEqual([400, "no_active_server"]);
+        expect(historyOf).not.toHaveBeenCalled();
     });
 });

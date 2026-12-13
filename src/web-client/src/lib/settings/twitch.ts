@@ -108,3 +108,24 @@ export function addTwitchGame(games: string[], raw: string, limits: TwitchLimits
     if (games.length >= limits.games) return { games, error: t("settings.twitch.modal.gameTooMany", { max: limits.games }) };
     return { games: [...games, name], error: "" };
 }
+
+/** A stream's length in words: minutes below an hour, else hours and minutes. */
+export function twitchDuration(ms: number): string {
+    const minutes = Math.max(0, Math.floor(ms / 60000));
+    if (minutes < 60) return t("twitch.duration.minutes", { m: minutes });
+    return t("twitch.duration.hours", { h: Math.floor(minutes / 60), m: minutes % 60 });
+}
+
+/** How long a live stream runs, from its ISO start; "" when the start is unknown. */
+export function twitchLiveFor(since: string, now = Date.now()): string {
+    const start = Date.parse(since);
+    return Number.isNaN(start) ? "" : twitchDuration(now - start);
+}
+
+/** The band above the overview: who waits, by name, the third on as a count. */
+export function twitchRequestsBand(names: string[]): string {
+    if (!names.length) return "";
+    if (names.length === 1) return t("twitch.band.one", { a: names[0] });
+    if (names.length === 2) return t("twitch.band.two", { a: names[0], b: names[1] });
+    return t("twitch.band.more", { a: names[0], b: names[1], count: names.length - 2 });
+}

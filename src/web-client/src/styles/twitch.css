@@ -1,0 +1,123 @@
+/* Gilde › Twitch (docs/twitch.md): who is live as the main element, the list as one table,
+   the history, the requests. Twitch purple only at the icon; live in the meaning colour. */
+.tws-page { max-width: 1180px; }
+.tws-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.tws-last { font-size: 13px; color: var(--muted); }
+.tws-missing { margin: 0 0 12px; padding-left: 10px; border-left: 2px solid var(--medium); font-size: 14px; }
+.tws-hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.tws-page > .tws-hint { margin: 0 0 12px; }
+.tws-subnav { margin-bottom: 16px; }
+.tws-h2 { margin: 0 0 10px; font-size: 16px; font-weight: 600; }
+.tws-noping { color: var(--medium); }
+.tws-noping-hint { margin: 6px 0 0; padding-left: 10px; border-left: 2px solid var(--medium); font-size: 13px; }
+.tws-empty { margin: 8px 0; font-size: 14px; color: var(--muted); }
+.tws-name { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-weight: 600; }
+.tws-name:hover { text-decoration: underline; }
+.tws-cut { display: inline-block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.tws-none { color: var(--muted); }
+.tws-sep { margin: 0 6px; color: var(--muted); }
+.tws-nowrap { white-space: nowrap; }
+.tws-status { font-size: 14px; }
+.tws-status.is-live { color: var(--good); font-weight: 600; }
+.tws-status.tws-bad { color: var(--high); font-weight: 600; }
+.tws-status.is-muted { color: var(--muted); }
+.tws-note { display: block; max-width: 340px; margin-top: 2px; font-size: 12px; color: var(--muted); white-space: normal; }
+.tws-actions { display: inline-flex; gap: 4px; }
+.tws-scroll { overflow-x: auto; }
+table.idx td.tws-act { text-align: right; white-space: nowrap; width: 1%; }
+table.idx td.tws-act .ibtn { vertical-align: middle; }
+
+/* the requests as one line above everything, only while some wait */
+.tws-band {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 16px; padding: 6px 0 6px 10px;
+    border-left: 2px solid var(--medium); font-size: 14px;
+}
+
+/* live tiles: the picture carries the tile, the text below in falling weight */
+.tws-live { margin-bottom: 22px; }
+.tws-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.tws-tile { min-width: 0; }
+.tws-thumb { display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 6px; background: var(--panel2); }
+.tws-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tws-thumb-none { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; color: var(--muted); }
+.tws-tile-body { padding-top: 8px; }
+.tws-tile-body p { margin: 0; }
+.tws-tile-meta { display: flex; align-items: center; font-size: 13px; color: var(--muted); }
+.tws-live-dot { width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--good); flex: none; }
+.tws-tile-title { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; }
+.tws-tile-who, .tws-tile-game { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.tws-name-plain { font-weight: 600; }
+.tws-tile-game { color: var(--muted); }
+.tws-tile-post { margin-top: 4px; font-size: 13px; color: var(--muted); }
+.tws-filtered { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+
+/* the table: login on top, the raider below it */
+.tws-who { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+.tws-raider { font-size: 13px; color: var(--muted); }
+.tws-assign {
+    padding: 0; background: none; border: 0; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer;
+    text-decoration: underline dotted; text-underline-offset: 2px;
+}
+.tws-assign:hover { text-decoration-style: solid; }
+.tws-announce { white-space: nowrap; }
+.tws-running { color: var(--good); font-weight: 600; }
+
+/* the dialog */
+.tws-field + .tws-field { margin-top: 14px; }
+/* the page has its own chunk: the dialog field rules of settings.css are not loaded here, so the fields style themselves */
+.tws-field input:not([type=checkbox]):not([type=radio]) {
+    width: 100%; min-height: var(--ctl-h); padding: 8px 12px; background-color: var(--bg); color: var(--text);
+    border: 1px solid var(--line); border-radius: var(--ctl-radius); font: inherit; font-size: 14px; line-height: 1.35;
+}
+.tws-field input[readonly] { color: var(--muted); }
+.tws-field textarea {
+    display: block; width: 100%; min-height: 72px; padding: 8px 12px; background-color: var(--bg); color: var(--text);
+    border: 1px solid var(--line); border-radius: var(--ctl-radius); font: inherit; font-size: 14px; line-height: 1.35; resize: vertical;
+}
+.tws-field input:focus, .tws-field textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.tws-counter { display: block; font-size: 12px; color: var(--muted); }
+.tws-counter-over { color: var(--high); font-weight: 600; }
+.tws-text-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.tws-text-open { margin-top: 14px; }
+.tws-owner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.tws-owner-name { margin-right: auto; font-weight: 600; overflow-wrap: anywhere; }
+.tws-search input { width: 100%; }
+.tws-results { max-height: 220px; margin-top: 4px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--ctl-radius); background: var(--panel); }
+.tws-results-note { margin: 0; padding: 8px 12px; font-size: 13px; color: var(--muted); }
+.tws-result {
+    display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 8px; padding: 7px 12px;
+    background: none; border: 0; border-bottom: 1px solid var(--line-soft); color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.tws-result:last-child { border-bottom: 0; }
+.tws-result:hover:not(:disabled), .tws-result:focus-visible { background: var(--accent-soft); outline: none; }
+.tws-result:disabled { color: var(--muted); cursor: not-allowed; }
+.tws-result-note { flex: none; font-size: 12px; color: var(--muted); }
+.tws-noraider { margin-top: 8px; }
+.tws-grant { margin: 8px 0 0; padding-left: 10px; border-left: 2px solid var(--accent); font-size: 13px; }
+.tws-game-add { display: flex; gap: 8px; }
+.tws-game-add input { flex: 1 1 auto; min-width: 0; }
+.tws-games { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tws-games .tws-game { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.tws-game .badge-x { flex: none; }
+
+/* raiders' waiting requests; the heading carries the count, no frame around it */
+.tws-requests { margin-bottom: 20px; }
+.tws-requests-title { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+
+@media (max-width: 720px) {
+    .tws-head { width: 100%; }
+    .tws-last { flex-basis: 100%; }
+    .tws-tiles { grid-template-columns: minmax(0, 1fr); }
+    .tws-announce { white-space: normal; }
+    .tws-table thead { display: none; }
+    .tws-table, .tws-table tbody, .tws-table td { display: block; width: auto; }
+    .tws-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+    table.idx.tws-table td { grid-column: 1; padding: 2px 0; border: 0; white-space: normal; }
+    .tws-table td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); font-size: 12px; font-weight: 400; }
+    .tws-table td:first-child::before { content: none; }
+    table.idx.tws-table td.tws-act { grid-column: 2; grid-row: 1; width: auto; align-self: start; }
+    /* two buttons with words: their own row, or the raider's name has no room left */
+    table.idx.tws-req-table td.tws-act { grid-column: 1 / -1; grid-row: auto; padding-top: 6px; }
+    .tws-name, .tws-cut { max-width: 100%; white-space: normal; overflow-wrap: anywhere; display: inline; }
+    .tws-who { display: flex; }
+}

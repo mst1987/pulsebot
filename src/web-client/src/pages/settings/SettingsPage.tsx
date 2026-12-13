@@ -22,7 +22,7 @@ import { InfoTip } from "../../components/ui/form/Field";
 import {
     LEGACY_SECTIONS, sectionParamIds, sectionsFor, sectionElsewhere, legacyTabTarget, SCOPE_PATH, resolveSection, groupedSections, savesWithForm, groupLabel, sectionCrumb, sectionLabel,
     type SettingsSection, type SettingsScope } from "../../lib/settings/settingsSections";
-import { Navigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { areaLabel, draftChanges, logChannelsChanged, serverReminderIds } from "../../lib/settings/settingsLogic";
 import RemindersPart from "./discord/SettingsReminders";
 import { sectionBadge, settingsNavCounts } from "../../lib/settings/settingsNav";
@@ -49,7 +49,6 @@ import VersionLaunchCard from "./versions/VersionLaunchCard";
 import DefaultValuesTable from "./versions/DefaultValuesTable";
 import ServerVersionLinksSection from "./versions/ServerVersionLinksSection";
 import TopItemsSection from "./versions/TopItemsSection";
-import SettingsTwitch from "./discord/SettingsTwitch";
 import ChannelTable from "./discord/ChannelTable";
 import { withDisabled } from "../../lib/settings/versionFeatures";
 import { useContentVersion } from "../../hooks/useContentVersion";
@@ -69,6 +68,7 @@ const NO_WCL_GUILDS: WclGuild[] = [];
 export default function SettingsPage({ scope = "server" }: { scope?: SettingsScope }) {
     const t = useT();
     const [params, setParams] = useSearchParams();
+    const navigate = useNavigate();
     // The draft is cut from the answer as it lands — not from `data`: the parts
     // that save themselves update `data` without touching an unsaved draft.
     const [draft, setDraft] = useState<Draft | null>(null);
@@ -621,12 +621,12 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                         server={data.activeGuildId ? (data.bot?.guildName || data.activeGuildId) : ""}
                         canEditSignup={data.canManageAccess}
                         onChange={(fields) => patch(fields)}
-                        onOpenTwitch={() => setSection("auftritt")}
+                        onOpenTwitch={() => navigate("/twitch")}
                     />
                 </>
             );
 
-            // #1169: how the bot speaks and looks on this server, and its stream announcements
+            // #1169: how the bot speaks and looks on this server; its stream announcements have a page of their own (Gilde > Twitch)
             case "auftritt": return (
                 <>
                     {head(activeSection)}
@@ -644,14 +644,12 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                         server={data.activeGuildId ? (data.bot?.guildName || data.activeGuildId) : ""}
                         onChange={(next) => patch(next)}
                     />
-                    <h2 className="skt-h2 skt-h2-gap">{t("settings.appearance.twitch")}</h2>
-                    <SettingsTwitch
-                        key={data.activeGuildId}
-                        guildId={data.activeGuildId || ""}
-                        channels={channels}
-                        roles={data.roles || []}
-                        onRequestsChange={(count) => setData((cur) => (cur && cur.twitchRequestsOpen !== count ? { ...cur, twitchRequestsOpen: count } : cur))}
-                    />
+                    <h2 className="skt-h2">{t("settings.appearance.twitch")}</h2>
+                    <p className="skt-hint skt-twitch-line">
+                        {t("twitch.settingsLine")}{" "}
+                        <Link to="/twitch">{t("twitch.settingsLink")}</Link>
+                        {(data.twitchRequestsOpen || 0) > 0 && <> · {t("twitch.settingsRequests", { count: data.twitchRequestsOpen || 0 })}</>}
+                    </p>
                 </>
             );
 

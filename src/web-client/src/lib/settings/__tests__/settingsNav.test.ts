@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { sectionBadge } from "../settingsNav";
 
 describe("sectionBadge", () => {
-    const counts = { zugangsdaten: 2, verbund: 1, kategorien: 3, auftritt: 2 };
+    const counts = { zugangsdaten: 2, verbund: 1, kategorien: 3 };
 
     it("counts the waiting Twitch requests in words on Bot-Auftritt", () => {
-        expect(sectionBadge("auftritt", counts)).toEqual({ count: 2, tone: "mid", tip: "2 offene Twitch-Anfragen" });
-        expect(sectionBadge("auftritt", { ...counts, auftritt: 1 })?.tip).toBe("1 offene Twitch-Anfrage");
+        // Twitch requests count on their own page (Gilde > Twitch), no longer here
+        expect(sectionBadge("auftritt", counts)).toBeNull();
     });
 
     it("gives the counted sections their badge and tone, the rest none", () => {

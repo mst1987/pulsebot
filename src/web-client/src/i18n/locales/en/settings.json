@@ -122,10 +122,6 @@
             "one": "{count} active raid category",
             "other": "{count} active raid categories"
         },
-        "badgeTwitch": {
-            "one": "{count} open Twitch request",
-            "other": "{count} open Twitch requests"
-        },
         "unsaved": {
             "one": "{count} unsaved change",
             "other": "{count} unsaved changes"
@@ -573,7 +569,7 @@
         "bank": "Guild bank",
         "twitch": "Twitch announcements",
         "twitchHint": "set per streamer",
-        "twitchLink": "Go to bot appearance",
+        "twitchLink": "Go to the Twitch page",
         "adminOnlyRead": "Only full admins change this channel.",
         "foot": "A category's channels (signup, setup, hub) stay with the category."
     },
@@ -1804,9 +1800,6 @@
         "readOnly": "Read only – changing needs write access to settings."
     },
     "twitch": {
-        "sub": "The bot posts and pings as soon as a streamer goes live on Twitch.",
-        "loading": "Loading stream announcements …",
-        "add": "Add",
         "check": "Check now",
         "checking": "Checking …",
         "empty": "No streamer added yet.",
@@ -1837,7 +1830,6 @@
             "one": "{first} and {count} more",
             "other": "{first} and {count} more"
         },
-        "roleNone": "No ping",
         "channelUnknown": "Unknown channel",
         "roleUnknown": "Unknown role",
         "status": {
@@ -1943,7 +1935,12 @@
             "too_many_games": "The game filter is full, no more games.",
             "invalid_list": "The game filter is invalid.",
             "not_found": "This streamer is no longer on the list.",
-            "other_server": "Channel or role does not belong to this server."
+            "other_server": "Channel or role does not belong to this server.",
+            "invalid_member": "This person does not exist on this server.",
+            "not_member": "This person is not a member of this server.",
+            "member_unknown": "Discord is not answering right now. Please try again in a moment.",
+            "member_request_open": "A request with another channel is already waiting for this person.",
+            "member_has_channel": "This person is already listed with another channel."
         }
     },
     "serverVersionLinks": {

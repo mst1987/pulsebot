@@ -5,16 +5,19 @@ current and greys it out when the stream ends. User view: [guide-web-admin.md](g
 
 Code: `src/services/twitch/` (`twitchSettings.js` entries and limits, `twitchJob.js` the poll, `twitchCard.js` the
 message), `src/classes/twitch.js` (API client), `src/stores/discord/twitchStateStore.js`,
-`src/web/apiRoutes/system/twitch.js`; client `pages/settings/discord/SettingsTwitch.tsx`, words in
-`lib/settings/twitch.ts`. Raider requests: `src/services/twitch/twitchRequests.js`,
-`src/stores/discord/twitchRequestStore.js`, `src/web/apiRoutes/roster/profileTwitch.js`; client
-`pages/profile/TwitchPart.tsx`, `pages/settings/discord/TwitchRequests.tsx`.
+`src/web/apiRoutes/system/twitch.js`; live data and history: `twitchLive.js`, `twitchHistory.js`,
+`src/stores/discord/twitchHistoryStore.js`. Client: the page `pages/twitch/` (`TwitchPage.tsx` with the tabs
+`TwitchOverview.tsx`, `TwitchHistory.tsx`, `TwitchRequests.tsx`, the dialog `StreamerDialog.tsx`), styles
+`styles/twitch.css`, words in `lib/settings/twitch.ts` and `i18n/*/twitch.json`. Raider requests:
+`src/services/twitch/twitchRequests.js`, `src/stores/discord/twitchRequestStore.js`,
+`src/web/apiRoutes/roster/profileTwitch.js`; client `pages/profile/TwitchPart.tsx`.
 
 ## Data model
 
 - **Entries** in `settings/config.json` at `serverSettings[guildId].twitchStreamers`:
-  `{ login, channelId, roleId, text, games, source }`. `source` is `"orga"` or `"raider"` and never comes from a body:
-  an approval sets `"raider"`, an edit keeps what is there. Limits: 25 streamers per server, 500 characters of own
+  `{ login, channelId, roleId, text, games, source }`. `source` is `"orga"` or `"raider"` and never comes from a body
+  directly: an approval, or handing the entry to a member, sets `"raider"`; "ohne Raider" sets `"orga"`; an edit
+  without `userId` keeps what is there. See [Owner](#owner). Limits: 25 streamers per server, 500 characters of own
   text, 5 game names of 60 characters each. `login` matches `^[a-z0-9_]{2,25}$`; the API also takes `@name` and a
   `twitch.tv/name` link and refuses other links.
 - **Requests** in `settings/twitch-requests.json`, one record per `"<guildId>:<userId>"`: `{ guildId, userId, userName,
@@ -22,6 +25,14 @@ message), `src/classes/twitch.js` (API client), `src/stores/discord/twitchStateS
 - **State** in `settings/twitch-state.json`, one record per `"<guildId>:<login>"` (message and channel id, stream id,
   start, last sighting, end, end retries, last edit, hash, error, `pendingEnds`, `removedAt`). It is not part of the
   config: it changes every run and a settings PATCH must not race it. It survives a restart.
+- **History** in `settings/twitch-history.json`, one row per `"<guildId>:<login>:<streamId>"`: `{ guildId, login,
+  streamId, userId, startedAt, firstSeenAt, lastSeenAt, title, game, channelId, messageId, outcome, peakViewers }`.
+  `outcome` is `announced`, `filtered` or `failed`; once announced it stays. The job hands over its sightings once per
+  check (`twitchHistory.js`), a failed write is only logged and never touches the job. Rows older than 90 days go, at
+  most 5000 rows. Holds Discord ids: sensitive ([data-storage.md](data-storage.md)).
+- **Live data** (`twitchLive.js`): title, game, viewers and the preview picture of the last check, memory only and
+  filled by the job, so opening the page never asks Twitch; empty after a restart until the next check. The preview
+  only passes when it is an address of `static-cdn.jtvnw.net`.
 - **Credentials** in `settings/config.json` at `twitch: { clientId, clientSecret }`, one app for all servers.
   `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` are only the bootstrap.
 - **Game filter:** empty means every game. Otherwise a name matches when the stream's category contains it,
@@ -95,12 +106,38 @@ the one exception to the grey line icons: Twitch's filled glitch in `#9146FF`, p
 trademark stays Twitch's), which is no dependency. `ensureAppEmojis` uploads it at startup.
 
 The web client draws the same path inline as the brand icon `twitch` (`lib/ui/iconSet.ts`, `Icon.tsx`) in the token
-`--twitch-purple`: in the settings menu, the section head, the dialog head and the row under Connections.
+`--twitch-purple`: in the menu item "Twitch", the page head, the dialog head and the row under Connections. The server's
+side menu draws it through its twin `src/config/uiIconSvg.js` (`TWITCH_PATH`, class `uic-twitch`, colour from
+`report.css`); a test keeps both paths equal. Twitch purple stays on the icon, nowhere else.
+
+## The page Twitch
+
+Menu item "Twitch" under "Gilde" (`menu.json`, area `settings`, `neutral`: no version switch), for the active server.
+Three tabs: **Übersicht** (requests band only while requests are open, one tile per live stream with preview, duration,
+viewers, title, "login · raider", game and "announced in #channel · ping · message", a grey line for streams that run
+without an announcement, the table "Alle Streamer · N von 25" with edit pen and "Ohne Raider · zuordnen"),
+**Verlauf** (start, streamer, raider, game, duration, peak, channel, message; 90 days) and **Anfragen** (approve,
+reject; its counter sits at the tab). The head has "Zuletzt geprüft", "Jetzt prüfen" and "Streamer hinzufügen".
+Settings › Server › Twitch keeps only a line with the link to the page; the credentials stay in the settings.
+
+One dialog adds, edits, assigns and releases: name or link, raider search (`/members`), switch "Ohne Raider eintragen",
+channel, role, game filter, own text folded away. A new entry starts with `lastUsed` of the view: channel, role and
+games of the entry added last.
+
+## Owner
+
+An entry with `source: "raider"` belongs to the raider of its approved request record (`ownerOf`); the view carries
+it as `owner: { userId, userName }`. The orga sets it with `userId` in POST or PUT (`assignOwner`): a member counts as
+an approval, so the entry shows in that raider's profile ("Mein Profil", fold Twitch) and the raider may remove it;
+`userId: ""` releases it (`source: "orga"`, the record goes), so it leaves the profile. Assigning again to someone
+else moves it. The member must belong to the server (403 `not_member`, 503 `member_unknown` when Discord cannot
+say, 400 `invalid_member`); a member with another open request answers 409 `member_request_open`, one who already
+owns another channel 409 `member_has_channel`. Nothing is written when it is refused.
 
 ## Raider requests
 
-A raider asks in "Mein Profil" (fold "Twitch-Ankündigung", one table row per server), the orga decides on the Twitch
-page above the list. The orga list stays the one source: an approval adds a normal entry with `source: "raider"`, which
+A raider asks in "Mein Profil" (fold "Twitch-Ankündigung", one table row per server), the orga decides on the page
+Twitch, tab "Anfragen". The orga list stays the one source: an approval adds a normal entry with `source: "raider"`, which
 the orga edits or removes like any other. A raider chooses only the server and the name, never a role, a channel or a
 text, so nobody can ping through a request. There is no DM; the status lives in the profile.
 
@@ -147,8 +184,10 @@ next check, gone at once when other credentials are saved.
 | Call | Body | Answer |
 |---|---|---|
 | `GET /api/settings/twitch` | - | view; without an active server 400 `no_active_server` |
-| `POST /api/settings/twitch` | `serverSettingsGuildId, login, channelId, roleId?, text?, games?` | view |
-| `PUT /api/settings/twitch` | `serverSettingsGuildId, login, channelId?, roleId?, text?, games?`; omitted = kept, `roleId: ""` removes | view; 404 `not_found` |
+| `POST /api/settings/twitch` | `serverSettingsGuildId, login, channelId, roleId?, text?, games?, userId?` | view |
+| `PUT /api/settings/twitch` | `serverSettingsGuildId, login, channelId?, roleId?, text?, games?, userId?`; omitted = kept, `roleId: ""` removes, `userId: ""` releases | view; 404 `not_found` |
+| `GET /api/settings/twitch/members?q=` | - | `{ results }`, at most 25 `{ userId, displayName, login }` (`login`: the channel the member owns here); 503 when the list cannot be read |
+| `GET /api/settings/twitch/history` | - | `{ guildId, rows }`, 90 days, newest first |
 | `DELETE /api/settings/twitch` | `serverSettingsGuildId, login` | view; 404 `not_found` |
 | `POST /api/settings/twitch/check` | `serverSettingsGuildId` | `{ result, ...view }` |
 | `POST /api/settings/twitch/requests/approve` | `serverSettingsGuildId, userId, login, channelId, roleId?, text?, games?` | view; 404 `not_found`, 409 `request_changed`, `too_many`, `duplicate_streamer` |
@@ -169,13 +208,17 @@ without entries does not wipe the error of the last run.
 
 The view holds `guildId, hasCredentials, mention, lastRun: { at, error }, limits, requests, streamers`. `requests` lists
 the open ones as `{ userId, userName, login, requestedAt }`; `GET /api/settings` carries their number as
-`twitchRequestsOpen` for the counter at the section. Each streamer has a `status`:
-`state` (`live`, `filtered`, `offline`), `since, endedAt, title, game, viewers, messageGone, error, postedChannelId`.
+`twitchRequestsOpen` for the link line in the settings (the page counts at its tab "Anfragen"). The view also holds
+`lastUsed: { channelId, roleId, games }`. Each streamer has `owner` (or null) and a `status`:
+`state` (`live`, `filtered`, `offline`), `since, endedAt, title, game, viewers, thumbnail, messageGone, error,
+postedChannelId, channelId, messageId`.
 The status can be up to 5 minutes old. `filtered` means "running, no announcement": the filter, or a failed post, in
 which case `error` is set. `lastRun.at` is 0 until the first run of this process.
 
 Other errors: 400 `unknown_server`, `invalid_login`, `duplicate_streamer`, `missing_channel`, `invalid_channel`,
-`invalid_role`, `text_too_long`, `too_many`, `too_many_games`, `invalid_list`. `invalid_channel` refuses what the bot
+`invalid_role`, `text_too_long`, `too_many`, `too_many_games`, `invalid_list`; for the owner see [Owner](#owner).
+History rows hold `login, streamId, userId, userName, startedAt, firstSeenAt, lastSeenAt, title, game, channelId,
+messageId, outcome, peakViewers, running, durationMs`. `invalid_channel` refuses what the bot
 knows not to be a text channel, announcement channel or thread (voice, stage, forum, category), only when the channel
 changes; an unknown channel or an offline bot does not block. The server's messages are German only, so the client
 words every code itself (`twitchErrorText`). The form enforces the limits itself, because the server cuts a too long

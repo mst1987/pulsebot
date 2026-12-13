@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { inLang } from "../../../test/i18n";
 import type { ApiError, TwitchStreamerStatus } from "../../../api";
 import {
-    addTwitchGame, twitchCheckText, twitchErrorText, twitchFilterText, twitchLastRunText, twitchRequestErrorText, twitchRoleWontPing, twitchStatusRank, twitchStatusWords, twitchUrl,
+    addTwitchGame, twitchCheckText, twitchDuration, twitchErrorText, twitchFilterText, twitchLastRunText, twitchLiveFor, twitchRequestErrorText, twitchRequestsBand,
+    twitchRoleWontPing, twitchStatusRank, twitchStatusWords, twitchUrl,
 } from "../twitch";
 
 describe("twitchRoleWontPing", () => {
@@ -178,5 +179,49 @@ describe("addTwitchGame", () => {
 describe("twitchUrl", () => {
     it("links the channel", () => {
         expect(twitchUrl("somebody")).toBe("https://www.twitch.tv/somebody");
+    });
+});
+
+describe("twitchDuration", () => {
+    it("counts minutes below an hour and hours with minutes above", () => {
+        expect(twitchDuration(0)).toBe("0 Min.");
+        expect(twitchDuration(59 * 60000 + 59000)).toBe("59 Min.");
+        expect(twitchDuration((2 * 60 + 5) * 60000)).toBe("2 Std. 5 Min.");
+    });
+
+    it("never goes below zero", () => {
+        expect(twitchDuration(-5000)).toBe("0 Min.");
+    });
+
+    it("speaks English too", async () => {
+        expect(await inLang("en", () => twitchDuration(90 * 60000))).not.toContain("Std.");
+    });
+});
+
+describe("twitchLiveFor", () => {
+    it("measures from the start up to now", () => {
+        const now = Date.parse("2026-11-03T21:44:00");
+        expect(twitchLiveFor("2026-11-03T20:14:00", now)).toBe("1 Std. 30 Min.");
+    });
+
+    it("says nothing without a start", () => {
+        expect(twitchLiveFor("", 0)).toBe("");
+        expect(twitchLiveFor("not a date", 0)).toBe("");
+    });
+});
+
+describe("twitchRequestsBand", () => {
+    it("is empty without a request", () => {
+        expect(twitchRequestsBand([])).toBe("");
+    });
+
+    it("names one or two, and counts the rest", () => {
+        expect(twitchRequestsBand(["Anna"])).toContain("Anna");
+        const two = twitchRequestsBand(["Anna", "Ben"]);
+        expect(two).toContain("Anna");
+        expect(two).toContain("Ben");
+        const many = twitchRequestsBand(["Anna", "Ben", "Cleo", "Dan"]);
+        expect(many).toContain("2 weitere");
+        expect(many).not.toContain("Cleo");
     });
 });

@@ -138,6 +138,8 @@
   "GET /api/settings/talk-overview",
   "GET /api/settings/top-items",
   "GET /api/settings/twitch",
+  "GET /api/settings/twitch/history",
+  "GET /api/settings/twitch/members",
   "GET /api/settings/version-launch",
   "GET /api/signups",
   "GET /api/signups/raid",

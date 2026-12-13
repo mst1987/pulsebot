@@ -1,0 +1,112 @@
+{
+    "page": {
+        "title": "Twitch",
+        "kicker": "Gilde",
+        "loading": "Lade Twitch …",
+        "noServer": "Kein aktiver Server gewählt.",
+        "add": "Streamer hinzufügen"
+    },
+    "tabs": {
+        "overview": "Übersicht",
+        "history": "Verlauf",
+        "requests": "Anfragen"
+    },
+    "band": {
+        "one": "{a} möchte einen Kanal eintragen lassen.",
+        "two": "{a} und {b} möchten ihren Kanal eintragen lassen.",
+        "more": "{a}, {b} und {count} weitere möchten ihren Kanal eintragen lassen.",
+        "link": "Zu den Anfragen"
+    },
+    "live": {
+        "title": {
+            "one": "{count} live",
+            "other": "{count} live"
+        },
+        "none": "Gerade ist niemand live.",
+        "since": "Live seit {duration}",
+        "noRaider": "ohne Raider",
+        "announced": "Angekündigt in {channel}",
+        "ping": "Ping {role}",
+        "noPing": "ohne Ping",
+        "message": "Nachricht",
+        "messageTip": "Die Ankündigung in Discord öffnen",
+        "notAnnounced": "Noch nicht angekündigt",
+        "previewAlt": "Vorschaubild von {login}",
+        "filtered": "Nicht angekündigt: {login} streamt {game}, der Filter erlaubt nur {filter}.",
+        "noGame": "ohne Spiel"
+    },
+    "table": {
+        "title": {
+            "one": "Alle Streamer · {count} von {max}",
+            "other": "Alle Streamer · {count} von {max}"
+        },
+        "col": {
+            "streamer": "Streamer / Raider",
+            "status": "Status",
+            "announce": "Ankündigung"
+        },
+        "assign": "Ohne Raider · zuordnen",
+        "assignTip": "Einen Raider des Servers zuordnen",
+        "announceTip": "Kanal · Ping · Filter"
+    },
+    "dialog": {
+        "assignTitle": "Raider zuordnen",
+        "raider": "Raider",
+        "raiderPlaceholder": "Name suchen",
+        "raiderHint": "Jedes Mitglied des Servers. Ab zwei Buchstaben.",
+        "searching": "Suche …",
+        "noResults": "Kein Mitglied gefunden.",
+        "searchFailed": "Die Mitgliederliste ist gerade nicht erreichbar.",
+        "hasChannel": "trägt schon {login}",
+        "change": "Ändern",
+        "release": "Lösen",
+        "releaseTip": "Den Raider von diesem Kanal lösen",
+        "noRaider": "Ohne Raider eintragen",
+        "grant": "Gilt als Freigabe: {name} sieht den Kanal im Profil als „Freigegeben“ und kann sich austragen.",
+        "released": "{name} verliert die Freigabe für diesen Kanal und sieht ihn nicht mehr im Profil.",
+        "needsRaider": "Raider wählen oder „Ohne Raider eintragen“ einschalten.",
+        "textToggle": "Eigener Text",
+        "textOpen": "Eigenen Text schreiben",
+        "textClose": "Eigenen Text entfernen"
+    },
+    "history": {
+        "title": {
+            "one": "{count} Stream in 90 Tagen",
+            "other": "{count} Streams in 90 Tagen"
+        },
+        "empty": "In den letzten 90 Tagen ist niemand live gegangen.",
+        "col": {
+            "start": "Beginn",
+            "game": "Spiel",
+            "duration": "Dauer",
+            "peak": "Spitze",
+            "channel": "Kanal",
+            "message": "Nachricht"
+        },
+        "running": "läuft · {duration}",
+        "peak": {
+            "one": "{count} Zuschauer",
+            "other": "{count} Zuschauer"
+        },
+        "open": "Öffnen",
+        "openTip": "Die Ankündigung in Discord öffnen",
+        "filtered": "Filter",
+        "filteredTip": "Nicht angekündigt: Das Spiel passte nicht zum Filter.",
+        "failed": "Fehlgeschlagen",
+        "failedTip": "Das Posten ist fehlgeschlagen.",
+        "none": "–"
+    },
+    "duration": {
+        "minutes": "{m} Min.",
+        "hours": "{h} Std. {m} Min."
+    },
+    "requests": {
+        "empty": "Keine offenen Anfragen."
+    },
+    "settingsLine": "Streamer, Verlauf und Anfragen stehen auf der eigenen Seite.",
+    "settingsLink": "Zur Twitch-Seite",
+    "settingsRequests": {
+        "one": "{count} offene Anfrage",
+        "other": "{count} offene Anfragen"
+    }
+}

@@ -3,7 +3,7 @@
 // client's twin (lib/ui/iconSet.ts) draws Discord with the same path.
 const fs = require("fs");
 const path = require("path");
-const { uiIconSvg, isUiIcon, UI_ICONS, UI_LINE_ICONS, BRAND_FILES, DISCORD_PATH, GLYPH_VIEWBOX } = require("../../src/config/uiIconSvg");
+const { uiIconSvg, isUiIcon, UI_ICONS, UI_LINE_ICONS, BRAND_FILES, DISCORD_PATH, TWITCH_PATH, GLYPH_VIEWBOX } = require("../../src/config/uiIconSvg");
 
 const CLIENT = path.join(__dirname, "../../src/web-client");
 const PATH_RE = /^[MmLlHhVvCcSsQqTtAaZz0-9.,\s-]+$/;
@@ -28,7 +28,7 @@ describe("uiIconSvg", () => {
     it("keeps glyphs, line icons and brands apart (one key, one kind)", () => {
         const glyphs = Object.keys(UI_ICONS);
         const lines = Object.keys(UI_LINE_ICONS);
-        const brands = ["discord", ...Object.keys(BRAND_FILES)];
+        const brands = ["discord", "twitch", ...Object.keys(BRAND_FILES)];
         const all = [...glyphs, ...lines, ...brands];
         expect(new Set(all).size).toBe(all.length);
     });
@@ -63,6 +63,7 @@ describe("uiIconSvg", () => {
         expect(isUiIcon("settings")).toBe(true);
         expect(isUiIcon("search")).toBe(true);
         expect(isUiIcon("discord")).toBe(true);
+        expect(isUiIcon("twitch")).toBe(true);
         expect(isUiIcon("inv_misc_bag_10")).toBe(false);
         expect(isUiIcon("toString")).toBe(false);
         expect(uiIconSvg("inv_misc_bag_10")).toBe("");
@@ -72,6 +73,16 @@ describe("uiIconSvg", () => {
         const src = fs.readFileSync(path.join(CLIENT, "src/lib/ui/iconSet.ts"), "utf8");
         const m = src.match(/export const DISCORD_PATH = "([^"]+)"/);
         expect(m && m[1]).toBe(DISCORD_PATH);
+    });
+
+    it("draws Twitch as its mark with the same path as the client's icon set", () => {
+        const src = fs.readFileSync(path.join(CLIENT, "src/lib/ui/iconSet.ts"), "utf8");
+        const m = src.match(/export const TWITCH_PATH = "([^"]+)"/);
+        expect(m && m[1]).toBe(TWITCH_PATH);
+        const html = uiIconSvg("twitch", 20);
+        expect(html).toContain("uic-brand uic-twitch");
+        expect(html).toContain(TWITCH_PATH);
+        expect(html).toContain(`viewBox="${GLYPH_VIEWBOX}"`);
     });
 
     it("draws the filled marks a bit smaller than their box, like the client, and line icons full size", () => {
