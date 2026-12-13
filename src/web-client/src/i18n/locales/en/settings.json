@@ -574,7 +574,6 @@
         "foot": "A category's channels (signup, setup, hub) stay with the category."
     },
     "discordServers": {
-        "tipSub": "All servers are equal. A link posts one server's raid list to a channel on another server or the same one. It shares notes only when its switch is on.",
         "loading": "Checking servers",
         "saved": "Discord servers saved.",
         "linksTitle": "Links",

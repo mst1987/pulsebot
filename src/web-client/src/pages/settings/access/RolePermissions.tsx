@@ -301,7 +301,7 @@ export default function RolePermissionsEditor({
                         />
                         {!roleIds.length && (
                             <tr><td colSpan={span} className="perm-empty">
-                                {roles.length ? t("settings.permissions.rolesEmpty") : t("settings.permissions.rolesNotLoaded")}
+                                <span className="perm-empty-text">{roles.length ? t("settings.permissions.rolesEmpty") : t("settings.permissions.rolesNotLoaded")}</span>
                             </td></tr>
                         )}
                         {roleIds.map((id) => {
@@ -356,7 +356,7 @@ export default function RolePermissionsEditor({
                             tipSub={t("settings.permissions.usersSub")}
                         />
                         {!userIds.length && (
-                            <tr><td colSpan={span} className="perm-empty">{t("settings.permissions.usersEmpty")}</td></tr>
+                            <tr><td colSpan={span} className="perm-empty"><span className="perm-empty-text">{t("settings.permissions.usersEmpty")}</span></td></tr>
                         )}
                         {userIds.map((id) => {
                             const name = userNames[id] || t("settings.account", { id: id.slice(-4) });

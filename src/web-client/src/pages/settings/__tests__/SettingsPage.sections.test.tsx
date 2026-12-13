@@ -13,7 +13,7 @@
 // their own tests; here they are stand-ins that show which panel is open.
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Outlet, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { JobsProvider } from "../../../components/shell/Jobs";
 import { ConfirmProvider } from "../../../components/ui/overlay/Modal";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -154,7 +154,8 @@ describe("the section list (#1169)", () => {
     it("remembers a section opened through a link, so the plain menu entry lands there next time", async () => {
         const first = renderPage(<SettingsPage />, { route: "/settings?section=logs" });
         expect(await screen.findByText("Log-Auswertung je Version")).toBeInTheDocument();
-        expect(window.localStorage.getItem("eh-settings-section")).toBe("\"logs\"");
+        // the old id is rewritten to its new one (#1169), and that is what is remembered
+        await waitFor(() => expect(window.localStorage.getItem("eh-settings-section")).toBe("\"kanaele\""));
         first.unmount();
         renderPage(<SettingsPage />, { route: "/settings" });
         await waitFor(() => expect(entry("Kanäle")).toHaveAttribute("aria-current", "true"));
@@ -833,7 +834,8 @@ describe("the save bar", () => {
 describe("two pages: Server-Einstellungen and Bot & Verbund (#957, #1169)", () => {
     function Where() {
         const loc = useLocation();
-        return <output data-testid="where">{loc.pathname + loc.search}</output>;
+        const how = useNavigationType();
+        return <><output data-testid="where">{loc.pathname + loc.search}</output><output data-testid="history">{how}</output></>;
     }
 
     /** Both routes like App.tsx, so a redirect lands on the other page. */
@@ -877,15 +879,25 @@ describe("two pages: Server-Einstellungen and Bot & Verbund (#957, #1169)", () =
     });
 
     it.each([
-        ["/settings?section=discordserver", "/settings/all?section=discordserver", "Panel Discord-Server"],
-        // an old id of a connection card lands in Verbindungen on the shared page
-        ["/settings?section=battlenet", "/settings/all?section=battlenet", "Battle.net / Armory"],
-        // and a server section opened on the shared page goes back to System
+        // the old id goes to the other page, which then writes its new id into the address (#1169)
+        ["/settings?section=discordserver", "/settings/all?section=verbund", "Panel Discord-Server"],
+        // an old id of a connection card lands in Zugangsdaten on the shared page
+        ["/settings?section=battlenet", "/settings/all?section=zugangsdaten", "Battle.net / Armory"],
+        // and a server section opened on the shared page goes back to the server page
         ["/settings/all?section=kategorien", "/settings?section=kategorien", "Panel Kategorien"],
+        // an old id of this page: the address carries the new one, other params stay
+        ["/settings?section=raids&perm=bot", "/settings?section=kanaele&perm=bot", "Kanäle"],
+        ["/settings?section=versionlinks", "/settings?section=version", "Spielversion"],
     ])("sends the old link %s to %s", async (from, to, shown) => {
         renderBoth(from);
-        expect(await screen.findByText(shown)).toBeInTheDocument();
-        expect(screen.getByTestId("where")).toHaveTextContent(to);
+        expect((await screen.findAllByText(shown)).length).toBeGreaterThan(0);
+        await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(to));
+    });
+
+    it("replaces the old id in the history instead of adding an entry", async () => {
+        renderBoth("/settings?section=raids");
+        await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/settings?section=kanaele"));
+        expect(screen.getByTestId("history")).toHaveTextContent("REPLACE");
     });
 
     it.each([

@@ -93,9 +93,8 @@ function canShareNotes(link: ServerLink, servers: ServerEntry[]): boolean {
     return link.from !== link.to && servers.some((s) => s.guildId === link.from) && servers.some((s) => s.guildId === link.to);
 }
 
-export default function DiscordServersSection({ onConfig, crumb }: {
+export default function DiscordServersSection({ onConfig }: {
     onConfig: (config: AdminConfig) => void;
-    crumb: string;
 }) {
     const t = useT();
     const [tab, setTab] = usePersistedSearchParam<ServerTab>("settings-discordserver-tab", "tab", "servers", SERVER_TABS, true);
@@ -146,20 +145,10 @@ export default function DiscordServersSection({ onConfig, crumb }: {
         }
     };
 
-    // The page's own head: bigger and heavier than the part heads below it (design B).
-    const head = (
-        <div className="srv-head">
-            <span className="kicker">{t("settings.crumbAll", { crumb })}</span>
-            <h2 className="srv-title">
-                <span className="tipped" tabIndex={0} data-tip={t("settings.sections.verbund.label")} data-tip-sub={t("settings.discordServers.tipSub")}>
-                    {t("settings.sections.verbund.label")}
-                </span>
-            </h2>
-        </div>
-    );
-
-    if (error) return <div className="srv-page">{head}<div className="empty">{error}</div></div>;
-    if (!data) return <div className="srv-page">{head}<RaidLoader compact text={t("settings.discordServers.loading")} /></div>;
+    // #1169: no head of its own - the page title and the open menu entry already name the section,
+    // the tabs and the part heads below carry the rest.
+    if (error) return <div className="srv-page"><div className="empty">{error}</div></div>;
+    if (!data) return <div className="srv-page"><RaidLoader compact text={t("settings.discordServers.loading")} /></div>;
 
     const config = data.discordServers;
     const now = Date.now();
@@ -440,7 +429,6 @@ export default function DiscordServersSection({ onConfig, crumb }: {
 
     return (
         <div className="srv-page">
-            {head}
             <ServerTabs tabs={tabs} active={tab} onTab={setTab} />
 
             <div className="srv-secs" role="tabpanel" id={`srv-panel-${tab}`} aria-labelledby={`srv-tab-${tab}`}>

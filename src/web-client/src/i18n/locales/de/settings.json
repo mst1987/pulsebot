@@ -574,7 +574,6 @@
         "foot": "Kanäle einer Kategorie (Anmeldung, Setup, Zentrale) bleiben bei der Kategorie."
     },
     "discordServers": {
-        "tipSub": "Alle Server sind gleichwertig. Eine Verknüpfung postet die Raid-Liste eines Servers in einen Kanal auf einem anderen oder demselben Server. Vermerke teilt sie nur, wenn ihr Schalter an ist.",
         "loading": "Server werden geprüft",
         "saved": "Discord-Server gespeichert.",
         "linksTitle": "Verknüpfungen",

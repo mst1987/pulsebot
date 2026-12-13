@@ -14,6 +14,8 @@
 .settings-panel p { max-width: 90ch; }
 .note.is-bad, .empty.is-bad { color: var(--high); }
 .table-scroll { overflow-x: auto; }
+/* the raid sheets' keywords wrap instead of running out of the card (#1169) */
+table.idx td.small.rsh-kw { white-space: normal; overflow-wrap: anywhere; min-width: 160px; }
 
 /* The part head's breadcrumb reads as a sentence here, as in the canvas, so a
    segment still fits beside it. */
@@ -207,6 +209,12 @@
 .dvt-table .skt-dev { padding-top: 0; }
 .dvt-switches { display: grid; gap: 8px; }
 .dvt-input { width: 100%; max-width: 220px; }
+/* narrow: the fixed column widths would squeeze every row into the first 30 %; one block per row, full width */
+@media (max-width: 640px) {
+    .dvt-table, .dvt-table tbody { display: block; width: 100%; }
+    .dvt-table colgroup { display: none; }
+    .dvt-table tbody th { font-weight: 600; }
+}
 .set-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
 .set-card > table.idx tr:last-child td { border-bottom: 0; }
 table.idx td.cell-act { text-align: right; white-space: nowrap; width: 1%; }
@@ -366,12 +374,10 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 .dlg-field .note { margin-top: 6px; }
 .fresh-token { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
 
-/* Discord-Server (#891), design B: one page width, the page head above the
-   tabs, then at most two parts per tab with a wide gap and a plain hairline head */
+/* Discord-Server (#891), design B: one page width, the tabs right under the page
+   title (#1169: no head of its own), then at most two parts per tab with a wide
+   gap and a plain hairline head */
 .srv-page { max-width: 1040px; min-width: 0; }
-.srv-head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 18px; }
-.srv-head .kicker { font-family: inherit; font-size: 12.5px; text-transform: none; letter-spacing: 0; font-weight: 500; }
-.srv-title { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; }
 .srv-tabs { margin: 0 0 30px; }
 .srv-secs { display: flex; flex-direction: column; gap: 50px; min-width: 0; }
 /* table heads without fill: the hairline under the head row is enough */
@@ -480,7 +486,7 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 .rhr-label { justify-self: start; display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .rhr-req { font-size: 12px; font-weight: 700; color: var(--muted); }
 .rhr-value { font-family: var(--font-mono); font-size: 13px; color: var(--muted); white-space: nowrap; }
-.rhr-item.is-bad .rhr-value { color: var(--high); }
+.rhr-item.is-bad .rhr-value { color: var(--high); white-space: normal; overflow-wrap: anywhere; }
 .rhr-act { justify-self: end; }
 .rhr-link { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; }
 .rhr-link svg { width: 14px; height: 14px; }
@@ -507,7 +513,6 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 
 @media (max-width: 760px) {
     .conn-grid { grid-template-columns: 1fr; }
-    .srv-title { font-size: 22px; }
     .srv-tabs { margin-bottom: 22px; }
     .srv-secs { gap: 38px; }
     .srv-channels, .srv-pair { grid-template-columns: 1fr; }
@@ -540,11 +545,21 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 /* ---- Berechtigungen ---- */
 .perm-legend { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; flex-wrap: wrap; }
 .perm-sep { opacity: .5; }
-.perm-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+/* #1169: the card is a size container, so the full-width rows (group heads, the admins, the
+   empty notes) stay inside the visible part while the area columns scroll beneath them */
+.perm-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; container-type: inline-size; }
 table.perm-matrix { table-layout: fixed; min-width: 760px; }
-table.perm-matrix .perm-col-who { width: 210px; }
-table.perm-matrix .perm-col { width: 52px; }
-table.perm-matrix .perm-col-act { width: 56px; }
+table.perm-matrix .perm-col-who { width: 190px; }
+table.perm-matrix .perm-col { width: 46px; }
+table.perm-matrix .perm-col-act { width: 52px; }
+.perm-group-head, .perm-admin-list, .perm-empty-text { position: sticky; left: 12px; max-width: calc(100cqw - 24px); }
+.perm-empty-text { display: block; }
+@media (max-width: 760px) {
+    /* the names stay in view while the area columns scroll */
+    table.perm-matrix .perm-col-who { width: 150px; }
+    table.perm-matrix thead th:first-child, table.perm-matrix tbody td:first-child:not([colspan]) { position: sticky; left: 0; z-index: 1; background: var(--panel); }
+    table.perm-matrix thead th:first-child { background: var(--panel2); }
+}
 table.perm-matrix th.perm-th { text-align: center; padding: 8px 0; text-decoration: none; cursor: help; }
 table.perm-matrix th.perm-th .wi { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--line); display: block; margin: 0 auto; }
 table.perm-matrix th.perm-th:hover, table.perm-matrix th.perm-th:focus-visible { background: var(--panel3); outline: none; }
@@ -815,7 +830,10 @@ tr.perm-foreign .perm-who-label { color: var(--muted); }
 .cat-source-fixed { font-weight: 600; color: var(--text); }
 
 /* Shared raid hubs (SharedRaidHubs): a table of the hubs, the editor folded open below a row. */
-.raid-hubs { margin-top: 28px; display: flex; flex-direction: column; gap: 12px; }
+.raid-hubs { display: flex; flex-direction: column; gap: 12px; }
+/* Kategorien (#1169): reminders and raid hubs under the category table, apart like the Verbund parts */
+.set-after-parts { display: flex; flex-direction: column; gap: 44px; margin-top: 44px; min-width: 0; }
+@media (max-width: 760px) { .set-after-parts { gap: 34px; margin-top: 34px; } }
 .raid-hubs > .note { margin: 0; }
 .raid-hubs-table td.raid-hubs-expand { width: 1%; text-align: right; }
 /* the categories may be long single words (a category id as fallback): break them, never widen the table */

@@ -63,7 +63,7 @@ function serversData({ links = [], raidCategories = 2, guildBankChannelId = "", 
 const LINK: ServerLink = { from: "10001", to: "20002", channelId: "c2", lang: "en", versions: ["tbc"] };
 
 // design B: every part sits on a tab; the tab comes from ?tab= like a deep link
-const render = (tab = "") => renderPage(<DiscordServersSection onConfig={() => undefined} crumb="Verbindungen" />, { route: tab ? `/?tab=${tab}` : "/" });
+const render = (tab = "") => renderPage(<DiscordServersSection onConfig={() => undefined} />, { route: tab ? `/?tab=${tab}` : "/" });
 
 beforeEach(() => {
     vi.mocked(api.getTalkOverview).mockResolvedValue({ statuses: [] });
@@ -698,7 +698,7 @@ describe("Discord-Server: Kanaele je Server (#924 -> #1169)", () => {
 describe("Discord-Server: Reiter (design B)", () => {
     const Probe = () => <output data-testid="search">{useLocation().search}</output>;
     const renderWithUrl = (route = "/") => renderPage(
-        <><DiscordServersSection onConfig={() => undefined} crumb="Verbindungen" /><Probe /></>, { route },
+        <><DiscordServersSection onConfig={() => undefined} /><Probe /></>, { route },
     );
     const tab = (name: RegExp) => screen.getByRole("tab", { name });
 

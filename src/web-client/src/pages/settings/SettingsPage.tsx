@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
     getSettings, updateSettings, serverCategoriesOf, getIngestTokens, getAvailabilityPanels, getOrgaHubs, type ApiError, type AvailabilityLink, type AvailabilityPanel, type OrgaHub, type OrgaLink,
 } from "../../api";
@@ -20,7 +20,7 @@ import RaidhelperServerSection from "./connections/SettingsRaidhelperServer";
 import WclGuildsSection from "./connections/SettingsWclGuilds";
 import { InfoTip } from "../../components/ui/form/Field";
 import {
-    sectionParamIds, sectionsFor, sectionElsewhere, legacyTabTarget, SCOPE_PATH, resolveSection, groupedSections, savesWithForm, groupLabel, sectionCrumb, sectionLabel,
+    LEGACY_SECTIONS, sectionParamIds, sectionsFor, sectionElsewhere, legacyTabTarget, SCOPE_PATH, resolveSection, groupedSections, savesWithForm, groupLabel, sectionCrumb, sectionLabel,
     type SettingsSection, type SettingsScope } from "../../lib/settings/settingsSections";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { areaLabel, draftChanges, logChannelsChanged, serverReminderIds } from "../../lib/settings/settingsLogic";
@@ -68,7 +68,7 @@ const NO_WCL_GUILDS: WclGuild[] = [];
  */
 export default function SettingsPage({ scope = "server" }: { scope?: SettingsScope }) {
     const t = useT();
-    const [params] = useSearchParams();
+    const [params, setParams] = useSearchParams();
     // The draft is cut from the answer as it lands — not from `data`: the parts
     // that save themselves update `data` without touching an unsaved draft.
     const [draft, setDraft] = useState<Draft | null>(null);
@@ -91,6 +91,17 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
     );
     // Berechtigungen has two views: the menu's areas and the bot commands.
     const [permView, setPermView] = usePersistedSearchParam<PermView>("settings-perm-view", "perm", "areas", PERM_VIEWS);
+    // #1169: an old id (raids, logs, versionlinks …) opens its new section and the address says so -
+    // replaced, not pushed, so "back" does not land on the old id again. Ids of the other page are
+    // left to the redirect below; the page there rewrites them the same way.
+    useEffect(() => {
+        const raw = params.get("section");
+        const mapped = raw ? LEGACY_SECTIONS[raw] : undefined;
+        if (!mapped || params.get("tab") === "reminders" || sectionElsewhere(raw, scope)) return;
+        const next = new URLSearchParams(params);
+        next.set("section", mapped);
+        setParams(next, { replace: true });
+    }, [params, scope, setParams]);
     // #1169: "Links bearbeiten" in the Standardwerte table opens that version in the links card below
     const [linksVersion, setLinksVersion] = useState("");
     const openVersionLinks = (versionId: string) => {
@@ -427,7 +438,6 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                         // only they are refreshed, so an unsaved draft elsewhere survives.
                         getSettings().then((d) => setData((cur) => (cur ? { ...cur, servers: d.servers } : cur))).catch(() => {});
                     }}
-                    crumb={activeCrumb}
                 />
             );
 
@@ -529,11 +539,14 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                     icon={activeSection.icon}
                     crumb={activeCrumb}
                 />
-                <RemindersPart
-                    onlyIds={serverReminderIds(data.categories, data.missingCategories || [], data.otherServerCategoryIds || [])}
-                    onConfig={(config) => setData({ ...data, config })}
-                />
-                <SharedRaidHubs channels={data.channels || []} />
+                {/* #1169: the parts under the category table keep a clear gap to it and to each other */}
+                <div className="set-after-parts">
+                    <RemindersPart
+                        onlyIds={serverReminderIds(data.categories, data.missingCategories || [], data.otherServerCategoryIds || [])}
+                        onConfig={(config) => setData({ ...data, config })}
+                    />
+                    <SharedRaidHubs channels={data.channels || []} />
+                </div>
                 {closing && <CategoryCloseDialog category={closing} onCancel={() => setClosing(null)} onClosed={afterClose} />}
                 {switching && (
                     <CategorySwitchDialog
