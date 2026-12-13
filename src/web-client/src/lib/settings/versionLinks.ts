@@ -224,3 +224,12 @@ export function overridesToSave(overrides: VersionOverrides): VersionOverrides {
         .filter(([, o]) => Object.keys(o).length));
 }
 // --- end per-server overrides ---
+
+/** the link fields of a version block that the "Links" row counts */
+const LINK_FIELDS = ["armoryUrlTemplate", "wclUrlTemplate", "wowheadPath"] as const;
+
+/** How many of a version's links are filled in. */
+export function linkCount(block: VersionSettingsBlock | undefined): number {
+    const b = blockOf(block);
+    return LINK_FIELDS.filter((field) => b[field].trim()).length;
+}

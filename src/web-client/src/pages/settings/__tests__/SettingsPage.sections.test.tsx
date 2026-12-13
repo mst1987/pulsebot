@@ -434,7 +434,7 @@ describe("the save bar", () => {
         const user = userEvent.setup();
         vi.mocked(api.getSettings).mockResolvedValue(settings({ config: config({ botLanguage: "en", botLanguageOwn: true, botLanguageDefault: "de" }) }));
         renderPage(<SettingsPage />, { route: "/settings?section=auftritt" });
-        expect(await (await langCard()).findByRole("switch", { name: "Eigener Wert auf Pulse" })).toBeChecked();
+        expect(await (await langCard()).findByRole("switch", { name: "Eigener Wert für Pulse: Sprache" })).toBeChecked();
 
         const group = await screen.findByRole("radiogroup", { name: "Sprache der Bot-Nachrichten" });
         expect(within(group).getByRole("radio", { name: "English" })).toHaveAttribute("aria-checked", "true");
@@ -451,9 +451,9 @@ describe("the save bar", () => {
 
     it("shows a server without an own bot language on the default (German when none is sent)", async () => {
         renderPage(<SettingsPage />, { route: "/settings?section=auftritt" });
-        expect(await (await langCard()).findByRole("switch", { name: "Eigener Wert auf Pulse" })).not.toBeChecked();
+        expect(await (await langCard()).findByRole("switch", { name: "Eigener Wert für Pulse: Sprache" })).not.toBeChecked();
         expect(screen.queryByRole("radiogroup", { name: "Sprache der Bot-Nachrichten" })).not.toBeInTheDocument();
-        expect((await langCard()).getByText("Standard (alle Server)").parentElement).toHaveTextContent("Deutsch");
+        expect((await langCard()).getByText(/Mit dem Standard synchronisiert/)).toHaveTextContent("Mit dem Standard synchronisiert: Deutsch.");
     });
 
     it("gives the active server an own bot language through the switch", async () => {
@@ -461,7 +461,7 @@ describe("the save bar", () => {
         vi.mocked(api.getSettings).mockResolvedValue(settings({ config: config({ botLanguage: "en", botLanguageDefault: "en", botLanguageOwn: false }) }));
         renderPage(<SettingsPage />, { route: "/settings?section=auftritt" });
 
-        await user.click(await (await langCard()).findByRole("switch", { name: "Eigener Wert auf Pulse" }));
+        await user.click(await (await langCard()).findByRole("switch", { name: "Eigener Wert für Pulse: Sprache" }));
         const group = screen.getByRole("radiogroup", { name: "Sprache der Bot-Nachrichten" });
         expect(within(group).getByRole("radio", { name: "English" })).toHaveAttribute("aria-checked", "true");
         await user.click(within(group).getByRole("radio", { name: "Deutsch" }));
@@ -472,13 +472,13 @@ describe("the save bar", () => {
         expect(vi.mocked(api.updateSettings).mock.calls[0][0]).toMatchObject({ botLanguage: "de", serverSettingsGuildId: "g1" });
     });
 
-    it("drops the server's own bot language with \"Standard verwenden\" (sends null)", async () => {
+    it("drops the server's own bot language with \"Auf Standard zurücksetzen\" (sends null)", async () => {
         const user = userEvent.setup();
         vi.mocked(api.getSettings).mockResolvedValue(settings({ config: config({ botLanguage: "en", botLanguageDefault: "de", botLanguageOwn: true }) }));
         renderPage(<SettingsPage />, { route: "/settings?section=auftritt" });
 
-        await user.click(await screen.findByRole("button", { name: "Standard verwenden" }));
-        expect((await langCard()).getByRole("switch", { name: "Eigener Wert auf Pulse" })).not.toBeChecked();
+        await user.click(await (await langCard()).findByRole("button", { name: "Auf Standard zurücksetzen" }));
+        expect((await langCard()).getByRole("switch", { name: "Eigener Wert für Pulse: Sprache" })).not.toBeChecked();
         expect(screen.getByText("Bot-Sprache: Standard verwenden (Deutsch)")).toBeInTheDocument();
 
         await user.click(screen.getByRole("button", { name: "Speichern" }));
@@ -486,24 +486,22 @@ describe("the save bar", () => {
         expect(vi.mocked(api.updateSettings).mock.calls[0][0]).toMatchObject({ botLanguage: null, serverSettingsGuildId: "g1" });
     });
 
-    it("edits the default for all servers without an active server (full admins only)", async () => {
-        const user = userEvent.setup();
+    it("never edits the default on the server page, not even without an active server (#1169)", async () => {
         vi.mocked(api.getSettings).mockResolvedValue(settings({ activeGuildId: "", config: config({ botLanguage: "de", botLanguageDefault: "de" }) }));
         renderPage(<SettingsPage />, { route: "/settings?section=auftritt" });
 
-        expect(await (await langCard()).findByText(/Standard für alle Server/)).toBeInTheDocument();
-        expect(screen.queryByRole("switch", { name: /Eigener Wert/ })).not.toBeInTheDocument();
-        await user.click(within(screen.getByRole("radiogroup", { name: "Sprache der Bot-Nachrichten" })).getByRole("radio", { name: "English" }));
-        await user.click(screen.getByRole("button", { name: "Speichern" }));
-        await waitFor(() => expect(api.updateSettings).toHaveBeenCalledTimes(1));
-        expect(vi.mocked(api.updateSettings).mock.calls[0][0]).toMatchObject({ botLanguage: "en", serverSettingsGuildId: "" });
+        const card = await langCard();
+        expect(card.getByText("Standard aller Server")).toBeInTheDocument();
+        expect(card.getByText(/Mit dem Standard synchronisiert/)).toHaveTextContent("Deutsch");
+        expect(card.queryByRole("switch")).not.toBeInTheDocument();
+        expect(screen.queryByRole("radiogroup", { name: "Sprache der Bot-Nachrichten" })).not.toBeInTheDocument();
     });
 
-    it("shows the default read-only to a limited account without an active server", async () => {
-        vi.mocked(api.getSettings).mockResolvedValue({ ...limited(), activeGuildId: "" });
+    it("links a full admin to the defaults under Bot & Verbund › Spielversionen (#1169)", async () => {
+        vi.mocked(api.getSettings).mockResolvedValue(settings({ config: config({ botLanguageOwn: false }) }));
         renderPage(<SettingsPage />, { route: "/settings?section=auftritt" });
-        expect(await (await langCard()).findByText("Den Standard ändern nur Voll-Admins.")).toBeInTheDocument();
-        expect(screen.queryByRole("radiogroup", { name: "Sprache der Bot-Nachrichten" })).not.toBeInTheDocument();
+        const link = (await langCard()).getByRole("link", { name: "Bot & Verbund › Spielversionen" });
+        expect(link).toHaveAttribute("href", "/settings/all?section=spielversionen");
     });
 
     it("tells the user to pick a server first when the save answers no_active_server", async () => {
@@ -525,7 +523,7 @@ describe("the save bar", () => {
         renderPage(<SettingsPage />, { route: "/settings?section=auftritt" });
 
         const card = await visualsCard();
-        expect(card.getByRole("switch", { name: "Eigener Wert auf Pulse" })).toBeChecked();
+        expect(card.getByRole("switch", { name: "Eigener Wert für Pulse: Darstellung" })).toBeChecked();
         const strip = card.getByRole("switch", { name: "Raid-Übersicht mit Wochenleiste" });
         expect(strip).toBeChecked();
         expect(card.getByRole("switch", { name: "Setup als Grafik" })).not.toBeChecked();
@@ -557,9 +555,9 @@ describe("the save bar", () => {
         renderPage(<SettingsPage />, { route: "/settings?section=auftritt" });
 
         const card = await visualsCard();
-        expect(card.getByRole("switch", { name: "Eigener Wert auf Pulse" })).not.toBeChecked();
+        expect(card.getByRole("switch", { name: "Eigener Wert für Pulse: Darstellung" })).not.toBeChecked();
         expect(card.queryByRole("switch", { name: "Setup als Grafik" })).not.toBeInTheDocument();
-        expect(card.getByText("Standard (alle Server)").parentElement)
+        expect(card.getByText(/Mit dem Standard synchronisiert/))
             .toHaveTextContent("Raid-Übersicht mit Wochenleiste, Titelbild des Discord-Events");
 
         // a change elsewhere does not send the pictures along
@@ -578,7 +576,7 @@ describe("the save bar", () => {
         renderPage(<SettingsPage />, { route: "/settings?section=auftritt" });
 
         const card = await visualsCard();
-        await user.click(card.getByRole("switch", { name: "Eigener Wert auf Pulse" }));
+        await user.click(card.getByRole("switch", { name: "Eigener Wert für Pulse: Darstellung" }));
         expect(card.getByRole("switch", { name: "Titelbild des Discord-Events" })).not.toBeChecked();
         await user.click(card.getByRole("switch", { name: "Setup als Grafik" }));
 
@@ -597,33 +595,19 @@ describe("the save bar", () => {
         }) }));
         renderPage(<SettingsPage />, { route: "/settings?section=auftritt" });
 
-        await user.click((await visualsCard()).getByRole("switch", { name: "Eigener Wert auf Pulse" }));
+        await user.click((await visualsCard()).getByRole("switch", { name: "Eigener Wert für Pulse: Darstellung" }));
         await user.click(screen.getByRole("button", { name: "Speichern" }));
         await waitFor(() => expect(api.updateSettings).toHaveBeenCalledTimes(1));
         expect(vi.mocked(api.updateSettings).mock.calls[0][0]).toMatchObject({ discordVisuals: null, serverSettingsGuildId: "g1" });
     });
 
-    it("edits the picture default without a server; a limited account only reads it (#961)", async () => {
-        const user = userEvent.setup();
-        vi.mocked(api.getSettings).mockResolvedValue(settings({ activeGuildId: "", config: config({ discordVisuals: {}, discordVisualsDefault: {} }) }));
-        const { unmount } = renderPage(<SettingsPage />, { route: "/settings?section=auftritt" });
+    it("shows the picture default read-only without a server (#1169)", async () => {
+        vi.mocked(api.getSettings).mockResolvedValue(settings({ activeGuildId: "", config: config({ discordVisuals: {}, discordVisualsDefault: { eventCover: false } }) }));
+        renderPage(<SettingsPage />, { route: "/settings?section=auftritt" });
 
         const card = await visualsCard();
-        expect(card.getByText(/Standard für alle Server/)).toBeInTheDocument();
-        expect(card.queryByRole("switch", { name: /Eigener Wert/ })).not.toBeInTheDocument();
-        await user.click(card.getByRole("switch", { name: "Titelbild des Discord-Events" }));
-        await user.click(screen.getByRole("button", { name: "Speichern" }));
-        await waitFor(() => expect(api.updateSettings).toHaveBeenCalledTimes(1));
-        expect(vi.mocked(api.updateSettings).mock.calls[0][0]).toMatchObject({
-            serverSettingsGuildId: "", discordVisuals: { overviewWeekStrip: true, setupImage: true, eventCover: false },
-        });
-        unmount();
-
-        vi.mocked(api.getSettings).mockResolvedValue({ ...limited(), activeGuildId: "" });
-        renderPage(<SettingsPage />, { route: "/settings?section=auftritt" });
-        const readOnly = await visualsCard();
-        expect(readOnly.getByRole("switch", { name: "Setup als Grafik" })).toBeDisabled();
-        expect(readOnly.getByText("Den Standard ändern nur Voll-Admins.")).toBeInTheDocument();
+        expect(card.getByText(/Mit dem Standard synchronisiert/)).toHaveTextContent("Raid-Übersicht mit Wochenleiste, Setup als Grafik");
+        expect(card.queryByRole("switch")).not.toBeInTheDocument();
     });
 
     it("names the picture switches in English", async () => {
@@ -632,9 +616,38 @@ describe("the save bar", () => {
             vi.mocked(api.getSettings).mockResolvedValue(settings({ config: config({ discordVisuals: {}, discordVisualsOwn: true }) }));
             renderPage(<SettingsPage />, { route: "/settings?section=auftritt" });
             expect((await visualsCard()).getByRole("switch", { name: "Setup as a graphic" })).toBeChecked();
-            expect(screen.getByText("Pictures in bot messages")).toBeInTheDocument();
+            expect((await visualsCard()).getByRole("heading", { name: "Appearance" })).toBeInTheDocument();
+            expect(screen.getByRole("switch", { name: "Own value for Pulse: Appearance" })).toBeChecked();
         } finally {
             await switchLang("de");
+        }
+    });
+
+    it("edits the defaults of all servers under Bot & Verbund › Spielversionen and lists the deviating servers (#1169)", async () => {
+        const user = userEvent.setup();
+        vi.mocked(api.getSettings).mockResolvedValue(settings({
+            config: config({ botLanguageDefault: "de", discordVisualsDefault: {} }),
+            serverDeviations: [{ guildId: "g2", name: "Pulse PuGs", botLanguage: "en", realm: [], links: [] }],
+        }));
+        renderPage(<SettingsPage scope="all" />, { route: "/settings/all?section=spielversionen" });
+
+        const box = within((await screen.findByRole("heading", { name: "Standardwerte" })).closest("section") as HTMLElement);
+        expect(box.getByRole("rowheader", { name: "Bot-Sprache" })).toBeInTheDocument();
+        expect(box.getByText("Pulse PuGs: English")).toBeInTheDocument();
+        expect(screen.getByText("Ein Server mit eigenem Wert ändert sich nicht, wenn hier der Standard wechselt.")).toBeInTheDocument();
+
+        await user.click(within(box.getByRole("radiogroup", { name: "Bot-Sprache" })).getByRole("radio", { name: "English" }));
+        await user.click(box.getByRole("switch", { name: "Setup als Grafik" }));
+        expect(screen.getByText("2 ungespeicherte Änderungen")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Speichern" }));
+        await waitFor(() => expect(api.updateSettings).toHaveBeenCalledTimes(1));
+        const body = vi.mocked(api.updateSettings).mock.calls[0][0];
+        expect(body).toMatchObject({
+            botLanguageDefault: "en",
+            discordVisualsDefault: { overviewWeekStrip: true, setupImage: false, eventCover: true },
+        });
+        for (const field of ["botLanguage", "discordVisuals", "serverSettingsGuildId"]) {
+            expect({ field, sent: field in body }).toEqual({ field, sent: false });
         }
     });
 

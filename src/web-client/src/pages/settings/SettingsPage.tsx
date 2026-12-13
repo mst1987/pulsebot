@@ -32,7 +32,7 @@ import IconTile from "../../components/ui/icons/IconTile";
 import PartHead from "../../components/ui/layout/PartHead";
 import "../../styles/settings.css";
 import RaidLoader from "../../components/ui/layout/RaidLoader";
-import { type Draft, toDraft, serverDefaultsChanges } from "./settingsDraft";
+import { type Draft, toDraft, serverDefaultsChanges, defaultsChanges } from "./settingsDraft";
 import { RaidsheetsSection } from "./RaidsheetsSection";
 import GameVersionSection, { VersionSettingsCard } from "./versions/SettingsGameVersion";
 import CategorySwitchDialog, { type CategorySwitchChoice } from "./categories/CategorySwitchDialog";
@@ -46,6 +46,7 @@ import BotLanguageCard from "./discord/BotLanguageCard";
 import DiscordVisualsCard from "./discord/DiscordVisualsCard";
 import VersionFeaturesCard from "./versions/VersionFeaturesCard";
 import VersionLaunchCard from "./versions/VersionLaunchCard";
+import DefaultValuesTable from "./versions/DefaultValuesTable";
 import ServerVersionLinksSection from "./versions/ServerVersionLinksSection";
 import TopItemsSection from "./versions/TopItemsSection";
 import SettingsTwitch from "./discord/SettingsTwitch";
@@ -90,6 +91,12 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
     );
     // Berechtigungen has two views: the menu's areas and the bot commands.
     const [permView, setPermView] = usePersistedSearchParam<PermView>("settings-perm-view", "perm", "areas", PERM_VIEWS);
+    // #1169: "Links bearbeiten" in the Standardwerte table opens that version in the links card below
+    const [linksVersion, setLinksVersion] = useState("");
+    const openVersionLinks = (versionId: string) => {
+        setLinksVersion(versionId);
+        requestAnimationFrame(() => document.getElementById("gv-links")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    };
 
     const load = settingsData.reload;
     // The token list is full-admin-only; it feeds the Loot-Sync card and the
@@ -255,6 +262,8 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
             // #542: every version's block, merged per field on the server; a wrong value comes back as 400 with its field.
             // #761: with each version's features switched off, sent whole.
             versionSettings: withDisabled(draft.versionSettings, draft.versionDisabled),
+            // #1169: the defaults of all servers (Standardwerte), only the ones changed here
+            ...defaultsChanges(saved, draft),
         } : {
             // the server's rights (adminRoleIds is edited and sent only under Alle Server)
             ...serverAccess,
@@ -263,7 +272,7 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
             // #926: the categories (only this server's part changes), #921 the log channels and #924 the
             // values above belong to the server this page loaded — sent with it, so a tab left on another
             // server is refused (409) instead of writing there. "" = none was active (the categories then
-            // edit the first server, the bot language its default).
+            // edit the first server).
             categoryIds: draft.categoryIds,
             serverSettingsGuildId: data.activeGuildId || "",
             categoryRoles: draft.categoryRoles,
@@ -543,6 +552,14 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                         mainVersion={draft.mainVersion}
                         onMainVersion={(mainVersion) => patch({ mainVersion })}
                     />
+                    <DefaultValuesTable
+                        versions={data.gameVersions || []}
+                        value={draft}
+                        versionDefaults={data.versionDefaults}
+                        deviations={data.serverDeviations || []}
+                        onChange={(fields) => patch(fields)}
+                        onEditLinks={openVersionLinks}
+                    />
                     <HideOtherVersionsCard
                         versions={data.gameVersions || []}
                         mainVersion={draft.mainVersion}
@@ -559,8 +576,9 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                         onChange={(id, list) => patch({ versionDisabled: { ...draft.versionDisabled, [id]: list } })}
                     />
                     <VersionSettingsCard
+                        key={linksVersion || "main"}
                         versions={data.gameVersions || []}
-                        mainVersion={draft.mainVersion}
+                        mainVersion={linksVersion || draft.mainVersion}
                         value={draft.versionSettings}
                         defaults={data.versionDefaults}
                         raidsheets={data.raidsheets || []}
@@ -596,7 +614,6 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                         own={draft.botLanguageOwn}
                         defaultValue={draft.botLanguageDefault}
                         server={data.activeGuildId ? (data.bot?.guildName || data.activeGuildId) : ""}
-                        canEditDefault={data.canManageAccess}
                         onChange={(next) => patch(next)}
                     />
                     <DiscordVisualsCard
@@ -604,9 +621,9 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                         own={draft.discordVisualsOwn}
                         defaultValue={draft.discordVisualsDefault}
                         server={data.activeGuildId ? (data.bot?.guildName || data.activeGuildId) : ""}
-                        canEditDefault={data.canManageAccess}
                         onChange={(next) => patch(next)}
                     />
+                    <h2 className="skt-h2 skt-h2-gap">{t("settings.appearance.twitch")}</h2>
                     <SettingsTwitch
                         key={data.activeGuildId}
                         guildId={data.activeGuildId || ""}

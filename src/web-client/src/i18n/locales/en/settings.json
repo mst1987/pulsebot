@@ -277,6 +277,10 @@
         "botLanguage": "Bot language: {value}",
         "botLanguageUseDefault": "Bot language: use the default ({value})",
         "discordVisuals": "Pictures in bot messages · {name} {state}",
+        "botLanguageDefault": "Default of all servers · bot language: {value}",
+        "discordVisualsOwn": "Pictures in bot messages: own value",
+        "discordVisualsUseDefault": "Pictures in bot messages: use the default",
+        "discordVisualsDefault": "Default of all servers · pictures in bot messages · {name} {state}",
         "on": "on",
         "off": "off",
         "signupCharacters": "{name} · characters per signup → {count}"
@@ -1627,15 +1631,10 @@
         "sheet": "Sheet"
     },
     "botLanguage": {
-        "label": "Bot language",
         "aria": "Language of the bot messages",
         "de": "Deutsch",
         "en": "English",
-        "text": "Language of the bot's public messages (signup message, setup, overview, panels) and the default for every raider. Everyone can pick their own language with /language or the DE/EN switch at the top.",
-        "defaultLabel": "Default for all servers",
-        "defaultText": "No server picked: this is the language of every server without an own value, new servers included.",
-        "defaultOnlyAdmins": "Only full admins change the default.",
-        "useDefault": "Use the default"
+        "text": "Language of the bot's public messages (signup message, setup, overview, panels) and the default for every raider. Everyone can pick their own language with /language or the DE/EN switch at the top."
     },
     "categoryDeactivate": {
         "kicker": "Deactivate categories",
@@ -1703,7 +1702,6 @@
         "done": "{name} closed"
     },
     "discordVisuals": {
-        "label": "Pictures in bot messages",
         "text": "Test: the bot draws parts of its messages as a picture. Off = the text form as before, from the message's next update.",
         "overviewWeekStrip": "Raid overview with week strip",
         "overviewWeekStripTip": "Test: each ID's week as a picture above its raids in the raid overview (/createoverview).",
@@ -1711,10 +1709,40 @@
         "setupImageTip": "Test: the groups of the posted setup as a picture instead of a list; confirm marks in the picture, the buttons stay.",
         "eventCover": "Cover of the Discord event",
         "eventCoverTip": "Test: a raid's Discord server event gets the raid's picture as its cover (the event's own picture, else the zone art).",
-        "defaultLabel": "Default for all servers",
-        "defaultText": "No server picked: this applies to every server without its own switches, new servers too.",
-        "defaultOnlyAdmins": "Only full admins change the default.",
         "noneOn": "all off"
+    },
+    "appearance": {
+        "language": "Language",
+        "visuals": "Appearance",
+        "twitch": "Twitch announcements",
+        "ownTitle": "Own value for {server}",
+        "ownAria": "Own value for {server}: {what}",
+        "ownTip": "On: this server keeps its value even when the default of all servers changes. Off: it follows the default.",
+        "noServerTitle": "Default of all servers",
+        "defaultAll": "Default of all servers: {value}",
+        "reset": "Reset to default",
+        "synced": "In sync with the default:",
+        "changeAt": "Change it under",
+        "changeLink": "Bot & network › Game versions"
+    },
+    "defaults": {
+        "title": "Default values",
+        "setting": "Setting",
+        "standard": "Default",
+        "deviating": "Servers that differ",
+        "botLanguage": "Bot language",
+        "visuals": "Discord appearance",
+        "realm": "Realm {version}",
+        "links": "Links {version}",
+        "realmAria": "Realm slug for {version}",
+        "editLinks": {
+            "one": "Edit {count} link",
+            "other": "Edit {count} links"
+        },
+        "none": "none",
+        "ownVisuals": "own appearance",
+        "ownValue": "own value",
+        "hint": "A server with its own value does not change when the default changes here."
     },
     "wclGuilds": {
         "title": "Warcraft Logs guild",

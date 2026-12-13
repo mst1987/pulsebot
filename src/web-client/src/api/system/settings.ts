@@ -391,7 +391,22 @@ export type SettingsData = {
     adminRoles?: AdminRole[];
     /** Full admins only (#925): the server a listed role lives on, resolved over every server of the bot. */
     roleOrigins?: Record<string, AdminRole>;
+    /**
+     * Full admins only (#1169): the servers that keep an own value instead of the
+     * default of all servers, for Bot & Verbund › Spielversionen › Standardwerte;
+     * `realm`/`links` name the versions with an own realm or own links.
+     */
+    serverDeviations?: ServerDeviation[];
 } & ServerCategories;
+
+export type ServerDeviation = {
+    guildId: string;
+    name: string;
+    botLanguage?: "de" | "en";
+    discordVisuals?: Partial<DiscordVisuals>;
+    realm: string[];
+    links: string[];
+};
 
 /**
  * #926: `config.categoryIds` is one list over every Discord server. The server

@@ -64,8 +64,10 @@ const ALLOWED_PLAIN_HEADERS = new Set(["Links", "WCL", "Token", "Wer", "Slot", "
 //   * the channel table of a server (#1169, Einstellungen → Kanäle): one picker
 //     per row ("Wofür" → "Kanal oder Rolle"), the rows in a fixed order that
 //     matches the canvas; sorting would move a picker away under the cursor.
+//   * the "Standardwerte" table (#1169, Bot & Verbund → Spielversionen): one
+//     input per row in a fixed order (language, pictures, realm, links).
 // Only for such edit forms - a table people read stays sortable (SortTh).
-const EDIT_FORM_TABLES = new Set(["pages/settings/connections/SettingsWclGuilds.tsx", "pages/settings/discord/ChannelTable.tsx"]);
+const EDIT_FORM_TABLES = new Set(["pages/settings/connections/SettingsWclGuilds.tsx", "pages/settings/discord/ChannelTable.tsx", "pages/settings/versions/DefaultValuesTable.tsx"]);
 
 describe("table sorting", () => {
     it("reads a translated header by its German text", () => {
