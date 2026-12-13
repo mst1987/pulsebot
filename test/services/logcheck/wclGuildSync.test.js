@@ -25,6 +25,8 @@ jest.mock("../../../src/services/logcheck/logVersion", () => ({
     reportLink: jest.fn(({ reportId }) => `https://fresh.warcraftlogs.com/reports/${reportId}`),
 }));
 jest.mock("../../../src/services/logcheck/logAutoLink", () => ({ autoLinkLogs: jest.fn(async () => ({})) }));
+jest.mock("../../../src/services/logcheck/wclGuildPost", () => ({ postGuildLogs: jest.fn(async (g, e, logs) => ({ posted: logs.length, skipped: 0, error: "" })) }));
+const { postGuildLogs } = require("../../../src/services/logcheck/wclGuildPost");
 
 const settingsStore = require("../../../src/stores/settings/settingsStore");
 const logStore = require("../../../src/stores/loot/logStore");
@@ -180,6 +182,72 @@ describe("services/logcheck/wclGuildSync (#922)", () => {
             client.getGuildReports.mockResolvedValue([{ id: "AbC123", start: 5 }]);
             autoLinkLogs.mockRejectedValueOnce(new Error("boom"));
             await expect(sync.fetchEntry("g1", KEY)).resolves.toMatchObject({ found: 1, error: "" });
+        });
+
+        describe("posting the new logs (wclGuildPost)", () => {
+            const HOUR = 60 * MIN;
+            const seen = () => { mockConfig.serverSettings.g1.wclGuilds = [entry({ lastSuccessAt: Date.now() - HOUR, fallbackChannelId: "555555555555" })]; };
+
+            it("posts a new, recent log after the auto link and notes how many", async () => {
+                seen();
+                client.getGuildReports.mockResolvedValue([{ id: "New1", title: "Karazhan", start: Date.now() - 3 * HOUR }]);
+                const result = await sync.fetchEntry("g1", KEY);
+                expect(postGuildLogs).toHaveBeenCalledWith("g1", expect.objectContaining({ fallbackChannelId: "555555555555" }), [expect.objectContaining({ id: "log-New1" })]);
+                expect(autoLinkLogs.mock.invocationCallOrder[0]).toBeLessThan(postGuildLogs.mock.invocationCallOrder[0]);
+                expect(result).toMatchObject({ found: 1, posted: 1, postError: "" });
+                expect(stored()[0].lastResult).toMatchObject({ found: 1, posted: 1, postError: "" });
+            });
+
+            it("posts nothing on the first fetch of an entry (up to 14 days of old raids)", async () => {
+                client.getGuildReports.mockResolvedValue([{ id: "New1", start: Date.now() - HOUR }]);
+                const result = await sync.fetchEntry("g1", KEY);
+                expect(result).toMatchObject({ found: 1, posted: 0 });
+                expect(postGuildLogs).not.toHaveBeenCalled();
+            });
+
+            it("posts no report older than 48 h, nor one without a start", async () => {
+                seen();
+                client.getGuildReports.mockResolvedValue([
+                    { id: "Old1", start: Date.now() - sync.LOOKBACK_MS - MIN },
+                    { id: "NoStart" },
+                    { id: "New1", start: Date.now() - HOUR },
+                ]);
+                await sync.fetchEntry("g1", KEY);
+                expect(postGuildLogs).toHaveBeenCalledTimes(1);
+                expect(postGuildLogs.mock.calls[0][2].map((l) => l.id)).toEqual(["log-New1"]);
+            });
+
+            it("a known report is not posted again on the next fetch", async () => {
+                seen();
+                logStore.getByReportId.mockReturnValue({ id: "log-Known" });
+                client.getGuildReports.mockResolvedValue([{ id: "Known", start: Date.now() - HOUR }]);
+                await sync.fetchEntry("g1", KEY);
+                expect(postGuildLogs).not.toHaveBeenCalled();
+            });
+
+            it("a click during a running fetch joins it: the log is posted once", async () => {
+                seen();
+                let answer;
+                client.getGuildReports.mockImplementation(() => new Promise((r) => { answer = r; }));
+                const a = sync.fetchEntry("g1", KEY);
+                const b = sync.fetchEntry("g1", KEY);
+                for (let i = 0; i < 50 && !answer; i++) await Promise.resolve();
+                answer([{ id: "New1", start: Date.now() - HOUR }]);
+                await Promise.all([a, b]);
+                expect(postGuildLogs).toHaveBeenCalledTimes(1);
+            });
+
+            it("a posting error never fails the fetch: it is a note in the result", async () => {
+                seen();
+                client.getGuildReports.mockResolvedValue([{ id: "New1", start: Date.now() - HOUR }]);
+                postGuildLogs.mockResolvedValueOnce({ posted: 0, skipped: 0, error: "1 Log(s) nicht gepostet: Missing Access" });
+                await expect(sync.fetchEntry("g1", KEY)).resolves.toMatchObject({ found: 1, error: "", posted: 0, postError: expect.stringMatching(/Missing Access/) });
+                expect(stored()[0].lastSuccessAt).toBeGreaterThan(0);
+
+                client.getGuildReports.mockResolvedValue([{ id: "New2", start: Date.now() - HOUR }]);
+                postGuildLogs.mockRejectedValueOnce(new Error("boom"));
+                await expect(sync.fetchEntry("g1", KEY)).resolves.toMatchObject({ found: 1, error: "", posted: 0, postError: "Logs nicht gepostet." });
+            });
         });
 
         it("null for a server or key without such an entry, nothing asked", async () => {

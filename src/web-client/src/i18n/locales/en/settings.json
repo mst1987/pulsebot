@@ -1722,7 +1722,7 @@
     },
     "wclGuilds": {
         "title": "Warcraft Logs guild",
-        "titleSub": "One guild per game version: the bot fetches its new logs from Warcraft Logs itself, at the chosen interval, and files them under this server and version – like a link in a log channel.",
+        "titleSub": "One guild per game version: the bot fetches its new logs from Warcraft Logs itself, at the chosen interval, and files them under this server and version – like a link in a log channel. It posts new logs into the log channel of the raid's category, else of the matching raid size, else into the fallback channel.",
         "version": "Version",
         "guild": "Guild",
         "realm": "Realm",
@@ -1734,6 +1734,14 @@
         "realmFor": "Realm of row {n}",
         "regionFor": "Region of row {n}",
         "intervalFor": "Fetch of row {n}",
+        "fallback": "Fallback channel",
+        "fallbackTip": "The bot posts a new log here when neither the raid's category nor the raid size picks a log channel. Without a fallback channel it is not posted then.",
+        "fallbackFor": "Fallback channel of row {n}",
+        "fallbackNone": "— don't post —",
+        "posted": {
+            "one": "{count} posted",
+            "other": "{count} posted"
+        },
         "intervalOff": "Off",
         "intervalMinutes": "every {count} min",
         "intervalHours": "every {count} h",

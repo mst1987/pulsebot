@@ -1722,7 +1722,7 @@
     },
     "wclGuilds": {
         "title": "Warcraft-Logs-Gilde",
-        "titleSub": "Je Spielversion eine Gilde: der Bot holt ihre neuen Logs selbst von Warcraft Logs, im gewählten Abstand, und ordnet sie diesem Server und der Version zu – wie ein Link im Log-Kanal.",
+        "titleSub": "Je Spielversion eine Gilde: der Bot holt ihre neuen Logs selbst von Warcraft Logs, im gewählten Abstand, und ordnet sie diesem Server und der Version zu – wie ein Link im Log-Kanal. Neue Logs postet er in den Log-Kanal der Raid-Kategorie, sonst der passenden Raidgröße, sonst in den Ausweichkanal.",
         "version": "Version",
         "guild": "Gilde",
         "realm": "Realm",
@@ -1734,6 +1734,14 @@
         "realmFor": "Realm von Zeile {n}",
         "regionFor": "Region von Zeile {n}",
         "intervalFor": "Abruf von Zeile {n}",
+        "fallback": "Ausweichkanal",
+        "fallbackTip": "Hierhin postet der Bot ein neues Log, wenn weder die Kategorie des Raids noch die Raidgröße einen Log-Kanal ergibt. Ohne Ausweichkanal wird es dann nicht gepostet.",
+        "fallbackFor": "Ausweichkanal von Zeile {n}",
+        "fallbackNone": "— nicht posten —",
+        "posted": {
+            "one": "{count} gepostet",
+            "other": "{count} gepostet"
+        },
         "intervalOff": "Aus",
         "intervalMinutes": "alle {count} Min.",
         "intervalHours": "alle {count} Std.",

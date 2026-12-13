@@ -25,21 +25,23 @@ export function AdminOnlyBadge() {
  * stays selectable as "unbekannt", and without any list the field is the old
  * id input, so nothing becomes unsavable while Discord is away.
  */
-export function ChannelPicker({ id, value, channels, onChange, placeholder }: {
+export function ChannelPicker({ id, value, channels, onChange, placeholder, label }: {
     id?: string;
     value: string;
     channels: TextChannel[];
     onChange: (next: string) => void;
     /** Default: "— kein Kanal —". */
     placeholder?: string;
+    /** aria-label, for a picker without a <label> (a table cell). */
+    label?: string;
 }) {
     const t = useT();
     if (!channels.length) {
-        return <input id={id} type="text" className="mono" value={value} onChange={(e) => onChange(e.target.value)} placeholder={t("settings.ui.channelIdPlaceholder")} />;
+        return <input id={id} aria-label={label} type="text" className="mono" value={value} onChange={(e) => onChange(e.target.value)} placeholder={t("settings.ui.channelIdPlaceholder")} />;
     }
     const known = !value || channels.some((c) => c.id === value);
     return (
-        <select id={id} value={value} onChange={(e) => onChange(e.target.value)} data-tip={value ? `ID ${value}` : undefined}>
+        <select id={id} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} data-tip={value ? `ID ${value}` : undefined}>
             <option value="">{placeholder ?? t("settings.ui.noChannel")}</option>
             {!known && <option value={value}>{tParts("settings.ui.unknown", { id: value })}</option>}
             {channels.map((c) => (

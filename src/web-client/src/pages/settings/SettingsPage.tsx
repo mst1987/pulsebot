@@ -665,6 +665,7 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                                 value={data.config.serverSettings?.[data.activeGuildId]?.wclGuilds || NO_WCL_GUILDS}
                                 activeGuildId={data.activeGuildId}
                                 versions={(data.gameVersions || []).map((v) => ({ id: v.id, label: v.label }))}
+                                channels={channels}
                                 onSaved={(wclGuilds) => setData((cur) => {
                                     if (!cur || !cur.activeGuildId) return cur;
                                     const all = cur.config.serverSettings || {};

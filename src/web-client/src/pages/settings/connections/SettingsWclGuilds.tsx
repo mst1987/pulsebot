@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import {
     fetchWclGuild, updateSettings, wclGuildKey, WCL_GUILD_DEFAULT_INTERVAL, WCL_GUILD_INTERVALS, WCL_GUILD_REGIONS,
-    type ApiError, type WclGuild, type WclGuildInput,
+    type ApiError, type TextChannel, type WclGuild, type WclGuildInput,
 } from "../../../api";
+import { ChannelPicker } from "../../../components/settings/settingsUi";
 import { useToast } from "../../../components/shell/Jobs";
 import { Button, IconButton } from "../../../components/ui/Button";
 import { FieldLabel } from "../../../components/ui/form/Field";
@@ -13,22 +14,27 @@ import { useT } from "../../../i18n";
 // Einstellungen → <Server> → Log-Auswertung → Warcraft-Logs-Gilde (#922): one
 // row per game version's guild. The server fetches each row's new reports every
 // `interval` minutes (Aus = only by the button) and keeps them as logs of this
-// server and version, like a link posted in a log channel. Saved on its own
+// server and version, like a link posted in a log channel, and posts each new
+// one into the log channel of its raid's category or raid size — else into the
+// row's fallback channel (Ausweichkanal), without one not at all. Saved on its own
 // (only this list goes out, with the server the page loaded).
 
 type Props = {
     value: WclGuild[];
     activeGuildId: string;
     versions: { id: string; label: string }[];
+    /** the text channels of the active server, for the fallback channel */
+    channels: TextChannel[];
     onSaved: (list: WclGuild[]) => void;
 };
 
 const inputOf = (e: WclGuildInput): WclGuildInput => ({
     versionId: e.versionId, guildName: e.guildName, realm: e.realm, region: e.region, interval: e.interval,
+    fallbackChannelId: e.fallbackChannelId || "",
 });
 const sameRows = (a: WclGuildInput[], b: WclGuildInput[]) => JSON.stringify(a.map(inputOf)) === JSON.stringify(b.map(inputOf));
 
-export default function WclGuildsSection({ value, activeGuildId, versions, onSaved }: Props) {
+export default function WclGuildsSection({ value, activeGuildId, versions, channels, onSaved }: Props) {
     const t = useT();
     const toast = useToast();
     const [rows, setRows] = useState<WclGuildInput[]>(() => value.map(inputOf));
@@ -52,7 +58,7 @@ export default function WclGuildsSection({ value, activeGuildId, versions, onSav
 
     const setRow = (i: number, patch: Partial<WclGuildInput>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
     const add = () => setRows([...rows, {
-        versionId: versions[0]?.id || "", guildName: "", realm: "", region: "EU", interval: WCL_GUILD_DEFAULT_INTERVAL,
+        versionId: versions[0]?.id || "", guildName: "", realm: "", region: "EU", interval: WCL_GUILD_DEFAULT_INTERVAL, fallbackChannelId: "",
     }]);
 
     const failText = (err: unknown) => {
@@ -82,6 +88,7 @@ export default function WclGuildsSection({ value, activeGuildId, versions, onSav
             onSaved(res.wclGuilds);
             setNow(Date.now());
             if (res.result.error) toast(res.result.error, "err");
+            else if (res.result.postError) toast(res.result.postError, "err");
             else toast(t("settings.wclGuilds.fetched", { count: res.result.found }));
         } catch (err) {
             toast(failText(err), "err");
@@ -97,8 +104,12 @@ export default function WclGuildsSection({ value, activeGuildId, versions, onSav
         if (!saved || !saved.lastResult) return t("settings.wclGuilds.never");
         const ago = agoText(saved.lastResult.at, now);
         if (saved.lastResult.error) return `${ago} · ${saved.lastResult.error}`;
-        return `${ago} · ${t("settings.wclGuilds.found", { count: saved.lastResult.found })}`;
+        const parts = [ago, t("settings.wclGuilds.found", { count: saved.lastResult.found })];
+        if (saved.lastResult.posted) parts.push(t("settings.wclGuilds.posted", { count: saved.lastResult.posted }));
+        if (saved.lastResult.postError) parts.push(saved.lastResult.postError);
+        return parts.join(" · ");
     };
+    const lastBad = (saved: WclGuild | undefined) => !!(saved?.lastResult?.error || saved?.lastResult?.postError);
 
     return (
         <div className="set-field wclg" data-section="wcl-guilds">
@@ -113,6 +124,7 @@ export default function WclGuildsSection({ value, activeGuildId, versions, onSav
                                 <th>{t("settings.wclGuilds.realm")}</th>
                                 <th>{t("settings.wclGuilds.region")}</th>
                                 <th>{t("settings.wclGuilds.interval")}</th>
+                                <th data-tip={t("settings.wclGuilds.fallbackTip")}>{t("settings.wclGuilds.fallback")}</th>
                                 <th>{t("settings.wclGuilds.last")}</th>
                                 <th />
                             </tr>
@@ -150,7 +162,16 @@ export default function WclGuildsSection({ value, activeGuildId, versions, onSav
                                                 {WCL_GUILD_INTERVALS.map((m) => <option key={m} value={m}>{intervalLabel(m)}</option>)}
                                             </select>
                                         </td>
-                                        <td className={saved?.lastResult?.error ? "small wclg-last is-bad" : "small wclg-last"} data-last={key}>
+                                        <td>
+                                            <ChannelPicker
+                                                label={t("settings.wclGuilds.fallbackFor", { n })}
+                                                value={r.fallbackChannelId}
+                                                channels={channels}
+                                                placeholder={t("settings.wclGuilds.fallbackNone")}
+                                                onChange={(fallbackChannelId) => setRow(i, { fallbackChannelId })}
+                                            />
+                                        </td>
+                                        <td className={lastBad(saved) ? "small wclg-last is-bad" : "small wclg-last"} data-last={key}>
                                             {lastText(saved)}
                                         </td>
                                         <td className="cell-act">

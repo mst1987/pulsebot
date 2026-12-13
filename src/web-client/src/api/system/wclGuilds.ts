@@ -11,10 +11,18 @@ export const WCL_GUILD_DEFAULT_INTERVAL = 60;
 /** The regions of the WCL guild endpoint; mirrors REGIONS in wclGuildSettings.js. */
 export const WCL_GUILD_REGIONS = ["EU", "US", "KR", "TW", "CN"] as const;
 
-/** The outcome of the last fetch: new logs, or a short error (never a key). */
-export type WclGuildResult = { found: number; error: string; at: number };
+/**
+ * The outcome of the last fetch: new logs, or a short error (never a key);
+ * `posted` of the new logs went into a log channel, `postError` names a failed post.
+ * Older stored results lack the post fields.
+ */
+export type WclGuildResult = { found: number; error: string; at: number; posted?: number; postError?: string };
 
-export type WclGuildInput = { versionId: string; guildName: string; realm: string; region: string; interval: number };
+/**
+ * `fallbackChannelId`: where a new log goes when neither its raid's category nor
+ * its raid size picks one of the server's log channels ("" = then not posted).
+ */
+export type WclGuildInput = { versionId: string; guildName: string; realm: string; region: string; interval: number; fallbackChannelId: string };
 
 /** lastRunAt: every fetch (when the next is due); lastSuccessAt: only answered fetches (where the next window starts). */
 export type WclGuild = WclGuildInput & { lastRunAt: number; lastSuccessAt: number; lastResult: WclGuildResult | null };

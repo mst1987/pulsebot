@@ -32,8 +32,8 @@ describe("services/logcheck/wclGuildSettings (#922)", () => {
                 lastRunAt: 123, lastSuccessAt: 120, lastResult: { found: 2.7, error: "", at: 123 },
             }]);
             expect(out).toEqual([{
-                versionId: "tbc", guildName: "Pulse", realm: "Thunderstrike", region: "US", interval: 60,
-                lastRunAt: 123, lastSuccessAt: 120, lastResult: { found: 2, error: "", at: 123 },
+                versionId: "tbc", guildName: "Pulse", realm: "Thunderstrike", region: "US", interval: 60, fallbackChannelId: "",
+                lastRunAt: 123, lastSuccessAt: 120, lastResult: { found: 2, error: "", at: 123, posted: 0, postError: "" },
             }]);
         });
 
@@ -61,6 +61,15 @@ describe("services/logcheck/wclGuildSettings (#922)", () => {
             expect(e.guildName).toHaveLength(64);
             expect(e.lastResult.error).toHaveLength(300);
             expect(normalizeWclGuilds([{ ...entry(), lastResult: [] }])[0].lastResult).toBeNull();
+        });
+
+        it("keeps a fallback channel only as a Discord id, and the post result capped", () => {
+            const [e] = normalizeWclGuilds([{ ...entry(), fallbackChannelId: " 123456789012345678 ", lastResult: { found: 1, posted: 2.9, postError: "p".repeat(400) } }]);
+            expect(e.fallbackChannelId).toBe("123456789012345678");
+            expect(e.lastResult).toMatchObject({ posted: 2 });
+            expect(e.lastResult.postError).toHaveLength(300);
+            expect(normalizeWclGuilds([{ ...entry(), fallbackChannelId: "abc" }])[0].fallbackChannelId).toBe("");
+            expect(normalizeWclGuilds([{ ...entry(), lastResult: { found: 1, posted: -3 } }])[0].lastResult).toMatchObject({ posted: 0, postError: "" });
         });
     });
 
@@ -104,9 +113,15 @@ describe("services/logcheck/wclGuildSettings (#922)", () => {
         it("keeps lastRunAt/lastResult of the stored entry with the same key, whatever the body says", () => {
             const out = wclGuildsFromBody([{ ...entry({ guildName: "PULSE", region: "eu", interval: 15 }), lastRunAt: 9, lastSuccessAt: 9, lastResult: { found: 99 } }], { current });
             expect(out).toEqual([{
-                versionId: "tbc", guildName: "PULSE", realm: "Thunderstrike", region: "EU", interval: 15,
-                lastRunAt: 500, lastSuccessAt: 400, lastResult: { found: 1, error: "", at: 500 },
+                versionId: "tbc", guildName: "PULSE", realm: "Thunderstrike", region: "EU", interval: 15, fallbackChannelId: "",
+                lastRunAt: 500, lastSuccessAt: 400, lastResult: { found: 1, error: "", at: 500, posted: 0, postError: "" },
             }]);
+        });
+
+        it("takes the fallback channel from the body (the page edits it)", () => {
+            const [e] = wclGuildsFromBody([{ ...entry(), fallbackChannelId: "123456789012345678" }], { current });
+            expect(e.fallbackChannelId).toBe("123456789012345678");
+            expect(wclGuildsFromBody([{ ...entry(), fallbackChannelId: "#general" }], { current })[0].fallbackChannelId).toBe("");
         });
 
         it("a new entry starts unfetched", () => {
