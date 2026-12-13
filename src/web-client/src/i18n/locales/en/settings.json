@@ -899,7 +899,7 @@
         "foreignRole": "Role of {server} – has no effect here",
         "foreignRoleSub": "The role belongs to {server}. Nobody holds it on this server, so the permissions here have no effect. Removing it only takes it out of this server's permissions.",
         "removeHereTip": "Remove {name} from this server's permissions",
-        "adminOtherServer": "Full admin role of {server} – applies on every server, change under All servers › Full admins",
+        "adminOtherServer": "Full admin role of {server} – applies on every server, change under Bot & network › Full admins",
         "users": "Single accounts",
         "usersSub": "Permissions for one specific Discord account — for areas that go to named people instead of a group (such as the loot council). Comes on top like the base access and never takes anything away.",
         "usersEmpty": "No single account unlocked yet.",
@@ -918,7 +918,7 @@
         "invalidId": "That does not look like a Discord ID (17–20 digits).",
         "duplicate": "This account is already listed.",
         "adminsAllServers": "all servers · everything",
-        "adminsElsewhere": "apply on every server · change under All servers › Full admins",
+        "adminsElsewhere": "apply on every server · change under Bot & network › Full admins",
         "noAdminRoles": "No admin role added yet.",
         "server": "Server"
     },
@@ -1931,7 +1931,7 @@
         }
     },
     "serverVersionLinks": {
-        "sub": "Own armory and Warcraft Logs links and an own realm per game version, for this server only. Without an own value the standard from All servers › Game version applies. Wowhead, Softres, raid sheet and colour stay the same for every server.",
+        "sub": "Own armory and Warcraft Logs links and an own realm per game version, for this server only. Without an own value the standard from Bot & network › Game versions applies. Wowhead, Softres, raid sheet and colour stay the same for every server.",
         "hint": "Only for {server} and {version}. Off = the standard of all servers.",
         "saved": "Links and realm saved for {server}.",
         "empty": "Own value is on but empty. Enter a value or switch it off.",

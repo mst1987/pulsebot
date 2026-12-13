@@ -899,7 +899,7 @@
         "foreignRole": "Rolle von {server} – greift hier nicht",
         "foreignRoleSub": "Die Rolle gehört zu {server}. Auf diesem Server hat sie niemand, die Rechte hier wirken also nicht. Entfernen nimmt sie nur aus den Rechten dieses Servers.",
         "removeHereTip": "{name} aus den Rechten dieses Servers entfernen",
-        "adminOtherServer": "Voll-Admin-Rolle von {server} – gilt auf allen Servern, ändern unter Alle Server › Voll-Admins",
+        "adminOtherServer": "Voll-Admin-Rolle von {server} – gilt auf allen Servern, ändern unter Bot & Verbund › Voll-Admins",
         "users": "Einzelne Konten",
         "usersSub": "Rechte für ein bestimmtes Discord-Konto — für Bereiche, die an benannte Personen gehen statt an eine Gruppe (etwa den Loot-Council). Kommt oben drauf wie der Basiszugang und nimmt nie etwas weg.",
         "usersEmpty": "Noch kein einzelnes Konto freigeschaltet.",
@@ -918,7 +918,7 @@
         "invalidId": "Das sieht nicht nach einer Discord-ID aus (17–20 Ziffern).",
         "duplicate": "Dieses Konto ist bereits eingetragen.",
         "adminsAllServers": "alle Server · alles",
-        "adminsElsewhere": "gelten auf allen Servern · ändern unter Alle Server › Voll-Admins",
+        "adminsElsewhere": "gelten auf allen Servern · ändern unter Bot & Verbund › Voll-Admins",
         "noAdminRoles": "Noch keine Admin-Rolle eingetragen.",
         "server": "Server"
     },
@@ -1931,7 +1931,7 @@
         }
     },
     "serverVersionLinks": {
-        "sub": "Eigene Armory- und Warcraft-Logs-Links und ein eigener Realm je Spielversion, nur für diesen Server. Ohne eigenen Wert gilt der Standard aus Alle Server › Spielversion. Wowhead, Softres, Raidsheet und Farbe bleiben für alle Server gleich.",
+        "sub": "Eigene Armory- und Warcraft-Logs-Links und ein eigener Realm je Spielversion, nur für diesen Server. Ohne eigenen Wert gilt der Standard aus Bot & Verbund › Spielversionen. Wowhead, Softres, Raidsheet und Farbe bleiben für alle Server gleich.",
         "hint": "Gilt nur für {server} und {version}. Aus = Standard aller Server.",
         "saved": "Links und Realm für {server} gespeichert.",
         "empty": "Eigener Wert ist an, aber leer. Wert eintragen oder Schalter ausschalten.",
