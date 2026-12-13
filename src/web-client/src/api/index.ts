@@ -32,7 +32,6 @@ export * from "./loot/loot";
 export * from "./system/cla";
 export * from "./loot/lootcouncil";
 export * from "./loot/guildbank";
-export * from "./system/dungeons";
 export * from "./system/addons";
 export * from "./system/addonCenter";
 export * from "./system/serverPlans";

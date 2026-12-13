@@ -35,7 +35,6 @@
   "GET /api/cla/report-status",
   "GET /api/dashboard",
   "GET /api/dashboard/next-raid",
-  "GET /api/dungeons",
   "GET /api/game-versions",
   "GET /api/gearfinder/items",
   "GET /api/guildbank",

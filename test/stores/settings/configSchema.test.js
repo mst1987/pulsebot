@@ -88,8 +88,6 @@ const afterVisuals = (config) => ({ ...config, discordVisuals: { overviewWeekStr
 const afterSignupCharacters = (config) => ({ ...config, categorySignupCharacters: {} });
 // Oct 2026 adds the voice channel per raid (empty: every category follows its fixed channel as before).
 const afterTempVoice = (config) => ({ ...config, categoryTempVoice: {} });
-// Oct 2026 adds the dungeon record post (Einstellungen -> Dungeon-Bestzeiten), off by default.
-const afterDungeonRecords = (config) => ({ ...config, dungeonRecords: { post: false, channelId: "" } });
 // #738: the start pins every active category to the version it plays (the main version) -
 // only for a stored file (a missing one is never written).
 function afterCategoryVersions(config, stored) {
@@ -248,7 +246,7 @@ function afterForeverRaids(config, stored) {
     if (!forever || forever.wclUrlTemplate || own) return config;
     return { ...config, versionSettings: { ...config.versionSettings, forever: { ...forever, wclUrlTemplate: FOREVER_WCL } } };
 }
-const schemaOnly = frozen.map((g, i) => ({ ...g, config: afterForeverRaids(afterForeverArmory(afterTwitch(after952(after925(after921(after924(after917(after897(after896(after894(after890(afterAddons(afterDungeonRecords(afterTempVoice(afterSignupCharacters(afterVisuals(afterLaunch(afterEras(afterOrgaRoles(after691(after542(g.config)))))))))))))))), cases[i].config), cases[i].config)))), cases[i].config) }));
+const schemaOnly = frozen.map((g, i) => ({ ...g, config: afterForeverRaids(afterForeverArmory(afterTwitch(after952(after925(after921(after924(after917(after897(after896(after894(after890(afterAddons(afterTempVoice(afterSignupCharacters(afterVisuals(afterLaunch(afterEras(afterOrgaRoles(after691(after542(g.config))))))))))))))), cases[i].config), cases[i].config)))), cases[i].config) }));
 // #927: the start hands Raid-Helper to the server it ran for (the stored raidhelperServerId, else the first
 // server) with the old switch and the .env key (`envKey`, the key itself is never copied) - only for a
 // stored file naming that id; every other server keeps no block and so has Raid-Helper off.

@@ -109,8 +109,6 @@ export type AdminConfig = {
     discordVisualsDefault?: Partial<DiscordVisuals>;
     /** Whether the active server has its own picture switches (#961). */
     discordVisualsOwn?: boolean;
-    /** "Neue Gildenrekorde posten" (Einstellungen → Dungeon-Bestzeiten); missing = off. */
-    dungeonRecords?: { post: boolean; channelId: string };
     /**
      * Settings per game version (#542): armory realm, armory/WCL templates,
      * Wowhead path, softres edition, default raidsheet. Every known version is

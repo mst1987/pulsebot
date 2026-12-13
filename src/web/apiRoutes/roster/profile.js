@@ -248,7 +248,7 @@ const postProfileCharacter = withUser({ csrf: true, body: true }, async ({ user,
 /**
  * GET /api/profile/raiding?version= — the character tabs of "Mein Profil": the
  * caller's own roster memberships, and per own character of that one game
- * version its loot and LevelHelper dungeon data
+ * version its loot
  * (services/characters/profileRaiding.js). Stores only, no network; nothing
  * names another account. Without `version` (or with other versions hidden)
  * the main version.

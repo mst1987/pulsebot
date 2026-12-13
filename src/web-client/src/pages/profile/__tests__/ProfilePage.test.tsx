@@ -103,7 +103,7 @@ function profileData(p: RaiderProfile = profile()): ProfileData {
 const NO_SYNC: SyncKeys = { allowed: false, servers: [], keys: [], max: 10 };
 const NO_TOKENS: CalendarTokens = { tokens: [], max: 3, configured: true };
 const NO_ATTENDANCE: RaiderAttendanceData = { userId: "u1", name: "Admin", own: true, orga: false, categories: [] };
-const NO_RAIDING: ProfileRaiding = { versionId: "tbc", dungeonTimes: false, rosters: [], characters: {} };
+const NO_RAIDING: ProfileRaiding = { versionId: "tbc", rosters: [], characters: {} };
 
 /** What the server answers to a PUT: the patch applied (characters by key). */
 function applyPatch(p: RaiderProfile, patch: ProfilePatch): RaiderProfile {
@@ -473,11 +473,9 @@ describe("Meine Infos – folded parts", () => {
     });
 });
 
-describe("Charakter-Reiter – Roster, Loot, Bestzeiten", () => {
-    // a version with dungeon best times (the server says so; only Forever has them)
+describe("Charakter-Reiter – Roster, Loot", () => {
     const RAIDING: ProfileRaiding = {
         versionId: "tbc",
-        dungeonTimes: true,
         rosters: [
             { id: "r1", name: "SSC Mittwoch", categoryId: "c1", status: "trial", since: "2026-09-12T00:00:00.000Z", trialUntil: "2026-10-30T00:00:00.000Z", chars: ["borka"], charNames: { borka: "Borka" }, spec: null },
         ],
@@ -491,16 +489,12 @@ describe("Charakter-Reiter – Roster, Loot, Bestzeiten", () => {
                         contentId: "ssc", categoryId: "c1", eventId: "e1", eventLabel: "SSC Mittwoch", awardedAt: Date.UTC(2026, 9, 8), boss: "Lady Vashj",
                     }],
                 },
-                dungeons: {
-                    points: 1240, pointsRank: 4, characters: 31, medals: { gold: 3, silver: 5, bronze: 2 }, runs: 14, dungeons: 3,
-                    best: [{ dungeon: "The Deadmines", seconds: 872, medal: "gold", place: 1, runsOfDungeon: 9, finishedAt: Date.UTC(2026, 9, 7), others: 4 }],
-                },
             },
-            frosti: { loot: { count: 0, lastAt: 0, items: [] }, dungeons: null },
+            frosti: { loot: { count: 0, lastAt: 0, items: [] } },
         },
     };
 
-    it("opens the roster and - when there is some - the loot, the dungeon block (LevelHelper data) as one line", async () => {
+    it("opens the roster and - when there is some - the loot", async () => {
         const { user } = setup();
         vi.mocked(api.getProfileRaiding).mockResolvedValue(RAIDING);
         await renderProfile("/profile?char=borka");
@@ -516,21 +510,15 @@ describe("Charakter-Reiter – Roster, Loot, Bestzeiten", () => {
         // the roster open: status, this character, who sets it
         expect(screen.getByText(t("profile.roster.thisChar"), { exact: false })).toBeInTheDocument();
         expect(screen.getByText(t("profile.roster.readOnly"))).toBeInTheDocument();
-        expect(screen.getByText(t("profile.fold.dungeons"))).toBeInTheDocument();
-        expect(screen.getByText(/1\.240 Erfolgspunkte/)).toBeInTheDocument();
 
         // closing the roster keeps the loot open; folded, the roster is one line
         await openFold(user, "roster");
         expect(screen.getByText(`${t("roster.status.trial")} · SSC Mittwoch`)).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Helm of the Vanquished Hero" })).toBeInTheDocument();
 
-        // opening the dungeons closes the loot: its one line
-        await openFold(user, "dungeons");
+        // closing the loot leaves its one line
+        await openFold(user, "loot");
         expect(screen.getByText(new RegExp(t("profile.loot.sum", { count: 7, date: "X" }).split("X")[0]))).toBeInTheDocument();
-        expect(screen.getByText(t("profile.dungeons.pointsRank", { rank: 4, count: 31 }))).toBeInTheDocument();
-        expect(screen.getByText("The Deadmines")).toBeInTheDocument();
-        expect(screen.getByText("14:32")).toBeInTheDocument();
-        expect(screen.getByText(new RegExp(t("profile.dungeons.record")))).toBeInTheDocument();
     });
 
     it("never shows the old answer while it reloads for another version: loading, then the new version's data", async () => {
@@ -557,28 +545,18 @@ describe("Charakter-Reiter – Roster, Loot, Bestzeiten", () => {
         expect(screen.queryByText(t("profile.loot.none"))).not.toBeInTheDocument();
         expect(screen.getAllByText(t("profile.fold.loading")).length).toBeGreaterThan(0);
 
-        answer({ versionId: "forever", dungeonTimes: true, rosters: [], characters: { "forever~devi res": { loot: { count: 0, lastAt: 0, items: [] }, dungeons: null } } });
+        answer({ versionId: "forever", rosters: [], characters: { "forever~devi res": { loot: { count: 0, lastAt: 0, items: [] } } } });
         expect(await screen.findByText(t("profile.loot.none"))).toBeInTheDocument();
         expect(screen.getAllByText(t("profile.roster.none")).length).toBeGreaterThan(0);
     });
 
-    it("shows no dungeon block while the version has no dungeon best times, even with data for the character", async () => {
-        setup();
-        vi.mocked(api.getProfileRaiding).mockResolvedValue({ ...RAIDING, dungeonTimes: false });
-        await renderProfile("/profile?char=borka");
-        expect(await screen.findByText(t("profile.roster.readOnly"))).toBeInTheDocument();
-        expect(screen.queryByText(t("profile.fold.dungeons"))).not.toBeInTheDocument();
-    });
-
-    it("shows no dungeon block at all without LevelHelper data (TBC), and calm empty lines for roster and loot", async () => {
+    it("shows calm empty lines for roster and loot", async () => {
         setup();
         vi.mocked(api.getProfileRaiding).mockResolvedValue(RAIDING);
         await renderProfile("/profile?char=frosti");
         // Frosti is not the roster's character - the raider is in it with Borka
         expect(await screen.findByText(t("profile.roster.otherChar", { names: "Borka" }), { exact: false })).toBeInTheDocument();
         expect(screen.getByText(t("profile.loot.none"))).toBeInTheDocument();
-        expect(screen.queryByText(t("profile.fold.dungeons"))).not.toBeInTheDocument();
-        expect(document.querySelector(".pf-medal")).toBeNull();
     });
 
     it("has no gear check or raid preparation where the version offers none", async () => {

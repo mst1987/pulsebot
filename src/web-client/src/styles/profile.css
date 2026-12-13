@@ -222,7 +222,7 @@
 .pf-att-nights { display: flex; flex-wrap: wrap; gap: 4px; }
 .pf-att-night { display: inline-flex; }
 
-/* ---- a character's tab: roster, loot, dungeon runs ---- */
+/* ---- a character's tab: roster, loot ---- */
 .pf-roster { display: flex; flex-direction: column; gap: 3px; padding-bottom: 10px; border-bottom: 1px solid var(--line-soft); }
 .pf-roster.is-other .pf-roster-status { color: var(--muted); }
 .pf-roster-line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -237,30 +237,6 @@
 .pf-loot-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .pf-loot-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf-loot-main .pf-muted { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* the medals need more room than the points: three words with their counts on one line */
-.pf-tiles { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 10px; }
-.pf-tile { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); min-width: 0; }
-.pf-big { font: 800 28px/1 var(--font-mono); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.pf-medals { display: flex; flex-wrap: wrap; gap: 6px 10px; }
-.pf-medal-count { white-space: nowrap; }
-.pf-medal-count { display: inline-flex; align-items: center; gap: 6px; }
-@media (max-width: 520px) { .pf-tiles { grid-template-columns: minmax(0, 1fr); } }
-/* a medal: a small square in its colour, then the word (as on the dungeon page) */
-.pf-medal { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 13px; font-weight: 700; }
-.pf-medal i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; background: var(--medal-c); }
-.pf-medal[data-medal="gold"] { --medal-c: var(--medal-gold); }
-.pf-medal[data-medal="silver"] { --medal-c: var(--medal-silver); }
-.pf-medal[data-medal="bronze"] { --medal-c: var(--medal-bronze); }
-.pf-medal.pf-medal-none { color: var(--muted); font-weight: 600; }
-.pf-runs { display: flex; flex-direction: column; }
-/* medal, dungeon name and time on one line (the first baseline), the place and date below the name */
-.pf-run { display: flex; align-items: first baseline; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
-.pf-run:last-child { border-bottom: 0; }
-.pf-run .pf-medal { min-width: 64px; }
-.pf-run-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.pf-run-main .pf-muted { font-size: 12.5px; }
-.pf-run-time { font: 800 17px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
 
 /* ---- "nicht zusammen": a switch first, the list only once it is on ---- */
 .pf-avoid { display: flex; flex-direction: column; gap: 10px; }

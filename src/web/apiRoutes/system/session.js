@@ -63,7 +63,7 @@ async function getSession(req, res) {
                 // menu's `feature`; the server refuses for real (apiAccess.planRefusal).
                 ...(hasMenu ? { planFeatures: serverFeatures(activeGuildFor(req)) } : {}),
                 // The game-version features the menu asks for (menu.json `versionFeature`) that are on for at
-                // least one version: the client hides an entry whose feature is on nowhere ("Dungeon-Bestzeiten").
+                // least one version: the client hides an entry whose feature is on nowhere.
                 ...(hasMenu ? { versionFeatures: menuVersionFeatures() } : {}),
                 // Who sees each area the caller may open (areaAudience.js): the client marks an area
                 // only admins and orga roles open as "Orga-Bereich" and names those orga roles.

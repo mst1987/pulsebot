@@ -453,7 +453,7 @@ describe("web/apiRoutes/settings", () => {
                     armoryUrlTemplate: "https://worldofwarcraft.blizzard.com/de-de/forever/{region}/armory/character/{char}",
                 });
                 // "Funktionen je Version" (#761): every version with every feature, from the one source
-                expect(data.versionCapabilities.features).toEqual(["logcheck", "lootCouncilBis", "simulation", "raidSheet", "softres", "armory", "wowheadLinks", "raidplanCatalog", "dungeonTimes"]);
+                expect(data.versionCapabilities.features).toEqual(["logcheck", "lootCouncilBis", "simulation", "raidSheet", "softres", "armory", "wowheadLinks", "raidplanCatalog"]);
                 expect(Object.keys(data.versionCapabilities.versions)).toEqual(["tbc", "classic", "forever"]);
                 expect(data.versionCapabilities.versions.tbc.raidSheet).toMatchObject({ possible: true, enabled: true, on: true, reason: "" });
                 expect(data.versionCapabilities.versions.forever.wowheadLinks).toMatchObject({ on: true });
@@ -624,13 +624,12 @@ describe("web/apiRoutes/settings", () => {
                 expect(settingsStore.saveConfig).not.toHaveBeenCalled();
             });
 
-            it("forwards the dungeon record setting, its two fields only", async () => {
+            it("ignores the dungeon record setting of an old tab (the dungeon best times are gone, 13.12.2026)", async () => {
                 auth.getUser.mockReturnValue({ id: "1", name: "Admin", isAdmin: true });
                 auth.checkCsrf.mockReturnValue(true);
-                await patch("/api/settings", { dungeonRecords: { post: true, channelId: " 123456789012345678 ", other: 1 } });
-                expect(settingsStore.saveConfig).toHaveBeenLastCalledWith({ dungeonRecords: { post: true, channelId: "123456789012345678" } });
-                await patch("/api/settings", { dungeonRecords: { post: "yes" } });
-                expect(settingsStore.saveConfig).toHaveBeenLastCalledWith({ dungeonRecords: {} });
+                const res = await patch("/api/settings", { dungeonRecords: { post: true, channelId: "123456789012345678" }, hideOtherVersions: true });
+                expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                expect(settingsStore.saveConfig).toHaveBeenLastCalledWith({ hideOtherVersions: true });
             });
 
             it("forwards the main version and the category map (#541)", async () => {
@@ -1733,6 +1732,12 @@ describe("web/apiRoutes/settings", () => {
                 const res = await patch("/api/settings", { versionSettings: { tbc: { disabled: ["softres", "logcheck", "logcheck"] }, forever: { disabled: [] } } });
                 expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
                 expect(settingsStore.saveConfig).toHaveBeenCalledWith({ versionSettings: { tbc: { disabled: ["logcheck", "softres"] }, forever: { disabled: [] } } });
+            });
+
+            it("drops the removed dungeon best times from an old tab's list without an error (13.12.2026)", async () => {
+                const res = await patch("/api/settings", { versionSettings: { forever: { disabled: ["dungeonTimes", "softres"] } } });
+                expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                expect(settingsStore.saveConfig).toHaveBeenCalledWith({ versionSettings: { forever: { disabled: ["softres"] } } });
             });
 
             it("refuses an unknown feature or a list that is none, naming the version (#761)", async () => {
@@ -3334,11 +3339,11 @@ describe("web/apiRoutes/settings: content switch (#563)", () => {
             expect(settingsStore.saveConfig).toHaveBeenLastCalledWith({ categoryReminders: {} });
         });
 
-        // What every server shares (connections, game version, dungeon records)
+        // What every server shares (connections, game version)
         // only a full admin writes - reading stays open, the pages need it.
         it("lists the shared keys that only a full admin writes", () => {
             const { SHARED_WRITE_KEYS } = require("../../../../src/web/apiRoutes/system/settings");
-            expect([...SHARED_WRITE_KEYS].sort()).toEqual(["blizzard", "dungeonRecords", "guildId", "hideOtherVersions", "mainVersion", "versionSettings"]);
+            expect([...SHARED_WRITE_KEYS].sort()).toEqual(["blizzard", "guildId", "hideOtherVersions", "mainVersion", "versionSettings"]);
         });
 
         it.each([
@@ -3346,7 +3351,6 @@ describe("web/apiRoutes/settings: content switch (#563)", () => {
             ["mainVersion", "tbc"],
             ["hideOtherVersions", true],
             ["versionSettings", {}],
-            ["dungeonRecords", { post: true }],
             ["guildId", "other-home-server"],
         ])("refuses %s to a settings writer who is no full admin", async (key, value) => {
             auth.checkCsrf.mockReturnValue(true);
