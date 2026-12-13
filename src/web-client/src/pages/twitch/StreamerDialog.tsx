@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useT } from "../../i18n";
 import {
     addTwitchStreamer, approveTwitchRequest, searchTwitchMembers, updateTwitchStreamer,
@@ -72,6 +72,11 @@ export default function StreamerDialog({
     const [query, setQuery] = useState("");
     const [search, setSearch] = useState<{ query: string; results: TwitchMember[]; failed: boolean } | null>(null);
     const [busy, setBusy] = useState(false);
+    /** The hit the arrow keys point at (-1: none) and whether Escape folded the list away. */
+    const [active, setActive] = useState(-1);
+    const [listClosed, setListClosed] = useState(false);
+    const ownerRef = useRef<HTMLDivElement>(null);
+    const focusOwner = useRef(false);
 
     const trimmed = query.trim();
     const searching = !owner && !noRaider && trimmed.length >= SEARCH_MIN;
@@ -136,6 +141,44 @@ export default function StreamerDialog({
         : mode === "assign" ? t("twitch.dialog.assignTitle")
             : mode === "edit" ? t("settings.twitch.modal.editTitle") : t("settings.twitch.modal.addTitle");
     const results = search && search.query === trimmed ? search : null;
+    const listOpen = searching && !listClosed;
+    const hits = results && !results.failed ? results.results : [];
+    const pickable = hits.map((m) => !(m.login && m.login.toLowerCase() !== ownLogin));
+    const activeHit = listOpen && active >= 0 && pickable[active] ? hits[active] : null;
+
+    function pick(m: TwitchMember) {
+        focusOwner.current = true;
+        setOwner({ userId: m.userId, userName: m.displayName });
+    }
+
+    function step(from: number, dir: 1 | -1): number {
+        for (let i = from + dir; i >= 0 && i < hits.length; i += dir) if (pickable[i]) return i;
+        return from;
+    }
+
+    function onSearchKey(e: KeyboardEvent<HTMLInputElement>) {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            if (!listOpen) { setListClosed(false); return; }
+            setActive((i) => step(i, e.key === "ArrowDown" ? 1 : -1));
+        } else if (e.key === "Enter" && activeHit) {
+            e.preventDefault();
+            pick(activeHit);
+        } else if (e.key === "Escape" && listOpen) {
+            // only the list folds away: the dialog stays open
+            e.preventDefault();
+            e.stopPropagation();
+            setListClosed(true);
+            setActive(-1);
+        }
+    }
+
+    // after a pick the search field is gone: keep the focus in the dialog, on the change button
+    useEffect(() => {
+        if (!owner || !focusOwner.current) return;
+        focusOwner.current = false;
+        (ownerRef.current?.querySelector("button") || ownerRef.current)?.focus();
+    }, [owner]);
 
     return (
         <Modal
@@ -181,7 +224,7 @@ export default function StreamerDialog({
                 hint={owner || noRaider || request ? undefined : t("twitch.dialog.raiderHint")}
             >
                 {owner ? (
-                    <div className="tws-owner">
+                    <div className="tws-owner" ref={ownerRef} tabIndex={-1}>
                         <span className="tws-owner-name">{owner.userName || owner.userId}</span>
                         {!request && (
                             <>
@@ -200,25 +243,35 @@ export default function StreamerDialog({
                             id="tws-raider"
                             value={query}
                             autoComplete="off"
+                            role="combobox"
+                            aria-autocomplete="list"
+                            aria-expanded={listOpen}
+                            aria-controls="tws-results"
+                            aria-activedescendant={activeHit ? `tws-hit-${activeHit.userId}` : undefined}
                             placeholder={t("twitch.dialog.raiderPlaceholder")}
-                            onChange={(e) => setQuery(e.target.value)}
+                            onChange={(e) => { setQuery(e.target.value); setActive(-1); setListClosed(false); }}
+                            onKeyDown={onSearchKey}
                         />
-                        {searching && (
-                            <div className="tws-results" role="listbox" aria-label={t("twitch.dialog.raider")}>
+                        {listOpen && (
+                            <div className="tws-results" id="tws-results" role="listbox" aria-label={t("twitch.dialog.raider")}>
                                 {!results && <p className="tws-results-note">{t("twitch.dialog.searching")}</p>}
                                 {results?.failed && <p className="tws-results-note" role="alert">{t("twitch.dialog.searchFailed")}</p>}
                                 {results && !results.failed && !results.results.length && <p className="tws-results-note">{t("twitch.dialog.noResults")}</p>}
-                                {results?.results.map((m) => {
-                                    const taken = !!m.login && m.login.toLowerCase() !== ownLogin;
+                                {hits.map((m, i) => {
+                                    const taken = !pickable[i];
+                                    const on = activeHit?.userId === m.userId;
                                     return (
                                         <button
                                             key={m.userId}
+                                            id={`tws-hit-${m.userId}`}
                                             type="button"
                                             role="option"
-                                            aria-selected={false}
-                                            className="tws-result"
+                                            tabIndex={-1}
+                                            aria-selected={on}
+                                            className={on ? "tws-result is-active" : "tws-result"}
                                             disabled={taken}
-                                            onClick={() => setOwner({ userId: m.userId, userName: m.displayName })}
+                                            onMouseDown={(e) => e.preventDefault()}
+                                            onClick={() => pick(m)}
                                         >
                                             <span className="tws-cut">{m.displayName}</span>
                                             {taken && <span className="tws-result-note">{t("twitch.dialog.hasChannel", { login: m.login })}</span>}

@@ -12,6 +12,8 @@ const store = createJsonStore({
     file: settingsPath("twitch-history.json"),
     defaults: () => ({}),
     normalize: (data) => (data && typeof data === "object" && !Array.isArray(data) ? data : {}),
+    // up to a few thousand rows per server, rewritten every check: compact like the other bulk stores
+    space: 0,
 });
 
 const keyOf = (row) => `${row.guildId}:${row.login}:${row.streamId}`;
@@ -28,8 +30,8 @@ function rowsOfGuild(guildId) {
 
 /**
  * Apply one check's changes in a single write: `update(row | null, sighting)` gives the new
- * row of each sighting, `keep(row)` says which rows stay, at most `max` of them (the newest
- * by `lastSeenAt`).
+ * row of each sighting, `keep(row)` says which rows stay, at most `max` of them per server
+ * (the newest by `lastSeenAt`), so a busy server never pushes out another one's rows.
  */
 function applyRun(sightings, update, { keep, max }) {
     const data = store.read();
@@ -38,9 +40,14 @@ function applyRun(sightings, update, { keep, max }) {
         data[key] = update(data[key] || null, sighting);
     }
     const all = Object.values(data);
+    const perGuild = new Map();
     const kept = all.filter(keep)
         .sort((a, b) => (b.lastSeenAt || 0) - (a.lastSeenAt || 0))
-        .slice(0, max);
+        .filter((row) => {
+            const count = perGuild.get(row.guildId) || 0;
+            perGuild.set(row.guildId, count + 1);
+            return count < max;
+        });
     // a check that saw nothing and drops nothing leaves the file alone
     if (!sightings.length && kept.length === all.length) return kept.length;
     const out = {};

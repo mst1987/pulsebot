@@ -3,13 +3,13 @@
 // check; a failed write is logged and nothing else: the history must never touch the job,
 // its messages or its once-only ping.
 const store = require("../../stores/discord/twitchHistoryStore");
-const { getTwitchState } = require("../../stores/discord/twitchStateStore");
+const stateStore = require("../../stores/discord/twitchStateStore");
 const { matchesGameFilter } = require("./twitchSettings");
 const logger = require("../../logger").child("twitchHistory");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const KEEP_DAYS = 90;
-const MAX_ROWS = 5000;
+const MAX_ROWS = 5000; // per server
 const TEXT_LENGTH = 140;
 
 const str = (v, max = TEXT_LENGTH) => (v === undefined || v === null ? "" : String(v)).slice(0, max);
@@ -44,7 +44,7 @@ function rowOf(before, s) {
  * the first sighting on.
  */
 function sightingOf(entry, stream, now, ownerId = "") {
-    const state = getTwitchState(entry.guildId, entry.login);
+    const state = stateStore.getTwitchState(entry.guildId, entry.login);
     const game = String(stream.game_name || "");
     return {
         guildId: entry.guildId,
@@ -81,11 +81,15 @@ function recordRun(sightings, now = Date.now()) {
  */
 function historyOf(guildId, { now = Date.now() } = {}) {
     const cutoff = now - KEEP_DAYS * DAY_MS;
+    // the state file once, not once per row
+    const states = new Map(stateStore.listTwitchStates()
+        .filter((s) => s.guildId === guildId)
+        .map((s) => [s.login, s.state]));
     return store.rowsOfGuild(guildId)
         .filter((row) => (row.lastSeenAt || 0) >= cutoff)
         .map((row) => {
-            const state = getTwitchState(guildId, row.login);
-            const running = state.streamId === row.streamId && !state.endedAt;
+            const state = states.get(row.login);
+            const running = !!state && state.streamId === row.streamId && !state.endedAt;
             const begin = Date.parse(row.startedAt) || row.firstSeenAt || 0;
             const end = running ? now : row.lastSeenAt || begin;
             return { ...row, running, durationMs: Math.max(0, end - begin) };

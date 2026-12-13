@@ -1818,10 +1818,6 @@
             "other": "failed"
         },
         "col": {
-            "streamer": "Streamer",
-            "channel": "Channel",
-            "role": "Role",
-            "filter": "Filter",
             "status": "Status",
             "statusTip": "The status can be up to five minutes old."
         },
@@ -1833,7 +1829,7 @@
         "channelUnknown": "Unknown channel",
         "roleUnknown": "Unknown role",
         "status": {
-            "liveSince": "Live since {time}",
+            "startedAt": "Started {time}",
             "live": "Live",
             "filtered": "Live, game does not match the filter",
             "offline": "Offline",
@@ -1847,11 +1843,21 @@
         },
         "statusError": {
             "channel_gone": "Channel no longer exists",
-            "no_permission": "Bot may not post in this channel",
+            "no_permission": "Bot may not write in {channel}",
             "wrong_guild": "Channel is on another server",
             "post_failed": "Posting failed",
             "end_gave_up": "Message could not be marked as ended",
-            "unknown": "Error while posting ({code})"
+            "unknown": "Posting failed",
+            "thisChannel": "this channel",
+            "code": "Message: {code}"
+        },
+        "statusErrorHint": {
+            "channel_gone": "Choose a new channel with the pencil.",
+            "no_permission": "Give the bot \"View Channel\" and \"Send Messages\" for the channel in Discord.",
+            "wrong_guild": "Choose a channel of this server with the pencil.",
+            "post_failed": "The bot tries again at the next check.",
+            "end_gave_up": "Edit or delete the message in Discord by hand.",
+            "unknown": "The bot tries again at the next check."
         },
         "movedChannel": "The running message stays in {channel}, the next stream appears in the new channel.",
         "messageGone": "Message deleted in Discord, no new one for this stream.",
@@ -1900,7 +1906,6 @@
             "editTitle": "Edit streamer",
             "approveTitle": "Approve request",
             "approveAction": "Approve",
-            "requestedBy": "Requested by {name}",
             "requestLogin": "Twitch name",
             "approveNeedsChannel": "Choose a channel first.",
             "login": "Name or link",

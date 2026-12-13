@@ -248,7 +248,7 @@ describe("the overview", () => {
         const { container } = show();
         await screen.findByRole("link", { name: "somebody" });
         const cell = container.querySelector(".tws-status") as HTMLElement;
-        expect(cell.className).toContain("is-bad");
+        expect(cell.className).toContain("tws-tone-bad");
         expect(cell.textContent).not.toContain("no_permission");
     });
 
@@ -373,6 +373,58 @@ describe("the dialog", () => {
         expect(d.getByText(/Gilt als Freigabe: Anna/)).toBeTruthy();
         fireEvent.click(d.getByRole("button", { name: /Speichern/ }));
         await waitFor(() => expect(api.addTwitchStreamer).toHaveBeenCalledWith(GUILD, expect.objectContaining({ userId: "u1", userName: "Anna" })));
+    });
+
+    it("walks the hits with the arrow keys, skips a taken one, picks with Enter and keeps the focus in the dialog", async () => {
+        api.searchTwitchMembers.mockResolvedValue({ results: [
+            { userId: "u1", displayName: "Anna", login: "" },
+            { userId: "u2", displayName: "Annabelle", login: "otherchannel" },
+            { userId: "u3", displayName: "Annika", login: "" },
+        ] });
+        show();
+        await openAdd();
+        const d = await dialog();
+        type("tws-raider", "an");
+        await d.findByRole("option", { name: "Anna" });
+        const input = document.getElementById("tws-raider") as HTMLInputElement;
+        expect(input.getAttribute("role")).toBe("combobox");
+        expect(input.getAttribute("aria-expanded")).toBe("true");
+        expect(input.getAttribute("aria-activedescendant")).toBeNull();
+        expect(within(d.getByRole("listbox")).getAllByRole("option").every((o) => o.getAttribute("aria-selected") === "false")).toBe(true);
+
+        fireEvent.keyDown(input, { key: "ArrowDown" });
+        expect(input.getAttribute("aria-activedescendant")).toBe("tws-hit-u1");
+        expect(d.getByRole("option", { name: "Anna" }).getAttribute("aria-selected")).toBe("true");
+        fireEvent.keyDown(input, { key: "ArrowDown" });
+        expect(input.getAttribute("aria-activedescendant")).toBe("tws-hit-u3");
+        expect(d.getByRole("option", { name: "Anna" }).getAttribute("aria-selected")).toBe("false");
+        fireEvent.keyDown(input, { key: "ArrowDown" });
+        expect(input.getAttribute("aria-activedescendant")).toBe("tws-hit-u3");
+        fireEvent.keyDown(input, { key: "ArrowUp" });
+        expect(input.getAttribute("aria-activedescendant")).toBe("tws-hit-u1");
+        fireEvent.keyDown(input, { key: "ArrowDown" });
+
+        fireEvent.keyDown(input, { key: "Enter" });
+        expect(d.getByText(/Gilt als Freigabe: Annika/)).toBeTruthy();
+        await waitFor(() => expect(document.activeElement?.textContent).toBe("Ändern"));
+        expect(document.activeElement).not.toBe(document.body);
+    });
+
+    it("folds only the hit list away on Escape, the dialog stays", async () => {
+        api.searchTwitchMembers.mockResolvedValue({ results: [{ userId: "u1", displayName: "Anna", login: "" }] });
+        show();
+        await openAdd();
+        const d = await dialog();
+        type("tws-raider", "an");
+        await d.findByRole("option", { name: "Anna" });
+        const input = document.getElementById("tws-raider") as HTMLInputElement;
+        const notPrevented = fireEvent.keyDown(input, { key: "Escape" });
+        expect(notPrevented).toBe(false);
+        expect(d.queryByRole("listbox")).toBeNull();
+        expect(input.getAttribute("aria-expanded")).toBe("false");
+        expect(d.getByText("Streamer hinzufügen")).toBeTruthy();
+        fireEvent.keyDown(input, { key: "ArrowDown" });
+        expect(d.getByRole("listbox")).toBeTruthy();
     });
 
     it("searches only from two letters and words a failed search", async () => {

@@ -1351,6 +1351,42 @@ describe("what the Twitch page sees", () => {
         expect(byLogin.bar.messageId).toBe("");
     });
 
+    it("drops a stale picture when Twitch says nothing about the stream, but keeps it live", async () => {
+        await runAt(0, [stream({ thumbnail_url: TWITCH_PIC, viewer_count: 42 })]);
+        await runAt(2, [stream({ type: "" })]);
+        expect(statusOf()).toMatchObject({ state: "live", thumbnail: "", viewers: 42 });
+        expect(mockDiscord.postPayload).toHaveBeenCalledTimes(1);
+        expect(mockDiscord.editPayload).not.toHaveBeenCalled();
+    });
+
+    it("drops the picture of a server the bot cannot reach and leaves its state alone", async () => {
+        await runAt(0, [stream({ thumbnail_url: TWITCH_PIC })]);
+        const before = stateStore.getTwitchState(GUILD_A, "foo");
+        mockDiscord.isGuildAvailable.mockReturnValue(false);
+        await runAt(2, []);
+        expect(stateStore.getTwitchState(GUILD_A, "foo")).toEqual(before);
+        mockDiscord.isGuildAvailable.mockReturnValue(true);
+        expect(statusOf()).toMatchObject({ state: "live", thumbnail: "" });
+    });
+
+    describe("keeps the 90 days of the history on every way out of a run", () => {
+        const OLD = T0 - 91 * 24 * 60 * MINUTE;
+        beforeEach(() => {
+            historyStore.applyRun([{ guildId: GUILD_A, login: "foo", streamId: "old", userId: "u1", lastSeenAt: OLD }], (b, x) => x, { keep: () => true, max: 10 });
+        });
+
+        it.each([
+            ["no streamers left", () => { mockConfig.serverSettings = {}; }],
+            ["no Twitch app", () => { mockConfig.twitch = {}; }],
+            ["the bot offline", () => { mockDiscord.isOnline.mockReturnValue(false); }],
+            ["Twitch not answering", () => { mockGetStreams.mockRejectedValueOnce({ status: 500 }); }],
+        ])("%s", async (_name, setup) => {
+            setup();
+            await job.runTwitchCheck({ now: T0 });
+            expect(historyStore.allRows()).toEqual([]);
+        });
+    });
+
     it("never lets a failed history write touch the announcement or ping twice", async () => {
         const spy = jest.spyOn(historyStore, "applyRun").mockImplementation(() => { throw Object.assign(new Error("disk"), { code: "EIO" }); });
         try {

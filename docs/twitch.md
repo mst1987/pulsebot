@@ -29,10 +29,13 @@ message), `src/classes/twitch.js` (API client), `src/stores/discord/twitchStateS
   streamId, userId, startedAt, firstSeenAt, lastSeenAt, title, game, channelId, messageId, outcome, peakViewers }`.
   `outcome` is `announced`, `filtered` or `failed`; once announced it stays. The job hands over its sightings once per
   check (`twitchHistory.js`), a failed write is only logged and never touches the job. Rows older than 90 days go, at
-  most 5000 rows. Holds Discord ids: sensitive ([data-storage.md](data-storage.md)).
+  most 5000 rows per server (the newest stay), written compact. The clean-up also runs on every early way out of a run
+  (no streamers left, no app, bot offline, Twitch not answering), so rows with Discord ids never outlive the 90 days.
+  Holds Discord ids: sensitive ([data-storage.md](data-storage.md)).
 - **Live data** (`twitchLive.js`): title, game, viewers and the preview picture of the last check, memory only and
-  filled by the job, so opening the page never asks Twitch; empty after a restart until the next check. The preview
-  only passes when it is an address of `static-cdn.jtvnw.net`.
+  filled by the job, so opening the page never asks Twitch; empty after a restart until the next check. When a check
+  cannot vouch for a stream (server not reachable, `type` not `live`) it drops that entry and the page falls back to
+  the state's older `display` without picture; the state itself stays untouched. The preview only passes when it is an address of `static-cdn.jtvnw.net`.
 - **Credentials** in `settings/config.json` at `twitch: { clientId, clientSecret }`, one app for all servers.
   `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` are only the bootstrap.
 - **Game filter:** empty means every game. Otherwise a name matches when the stream's category contains it,

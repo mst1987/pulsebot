@@ -36,7 +36,7 @@ export default function TwitchHistory({ guildId, channels }: { guildId: string; 
     const columns: Column<TwitchHistoryRow, SortKey>[] = [
         { id: "start", label: t("twitch.history.col.start"), sortKey: "start", className: "tws-nowrap", cell: (r) => formatDateTime(startOf(r)) },
         {
-            id: "streamer", label: t("twitch.table.col.streamer"), sortKey: "streamer",
+            id: "streamer", label: t("twitch.table.col.streamer"), sortKey: "streamer", className: "tws-who-cell",
             // the raider below the login, as in the overview's table: one column less, no cut-off
             cell: (r) => (
                 <span className="tws-who">
@@ -69,7 +69,7 @@ export default function TwitchHistory({ guildId, channels }: { guildId: string; 
             id: "message", label: t("twitch.history.col.message"), sortKey: "message",
             cell: (r) => {
                 if (r.outcome === "filtered") return <span className="tws-none tipped" data-tip={t("twitch.history.filteredTip")}>{t("twitch.history.filtered")}</span>;
-                if (r.outcome === "failed") return <span className="tws-status tws-bad tipped" data-tip={t("twitch.history.failedTip")}>{t("twitch.history.failed")}</span>;
+                if (r.outcome === "failed") return <span className="tws-status tws-tone-bad tipped" data-tip={t("twitch.history.failedTip")}>{t("twitch.history.failed")}</span>;
                 if (!r.messageId || !r.channelId) return <span className="tws-none">{t("twitch.history.none")}</span>;
                 return (
                     <a href={messageLink(guildId, r.channelId, r.messageId)} target="_blank" rel="noopener noreferrer" data-tip={t("twitch.history.openTip")}>

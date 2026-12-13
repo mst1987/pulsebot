@@ -1818,10 +1818,6 @@
             "other": "fehlgeschlagen"
         },
         "col": {
-            "streamer": "Streamer",
-            "channel": "Kanal",
-            "role": "Rolle",
-            "filter": "Filter",
             "status": "Status",
             "statusTip": "Der Status kann bis zu fünf Minuten alt sein."
         },
@@ -1833,7 +1829,7 @@
         "channelUnknown": "Unbekannter Kanal",
         "roleUnknown": "Unbekannte Rolle",
         "status": {
-            "liveSince": "Live seit {time}",
+            "startedAt": "Beginn {time}",
             "live": "Live",
             "filtered": "Live, Spiel passt nicht zum Filter",
             "offline": "Offline",
@@ -1847,11 +1843,21 @@
         },
         "statusError": {
             "channel_gone": "Kanal gibt es nicht mehr",
-            "no_permission": "Bot darf in diesem Kanal nicht posten",
+            "no_permission": "Bot darf in {channel} nicht schreiben",
             "wrong_guild": "Kanal liegt auf einem anderen Server",
             "post_failed": "Posten fehlgeschlagen",
             "end_gave_up": "Nachricht ließ sich nicht als beendet markieren",
-            "unknown": "Fehler beim Posten ({code})"
+            "unknown": "Posten fehlgeschlagen",
+            "thisChannel": "diesem Kanal",
+            "code": "Meldung: {code}"
+        },
+        "statusErrorHint": {
+            "channel_gone": "Über den Stift einen neuen Kanal wählen.",
+            "no_permission": "Dem Bot in Discord für den Kanal „Kanal ansehen“ und „Nachrichten senden“ geben.",
+            "wrong_guild": "Über den Stift einen Kanal dieses Servers wählen.",
+            "post_failed": "Bei der nächsten Prüfung versucht der Bot es erneut.",
+            "end_gave_up": "Die Nachricht in Discord von Hand bearbeiten oder löschen.",
+            "unknown": "Bei der nächsten Prüfung versucht der Bot es erneut."
         },
         "movedChannel": "Laufende Nachricht bleibt in {channel}, der nächste Stream erscheint im neuen Kanal.",
         "messageGone": "Nachricht in Discord gelöscht, für diesen Stream kommt keine neue.",
@@ -1900,7 +1906,6 @@
             "editTitle": "Streamer bearbeiten",
             "approveTitle": "Anfrage freigeben",
             "approveAction": "Freigeben",
-            "requestedBy": "Angefragt von {name}",
             "requestLogin": "Twitch-Name",
             "approveNeedsChannel": "Erst einen Kanal wählen.",
             "login": "Name oder Link",

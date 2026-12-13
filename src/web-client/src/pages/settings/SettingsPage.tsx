@@ -645,7 +645,7 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                         onChange={(next) => patch(next)}
                     />
                     <h2 className="skt-h2">{t("settings.appearance.twitch")}</h2>
-                    <p className="skt-hint skt-twitch-line">
+                    <p className="skt-hint">
                         {t("twitch.settingsLine")}{" "}
                         <Link to="/twitch">{t("twitch.settingsLink")}</Link>
                         {(data.twitchRequestsOpen || 0) > 0 && <> · {t("twitch.settingsRequests", { count: data.twitchRequestsOpen || 0 })}</>}

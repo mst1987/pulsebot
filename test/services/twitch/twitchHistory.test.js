@@ -72,7 +72,7 @@ describe("recordRun", () => {
         expect(historyStore.allRows().map((r) => r.streamId)).toEqual(["s2"]);
     });
 
-    it("keeps at most MAX_ROWS rows", () => {
+    it("keeps at most MAX_ROWS rows per server", () => {
         expect(MAX_ROWS).toBe(5000);
         const spy = jest.spyOn(historyStore, "applyRun");
         recordRun([], NOW);
@@ -118,6 +118,19 @@ describe("historyOf", () => {
         const [row] = historyOf("g1", { now: NOW + DAY });
         expect(row.running).toBe(false);
         expect(row.durationMs).toBe(60 * 60000);
+    });
+
+    it("reads the state file once for the whole list, not per row", () => {
+        recordRun([sighting(), sighting({ login: "bert" }), sighting({ login: "carl" })], NOW);
+        stateStore.setTwitchState("g1", "bert", { streamId: "s1" });
+        const list = jest.spyOn(stateStore, "listTwitchStates");
+        const one = jest.spyOn(stateStore, "getTwitchState");
+        const rows = historyOf("g1", { now: NOW });
+        expect(list).toHaveBeenCalledTimes(1);
+        expect(one).not.toHaveBeenCalled();
+        expect(rows.filter((r) => r.running).map((r) => r.login)).toEqual(["bert"]);
+        list.mockRestore();
+        one.mockRestore();
     });
 
     it("shows only the asked server and nothing past 90 days", () => {

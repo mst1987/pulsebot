@@ -200,7 +200,6 @@ table.idx td.small.rsh-kw { white-space: normal; overflow-wrap: anywhere; min-wi
 .skt-mut { color: var(--muted); }
 .skt-set-sw { flex: none; }
 .skt-dev { display: grid; gap: 2px; padding-top: 6px; color: var(--muted); }
-.skt-h2-gap { margin-bottom: 12px; } /* before a card of its own (Twitch) */
 .dvt-table { margin-top: 12px; table-layout: fixed; }
 .dvt-c1 { width: 30%; }
 .dvt-c2 { width: 34%; }

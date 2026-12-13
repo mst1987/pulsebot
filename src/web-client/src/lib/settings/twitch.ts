@@ -24,20 +24,39 @@ export type TwitchStatusWords = {
     details: string[];
 };
 
-/** A status in words; an error always wins, it is what the orga has to act on. */
-export function twitchStatusWords(status: TwitchStreamerStatus, now = Date.now()): TwitchStatusWords {
+/** The error codes the job writes (twitchJob.js errorCodeOf); anything else reads as "unknown". */
+const KNOWN_ERRORS = new Set(["channel_gone", "no_permission", "wrong_guild", "post_failed", "end_gave_up"]);
+
+/**
+ * A status in words; an error always wins, it is what the orga has to act on. An error
+ * reads as a short sentence (with the channel, when one is given), the hint what to do
+ * and the code itself go into the details, i.e. the tooltip. A live stream reads as its
+ * length, like the live tile ("Live seit 2 Std. 14 Min."), the start time is a detail.
+ */
+export function twitchStatusWords(status: TwitchStreamerStatus, now = Date.now(), channel = ""): TwitchStatusWords {
+    const since = Date.parse(status.since);
     const details = [
         status.title ? t("settings.twitch.status.title", { value: status.title }) : "",
         status.game ? t("settings.twitch.status.game", { value: status.game }) : "",
         status.state !== "offline" ? t("settings.twitch.status.viewers", { count: status.viewers || 0 }) : "",
+        status.state === "live" && !Number.isNaN(since) ? t("settings.twitch.status.startedAt", { time: moment(since, now) }) : "",
         status.state === "offline" && status.endedAt ? t("settings.twitch.status.endedAt", { time: moment(status.endedAt, now) }) : "",
     ].filter(Boolean);
     if (status.error) {
-        return { tone: "bad", text: tOr(`settings.twitch.statusError.${status.error}`, t("settings.twitch.statusError.unknown", { code: status.error })), details };
+        const code = KNOWN_ERRORS.has(status.error) ? status.error : "unknown";
+        const where = channel || t("settings.twitch.statusError.thisChannel");
+        return {
+            tone: "bad",
+            text: t(`settings.twitch.statusError.${code}`, { channel: where }),
+            details: [
+                t(`settings.twitch.statusErrorHint.${code}`),
+                ...(code === "unknown" ? [t("settings.twitch.statusError.code", { code: status.error })] : []),
+                ...details,
+            ],
+        };
     }
     if (status.state === "live") {
-        const since = Date.parse(status.since);
-        return { tone: "live", text: Number.isNaN(since) ? t("settings.twitch.status.live") : t("settings.twitch.status.liveSince", { time: moment(since, now) }), details };
+        return { tone: "live", text: Number.isNaN(since) ? t("settings.twitch.status.live") : t("twitch.live.since", { duration: twitchDuration(now - since) }), details };
     }
     if (status.state === "filtered") return { tone: "muted", text: t("settings.twitch.status.filtered"), details };
     return { tone: "muted", text: t("settings.twitch.status.offline"), details };

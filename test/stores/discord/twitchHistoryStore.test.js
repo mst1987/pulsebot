@@ -40,6 +40,21 @@ describe("twitchHistoryStore", () => {
         expect(store.allRows().map((r) => r.streamId)).toEqual(["c"]);
     });
 
+    it("counts max per server: a busy server never pushes out another one's rows", () => {
+        store.applyRun([
+            row({ streamId: "a", lastSeenAt: 1 }), row({ streamId: "b", lastSeenAt: 2 }), row({ streamId: "c", lastSeenAt: 3 }),
+            row({ guildId: "g2", streamId: "x", lastSeenAt: 0 }),
+        ], replace, all);
+        store.applyRun([], replace, { keep: () => true, max: 2 });
+        expect(store.rowsOfGuild("g1").map((r) => r.streamId).sort()).toEqual(["b", "c"]);
+        expect(store.rowsOfGuild("g2").map((r) => r.streamId)).toEqual(["x"]);
+    });
+
+    it("writes compact JSON", () => {
+        store.applyRun([row()], replace, all);
+        expect(fs.readFileSync(file, "utf8")).not.toMatch(/\n\s/);
+    });
+
     it("leaves the file alone when a check saw nothing and drops nothing", () => {
         store.applyRun([row()], replace, all);
         fs.utimesSync(file, new Date(0), new Date(0));

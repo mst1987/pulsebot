@@ -45,7 +45,7 @@ export default function TwitchOverview({ view, guildId, writable, channels, role
 
     const columns: Column<TwitchStreamer, SortKey>[] = [
         {
-            id: "login", label: t("twitch.table.col.streamer"), sortKey: "login",
+            id: "login", label: t("twitch.table.col.streamer"), sortKey: "login", className: "tws-who-cell",
             cell: (s) => (
                 <span className="tws-who">
                     <a className="tws-name" href={twitchUrl(s.login)} target="_blank" rel="noopener noreferrer" data-tip={t("settings.twitch.openOnTwitch")} data-tip-sub={s.login}>
@@ -64,11 +64,11 @@ export default function TwitchOverview({ view, guildId, writable, channels, role
         {
             id: "status", label: t("twitch.table.col.status"), sortKey: "status", tip: t("settings.twitch.col.statusTip"),
             cell: (s) => {
-                const words = twitchStatusWords(s.status);
+                const words = twitchStatusWords(s.status, now, channelName.has(s.channelId) ? channelText(s.channelId) : "");
                 return (
                     <>
                         <span
-                            className={`tws-status is-${words.tone}${words.details.length ? " tipped" : ""}`}
+                            className={`tws-status tws-tone-${words.tone}${words.details.length ? " tipped" : ""}`}
                             data-tip={words.details.length ? words.text : undefined}
                             data-tip-sub={words.details.length ? words.details.join(" · ") : undefined}
                         >

@@ -31,22 +31,30 @@ const status = (over: Partial<TwitchStreamerStatus> = {}): TwitchStreamerStatus 
 const apiError = (code: string, message = "Server sagt nein") => Object.assign(new Error(message), { code }) as ApiError;
 
 describe("twitchStatusWords", () => {
-    it("says since when a stream runs and keeps title, game and viewers for the tooltip", () => {
+    it("says how long a stream runs, like the live tile, and keeps the start for the tooltip", () => {
         const words = twitchStatusWords(status({
             state: "live", since: "2026-11-03T20:14:00", title: "Karazhan", game: "World of Warcraft", viewers: 1,
         }), NOW);
         expect(words.tone).toBe("live");
-        expect(words.text).toContain("20:14");
         expect(words.text).toMatch(/^Live/);
-        expect(words.details).toHaveLength(3);
+        expect(words.text).toContain("46");
+        expect(words.details).toHaveLength(4);
         expect(words.details.join(" ")).toContain("Karazhan");
         expect(words.details.join(" ")).toContain("World of Warcraft");
         expect(words.details[2]).toMatch(/1 /);
+        expect(words.details[3]).toContain("20:14");
     });
 
-    it("carries the date once the stream started on another day", () => {
+    it("words the length in hours in both languages, the same as the live tile", async () => {
+        const live = status({ state: "live", since: "2026-11-03T18:46:00" });
+        expect(twitchStatusWords(live, NOW).text).toBe("Live seit 2 Std. 14 Min.");
+        expect(await inLang("en", () => twitchStatusWords(live, NOW).text)).toBe("Live for 2 h 14 min");
+        expect(twitchStatusWords(live, NOW).text).toBe(`Live seit ${twitchLiveFor(live.since, NOW)}`);
+    });
+
+    it("carries the date in the start once the stream started on another day", () => {
         const words = twitchStatusWords(status({ state: "live", since: "2026-11-02T20:14:00" }), NOW);
-        expect(words.text).toContain("02.11");
+        expect(words.details.join(" ")).toContain("02.11");
     });
 
     it("words a live stream without a usable start and one outside the filter", () => {
@@ -70,8 +78,18 @@ describe("twitchStatusWords", () => {
         expect(words.text).not.toBe("");
     });
 
-    it("never hides an error code it does not know", () => {
-        expect(twitchStatusWords(status({ error: "brand_new" }), NOW).text).toContain("brand_new");
+    it("names the channel in the sentence and puts the hint into the details", () => {
+        const words = twitchStatusWords(status({ error: "no_permission" }), NOW, "#streams");
+        expect(words.text).toBe("Bot darf in #streams nicht schreiben");
+        expect(words.details[0]).toContain("Nachrichten senden");
+        expect(twitchStatusWords(status({ error: "no_permission" }), NOW).text).toBe("Bot darf in diesem Kanal nicht schreiben");
+    });
+
+    it("words a code it does not know in a sentence and keeps the code for the tooltip", () => {
+        const words = twitchStatusWords(status({ error: "Missing Permissions (raw)" }), NOW);
+        expect(words.text).toBe("Posten fehlgeschlagen");
+        expect(words.text).not.toContain("Missing");
+        expect(words.details.join(" ")).toContain("Missing Permissions (raw)");
     });
 });
 
