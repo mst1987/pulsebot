@@ -245,8 +245,9 @@ const ROLE_SYNC_KEYS = ["roleSync"];
 const RAIDHELPER_KEYS = ["raidhelper"];
 
 // The reminder rules of every server's categories (#957): the rules ping members, so a settings
-// writer of one server must not change those of another. A full admin edits all of them; the
-// server-admin rank itself those of its active server's categories (#1073 part B), nobody else.
+// writer of one server must not change those of another. A full admin edits all of them; whoever may
+// write `settings` on the active server those of its categories (#1169, like every other category
+// setting) - only those are shown to them, the others stay as stored when they save.
 const REMINDER_KEYS = ["categoryReminders"];
 
 // The mark "trusted" of a server (#1073): no config key, only the body's `{ [guildId]: boolean }`.
@@ -255,7 +256,7 @@ const REMINDER_KEYS = ["categoryReminders"];
 const TRUSTED_KEYS = ["trustedServers"];
 
 // Everything a non-admin settings user may neither read nor write.
-const FULL_ADMIN_KEYS = [...ACCESS_KEYS, ...CREDENTIAL_KEYS, ...GUILD_KEYS, ...TRUSTED_KEYS, ...ROLE_SYNC_KEYS, ...ADDON_KEYS, ...RAIDHELPER_KEYS, ...REMINDER_KEYS];
+const FULL_ADMIN_KEYS = [...ACCESS_KEYS, ...CREDENTIAL_KEYS, ...GUILD_KEYS, ...TRUSTED_KEYS, ...ROLE_SYNC_KEYS, ...ADDON_KEYS, ...RAIDHELPER_KEYS];
 
 // #957: what every server shares and only Alle Server › Einstellungen edits - the
 // Battle.net connection, the main version (and hiding the others), the settings
@@ -275,9 +276,9 @@ const SHARED_WRITE_KEYS = ["blizzard", "mainVersion", "hideOtherVersions", "vers
 // otherwise. The rank comes from Discord and anyone can create a Discord server, so nothing here
 // reaches past that server: every key is stored in that server's block, or per category behind
 // foreignCategoryEdits(). Left out for that reason: raidhelperServerId, wclGuilds, roleSync,
-// addonDownloads, every credential and SHARED_WRITE_KEYS. Two parts are narrower still:
-// SERVER_RIGHTS_KEYS for the rank itself on a server surely without the mark (mayGrantRights),
-// REMINDER_KEYS for the rank itself. docs/permissions.md has the table.
+// addonDownloads, every credential and SHARED_WRITE_KEYS. One part is narrower still:
+// SERVER_RIGHTS_KEYS for the rank itself on a server surely without the mark (mayGrantRights).
+// docs/permissions.md has the table.
 const SERVER_RIGHTS_KEYS = ["baseAccess", "userPermissions", "rolePermissions", "botCommandAccess", "orgaRoleIds"];
 const SERVER_RANK_KEYS = new Set([
     ...SERVER_RIGHTS_KEYS,
@@ -301,13 +302,12 @@ const SERVER_RANK_VIEW_KEYS = [
 
 /**
  * Whether a bound PATCH holds a key it may not send. `rights`: the rank may grant rights here
- * (mayGrantRights); `reminders`: it is the rank itself. A `null` on a default key only removes the
- * active server's own value (serverSettingsTarget refuses it without an active server).
+ * (mayGrantRights). A `null` on a default key only removes the active server's own value
+ * (serverSettingsTarget refuses it without an active server).
  */
-function boundRefuses(body, { rights, reminders }) {
+function boundRefuses(body, { rights }) {
     return Object.keys(body).some((key) => body[key] !== undefined && (!SERVER_RANK_KEYS.has(key)
-        || (!rights && SERVER_RIGHTS_KEYS.includes(key))
-        || (!reminders && REMINDER_KEYS.includes(key))));
+        || (!rights && SERVER_RIGHTS_KEYS.includes(key))));
 }
 
 const isPlainMap = (v) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -502,7 +502,6 @@ const getSettings = withUser({}, async ({ user, req, res }) => {
     // rights = the rank itself on a server surely without the mark
     const bound = settingsBound(user, req, "read");
     const rights = mayGrantRights(user, req);
-    const reminders = isServerRankOnly(user);
     if (user.isAdmin || rights) {
         // the accounts with a grant on the active server (#925)
         const accountIds = Object.keys(accessSettings(guildId, config).userPermissions);
@@ -521,7 +520,7 @@ const getSettings = withUser({}, async ({ user, req, res }) => {
         // settings user never sees (nor can save) them.
         // #924: the per-server fields as the active server holds them, flat like before; #925 the rights
         // of the active server for a full admin only.
-        config: viewWithDefaults(config, { isAdmin: !!user.isAdmin, bound, rights, reminders, guildId }),
+        config: viewWithDefaults(config, { isAdmin: !!user.isAdmin, bound, rights, guildId }),
         canManageAccess: !!user.isAdmin,
         // #1073 part B: the rights of the active server only, for the rank on a server without the mark -
         // canManageAccess keeps meaning "full admin" on the page
@@ -844,10 +843,11 @@ const getRoleSync = withUser({ full: true }, async ({ res }) => {
 /**
  * GET /api/settings/reminders — the reminder block: the stored rules, every
  * configured server's raid categories with names and the last sweep.
- * Full admins see every server (#957); the server-admin rank (#1073 part B) the rules and categories
- * of its active server and only when the last sweep ran - its counts and error span every server.
+ * Full admins see every server (#957); whoever may write `settings` on the active server (#1169) the
+ * rules and categories of that server and only when the last sweep ran - its counts and error span
+ * every server. A reader without write gets 403: the page then shows no block.
  */
-const getReminders = withUser({ serverAdmin: true }, async ({ user, req, res }) => {
+const getReminders = withUser({ write: "settings" }, async ({ user, req, res }) => {
     const config = getConfig();
     if (!user.isAdmin) {
         const ownIds = new Set([...(config.categoryIds || []), ...Object.keys(config.categoryReminders || {})].filter((id) => mayEditCategory(user, req, id)));
@@ -939,14 +939,16 @@ function serverSettingsWithoutAccess(serverSettings) {
  * serverSettings: a full admin gets every server's block, anybody else only
  * the active server's - the settings of another server are not theirs (#925).
  */
-function viewConfig(config, { isAdmin, bound = false, rights = false, reminders = false, guildId }) {
-    if (bound) return serverRankView(config, guildId, { rights, reminders });
+function viewConfig(config, { isAdmin, bound = false, rights = false, guildId }) {
+    if (bound) return serverRankView(config, guildId, { rights });
     const base = { ...config };
+    const gid = String(guildId || "");
     if (base.serverSettings !== undefined) {
         const blocks = serverSettingsWithoutAccess(base.serverSettings);
-        const gid = String(guildId || "");
         base.serverSettings = isAdmin ? blocks : (gid && blocks[gid] ? { [gid]: blocks[gid] } : {});
     }
+    // #1169: the reminder rules ping members - anybody but a full admin reads those of the active server only
+    if (!isAdmin && isPlainMap(base.categoryReminders)) base.categoryReminders = ownCategoryEntries(base.categoryReminders, config, gid);
     const view = isAdmin ? { ...base, ...accessSettings(guildId, config) } : omit(base, FULL_ADMIN_KEYS);
     return publicConfig(view);
 }
@@ -973,24 +975,27 @@ const mayGrantRights = (user, req) => isServerRankOnly(user) && guildRoles.serve
  * The config a bound reader gets (settingsBound): built from a list instead of cut down from the
  * whole, so a key added later stays hidden from it. The settings of the active server, the category
  * settings of its categories only - nothing of another server and no global value but the version
- * settings. `rights` adds the rights of the active server (mayGrantRights), `reminders` the reminder
- * rules of its categories (the rank itself). `blizzard` stays an empty block: the connection card
- * reads it without a guard, and its clientId is no business of one server.
+ * settings. `rights` adds the rights of the active server (mayGrantRights). `blizzard` stays an
+ * empty block: the connection card reads it without a guard, and its clientId is no business of one server.
  */
-function serverRankView(config, guildId, { rights = false, reminders = false } = {}) {
+function serverRankView(config, guildId, { rights = false } = {}) {
     const gid = String(guildId || "");
     const base = {};
     for (const key of SERVER_RANK_VIEW_KEYS) if (config[key] !== undefined) base[key] = config[key];
     const blocks = serverSettingsWithoutAccess(config.serverSettings);
     base.serverSettings = gid && blocks[gid] ? { [gid]: blocks[gid] } : {};
-    const own = serverCategoriesOf(config, gid).serverCategoryIds;
-    const shown = new Set(own);
     for (const [key, map] of Object.entries(config)) {
-        if (!/^category[A-Z]/.test(key) || (key === "categoryReminders" && !reminders) || !isPlainMap(map)) continue;
-        base[key] = Object.fromEntries(Object.entries(map).filter(([id]) => shown.has(id) || categoryGuildOf(id) === gid));
+        if (!/^category[A-Z]/.test(key) || !isPlainMap(map)) continue;
+        base[key] = ownCategoryEntries(map, config, gid);
     }
-    base.categoryIds = own;
+    base.categoryIds = serverCategoriesOf(config, gid).serverCategoryIds;
     return { ...publicConfig(rights ? { ...base, ...accessSettings(gid, config) } : base), blizzard: {} };
+}
+
+/** The entries of a category map that belong to the server `gid` (its active list or its Discord categories). */
+function ownCategoryEntries(map, config, gid) {
+    const shown = new Set(serverCategoriesOf(config, gid).serverCategoryIds);
+    return Object.fromEntries(Object.entries(map).filter(([id]) => shown.has(id) || (!!gid && categoryGuildOf(id) === gid)));
 }
 
 /** Whether a body's serverSettings touches a rights key of any server (#925). */
@@ -1214,15 +1219,14 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     if (badMaps.length) return error(res, 400, "invalid_category_map", `Erwartet wird je Kategorie ein Eintrag: ${badMaps.join(", ")}.`);
     if (body.serverSettingsGuildId !== undefined && typeof body.serverSettingsGuildId !== "string") return error(res, 400, "invalid_server", "Unbekannte Server-Angabe.");
     if (SERVER_CHANNEL_FIELDS.some((k) => badServerChannel(body[k]))) return error(res, 400, "invalid_channel", "Unbekannter Kanal.");
-    const rankSelf = isServerRankOnly(user);
     const bound = settingsBound(user, req, "write");
-    // the rank's own reminders (#1073 part B) are no full-admin key for it, on a marked server too
-    // #1169: the signup channels of the active server stay full-admin-only, as in the server list before
-    const guarded = [...FULL_ADMIN_KEYS, ...SHARED_WRITE_KEYS, ...SERVER_CHANNEL_FIELDS].filter((k) => !(rankSelf && REMINDER_KEYS.includes(k)));
+    // #1169: the signup channels of the active server stay full-admin-only, as in the server list before;
+    // the reminder rules are a category setting like the others (foreignCategoryEdits below)
+    const guarded = [...FULL_ADMIN_KEYS, ...SHARED_WRITE_KEYS, ...SERVER_CHANNEL_FIELDS];
     const touchesGuarded = guarded.some((k) => body[k] !== undefined) || touchesServerAccess(body.serverSettings);
     // #1073 part B: one key a bound writer may not send refuses the whole request, nothing is saved in part
     if (bound) {
-        if (boundRefuses(body, { rights: mayGrantRights(user, req), reminders: rankSelf })) return error(res, 403, "forbidden", "Nur Voll-Admins dürfen das ändern.");
+        if (boundRefuses(body, { rights: mayGrantRights(user, req) })) return error(res, 403, "forbidden", "Nur Voll-Admins dürfen das ändern.");
     } else if (touchesGuarded && !requireFullAdmin(req, res)) return;
     // checked before anything else, so a stale tab changes nothing at all
     const server = serverSettingsTarget(req, body, getConfig());
@@ -1445,7 +1449,8 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     const before = getConfig();
     // #1073 part B: a bound writer does not see other servers' entries, so it cannot send them back
     if (bound) keepForeignCategoryEntries(partial, before, { user, req });
-    else if (rankSelf) keepForeignCategoryEntries(partial, before, { user, req, keys: ["categoryReminders"] });
+    // #1169: a settings writer on a marked server reads the reminder rules of its server only (viewConfig)
+    else keepForeignCategoryEntries(partial, before, { user, req, keys: ["categoryReminders"] });
     // #926: a save on one server never adds or removes a category of another one.
     // The server is the tab's (checked by serverSettingsTarget()), never the session's alone:
     // a tab on A saving after another tab switched to B would otherwise empty B's part.
@@ -1510,7 +1515,7 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     // a switch may have changed the raider roles (#739: they mirror the new roster) - answer what is stored now
     const after = switchedCategories.length ? getConfig() : saved;
     ok(res, {
-        config: viewWithDefaults(after, { isAdmin: !!(user && user.isAdmin), bound, rights: mayGrantRights(user, req), reminders: rankSelf, guildId: activeGuildFor(req) }),
+        config: viewWithDefaults(after, { isAdmin: !!(user && user.isAdmin), bound, rights: mayGrantRights(user, req), guildId: activeGuildFor(req) }),
         switchedCategories,
         deactivatedCategories: deactivated,
         ...(raidhelperGuild ? { raidhelper: maskedRaidhelper(raidhelperGuild, saved) } : {}),
@@ -1819,7 +1824,7 @@ const closeCategoryHandler = withUser({ csrf: true, body: true }, async ({ body,
     if (result.error) return error(res, result.error.status, result.error.code, result.error.message);
     console.log(`[settings] Kategorie ${name || categoryId} abgeschlossen (#744) von ${(user && (user.name || user.id)) || "?"}`);
     const bound = settingsBound(user, req, "write");
-    const view = { isAdmin: !!(user && user.isAdmin), bound, rights: mayGrantRights(user, req), reminders: isServerRankOnly(user), guildId: activeGuildFor(req) };
+    const view = { isAdmin: !!(user && user.isAdmin), bound, rights: mayGrantRights(user, req), guildId: activeGuildFor(req) };
     ok(res, { ...result, name, config: viewConfig(getConfig(), view), ...serverCategoriesFor(getConfig(), activeGuildFor(req), bound) });
 });
 

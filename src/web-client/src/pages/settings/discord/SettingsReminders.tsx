@@ -34,7 +34,7 @@ export default function RemindersPart({ onConfig, onlyIds }: {
 
     const load = () => {
         getReminders().then((d) => { setData(d); setError(""); }).catch((err: ApiError) => {
-            // a settings writer without the server-admin rank may not see the rules: no block, no error line
+            // without write on `settings` the rules are no business of the reader (#1169): no block, no error line
             if (err.code === "forbidden") setDenied(true);
             else setError(err.message);
         });

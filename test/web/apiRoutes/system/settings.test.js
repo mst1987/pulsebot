@@ -189,7 +189,7 @@ jest.mock("../../../../src/web/http/apiMiddleware", () => {
     return {
         requireAdmin: jest.fn(actual.requireAdmin),
         requireFullAdmin: jest.fn(actual.requireFullAdmin),
-        // GET /api/settings/reminders also lets the server-admin rank in (#1073 part B)
+        // routes marked serverAdmin also let the server-admin rank in (#1073 part B)
         requireServerAdmin: jest.fn(actual.requireServerAdmin),
         requireCsrf: jest.fn(actual.requireCsrf),
     };
@@ -215,7 +215,7 @@ const discord = require("../../../../src/services/discord/discord");
 const wowhead = require("../../../../src/utils/loot/wowhead");
 const { AREA_IDS, emptyAccess } = require("../../../../src/config/permissions");
 const { post, patch, get, handle } = routerClient(require("../../../../src/web/apiRoutes/system/settings"));
-const { requireAdmin, requireFullAdmin, requireServerAdmin } = require("../../../../src/web/http/apiMiddleware");
+const { requireAdmin, requireFullAdmin } = require("../../../../src/web/http/apiMiddleware");
 const { readJsonBody } = require("../../../../src/web/http/apiBody");
 const {
     getSettings, updateSettings, getDiscordServers, getRoleSync, getReminders, FULL_ADMIN_KEYS, publicConfig,
@@ -3247,26 +3247,20 @@ describe("web/apiRoutes/settings", () => {
 
         // Role sync and reminders (#264).
         describe("role sync and reminder settings", () => {
-            // #957: the reminders moved under Alle Server › Einstellungen - full admins only, too
-            it("keeps the role mapping and the reminders full-admin-only", async () => {
+            // #1169: the reminders are no full-admin key any more - settings write of the server decides
+            it("keeps the role mapping full-admin-only", async () => {
                 expect(FULL_ADMIN_KEYS).toContain("roleSync");
-                expect(FULL_ADMIN_KEYS).toContain("categoryReminders");
+                expect(FULL_ADMIN_KEYS).not.toContain("categoryReminders");
 
                 requireAdmin.mockReturnValue({ id: "7", isAdmin: false });
                 requireFullAdmin.mockReturnValue(null);
                 readJsonBody.mockResolvedValue({ roleSync: [{ fromGuildId: "100000", fromRoleId: "111111", toGuildId: "300000", toRoleId: "222222", direction: "both" }] });
                 await updateSettings({ headers: {} }, mockRes());
                 expect(settingsStore.saveConfig).not.toHaveBeenCalled();
-
-                categoriesOnActiveServer("123456");
-                readJsonBody.mockResolvedValue({ categoryReminders: { 123456: { missingHours: 24 } } });
-                await updateSettings({ headers: {} }, mockRes());
-                expect(settingsStore.saveConfig).not.toHaveBeenCalled();
-                noActiveServer();
             });
 
-            it("serves the reminder view to full admins and the rank only (#957, #1073 part B)", async () => {
-                requireServerAdmin.mockReturnValueOnce(null);
+            it("serves the reminder view to nobody without settings access (#1169)", async () => {
+                requireAdmin.mockReturnValueOnce(null);
                 const res = mockRes();
                 await getReminders({}, res);
                 expect(res.end).not.toHaveBeenCalled();
@@ -3402,7 +3396,7 @@ describe("web/apiRoutes/settings: content switch (#563)", () => {
             id: "7", name: "Bob", isAdmin: false, access: { ...emptyAccess(), settings: { read: true, write: true } },
         });
 
-        it.each(["/api/settings/reminders", "/api/settings/discord-servers", "/api/settings/role-sync"])(
+        it.each(["/api/settings/discord-servers", "/api/settings/role-sync"])(
             "refuses %s to a settings writer who is no full admin", async (path) => {
                 auth.getUser.mockReturnValue(settingsWriter());
                 const res = await get(path);
@@ -3416,16 +3410,64 @@ describe("web/apiRoutes/settings: content switch (#563)", () => {
             expect(json(res).data).toHaveProperty("categories");
         });
 
-        it("refuses a settings writer's reminder rules, takes a full admin's", async () => {
-            auth.checkCsrf.mockReturnValue(true);
-            auth.getUser.mockReturnValue(settingsWriter());
-            const refused = await patch("/api/settings", { categoryReminders: {} });
-            expect(refused.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
-            expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+        // #1169: the orga with settings write keeps the reminders of its own categories itself
+        describe("reminders of the active server's categories (#1169)", () => {
+            const reader = () => ({
+                id: "8", name: "Rita", isAdmin: false, access: { ...emptyAccess(), settings: { read: true, write: false } },
+            });
+            const stored = {
+                ...knownServers("guild-1"),
+                categoryReminders: { 123456: { missingHours: 24 }, 999999: { missingHours: 12 } },
+            };
+            beforeEach(() => {
+                auth.checkCsrf.mockReturnValue(true);
+                categoriesOnActiveServer("123456");
+                settingsStore.getConfig.mockReturnValue(stored);
+            });
+            afterEach(() => {
+                noActiveServer();
+                settingsStore.getConfig.mockReturnValue({});
+            });
 
-            auth.getUser.mockReturnValue({ id: "1", name: "Admin", isAdmin: true });
-            await patch("/api/settings", { categoryReminders: {} });
-            expect(settingsStore.saveConfig).toHaveBeenLastCalledWith({ categoryReminders: {} });
+            it("serves a settings writer the rules of the own categories only", async () => {
+                auth.getUser.mockReturnValue(settingsWriter());
+                const res = await get("/api/settings/reminders");
+                expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                expect(Object.keys(json(res).data.categoryReminders)).toEqual(["123456"]);
+            });
+
+            it("saves a settings writer's rule of an own category and keeps the other servers' rules", async () => {
+                auth.getUser.mockReturnValue(settingsWriter());
+                const res = await patch("/api/settings", { categoryReminders: { 123456: { missingHours: 6 } } });
+                expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                const saved = settingsStore.saveConfig.mock.calls.at(-1)[0];
+                expect(saved.categoryReminders["123456"]).toMatchObject({ missingHours: 6 });
+                expect(saved.categoryReminders["999999"]).toMatchObject({ missingHours: 12 });
+            });
+
+            it("refuses a settings writer's rule of a category of another server", async () => {
+                auth.getUser.mockReturnValue(settingsWriter());
+                const res = await patch("/api/settings", {
+                    categoryReminders: { 123456: { missingHours: 24 }, 999999: { missingHours: 1 } },
+                });
+                expect(res.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
+                expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+            });
+
+            it("refuses the reminders to a reader without write, view and change alike", async () => {
+                auth.getUser.mockReturnValue(reader());
+                const view = await get("/api/settings/reminders");
+                expect(view.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
+                const change = await patch("/api/settings", { categoryReminders: { 123456: { missingHours: 6 } } });
+                expect(change.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
+                expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+            });
+
+            it("still takes a full admin's whole map", async () => {
+                auth.getUser.mockReturnValue({ id: "1", name: "Admin", isAdmin: true });
+                await patch("/api/settings", { categoryReminders: {} });
+                expect(settingsStore.saveConfig).toHaveBeenLastCalledWith({ categoryReminders: {} });
+            });
         });
 
         // What every server shares (connections, game version)
