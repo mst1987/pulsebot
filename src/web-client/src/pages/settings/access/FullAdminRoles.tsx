@@ -11,7 +11,7 @@ import { AddOwnerModal } from "./RolePermissions";
 type SortKey = "role" | "server";
 const SORT_DEFAULTS: Record<SortKey, Dir> = { role: "asc", server: "asc" };
 
-// Einstellungen › Alle Server › Voll-Admins (#925): the roles whose members may
+// Bot & Verbund › Voll-Admins (#925): the roles whose members may
 // do everything on every server. The only access setting the bot shares - the
 // rest (Berechtigungen) belongs to one server each. The roles come from every
 // server the bot knows, so each row names its server.

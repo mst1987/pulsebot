@@ -144,7 +144,7 @@ export default function RolePermissionsEditor({
     viewSwitch?: ReactNode;
     areas: Area[];
     roles: Role[];
-    /** The full admin roles (all servers, #925): shown here read-only, edited under Alle Server › Voll-Admins. */
+    /** The full admin roles (all servers, #925): shown here read-only, edited under Bot & Verbund › Voll-Admins. */
     adminRoleIds: string[];
     value: RolePermissions;
     onChange: (next: RolePermissions) => void;
@@ -408,7 +408,7 @@ export default function RolePermissionsEditor({
 
 /**
  * "Rolle oder Konto": pick a role, or enter a Discord id (checked as a snowflake).
- * In mode "admin" (Alle Server › Voll-Admins, #925) a role only, named with its server.
+ * In mode "admin" (Bot & Verbund › Voll-Admins, #925) a role only, named with its server.
  */
 export function AddOwnerModal({ mode, roles, taken, takenUsers, onClose, onAddRole, onAddUser }: {
     mode: "grant" | "admin";

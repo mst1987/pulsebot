@@ -560,14 +560,14 @@ const PHRASE_SECTION = "phrase";
  * POST /api/cla/recommendations/phrase — body: { reportId, players?: string[] }.
  * Has Claude phrase the findings (all raiders, or the named ones) in the
  * background; the client polls the status. Needs the Anthropic key from
- * Einstellungen → Verbindungen → KI-Formulierung.
+ * Bot & Verbund → Zugangsdaten → KI-Formulierung.
  */
 const phraseRecommendations = withUser({ csrf: true, body: true }, async ({ user, req, body, res }) => {
     const reportId = q.str(body, "reportId");
     const report = reportId ? getReport(reportId) : null;
     if (!report || !onActiveServer(user, req, guildOfReport(reportId, report))) return reportNotHere(res);
     const settings = (getConfig().anthropic) || {};
-    if (!settings.apiKey) return error(res, 400, "no_api_key", "Kein Anthropic-API-Key hinterlegt (Einstellungen → Verbindungen → KI-Formulierung).");
+    if (!settings.apiKey) return error(res, 400, "no_api_key", "Kein Anthropic-API-Key hinterlegt (Einstellungen → Bot & Verbund → Zugangsdaten → KI-Formulierung).");
     const only = Array.isArray(body.players) ? body.players.map((n) => String(n || "").trim()).filter(Boolean) : null;
     const started = startJob(reportId, PHRASE_SECTION, async () => {
         const fresh = getReport(reportId);

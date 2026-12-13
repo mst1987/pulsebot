@@ -1,5 +1,5 @@
 // The switch-over checklist from Raid-Helper to the EventHelper's own events
-// (#291, Einstellungen → Server → Raid-Helper). Computed on every read,
+// (#291, Server-Einstellungen → Quellen). Computed on every read,
 // nothing stored but the switch itself. Both are per Discord server (#927): the
 // checklist looks at that server's categories and synced events, the switch is
 // config.serverSettings[guildId].raidhelper.enabled (utils/raidhelper/servers.js).

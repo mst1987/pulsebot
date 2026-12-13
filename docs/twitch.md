@@ -187,7 +187,7 @@ game name silently.
 2. **Applications → Register Your Application.** Any name; OAuth redirect URL `http://localhost` (required by the form,
    never used); a category; client type **Confidential**.
 3. **Manage** the app, copy the **Client ID**, press **New Secret** and copy the secret.
-4. In the menu: Einstellungen → Alle Server → Verbindungen → Twitch. The secret is never shown again; leaving the field
+4. In the menu: Einstellungen → Bot & Verbund → Zugangsdaten → Twitch. The secret is never shown again; leaving the field
    empty keeps it.
 
 The bot only uses an app token (client credentials) to read public streams; no streamer has to log in or agree to

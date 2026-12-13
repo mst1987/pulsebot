@@ -1,4 +1,4 @@
-// Einstellungen → Verbindungen → Discord-Server and the switcher badge (#891,
+// Bot & Verbund → Server & Verbund and the switcher badge (#891,
 // Epic #893 — equal servers plus links, design SB).
 //
 // The behaviour is rendered in SettingsDiscordServers.test.tsx (Vitest); what is

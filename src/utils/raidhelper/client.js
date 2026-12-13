@@ -22,7 +22,7 @@ const { raidhelperOf, activeRaidhelperGuilds } = require("./servers");
 // asks each server's list and sends a single-event call to the server whose
 // list holds the event.
 
-const DISABLED_MESSAGE = "Raid-Helper ist für diesen Server nicht eingeschaltet (Einstellungen → Server → Raid-Helper).";
+const DISABLED_MESSAGE = "Raid-Helper ist für diesen Server nicht eingeschaltet (Einstellungen → Quellen → Raid-Helper).";
 
 /**
  * Whether Raid-Helper is off: for one server (`guildId`), or — without one —
@@ -67,7 +67,7 @@ function disabledClient() {
 // fills every few minutes (and on "Jetzt aktualisieren" in the settings).
 // `{ live: true }` is for that job and for explicit admin actions only.
 const SINGLE_CACHE_MS = 5 * 60 * 1000;
-const NOT_SYNCED = "Raid-Helper-Events sind noch nicht abgeglichen (Einstellungen → Server → Raid-Helper → Jetzt aktualisieren).";
+const NOT_SYNCED = "Raid-Helper-Events sind noch nicht abgeglichen (Einstellungen → Quellen → Raid-Helper → Jetzt aktualisieren).";
 
 /** The synced events of one server that start at or after `sinceSeconds`, ascending; throws before its first sync. */
 function snapshotEvents(guildId, sinceSeconds) {

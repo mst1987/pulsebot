@@ -1,6 +1,6 @@
 // Automatic reminders per raid category (#264).
 //
-// Two kinds, both configured in Einstellungen → Verbindungen → Discord-Server
+// Two kinds, both configured in Server-Einstellungen → Kategorien
 // (`config.categoryReminders[categoryId]`):
 //
 //   missing — `missingHours` before the sign-up deadline to the expected raiders

@@ -1,4 +1,4 @@
-// Umstieg von Raid-Helper (#291) in Einstellungen → Verbindungen: the card's
+// Umstieg von Raid-Helper (#291) in Server-Einstellungen → Quellen: the card's
 // structure checked on the source — a compact line per item with the rest in
 // tooltips, the switch only for full admins, the import as a dry run first,
 // and the category list saying which categories still use Raid-Helper. The

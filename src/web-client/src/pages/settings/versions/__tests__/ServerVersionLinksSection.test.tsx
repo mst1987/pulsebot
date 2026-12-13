@@ -1,4 +1,4 @@
-// Einstellungen → Server → Links & Realm (#923, epic #926): per version a
+// Server-Einstellungen → Spielversion → Links & Realm (#923, epic #926): per version a
 // switch "Eigener Wert auf <Server>" for each of the four fields, the standard
 // of all servers always under it, a wrong value said at the field, and a save
 // that sends only this server's overrides.

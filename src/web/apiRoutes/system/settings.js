@@ -258,7 +258,7 @@ const TRUSTED_KEYS = ["trustedServers"];
 // Everything a non-admin settings user may neither read nor write.
 const FULL_ADMIN_KEYS = [...ACCESS_KEYS, ...CREDENTIAL_KEYS, ...GUILD_KEYS, ...TRUSTED_KEYS, ...ROLE_SYNC_KEYS, ...ADDON_KEYS, ...RAIDHELPER_KEYS];
 
-// #957: what every server shares and only Alle Server › Einstellungen edits - the
+// #957: what every server shares and only Bot & Verbund (/settings/all) edits - the
 // Battle.net connection, the main version (and hiding the others), the settings
 // per version. Every settings user reads them (the pages
 // need the versions), but only a full admin writes them: one server's orga must
@@ -550,7 +550,7 @@ const getSettings = withUser({}, async ({ user, req, res }) => {
         activeGuildId: guildId,
         // the mark at the section Twitch: open raider requests of this server, a number only
         twitchRequestsOpen: openTwitchRequests(guildId).length,
-        // Einstellungen → Server → Raid-Helper (#927): the active server's block, masked (never the key).
+        // Server-Einstellungen → Quellen (#927): the active server's block, masked (never the key).
         raidhelper: user.isAdmin ? maskedRaidhelper(raidhelperGuildOf(req, config), config) : null,
         // whether the active server reads Raid-Helper at all - without it a category offers only EventHelper
         raidhelperActive: raidhelperActive(raidhelperGuildOf(req, config), config),

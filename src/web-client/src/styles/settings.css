@@ -350,7 +350,7 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 .wclg-last.is-bad { color: var(--high); white-space: normal; min-width: 180px; }
 .wclg-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 10px; }
 
-/* ---- Verbindungen ---- */
+/* ---- Zugangsdaten (Bot & Verbund) ---- */
 .conn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .conn-card {
     position: relative; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line);
@@ -593,7 +593,7 @@ tr.perm-group td { background: var(--bg); padding: 12px 12px 6px; }
 .perm-admin-role { font-size: 12.5px; font-family: var(--font-mono); color: var(--text); }
 .perm-admin-role.is-unknown { color: var(--high); }
 
-/* Alle Server › Voll-Admins (#925): one row per role, named with its server */
+/* Bot & Verbund › Voll-Admins (#925): one row per role, named with its server */
 .full-admins { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
 .full-admins-table { width: 100%; border-collapse: collapse; }
 .full-admins-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); }

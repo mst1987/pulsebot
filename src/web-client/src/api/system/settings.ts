@@ -33,7 +33,7 @@ export type BlizzardConfig = {
     clientSecret?: string;
 };
 
-/** The switches of the drawn pictures in bot messages (Einstellungen → Raid-Standardwerte). */
+/** The switches of the drawn pictures in bot messages (Server-Einstellungen → Bot-Auftritt). */
 export type DiscordVisuals = { overviewWeekStrip: boolean; setupImage: boolean; eventCover: boolean };
 
 /** A log channel of a server and the game version its logs count for (#921); "" = the log's site decides. */
@@ -154,7 +154,7 @@ export type AdminConfig = {
     // The source of a category without an entry (#291): "eventhelper" for new
     // categories; an older install keeps its categories pinned to Raid-Helper.
     signupSourceDefault?: EventSource;
-    // Raid-Helper switched off (#291, Verbindungen): no request goes there any more.
+    // Raid-Helper switched off (#291, Server-Einstellungen → Quellen): no request goes there any more.
     raidhelperRetirement?: { disabled: boolean; at: number; byName: string };
     /**
      * Raid-Helper of the active server (#927), write only: omit `apiKey` to keep
@@ -280,7 +280,7 @@ export function searchSettingsItems(q: string, version = ""): Promise<{ items: I
 export type TopItemBoss = { name: string; items: TopItem[] };
 export type TopItemRaid = { id: string; label: string; short: string; tierLabel: string; bosses: TopItemBoss[] };
 /**
- * Einstellungen → Server → Top-Items (#952): the active server's picked items
+ * Server-Einstellungen → Spielversion → Top-Items (#952): the active server's picked items
  * of one version, with the version's loot table raid by raid (empty for a
  * version without one - Classic Era, Forever) and how many each version has.
  */
@@ -387,7 +387,7 @@ export type SettingsData = {
     activeGuildId: string;
     /** Raiders' waiting Twitch requests of the active server, the section's badge (docs/twitch.md). */
     twitchRequestsOpen?: number;
-    /** Full admins only (#925): the roles of every server, for Alle Server › Voll-Admins; [] for anyone else. */
+    /** Full admins only (#925): the roles of every server, for Bot & Verbund › Voll-Admins; [] for anyone else. */
     adminRoles?: AdminRole[];
     /** Full admins only (#925): the server a listed role lives on, resolved over every server of the bot. */
     roleOrigins?: Record<string, AdminRole>;
@@ -482,7 +482,7 @@ export function updateSettings(partial: Partial<AdminConfig> & { logChannels?: L
 }
 
 /**
- * #962: values of a server that is not entered under Alle Server › Discord-Server
+ * #962: values of a server that is not entered under Bot & Verbund › Server & Verbund
  * would be lost — the server refuses them with 400 `unknown_server`; the message
  * then says where to enter the server first.
  */

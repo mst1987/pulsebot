@@ -297,7 +297,7 @@
         "recreate": "Create again",
         "create": "Create",
         "addKey": "Add key",
-        "noKey": "Without an Anthropic key (Settings › Connections) there is no AI explanation.",
+        "noKey": "Without an Anthropic key (Bot & network › Credentials) there is no AI explanation.",
         "outdated": "for version {version} — outdated",
         "version": "Version {version}",
         "none": "No explanation for this setup yet."

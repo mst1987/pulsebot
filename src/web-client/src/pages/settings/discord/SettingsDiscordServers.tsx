@@ -25,7 +25,7 @@ import { t as translate, tOr, useT } from "../../../i18n";
 import { formatDate } from "../../../lib/format";
 import "../../../styles/discord-tabs.css";
 
-// Einstellungen → Verbindungen → Discord-Server (#891, Epic #893, design SB).
+// Bot & Verbund → Server & Verbund (#891, Epic #893, design SB).
 // Every server is equal; a link posts one server's raid list to a channel on
 // another server (or the same one). The links table is the main element: one
 // row per link with its status in words and "Neu posten" — it replaces the

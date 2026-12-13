@@ -613,7 +613,7 @@ export function visibleConnections(canManageAccess: boolean): ConnectionId[] {
 }
 
 /**
- * The sidebar badge of "Verbindungen": how many visible connections are not set up. Twitch
+ * The sidebar badge of "Zugangsdaten": how many visible connections are not set up. Twitch
  * only counts once a streamer is entered: without one nothing is missing, the card still says so.
  */
 export function missingConnections(data: SettingsLike, tokens: unknown[] | null, canManageAccess: boolean): number {

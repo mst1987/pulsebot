@@ -111,7 +111,7 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
 
     const load = settingsData.reload;
     // The token list is full-admin-only; it feeds the Loot-Sync card and the
-    // "Verbindungen" badge. A failed load counts as "no tokens", as before.
+    // "Zugangsdaten" badge. A failed load counts as "no tokens", as before.
     const canManage = !!data?.canManageAccess;
     const tokensData = useApi(() => getIngestTokens(), [], { enabled: canManage });
     const tokens = tokensData.error || !tokensData.data ? null : tokensData.data.tokens;
@@ -278,7 +278,7 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
             // #1169: the defaults of all servers (Standardwerte), only the ones changed here
             ...defaultsChanges(saved, draft),
         } : {
-            // the server's rights (adminRoleIds is edited and sent only under Alle Server)
+            // the server's rights (adminRoleIds is edited and sent only under Bot & Verbund)
             ...serverAccess,
             // #924: the active server's own values, only the ones changed here.
             ...serverDefaults,
@@ -372,7 +372,7 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
     };
 
     const head = (s: SettingsSection, action?: ReactNode, tip?: string, tipSub?: string) => (
-        // #957: the page's own name leads the crumb - "Alle Server ›" on /settings/all
+        // #957: the page's own name leads the crumb - "Bot & Verbund ›" on /settings/all
         <PartHead icon={s.icon} tone="settings" title={sectionLabel(s)} crumb={t(scope === "all" ? "settings.crumbAll" : "settings.crumb", { crumb: sectionCrumb(s) })} action={action} tip={tip} tipSub={tipSub} />
     );
     const activeCrumb = sectionCrumb(activeSection);

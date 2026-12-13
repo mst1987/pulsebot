@@ -13,7 +13,7 @@ const QUERY_TIMEOUT_MS = 30000;
  * credentials `isConfigured()` is false and every fetch answers `null`, so the
  * report simply lacks the series instead of failing.
  *
- * Credentials come from the settings store (Einstellungen → Verbindungen →
+ * Credentials come from the settings store (Bot & Verbund → Zugangsdaten →
  * Warcraft Logs), passed in by the caller — never from .env. An API client is
  * created at https://www.warcraftlogs.com/api/clients (client id + secret).
  *

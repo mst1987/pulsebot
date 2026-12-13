@@ -1,4 +1,4 @@
-// The plan of each server (docs/server-plans.md), under "Alle Server" in the settings.
+// The plan of each server (docs/server-plans.md), under Bot & Verbund › Server & Verbund.
 // Full admins only: a server admin neither sees nor changes a plan.
 const discord = require("../../../services/discord/discord");
 const { serverLabel } = require("../../../services/discord/roles/guildRoles");

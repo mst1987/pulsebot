@@ -559,7 +559,7 @@ const postExplain = withUser({ orgaScoped: BY_EVENT, write: "raids", csrf: true,
     const event = eventOf(res, body.event);
     if (!event) return;
     const settings = getConfig().anthropic || {};
-    if (!settings.apiKey) return error(res, 400, "no_api_key", "Kein Anthropic-API-Key hinterlegt (Einstellungen → Verbindungen → KI-Formulierung).");
+    if (!settings.apiKey) return error(res, 400, "no_api_key", "Kein Anthropic-API-Key hinterlegt (Einstellungen → Bot & Verbund → Zugangsdaten → KI-Formulierung).");
     if (!event.setup) return error(res, 400, "no_setup", "Es gibt noch kein Setup zum Erklären.");
     const started = startJob(event.id, EXPLAIN_SECTION, async () => {
         const fresh = getEvent(event.id);

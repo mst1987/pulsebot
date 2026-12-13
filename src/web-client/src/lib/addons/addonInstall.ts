@@ -4,7 +4,7 @@
 
 import { formatSize } from "../format";
 
-/** Where an admin sets the GitHub token (Einstellungen → Verbindungen). */
+/** Where an admin sets the GitHub token (Bot & Verbund → Zugangsdaten). */
 export const TOKEN_SETTINGS_LINK = "/settings/all?section=zugangsdaten";
 
 /** The detail page of an addon (pages/addon/AddonDetailPage.tsx): its patch notes in full. */

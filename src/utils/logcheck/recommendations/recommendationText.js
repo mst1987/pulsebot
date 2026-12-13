@@ -8,7 +8,7 @@
 // both, and the approval step is untouched — nothing goes out because a
 // model phrased it.
 //
-// Without an API key (Einstellungen → Verbindungen → KI-Formulierung) this
+// Without an API key (Bot & Verbund → Zugangsdaten → KI-Formulierung) this
 // module is never called; the page then shows the rule text.
 const { createAnthropicClient } = require("../../../classes/anthropic");
 const { rulesFor, LEGACY_VERSION } = require("../../../config/gameVersions");
