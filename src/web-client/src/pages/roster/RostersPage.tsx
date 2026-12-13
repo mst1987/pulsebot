@@ -142,7 +142,7 @@ function EmptyCategoryCard({ category, onCreate }: { category: RosterOverview["c
     );
 }
 
-/** The overview inside the Roster family's rail (Roster, Dungeon-Bestzeiten — menu.json). */
+/** The overview inside the Roster family's rail (Roster - menu.json). */
 export default function RostersPage() {
     const { user } = useOutletContext<ShellContext>();
     return <MenuRailPage user={user} parent="roster"><RosterOverviewPage /></MenuRailPage>;

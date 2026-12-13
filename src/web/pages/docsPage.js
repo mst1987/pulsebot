@@ -81,7 +81,6 @@ const GUIDES = [
             "loot-council": "lootcouncil",
             "historie--loot": "history",
             "gildenbank": "bank",
-            "dungeon-bestzeiten": "roster",
             "addons": "system",
             "log-auswertung-clarpb": "cla",
             "discord-übersicht": "channels",

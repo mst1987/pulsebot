@@ -63,19 +63,6 @@ export function shownVersions(matrix: CapabilityMatrix | undefined, mainVersion:
     return hideOthers ? ids.filter((id) => id === mainVersion) : ids;
 }
 
-/**
- * Whether a feature is on for no shown version with the draft (the hint of Einstellungen → Dungeon-Bestzeiten);
- * false without a matrix, so nothing is claimed before it loaded.
- */
-export function featureOffInDraft(
-    matrix: CapabilityMatrix | undefined,
-    feature: string,
-    draft: { versionDisabled: Record<string, string[]>; mainVersion: string; hideOtherVersions: boolean },
-): boolean {
-    if (!matrix) return false;
-    return !featureOnAnywhere(matrix, feature, draft.versionDisabled, shownVersions(matrix, draft.mainVersion, draft.hideOtherVersions));
-}
-
 /** The list with one feature switched on (taken out) or off (put in), in the matrix order. */
 export function setFeature(disabled: string[], feature: string, on: boolean, order: string[]): string[] {
     const next = new Set(disabled);

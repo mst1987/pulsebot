@@ -35,8 +35,7 @@ describe("one menu for both front ends", () => {
     it("gives every entry an id, a label, a group, its areas and an icon of the set", () => {
         for (const entry of MENU) {
             expect(entry).toEqual({
-                // a sub entry keeps its parent's colour (the raid plan pages under Raid-Events,
-                // Dungeon-Bestzeiten under Roster)
+                // a sub entry keeps its parent's colour (the raid plan pages under Raid-Events)
                 ...(entry.sub ? { area: parentOf(entry).id, sub: true } : {}),
                 // the download page (Addons, #818, where the sync tool page was) wears the System colour
                 ...(entry.id === "addon" ? { area: "system" } : {}),
@@ -52,7 +51,7 @@ describe("one menu for both front ends", () => {
                 ...(entry.landing ? { landing: expect.stringMatching(/^\//) } : {}),
                 // a page without a server stands under "Alle Server" (#918)
                 ...(entry.scope ? { scope: "all" } : {}),
-                // hidden when a game-version feature is off for every version (Dungeon-Bestzeiten)
+                // hidden when a game-version feature is off for every version (no entry uses it today)
                 ...(entry.versionFeature ? { versionFeature: expect.stringMatching(/^[a-zA-Z]+$/) } : {}),
                 id: expect.stringMatching(/^[a-zA-Z]+$/),
                 label: expect.any(String),
@@ -102,7 +101,7 @@ describe("one menu for both front ends", () => {
         const icons = Object.fromEntries(MENU.filter((e) => !e.sub).map((e) => [e.id, e.icon]));
         // Discord's own pages wear plain line icons, as in Discord's own interface
         expect(Object.fromEntries(MENU.filter((e) => e.sub).map((e) => [e.id, e.icon]))).toEqual({
-            planTemplates: "raidplan", planCatalog: "catalog", dungeons: "bestTimes",
+            planTemplates: "raidplan", planCatalog: "catalog",
             roleMessages: "message",
             members: "members",
             serverRoles: "roles",

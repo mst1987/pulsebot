@@ -1,5 +1,6 @@
 // A new server language redraws the public messages; a failing step never throws.
 jest.mock("../../../src/services/signups/availabilityPanel", () => ({ refreshPanels: jest.fn(async () => ({ edited: 2, failed: 0 })) }));
+jest.mock("../../../src/services/signups/raidHubPanel", () => ({ refreshHubs: jest.fn(async () => ({ edited: 1, failed: 0, unchanged: 0 })) }));
 jest.mock("../../../src/services/events/eventMessage", () => ({ sweepEventMessages: jest.fn(async () => ({ checked: 3, redrawn: 3 })) }));
 jest.mock("../../../src/services/talk/talkOverview", () => ({ syncOverview: jest.fn(async () => ({ results: [] })) }));
 jest.mock("../../../src/services/setup/setupMessage", () => ({ refreshSetupMessages: jest.fn(async () => ({ edited: 1, failed: 0 })) }));

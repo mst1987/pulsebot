@@ -341,6 +341,9 @@ async function loadRecentEvents(guildId, limit = 5, { versionId = "", categoryId
             softres: getEventSoftres(ev.id),
             // The game version this raid plays (#545): its own, else its category's.
             versionId: versionOfEvent(ev),
+            // The raid's icon from the raids it names (instanceIds), else its title within its
+            // own version - so a Forever "Hyjal" is not TBC's Archimonde, "Barrow Deeps" no fallback.
+            icon: zoneForEvent(ev).icon,
         })),
         error: stored.length ? null : scanError,
     };

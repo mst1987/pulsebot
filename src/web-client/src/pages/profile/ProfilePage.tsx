@@ -23,7 +23,7 @@ import type { Fold } from "./ProfileParts";
 import { toggleFold } from "../../lib/profile/folds";
 import { CharacterCard, FirstCharacter } from "./CharacterCard";
 import { InfoTab } from "./InfoTab";
-import { DungeonPart, LootPart, RosterPart, type Loaded } from "./CharacterTab";
+import { LootPart, RosterPart, type Loaded } from "./CharacterTab";
 import { ProfessionsPart, WishItemsPart } from "./CharacterExtras";
 import { GearCheckPart, RaidPrepPart } from "./GearCheckParts";
 import { useGearCheck } from "./useGearCheck";
@@ -96,7 +96,7 @@ export default function ProfilePage() {
         : selected ? { kind: "char", key: selected.key } : { kind: "info" };
 
     // What the tabs read besides the profile, each asked for once its tab was open (and again for another version):
-    // "Meine Infos" the attendance, a character's tab the roster, loot and dungeon runs.
+    // "Meine Infos" the attendance, a character's tab the roster and loot.
     const [infoSeen, setInfoSeen] = useState(false);
     const [charSeen, setCharSeen] = useState(false);
     useEffect(() => {
@@ -240,8 +240,6 @@ export default function ProfilePage() {
         return raiding.error && !raiding.loading ? "failed" : "loading";
     }
     const charRaiding = selected ? raidingNow?.characters[selected.key] : undefined;
-    // only where the version has dungeon best times (feature "dungeonTimes") and the addon reported this character
-    const dungeons = raidingNow?.dungeonTimes ? charRaiding?.dungeons || null : null;
     const shownInfoFold: Fold[] = infoFold ?? ["attendance", "days"];
     const shownCharFold: Fold[] = charFold ?? (charRaiding && charRaiding.loot.count > 0 ? ["roster", "loot"] : ["roster"]);
     const toggleInfo = (id: Fold) => setInfoFold(toggleFold(shownInfoFold, id));
@@ -355,8 +353,6 @@ export default function ProfilePage() {
                             onFold={toggleChar}
                             historyLink={canAccessAny(user, ["history", "loot"])}
                         />
-                        {/* Only with LevelHelper data for this character (WoW Forever): no block, no empty state otherwise. */}
-                        {dungeons && <DungeonPart dungeons={dungeons} fold={shownCharFold} onFold={toggleChar} />}
                         {/* Wunsch-Items: freely given, new ones only in a Loot-Council roster; items kept after leaving it
                             stay to read and take out. Only the raider and the orga read them. */}
                         {(charRaiding?.lootCouncil || (selected.wishItems || []).length > 0) && (

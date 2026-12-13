@@ -247,7 +247,7 @@ export function getCharacterClaims(): Promise<{ claims: CharacterClaim[] }> {
     return get("/api/roster/character-claims");
 }
 
-// ---- The character tabs: roster, loot, dungeons (src/services/characters/profileRaiding.js) ----
+// ---- The character tabs: roster, loot (src/services/characters/profileRaiding.js) ----
 
 /** The raider's own membership in an open roster of the shown version. */
 export type ProfileRosterMembership = {
@@ -267,29 +267,13 @@ export type ProfileRosterMembership = {
 
 export type ProfileLoot = { count: number; lastAt: number; items: (CharLootPreview & { boss: string })[] };
 
-/** LevelHelper data of one character (WoW Forever); the tab shows no block without it. */
-export type ProfileDungeons = {
-    /** Achievement points, null when the addon reported runs but no reading of the character. */
-    points: number | null;
-    pointsRank: number | null;
-    /** How many characters of the version the addon has a points reading of — the field `pointsRank` is a place in. */
-    characters: number;
-    medals: { gold: number; silver: number; bronze: number };
-    runs: number;
-    dungeons: number;
-    /** Its fastest run per dungeon; `place` among all runs of that dungeon, ranked as the dungeon page does. */
-    best: { dungeon: string; seconds: number; medal: "gold" | "silver" | "bronze" | null; place: number; runsOfDungeon: number; finishedAt: number; others: number }[];
-};
-
 export type ProfileRaiding = {
     versionId: string;
-    /** Whether the version has dungeon best times (feature "dungeonTimes", WoW Forever) - without, no character has a dungeon block. */
-    dungeonTimes: boolean;
     /** Whether the version has a gear check (WoW Forever) - only then the tab shows "Gearcheck" and "Raidvorbereitung". */
     gearCheck?: boolean;
     rosters: ProfileRosterMembership[];
     /** By profile character key, only the shown version's characters. */
-    characters: Record<string, { loot: ProfileLoot; dungeons: ProfileDungeons | null; lootCouncil?: boolean }>;
+    characters: Record<string, { loot: ProfileLoot; lootCouncil?: boolean }>;
 };
 
 /** Wowhead's items for a name on a version's section - the wish items picker ("" = the main version). */
@@ -299,7 +283,7 @@ export function searchProfileItems(q: string, version = ""): Promise<{ items: It
     return get(`/api/profile/item-search?${query.toString()}`);
 }
 
-/** The own characters' roster status, loot and dungeon data of one version ("" = the server's main version). */
+/** The own characters' roster status and loot of one version ("" = the server's main version). */
 export function getProfileRaiding(version = ""): Promise<ProfileRaiding> {
     return get(version ? `/api/profile/raiding?version=${encodeURIComponent(version)}` : "/api/profile/raiding");
 }

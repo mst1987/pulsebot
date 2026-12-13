@@ -141,7 +141,8 @@ const getDashboard = withUser({}, async ({ user, req, res, url }) => {
         topLoot: loadTopLoot(5, versionId, guildId),
         recentEvents: {
             ...recentEvents,
-            events: linkCheck.withChannelState(guildId, recentRows).map((ev) => ({ ...ev, icon: zoneFor(ev.title).icon })),
+            // the icon comes with the row (zoneForEvent: its raids, its version); the title alone only for a row without one
+            events: linkCheck.withChannelState(guildId, recentRows).map((ev) => ({ ...ev, icon: ev.icon || zoneFor(ev.title, ev.versionId).icon })),
         },
         activeGuildId: guildId,
         // The version filter shared by the raid/loot parts (#545).

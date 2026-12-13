@@ -5,6 +5,7 @@ jest.mock("fs", () => require("../../helpers/memoryFs").memoryFs());
 jest.mock("../../../src/services/talk/talkOverview", () => ({ scheduleOverviewSync: jest.fn() }));
 jest.mock("../../../src/services/events/eventMessage", () => ({ redrawEventMessage: jest.fn(async () => null) }));
 jest.mock("../../../src/services/orgaHub/orgaHub", () => ({ onHubMessageDeleted: jest.fn((id) => id === "hub-msg") }));
+jest.mock("../../../src/services/signups/raidHubPanel", () => ({ onHubMessageDeleted: jest.fn((id) => (id === "raidhub-msg" ? "h0123456789ab" : "")) }));
 jest.mock("../../../src/services/events/overview/raidOverview", () => ({ onOverviewMessageDeleted: jest.fn((id) => id === "ov-msg") }));
 jest.mock("../../../src/services/addons/addonCenter", () => ({ onCenterMessageDeleted: jest.fn((id) => id === "center-msg") }));
 jest.mock("../../../src/stores/settings/settingsStore", () => ({ getConfig: jest.fn(() => ({ discordServers: { servers: [{ guildId: "g1" }], links: [{ from: "g1", to: "g1", channelId: "ov" }] } })) }));
@@ -119,6 +120,11 @@ describe("services/discord/linkWatch", () => {
         expect(linkWatch.onMessageDelete({ channelId: "o", messageId: "ov-msg" })).toMatchObject({ raidOverview: true });
         expect(onOverviewMessageDeleted).toHaveBeenCalledWith("ov-msg");
         expect(linkWatch.onMessageDelete({ channelId: "o", messageId: "m-other" })).toMatchObject({ raidOverview: false });
+    });
+
+    it("forgets a deleted shared raid hub message", () => {
+        expect(linkWatch.onMessageDelete({ channelId: "o", messageId: "raidhub-msg" })).toMatchObject({ raidHub: "h0123456789ab" });
+        expect(linkWatch.onMessageDelete({ channelId: "o", messageId: "m-other" })).toMatchObject({ raidHub: "" });
     });
 
     it("forgets a roster picture whose message or channel was deleted, without posting it again", () => {

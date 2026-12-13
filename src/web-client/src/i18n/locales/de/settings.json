@@ -71,10 +71,6 @@
             "label": "Links & Realm",
             "crumb": "Spielversion · Armory, Logs und Realm dieses Servers"
         },
-        "dungeons": {
-            "label": "Dungeon-Bestzeiten",
-            "crumb": "Module · Gildenrekorde aus dem Addon LevelHelper"
-        },
         "addons": {
             "label": "Addons",
             "crumb": "Module · Downloads der Addons"
@@ -110,7 +106,7 @@
         "kickerNoServer": "System · kein Server gewählt",
         "kickerAll": "Alle Server",
         "infoSub": "Alle Werte werden in der Datenbank gespeichert und greifen ohne Bot-Neustart.\nIDs bekommst du in Discord per Rechtsklick → „ID kopieren“ (Entwicklermodus).",
-        "infoSubAll": "Was alle Server teilen: die Server und ihre Verknüpfungen, Verbindungen, Spielversionen, Dungeons, Addons und Tarife. Nur für Voll-Admins.\nAlle Werte werden in der Datenbank gespeichert und greifen ohne Bot-Neustart.",
+        "infoSubAll": "Was alle Server teilen: die Server und ihre Verknüpfungen, Verbindungen, Spielversionen, Addons und Tarife. Nur für Voll-Admins.\nAlle Werte werden in der Datenbank gespeichert und greifen ohne Bot-Neustart.",
         "navAria": "Einstellungs-Bereiche",
         "permView": {
             "areas": "Bereiche",
@@ -295,10 +291,7 @@
         "discordVisuals": "Bilder in Bot-Nachrichten · {name} {state}",
         "on": "an",
         "off": "aus",
-        "signupCharacters": "{name} · Charaktere je Anmeldung → {count}",
-        "dungeonRecordsOn": "Gildenrekorde posten: an",
-        "dungeonRecordsOff": "Gildenrekorde posten: aus",
-        "dungeonRecordsChannel": "Kanal für Gildenrekorde"
+        "signupCharacters": "{name} · Charaktere je Anmeldung → {count}"
     },
     "lootTool": {
         "none": "keins"
@@ -1167,6 +1160,7 @@
         "hubFeatures": "Bereiche in Discord",
         "hubFeaturesAllOff": "Alle Bereiche sind aus – die Nachricht zeigt nur noch die Überschrift und den Hinweis, dass nichts eingeschaltet ist.",
         "hubFeatureSaved": "Gespeichert – die Nachricht wird neu gezeichnet",
+        "hubFeatureSavedQuiet": "Gespeichert",
         "hubFeature": {
             "raid": {
                 "nextRaid": "Nächster Raid",
@@ -1459,8 +1453,7 @@
             "softres": "Softres",
             "armory": "Armory-Abruf",
             "wowheadLinks": "Wowhead-Links",
-            "raidplanCatalog": "Raidplan-Katalog",
-            "dungeonTimes": "Dungeon-Bestzeiten"
+            "raidplanCatalog": "Raidplan-Katalog"
         },
         "featureSub": {
             "logcheck": "Auswertung von Warcraft-Logs-Berichten.",
@@ -1470,8 +1463,7 @@
             "softres": "Softres-Liste auf der Raid-Seite anlegen.",
             "armory": "Ausrüstung und Charakterdaten von Battle.net abrufen.",
             "wowheadLinks": "Links auf Wowhead für Items und Zauber.",
-            "raidplanCatalog": "Mobs und Zauber des Katalogs im Raidplan.",
-            "dungeonTimes": "Dungeon-Bestzeiten aus dem Addon LevelHelper: je Charakter in „Mein Profil“, die Seite Dungeon-Bestzeiten, /bestzeiten und die Posts neuer Gildenrekorde. Ausgeschaltet ist all das weg; der Upload aus dem Addon läuft weiter."
+            "raidplanCatalog": "Mobs und Zauber des Katalogs im Raidplan."
         },
         "reason": {
             "disabled": "Für {version} ausgeschaltet.",
@@ -1487,8 +1479,7 @@
             "armory_not_configured": "Armory für {version} nicht eingerichtet (Region, Realm, Namespace).",
             "armory_not_configured_realmless": "Armory für {version} nicht eingerichtet (Region, Namespace).",
             "no_wowhead_path": "Kein Wowhead-Pfad für {version} eingetragen.",
-            "no_catalog_entries": "Keine Katalog-Einträge für {version}.",
-            "no_dungeon_times": "Keine Dungeon-Bestzeiten für {version} (kein LevelHelper)."
+            "no_catalog_entries": "Keine Katalog-Einträge für {version}."
         }
     },
     "versionLaunch": {
@@ -1729,14 +1720,6 @@
         "defaultOnlyAdmins": "Den Standard ändern nur Voll-Admins.",
         "noneOn": "alle aus"
     },
-    "dungeonRecords": {
-        "post": "Neue Gildenrekorde posten",
-        "postTip": "Ein Gold-Lauf, der jetzt der schnellste seines Dungeons ist, kommt als Karte in den Kanal. Nur Läufe der letzten drei Tage, höchstens drei je Upload.",
-        "channel": "Kanal für Gildenrekorde",
-        "channelSub": "Hier postet der Bot jeden neuen Gildenrekord, in der Bot-Sprache.",
-        "noChannel": "Ohne Kanal wird nichts gepostet.",
-        "featureOff": "Dungeon-Bestzeiten sind für keine sichtbare Spielversion eingeschaltet: Seite und /bestzeiten sind aus, gepostet wird nichts. Einschalten unter Einstellungen → Spielversion."
-    },
     "wclGuilds": {
         "title": "Warcraft-Logs-Gilde",
         "titleSub": "Je Spielversion eine Gilde: der Bot holt ihre neuen Logs selbst von Warcraft Logs, im gewählten Abstand, und ordnet sie diesem Server und der Version zu – wie ein Link im Log-Kanal.",
@@ -1942,5 +1925,33 @@
             "blizzardRealmSlugRealmless": "In den Links wirkt der Realm nur, wenn die Vorlage {realm} enthält. Die Armory-Abfrage dieser Version kommt ohne Realm aus.",
             "blizzardRegion": "In den Links wirkt die Region nur, wenn die Vorlage {region} enthält. Die Armory-Abfrage nutzt sie immer."
         }
+    },
+    "raidHubs": {
+        "title": "Gemeinsame Raid-Zentralen",
+        "tip": "Eine Raid-Zentrale für mehrere Raid-Kategorien dieses Servers, in einem beliebigen Kanal. Die Kategorien wählst du fest – neue kommen nicht von selbst dazu. Die Raid-Zentralen je Kategorie bleiben, wie sie sind.",
+        "count": { "one": "{count} Zentrale", "other": "{count} Zentralen" },
+        "noServer": "Wähle oben einen Server, um gemeinsame Raid-Zentralen anzulegen.",
+        "noCategories": "Dieser Server hat noch keine Raid-Kategorie.",
+        "name": "Name",
+        "namePlaceholder": "Leer = Name des Servers",
+        "categories": "Kategorien",
+        "channel": "Kanal",
+        "notPosted": "nicht gepostet",
+        "new": "Neue Zentrale",
+        "create": "Anlegen",
+        "created": "Zentrale angelegt – jetzt einen Kanal wählen und posten",
+        "full": { "one": "Mehr als {count} Zentrale geht nicht.", "other": "Mehr als {count} Zentralen gehen nicht." },
+        "saved": "Gespeichert – die Nachricht wird neu gezeichnet",
+        "savedQuiet": "Gespeichert",
+        "mixedVersions": "Ohne Gildenbank: Die Kategorien spielen verschiedene Spielversionen.",
+        "deleteTitle": "Zentrale löschen?",
+        "deleteText": "„{name}“ wird gelöscht, die Nachricht in Discord verschwindet mit.",
+        "deleted": "Zentrale gelöscht",
+        "posted": "Zentrale gepostet",
+        "takeDown": "Herunternehmen",
+        "takeDownTitle": "Nachricht herunternehmen?",
+        "takeDownText": "Die Nachricht in Discord wird gelöscht. Die Zentrale mit ihren Einstellungen bleibt und lässt sich wieder posten.",
+        "takenDown": "Nachricht heruntergenommen",
+        "links": "Links"
     }
 }
