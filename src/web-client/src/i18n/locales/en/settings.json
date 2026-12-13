@@ -65,21 +65,14 @@
     },
     "serverPlans": {
         "sectionSub": "Which plan each server is on. Without an entry and past the end date a server is on Free.",
-        "server": "Server",
         "plan": "Plan",
         "until": "Valid until",
+        "untilShort": "until {date}",
         "note": "Note",
-        "planOf": "Plan of {name}",
-        "untilOf": "Valid until for {name}",
-        "noteOf": "Note on {name}",
         "plans": {
             "free": "Free"
         },
         "expired": "expired",
-        "gone": "Bot no longer there ({id})",
-        "unknown": "Discord is not answering ({id})",
-        "empty": "No server yet.",
-        "loadError": "Could not load the plans.",
         "saved": "Plan saved."
     },
     "page": {
@@ -707,8 +700,7 @@
         "tabs": {
             "servers": "Servers",
             "links": "Links",
-            "roles": "Roles",
-            "reminders": "Reminders"
+            "roles": "Roles"
         },
         "serverCount": { "one": "{count} server", "other": "{count} servers" },
         "linkCount": { "one": "{count} link", "other": "{count} links" },

@@ -14,6 +14,7 @@ const CLIENT = path.join(__dirname, "..", "..", "..", "..", "src", "web-client",
 const read = (...parts) => fs.readFileSync(path.join(CLIENT, ...parts), "utf8").replace(/\r\n/g, "\n");
 
 const section = read("pages", "settings", "discord", "SettingsDiscordServers.tsx");
+const page = read("pages", "settings", "SettingsPage.tsx");
 const switcher = read("components", "shell", "ServerHeader.tsx");
 const api = read("api", "discord", "discordServers.ts");
 // The texts live in the dictionaries since #440; the source names their keys.
@@ -48,13 +49,14 @@ describe("Discord-Server section", () => {
         expect(de["settings.discordServers.addEvent"]).toBeUndefined();
     });
 
-    it("keeps role sync and reminders in their own parts below the tables", () => {
+    it("keeps role sync in its own part; the reminders moved to Kategorien (#1169)", () => {
         // #896: the role sync pairs any two servers of the list and is always
-        // mounted (it says itself when there is only one); reminders too.
+        // mounted (it says itself when there is only one).
         // reloadKey: a saved server list reloads the pair selects (#896 review)
         expect(section).toContain("<RoleSyncPart onConfig={onConfig} reloadKey={data.discordServers} />");
         expect(section).not.toContain("{data.talk && <RoleSyncPart");
-        expect(section).toContain("<RemindersPart onConfig={onConfig} />");
+        expect(section).not.toContain("RemindersPart");
+        expect(page).toContain("<RemindersPart");
     });
 
     it("shows links and servers as sortable tables, each on its own tab, servers first", () => {
@@ -62,7 +64,7 @@ describe("Discord-Server section", () => {
         expect(section).toContain("useTableSort<ServerSortKey>(\"settings-servers-sort\"");
         expect(section.indexOf("rows={config.links}")).toBeGreaterThan(-1);
         // design B: the tab "Server" comes first and is the default (clean URL)
-        expect(section).toContain("const SERVER_TABS = [\"servers\", \"links\", \"roles\", \"reminders\"] as const;");
+        expect(section).toContain("const SERVER_TABS = [\"servers\", \"links\", \"roles\"] as const;");
         expect(section).toContain("usePersistedSearchParam<ServerTab>(\"settings-discordserver-tab\", \"tab\", \"servers\", SERVER_TABS, true)");
         expect(section.indexOf("rows={data.servers}")).toBeLessThan(section.indexOf("rows={config.links}"));
     });

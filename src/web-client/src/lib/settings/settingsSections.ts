@@ -144,6 +144,17 @@ export function sectionParamIds(scope: SettingsScope): string[] {
 }
 
 /**
+ * #1169: the reminders were a tab of Discord-Server on the page of all servers
+ * (`?section=discordserver&tab=reminders`); they now sit under the categories of
+ * each server. The link that leads there, or null for any other url.
+ */
+export function legacyTabTarget(section: string | null, tab: string | null): string | null {
+    if (tab !== "reminders") return null;
+    if (section && section !== "discordserver" && section !== "verbund") return null;
+    return `${SCOPE_PATH.server}?section=kategorien`;
+}
+
+/**
  * The other page a `?section=` belongs to, when it is not this one's: an old
  * link /settings?section=discordserver leads to /settings/all (legacy ids
  * followed first). Null when the id is this page's or unknown.

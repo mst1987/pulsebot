@@ -211,10 +211,6 @@
 .set-card > table.idx tr:last-child td { border-bottom: 0; }
 table.idx td.cell-act { text-align: right; white-space: nowrap; width: 1%; }
 table.idx td.cell-act > * + * { margin-left: 6px; }
-/* Tarife (ServerPlansSection): the note takes what the table leaves; a narrow screen scrolls the table, not the page */
-.plan-wrap { overflow-x: auto; }
-.plan-note { width: 100%; min-width: 180px; }
-.plan-expired { margin-left: 8px; }
 /* the sync keys (Tokens verwalten): seven columns in a 720 px dialog, so tighter cells,
    the hint on one line and long names cut with the full one in the tooltip */
 .conn-tok table.idx th, .conn-tok table.idx td { padding: 7px 8px; }
@@ -404,7 +400,11 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 .srv-links td:nth-child(3) .badge, .srv-servers td:nth-child(2) .badge { white-space: normal; max-width: 100%; }
 .srv-servers th:nth-child(2) { width: 22%; }
 .srv-servers th:nth-child(3), .srv-servers th:nth-child(4) { width: 16%; }
+.srv-servers th:nth-child(5) { width: 14%; }
 .srv-servers th:last-child { width: 84px; }
+/* the plan column (#1169): name, end date and "abgelaufen" wrap as one group; the dialog row keeps select and date together */
+.srv-plan { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.srv-plan-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .srv-link, .srv-server { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .srv-link { flex-wrap: wrap; gap: 0 4px; }
 .srv-server-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }
@@ -525,7 +525,8 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
     dialog.dlg.srv-dlg .dlg-foot .btn { white-space: nowrap; }
     /* the hint is the foot's leading span (Modal); named by position, its class belongs to the shared layer */
     dialog.dlg.srv-dlg .dlg-foot > span:first-child { flex-basis: 100%; }
-    .srv-servers th:nth-child(3), .srv-servers td:nth-child(3), .srv-servers th:nth-child(4), .srv-servers td:nth-child(4) { display: none; }
+    .srv-servers th:nth-child(3), .srv-servers td:nth-child(3), .srv-servers th:nth-child(4), .srv-servers td:nth-child(4),
+    .srv-servers th:nth-child(5), .srv-servers td:nth-child(5) { display: none; }
     .srv-sub { display: flex; flex-wrap: wrap; }
     /* a role pair with long names wraps; the edit and delete buttons stay in view */
     .sync-row { flex-wrap: wrap; }

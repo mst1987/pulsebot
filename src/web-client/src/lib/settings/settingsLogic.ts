@@ -837,6 +837,19 @@ export function remindersPatch(current: Record<string, ReminderRule>, categoryId
     return { categoryReminders: next };
 }
 
+/**
+ * #1169: the categories whose reminders the server page lists - the Discord categories of the active
+ * server and its configured ones the bot no longer finds, never one shown on another server.
+ */
+export function serverReminderIds(
+    categories: { id: string }[],
+    missing: { categoryId: string }[],
+    otherServer: string[],
+): string[] {
+    const other = new Set(otherServer);
+    return [...new Set([...categories.map((c) => c.id), ...missing.map((m) => m.categoryId)])].filter((id) => !other.has(id));
+}
+
 // ---- raid list of a link (#257, #892) ----
 
 /** "gerade eben", "vor 5 Min.", "vor 3 Std.", "vor 2 T"; "" for never. */

@@ -630,3 +630,14 @@ describe("the labels in English", () => {
         expect(logic.reminderOff({ missingHours: 0, signedHours: 2 })).toBe(false);
     });
 });
+
+describe("serverReminderIds (#1169)", () => {
+    it("lists the listed and the missing categories of this server once, without another server's", () => {
+        expect(mod.serverReminderIds(
+            [{ id: "a" }, { id: "b" }, { id: "c" }],
+            [{ categoryId: "gone" }, { categoryId: "a" }],
+            ["b"],
+        )).toEqual(["a", "c", "gone"]);
+        expect(mod.serverReminderIds([], [], [])).toEqual([]);
+    });
+});

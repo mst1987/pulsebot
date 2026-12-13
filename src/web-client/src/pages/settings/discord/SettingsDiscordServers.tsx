@@ -1,7 +1,7 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 import {
-    getDiscordServers, getPugInvites, getTalkOverview, postInviteChannel, postPugInvite, repostTalkOverview, updateSettings,
-    type AdminConfig, type ApiError, type DiscordServers, type DiscordServersData, type PugInvites, type PugServerInvite,
+    getDiscordServers, getPugInvites, getServerPlans, getTalkOverview, postInviteChannel, postPugInvite, repostTalkOverview, saveServerPlan, updateSettings,
+    type AdminConfig, type ServerPlanInput, type ServerPlanRow, type ServerPlansView, type ApiError, type DiscordServers, type DiscordServersData, type PugInvites, type PugServerInvite,
     type ServerEntry, type ServerLink, type ServerRow, type TalkOverviewStatus, type TextChannel,
 } from "../../../api";
 import { linkKey, linkStatusBadge, linkStatusOf, linkSummary, raidCategoriesText, serverCardState } from "../../../lib/settings/settingsLogic";
@@ -11,7 +11,6 @@ import { useToast } from "../../../components/shell/Jobs";
 import { CheckMark, CopyIcon, PenIcon, PlusIcon, RefreshIcon, SaveIcon, SendIcon, TrashIcon, WarnIcon } from "../../../components/ui/icons/icons";
 import RoleSyncPart from "./SettingsRoleSync";
 import PugOnboardingPart from "./PugOnboardingPart";
-import RemindersPart from "./SettingsReminders";
 import { Modal, useConfirm } from "../../../components/ui/overlay/Modal";
 import { Button, IconButton } from "../../../components/ui/Button";
 import Badge from "../../../components/ui/Badge";
@@ -22,7 +21,8 @@ import RaidLoader from "../../../components/ui/layout/RaidLoader";
 import { AdminOnlyBadge, ChannelPicker } from "../../../components/settings/settingsUi";
 import { FieldLabel, InfoTip } from "../../../components/ui/form/Field";
 import Switch from "../../../components/ui/form/Switch";
-import { t as translate, useT } from "../../../i18n";
+import { t as translate, tOr, useT } from "../../../i18n";
+import { formatDate } from "../../../lib/format";
 import "../../../styles/discord-tabs.css";
 
 // Einstellungen → Verbindungen → Discord-Server (#891, Epic #893, design SB).
@@ -35,21 +35,24 @@ import "../../../styles/discord-tabs.css";
 // Kanäle of that server (#1169). Each change saves at once,
 // only the fields it touches. Every server can be removed (#897).
 //
-// Design B (Oct 2026): four tabs under the head — Server (servers + their
-// channels), Verknüpfungen, Rollen (role sync + PuG onboarding), Erinnerungen —
+// Design B (Oct 2026): three tabs under the head — Server (servers with their plan,
+// docs/server-plans.md, #1169), Verknüpfungen, Rollen (role sync + PuG onboarding) —
 // at most two parts each, every part a plain heading on a hairline. The tab is
 // in the URL (?tab=) and remembered; the servers tab is the clean default URL.
 
 const MAX_SERVERS = 10;
 
-const SERVER_TABS = ["servers", "links", "roles", "reminders"] as const;
+const SERVER_TABS = ["servers", "links", "roles"] as const;
 type ServerTab = (typeof SERVER_TABS)[number];
 
 type LinkSortKey = "link" | "channel" | "status" | "summary" | "shareNotes" | "invite";
 
 /** What an invite cell shows: the invite itself, or why there is none. */
 type InviteView = { code: string; url: string; error: string; deleted: boolean };
-type ServerSortKey = "server" | "status" | "categories" | "members";
+type ServerSortKey = "server" | "status" | "categories" | "members" | "plan";
+
+/** The name of a plan in the menu's language (an unknown id stays the id). */
+const planName = (id: string) => tOr(`settings.serverPlans.plans.${id}`, id);
 
 function initials(name: string): string {
     const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -107,16 +110,25 @@ export default function DiscordServersSection({ onConfig, crumb }: {
     // #905: the invite per link and who joined through it; null = not loaded (or failed), the columns show "—".
     const [invites, setInvites] = useState<PugInvites | null>(null);
     const [inviteBusy, setInviteBusy] = useState("");
+    // #1169: the plan of each server is a column of the servers table (former section "Tarife"); null = not loaded.
+    const [plans, setPlans] = useState<ServerPlansView | null>(null);
     const linkSort = useTableSort<LinkSortKey>("settings-links-sort", {
         link: "asc", channel: "asc", status: "asc", summary: "asc", shareNotes: "desc", invite: "desc",
     }, "link");
-    const serverSort = useTableSort<ServerSortKey>("settings-servers-sort", { server: "asc", status: "desc", categories: "desc", members: "desc" }, "server");
+    const serverSort = useTableSort<ServerSortKey>("settings-servers-sort", { server: "asc", status: "desc", categories: "desc", members: "desc", plan: "asc" }, "server");
 
     const load = () => {
         getDiscordServers().then((d) => { setData(d); setError(""); }).catch((err: ApiError) => setError(err.message));
         // One shared fetch for every link's status instead of one per row.
         getTalkOverview().then((d) => setStatuses(d.statuses)).catch(() => setStatuses([]));
         getPugInvites().then(setInvites).catch(() => setInvites(null));
+        getServerPlans().then(setPlans).catch(() => setPlans(null));
+    };
+
+    /** Saves one server's plan through its own route (full admins only); throws so the dialog stays open. */
+    const savePlan = async (input: ServerPlanInput) => {
+        setPlans(await saveServerPlan(input));
+        toast(t("settings.serverPlans.saved"));
     };
     useEffect(load, []);
 
@@ -358,6 +370,8 @@ export default function DiscordServersSection({ onConfig, crumb }: {
         return `${guildName(data, l.from)} ${guildName(data, l.to)}`.toLowerCase();
     };
 
+    const planOf = (guildId: string): ServerPlanRow | undefined => plans?.servers.find((p) => p.guildId === guildId);
+
     const membersText = (s: ServerRow) => (s.memberCount == null
         ? t("settings.discordServers.membersUnknown")
         : t("settings.discordServers.memberCount", { count: s.memberCount }));
@@ -379,6 +393,7 @@ export default function DiscordServersSection({ onConfig, crumb }: {
                             <span>{t("settings.discordServers.raidCategoryCount", { count: s.raidCategories })}</span>
                             <span>{membersText(s)}</span>
                             {isPug(s.id) && <span>{t("settings.discordServers.pugServer")}</span>}
+                            {planOf(s.id) && <span>{planName(planOf(s.id)!.plan)}</span>}
                         </span>
                     </span>
                 </span>
@@ -392,6 +407,10 @@ export default function DiscordServersSection({ onConfig, crumb }: {
         {
             id: "members", label: t("settings.discordServers.colMembers"), sortKey: "members", className: "srv-muted",
             cell: membersText,
+        },
+        {
+            id: "plan", label: t("settings.serverPlans.plan"), sortKey: "plan",
+            cell: (s) => <PlanCell row={planOf(s.id)} />,
         },
         {
             id: "actions", actions: true, className: "srv-actions",
@@ -409,6 +428,7 @@ export default function DiscordServersSection({ onConfig, crumb }: {
         if (key === "status") return serverCardState(s, false).missing ? 1 : 0;
         if (key === "categories") return s.raidCategories;
         if (key === "members") return s.memberCount ?? -1;
+        if (key === "plan") return planName(planOf(s.id)?.plan || "").toLowerCase();
         return (s.name || s.id).toLowerCase();
     };
 
@@ -416,7 +436,6 @@ export default function DiscordServersSection({ onConfig, crumb }: {
         { id: "servers", count: data.servers.length },
         { id: "links", count: config.links.length },
         { id: "roles" },
-        { id: "reminders" },
     ];
 
     return (
@@ -487,7 +506,6 @@ export default function DiscordServersSection({ onConfig, crumb }: {
                     </>
                 )}
 
-                {tab === "reminders" && <RemindersPart onConfig={onConfig} />}
             </div>
 
             {dialog === "link" && (
@@ -503,6 +521,10 @@ export default function DiscordServersSection({ onConfig, crumb }: {
                     onCopy={copyInvite}
                     onInvite={(guildId, regenerate) => runInvite({ guildId }, regenerate, `server:${guildId}`)}
                     onInviteChannel={saveInviteChannel}
+                    plan={editServer ? planOf(editServer.guildId) : undefined}
+                    planOptions={plans?.plans || []}
+                    maxNote={plans?.maxNote || 0}
+                    onPlan={savePlan}
                     onSave={async ({ trusted, ...entry }) => {
                         const editing = config.servers.some((s) => s.guildId === entry.guildId);
                         const servers = editing ? config.servers.map((s) => (s.guildId === entry.guildId ? entry : s)) : [...config.servers, entry];
@@ -514,7 +536,7 @@ export default function DiscordServersSection({ onConfig, crumb }: {
     );
 }
 
-/** The four tabs under the page head, in the client's existing tab look (dtab-*, as on System / Discord). */
+/** The three tabs under the page head, in the client's existing tab look (dtab-*, as on System / Discord). */
 function ServerTabs({ tabs, active, onTab }: {
     tabs: { id: ServerTab; count?: number }[];
     active: ServerTab;
@@ -729,7 +751,7 @@ function InviteCell({ invite, busy, disabled, onCopy, onCreate, onRegenerate }: 
 }
 
 /** Adding a server (a bot server not configured yet) or changing a server's label, invite channel and general invite. */
-function ServerModal({ data, entry, invite, inviteBusy, onCopy, onInvite, onInviteChannel, onClose, onSave }: {
+function ServerModal({ data, entry, invite, inviteBusy, onCopy, onInvite, onInviteChannel, plan, planOptions, maxNote, onPlan, onClose, onSave }: {
     data: DiscordServersData;
     /** null = add a new server. */
     entry: ServerEntry | null;
@@ -739,6 +761,11 @@ function ServerModal({ data, entry, invite, inviteBusy, onCopy, onInvite, onInvi
     onCopy: (url: string) => void;
     onInvite: (guildId: string, regenerate: boolean) => void;
     onInviteChannel: (guildId: string, channelId: string) => Promise<void>;
+    /** The server's plan (#1169); only a listed server the bot is on has one. */
+    plan?: ServerPlanRow;
+    planOptions: string[];
+    maxNote: number;
+    onPlan: (input: ServerPlanInput) => Promise<void>;
     onClose: () => void;
     onSave: (entry: ServerEntry) => Promise<void>;
 }) {
@@ -746,6 +773,7 @@ function ServerModal({ data, entry, invite, inviteBusy, onCopy, onInvite, onInvi
     const toast = useToast();
     const [fields, setFields] = useState<ServerEntry>(entry || { guildId: "", label: "" });
     const [inviteChannel, setInviteChannel] = useState(invite?.inviteChannelId || "");
+    const [planFields, setPlanFields] = useState<ServerPlanInput | null>(plan ? { guildId: plan.guildId, plan: plan.plan, until: plan.until, note: plan.note } : null);
     const [busy, setBusy] = useState(false);
     // The invites load next to the servers and refresh after every save: follow the stored channel.
     useEffect(() => setInviteChannel(invite?.inviteChannelId || ""), [invite?.inviteChannelId]);
@@ -758,6 +786,14 @@ function ServerModal({ data, entry, invite, inviteBusy, onCopy, onInvite, onInvi
             if (withInvites && invite && inviteChannel !== invite.inviteChannelId) {
                 try {
                     await onInviteChannel(fields.guildId, inviteChannel);
+                } catch (err) {
+                    toast((err as ApiError).message, "err");
+                    return;
+                }
+            }
+            if (plan && planFields && (planFields.plan !== plan.plan || planFields.until !== plan.until || planFields.note.trim() !== plan.note)) {
+                try {
+                    await onPlan({ ...planFields, note: planFields.note.trim() });
                 } catch (err) {
                     toast((err as ApiError).message, "err");
                     return;
@@ -824,6 +860,26 @@ function ServerModal({ data, entry, invite, inviteBusy, onCopy, onInvite, onInvi
                         <InfoTip head={t("settings.discordServers.trustedServer")} sub={t("settings.discordServers.trustedServerSub")} />
                     </div>
                 )}
+                {planFields && (
+                    <>
+                        <div className="dlg-field">
+                            <FieldLabel htmlFor="srv-plan" tip={t("settings.serverPlans.plan")} tipSub={t("settings.serverPlans.sectionSub")}>{t("settings.serverPlans.plan")}</FieldLabel>
+                            <span className="srv-plan-row">
+                                <select id="srv-plan" value={planFields.plan} onChange={(e) => setPlanFields({ ...planFields, plan: e.target.value })}>
+                                    {planOptions.map((id) => <option key={id} value={id}>{planName(id)}</option>)}
+                                </select>
+                                <input className="inp-sm" type="date" aria-label={t("settings.serverPlans.until")} value={planFields.until}
+                                    onChange={(e) => { if (!e.target.validity.badInput) setPlanFields({ ...planFields, until: e.target.value }); }} />
+                                {plan?.expired && <span className="srv-muted">{t("settings.serverPlans.expired")}</span>}
+                            </span>
+                        </div>
+                        <div className="dlg-field">
+                            <FieldLabel htmlFor="srv-plan-note">{t("settings.serverPlans.note")}</FieldLabel>
+                            <input id="srv-plan-note" type="text" maxLength={maxNote || undefined} value={planFields.note}
+                                onChange={(e) => setPlanFields({ ...planFields, note: e.target.value })} />
+                        </div>
+                    </>
+                )}
                 {withInvites && invite && (
                     <>
                         <div className="dlg-field">
@@ -844,5 +900,18 @@ function ServerModal({ data, entry, invite, inviteBusy, onCopy, onInvite, onInvi
                 )}
             </div>
         </Modal>
+    );
+}
+
+/** A server's plan in the servers table: its name, until when, and "abgelaufen" once past (#1169). */
+function PlanCell({ row }: { row?: ServerPlanRow }) {
+    const t = useT();
+    if (!row) return <span className="srv-muted">—</span>;
+    return (
+        <span className="srv-plan" data-tip={row.note || undefined}>
+            <span>{planName(row.plan)}</span>
+            {row.until && <span className="srv-muted">{t("settings.serverPlans.untilShort", { date: formatDate(Date.parse(row.until)) })}</span>}
+            {row.expired && <span className="srv-muted">{t("settings.serverPlans.expired")}</span>}
+        </span>
     );
 }

@@ -15,16 +15,16 @@ import CategoryMatrix from "./categories/CategoryMatrix";
 import SharedRaidHubs from "./categories/SharedRaidHubs";
 import ConnectionsSection from "./connections/SettingsConnections";
 import AddonsSection from "./connections/AddonsSection";
-import ServerPlansSection from "./connections/ServerPlansSection";
 import DiscordServersSection from "./discord/SettingsDiscordServers";
 import RaidhelperServerSection from "./connections/SettingsRaidhelperServer";
 import WclGuildsSection from "./connections/SettingsWclGuilds";
 import { InfoTip } from "../../components/ui/form/Field";
 import {
-    sectionParamIds, sectionsFor, sectionElsewhere, SCOPE_PATH, resolveSection, groupedSections, savesWithForm, groupLabel, sectionCrumb, sectionLabel,
+    sectionParamIds, sectionsFor, sectionElsewhere, legacyTabTarget, SCOPE_PATH, resolveSection, groupedSections, savesWithForm, groupLabel, sectionCrumb, sectionLabel,
     type SettingsSection, type SettingsScope } from "../../lib/settings/settingsSections";
 import { Navigate, useSearchParams } from "react-router-dom";
-import { areaLabel, draftChanges, logChannelsChanged } from "../../lib/settings/settingsLogic";
+import { areaLabel, draftChanges, logChannelsChanged, serverReminderIds } from "../../lib/settings/settingsLogic";
+import RemindersPart from "./discord/SettingsReminders";
 import { sectionBadge, settingsNavCounts } from "../../lib/settings/settingsNav";
 import { tParts, useT } from "../../i18n";
 import { Button } from "../../components/ui/Button";
@@ -153,6 +153,8 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
     // #957: an old link /settings?section=discordserver lands on the page that
     // holds the section now. The shared page is full admins only, so anyone else
     // stays here on the first section they may open (no redirect loop).
+    const tabTarget = scope === "all" ? legacyTabTarget(params.get("section"), params.get("tab")) : null;
+    if (tabTarget) return <Navigate to={tabTarget} replace />;
     const elsewhere = sectionElsewhere(params.get("section"), scope);
     if (elsewhere && (elsewhere === "server" || data.canManageAccess)) {
         return <Navigate to={`${SCOPE_PATH[elsewhere]}?${params.toString()}`} replace />;
@@ -416,19 +418,17 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                 />
             );
 
+            // The plan of each server is a column of the server list there (#1169).
             case "verbund": return (
-                <>
-                    <DiscordServersSection
-                        onConfig={(config) => {
-                            setData({ ...data, config });
-                            // The cards behind the sidebar badge changed with the servers;
-                            // only they are refreshed, so an unsaved draft elsewhere survives.
-                            getSettings().then((d) => setData((cur) => (cur ? { ...cur, servers: d.servers } : cur))).catch(() => {});
-                        }}
-                        crumb={activeCrumb}
-                    />
-                    <ServerPlansSection />
-                </>
+                <DiscordServersSection
+                    onConfig={(config) => {
+                        setData({ ...data, config });
+                        // The cards behind the sidebar badge changed with the servers;
+                        // only they are refreshed, so an unsaved draft elsewhere survives.
+                        getSettings().then((d) => setData((cur) => (cur ? { ...cur, servers: d.servers } : cur))).catch(() => {});
+                    }}
+                    crumb={activeCrumb}
+                />
             );
 
             case "kategorien": return (
@@ -528,6 +528,10 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                     } : undefined}
                     icon={activeSection.icon}
                     crumb={activeCrumb}
+                />
+                <RemindersPart
+                    onlyIds={serverReminderIds(data.categories, data.missingCategories || [], data.otherServerCategoryIds || [])}
+                    onConfig={(config) => setData({ ...data, config })}
                 />
                 <SharedRaidHubs channels={data.channels || []} />
                 {closing && <CategoryCloseDialog category={closing} onCancel={() => setClosing(null)} onClosed={afterClose} />}

@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
     LEGACY_SECTIONS, SECTION_PARAM_IDS, SETTINGS_SECTIONS, groupLabel, groupedSections, resolveSection, savesWithForm, sectionCrumb, sectionLabel,
-    SCOPE_PATH, sectionElsewhere, sectionParamIds, sectionsFor, visibleSections, type SettingsGroup, type SettingsNavGroup,
+    SCOPE_PATH, legacyTabTarget, sectionElsewhere, sectionParamIds, sectionsFor, visibleSections, type SettingsGroup, type SettingsNavGroup,
 } from "../settingsSections";
 import { inLang } from "../../../test/i18n";
 import { isUiIcon } from "../../ui/iconSet";
@@ -138,6 +138,15 @@ describe("two pages: Server-Einstellungen and Bot & Verbund (#957, #1169)", () =
         expect(sectionElsewhere("verbund", "all")).toBeNull();
         expect(sectionElsewhere("gibtsnicht", "server")).toBeNull();
         expect(sectionElsewhere(null, "server")).toBeNull();
+    });
+
+    it("sends the old reminders tab of the server list to Kategorien", () => {
+        expect(legacyTabTarget("discordserver", "reminders")).toBe("/settings?section=kategorien");
+        expect(legacyTabTarget("verbund", "reminders")).toBe("/settings?section=kategorien");
+        expect(legacyTabTarget(null, "reminders")).toBe("/settings?section=kategorien");
+        expect(legacyTabTarget("discordserver", "links")).toBeNull();
+        expect(legacyTabTarget("addons", "reminders")).toBeNull();
+        expect(legacyTabTarget("discordserver", null)).toBeNull();
     });
 });
 

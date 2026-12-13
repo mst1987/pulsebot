@@ -65,21 +65,14 @@
     },
     "serverPlans": {
         "sectionSub": "Welchen Tarif jeder Server hat. Ohne Eintrag und nach dem Ablaufdatum gilt Free.",
-        "server": "Server",
         "plan": "Tarif",
         "until": "Gültig bis",
+        "untilShort": "bis {date}",
         "note": "Notiz",
-        "planOf": "Tarif von {name}",
-        "untilOf": "Gültig bis für {name}",
-        "noteOf": "Notiz zu {name}",
         "plans": {
             "free": "Free"
         },
         "expired": "abgelaufen",
-        "gone": "Bot nicht mehr dabei ({id})",
-        "unknown": "Discord antwortet nicht ({id})",
-        "empty": "Noch kein Server.",
-        "loadError": "Die Tarife konnten nicht geladen werden.",
         "saved": "Tarif gespeichert."
     },
     "page": {
@@ -707,8 +700,7 @@
         "tabs": {
             "servers": "Server",
             "links": "Verknüpfungen",
-            "roles": "Rollen",
-            "reminders": "Erinnerungen"
+            "roles": "Rollen"
         },
         "serverCount": { "one": "{count} Server", "other": "{count} Server" },
         "linkCount": { "one": "{count} Verknüpfung", "other": "{count} Verknüpfungen" },

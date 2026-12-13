@@ -40,6 +40,11 @@ vi.mock("../access/RolePermissions", () => ({ default: () => <div>Panel Berechti
 vi.mock("../access/BotCommandAccess", () => ({ default: () => <div>Panel Bot-Befehle</div> }));
 vi.mock("../discord/SettingsDiscordServers", () => ({ default: () => <div>Panel Discord-Server</div> }));
 vi.mock("../connections/SettingsRaidhelperRetirement", () => ({ default: () => null }));
+// The reminder rules moved into Kategorien (#1169); the stand-in shows which
+// categories the page hands over.
+vi.mock("../discord/SettingsReminders", () => ({
+    default: ({ onlyIds }: { onlyIds?: string[] }) => <div>{`Panel Erinnerungen ${(onlyIds || []).join(",")}`}</div>,
+}));
 // The category matrix edits the per-category maps through its callbacks; the
 // stand-in clears the first category's sheet url the way its field would, and
 // holds the real version picker, whose switch dialog and save the page runs.
@@ -881,6 +886,26 @@ describe("two pages: Server-Einstellungen and Bot & Verbund (#957, #1169)", () =
         renderBoth(from);
         expect(await screen.findByText(shown)).toBeInTheDocument();
         expect(screen.getByTestId("where")).toHaveTextContent(to);
+    });
+
+    it.each([
+        "/settings/all?section=discordserver&tab=reminders",
+        "/settings/all?section=verbund&tab=reminders",
+        // the old server-page link first goes to the shared page, then here
+        "/settings?section=discordserver&tab=reminders",
+    ])("sends the old reminders tab %s to Kategorien", async (from) => {
+        renderBoth(from);
+        expect(await screen.findByText("Panel Kategorien")).toBeInTheDocument();
+        expect(screen.getByTestId("where")).toHaveTextContent("/settings?section=kategorien");
+    });
+
+    it("shows the reminder rules of this server's categories under Kategorien", async () => {
+        vi.mocked(api.getSettings).mockResolvedValue(settings({
+            missingCategories: [{ categoryId: "gone", name: "Alt" }] as never,
+            otherServerCategoryIds: ["cat2"],
+        }));
+        renderPage(<SettingsPage />, { route: "/settings?section=kategorien" });
+        expect(await screen.findByText("Panel Erinnerungen cat1,gone")).toBeInTheDocument();
     });
 });
 

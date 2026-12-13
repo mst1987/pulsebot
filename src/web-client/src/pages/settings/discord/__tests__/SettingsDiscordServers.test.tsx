@@ -17,10 +17,19 @@ vi.mock("../../../../api", async (orig) => ({
     getTalkOverview: vi.fn(),
     repostTalkOverview: vi.fn(),
     getRoleSync: vi.fn(),
-    getReminders: vi.fn(),
     getPugOnboarding: vi.fn(),
     updateSettings: vi.fn(),
+    getServerPlans: vi.fn(),
+    saveServerPlan: vi.fn(),
 }));
+
+/** The plans view of the one listed server; the plan column and the dialog read it (#1169). */
+function plansView(over: Partial<api.ServerPlanRow> = {}): api.ServerPlansView {
+    return {
+        plans: ["free", "plus"], maxNote: 200,
+        servers: [{ guildId: "10001", plan: "free", until: "", note: "", name: "Pulse", expired: false, state: "known", ...over }],
+    };
+}
 
 function row(id: string, name: string, raidCategories: number): ServerRow {
     return {
@@ -60,13 +69,14 @@ beforeEach(() => {
     vi.mocked(api.getTalkOverview).mockResolvedValue({ statuses: [] });
     // #896: the role sync part mounts with a single server as well
     vi.mocked(api.getRoleSync).mockResolvedValue({ roleSync: [], servers: [], overlaps: [], drift: [], driftTotal: 0, driftError: null, lastRun: null });
-    vi.mocked(api.getReminders).mockResolvedValue({ categoryReminders: {}, categories: [], lastRun: null });
     vi.mocked(api.updateSettings).mockReset();
     vi.mocked(api.updateSettings).mockResolvedValue({ config: {} as AdminConfig });
     vi.mocked(api.getPugInvites).mockResolvedValue({ links: [], servers: [] });
     vi.mocked(api.postPugInvite).mockReset();
     vi.mocked(api.getPugOnboarding).mockReset();
     vi.mocked(api.getPugOnboarding).mockReturnValue(new Promise(() => undefined));
+    vi.mocked(api.getServerPlans).mockResolvedValue(plansView());
+    vi.mocked(api.saveServerPlan).mockReset();
 });
 
 describe("Discord-Server: Schalter PuG-Server (#906)", () => {
@@ -474,6 +484,71 @@ describe("Discord-Server: Server", () => {
     });
 });
 
+// #1169: the plan is a column of the server list and is set in the server dialog
+describe("Discord-Server: Tarif", () => {
+    it("shows the plan with its end date and expired mark in its own column", async () => {
+        vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
+        vi.mocked(api.getServerPlans).mockResolvedValue(plansView({ plan: "plus", until: "2026-01-31", note: "Spende", expired: true }));
+        render();
+        expect(await screen.findByRole("columnheader", { name: "Tarif" })).toBeInTheDocument();
+        const cell = await waitFor(() => {
+            const el = document.querySelector("td .srv-plan");
+            expect(el).not.toBeNull();
+            return el as HTMLElement;
+        });
+        expect(cell).toHaveAttribute("data-tip", "Spende");
+        expect(within(cell).getByText(/^bis /)).toBeInTheDocument();
+        expect(within(cell).getByText("abgelaufen")).toBeInTheDocument();
+    });
+
+    it("saves a changed plan from the server dialog before the server itself", async () => {
+        vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
+        vi.mocked(api.saveServerPlan).mockResolvedValue(plansView({ plan: "plus" }));
+        render();
+        await waitFor(() => expect(document.querySelector("td .srv-plan")).not.toBeNull());
+        fireEvent.click(await screen.findByRole("button", { name: "Server bearbeiten" }));
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.change(within(dialog).getByLabelText("Tarif", { selector: "select" }), { target: { value: "plus" } });
+        fireEvent.change(within(dialog).getByLabelText("Notiz"), { target: { value: "  bis Juni  " } });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
+        await waitFor(() => expect(api.updateSettings).toHaveBeenCalled());
+        expect(api.saveServerPlan).toHaveBeenCalledWith({ guildId: "10001", plan: "plus", until: "", note: "bis Juni" });
+    });
+
+    it("keeps the server unsaved when the plan cannot be saved", async () => {
+        vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
+        vi.mocked(api.saveServerPlan).mockRejectedValue(new Error("kaputt"));
+        render();
+        await waitFor(() => expect(document.querySelector("td .srv-plan")).not.toBeNull());
+        fireEvent.click(await screen.findByRole("button", { name: "Server bearbeiten" }));
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.change(within(dialog).getByLabelText("Tarif", { selector: "select" }), { target: { value: "plus" } });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
+        await waitFor(() => expect(api.saveServerPlan).toHaveBeenCalled());
+        expect(api.updateSettings).not.toHaveBeenCalled();
+    });
+
+    it("sends no plan when it stays as it was", async () => {
+        vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
+        render();
+        await waitFor(() => expect(document.querySelector("td .srv-plan")).not.toBeNull());
+        fireEvent.click(await screen.findByRole("button", { name: "Server bearbeiten" }));
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
+        await waitFor(() => expect(api.updateSettings).toHaveBeenCalled());
+        expect(api.saveServerPlan).not.toHaveBeenCalled();
+    });
+
+    it("shows a dash and no plan fields while the plans cannot be read", async () => {
+        vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
+        vi.mocked(api.getServerPlans).mockRejectedValue(new Error("nope"));
+        render();
+        fireEvent.click(await screen.findByRole("button", { name: "Server bearbeiten" }));
+        const dialog = await screen.findByRole("dialog");
+        expect(within(dialog).queryByLabelText("Tarif", { selector: "select" })).toBeNull();
+    });
+});
+
 describe("Discord-Server: Einladungen (#905)", () => {
     const invite = (extra: Partial<api.PugLinkInvite> = {}): api.PugLinkInvite => ({
         key: "10001:20002", from: "10001", to: "20002", code: "abc123", url: "https://discord.gg/abc123",
@@ -631,7 +706,7 @@ describe("Discord-Server: Reiter (design B)", () => {
         vi.mocked(api.getDiscordServers).mockResolvedValue(serversData({ links: [LINK] }));
         renderWithUrl();
         await screen.findByRole("tablist", { name: "Bereiche der Discord-Server" });
-        expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Server1", "Verknüpfungen1", "Rollen", "Erinnerungen"]);
+        expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Server1", "Verknüpfungen1", "Rollen"]);
         expect(tab(/^Server/)).toHaveAttribute("aria-selected", "true");
         expect(tab(/^Server/).tabIndex).toBe(0);
         expect(tab(/^Rollen/).tabIndex).toBe(-1);
@@ -641,7 +716,6 @@ describe("Discord-Server: Reiter (design B)", () => {
         expect(screen.getByText("1 Server")).toBeInTheDocument();
         expect(screen.queryByText("#raids")).toBeNull();
         expect(api.getRoleSync).not.toHaveBeenCalled();
-        expect(api.getReminders).not.toHaveBeenCalled();
         expect(screen.getByTestId("search").textContent).toBe("");
     });
 
@@ -659,9 +733,8 @@ describe("Discord-Server: Reiter (design B)", () => {
         expect(screen.getByTestId("search").textContent).toBe("?tab=roles");
         expect(screen.queryByText("#raids")).toBeNull();
 
-        fireEvent.click(tab(/^Erinnerungen/));
-        await waitFor(() => expect(api.getReminders).toHaveBeenCalled());
-        expect(screen.getByTestId("search").textContent).toBe("?tab=reminders");
+        // #1169: the reminders moved to Server-Einstellungen → Kategorien
+        expect(screen.queryByRole("tab", { name: /^Erinnerungen/ })).toBeNull();
 
         // back to the default: the URL is the clean one again
         fireEvent.click(tab(/^Server/));
@@ -694,12 +767,12 @@ describe("Discord-Server: Reiter (design B)", () => {
         expect(tab(/^Verknüpfungen/)).toHaveAttribute("aria-selected", "true");
         expect(document.activeElement).toBe(tab(/^Verknüpfungen/));
         fireEvent.keyDown(tab(/^Verknüpfungen/), { key: "End" });
-        expect(tab(/^Erinnerungen/)).toHaveAttribute("aria-selected", "true");
-        fireEvent.keyDown(tab(/^Erinnerungen/), { key: "ArrowRight" });
+        expect(tab(/^Rollen/)).toHaveAttribute("aria-selected", "true");
+        fireEvent.keyDown(tab(/^Rollen/), { key: "ArrowRight" });
         expect(tab(/^Server/)).toHaveAttribute("aria-selected", "true");
         fireEvent.keyDown(tab(/^Server/), { key: "ArrowLeft" });
-        expect(tab(/^Erinnerungen/)).toHaveAttribute("aria-selected", "true");
-        fireEvent.keyDown(tab(/^Erinnerungen/), { key: "Home" });
+        expect(tab(/^Rollen/)).toHaveAttribute("aria-selected", "true");
+        fireEvent.keyDown(tab(/^Rollen/), { key: "Home" });
         expect(tab(/^Server/)).toHaveAttribute("aria-selected", "true");
         // other keys change nothing
         fireEvent.keyDown(tab(/^Server/), { key: "a" });
