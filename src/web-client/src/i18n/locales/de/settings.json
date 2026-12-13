@@ -122,10 +122,6 @@
             "one": "{count} aktive Raid-Kategorien",
             "other": "{count} aktive Raid-Kategorien"
         },
-        "badgeTwitch": {
-            "one": "{count} offene Twitch-Anfrage",
-            "other": "{count} offene Twitch-Anfragen"
-        },
         "unsaved": {
             "one": "{count} ungespeicherte Änderung",
             "other": "{count} ungespeicherte Änderungen"
@@ -573,7 +569,7 @@
         "bank": "Gildenbank",
         "twitch": "Twitch-Ankündigungen",
         "twitchHint": "je Streamer festgelegt",
-        "twitchLink": "Zum Bot-Auftritt",
+        "twitchLink": "Zur Twitch-Seite",
         "adminOnlyRead": "Nur Voll-Admins ändern diesen Kanal.",
         "foot": "Kanäle einer Kategorie (Anmeldung, Setup, Zentrale) bleiben bei der Kategorie."
     },
@@ -1804,9 +1800,6 @@
         "readOnly": "Nur lesen – Ändern braucht Schreibrecht für Einstellungen."
     },
     "twitch": {
-        "sub": "Der Bot postet und pingt, sobald ein Streamer auf Twitch live geht.",
-        "loading": "Lade Stream-Ankündigungen …",
-        "add": "Hinzufügen",
         "check": "Jetzt prüfen",
         "checking": "Prüfe …",
         "empty": "Noch kein Streamer eingetragen.",
@@ -1825,10 +1818,6 @@
             "other": "fehlgeschlagen"
         },
         "col": {
-            "streamer": "Streamer",
-            "channel": "Kanal",
-            "role": "Rolle",
-            "filter": "Filter",
             "status": "Status",
             "statusTip": "Der Status kann bis zu fünf Minuten alt sein."
         },
@@ -1837,11 +1826,10 @@
             "one": "{first} und {count} weiteres",
             "other": "{first} und {count} weitere"
         },
-        "roleNone": "Kein Ping",
         "channelUnknown": "Unbekannter Kanal",
         "roleUnknown": "Unbekannte Rolle",
         "status": {
-            "liveSince": "Live seit {time}",
+            "startedAt": "Beginn {time}",
             "live": "Live",
             "filtered": "Live, Spiel passt nicht zum Filter",
             "offline": "Offline",
@@ -1855,11 +1843,21 @@
         },
         "statusError": {
             "channel_gone": "Kanal gibt es nicht mehr",
-            "no_permission": "Bot darf in diesem Kanal nicht posten",
+            "no_permission": "Bot darf in {channel} nicht schreiben",
             "wrong_guild": "Kanal liegt auf einem anderen Server",
             "post_failed": "Posten fehlgeschlagen",
             "end_gave_up": "Nachricht ließ sich nicht als beendet markieren",
-            "unknown": "Fehler beim Posten ({code})"
+            "unknown": "Posten fehlgeschlagen",
+            "thisChannel": "diesem Kanal",
+            "code": "Meldung: {code}"
+        },
+        "statusErrorHint": {
+            "channel_gone": "Über den Stift einen neuen Kanal wählen.",
+            "no_permission": "Dem Bot in Discord für den Kanal „Kanal ansehen“ und „Nachrichten senden“ geben.",
+            "wrong_guild": "Über den Stift einen Kanal dieses Servers wählen.",
+            "post_failed": "Bei der nächsten Prüfung versucht der Bot es erneut.",
+            "end_gave_up": "Die Nachricht in Discord von Hand bearbeiten oder löschen.",
+            "unknown": "Bei der nächsten Prüfung versucht der Bot es erneut."
         },
         "movedChannel": "Laufende Nachricht bleibt in {channel}, der nächste Stream erscheint im neuen Kanal.",
         "messageGone": "Nachricht in Discord gelöscht, für diesen Stream kommt keine neue.",
@@ -1908,7 +1906,6 @@
             "editTitle": "Streamer bearbeiten",
             "approveTitle": "Anfrage freigeben",
             "approveAction": "Freigeben",
-            "requestedBy": "Angefragt von {name}",
             "requestLogin": "Twitch-Name",
             "approveNeedsChannel": "Erst einen Kanal wählen.",
             "login": "Name oder Link",
@@ -1943,7 +1940,12 @@
             "too_many_games": "Der Spielfilter ist voll, mehr Spiele gehen nicht.",
             "invalid_list": "Der Spielfilter ist ungültig.",
             "not_found": "Diesen Streamer gibt es nicht mehr in der Liste.",
-            "other_server": "Kanal oder Rolle gehört nicht zu diesem Server."
+            "other_server": "Kanal oder Rolle gehört nicht zu diesem Server.",
+            "invalid_member": "Diese Person gibt es auf diesem Server nicht.",
+            "not_member": "Diese Person ist auf diesem Server nicht Mitglied.",
+            "member_unknown": "Discord antwortet gerade nicht. Bitte gleich noch einmal versuchen.",
+            "member_request_open": "Für diese Person wartet schon eine Anfrage mit einem anderen Kanal.",
+            "member_has_channel": "Diese Person ist schon mit einem anderen Kanal eingetragen."
         }
     },
     "serverVersionLinks": {

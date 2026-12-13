@@ -20,6 +20,8 @@ jest.mock("../../../src/stores/settings/settingsStore", () => ({ getConfig: () =
 const Twitch = require("../../../src/classes/twitch");
 const job = require("../../../src/services/twitch/twitchJob");
 const stateStore = require("../../../src/stores/discord/twitchStateStore");
+const historyStore = require("../../../src/stores/discord/twitchHistoryStore");
+const requestStore = require("../../../src/stores/discord/twitchRequestStore");
 const { TWITCH_COLOR, ENDED_COLOR } = require("../../../src/services/twitch/twitchCard");
 
 const MINUTE = 60 * 1000;
@@ -63,6 +65,8 @@ let stateFile;
 beforeEach(() => {
     stateFile = tempStoreFile("twitch-state.json");
     stateStore.useFile(stateFile);
+    historyStore.useFile(tempStoreFile("twitch-history.json"));
+    requestStore.useFile(tempStoreFile("twitch-requests.json"));
     job._resetForTests();
     mockConfig = { twitch: { clientId: "id", clientSecret: "secret" }, serverSettings: {} };
     mockGetStreams.mockReset();
@@ -78,6 +82,8 @@ beforeEach(() => {
 afterEach(() => {
     job._resetForTests();
     stateStore.useFile(null);
+    historyStore.useFile(null);
+    requestStore.useFile(null);
 });
 
 describe("announcing", () => {
@@ -1292,5 +1298,105 @@ describe("the automatic start", () => {
         job.startTwitchJob({ live: false });
         await expect(job.runTwitchCheck({ guildId: GUILD_A, now: T0 })).resolves.toEqual({ checked: 1, live: 0 });
         expect(mockGetStreams).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("what the Twitch page sees", () => {
+    const TWITCH_PIC = "https://static-cdn.jtvnw.net/previews-ttv/live_user_foo-{width}x{height}.jpg";
+
+    it("keeps fresh viewers and the picture in memory, sized, and drops both when the stream ends", async () => {
+        await runAt(0, [stream({ thumbnail_url: TWITCH_PIC })]);
+        // no edit is due yet, so the state's display keeps 10: the page shows the check's 42
+        await runAt(2, [stream({ thumbnail_url: TWITCH_PIC, viewer_count: 42 })]);
+        expect(stateStore.getTwitchState(GUILD_A, "foo").display.viewers).toBe(10);
+        expect(statusOf()).toMatchObject({
+            viewers: 42,
+            thumbnail: "https://static-cdn.jtvnw.net/previews-ttv/live_user_foo-440x248.jpg",
+            messageId: "m1",
+            channelId: CHANNEL_A,
+        });
+
+        await runAt(4, []);
+        expect(statusOf().thumbnail).toBe("");
+    });
+
+    it("lets no picture of another host through", async () => {
+        await runAt(0, [stream()]);
+        expect(statusOf().thumbnail).toBe("");
+    });
+
+    it("writes one history row per stream with the peak viewers, the message and the raider", async () => {
+        list(GUILD_A, entry({ source: "raider" }));
+        requestStore.putRequest({ guildId: GUILD_A, userId: "u1", userName: "Anna", login: "foo", status: "approved", requestedAt: T0, decidedAt: T0 });
+        await runAt(0, [stream({ viewer_count: 5 })]);
+        await runAt(2, [stream({ viewer_count: 30, title: "Neu" })]);
+        await runAt(4, [stream({ viewer_count: 12 })]);
+
+        const rows = historyStore.allRows();
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({
+            guildId: GUILD_A, login: "foo", streamId: "s1", userId: "u1", outcome: "announced",
+            messageId: "m1", channelId: CHANNEL_A, peakViewers: 30, firstSeenAt: T0, lastSeenAt: T0 + 4 * MINUTE,
+        });
+    });
+
+    it("notes a filtered stream as filtered and a failed post as failed", async () => {
+        list(GUILD_A, entry({ games: ["Just Chatting"] }), entry({ login: "bar" }));
+        mockDiscord.postPayload.mockReset().mockRejectedValue(Object.assign(new Error("no"), { code: 50013 }));
+        await runAt(0, [stream(), stream({ id: "s2", user_login: "bar" })]);
+
+        const byLogin = Object.fromEntries(historyStore.allRows().map((r) => [r.login, r]));
+        expect(byLogin.foo.outcome).toBe("filtered");
+        expect(byLogin.bar.outcome).toBe("failed");
+        expect(byLogin.bar.messageId).toBe("");
+    });
+
+    it("drops a stale picture when Twitch says nothing about the stream, but keeps it live", async () => {
+        await runAt(0, [stream({ thumbnail_url: TWITCH_PIC, viewer_count: 42 })]);
+        await runAt(2, [stream({ type: "" })]);
+        expect(statusOf()).toMatchObject({ state: "live", thumbnail: "", viewers: 42 });
+        expect(mockDiscord.postPayload).toHaveBeenCalledTimes(1);
+        expect(mockDiscord.editPayload).not.toHaveBeenCalled();
+    });
+
+    it("drops the picture of a server the bot cannot reach and leaves its state alone", async () => {
+        await runAt(0, [stream({ thumbnail_url: TWITCH_PIC })]);
+        const before = stateStore.getTwitchState(GUILD_A, "foo");
+        mockDiscord.isGuildAvailable.mockReturnValue(false);
+        await runAt(2, []);
+        expect(stateStore.getTwitchState(GUILD_A, "foo")).toEqual(before);
+        mockDiscord.isGuildAvailable.mockReturnValue(true);
+        expect(statusOf()).toMatchObject({ state: "live", thumbnail: "" });
+    });
+
+    describe("keeps the 90 days of the history on every way out of a run", () => {
+        const OLD = T0 - 91 * 24 * 60 * MINUTE;
+        beforeEach(() => {
+            historyStore.applyRun([{ guildId: GUILD_A, login: "foo", streamId: "old", userId: "u1", lastSeenAt: OLD }], (b, x) => x, { keep: () => true, max: 10 });
+        });
+
+        it.each([
+            ["no streamers left", () => { mockConfig.serverSettings = {}; }],
+            ["no Twitch app", () => { mockConfig.twitch = {}; }],
+            ["the bot offline", () => { mockDiscord.isOnline.mockReturnValue(false); }],
+            ["Twitch not answering", () => { mockGetStreams.mockRejectedValueOnce({ status: 500 }); }],
+        ])("%s", async (_name, setup) => {
+            setup();
+            await job.runTwitchCheck({ now: T0 });
+            expect(historyStore.allRows()).toEqual([]);
+        });
+    });
+
+    it("never lets a failed history write touch the announcement or ping twice", async () => {
+        const spy = jest.spyOn(historyStore, "applyRun").mockImplementation(() => { throw Object.assign(new Error("disk"), { code: "EIO" }); });
+        try {
+            await expect(runAt(0, [stream()])).resolves.toEqual({ checked: 1, live: 1 });
+            await expect(runAt(2, [stream()])).resolves.toEqual({ checked: 1, live: 1 });
+        } finally {
+            spy.mockRestore();
+        }
+        expect(mockDiscord.postPayload).toHaveBeenCalledTimes(1);
+        expect(stateStore.getTwitchState(GUILD_A, "foo")).toMatchObject({ announced: true, messageId: "m1" });
+        expect(job.lastTwitchRun()).toEqual({ at: T0 + 2 * MINUTE, error: "" });
     });
 });

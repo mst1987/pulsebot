@@ -1,0 +1,112 @@
+{
+    "page": {
+        "title": "Twitch",
+        "kicker": "Guild",
+        "loading": "Loading Twitch …",
+        "noServer": "No active server selected.",
+        "add": "Add streamer"
+    },
+    "tabs": {
+        "overview": "Overview",
+        "history": "History",
+        "requests": "Requests"
+    },
+    "band": {
+        "one": "{a} would like a channel listed.",
+        "two": "{a} and {b} would like their channel listed.",
+        "more": "{a}, {b} and {count} more would like their channel listed.",
+        "link": "Go to requests"
+    },
+    "live": {
+        "title": {
+            "one": "{count} live",
+            "other": "{count} live"
+        },
+        "none": "Nobody is live right now.",
+        "since": "Live for {duration}",
+        "noRaider": "no raider",
+        "announced": "Announced in {channel}",
+        "ping": "Ping {role}",
+        "noPing": "no ping",
+        "message": "Message",
+        "messageTip": "Open the announcement in Discord",
+        "notAnnounced": "Not announced yet",
+        "previewAlt": "Preview of {login}",
+        "filtered": "Not announced: {login} streams {game}, the filter only allows {filter}.",
+        "noGame": "no game"
+    },
+    "table": {
+        "title": {
+            "one": "All streamers · {count} of {max}",
+            "other": "All streamers · {count} of {max}"
+        },
+        "col": {
+            "streamer": "Streamer / raider",
+            "status": "Status",
+            "announce": "Announcement"
+        },
+        "assign": "No raider · assign",
+        "assignTip": "Assign a member of the server",
+        "announceTip": "Channel · ping · filter"
+    },
+    "dialog": {
+        "assignTitle": "Assign raider",
+        "raider": "Raider",
+        "raiderPlaceholder": "Search a name",
+        "raiderHint": "Any member of the server. Two letters or more.",
+        "searching": "Searching …",
+        "noResults": "No member found.",
+        "searchFailed": "The member list cannot be read right now.",
+        "hasChannel": "already has {login}",
+        "change": "Change",
+        "release": "Release",
+        "releaseTip": "Release the raider from this channel",
+        "noRaider": "List without a raider",
+        "grant": "Counts as approval: {name} sees the channel as “Approved” in their profile and can take it out.",
+        "released": "{name} loses the approval for this channel and no longer sees it in their profile.",
+        "needsRaider": "Pick a raider or switch on “List without a raider”.",
+        "textToggle": "Own text",
+        "textOpen": "Write an own text",
+        "textClose": "Remove the own text"
+    },
+    "history": {
+        "title": {
+            "one": "{count} stream in 90 days",
+            "other": "{count} streams in 90 days"
+        },
+        "empty": "Nobody went live in the last 90 days.",
+        "col": {
+            "start": "Start",
+            "game": "Game",
+            "duration": "Duration",
+            "peak": "Peak",
+            "channel": "Channel",
+            "message": "Message"
+        },
+        "running": "running · {duration}",
+        "peak": {
+            "one": "{count} viewer",
+            "other": "{count} viewers"
+        },
+        "open": "Open",
+        "openTip": "Open the announcement in Discord",
+        "filtered": "Filter",
+        "filteredTip": "Not announced: the game did not match the filter.",
+        "failed": "Failed",
+        "failedTip": "Posting failed.",
+        "none": "–"
+    },
+    "duration": {
+        "minutes": "{m} min",
+        "hours": "{h} h {m} min"
+    },
+    "requests": {
+        "empty": "No open requests."
+    },
+    "settingsLine": "Streamers, history and requests have their own page.",
+    "settingsLink": "Go to the Twitch page",
+    "settingsRequests": {
+        "one": "{count} open request",
+        "other": "{count} open requests"
+    }
+}

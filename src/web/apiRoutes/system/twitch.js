@@ -20,10 +20,15 @@ const {
 } = require("../../../services/twitch/twitchSettings");
 const { runTwitchCheck, twitchStatusOf, lastTwitchRun } = require("../../../services/twitch/twitchJob");
 const {
-    openRequests, openRequestOf, rejectRequest, markApproved, removeStreamer,
+    openRequests, openRequestOf, rejectRequest, markApproved, removeStreamer, ownerOf, assignOwner,
 } = require("../../../services/twitch/twitchRequests");
+const { historyOf } = require("../../../services/twitch/twitchHistory");
+const { searchMembers } = require("../../../services/roster/rosterMemberSearch");
 
 const str = (v) => (v === undefined || v === null ? "" : String(v)).trim();
+
+/** How long a write or the history waits for Discord's member names. */
+const NAME_WAIT_MS = 1500;
 
 const LIMITS = {
     streamers: MAX_STREAMERS_PER_SERVER,
@@ -48,10 +53,68 @@ function view(guildId, config = getConfig()) {
         streamers: streamers.map((entry) => {
             const entryStatus = { ...status.get(entry.login) };
             delete entryStatus.login;
-            return { ...entry, status: entryStatus };
+            return { ...entry, status: entryStatus, owner: entry.source === "raider" ? ownerOf(guildId, entry.login, config) : null };
         }),
         requests: openRequests(guildId).map(({ userId, userName, login, requestedAt }) => ({ userId, userName, login, requestedAt })),
+        lastUsed: lastUsedOf(streamers),
     };
+}
+
+/** What a new entry starts with: channel, role and games of the entry added last. */
+function lastUsedOf(streamers) {
+    const last = streamers[streamers.length - 1];
+    if (!last) return { channelId: "", roleId: "", games: [] };
+    return { channelId: last.channelId, roleId: last.roleId || "", games: [...(last.games || [])] };
+}
+
+/**
+ * The member a write hands the entry to: undefined when the body says nothing about it (or
+ * names the current owner), `{ userId: "" }` for "ohne Raider" (also for an entry that has
+ * no owner: it only clears stale records of the login), else a checked member of
+ * this server, or null after the refusal was sent. Fail closed: a member Discord cannot
+ * confirm right now is refused (503). The name comes from Discord; the body's only fills
+ * in when Discord has none at hand.
+ */
+async function ownerFromBody(body, guildId, res, currentOwnerId = "") {
+    if (body.userId === undefined) return undefined;
+    const userId = str(body.userId);
+    if (!userId) return { userId: "", userName: "" };
+    if (!/^\d{5,25}$/.test(userId)) {
+        error(res, 400, "invalid_member", "Diese Person gibt es auf diesem Server nicht.");
+        return null;
+    }
+    // unchanged: a member who left meanwhile must not block a new text
+    if (userId === currentOwnerId) return undefined;
+    const member = await discord.guildMembership(guildId, userId);
+    if (member === false) {
+        error(res, 403, "not_member", "Diese Person ist auf diesem Server nicht Mitglied.");
+        return null;
+    }
+    if (member !== true) {
+        error(res, 503, "member_unknown", "Discord antwortet gerade nicht. Bitte gleich noch einmal versuchen.");
+        return null;
+    }
+    const names = await discord.resolveUserNames(guildId, [userId], { waitMs: NAME_WAIT_MS });
+    return { userId, userName: str(names[userId]) || str(body.userName).slice(0, 80) };
+}
+
+const OWNER_CONFLICTS = new Set(["member_request_open", "member_has_channel"]);
+
+/**
+ * Hand `entry` to `owner` inside a save's pick, after its targets were allowed: the request
+ * record first, then the entry's `source`, as at an approval. False after a refusal.
+ */
+function applyOwner({ guildId, res }, entry, owner) {
+    if (owner === undefined) return true;
+    try {
+        assignOwner({ guildId, login: entry.login, userId: owner.userId, userName: owner.userName });
+    } catch (e) {
+        if (!(e instanceof TwitchSettingsError)) throw e;
+        error(res, OWNER_CONFLICTS.has(e.code) ? 409 : 400, e.code, e.message);
+        return false;
+    }
+    entry.source = owner.userId ? "raider" : "orga";
+    return true;
 }
 
 /** The active server of a write, or null after the refusal was sent. */
@@ -152,11 +215,16 @@ const getStreamers = withUser({}, async ({ req, res }) => {
 const postStreamer = withUser({ csrf: true, body: true }, async ({ user, body, req, res }) => {
     const target = writeTarget(body, req, res);
     if (!target) return undefined;
-    const { guildId, config } = target;
+    const { guildId } = target;
+    const owner = await ownerFromBody(body, guildId, res);
+    if (owner === null) return undefined;
+    // read after the wait for Discord: a write meanwhile is not undone
+    const config = getConfig();
     const current = twitchStreamersOf(guildId, { config });
-    const result = saveList({ guildId, config, res }, [...current, { login: body.login, ...formOf(body) }], current, (list) => (
-        targetsAllowed({ user, req, res, guildId }, list[list.length - 1], null)
-    ));
+    const result = saveList({ guildId, config, res }, [...current, { login: body.login, ...formOf(body) }], current, (list) => {
+        const entry = list[list.length - 1];
+        return targetsAllowed({ user, req, res, guildId }, entry, null) && applyOwner({ guildId, res }, entry, owner);
+    });
     if (result) ok(res, result);
     return undefined;
 });
@@ -165,15 +233,23 @@ const postStreamer = withUser({ csrf: true, body: true }, async ({ user, body, r
 const putStreamer = withUser({ csrf: true, body: true }, async ({ user, body, req, res }) => {
     const target = writeTarget(body, req, res);
     if (!target) return undefined;
-    const { guildId, config } = target;
+    const { guildId } = target;
     const login = parseLogin(body.login);
+    const known = twitchStreamersOf(guildId, { config: target.config }).find((e) => e.login === login);
+    if (!known) return error(res, 404, "not_found", "Diesen Streamer gibt es auf diesem Server nicht.");
+    const currentOwner = known.source === "raider" ? ownerOf(guildId, login, target.config) : null;
+    const owner = await ownerFromBody(body, guildId, res, currentOwner ? currentOwner.userId : "");
+    if (owner === null) return undefined;
+    // read again after the wait for Discord: a write meanwhile is not undone
+    const config = getConfig();
     const current = twitchStreamersOf(guildId, { config });
     const before = current.find((e) => e.login === login);
     if (!before) return error(res, 404, "not_found", "Diesen Streamer gibt es auf diesem Server nicht.");
     const list = current.map((e) => (e.login === login ? { ...e, ...formOf(body) } : e));
-    const result = saveList({ guildId, config, res }, list, current, (checked) => (
-        targetsAllowed({ user, req, res, guildId }, checked.find((e) => e.login === login), before)
-    ));
+    const result = saveList({ guildId, config, res }, list, current, (checked) => {
+        const entry = checked.find((e) => e.login === login);
+        return targetsAllowed({ user, req, res, guildId }, entry, before) && applyOwner({ guildId, res }, entry, owner);
+    });
     if (result) ok(res, result);
     return undefined;
 });
@@ -269,6 +345,58 @@ const postCheck = withUser({ csrf: true, body: true }, async ({ body, req, res }
     return undefined;
 });
 
+/**
+ * GET /api/settings/twitch/members?q= - the raider search of the dialog: members of the
+ * active server by display or account name, at most 25, each with the channel they own
+ * here already. 503 "offline" / "members_unavailable" when the list cannot be read.
+ */
+const getMembers = withUser({}, async ({ req, query, res }) => {
+    const guildId = str(activeGuildFor(req));
+    if (!guildId) return error(res, 400, "no_active_server", "Kein aktiver Server gewählt.");
+    const found = await searchMembers({ guildId, versionId: "", query: str(query.get("q")).slice(0, 64) });
+    if (found.error) return error(res, 503, found.error, "Die Mitgliederliste ist gerade nicht erreichbar.");
+    const config = getConfig();
+    const owners = new Map(twitchStreamersOf(guildId, { config })
+        .filter((e) => e.source === "raider")
+        .map((e) => [ownerOf(guildId, e.login, config), e.login])
+        .filter(([owner]) => owner)
+        .map(([owner, login]) => [owner.userId, login]));
+    return ok(res, {
+        results: found.results.map(({ userId, displayName }) => ({ userId, displayName, login: owners.get(userId) || "" })),
+    });
+});
+
+/**
+ * GET /api/settings/twitch/history - the streams of the active server of the last 90 days,
+ * newest first, with the raider's name where Discord has it at hand.
+ */
+const getHistory = withUser({}, async ({ req, res }) => {
+    const guildId = str(activeGuildFor(req));
+    if (!guildId) return error(res, 400, "no_active_server", "Kein aktiver Server gewählt.");
+    const rows = historyOf(guildId);
+    const names = await discord.resolveUserNames(guildId, rows.map((r) => r.userId).filter(Boolean), { waitMs: NAME_WAIT_MS });
+    return ok(res, {
+        guildId,
+        rows: rows.map((r) => ({
+            login: r.login,
+            streamId: r.streamId,
+            userId: r.userId,
+            userName: (r.userId && names[r.userId]) || "",
+            startedAt: r.startedAt,
+            firstSeenAt: r.firstSeenAt,
+            lastSeenAt: r.lastSeenAt,
+            title: r.title,
+            game: r.game,
+            channelId: r.channelId,
+            messageId: r.messageId,
+            outcome: r.outcome,
+            peakViewers: r.peakViewers,
+            running: r.running,
+            durationMs: r.durationMs,
+        })),
+    });
+});
+
 const routes = [
     { method: "GET", path: "/api/settings/twitch", handler: getStreamers, area: "settings" },
     { method: "POST", path: "/api/settings/twitch", handler: postStreamer, area: "settings" },
@@ -277,6 +405,10 @@ const routes = [
     { method: "POST", path: "/api/settings/twitch/check", handler: postCheck, area: "settings" },
     { method: "POST", path: "/api/settings/twitch/requests/approve", handler: approveRequest, area: "settings" },
     { method: "POST", path: "/api/settings/twitch/requests/reject", handler: postRejectRequest, area: "settings" },
+    { method: "GET", path: "/api/settings/twitch/members", handler: getMembers, area: "settings" },
+    { method: "GET", path: "/api/settings/twitch/history", handler: getHistory, area: "settings" },
 ];
 
-module.exports = { getStreamers, postStreamer, putStreamer, deleteStreamer, postCheck, approveRequest, postRejectRequest, routes };
+module.exports = {
+    getStreamers, postStreamer, putStreamer, deleteStreamer, postCheck, approveRequest, postRejectRequest, getMembers, getHistory, routes,
+};

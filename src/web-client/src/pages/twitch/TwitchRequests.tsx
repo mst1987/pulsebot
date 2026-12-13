@@ -1,18 +1,18 @@
-import { useT } from "../../../i18n";
-import type { TwitchRequest } from "../../../api";
-import { Button } from "../../../components/ui/Button";
-import DataTable, { type Column } from "../../../components/ui/table/DataTable";
-import { CheckIcon, XIcon } from "../../../components/ui/icons/icons";
-import { formatDateTime } from "../../../lib/format";
-import { useTableSort, type Dir } from "../../../lib/ui/tableSort";
-import { twitchUrl } from "../../../lib/settings/twitch";
+import { useT } from "../../i18n";
+import type { TwitchRequest } from "../../api";
+import { Button } from "../../components/ui/Button";
+import DataTable, { type Column } from "../../components/ui/table/DataTable";
+import { CheckIcon, XIcon } from "../../components/ui/icons/icons";
+import { formatDateTime } from "../../lib/format";
+import { useTableSort, type Dir } from "../../lib/ui/tableSort";
+import { twitchUrl } from "../../lib/settings/twitch";
 
 type SortKey = "raider" | "login" | "since";
 const SORT_DEFAULTS: Record<SortKey, Dir> = { raider: "asc", login: "asc", since: "asc" };
 
 /**
- * Raiders' waiting requests above the list of the Twitch section (docs/twitch.md), oldest
- * first. Nothing shows without a request. A full list blocks the approval, not the rejection:
+ * Raiders' waiting requests, the third tab of the Twitch page (docs/twitch.md), oldest
+ * first. A full list blocks the approval, not the rejection:
  * a waiting request does not count against the limit, an approved one does.
  */
 export default function TwitchRequests({ requests, writable, full, onApprove, onReject }: {
@@ -24,7 +24,7 @@ export default function TwitchRequests({ requests, writable, full, onApprove, on
 }) {
     const t = useT();
     const sort = useTableSort<SortKey>("twitch-requests-sort", SORT_DEFAULTS, "since");
-    if (!requests.length) return null;
+    if (!requests.length) return <p className="tws-empty">{t("twitch.requests.empty")}</p>;
 
     const columns: Column<TwitchRequest, SortKey>[] = [
         {
@@ -43,7 +43,7 @@ export default function TwitchRequests({ requests, writable, full, onApprove, on
     ];
     if (writable) {
         columns.push({
-            id: "actions", className: "cell-act", actions: true,
+            id: "actions", className: "tws-act", actions: true,
             cell: (r) => (
                 <span className="tws-actions">
                     <Button size="sm" variant="yes" icon={<CheckIcon />} disabled={full} onClick={() => onApprove(r)}>{t("settings.twitch.requests.approve")}</Button>
@@ -70,7 +70,7 @@ export default function TwitchRequests({ requests, writable, full, onApprove, on
                 sort={sort}
                 sortValue={sortValue}
                 className="idx tws-table tws-req-table"
-                wrapClassName="table-scroll"
+                wrapClassName="tws-scroll"
             />
         </section>
     );

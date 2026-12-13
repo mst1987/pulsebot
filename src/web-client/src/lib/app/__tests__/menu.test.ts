@@ -116,7 +116,7 @@ describe("Alle Server › Einstellungen (#957)", () => {
 
 describe("version-neutral pages (#742)", () => {
     it("are Kanaele, Rollen, Rollen-Nachrichten, both Einstellungen, Systemstatus, Befehle and Vermerke - the one list; every other page follows the version", () => {
-        expect(MENU.filter((e) => e.neutral).map((e) => e.id).sort()).toEqual(["channels", "commandStats", "discordOverview", "members", "roleMessages", "serverRoles", "settings", "settingsAll", "system", "vermerke"]);
+        expect(MENU.filter((e) => e.neutral).map((e) => e.id).sort()).toEqual(["channels", "commandStats", "discordOverview", "members", "roleMessages", "serverRoles", "settings", "settingsAll", "system", "twitch", "vermerke"]);
     });
 
     it("count an addon's detail page as neutral, while the page Addons itself follows the version", () => {

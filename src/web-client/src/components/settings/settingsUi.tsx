@@ -3,6 +3,7 @@ import Badge from "../ui/Badge";
 import { LockIcon } from "../ui/icons/icons";
 import { tParts, useT } from "../../i18n";
 import { assignableRoles } from "../../lib/settings/assignableRoles";
+import { categoryLabel, channelGroups } from "../../lib/settings/channelGroups";
 
 // Small pieces the Einstellungen page shares between its sections: the
 // "Nur Voll-Admins" badge and the channel/role pickers that replace typed
@@ -44,9 +45,10 @@ export function ChannelPicker({ id, value, channels, onChange, placeholder, labe
         <select id={id} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} data-tip={value ? `ID ${value}` : undefined}>
             <option value="">{placeholder ?? t("settings.ui.noChannel")}</option>
             {!known && <option value={value}>{tParts("settings.ui.unknown", { id: value })}</option>}
-            {channels.map((c) => (
-                <option key={c.id} value={c.id}>#{c.name}{c.category ? ` · ${c.category}` : ""}</option>
-            ))}
+            {channelGroups(channels).map(([category, list]) => {
+                const options = list.map((c) => <option key={c.id} value={c.id}>#{c.name}</option>);
+                return category ? <optgroup key={category} label={categoryLabel(category)}>{options}</optgroup> : options;
+            })}
         </select>
     );
 }

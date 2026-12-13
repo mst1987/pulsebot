@@ -122,10 +122,6 @@
             "one": "{count} active raid category",
             "other": "{count} active raid categories"
         },
-        "badgeTwitch": {
-            "one": "{count} open Twitch request",
-            "other": "{count} open Twitch requests"
-        },
         "unsaved": {
             "one": "{count} unsaved change",
             "other": "{count} unsaved changes"
@@ -573,7 +569,7 @@
         "bank": "Guild bank",
         "twitch": "Twitch announcements",
         "twitchHint": "set per streamer",
-        "twitchLink": "Go to bot appearance",
+        "twitchLink": "Go to the Twitch page",
         "adminOnlyRead": "Only full admins change this channel.",
         "foot": "A category's channels (signup, setup, hub) stay with the category."
     },
@@ -1804,9 +1800,6 @@
         "readOnly": "Read only – changing needs write access to settings."
     },
     "twitch": {
-        "sub": "The bot posts and pings as soon as a streamer goes live on Twitch.",
-        "loading": "Loading stream announcements …",
-        "add": "Add",
         "check": "Check now",
         "checking": "Checking …",
         "empty": "No streamer added yet.",
@@ -1825,10 +1818,6 @@
             "other": "failed"
         },
         "col": {
-            "streamer": "Streamer",
-            "channel": "Channel",
-            "role": "Role",
-            "filter": "Filter",
             "status": "Status",
             "statusTip": "The status can be up to five minutes old."
         },
@@ -1837,11 +1826,10 @@
             "one": "{first} and {count} more",
             "other": "{first} and {count} more"
         },
-        "roleNone": "No ping",
         "channelUnknown": "Unknown channel",
         "roleUnknown": "Unknown role",
         "status": {
-            "liveSince": "Live since {time}",
+            "startedAt": "Started {time}",
             "live": "Live",
             "filtered": "Live, game does not match the filter",
             "offline": "Offline",
@@ -1855,11 +1843,21 @@
         },
         "statusError": {
             "channel_gone": "Channel no longer exists",
-            "no_permission": "Bot may not post in this channel",
+            "no_permission": "Bot may not write in {channel}",
             "wrong_guild": "Channel is on another server",
             "post_failed": "Posting failed",
             "end_gave_up": "Message could not be marked as ended",
-            "unknown": "Error while posting ({code})"
+            "unknown": "Posting failed",
+            "thisChannel": "this channel",
+            "code": "Message: {code}"
+        },
+        "statusErrorHint": {
+            "channel_gone": "Choose a new channel with the pencil.",
+            "no_permission": "Give the bot \"View Channel\" and \"Send Messages\" for the channel in Discord.",
+            "wrong_guild": "Choose a channel of this server with the pencil.",
+            "post_failed": "The bot tries again at the next check.",
+            "end_gave_up": "Edit or delete the message in Discord by hand.",
+            "unknown": "The bot tries again at the next check."
         },
         "movedChannel": "The running message stays in {channel}, the next stream appears in the new channel.",
         "messageGone": "Message deleted in Discord, no new one for this stream.",
@@ -1908,7 +1906,6 @@
             "editTitle": "Edit streamer",
             "approveTitle": "Approve request",
             "approveAction": "Approve",
-            "requestedBy": "Requested by {name}",
             "requestLogin": "Twitch name",
             "approveNeedsChannel": "Choose a channel first.",
             "login": "Name or link",
@@ -1943,7 +1940,12 @@
             "too_many_games": "The game filter is full, no more games.",
             "invalid_list": "The game filter is invalid.",
             "not_found": "This streamer is no longer on the list.",
-            "other_server": "Channel or role does not belong to this server."
+            "other_server": "Channel or role does not belong to this server.",
+            "invalid_member": "This person does not exist on this server.",
+            "not_member": "This person is not a member of this server.",
+            "member_unknown": "Discord is not answering right now. Please try again in a moment.",
+            "member_request_open": "A request with another channel is already waiting for this person.",
+            "member_has_channel": "This person is already listed with another channel."
         }
     },
     "serverVersionLinks": {

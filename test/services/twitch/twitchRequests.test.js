@@ -14,7 +14,7 @@ const { tempStoreFile } = require("../../helpers/tempStore");
 const store = require("../../../src/stores/discord/twitchRequestStore");
 const { TwitchSettingsError } = require("../../../src/services/twitch/twitchSettings");
 const {
-    statusOf, openRequests, openRequestOf, fileRequest, withdrawRequest, rejectRequest, markApproved, removeStreamer, removeOwnEntry,
+    statusOf, openRequests, openRequestOf, fileRequest, withdrawRequest, rejectRequest, markApproved, removeStreamer, removeOwnEntry, ownerOf, assignOwner,
 } = require("../../../src/services/twitch/twitchRequests");
 
 const G = "g1";
@@ -213,5 +213,79 @@ describe("removeOwnEntry", () => {
         store.putRequest({ guildId: G, userId: "u1", userName: "A", login: "anna", status: "pending", requestedAt: 1, decidedAt: 0 });
         expect(removeOwnEntry(G, "u1", { config: mockConfig })).toBe(false);
         expect(listOf()).toHaveLength(1);
+    });
+});
+
+describe("assignOwner / ownerOf: the orga hands an entry to a member", () => {
+    const assign = (over = {}) => assignOwner({ guildId: G, login: "anna", userId: "u1", userName: "Anna", now: 7, ...over });
+    const asRaider = (login) => {
+        const item = listOf().find((e) => e.login === login);
+        if (item) item.source = "raider";
+        else listOf().push(entry(login, "raider"));
+    };
+
+    it("counts as an approval once the list holds the entry as a raider's", () => {
+        listOf().push(entry("anna"));
+        const record = assign();
+        expect(record).toMatchObject({ userId: "u1", login: "anna", status: "approved", requestedAt: 7, decidedAt: 7 });
+        expect(ownerOf(G, "anna", mockConfig)).toBeNull();
+        asRaider("anna");
+        expect(ownerOf(G, "anna", mockConfig)).toEqual({ userId: "u1", userName: "Anna" });
+        expect(statusOf(store.requestOf(G, "u1"), mockConfig)).toBe("approved");
+    });
+
+    it("turns an open request for the same login into the approval, keeping its time", () => {
+        file({ now: 3 });
+        listOf().push(entry("anna"));
+        expect(assign()).toMatchObject({ status: "approved", requestedAt: 3, decidedAt: 7 });
+        expect(openRequests(G)).toHaveLength(0);
+    });
+
+    it("refuses a member whose open request names another channel and leaves it waiting", () => {
+        file({ login: "andere" });
+        expect(codeOf(() => assign())).toBe("member_request_open");
+        expect(store.requestOf(G, "u1")).toMatchObject({ status: "pending", login: "andere" });
+    });
+
+    it("refuses a member who already owns another entry", () => {
+        assign({ login: "erste" });
+        asRaider("erste");
+        expect(codeOf(() => assign({ login: "zweite" }))).toBe("member_has_channel");
+        expect(store.requestOf(G, "u1").login).toBe("erste");
+    });
+
+    it("overwrites a stale approval whose entry is gone", () => {
+        assign({ login: "alt" });
+        expect(assign({ login: "neu" })).toMatchObject({ login: "neu", status: "approved" });
+    });
+
+    it("moves the entry from one member to the next", () => {
+        listOf().push(entry("anna", "raider"));
+        assign();
+        assign({ userId: "u2", userName: "Bert" });
+        expect(store.requestOf(G, "u1")).toBeNull();
+        expect(ownerOf(G, "anna", mockConfig)).toEqual({ userId: "u2", userName: "Bert" });
+    });
+
+    it("takes the entry back with an empty member", () => {
+        listOf().push(entry("anna", "raider"));
+        assign();
+        expect(assign({ userId: "" })).toBeNull();
+        expect(store.requestOf(G, "u1")).toBeNull();
+        expect(ownerOf(G, "anna", mockConfig)).toBeNull();
+    });
+
+    it("leaves other servers alone and refuses a bad login", () => {
+        assignOwner({ guildId: OTHER, login: "anna", userId: "u1", userName: "Anna" });
+        assign({ userId: "" });
+        expect(store.requestOf(OTHER, "u1")).toMatchObject({ status: "approved" });
+        expect(codeOf(() => assign({ login: "ein name" }))).toBe("invalid_login");
+    });
+
+    it("forgets the owner when the entry is removed", () => {
+        listOf().push(entry("anna", "raider"));
+        assign();
+        removeStreamer(G, "anna", { config: mockConfig });
+        expect(ownerOf(G, "anna", mockConfig)).toBeNull();
     });
 });

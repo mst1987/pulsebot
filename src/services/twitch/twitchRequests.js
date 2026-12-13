@@ -95,6 +95,49 @@ function markApproved(record, { now = Date.now() } = {}) {
 }
 
 /**
+ * The raider an entry belongs to: the approved record of its login while the list holds it
+ * as a raider's entry; null for an orga entry or a stale record.
+ */
+function ownerOf(guildId, login, config = getConfig()) {
+    const record = store.requestsOfGuild(guildId).find((r) => r.login === login && r.status === "approved");
+    if (!record || statusOf(record, config) !== "approved") return null;
+    return { userId: record.userId, userName: record.userName || "" };
+}
+
+/**
+ * The orga hands an entry to a server member, or takes it back (`userId` ""). Handing it
+ * over counts as an approval: the member sees it in their profile and may take it off the
+ * list. The caller checks the membership and sets the entry's `source` ("raider" with a
+ * member, "orga" without) after this ran: the record is written before the list, as at an
+ * approval. Nothing is written when it throws.
+ * @throws {TwitchSettingsError} invalid_login | member_request_open | member_has_channel
+ */
+function assignOwner({ guildId, login: rawLogin, userId: rawUserId, userName, config = getConfig(), now = Date.now() }) {
+    const login = parseLogin(rawLogin);
+    if (!login) throw new TwitchSettingsError("invalid_login", "Das ist kein gültiger Twitch-Name oder -Link.");
+    const userId = str(rawUserId);
+    if (!userId) {
+        forgetApproved(guildId, login);
+        return null;
+    }
+    const record = store.requestOf(guildId, userId);
+    const status = statusOf(record, config);
+    if (status === "pending" && record.login !== login) {
+        throw new TwitchSettingsError("member_request_open", "Für diese Person wartet schon eine Anfrage mit einem anderen Kanal.");
+    }
+    if (status === "approved" && record.login !== login) {
+        throw new TwitchSettingsError("member_has_channel", `Diese Person ist schon mit ${record.login} eingetragen.`);
+    }
+    return markApproved({
+        guildId,
+        userId,
+        userName: str(userName).slice(0, NAME_LENGTH) || (record && record.userName) || "",
+        login,
+        requestedAt: status === "pending" ? record.requestedAt : now,
+    }, { now });
+}
+
+/**
  * Take one login off a server's list, for the orga and for the raider alike. A running
  * message is ended by the next check, which keeps its state as a tombstone until the
  * stream is over: put back in the same stream, nobody is pinged twice.
@@ -123,6 +166,8 @@ module.exports = {
     withdrawRequest,
     rejectRequest,
     markApproved,
+    ownerOf,
+    assignOwner,
     removeStreamer,
     removeOwnEntry,
 };

@@ -37,6 +37,7 @@ const RaidplanTemplatesPage = lazyWithReload(() => import("./pages/raidplan/Raid
 const RaidplanCatalogPage = lazyWithReload(() => import("./pages/raidplan/RaidplanCatalogPage"));
 const EventSeriesPage = lazyWithReload(() => import("./pages/EventSeriesPage"));
 const RecruitmentPage = lazyWithReload(() => import("./pages/recruitment/RecruitmentPage"));
+const TwitchPage = lazyWithReload(() => import("./pages/twitch/TwitchPage"));
 const HistoryPage = lazyWithReload(() => import("./pages/history/HistoryPage"));
 const HistoryEventPage = lazyWithReload(() => import("./pages/history/HistoryEventPage"));
 const HistoryInboxPage = lazyWithReload(() => import("./pages/history/HistoryInboxPage"));
@@ -303,6 +304,7 @@ function MenuApp() {
                                 <Route path="raids/plan-catalog" element={<Guard user={user} areas={["raidplan"]}><RaidplanCatalogPage /></Guard>} />
                                 <Route path="raids/series" element={<Guard user={user} areas={["raids"]}><EventSeriesPage /></Guard>} />
                                 <Route path="recruitment" element={<Guard user={user} areas={["recruitment"]}><RecruitmentPage /></Guard>} />
+                                <Route path="twitch" element={<Guard user={user} areas={["settings"]}><TwitchPage /></Guard>} />
                                 {/* "loot" opens the same three pages, cut down to the loot views. */}
                                 <Route path="history" element={<Guard user={user} areas={["history", "loot"]}><HistoryPage /></Guard>} />
                                 {/* The addon inbox is not open to the read-only "loot" area. */}
