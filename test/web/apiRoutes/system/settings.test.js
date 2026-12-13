@@ -614,13 +614,14 @@ describe("web/apiRoutes/settings", () => {
                 rosterStore.deleteRoster(roster.id);
             });
 
-            it("forwards the picture switches as booleans, known keys only (without a server: the default, #961)", async () => {
+            it("forwards the default picture switches as booleans, known keys only (#961, #1169)", async () => {
                 auth.getUser.mockReturnValue({ id: "1", name: "Admin", isAdmin: true });
                 auth.checkCsrf.mockReturnValue(true);
-                await patch("/api/settings", { discordVisuals: { overviewWeekStrip: false, setupImage: "yes", eventCover: true, other: false } });
+                await patch("/api/settings", { discordVisualsDefault: { overviewWeekStrip: false, setupImage: "yes", eventCover: true, other: false } });
                 expect(settingsStore.saveConfig).toHaveBeenLastCalledWith({ discordVisuals: { overviewWeekStrip: false, eventCover: true } });
-                // null drops a server's own switches - without a server there is nothing to drop
+                // a server's own switches need a server - without one there is nothing to write or drop
                 settingsStore.saveConfig.mockClear();
+                expect((await patch("/api/settings", { discordVisuals: { setupImage: false } })).writeHead).toHaveBeenCalledWith(400, expect.any(Object));
                 const res = await patch("/api/settings", { discordVisuals: null, hideOtherVersions: true });
                 expect(res.writeHead).toHaveBeenCalledWith(400, expect.any(Object));
                 expect(settingsStore.saveConfig).not.toHaveBeenCalled();
@@ -2032,32 +2033,19 @@ describe("web/apiRoutes/settings", () => {
                     }
                 });
 
-                it("writes the global default without an active server, for full admins only", async () => {
-                    activeGuildFor.mockReturnValue("");
-                    readJsonBody.mockResolvedValue({ botLanguage: "en", serverSettingsGuildId: "" });
-                    await updateSettings({ headers: {} }, mockRes());
-                    expect(settingsStore.saveConfig).toHaveBeenCalledWith({ botLanguage: "en" });
-
-                    settingsStore.saveConfig.mockClear();
-                    requireAdmin.mockReturnValue({ id: "7", isAdmin: false, access: { settings: { read: true, write: true } } });
-                    requireFullAdmin.mockReset().mockImplementation((_req, res) => {
-                        res.writeHead(403, {}); res.end("{}"); return null;
-                    });
-                    const res = mockRes();
-                    await updateSettings({ headers: {} }, res);
-                    expect(res.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
-                    expect(settingsStore.saveConfig).not.toHaveBeenCalled();
-                });
-
-                it("writes the default, not the first server's own value, when the categories go along", async () => {
-                    // the page always sends categoryIds (#926), which without a server edit the first one
+                // #1169: the default goes by botLanguageDefault only - botLanguage is the active server's
+                it.each([
+                    ["alone", {}],
+                    ["with the categories (which alone would edit the first server)", { categoryIds: [] }],
+                ])("refuses the language without an active server, %s", async (_name, extra) => {
                     settingsStore.getConfig.mockReturnValue(withDefault());
                     activeGuildFor.mockReturnValue("");
-                    readJsonBody.mockResolvedValue({ botLanguage: "de", categoryIds: [], serverSettingsGuildId: "" });
-                    await updateSettings({ headers: {} }, mockRes());
-                    const saved = settingsStore.saveConfig.mock.calls[0][0];
-                    expect(saved.botLanguage).toBe("de");
-                    for (const block of Object.values(saved.serverSettings || {})) expect(block).not.toHaveProperty("botLanguage");
+                    readJsonBody.mockResolvedValue({ botLanguage: "en", serverSettingsGuildId: "", ...extra });
+                    const res = mockRes();
+                    await updateSettings({ headers: {} }, res);
+                    expect(res.writeHead).toHaveBeenCalledWith(400, expect.any(Object));
+                    expect(json(res).error).toMatchObject({ code: "no_active_server" });
+                    expect(settingsStore.saveConfig).not.toHaveBeenCalled();
                 });
 
                 it("writes the own value with an active server, also for a limited settings user", async () => {
@@ -2202,20 +2190,14 @@ describe("web/apiRoutes/settings", () => {
                     expect(serverVisuals(PUGS, { config: { ...withVisuals(), serverSettings: merged } })).toEqual({ ...ON, eventCover: false });
                 });
 
-                it("writes the default without an active server, for full admins only", async () => {
+                // #1169: the default goes by discordVisualsDefault only
+                it("refuses the switches without an active server", async () => {
                     activeGuildFor.mockReturnValue("");
                     readJsonBody.mockResolvedValue({ discordVisuals: { setupImage: false }, serverSettingsGuildId: "" });
-                    await updateSettings({ headers: {} }, mockRes());
-                    expect(settingsStore.saveConfig).toHaveBeenCalledWith({ discordVisuals: { setupImage: false } });
-
-                    settingsStore.saveConfig.mockClear();
-                    requireAdmin.mockReturnValue({ id: "7", isAdmin: false, access: { settings: { read: true, write: true } } });
-                    requireFullAdmin.mockReset().mockImplementation((_req, res) => {
-                        res.writeHead(403, {}); res.end("{}"); return null;
-                    });
                     const res = mockRes();
                     await updateSettings({ headers: {} }, res);
-                    expect(res.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
+                    expect(res.writeHead).toHaveBeenCalledWith(400, expect.any(Object));
+                    expect(json(res).error).toMatchObject({ code: "no_active_server" });
                     expect(settingsStore.saveConfig).not.toHaveBeenCalled();
                 });
 
@@ -2852,99 +2834,42 @@ describe("web/apiRoutes/settings", () => {
                 expect(FULL_ADMIN_KEYS).toContain("trustedServers");
             });
 
-            // #924: the note and guild bank channel are per server, sent as `channels`.
-            describe("signup channels per server (#924)", () => {
-                const sendChannels = async (channels, config = stored) => {
-                    settingsStore.getConfig.mockReturnValue(config);
-                    readJsonBody.mockResolvedValue({ discordServers: { channels } });
-                    const res = mockRes();
-                    await updateSettings({ headers: {} }, res);
-                    settingsStore.getConfig.mockReturnValue({});
-                    return res;
-                };
-
-                it("stores the sent channels of each known server, unknown fields dropped", async () => {
-                    // "" clears a channel (nothing is posted there), a server sending nothing is left out
-                    await sendChannels({ "200": { signupNoteChannelId: " 302000 ", bogus: "x" }, "300": { guildBankChannelId: "" }, " 200 ": null });
-                    expect(settingsStore.saveConfig).toHaveBeenCalledWith({
-                        serverSettings: { "200": { signupNoteChannelId: "302000" }, "300": { guildBankChannelId: "" } },
-                    });
-                });
-
+            // #924 sent the signup channels per server as `channels`, #1169 moved them to the server's own
+            // settings. A tab still open on an old page may send them, or older parts: ignored, like RETIRED_FIELDS.
+            describe("retired parts of the server block (#891, #924, #1169)", () => {
                 it.each([
-                    ["the old flat note channel", { signupNoteChannelId: "302000" }, "Veraltetes Format – bitte die Seite neu laden."],
-                    ["the old flat guild bank channel", { guildBankChannelId: "302000" }, "Veraltetes Format – bitte die Seite neu laden."],
-                    ["a server that is not one of ours", { channels: { "99999": { signupNoteChannelId: "302000" } } }, "Unbekannter Server."],
-                    ["a channel that is no id", { channels: { "200": { guildBankChannelId: "#gildenbank" } } }, "Unbekannter Kanal."],
-                    ["channels that are no object", { channels: ["302000"] }, "Die Kanäle fehlen."],
-                ])("refuses %s with a 400", async (_name, block, message) => {
+                    ["the channels per server", { channels: { "200": { signupNoteChannelId: "302000" } } }],
+                    ["the old flat note channel", { signupNoteChannelId: "302000" }],
+                    ["the old flat guild bank channel", { guildBankChannelId: "302000" }],
+                    ["the old event server list", { eventGuilds: [{ guildId: "999999" }] }],
+                ])("ignores %s and saves nothing for them", async (_name, block) => {
                     settingsStore.getConfig.mockReturnValue(stored);
                     readJsonBody.mockResolvedValue({ discordServers: block });
                     const res = mockRes();
                     await updateSettings({ headers: {} }, res);
                     settingsStore.getConfig.mockReturnValue({});
-                    expect(res.writeHead).toHaveBeenCalledWith(400, expect.any(Object));
-                    expect(json(res).error).toMatchObject({ code: "invalid_discord_servers", message });
-                    expect(settingsStore.saveConfig).not.toHaveBeenCalled();
-                });
-
-                it("keeps the rights sent in the same save next to the channels of that server", async () => {
-                    activeGuildFor.mockReturnValue("200");
-                    try {
-                        settingsStore.getConfig.mockReturnValue(stored);
-                        readJsonBody.mockResolvedValue({
-                            serverSettingsGuildId: "200",
-                            orgaRoleIds: ["2002"],
-                            discordServers: { channels: { "200": { signupNoteChannelId: "302000" }, "300": { guildBankChannelId: "400001" } } },
-                        });
-                        const res = mockRes();
-                        await updateSettings({ headers: {} }, res);
-                        expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
-                        expect(settingsStore.saveConfig).toHaveBeenCalledWith(expect.objectContaining({
-                            serverSettings: {
-                                "200": { orgaRoleIds: ["2002"], signupNoteChannelId: "302000" },
-                                "300": { guildBankChannelId: "400001" },
-                            },
-                        }));
-                    } finally {
-                        settingsStore.getConfig.mockReturnValue({});
-                        activeGuildFor.mockReturnValue("");
+                    expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                    const saved = settingsStore.saveConfig.mock.calls.map(([partial]) => partial);
+                    for (const partial of saved) {
+                        expect(partial).not.toHaveProperty("serverSettings");
+                        expect(partial).not.toHaveProperty("discordServers");
                     }
                 });
 
-                it("takes a server added in the same save", async () => {
+                it("still saves the servers sent next to the old channels", async () => {
                     const oneServer = { guildId: "40000", discordServers: { servers: [{ guildId: "40000", label: "" }], links: [] } };
+                    settingsStore.getConfig.mockReturnValue(oneServer);
                     readJsonBody.mockResolvedValue({ discordServers: {
                         servers: [{ guildId: "40000", label: "" }, { guildId: "50000", label: "" }],
                         channels: { "50000": { guildBankChannelId: "500001" } },
                     } });
-                    settingsStore.getConfig.mockReturnValue(oneServer);
                     const res = mockRes();
                     await updateSettings({ headers: {} }, res);
                     settingsStore.getConfig.mockReturnValue({});
                     expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
-                    expect(settingsStore.saveConfig).toHaveBeenCalledWith(expect.objectContaining({
-                        serverSettings: { "50000": { guildBankChannelId: "500001" } },
-                    }));
-                });
-
-                it("redraws the organizers when a server's guild bank channel changes", async () => {
-                    const availabilityPanel = require("../../../../src/services/signups/availabilityPanel");
-                    availabilityPanel.refreshPanels.mockClear();
-                    const saved = { ...stored, serverSettings: { "300": { guildBankChannelId: "400001" } } };
-                    settingsStore.saveConfig.mockReturnValueOnce(saved);
-                    await sendChannels({ "300": { guildBankChannelId: " 400001 " } });
-                    expect(settingsStore.saveConfig).toHaveBeenCalledWith({ serverSettings: { "300": { guildBankChannelId: "400001" } } });
-                    expect(availabilityPanel.refreshPanels).toHaveBeenCalledWith({ config: saved });
-                });
-
-                it("leaves the organizers alone when every guild bank channel stays the same", async () => {
-                    const availabilityPanel = require("../../../../src/services/signups/availabilityPanel");
-                    availabilityPanel.refreshPanels.mockClear();
-                    const same = { ...stored, serverSettings: { "300": { guildBankChannelId: "400001" } } };
-                    settingsStore.saveConfig.mockReturnValueOnce({ ...same, serverSettings: { "300": { guildBankChannelId: "400001", signupNoteChannelId: "300002" } } });
-                    await sendChannels({ "300": { guildBankChannelId: "400001", signupNoteChannelId: "300002" } }, same);
-                    expect(availabilityPanel.refreshPanels).not.toHaveBeenCalled();
+                    const saved = settingsStore.saveConfig.mock.calls[0][0];
+                    expect(saved.discordServers.servers.map((s) => s.guildId)).toEqual(["40000", "50000"]);
+                    expect(saved).not.toHaveProperty("serverSettings");
                 });
             });
 
@@ -2984,6 +2909,31 @@ describe("web/apiRoutes/settings", () => {
                     requireFullAdmin.mockReturnValue(null);
                     await sendFlat({ guildBankChannelId: "400001" });
                     expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+                });
+
+                it("refuses a tab loaded on another server with 409, nothing saved", async () => {
+                    activeGuildFor.mockReturnValue("300");
+                    settingsStore.getConfig.mockReturnValue(stored);
+                    readJsonBody.mockResolvedValue({ serverSettingsGuildId: "200", guildBankChannelId: "400001" });
+                    const res = mockRes();
+                    try {
+                        await updateSettings({ headers: {} }, res);
+                    } finally {
+                        settingsStore.getConfig.mockReturnValue({});
+                        activeGuildFor.mockReturnValue("");
+                    }
+                    expect(res.writeHead).toHaveBeenCalledWith(409, expect.any(Object));
+                    expect(json(res).error).toMatchObject({ code: "server_switched" });
+                    expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+                });
+
+                it("redraws the organizers when the guild bank channel changes", async () => {
+                    const availabilityPanel = require("../../../../src/services/signups/availabilityPanel");
+                    availabilityPanel.refreshPanels.mockClear();
+                    const saved = { ...stored, serverSettings: { "300": { guildBankChannelId: "400001" } } };
+                    settingsStore.saveConfig.mockReturnValueOnce(saved);
+                    await sendFlat({ guildBankChannelId: "400001" });
+                    expect(availabilityPanel.refreshPanels).toHaveBeenCalledWith({ config: saved });
                 });
 
                 it("shows the active server's two channels in GET", async () => {
@@ -3169,7 +3119,6 @@ describe("web/apiRoutes/settings", () => {
                     ["a server id that is no snowflake", { servers: [{ guildId: "x" }] }, "Unbekannter Server."],
                     ["a server twice", { servers: [{ guildId: "20000" }, { guildId: "20000" }] }, "Server doppelt eingetragen."],
                     ["more than ten servers", { servers: Array.from({ length: 11 }, (_, i) => ({ guildId: String(1000 + i) })) }, "Höchstens 10 Server."],
-                    ["the old eventGuilds list", { eventGuilds: [{ guildId: "20000" }] }, "Veraltetes Format – bitte die Seite neu laden."],
                     ["servers alone that drop a link's source", { servers: [{ guildId: "30000" }] },
                         "Der Server ist noch Quelle einer Verknüpfung – erst die Verknüpfung entfernen."],
                 ])("refuses %s with a 400", async (_name, block, message) => {
@@ -3494,6 +3443,27 @@ describe("web/apiRoutes/settings: content switch (#563)", () => {
             expect(res.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
             expect(settingsStore.saveConfig).not.toHaveBeenCalled();
         });
+
+        // #1169: the defaults of every server and the signup channels of a server stay full-admin-only,
+        // both for a writer bound to the active server (the rank, #1073 part B) and one whose roles count
+        describe.each([["bound to the rank", () => {}], ["whose roles count", rolesCount]])(
+            "a settings writer %s", (_name, setUp) => {
+                it.each([
+                    ["botLanguageDefault", "en"],
+                    ["discordVisualsDefault", { setupImage: false }],
+                    ["signupNoteChannelId", "400002"],
+                    ["guildBankChannelId", "400001"],
+                ])("gets a 403 for %s", async (key, value) => {
+                    setUp();
+                    activeGuildFor.mockReturnValue("g1");
+                    settingsStore.getConfig.mockReturnValue(knownServers("g1"));
+                    auth.checkCsrf.mockReturnValue(true);
+                    auth.getUser.mockReturnValue(settingsWriter());
+                    const res = await patch("/api/settings", { [key]: value, serverSettingsGuildId: "g1" });
+                    expect(res.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
+                    expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+                });
+            });
 
         it("still takes a settings writer's server settings such as the category sheets", async () => {
             auth.checkCsrf.mockReturnValue(true);

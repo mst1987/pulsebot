@@ -111,6 +111,7 @@ export default function DiscordServersSection({ onConfig }: {
     const [inviteBusy, setInviteBusy] = useState("");
     // #1169: the plan of each server is a column of the servers table (former section "Tarife"); null = not loaded.
     const [plans, setPlans] = useState<ServerPlansView | null>(null);
+    const [plansError, setPlansError] = useState("");
     const linkSort = useTableSort<LinkSortKey>("settings-links-sort", {
         link: "asc", channel: "asc", status: "asc", summary: "asc", shareNotes: "desc", invite: "desc",
     }, "link");
@@ -121,7 +122,9 @@ export default function DiscordServersSection({ onConfig }: {
         // One shared fetch for every link's status instead of one per row.
         getTalkOverview().then((d) => setStatuses(d.statuses)).catch(() => setStatuses([]));
         getPugInvites().then(setInvites).catch(() => setInvites(null));
-        getServerPlans().then(setPlans).catch(() => setPlans(null));
+        getServerPlans()
+            .then((p) => { setPlans(p); setPlansError(""); })
+            .catch((err: ApiError) => { setPlans(null); setPlansError(err.message); });
     };
 
     /** Saves one server's plan through its own route (full admins only); throws so the dialog stays open. */
@@ -447,6 +450,12 @@ export default function DiscordServersSection({ onConfig }: {
                                 </Button>
                             )}
                         />
+                        {plansError && (
+                            <div className="conn-status bad" role="alert">
+                                <Badge tone="bad" icon={<WarnIcon />}>{t("settings.serverPlans.loadFailed")}</Badge>
+                                <span>{plansError}</span>
+                            </div>
+                        )}
                         <div className="srv-table srv-servers">
                             <DataTable
                                 rows={data.servers}
@@ -517,7 +526,7 @@ export default function DiscordServersSection({ onConfig }: {
                         const editing = config.servers.some((s) => s.guildId === entry.guildId);
                         const servers = editing ? config.servers.map((s) => (s.guildId === entry.guildId ? entry : s)) : [...config.servers, entry];
                         const mark = editing && !!trusted !== isTrusted(entry.guildId) ? { trustedServers: { [entry.guildId]: !!trusted } } : {};
-                        if (await save({ servers }, editing ? t("settings.discordServers.saved") : t("settings.discordServers.serverAdded"), mark)) setDialog(null);
+                        return save({ servers }, editing ? t("settings.discordServers.saved") : t("settings.discordServers.serverAdded"), mark);
                     }} />
             )}
         </div>
@@ -755,7 +764,8 @@ function ServerModal({ data, entry, invite, inviteBusy, onCopy, onInvite, onInvi
     maxNote: number;
     onPlan: (input: ServerPlanInput) => Promise<void>;
     onClose: () => void;
-    onSave: (entry: ServerEntry) => Promise<void>;
+    /** Saves the server entry; true when it worked. */
+    onSave: (entry: ServerEntry) => Promise<boolean>;
 }) {
     const t = useT();
     const toast = useToast();
@@ -765,6 +775,11 @@ function ServerModal({ data, entry, invite, inviteBusy, onCopy, onInvite, onInvi
     const [busy, setBusy] = useState(false);
     // The invites load next to the servers and refresh after every save: follow the stored channel.
     useEffect(() => setInviteChannel(invite?.inviteChannelId || ""), [invite?.inviteChannelId]);
+    // The plans load next to the servers: a dialog opened before they arrived picks them up, without
+    // overwriting what was already typed.
+    useEffect(() => {
+        if (plan) setPlanFields((cur) => cur ?? { guildId: plan.guildId, plan: plan.plan, until: plan.until, note: plan.note });
+    }, [plan]);
     const taken = new Set(data.discordServers.servers.map((s) => s.guildId));
     const free = data.guilds.filter((g) => !taken.has(g.id));
     const withInvites = !!(entry && invite && invite.source);
@@ -779,15 +794,18 @@ function ServerModal({ data, entry, invite, inviteBusy, onCopy, onInvite, onInvi
                     return;
                 }
             }
+            // The server first, the plan second (#1169): a failed plan never holds back the server, and the
+            // message says which half went through. The dialog stays open so the plan can be retried.
+            if (!await onSave({ guildId: fields.guildId, label: fields.label.trim(), ...(fields.pug ? { pug: true } : {}), ...(fields.trusted ? { trusted: true } : {}) })) return;
             if (plan && planFields && (planFields.plan !== plan.plan || planFields.until !== plan.until || planFields.note.trim() !== plan.note)) {
                 try {
                     await onPlan({ ...planFields, note: planFields.note.trim() });
                 } catch (err) {
-                    toast((err as ApiError).message, "err");
+                    toast(t("settings.serverPlans.savedServerNotPlan", { error: (err as ApiError).message }), "err");
                     return;
                 }
             }
-            await onSave({ guildId: fields.guildId, label: fields.label.trim(), ...(fields.pug ? { pug: true } : {}), ...(fields.trusted ? { trusted: true } : {}) });
+            onClose();
         } finally { setBusy(false); }
     };
 

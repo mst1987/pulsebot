@@ -73,7 +73,9 @@
             "free": "Free"
         },
         "expired": "abgelaufen",
-        "saved": "Tarif gespeichert."
+        "saved": "Tarif gespeichert.",
+        "loadFailed": "Tarife nicht geladen",
+        "savedServerNotPlan": "Server gespeichert, Tarif nicht: {error}"
     },
     "page": {
         "loadError": "Fehler beim Laden der Einstellungen: {message}",

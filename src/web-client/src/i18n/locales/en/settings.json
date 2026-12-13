@@ -73,7 +73,9 @@
             "free": "Free"
         },
         "expired": "expired",
-        "saved": "Plan saved."
+        "saved": "Plan saved.",
+        "loadFailed": "Plans not loaded",
+        "savedServerNotPlan": "Server saved, plan not: {error}"
     },
     "page": {
         "loadError": "Could not load the settings: {message}",

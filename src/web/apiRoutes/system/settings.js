@@ -415,29 +415,6 @@ function serverDefaultsPatch(body) {
 /** #1169: a top-level signup channel that is neither left out, "" (= none) nor a snowflake. */
 const badServerChannel = (value) => value !== undefined && (typeof value !== "string" || (!!value.trim() && !isSnowflake(value.trim())));
 
-/**
- * The signup channels per server of a PATCH (#924): `{ [guildId]: { signupNoteChannelId, guildBankChannelId } }`,
- * only known servers, each channel a snowflake or "" (= none, nothing is posted). `{ error }` names the reason.
- */
-function checkServerChannels(sent, known) {
-    if (!sent || typeof sent !== "object" || Array.isArray(sent)) return { error: "Die Kanäle fehlen." };
-    const out = {};
-    for (const [rawId, raw] of Object.entries(sent)) {
-        const guildId = String(rawId).trim();
-        if (!known.has(guildId)) return { error: "Unbekannter Server." };
-        const block = raw && typeof raw === "object" ? raw : {};
-        const next = {};
-        for (const key of SERVER_CHANNEL_FIELDS) {
-            if (block[key] === undefined) continue;
-            const value = String(block[key] || "").trim();
-            if (value && !isSnowflake(value)) return { error: "Unbekannter Kanal." };
-            next[key] = value;
-        }
-        if (Object.keys(next).length) out[guildId] = next;
-    }
-    return { channels: out };
-}
-
 // Body keys stored per Discord server (config.serverSettings[guildId]). Each
 // part of the "data per server" epic (#926) that moves a setting there adds
 // its key here, so its PATCH is checked by serverSettingsTarget() below.
@@ -454,10 +431,8 @@ const SERVER_SCOPED_KEYS = [
 // (#927 Raid-Helper, as its section shows; #926 the categories, shown on the
 // first server then); every other key then needs one.
 const FIRST_SERVER_FALLBACK_KEYS = ["raidhelper", "categoryIds"];
-// Server-bound keys with a global default besides (#924 bot language, #961 the
-// drawn pictures): without an active server they write that default (full admins
-// only, updateSettings).
-const GLOBAL_DEFAULT_KEYS = ["botLanguage", "discordVisuals"];
+// #1169: the global defaults of the bot language and the drawn pictures have their own keys
+// (botLanguageDefault/discordVisualsDefault); botLanguage/discordVisuals are the active server's only.
 
 /**
  * The server a PATCH of server-bound settings writes to — guarded against a
@@ -467,9 +442,9 @@ const GLOBAL_DEFAULT_KEYS = ["botLanguage", "discordVisuals"];
  * (`serverSettingsGuildId`, GET's `activeGuildId`, "" when none was active)
  * with every server-bound key, and a mismatch is refused with 409 instead of
  * overwriting.
- * Without an active server a key of GLOBAL_DEFAULT_KEYS writes the global
- * default (`global: true`); removing a server's own value (null) needs one.
- * @returns {{ guildId: string, global: boolean } | { status: number, code: string, message: string } | null}
+ * Without an active server only FIRST_SERVER_FALLBACK_KEYS write (to the first
+ * server); every other key needs one.
+ * @returns {{ guildId: string } | { status: number, code: string, message: string } | null}
  *   null when the body holds no server-bound key
  */
 function serverSettingsTarget(req, body, config) {
@@ -480,12 +455,9 @@ function serverSettingsTarget(req, body, config) {
         return { status: 409, code: "server_switched", message: "Der Discord-Server wurde gewechselt – bitte die Seite neu laden." };
     }
     const noServer = { status: 400, code: "no_active_server", message: "Kein aktiver Discord-Server." };
-    if (active) return { guildId: active, global: false };
-    if (GLOBAL_DEFAULT_KEYS.some((k) => body[k] === null)) return noServer;
-    const rest = keys.filter((k) => !GLOBAL_DEFAULT_KEYS.includes(k));
-    if (!rest.length) return { guildId: "", global: true };
-    const fallback = rest.every((k) => FIRST_SERVER_FALLBACK_KEYS.includes(k)) ? String(firstServerId(config) || "") : "";
-    return fallback ? { guildId: fallback, global: true } : noServer;
+    if (active) return { guildId: active };
+    const fallback = keys.every((k) => FIRST_SERVER_FALLBACK_KEYS.includes(k)) ? String(firstServerId(config) || "") : "";
+    return fallback ? { guildId: fallback } : noServer;
 }
 
 /** GET /api/settings — config + raidsheets + the active guild's roles/categories. */
@@ -1231,9 +1203,6 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     // checked before anything else, so a stale tab changes nothing at all
     const server = serverSettingsTarget(req, body, getConfig());
     if (server && server.status) return error(res, server.status, server.code, server.message);
-    // #924: without an active server the language is the default of every server - full admins only
-    const writesDefault = !!(server && server.global) && GLOBAL_DEFAULT_KEYS.some((k) => body[k] !== undefined);
-    if (writesDefault && !requireFullAdmin(req, res)) return;
     const partial = {};
     // global: the full-admin roles count on every server
     if (body.adminRoleIds !== undefined) partial.adminRoleIds = asStringArray(body.adminRoleIds);
@@ -1256,29 +1225,13 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     // normalises the result, so a PATCH of one channel keeps both servers.
     if (body.discordServers !== undefined && body.discordServers && typeof body.discordServers === "object") {
         partial.discordServers = {};
-        // The old dialog's `eventGuilds` list is gone with #891, the two global channels
-        // with #924: a tab still open on them must not overwrite what it knows nothing about.
-        if (body.discordServers.eventGuilds !== undefined || SERVER_CHANNEL_FIELDS.some((k) => body.discordServers[k] !== undefined)) {
-            return error(res, 400, "invalid_discord_servers", "Veraltetes Format – bitte die Seite neu laden.");
-        }
-        const stored = getConfig();
-        const checked = checkServersAndLinks(body.discordServers, stored.discordServers || {});
+        // Retired parts a tab still open on an old page may send - the `eventGuilds` list (#891), the two
+        // global channels (#924) and the signup channels per server (`channels`, moved to the server's own
+        // settings with #1169) - are ignored like RETIRED_FIELDS: only servers and links are read.
+        const checked = checkServersAndLinks(body.discordServers, getConfig().discordServers || {});
         if (checked.error) return error(res, 400, "invalid_discord_servers", checked.error);
         if (checked.servers) partial.discordServers.servers = checked.servers;
         if (checked.links) partial.discordServers.links = checked.links;
-        // #924: the signup channels per server, for the servers known after this save.
-        if (body.discordServers.channels !== undefined) {
-            const storedBlock = stored.discordServers || {};
-            const known = serverSettingGuildIds(
-                { servers: checked.servers || storedBlock.servers || [], links: checked.links || storedBlock.links || [] }, stored.guildId || "",
-            );
-            const channels = checkServerChannels(body.discordServers.channels, known);
-            if (channels.error) return error(res, 400, "invalid_discord_servers", channels.error);
-            // merged per server: rights sent in the same body (above) must not get lost
-            const servers = { ...(partial.serverSettings || {}) };
-            for (const [gid, block] of Object.entries(channels.channels || {})) servers[gid] = { ...(servers[gid] || {}), ...block };
-            partial.serverSettings = servers;
-        }
         if (!Object.keys(partial.discordServers).length) delete partial.discordServers;
     }
     if (body.trustedServers !== undefined) {
@@ -1288,17 +1241,12 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     }
     if (body.raidhelperServerId !== undefined) partial.raidhelperServerId = String(body.raidhelperServerId).trim();
     // #924: application channel, officer role, raid defaults and bot language belong to the active
-    // server — the one checked by serverSettingsTarget() (no first-server fallback for these).
-    // Without one the language goes to the global default (checked above).
+    // server — the one checked by serverSettingsTarget() (no first-server fallback for these,
+    // and without one it refuses them; the defaults go by their own keys below).
     const ownServer = serverDefaultsPatch(body);
     // #961 the drawn pictures: only the known switches, as booleans
     const sentVisuals = body.discordVisuals && typeof body.discordVisuals === "object" ? ownVisualsOf(body.discordVisuals) : null;
-    if (writesDefault) {
-        if (body.botLanguage !== undefined) partial.botLanguage = ownServer.botLanguage;
-        delete ownServer.botLanguage;
-        // the global default, merged per switch by the store
-        if (sentVisuals) partial.discordVisuals = sentVisuals;
-    } else if (body.discordVisuals === null) {
+    if (body.discordVisuals === null) {
         // "use the default again": the server's own switches go (serverSettingsTarget checked there is a server)
         ownServer.discordVisuals = undefined;
     } else if (sentVisuals && server && server.guildId) {

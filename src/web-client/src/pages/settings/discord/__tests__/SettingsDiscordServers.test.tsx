@@ -501,7 +501,7 @@ describe("Discord-Server: Tarif", () => {
         expect(within(cell).getByText("abgelaufen")).toBeInTheDocument();
     });
 
-    it("saves a changed plan from the server dialog before the server itself", async () => {
+    it("saves the server first and the changed plan after it, then closes", async () => {
         vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
         vi.mocked(api.saveServerPlan).mockResolvedValue(plansView({ plan: "plus" }));
         render();
@@ -511,11 +511,14 @@ describe("Discord-Server: Tarif", () => {
         fireEvent.change(within(dialog).getByLabelText("Tarif", { selector: "select" }), { target: { value: "plus" } });
         fireEvent.change(within(dialog).getByLabelText("Notiz"), { target: { value: "  bis Juni  " } });
         fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
-        await waitFor(() => expect(api.updateSettings).toHaveBeenCalled());
-        expect(api.saveServerPlan).toHaveBeenCalledWith({ guildId: "10001", plan: "plus", until: "", note: "bis Juni" });
+        await waitFor(() => expect(api.saveServerPlan).toHaveBeenCalledWith({ guildId: "10001", plan: "plus", until: "", note: "bis Juni" }));
+        const serverOrder = vi.mocked(api.updateSettings).mock.invocationCallOrder[0];
+        const planOrder = vi.mocked(api.saveServerPlan).mock.invocationCallOrder[0];
+        expect(serverOrder).toBeLessThan(planOrder);
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     });
 
-    it("keeps the server unsaved when the plan cannot be saved", async () => {
+    it("says the server was saved but the plan was not, and keeps the dialog open", async () => {
         vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
         vi.mocked(api.saveServerPlan).mockRejectedValue(new Error("kaputt"));
         render();
@@ -524,8 +527,35 @@ describe("Discord-Server: Tarif", () => {
         const dialog = await screen.findByRole("dialog");
         fireEvent.change(within(dialog).getByLabelText("Tarif", { selector: "select" }), { target: { value: "plus" } });
         fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
-        await waitFor(() => expect(api.saveServerPlan).toHaveBeenCalled());
-        expect(api.updateSettings).not.toHaveBeenCalled();
+        expect(await screen.findByText("Server gespeichert, Tarif nicht: kaputt")).toBeInTheDocument();
+        expect(api.updateSettings).toHaveBeenCalled();
+        expect(screen.getByRole("dialog")).toBeInTheDocument();
+    });
+
+    it("sends no plan when the server cannot be saved", async () => {
+        vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
+        vi.mocked(api.updateSettings).mockRejectedValue(new Error("Server kaputt"));
+        render();
+        await waitFor(() => expect(document.querySelector("td .srv-plan")).not.toBeNull());
+        fireEvent.click(await screen.findByRole("button", { name: "Server bearbeiten" }));
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.change(within(dialog).getByLabelText("Tarif", { selector: "select" }), { target: { value: "plus" } });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
+        await waitFor(() => expect(api.updateSettings).toHaveBeenCalled());
+        expect(api.saveServerPlan).not.toHaveBeenCalled();
+        expect(screen.getByRole("dialog")).toBeInTheDocument();
+    });
+
+    it("fills the plan fields when the plans arrive after the dialog opened", async () => {
+        vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
+        let resolvePlans: (v: api.ServerPlansView) => void = () => undefined;
+        vi.mocked(api.getServerPlans).mockReturnValue(new Promise((res) => { resolvePlans = res; }));
+        render();
+        fireEvent.click(await screen.findByRole("button", { name: "Server bearbeiten" }));
+        const dialog = await screen.findByRole("dialog");
+        expect(within(dialog).queryByLabelText("Tarif", { selector: "select" })).toBeNull();
+        resolvePlans(plansView({ plan: "plus" }));
+        expect(await within(dialog).findByLabelText("Tarif", { selector: "select" })).toHaveValue("plus");
     });
 
     it("sends no plan when it stays as it was", async () => {
@@ -539,10 +569,13 @@ describe("Discord-Server: Tarif", () => {
         expect(api.saveServerPlan).not.toHaveBeenCalled();
     });
 
-    it("shows a dash and no plan fields while the plans cannot be read", async () => {
+    it("shows why the plans are missing, and no plan fields", async () => {
         vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
         vi.mocked(api.getServerPlans).mockRejectedValue(new Error("nope"));
         render();
+        const alert = await screen.findByRole("alert");
+        expect(within(alert).getByText("Tarife nicht geladen")).toBeInTheDocument();
+        expect(within(alert).getByText("nope")).toBeInTheDocument();
         fireEvent.click(await screen.findByRole("button", { name: "Server bearbeiten" }));
         const dialog = await screen.findByRole("dialog");
         expect(within(dialog).queryByLabelText("Tarif", { selector: "select" })).toBeNull();

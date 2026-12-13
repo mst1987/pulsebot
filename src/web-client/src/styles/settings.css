@@ -368,6 +368,7 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 .conn-form { display: flex; flex-direction: column; gap: 16px; }
 .conn-status { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; font-size: 13.5px; border: 1px solid var(--line); background: var(--panel2); }
 .conn-status.mid { background: var(--medium-bg); border-color: color-mix(in srgb, var(--medium) 35%, transparent); }
+.conn-status.bad { background: var(--high-bg); border-color: color-mix(in srgb, var(--high) 35%, transparent); margin-bottom: 10px; overflow-wrap: anywhere; }
 .conn-status .badge { flex: 0 0 auto; }
 .secret-row { display: flex; gap: 8px; align-items: center; }
 .secret-row > .btn, .secret-row > .ibtn { flex: 0 0 auto; }
