@@ -58,7 +58,6 @@
         "attendance": "Your attendance",
         "roster": "In the roster",
         "loot": "Loot",
-        "dungeons": "Dungeon best times",
         "loading": "loading",
         "loadError": "could not be loaded",
         "professions": "Professions",
@@ -370,34 +369,6 @@
             "other": "All {count} items in the history"
         },
         "itemFallback": "Item {id}"
-    },
-    "dungeons": {
-        "badge": "LevelHelper",
-        "badgeTip": "From the LevelHelper addon",
-        "badgeSub": "The sync tool uploads runs and achievement points. Matched by name and realm.",
-        "points": "Achievement points",
-        "pointsSum": "{points} achievement points",
-        "pointsRank": "Place {rank} of {count}",
-        "pointsNone": "not read yet",
-        "medals": "Medals",
-        "medal": "{count} {medal}",
-        "runs": {
-            "one": "{count} run",
-            "other": "{count} runs"
-        },
-        "fromRuns": {
-            "one": "from {count} run",
-            "other": "from {count} runs"
-        },
-        "fastest": "Your fastest runs",
-        "record": "Guild record",
-        "place": "Place {place} in the guild",
-        "solo": "solo",
-        "withOthers": {
-            "one": "with {count} other",
-            "other": "with {count} others"
-        },
-        "open": "Open best times"
     },
     "all": {
         "loading": "Loading all characters …",

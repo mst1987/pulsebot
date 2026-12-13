@@ -202,10 +202,6 @@ const CONFIG_DEFAULTS = {
     // and the raid's picture as the cover of the Discord server event (discordEventCover.js).
     // On unless switched off; off, the message is drawn as before at its next redraw.
     discordVisuals: { ...DISCORD_VISUALS_DEFAULT },
-    // "Neue Gildenrekorde posten" (Einstellungen -> Dungeon-Bestzeiten): a gold
-    // run of the LevelHelper addon that is now the fastest of its dungeon goes
-    // into `channelId` as a card (services/dungeons/dungeonRecords.js). Off by default.
-    dungeonRecords: { post: false, channelId: "" },
     // The top items are per server and game version since #952:
     // serverSettings[guildId].topItems (services/loot/topItems.js). The global
     // list of before stays as `topItemsLegacy` for one release (legacyTopItems).
@@ -333,13 +329,6 @@ function normalizeCategoryRaidTemplate(raw) {
 function normalizeDiscordVisuals(raw) {
     const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
     return Object.fromEntries(Object.keys(DISCORD_VISUALS_DEFAULT).map((key) => [key, src[key] !== false]));
-}
-
-/** `{ post, channelId }`: post only a literal true, the channel only a snowflake. */
-function normalizeDungeonRecords(raw) {
-    const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-    const channelId = String(src.channelId === undefined || src.channelId === null ? "" : src.channelId).trim();
-    return { post: src.post === true, channelId: /^\d{17,20}$/.test(channelId) ? channelId : "" };
 }
 
 /** "de" | "en"; anything else is the default, German. */
@@ -1109,9 +1098,20 @@ function withoutGlobalFields924(stored) {
     return out;
 }
 
+// Fields of removed features: a stored one drops out on load and with it at the next save
+// (`dungeonRecords`: the dungeon record post, gone with the dungeon best times 13.12.2026).
+const RETIRED_FIELDS = Object.freeze(["dungeonRecords"]);
+
+function withoutRetiredFields(stored) {
+    if (!RETIRED_FIELDS.some((key) => key in stored)) return stored;
+    const out = { ...stored };
+    for (const key of RETIRED_FIELDS) delete out[key];
+    return out;
+}
+
 /** A stored config.json merged over the defaults, every field in its final shape. */
 function normalizeConfig(raw) {
-    const stored = withoutGlobalTopItems(withoutGlobalFields924(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}));
+    const stored = withoutRetiredFields(withoutGlobalTopItems(withoutGlobalFields924(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {})));
     const discordServers = normalizeDiscordServers(stored.discordServers, { fallbackGuildId: String(stored.guildId || "").trim() || CONFIG_DEFAULTS.guildId });
     const homeGuildId = (discordServers.servers[0] && discordServers.servers[0].guildId)
         || String(stored.guildId || "").trim() || CONFIG_DEFAULTS.guildId;
@@ -1169,7 +1169,6 @@ function normalizeConfig(raw) {
         botLanguage: normalizeBotLanguage(stored.botLanguage),
         versionLaunch: normalizeVersionLaunch(stored.versionLaunch),
         discordVisuals: normalizeDiscordVisuals(stored.discordVisuals),
-        dungeonRecords: normalizeDungeonRecords(stored.dungeonRecords),
         ...legacyTopItems(stored),
         roleSync: normalizeRoleSync(stored.roleSync, roleSyncContext(discordServers, (stored.discordServers || {}).talkGuildId)),
         categoryReminders: normalizeCategoryReminders(stored.categoryReminders),
@@ -1187,6 +1186,6 @@ module.exports = {
     normalizeCategorySignupNotes, normalizeCategorySignupCharacters, normalizeCategorySignupSource, configuredCategoryIds, signupSourcesOf,
     normalizeRaidhelperRetirement, normalizeVersionLaunch, VERSION_LAUNCH_MANUAL, normalizeCategorySheets, normalizeCategoryPlanning, normalizeCategoryRoles,
     normalizeMainVersion, normalizeCategoryVersion, normalizeCategoryEras, normalizeVersionSettings, normalizeBotLanguage,
-    normalizeDiscordVisuals, DISCORD_VISUALS_DEFAULT, normalizeDungeonRecords,
+    normalizeDiscordVisuals, DISCORD_VISUALS_DEFAULT,
     normalizeCategoryTempVoice, tempVoiceSettings, categoryTempVoiceFor,
 };

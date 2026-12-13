@@ -56,8 +56,8 @@ function data(p: RaiderProfile = profile(), professions = { professions: [], ski
 }
 
 const raiding = (lootCouncil: boolean): ProfileRaiding => ({
-    versionId: "tbc", dungeonTimes: false, rosters: [],
-    characters: { borka: { loot: { count: 0, lastAt: 0, items: [] }, dungeons: null, lootCouncil } },
+    versionId: "tbc", rosters: [],
+    characters: { borka: { loot: { count: 0, lastAt: 0, items: [] }, lootCouncil } },
 });
 
 /** The server's answer to a save: the patch applied as the store would (only what this suite sends). */

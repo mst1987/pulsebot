@@ -636,7 +636,7 @@ describe("the save bar", () => {
         await waitFor(() => expect(api.updateSettings).toHaveBeenCalledTimes(1));
         const body = vi.mocked(api.updateSettings).mock.calls[0][0];
         // #957: neither what every server shares - the API wants a full admin for those
-        for (const field of ["adminRoleIds", "rolePermissions", "baseAccess", "userPermissions", "blizzard", "mainVersion", "hideOtherVersions", "versionSettings", "dungeonRecords"]) {
+        for (const field of ["adminRoleIds", "rolePermissions", "baseAccess", "userPermissions", "blizzard", "mainVersion", "hideOtherVersions", "versionSettings"]) {
             expect({ field, sent: field in body }).toEqual({ field, sent: false });
         }
         expect(body.raidDefaults).toEqual({ channelId: "ch1" });
@@ -648,18 +648,21 @@ describe("the save bar", () => {
 
     it("sends what every server shares only from Alle Server › Einstellungen (#957)", async () => {
         const user = userEvent.setup();
-        renderPage(<SettingsPage scope="all" />, { route: "/settings/all?section=dungeons" });
-        await user.click(await screen.findByRole("switch", { name: /Gildenrekorde/ }));
+        const gameVersions = [{ id: "tbc", label: "TBC Anniversary", short: "TBC" }, { id: "forever", label: "WoW Forever", short: "Forever" }];
+        vi.mocked(api.getSettings).mockResolvedValue(settings({ gameVersions }));
+        renderPage(<SettingsPage scope="all" />, { route: "/settings/all?section=spielversion" });
+        await user.click(within(await screen.findByRole("radiogroup", { name: "Hauptversion" })).getByRole("radio", { name: "Forever" }));
         // the head names the page it is on, not System › Einstellungen
-        expect(screen.getByText(/^Alle Server › Module/)).toBeInTheDocument();
+        expect(screen.getAllByText(/^Alle Server › /).length).toBeGreaterThan(0);
         expect(screen.queryByText(/^Einstellungen › /)).toBeNull();
         await user.click(screen.getByRole("button", { name: "Speichern" }));
         await waitFor(() => expect(api.updateSettings).toHaveBeenCalledTimes(1));
         const body = vi.mocked(api.updateSettings).mock.calls[0][0];
-        for (const field of ["mainVersion", "hideOtherVersions", "versionSettings", "dungeonRecords"]) {
+        for (const field of ["mainVersion", "hideOtherVersions", "versionSettings"]) {
             expect({ field, sent: field in body }).toEqual({ field, sent: true });
         }
-        expect(body.dungeonRecords).toMatchObject({ post: true });
+        // the retired dungeon record post is never sent again
+        expect("dungeonRecords" in body).toBe(false);
     });
 
     it("sends the whole sheet map, so clearing a url removes the assignment", async () => {
@@ -1025,7 +1028,7 @@ describe("Spielversion (#541)", () => {
         await waitFor(() => expect(api.updateSettings).toHaveBeenCalledTimes(1));
         const body = vi.mocked(api.updateSettings).mock.calls[0][0];
         expect(body).toMatchObject({ categoryVersion: { cat1: "forever" }, serverSettingsGuildId: expect.any(String) });
-        for (const field of ["mainVersion", "hideOtherVersions", "versionSettings", "dungeonRecords", "adminRoleIds"]) {
+        for (const field of ["mainVersion", "hideOtherVersions", "versionSettings", "adminRoleIds"]) {
             expect({ field, sent: field in body }).toEqual({ field, sent: false });
         }
     });

@@ -48,7 +48,7 @@ const { normalizeAddonList, defaultAddons } = require("../../../services/addons/
 const { VERSIONS, hasRealms } = require("../../../config/gameVersions");
 const versionSettings = require("../../../services/versions/versionSettings");
 const { capabilityMatrix } = require("../../../services/versions/versionCapabilities");
-const { isVersionFeature, normalizeDisabled } = require("../../../config/versionFeatures");
+const { isVersionFeature, isRetiredVersionFeature, normalizeDisabled } = require("../../../config/versionFeatures");
 const { mainVersionFor, knownVersion } = require("../../../services/versions/mainVersion");
 const { logChannelsOf, logChannelsFromBody } = require("../../../services/logcheck/logChannelSettings");
 const { wclGuildsOf, wclGuildsFromBody } = require("../../../services/logcheck/wclGuildSettings");
@@ -259,12 +259,12 @@ const FULL_ADMIN_KEYS = [...ACCESS_KEYS, ...CREDENTIAL_KEYS, ...GUILD_KEYS, ...T
 
 // #957: what every server shares and only Alle Server › Einstellungen edits - the
 // Battle.net connection, the main version (and hiding the others), the settings
-// per version, the dungeon record post. Every settings user reads them (the pages
+// per version. Every settings user reads them (the pages
 // need the versions), but only a full admin writes them: one server's orga must
 // not change what all servers use. The client leaves them out on System › Einstellungen.
 // `guildId` (#1072): the fallback home server, which no page sends; whoever moves it
 // decides which server counts as the home of everything without a server of its own.
-const SHARED_WRITE_KEYS = ["blizzard", "mainVersion", "hideOtherVersions", "versionSettings", "dungeonRecords", "guildId"];
+const SHARED_WRITE_KEYS = ["blizzard", "mainVersion", "hideOtherVersions", "versionSettings", "guildId"];
 
 // #1073 part B: what a settings writer bound to the active server (settingsBound: the server-admin
 // rank, anybody on a server without the mark) may send in a PATCH. A list of what is allowed,
@@ -1072,7 +1072,8 @@ function versionSettingsPatch(raw) {
         // The features switched off (#761): a list of known feature ids, sent whole.
         if (block.disabled !== undefined) {
             const list = Array.isArray(block.disabled) ? block.disabled : null;
-            const unknown = list ? list.find((f) => !isVersionFeature(f)) : "";
+            // a retired feature (an old tab, a stored list of before) drops out silently
+            const unknown = list ? list.find((f) => !isVersionFeature(f) && !isRetiredVersionFeature(f)) : "";
             if (!list || unknown !== undefined) {
                 return { error: unknown ? `${v.label}: unbekannte Funktion „${unknown}“.` : `${v.label}: disabled ist ungültig.`, field: "disabled", versionId: v.id };
             }
@@ -1370,12 +1371,7 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     }
     if (body.hideOtherVersions !== undefined) partial.hideOtherVersions = body.hideOtherVersions === true;
     // The drawn pictures in bot messages (#961): per server or the global default - written above with the server's values.
-    // Dungeon records (Einstellungen -> Dungeon-Bestzeiten): only the two fields, merged and checked by the store.
-    if (body.dungeonRecords !== undefined && body.dungeonRecords && typeof body.dungeonRecords === "object") {
-        partial.dungeonRecords = {};
-        if (typeof body.dungeonRecords.post === "boolean") partial.dungeonRecords.post = body.dungeonRecords.post;
-        if (body.dungeonRecords.channelId !== undefined) partial.dungeonRecords.channelId = String(body.dungeonRecords.channelId || "").trim();
-    }
+    // `dungeonRecords` from an old tab (the dungeon best times are gone, 13.12.2026) is ignored, not refused.
     // Per version (#542): only the versions and fields sent, merged by the store.
     if (body.versionSettings !== undefined) {
         const patch = versionSettingsPatch(body.versionSettings);

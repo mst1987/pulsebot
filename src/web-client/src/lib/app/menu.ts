@@ -59,8 +59,8 @@ export type MenuEntry = {
     feature?: string;
     /**
      * a game-version feature (src/config/versionFeatures.js): the entry is hidden while that feature is on for
-     * no version (session `versionFeatures`; "Dungeon-Bestzeiten" asks "dungeonTimes"). The page itself still
-     * answers per version.
+     * no version (session `versionFeatures`; no entry asks for one today). The page itself still answers per
+     * version.
      */
     versionFeature?: string;
 };

@@ -46,13 +46,12 @@ import { categoryVersionsToSave, isVersionSwitch, savedCategoryVersion, switchFi
 import HideOtherVersionsCard from "./versions/HideOtherVersionsCard";
 import BotLanguageCard from "./discord/BotLanguageCard";
 import DiscordVisualsCard from "./discord/DiscordVisualsCard";
-import DungeonRecordsCard from "./DungeonRecordsCard";
 import VersionFeaturesCard from "./versions/VersionFeaturesCard";
 import VersionLaunchCard from "./versions/VersionLaunchCard";
 import ServerVersionLinksSection from "./versions/ServerVersionLinksSection";
 import TopItemsSection from "./versions/TopItemsSection";
 import SettingsTwitch from "./discord/SettingsTwitch";
-import { featureOffInDraft, withDisabled } from "../../lib/settings/versionFeatures";
+import { withDisabled } from "../../lib/settings/versionFeatures";
 import { useContentVersion } from "../../hooks/useContentVersion";
 import { XIcon, SaveIcon } from "../../components/ui/icons/icons";
 
@@ -259,8 +258,6 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
             // #541 the main version, #563 only the main version everywhere while it is on
             mainVersion: draft.mainVersion,
             hideOtherVersions: draft.hideOtherVersions,
-            // the dungeon record post: both fields, merged on the server
-            dungeonRecords: draft.dungeonRecords,
             // #542: every version's block, merged per field on the server; a wrong value comes back as 400 with its field.
             // #761: with each version's features switched off, sent whole.
             versionSettings: withDisabled(draft.versionSettings, draft.versionDisabled),
@@ -310,7 +307,7 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
             categoryVersion: categoryVersionsToSave(draft.categoryVersion, draft.categoryIds, draft.mainVersion),
             // #738: what the switch dialog chose for a switched category's series.
             categorySwitchFixes: switchFixesToSend(draft.categorySwitchFixes, data.config, draft.categoryVersion),
-            // The shared keys (main version, versions, dungeons) are not sent here: the API
+            // The shared keys (main version, versions) are not sent here: the API
             // wants a full admin for them, so a settings writer of one server saves without them.
             // Sent whole: the store replaces the map, so clearing a url is
             // what removes that category's sheet.
@@ -728,18 +725,6 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                         value={data.raidhelper || null}
                         activeGuildId={data.activeGuildId}
                         onSaved={(raidhelper) => setData({ ...data, raidhelper, raidhelperActive: raidhelper.active })}
-                    />
-                </>
-            );
-
-            case "dungeons": return (
-                <>
-                    {head(activeSection)}
-                    <DungeonRecordsCard
-                        value={draft.dungeonRecords}
-                        channels={channels}
-                        onChange={(dungeonRecords) => patch({ dungeonRecords })}
-                        featureOff={featureOffInDraft(data.versionCapabilities, "dungeonTimes", draft)}
                     />
                 </>
             );

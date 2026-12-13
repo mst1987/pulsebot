@@ -1,18 +1,15 @@
-import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import type { ProfileDungeons, ProfileLoot, ProfileRosterMembership } from "../../api";
-import { Badge, buttonClass, WowIcon } from "../../components/ui";
+import type { ProfileLoot, ProfileRosterMembership } from "../../api";
+import { buttonClass, WowIcon } from "../../components/ui";
 import { ItemIcon } from "../../components/loot/LootBadges";
 import { LootResponseBadge } from "../../components/loot/LootTable";
 import { formatDayDate } from "../../lib/format";
 import { itemQualityProps } from "../../lib/wow/itemQuality";
-import { locale, useT } from "../../i18n";
-import { formatSeconds } from "../dungeons/dungeonView";
+import { useT } from "../../i18n";
 import { type Fold, FoldPart } from "./ProfileParts";
 
-// The parts under a character's card on its tab of "Mein Profil": the roster,
-// the loot and - only where the LevelHelper addon reported the character (WoW
-// Forever) - the dungeon runs. Each a calm fold with a one-line summary; the
+// The parts under a character's card on its tab of "Mein Profil": the roster
+// and the loot. Each a calm fold with a one-line summary; the
 // data comes from GET /api/profile/raiding (services/characters/profileRaiding.js),
 // read only. What the character wears and what to take to a raid are the
 // "Gearcheck" and "Raidvorbereitung" parts (GearCheckParts.tsx), only where the
@@ -23,9 +20,6 @@ import { type Fold, FoldPart } from "./ProfileParts";
 export type Loaded<T> = T | "loading" | "failed";
 
 const isReady = <T,>(v: Loaded<T>): v is T => v !== "loading" && v !== "failed";
-
-/** 1240 -> "1.240" / "1,240". */
-const num = (n: number) => n.toLocaleString(locale());
 
 const dateOf = (iso: string | null) => (iso ? formatDayDate(Date.parse(iso)) : "");
 
@@ -123,78 +117,6 @@ export function LootPart({ name, loot, fold, onFold, historyLink }: {
                     )}
                 </>
             )}
-        </FoldPart>
-    );
-}
-
-/** A medal as a small square in its colour plus the word. */
-function MedalMark({ medal }: { medal: "gold" | "silver" | "bronze" }) {
-    const t = useT();
-    return <span className="pf-medal" data-medal={medal}><i aria-hidden="true" />{t(`dungeons.medal.${medal}`)}</span>;
-}
-
-function Tile({ label, children }: { label: string; children: ReactNode }) {
-    return (
-        <div className="pf-tile">
-            <span className="kicker">{label}</span>
-            {children}
-        </div>
-    );
-}
-
-/**
- * "Dungeon-Bestzeiten": the LevelHelper data of this character - points with
- * their place, medals, the fastest run per dungeon. The caller renders it only
- * when there is data (`dungeons` not null): no empty state, no block in TBC.
- */
-export function DungeonPart({ dungeons, fold, onFold }: { dungeons: ProfileDungeons; fold: Fold[]; onFold: (id: Fold) => void }) {
-    const t = useT();
-    const summary = [
-        dungeons.points !== null ? t("profile.dungeons.pointsSum", { points: num(dungeons.points) }) : "",
-        t("profile.dungeons.runs", { count: dungeons.runs }),
-        dungeons.medals.gold ? t("profile.dungeons.medal", { count: dungeons.medals.gold, medal: t("dungeons.medal.gold") }) : "",
-    ].filter(Boolean).join(" · ");
-    return (
-        <FoldPart
-            id="dungeons" open={fold} onToggle={onFold} title={t("profile.fold.dungeons")} summary={summary}
-            badge={<Badge tip={t("profile.dungeons.badgeTip")} tipSub={t("profile.dungeons.badgeSub")}>{t("profile.dungeons.badge")}</Badge>}
-        >
-            <div className="pf-tiles">
-                <Tile label={t("profile.dungeons.points")}>
-                    <b className="pf-big">{dungeons.points !== null ? num(dungeons.points) : "–"}</b>
-                    <span className="pf-muted">
-                        {dungeons.pointsRank !== null ? t("profile.dungeons.pointsRank", { rank: dungeons.pointsRank, count: dungeons.characters }) : t("profile.dungeons.pointsNone")}
-                    </span>
-                </Tile>
-                <Tile label={t("profile.dungeons.medals")}>
-                    <span className="pf-medals">
-                        {(["gold", "silver", "bronze"] as const).map((m) => (
-                            <span key={m} className="pf-medal-count"><MedalMark medal={m} /><b>{dungeons.medals[m]}</b></span>
-                        ))}
-                    </span>
-                    <span className="pf-muted">{t("profile.dungeons.fromRuns", { count: dungeons.runs })}</span>
-                </Tile>
-            </div>
-            {dungeons.best.length > 0 && (
-                <div className="pf-runs">
-                    <span className="kicker">{t("profile.dungeons.fastest")}</span>
-                    {dungeons.best.map((r) => {
-                        const meta = [
-                            r.place === 1 ? t("profile.dungeons.record") : t("profile.dungeons.place", { place: r.place }),
-                            r.others ? t("profile.dungeons.withOthers", { count: r.others }) : t("profile.dungeons.solo"),
-                            r.finishedAt ? formatDayDate(r.finishedAt) : "",
-                        ].filter(Boolean).join(" · ");
-                        return (
-                            <div key={r.dungeon} className="pf-run">
-                                {r.medal ? <MedalMark medal={r.medal} /> : <span className="pf-medal pf-medal-none" data-tip={t("dungeons.medal.noneTip")}>{t("dungeons.medal.none")}</span>}
-                                <span className="pf-run-main"><b>{r.dungeon}</b><span className="pf-muted">{meta}</span></span>
-                                <b className="pf-run-time">{formatSeconds(r.seconds)}</b>
-                            </div>
-                        );
-                    })}
-                </div>
-            )}
-            <Link className={buttonClass("ghost", "sm", false, "pf-fold-link")} to="/roster/dungeons">{t("profile.dungeons.open")}</Link>
         </FoldPart>
     );
 }

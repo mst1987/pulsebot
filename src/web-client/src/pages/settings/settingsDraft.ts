@@ -76,8 +76,6 @@ export type Draft = {
     discordVisualsDefault: Record<DiscordVisualKey, boolean>;
     /** Whether the active server keeps its own picture switches; off = it follows the default. */
     discordVisualsOwn: boolean;
-    /** "Neue Gildenrekorde posten" (Dungeon-Bestzeiten): off by default. */
-    dungeonRecords: { post: boolean; channelId: string };
     /** Settings per game version (#542), every version the server sent. */
     versionSettings: Record<string, VersionSettingsBlock>;
     /** The features switched off per version (#761, "Funktionen je Version"), sent inside versionSettings. */
@@ -166,7 +164,6 @@ export function toDraft(config: AdminConfig, guildId = ""): Draft {
         discordVisuals: discordVisualsOf(config.discordVisuals),
         discordVisualsDefault: discordVisualsOf(config.discordVisualsDefault || config.discordVisuals),
         discordVisualsOwn: config.discordVisualsOwn === true,
-        dungeonRecords: { post: config.dungeonRecords?.post === true, channelId: config.dungeonRecords?.channelId || "" },
         versionSettings: Object.fromEntries(Object.entries(config.versionSettings || {}).map(([id, block]) => [id, blockOf(block)])),
         versionDisabled: disabledFromConfig(config.versionSettings),
     };

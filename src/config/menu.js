@@ -26,7 +26,7 @@
 //   versionFeature — optional: a game-version feature (config/versionFeatures.js);
 //              the entry is hidden while that feature is on for no version
 //              (versionCapabilities.featuresOnAnywhere, GET /api/session
-//              `versionFeatures`) — "Dungeon-Bestzeiten" asks "dungeonTimes"
+//              `versionFeatures`)
 const MENU = require("./menu.json");
 
 const ICON_BASE = "https://wow.zamimg.com/images/wow/icons";
