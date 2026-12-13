@@ -1,4 +1,4 @@
-// Einstellungen → Server → Raid-Helper (#291, per server since #927): the switch-over checklist,
+// Server-Einstellungen → Quellen (#291, per server since #927): the switch-over checklist,
 // the spec-history import and the switch that stops asking Raid-Helper. Full
 // admins only — switching a foreign system off is a decision about a whole server.
 const { ok, error } = require("../../http/apiResponse");

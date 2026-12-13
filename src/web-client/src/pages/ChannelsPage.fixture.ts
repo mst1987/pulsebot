@@ -24,7 +24,7 @@ export function purpose(over: Partial<ChannelPurpose> & Pick<ChannelPurpose, "id
         kind: "channel",
         multiple: false,
         need: "send",
-        section: "raids",
+        section: "kanaele",
         hint: `Wofür ${over.label} gut ist.`,
         ids: [],
         items: [],
@@ -56,19 +56,19 @@ export function channelsData(over: Partial<ChannelsData> = {}): ChannelsData {
         ],
         purposes: [
             purpose({
-                id: "signup", label: "Raid-Anmeldung", key: "raidDefaults.channelId", section: "raids", ids: ["c-mi"],
+                id: "signup", label: "Raid-Anmeldung", key: "raidDefaults.channelId", section: "kanaele", ids: ["c-mi"],
                 items: [{ id: "c-mi", name: "mi-17-09-ssc", found: true, status: { tone: "ok", label: "Bot schreibt", tip: "" } }],
                 status: { tone: "ok", label: "Bot schreibt", tip: "" },
             }),
             purpose({
-                id: "applications", label: "Bewerbungen", key: "applicationChannelId", icon: "inv_misc_grouplooking", section: "recruitment", ids: ["c-app"],
+                id: "applications", label: "Bewerbungen", key: "applicationChannelId", icon: "inv_misc_grouplooking", section: "kanaele", ids: ["c-app"],
                 items: [{ id: "c-app", name: "bewerbungen", found: true, status: { tone: "ok", label: "Bot schreibt", tip: "" } }],
                 status: { tone: "ok", label: "Bot schreibt", tip: "" },
             }),
             purpose({ id: "bids", label: "Höchstgebote", key: "highestBidsChannelId", icon: "inv_misc_coin_01", section: "auction" }),
             purpose({
                 id: "categories", label: "Event-Kategorien", key: "categoryIds", icon: "achievement_boss_illidan", kind: "category", multiple: true, need: null,
-                section: "raids", ids: [RAIDS], items: [{ id: RAIDS, name: "Raids", found: true, status: { tone: "ok", label: "Event-Kategorie", tip: "" } }],
+                section: "kanaele", ids: [RAIDS], items: [{ id: RAIDS, name: "Raids", found: true, status: { tone: "ok", label: "Event-Kategorie", tip: "" } }],
                 status: { tone: "ok", label: "1 Kategorie", tip: "" },
             }),
         ],

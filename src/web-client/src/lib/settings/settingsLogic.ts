@@ -117,8 +117,11 @@ export type DraftShape = {
     applicationChannelId: string;
     categoryIds: string[];
     categoryRoles: Record<string, string[]>;
-    logChannels: { channelId: string; versionId?: string }[];
+    logChannels: { channelId: string; versionId?: string; intake?: boolean }[];
     raidChannelId: string;
+    /** The server's channel for "Vielleicht" / "Absagen" and its guild bank channel (#1169). */
+    signupNoteChannelId?: string;
+    guildBankChannelId?: string;
     categoryLootTool: Record<string, string>;
     /** The loot system per category; missing/"" = automatic from the loot addon. */
     categoryLootSystem?: Record<string, string>;
@@ -161,6 +164,11 @@ export type DraftShape = {
     botLanguageOwn?: boolean;
     /** The drawn pictures in bot messages (a test); missing switch = on. */
     discordVisuals?: Partial<Record<DiscordVisualKey, boolean>>;
+    /** Whether the active server keeps its own picture switches (#961). */
+    discordVisualsOwn?: boolean;
+    /** The defaults of all servers (#1169), edited under Bot & Verbund. */
+    botLanguageDefault?: "de" | "en";
+    discordVisualsDefault?: Partial<Record<DiscordVisualKey, boolean>>;
     /** Settings per version (#542): version id → { field → value }. */
     versionSettings?: Record<string, Record<string, string>>;
     /** The features switched off per version (#761). */
@@ -170,10 +178,12 @@ export type DraftShape = {
 export type ChangeNames = { role: NameOf; user: NameOf; area: NameOf; category: NameOf; version?: NameOf };
 
 // The draft field and the key of its label (translated when the line is built).
-const SIMPLE_FIELDS: ["officerRoleId" | "applicationChannelId" | "raidChannelId", string][] = [
+const SIMPLE_FIELDS: ["officerRoleId" | "applicationChannelId" | "raidChannelId" | "signupNoteChannelId" | "guildBankChannelId", string][] = [
     ["officerRoleId", "settings.page.officerRole"],
     ["applicationChannelId", "settings.page.appChannel"],
     ["raidChannelId", "settings.page.raidChannel"],
+    ["signupNoteChannelId", "settings.channelTable.note"],
+    ["guildBankChannelId", "settings.channelTable.bank"],
 ];
 
 /** The loot addon's name; "" = none. The addons themselves are proper names. */
@@ -317,7 +327,7 @@ function sameList(a: string[] | undefined, b: string[] | undefined): boolean {
  * another field must not write it at all.
  */
 export function logChannelsChanged(saved: Pick<DraftShape, "logChannels">, draft: Pick<DraftShape, "logChannels">): boolean {
-    const keys = (list: DraftShape["logChannels"] | undefined) => (list || []).map((c) => `${c.channelId}:${c.versionId ?? "*"}`);
+    const keys = (list: DraftShape["logChannels"] | undefined) => (list || []).map((c) => `${c.channelId}:${c.versionId ?? "*"}:${c.intake ? 1 : 0}`);
     return !sameList(keys(saved.logChannels), keys(draft.logChannels));
 }
 
@@ -450,6 +460,21 @@ export function draftChanges(saved: DraftShape, draft: DraftShape, names: Change
         if (was !== is) {
             out.push(t("settings.changes.discordVisuals", { name: t(`settings.discordVisuals.${key}`), state: t(is ? "settings.changes.on" : "settings.changes.off") }));
         }
+    }
+    // #1169: the own switches dropped or taken while they equal the default - no switch line above, but still a change
+    if (!!saved.discordVisualsOwn !== !!draft.discordVisualsOwn) {
+        out.push(t(draft.discordVisualsOwn ? "settings.changes.discordVisualsOwn" : "settings.changes.discordVisualsUseDefault"));
+    }
+    // #1169: the defaults of all servers (Bot & Verbund › Spielversionen)
+    for (const key of DISCORD_VISUAL_KEYS) {
+        const was = (saved.discordVisualsDefault || {})[key] !== false;
+        const is = (draft.discordVisualsDefault || {})[key] !== false;
+        if (was !== is) {
+            out.push(t("settings.changes.discordVisualsDefault", { name: t(`settings.discordVisuals.${key}`), state: t(is ? "settings.changes.on" : "settings.changes.off") }));
+        }
+    }
+    if ((saved.botLanguageDefault || "de") !== (draft.botLanguageDefault || "de")) {
+        out.push(t("settings.changes.botLanguageDefault", { value: t(draft.botLanguageDefault === "en" ? "settings.botLanguage.en" : "settings.botLanguage.de") }));
     }
     const langLabel = t(draft.botLanguage === "en" ? "settings.botLanguage.en" : "settings.botLanguage.de");
     if (saved.botLanguageOwn && !draft.botLanguageOwn) {
@@ -588,7 +613,7 @@ export function visibleConnections(canManageAccess: boolean): ConnectionId[] {
 }
 
 /**
- * The sidebar badge of "Verbindungen": how many visible connections are not set up. Twitch
+ * The sidebar badge of "Zugangsdaten": how many visible connections are not set up. Twitch
  * only counts once a streamer is entered: without one nothing is missing, the card still says so.
  */
 export function missingConnections(data: SettingsLike, tokens: unknown[] | null, canManageAccess: boolean): number {
@@ -810,6 +835,19 @@ export function remindersPatch(current: Record<string, ReminderRule>, categoryId
     if (!missingHours && !signedHours) delete next[categoryId];
     else next[categoryId] = { missingHours, signedHours };
     return { categoryReminders: next };
+}
+
+/**
+ * #1169: the categories whose reminders the server page lists - the Discord categories of the active
+ * server and its configured ones the bot no longer finds, never one shown on another server.
+ */
+export function serverReminderIds(
+    categories: { id: string }[],
+    missing: { categoryId: string }[],
+    otherServer: string[],
+): string[] {
+    const other = new Set(otherServer);
+    return [...new Set([...categories.map((c) => c.id), ...missing.map((m) => m.categoryId)])].filter((id) => !other.has(id));
 }
 
 // ---- raid list of a link (#257, #892) ----

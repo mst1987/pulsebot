@@ -133,6 +133,13 @@ describe("services/discord/discord — posting and updating the message under a 
         expect(await discord.logButtonExists("", "m1")).toBe(false);
     });
 
+    it("counts a stored message only on the given server", async () => {
+        const channel = dc.makeChannel({ id: "logch", guildId: "g1", messages: [{ id: "m1" }] });
+        discord.setClient(dc.makeClient({ channels: [channel], user: { id: "bot" } }));
+        expect(await discord.logButtonExists("logch", "m1", { guildId: "g1" })).toBe(true);
+        expect(await discord.logButtonExists("logch", "m1", { guildId: "g2" })).toBe(false);
+    });
+
     it("replies with the embed, pinging nobody, and edits a message (also an old plain-text one) into the embed", async () => {
         const old = { id: "m1", content: "📊 **Warcraft-Logs-Report erkannt**", edit: jest.fn(async () => {}) };
         const channel = dc.makeChannel({ id: "logch", messages: [old] });

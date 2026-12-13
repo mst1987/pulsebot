@@ -78,6 +78,7 @@ describe("save bar change list", () => {
         // the order does not count
         expect(logic.logChannelsChanged(base(), { ...base(), logChannels: [...base().logChannels].reverse() })).toBe(false);
         expect(logic.logChannelsChanged(base(), { ...base(), logChannels: [{ channelId: "l1", versionId: "forever" }, { channelId: "l2", versionId: "" }] })).toBe(true);
+        expect(logic.logChannelsChanged(base(), { ...base(), logChannels: base().logChannels.map((c, i) => (i === 0 ? { ...c, intake: true } : c)) })).toBe(true);
         // "Nach Log-Seite" ("") is not "Aus der Kategorie" (no version)
         expect(logic.logChannelsChanged(base(), { ...base(), logChannels: [{ channelId: "l1", versionId: "tbc" }, { channelId: "l2" }] })).toBe(true);
         expect(logic.logChannelsChanged(base(), { ...base(), logChannels: [] })).toBe(true);
@@ -155,6 +156,12 @@ describe("save bar change list", () => {
         const auto = base();
         auto.logChannels = [{ channelId: "l1" }, { channelId: "l2", versionId: "" }];
         expect(logic.draftChanges(base(), auto, names)).toEqual(["Log-Kanäle"]);
+    });
+
+    it("names the server's note and guild bank channels, a missing value counting as empty (#1169)", () => {
+        const draft = { ...base(), signupNoteChannelId: "n1", guildBankChannelId: "b1" };
+        expect(logic.draftChanges(base(), draft, names)).toEqual(["Vielleicht & Absagen", "Gildenbank"]);
+        expect(logic.draftChanges(base(), { ...base(), guildBankChannelId: " " }, names)).toEqual([]);
     });
 
     it("names each change once", () => {
@@ -622,5 +629,16 @@ describe("the labels in English", () => {
         expect(logic.reminderOff(undefined)).toBe(true);
         expect(logic.reminderOff({ missingHours: 0, signedHours: 0 })).toBe(true);
         expect(logic.reminderOff({ missingHours: 0, signedHours: 2 })).toBe(false);
+    });
+});
+
+describe("serverReminderIds (#1169)", () => {
+    it("lists the listed and the missing categories of this server once, without another server's", () => {
+        expect(mod.serverReminderIds(
+            [{ id: "a" }, { id: "b" }, { id: "c" }],
+            [{ categoryId: "gone" }, { categoryId: "a" }],
+            ["b"],
+        )).toEqual(["a", "c", "gone"]);
+        expect(mod.serverReminderIds([], [], [])).toEqual([]);
     });
 });

@@ -56,7 +56,7 @@
         "exe": "Die exe starten. Windows fragt beim ersten Mal evtl. nach: „Weitere Informationen“, dann „Trotzdem ausführen“."
     },
     "settings": {
-        "sectionSub": "Welche Addons die Seite „Addons“ anbietet: Repo auf GitHub, Dateien des Releases, Spielversionen. Private Repos brauchen den GitHub-Token unter Verbindungen.",
+        "sectionSub": "Welche Addons die Seite „Addons“ anbietet: Repo auf GitHub, Dateien des Releases, Spielversionen. Private Repos brauchen den GitHub-Token unter Bot & Verbund › Zugangsdaten.",
         "note": "Die Mitglieder laden über den EventHelper, nie direkt von GitHub.",
         "new": "Addon hinzufügen",
         "editTitle": "{name} bearbeiten",
@@ -94,7 +94,7 @@
         "deleteAsk": "{name} entfernen?",
         "deleteText": "Die Seite „Addons“ bietet es danach nicht mehr an. Das Repo auf GitHub bleibt, wie es ist.",
         "tokenHint": "Private Addons brauchen den GitHub-Token.",
-        "toConnections": "Zu den Verbindungen",
+        "toConnections": "Zu den Zugangsdaten",
         "restore": "Standard wiederherstellen",
         "restoreTip": "Setzt die Liste auf die drei eigenen Addons zurück: LevelHelper, ProfessionKit und EventHelper Sync.",
         "restoreAsk": "Standard-Addons wiederherstellen?",

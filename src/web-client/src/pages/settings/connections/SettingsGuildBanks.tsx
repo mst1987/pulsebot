@@ -11,7 +11,7 @@ import { CheckMark, TrashIcon, WarnIcon } from "../../../components/ui/icons/ico
 import { formatDateTime } from "../../../lib/format";
 import { tParts, useT } from "../../../i18n";
 
-// Einstellungen → Verbindungen → "Gildenbanken" (#632): every guild bank the
+// Bot & Verbund → Zugangsdaten → "Gildenbanken" (#632): every guild bank the
 // sync tool uploaded, the ones waiting for a server first. A bank belongs to
 // a server — that is where its stock page and the requests are; with a
 // single server a new bank lands there by itself (#631's ingest), with

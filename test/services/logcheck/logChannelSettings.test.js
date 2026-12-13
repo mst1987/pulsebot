@@ -29,6 +29,18 @@ describe("services/logcheck/logChannelSettings normalizeLogChannels (#921)", () 
         ]);
     });
 
+    it("keeps the intake mark only when it is true", () => {
+        expect(normalizeLogChannels([
+            { channelId: "a", versionId: "tbc", intake: true },
+            { channelId: "b", versionId: "tbc", intake: "yes" },
+            { channelId: "c", intake: false },
+        ])).toEqual([
+            { channelId: "a", versionId: "tbc", intake: true },
+            { channelId: "b", versionId: "tbc" },
+            { channelId: "c", versionId: "" },
+        ]);
+    });
+
     it("reads anything but a list as none", () => {
         expect(normalizeLogChannels(undefined)).toEqual([]);
         expect(normalizeLogChannels({ c1: "tbc" })).toEqual([]);
@@ -80,6 +92,14 @@ describe("services/logcheck/logChannelSettings logChannelsFromBody", () => {
     it("drops a removed channel and empty entries", () => {
         expect(logChannelsFromBody(["", null], { current, parentOf, config: CONFIG })).toEqual([]);
         expect(logChannelsFromBody("c1", { current, config: CONFIG })).toEqual([]);
+    });
+
+    it("a log intake keeps its mark through a bare id, a boolean sets or clears it", () => {
+        const stored = [{ channelId: "c1", versionId: "forever", intake: true }, { channelId: "c2", versionId: "" }];
+        expect(logChannelsFromBody(["c1", "c2"], { current: stored, config: CONFIG }))
+            .toEqual([{ channelId: "c1", versionId: "forever", intake: true }, { channelId: "c2", versionId: "" }]);
+        expect(logChannelsFromBody([{ channelId: "c1", intake: false }, { channelId: "c2", versionId: "tbc", intake: true }], { current: stored, config: CONFIG }))
+            .toEqual([{ channelId: "c1", versionId: "forever" }, { channelId: "c2", versionId: "tbc", intake: true }]);
     });
 
     it("works without options (no category, main version)", () => {

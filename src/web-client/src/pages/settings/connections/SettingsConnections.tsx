@@ -20,7 +20,7 @@ import RaidLoader from "../../../components/ui/layout/RaidLoader";
 import GuildBanksCard from "./SettingsGuildBanks";
 import { tParts, t as translate, useT } from "../../../i18n";
 
-// Einstellungen → Verbindungen: one status card per foreign system instead of a
+// Bot & Verbund → Zugangsdaten: one status card per foreign system instead of a
 // form per system. The card answers "is it set up?" at a glance; what the
 // connection is for sits in the tooltip at its title, the fields in a modal that
 // saves only that connection's block (PATCH /api/settings), so it never touches
@@ -171,7 +171,7 @@ export default function ConnectionsSection({ data, tokens, tokenServers = [], on
 
     return (
         <>
-            <PartHead icon={icon} tone="settings" title={t("settings.sections.verbindungen.label")}
+            <PartHead icon={icon} tone="settings" title={t("settings.sections.zugangsdaten.label")}
                 crumb={t("settings.crumbAll", { crumb: t("settings.connections.crumb", { crumb, ready, total: list.length }) })} />
             <div className="conn-grid">
                 {list.map((card) => {
@@ -457,7 +457,7 @@ function ownerOf(tok: IngestToken): string {
 /**
  * Loot-Sync tokens: mint one (shown exactly once), revoke one behind a confirm.
  * Each token works on one Discord server (#994); the table lists every server's
- * tokens (the page is "Alle Server", full admins only), a token minted before
+ * tokens (the page is Bot & Verbund, full admins only), a token minted before
  * gets a server picker instead of a name.
  */
 function TokensModal({ open, tokens, servers = [], activeGuildId = "", onClose, onChanged }: {

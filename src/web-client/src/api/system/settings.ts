@@ -33,14 +33,14 @@ export type BlizzardConfig = {
     clientSecret?: string;
 };
 
-/** The switches of the drawn pictures in bot messages (Einstellungen → Raid-Standardwerte). */
+/** The switches of the drawn pictures in bot messages (Server-Einstellungen → Bot-Auftritt). */
 export type DiscordVisuals = { overviewWeekStrip: boolean; setupImage: boolean; eventCover: boolean };
 
 /** A log channel of a server and the game version its logs count for (#921); "" = the log's site decides. */
-export type LogChannel = { channelId: string; versionId: string };
+export type LogChannel = { channelId: string; versionId: string; intake?: boolean };
 
 /** A log channel as the settings page sends it: without a version the server derives it (#921). */
-export type LogChannelInput = { channelId: string; versionId?: string };
+export type LogChannelInput = { channelId: string; versionId?: string; intake?: boolean };
 
 export type AdminConfig = {
     adminRoleIds: string[];
@@ -71,6 +71,9 @@ export type AdminConfig = {
      */
     serverSettings?: Record<string, { logChannels?: LogChannel[]; versionOverrides?: VersionOverrides; wclGuilds?: WclGuild[] }>;
     raidDefaults: { channelId: string };
+    /** #1169 the active server's signup channels (serverSettings); full admins write them. */
+    signupNoteChannelId?: string;
+    guildBankChannelId?: string;
     // The default raid template per category (category id → template id).
     categoryRaidTemplate: Record<string, string>;
     /** The game version the guild plays (#541); missing = "tbc". */
@@ -151,7 +154,7 @@ export type AdminConfig = {
     // The source of a category without an entry (#291): "eventhelper" for new
     // categories; an older install keeps its categories pinned to Raid-Helper.
     signupSourceDefault?: EventSource;
-    // Raid-Helper switched off (#291, Verbindungen): no request goes there any more.
+    // Raid-Helper switched off (#291, Server-Einstellungen → Quellen): no request goes there any more.
     raidhelperRetirement?: { disabled: boolean; at: number; byName: string };
     /**
      * Raid-Helper of the active server (#927), write only: omit `apiKey` to keep
@@ -277,7 +280,7 @@ export function searchSettingsItems(q: string, version = ""): Promise<{ items: I
 export type TopItemBoss = { name: string; items: TopItem[] };
 export type TopItemRaid = { id: string; label: string; short: string; tierLabel: string; bosses: TopItemBoss[] };
 /**
- * Einstellungen → Server → Top-Items (#952): the active server's picked items
+ * Server-Einstellungen → Spielversion → Top-Items (#952): the active server's picked items
  * of one version, with the version's loot table raid by raid (empty for a
  * version without one - Classic Era, Forever) and how many each version has.
  */
@@ -350,7 +353,7 @@ export type SettingsData = {
     // The raid templates, for the default-template select per category.
     raidTemplates?: { id: string; name: string; versionId: string; size: number | null }[];
     /** Einstellungen → Spielversion (#541): the versions to pick from. */
-    gameVersions?: { id: string; label: string; short: string; color?: string; /** the version's launcher icon (#951), a file under public/versions */ icon?: string; /** false = no realms (Forever) */ realms?: boolean }[];
+    gameVersions?: { id: string; label: string; short: string; color?: string; /** the version's launcher icon (#951), a file under public/versions */ icon?: string; /** false = no realms (Forever) */ realms?: boolean; /** the host of the version's WCL site ("fresh.warcraftlogs.com"), "" without one */ wclHost?: string }[];
     /**
      * The standard values per version (#553) the "Standardwerte übernehmen"
      * button takes over; an all-empty block = the version has none yet.
@@ -384,11 +387,26 @@ export type SettingsData = {
     activeGuildId: string;
     /** Raiders' waiting Twitch requests of the active server, the section's badge (docs/twitch.md). */
     twitchRequestsOpen?: number;
-    /** Full admins only (#925): the roles of every server, for Alle Server › Voll-Admins; [] for anyone else. */
+    /** Full admins only (#925): the roles of every server, for Bot & Verbund › Voll-Admins; [] for anyone else. */
     adminRoles?: AdminRole[];
     /** Full admins only (#925): the server a listed role lives on, resolved over every server of the bot. */
     roleOrigins?: Record<string, AdminRole>;
+    /**
+     * Full admins only (#1169): the servers that keep an own value instead of the
+     * default of all servers, for Bot & Verbund › Spielversionen › Standardwerte;
+     * `realm`/`links` name the versions with an own realm or own links.
+     */
+    serverDeviations?: ServerDeviation[];
 } & ServerCategories;
+
+export type ServerDeviation = {
+    guildId: string;
+    name: string;
+    botLanguage?: "de" | "en";
+    discordVisuals?: Partial<DiscordVisuals>;
+    realm: string[];
+    links: string[];
+};
 
 /**
  * #926: `config.categoryIds` is one list over every Discord server. The server
@@ -464,7 +482,7 @@ export function updateSettings(partial: Partial<AdminConfig> & { logChannels?: L
 }
 
 /**
- * #962: values of a server that is not entered under Alle Server › Discord-Server
+ * #962: values of a server that is not entered under Bot & Verbund › Server & Verbund
  * would be lost — the server refuses them with 400 `unknown_server`; the message
  * then says where to enter the server first.
  */

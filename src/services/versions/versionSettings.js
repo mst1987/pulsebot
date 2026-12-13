@@ -198,7 +198,7 @@ function blizzardFor(versionId, opts = {}) {
         wowheadPath: s.wowheadPath,
     });
     if (!client.isConfigured()) {
-        return { ...base, client: null, reason: "not_configured", message: "Battle.net-Zugang nicht eingerichtet (Einstellungen → Verbindungen)." };
+        return { ...base, client: null, reason: "not_configured", message: "Battle.net-Zugang nicht eingerichtet (Einstellungen → Bot & Verbund → Zugangsdaten)." };
     }
     return { ...base, client, reason: "", message: "" };
 }

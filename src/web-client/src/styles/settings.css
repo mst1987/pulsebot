@@ -14,14 +14,42 @@
 .settings-panel p { max-width: 90ch; }
 .note.is-bad, .empty.is-bad { color: var(--high); }
 .table-scroll { overflow-x: auto; }
+/* the raid sheets' keywords wrap instead of running out of the card (#1169) */
+table.idx td.small.rsh-kw { white-space: normal; overflow-wrap: anywhere; min-width: 160px; }
 
 /* The part head's breadcrumb reads as a sentence here, as in the canvas, so a
    segment still fits beside it. */
 .settings-panel .part-head .kicker { display: block; font-family: inherit; font-size: 12.5px; text-transform: none; letter-spacing: 0; font-weight: 500; }
 
 /* ---- layout ----
-   The page sits beside its icon rail (components/ui/layout/SectionRail.tsx, the rail and its
-   chip row below 900 px are in shared.css): the page head, then the open section. */
+   The page sits beside its grouped text navigation (pages/settings/SettingsNav.tsx,
+   #1169): small group headings, the sections as plain text, the active one on a
+   quiet panel tone and bold, a line, then the link to the other settings page.
+   Below 900 px, where the menu is a drawer, the list stands above the page. */
+.snav-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+.snav-main { min-width: 0; }
+.snav { align-self: stretch; border-right: 1px solid var(--line); padding-right: 14px; }
+.snav-list { position: sticky; top: 78px; display: flex; flex-direction: column; gap: 14px; }
+.snav-group { display: flex; flex-direction: column; gap: 1px; }
+.snav-head { padding: 0 10px 4px; font-size: 12.5px; font-weight: 600; color: var(--muted); overflow-wrap: anywhere; }
+.snav-item {
+    display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; font: inherit; font-size: 14px; text-align: left;
+    background: none; border: 0; border-radius: 6px; color: var(--text); cursor: pointer;
+}
+.snav-item:hover { background: var(--panel2); }
+.snav-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.snav-item.active { background: var(--panel3); font-weight: 600; }
+.snav-text { flex: 1 1 auto; min-width: 0; }
+.snav-badge { flex: 0 0 auto; }
+.snav-cross { padding: 12px 10px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); text-decoration: none; }
+.snav-cross:hover, .snav-cross:focus-visible { color: var(--text); text-decoration: underline; }
+@media (max-width: 900px) {
+    .snav-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .snav { border-right: 0; border-bottom: 1px solid var(--line); padding: 0 0 12px; }
+    .snav-list { position: static; flex-direction: row; flex-wrap: wrap; gap: 10px 18px; }
+    .snav-item { width: auto; padding: 4px 8px; }
+    .snav-cross { flex-basis: 100%; padding-top: 10px; }
+}
 .settings-panel { min-width: 0; position: relative; }
 
 /* ---- form controls inside the page's own field wrappers ---- */
@@ -140,14 +168,57 @@
 .set-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 .set-form { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
 .set-form.sheetcard { border-radius: 10px; margin: 0; }
+
+/* ---- Kanäle (#1169, canvas A1): one table "Wofür -> Kanal oder Rolle", lines instead of cards ---- */
+.skt { display: grid; gap: 12px; max-width: 860px; }
+.skt-sub, .skt-foot { margin: 0; }
+.skt-foot { font-size: 13px; }
+.skt-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.skt-table thead th { padding: 0 12px 8px 0; text-align: left; font-size: 12.5px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); }
+.skt-table tbody th, .skt-table tbody td { padding: 10px 12px 10px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line-soft); }
+.skt-table tbody th { width: 38%; font-weight: 500; }
+.skt-table tbody th > div { margin: 0; } /* the FieldLabel of the row */
+.skt-table tbody tr:last-child th, .skt-table tbody tr:last-child td { border-bottom: 0; }
+.skt-read { display: inline-block; padding-top: 6px; }
+.skt-twitch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding-top: 2px; }
+@media (max-width: 640px) {
+    .skt-table thead { display: none; }
+    .skt-table tbody tr { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+    .skt-table tbody th, .skt-table tbody td { width: auto; padding: 0; border-bottom: 0; }
+}
+/* ---- Bot-Auftritt + Standardwerte (#1169, canvas A2/A3): headings + rows, no cards ---- */
+.skt-block { display: grid; gap: 0; }
+.skt-h2 { margin: 22px 0 0; padding-bottom: 6px; font-size: 17px; font-weight: 600; border-bottom: 1px solid var(--line); }
+.skt-block:first-child .skt-h2, .skt > .skt-h2:first-child { margin-top: 0; }
+.skt-hint { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.skt-set { display: flex; align-items: flex-start; gap: 24px; padding: 16px 0 0; }
+.skt-set-txt { flex: 1; min-width: 0; }
+.skt-set-ttl { margin: 0; font-weight: 600; }
+.skt-set-val { margin-top: 12px; display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
+.skt-inh { margin: 10px 0 0; color: var(--muted); }
+.skt-inh b { color: var(--text); font-weight: 600; }
+.skt-mut { color: var(--muted); }
+.skt-set-sw { flex: none; }
+.skt-dev { display: grid; gap: 2px; padding-top: 6px; color: var(--muted); }
+.skt-h2-gap { margin-bottom: 12px; } /* before a card of its own (Twitch) */
+.dvt-table { margin-top: 12px; table-layout: fixed; }
+.dvt-c1 { width: 30%; }
+.dvt-c2 { width: 34%; }
+.dvt-c3 { width: 36%; }
+.dvt-table tbody th { width: auto; }
+.dvt-table .skt-dev { padding-top: 0; }
+.dvt-switches { display: grid; gap: 8px; }
+.dvt-input { width: 100%; max-width: 220px; }
+/* narrow: the fixed column widths would squeeze every row into the first 30 %; one block per row, full width */
+@media (max-width: 640px) {
+    .dvt-table, .dvt-table tbody { display: block; width: 100%; }
+    .dvt-table colgroup { display: none; }
+    .dvt-table tbody th { font-weight: 600; }
+}
 .set-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
 .set-card > table.idx tr:last-child td { border-bottom: 0; }
 table.idx td.cell-act { text-align: right; white-space: nowrap; width: 1%; }
 table.idx td.cell-act > * + * { margin-left: 6px; }
-/* Tarife (ServerPlansSection): the note takes what the table leaves; a narrow screen scrolls the table, not the page */
-.plan-wrap { overflow-x: auto; }
-.plan-note { width: 100%; min-width: 180px; }
-.plan-expired { margin-left: 8px; }
 /* the sync keys (Tokens verwalten): seven columns in a 720 px dialog, so tighter cells,
    the hint on one line and long names cut with the full one in the tooltip */
 .conn-tok table.idx th, .conn-tok table.idx td { padding: 7px 8px; }
@@ -177,6 +248,7 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 .logchan-name { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .logchan-name small { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .logchan-version { flex: 0 1 190px; min-width: 0; }
+.logchan-intake { flex: none; white-space: nowrap; }
 @media (max-width: 560px) {
     .logchan { flex-wrap: wrap; }
     .logchan-name { flex-basis: 100%; }
@@ -272,14 +344,20 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 .wclg { margin-top: 18px; }
 .wclg-table { min-width: 860px; }
 .wclg-table input { width: 100%; min-width: 120px; }
-.wclg-table select { min-width: 90px; }
+/* the interval reads "alle 15 Min." / "every 1 h" in full, the channel names keep their room */
+.wclg-table select { min-width: 132px; }
 .wclg-table .cell-act { white-space: nowrap; text-align: right; }
 .wclg-table .cell-act > * + * { margin-left: 6px; }
 .wclg-last { white-space: nowrap; color: var(--muted); }
 .wclg-last.is-bad { color: var(--high); white-space: normal; min-width: 180px; }
+.wclg-guild { min-width: 300px; }
+.wclg-guild input { min-width: 280px; }
+.wclg-what { margin-top: 3px; color: var(--muted); }
+.wclg-what.is-bad { color: var(--high); }
+.wclg-link { display: block; margin-top: 2px; color: var(--muted); word-break: break-all; }
 .wclg-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 10px; }
 
-/* ---- Verbindungen ---- */
+/* ---- Zugangsdaten (Bot & Verbund) ---- */
 .conn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .conn-card {
     position: relative; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line);
@@ -297,25 +375,21 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 .conn-form { display: flex; flex-direction: column; gap: 16px; }
 .conn-status { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; font-size: 13.5px; border: 1px solid var(--line); background: var(--panel2); }
 .conn-status.mid { background: var(--medium-bg); border-color: color-mix(in srgb, var(--medium) 35%, transparent); }
+.conn-status.bad { background: var(--high-bg); border-color: color-mix(in srgb, var(--high) 35%, transparent); margin-bottom: 10px; overflow-wrap: anywhere; }
 .conn-status .badge { flex: 0 0 auto; }
 .secret-row { display: flex; gap: 8px; align-items: center; }
 .secret-row > .btn, .secret-row > .ibtn { flex: 0 0 auto; }
 .dlg-field .note { margin-top: 6px; }
 .fresh-token { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
 
-/* Discord-Server (#891), design B: one page width, the page head above the
-   tabs, then at most two parts per tab with a wide gap and a plain hairline head */
+/* Discord-Server (#891), design B: one page width, the tabs right under the page
+   title (#1169: no head of its own), then at most two parts per tab with a wide
+   gap and a plain hairline head */
 .srv-page { max-width: 1040px; min-width: 0; }
-.srv-head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 18px; }
-.srv-head .kicker { font-family: inherit; font-size: 12.5px; text-transform: none; letter-spacing: 0; font-weight: 500; }
-.srv-title { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; }
 .srv-tabs { margin: 0 0 30px; }
 .srv-secs { display: flex; flex-direction: column; gap: 50px; min-width: 0; }
 /* table heads without fill: the hairline under the head row is enough */
 .srv-page table.idx th { background: none; }
-/* an unset signup channel: a warning in the cell, the tooltip says what is missing */
-.srv-warn { display: inline-flex; align-items: center; gap: 6px; color: var(--medium); font-weight: 600; cursor: help; }
-.srv-warn svg { flex: 0 0 auto; width: 16px; height: 16px; }
 .srv-table { min-width: 0; }
 .srv-table table { table-layout: fixed; }
 .srv-table td { vertical-align: middle; }
@@ -340,10 +414,11 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 .srv-links td:nth-child(3) .badge, .srv-servers td:nth-child(2) .badge { white-space: normal; max-width: 100%; }
 .srv-servers th:nth-child(2) { width: 22%; }
 .srv-servers th:nth-child(3), .srv-servers th:nth-child(4) { width: 16%; }
+.srv-servers th:nth-child(5) { width: 14%; }
 .srv-servers th:last-child { width: 84px; }
-/* the signup channels per server (#924): server | note | bank | edit */
-.srv-signup-ch th:last-child { width: 56px; }
-.srv-signup-ch td { overflow-wrap: break-word; }
+/* the plan column (#1169): name, end date and "abgelaufen" wrap as one group; the dialog row keeps select and date together */
+.srv-plan { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.srv-plan-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .srv-link, .srv-server { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .srv-link { flex-wrap: wrap; gap: 0 4px; }
 .srv-server-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }
@@ -419,7 +494,7 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 .rhr-label { justify-self: start; display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .rhr-req { font-size: 12px; font-weight: 700; color: var(--muted); }
 .rhr-value { font-family: var(--font-mono); font-size: 13px; color: var(--muted); white-space: nowrap; }
-.rhr-item.is-bad .rhr-value { color: var(--high); }
+.rhr-item.is-bad .rhr-value { color: var(--high); white-space: normal; overflow-wrap: anywhere; }
 .rhr-act { justify-self: end; }
 .rhr-link { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; }
 .rhr-link svg { width: 14px; height: 14px; }
@@ -446,7 +521,6 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 
 @media (max-width: 760px) {
     .conn-grid { grid-template-columns: 1fr; }
-    .srv-title { font-size: 22px; }
     .srv-tabs { margin-bottom: 22px; }
     .srv-secs { gap: 38px; }
     .srv-channels, .srv-pair { grid-template-columns: 1fr; }
@@ -464,11 +538,9 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
     dialog.dlg.srv-dlg .dlg-foot .btn { white-space: nowrap; }
     /* the hint is the foot's leading span (Modal); named by position, its class belongs to the shared layer */
     dialog.dlg.srv-dlg .dlg-foot > span:first-child { flex-basis: 100%; }
-    .srv-servers th:nth-child(3), .srv-servers td:nth-child(3), .srv-servers th:nth-child(4), .srv-servers td:nth-child(4) { display: none; }
+    .srv-servers th:nth-child(3), .srv-servers td:nth-child(3), .srv-servers th:nth-child(4), .srv-servers td:nth-child(4),
+    .srv-servers th:nth-child(5), .srv-servers td:nth-child(5) { display: none; }
     .srv-sub { display: flex; flex-wrap: wrap; }
-    /* the channel table: the warning keeps only its icon (text for screen readers, the reason in the tooltip), so the server name keeps whole words */
-    .srv-warn-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .srv-signup-ch td { overflow-wrap: normal; }
     /* a role pair with long names wraps; the edit and delete buttons stay in view */
     .sync-row { flex-wrap: wrap; }
     .srv-server-text > .srv-muted { font-size: 13px; }
@@ -481,11 +553,21 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 /* ---- Berechtigungen ---- */
 .perm-legend { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; flex-wrap: wrap; }
 .perm-sep { opacity: .5; }
-.perm-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+/* #1169: the card is a size container, so the full-width rows (group heads, the admins, the
+   empty notes) stay inside the visible part while the area columns scroll beneath them */
+.perm-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; container-type: inline-size; }
 table.perm-matrix { table-layout: fixed; min-width: 760px; }
-table.perm-matrix .perm-col-who { width: 210px; }
-table.perm-matrix .perm-col { width: 52px; }
-table.perm-matrix .perm-col-act { width: 56px; }
+table.perm-matrix .perm-col-who { width: 190px; }
+table.perm-matrix .perm-col { width: 46px; }
+table.perm-matrix .perm-col-act { width: 52px; }
+.perm-group-head, .perm-admin-list, .perm-empty-text { position: sticky; left: 12px; max-width: calc(100cqw - 24px); }
+.perm-empty-text { display: block; }
+@media (max-width: 760px) {
+    /* the names stay in view while the area columns scroll */
+    table.perm-matrix .perm-col-who { width: 150px; }
+    table.perm-matrix thead th:first-child, table.perm-matrix tbody td:first-child:not([colspan]) { position: sticky; left: 0; z-index: 1; background: var(--panel); }
+    table.perm-matrix thead th:first-child { background: var(--panel2); }
+}
 table.perm-matrix th.perm-th { text-align: center; padding: 8px 0; text-decoration: none; cursor: help; }
 table.perm-matrix th.perm-th .wi { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--line); display: block; margin: 0 auto; }
 table.perm-matrix th.perm-th:hover, table.perm-matrix th.perm-th:focus-visible { background: var(--panel3); outline: none; }
@@ -518,7 +600,7 @@ tr.perm-group td { background: var(--bg); padding: 12px 12px 6px; }
 .perm-admin-role { font-size: 12.5px; font-family: var(--font-mono); color: var(--text); }
 .perm-admin-role.is-unknown { color: var(--high); }
 
-/* Alle Server › Voll-Admins (#925): one row per role, named with its server */
+/* Bot & Verbund › Voll-Admins (#925): one row per role, named with its server */
 .full-admins { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
 .full-admins-table { width: 100%; border-collapse: collapse; }
 .full-admins-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); }
@@ -756,7 +838,10 @@ tr.perm-foreign .perm-who-label { color: var(--muted); }
 .cat-source-fixed { font-weight: 600; color: var(--text); }
 
 /* Shared raid hubs (SharedRaidHubs): a table of the hubs, the editor folded open below a row. */
-.raid-hubs { margin-top: 28px; display: flex; flex-direction: column; gap: 12px; }
+.raid-hubs { display: flex; flex-direction: column; gap: 12px; }
+/* Kategorien (#1169): reminders and raid hubs under the category table, apart like the Verbund parts */
+.set-after-parts { display: flex; flex-direction: column; gap: 44px; margin-top: 44px; min-width: 0; }
+@media (max-width: 760px) { .set-after-parts { gap: 34px; margin-top: 34px; } }
 .raid-hubs > .note { margin: 0; }
 .raid-hubs-table td.raid-hubs-expand { width: 1%; text-align: right; }
 /* the categories may be long single words (a category id as fallback): break them, never widen the table */

@@ -55,6 +55,21 @@ describe("LogChannelsField", () => {
         expect(spy).toHaveBeenLastCalledWith([{ channelId: "1", versionId: "tbc" }, { channelId: "2" }]);
     });
 
+    it("marks a channel as log intake with a switch and keeps its version", async () => {
+        const user = userEvent.setup();
+        const spy = vi.fn();
+        render(<Harness start={[{ channelId: "c1", versionId: "tbc" }, { channelId: "c2", versionId: "", intake: true }]} spy={spy} />);
+        const switches = screen.getAllByRole("switch", { name: "Log-Eingang" });
+        expect(switches[0]).not.toBeChecked();
+        expect(switches[1]).toBeChecked();
+        await user.click(switches[0]);
+        expect(spy).toHaveBeenLastCalledWith([{ channelId: "c1", versionId: "tbc", intake: true }, { channelId: "c2", versionId: "", intake: true }]);
+        await user.selectOptions(screen.getByRole("combobox", { name: "Spielversion für #logs" }), "forever");
+        expect(spy).toHaveBeenLastCalledWith([{ channelId: "c1", versionId: "forever", intake: true }, { channelId: "c2", versionId: "", intake: true }]);
+        await user.click(screen.getAllByRole("switch", { name: "Log-Eingang" })[1]);
+        expect(spy).toHaveBeenLastCalledWith([{ channelId: "c1", versionId: "forever", intake: true }, { channelId: "c2", versionId: "", intake: false }]);
+    });
+
     it("removes a channel", async () => {
         const user = userEvent.setup();
         const spy = vi.fn();

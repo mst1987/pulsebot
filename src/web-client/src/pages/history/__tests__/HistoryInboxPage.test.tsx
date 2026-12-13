@@ -33,7 +33,7 @@ describe("HistoryInboxPage", () => {
         renderPage(<HistoryInboxPage />, { route: "/history/inbox" });
         expect(await screen.findByText(/Keine offenen Addon-Uploads./)).toBeInTheDocument();
         expect(screen.getByRole("heading", { name: "Addon-Inbox" })).toBeInTheDocument();
-        expect(screen.getByRole("link", { name: /Sync-Token verwalten/ })).toHaveAttribute("href", "/settings/all?section=verbindungen");
+        expect(screen.getByRole("link", { name: /Sync-Token verwalten/ })).toHaveAttribute("href", "/settings/all?section=zugangsdaten");
         // #1002: the whole inbox speaks of uploads, never of sessions
         expect(screen.getByText(/Das Sync-Tool lädt Raid-Uploads hoch/)).toBeInTheDocument();
         expect(screen.queryByText(/Session/)).toBeNull();

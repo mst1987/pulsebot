@@ -7,7 +7,7 @@
 // never moves a raider, never approves anything, and nothing of it reaches a
 // raider. Same client, model setting and call shape as the recommendation
 // phrasing (utils/logcheck/recommendations/recommendationText.js); without an Anthropic key
-// (Einstellungen → Verbindungen) the route refuses before this is called.
+// (Bot & Verbund → Zugangsdaten) the route refuses before this is called.
 const { createAnthropicClient } = require("../../classes/anthropic");
 const { DEFAULT_MODEL } = require("../logcheck/recommendations/recommendationText");
 const { ROLE_LABELS } = require("../../config/gameVersions/classes");

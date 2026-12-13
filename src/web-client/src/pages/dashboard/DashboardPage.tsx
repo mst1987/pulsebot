@@ -344,7 +344,7 @@ function LootCard({ topLoot, guildId }: { topLoot: DashboardData["topLoot"]; gui
                     <div className="ov-empty-text">
                         {topLoot.configured
                             ? t("dashboard.loot.noneAwarded", { count: topLoot.configured })
-                            : <>{t("dashboard.loot.noneConfigured")} <Link to="/settings?section=loot">{t("dashboard.loot.settingsLink")}</Link>.</>}
+                            : <>{t("dashboard.loot.noneConfigured")} <Link to="/settings?section=version">{t("dashboard.loot.settingsLink")}</Link>.</>}
                     </div>
                 )}
         </section>

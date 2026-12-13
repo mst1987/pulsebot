@@ -16,7 +16,7 @@ import { usePersistedState } from "../../../lib/ui/persistedState";
 import { useT } from "../../../i18n";
 
 /**
- * Einstellungen → Server → Top-Items (#952, canvas variant B "Boss-Schalter"):
+ * Server-Einstellungen → Spielversion → Top-Items (#952, canvas variant B "Boss-Schalter"):
  * per game version the raids and bosses of the version's loot table on the
  * left, the whole loot of one boss on the right, each item with a switch that
  * saves at once. The search adds items no boss drops — they gather under

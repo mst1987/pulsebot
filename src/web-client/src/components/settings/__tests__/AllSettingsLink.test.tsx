@@ -12,30 +12,30 @@ afterEach(() => switchLang("de"));
 
 describe("AllSettingsLink", () => {
     it("links a full admin straight to the section on Alle Server", () => {
-        renderPage(<AllSettingsLink section="verbindungen">Zu den Verbindungen</AllSettingsLink>);
-        expect(screen.getByRole("link", { name: "Zu den Verbindungen" })).toHaveAttribute("href", "/settings/all?section=verbindungen");
+        renderPage(<AllSettingsLink section="zugangsdaten">Zu den Verbindungen</AllSettingsLink>);
+        expect(screen.getByRole("link", { name: "Zu den Verbindungen" })).toHaveAttribute("href", "/settings/all?section=zugangsdaten");
     });
 
     it("tells everybody else that a full admin sets it up", () => {
-        renderPage(<AllSettingsLink section="verbindungen">Zu den Verbindungen</AllSettingsLink>, { user: writer() });
+        renderPage(<AllSettingsLink section="zugangsdaten">Zu den Verbindungen</AllSettingsLink>, { user: writer() });
         expect(screen.queryByRole("link")).toBeNull();
-        expect(screen.getByText("Das richtet ein Voll-Admin unter Alle Server › Einstellungen ein.")).toBeInTheDocument();
+        expect(screen.getByText("Das richtet ein Voll-Admin unter Bot & Verbund ein.")).toBeInTheDocument();
     });
 
     it("keeps the words inside a sentence, with the hint as tooltip", () => {
         renderPage(<p>Siehe <AllSettingsLink inline section="spielversion">Spielversion</AllSettingsLink>.</p>, { user: writer() });
         expect(screen.queryByRole("link")).toBeNull();
-        expect(screen.getByText("Spielversion")).toHaveAttribute("data-tip", "Das richtet ein Voll-Admin unter Alle Server › Einstellungen ein.");
+        expect(screen.getByText("Spielversion")).toHaveAttribute("data-tip", "Das richtet ein Voll-Admin unter Bot & Verbund ein.");
     });
 
     it("shows nothing for a head button", () => {
-        const { container } = renderPage(<div data-testid="head"><AllSettingsLink hide section="verbindungen">Token</AllSettingsLink></div>, { user: writer() });
+        const { container } = renderPage(<div data-testid="head"><AllSettingsLink hide section="zugangsdaten">Token</AllSettingsLink></div>, { user: writer() });
         expect(container.querySelector("[data-testid=head]")).toBeEmptyDOMElement();
     });
 
     it("words the hint in English", async () => {
         await switchLang("en");
-        renderPage(<AllSettingsLink section="verbindungen">Connections</AllSettingsLink>, { user: writer() });
-        expect(screen.getByText("A full admin sets this up under All servers › Settings.")).toBeInTheDocument();
+        renderPage(<AllSettingsLink section="zugangsdaten">Connections</AllSettingsLink>, { user: writer() });
+        expect(screen.getByText("A full admin sets this up under Bot & network.")).toBeInTheDocument();
     });
 });
