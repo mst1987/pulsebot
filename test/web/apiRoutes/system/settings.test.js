@@ -208,6 +208,8 @@ const NO_SERVER_VALUES = {
     discordVisuals: { overviewWeekStrip: true, setupImage: true, eventCover: true },
     discordVisualsDefault: { overviewWeekStrip: true, setupImage: true, eventCover: true },
     discordVisualsOwn: false,
+    // #1169 the two signup channels of the server, none here
+    signupNoteChannelId: "", guildBankChannelId: "",
 };
 const discord = require("../../../../src/services/discord/discord");
 const wowhead = require("../../../../src/utils/loot/wowhead");
@@ -2908,6 +2910,58 @@ describe("web/apiRoutes/settings", () => {
                     settingsStore.saveConfig.mockReturnValueOnce({ ...same, serverSettings: { "300": { guildBankChannelId: "400001", signupNoteChannelId: "300002" } } });
                     await sendChannels({ "300": { guildBankChannelId: "400001", signupNoteChannelId: "300002" } }, same);
                     expect(availabilityPanel.refreshPanels).not.toHaveBeenCalled();
+                });
+            });
+
+            // #1169: the channel table of the server page sends the two channels as the active server's own keys.
+            describe("signup channels of the active server (#1169)", () => {
+                const sendFlat = async (sent, active = "300") => {
+                    activeGuildFor.mockReturnValue(active);
+                    settingsStore.getConfig.mockReturnValue(stored);
+                    readJsonBody.mockResolvedValue({ serverSettingsGuildId: active, ...sent });
+                    const res = mockRes();
+                    try {
+                        await updateSettings({ headers: {} }, res);
+                    } finally {
+                        settingsStore.getConfig.mockReturnValue({});
+                        activeGuildFor.mockReturnValue("");
+                    }
+                    return res;
+                };
+
+                it("stores them in the active server's block", async () => {
+                    const res = await sendFlat({ guildBankChannelId: " 400001 ", signupNoteChannelId: "" });
+                    expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                    expect(settingsStore.saveConfig).toHaveBeenCalledWith(expect.objectContaining({
+                        serverSettings: { "300": { guildBankChannelId: "400001", signupNoteChannelId: "" } },
+                    }));
+                });
+
+                it("refuses a value that is no channel id", async () => {
+                    const res = await sendFlat({ guildBankChannelId: "#gildenbank" });
+                    expect(res.writeHead).toHaveBeenCalledWith(400, expect.any(Object));
+                    expect(json(res).error).toMatchObject({ code: "invalid_channel" });
+                    expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+                });
+
+                it("stays full-admin-only, as in the server list before", async () => {
+                    requireAdmin.mockReturnValue({ id: "7", isAdmin: false });
+                    requireFullAdmin.mockReturnValue(null);
+                    await sendFlat({ guildBankChannelId: "400001" });
+                    expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+                });
+
+                it("shows the active server's two channels in GET", async () => {
+                    activeGuildFor.mockReturnValue("300");
+                    settingsStore.getConfig.mockReturnValue({ ...stored, serverSettings: { "300": { guildBankChannelId: "400001" } } });
+                    const res = mockRes();
+                    try {
+                        await getSettings({}, res);
+                    } finally {
+                        settingsStore.getConfig.mockReturnValue({});
+                        activeGuildFor.mockReturnValue("");
+                    }
+                    expect(body(res).config).toMatchObject({ guildBankChannelId: "400001", signupNoteChannelId: "" });
                 });
             });
 

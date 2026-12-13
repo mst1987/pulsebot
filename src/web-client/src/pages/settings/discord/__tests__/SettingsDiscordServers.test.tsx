@@ -610,52 +610,13 @@ describe("Discord-Server: Einladungen (#905)", () => {
     });
 });
 
-describe("Discord-Server: Kanäle je Server (#924)", () => {
-    const channelRow = async () => {
-        const table = (await screen.findByText("Gildenbank", { selector: "th, th *" })).closest("table") as HTMLElement;
-        return within(table).getByText("Pulse").closest("tr") as HTMLElement;
-    };
-
-    it("names the guild bank channel in the server's row", async () => {
+describe("Discord-Server: Kanaele je Server (#924 -> #1169)", () => {
+    it("shows no channel table any more: the two signup channels live on Server-Einstellungen > Kanaele", async () => {
         vi.mocked(api.getDiscordServers).mockResolvedValue(serversData({ guildBankChannelId: "c1", signupNoteChannelId: "c1" }));
         render();
-        const tr = await channelRow();
-        expect(within(tr).getAllByText("#orga-gildenbank")).toHaveLength(2);
-        expect(tr.querySelector(".srv-warn")).toBeNull();
-    });
-
-    it("warns in the cell of a server without a signup note channel, the reason in its tooltip", async () => {
-        vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
-        render();
-        const tr = await channelRow();
-        expect(within(tr).getAllByText("nicht gesetzt")).toHaveLength(2);
-        // design B: no sentence under the table, the warning sits in the note cell
-        const warn = tr.querySelector(".srv-warn") as HTMLElement;
-        expect(warn.textContent).toBe("nicht gesetzt");
-        expect(warn.getAttribute("data-tip")).toBe("Ohne diesen Kanal postet der Bot Vielleicht und Absage auf Pulse nicht.");
-        expect(warn.tabIndex).toBe(0);
-        // the bank stays a quiet "nicht gesetzt": without it there is only no button
-        expect(tr.querySelectorAll(".srv-warn")).toHaveLength(1);
-    });
-
-    it("picks the channel in the server's dialog and saves only that server's channels", async () => {
-        vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
-        render();
-        const tr = await channelRow();
-        fireEvent.click(within(tr).getByRole("button", { name: "Kanäle bearbeiten" }));
-        const dialog = await screen.findByRole("dialog");
-        expect(within(dialog).getByText(/Pulse/)).toBeInTheDocument();
-        const picker = dialog.querySelector("#srv-bank") as HTMLSelectElement;
-        expect(dialog.querySelector("[data-tip-sub='Hier landen die Anfragen aus der Raid-Zentrale; leer = kein Gildenbank-Knopf.']")).not.toBeNull();
-        expect(within(picker).getByRole("option", { name: "— keine Gildenbank —" })).toBeInTheDocument();
-        // only the server's own channels are offered
-        expect(within(picker).queryByRole("option", { name: /raids/ })).toBeNull();
-        fireEvent.change(picker, { target: { value: "c1" } });
-        fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
-        await waitFor(() => expect(api.updateSettings).toHaveBeenCalled());
-        expect(vi.mocked(api.updateSettings).mock.calls[0][0]).toEqual({
-            discordServers: { channels: { "10001": { guildBankChannelId: "c1", signupNoteChannelId: "" } } },
-        });
+        await screen.findByText("1 Server");
+        expect(screen.queryByText("#orga-gildenbank")).toBeNull();
+        expect(document.querySelectorAll(".srv-secs table")).toHaveLength(1);
     });
 });
 
@@ -666,7 +627,7 @@ describe("Discord-Server: Reiter (design B)", () => {
     );
     const tab = (name: RegExp) => screen.getByRole("tab", { name });
 
-    it("opens on the tab Server with servers and their channels, the counts beside the words", async () => {
+    it("opens on the tab Server with the servers, the counts beside the words", async () => {
         vi.mocked(api.getDiscordServers).mockResolvedValue(serversData({ links: [LINK] }));
         renderWithUrl();
         await screen.findByRole("tablist", { name: "Bereiche der Discord-Server" });
@@ -674,9 +635,9 @@ describe("Discord-Server: Reiter (design B)", () => {
         expect(tab(/^Server/)).toHaveAttribute("aria-selected", "true");
         expect(tab(/^Server/).tabIndex).toBe(0);
         expect(tab(/^Rollen/).tabIndex).toBe(-1);
-        // at most two parts: the servers and the channels per server, nothing of the other tabs
-        expect(document.querySelectorAll(".srv-secs > .sync-part")).toHaveLength(2);
-        expect(document.querySelectorAll(".srv-secs .part-head.is-plain")).toHaveLength(2);
+        // one part: the servers; their channels moved to Server-Einstellungen (#1169), nothing of the other tabs
+        expect(document.querySelectorAll(".srv-secs > .sync-part")).toHaveLength(1);
+        expect(document.querySelectorAll(".srv-secs .part-head.is-plain")).toHaveLength(1);
         expect(screen.getByText("1 Server")).toBeInTheDocument();
         expect(screen.queryByText("#raids")).toBeNull();
         expect(api.getRoleSync).not.toHaveBeenCalled();

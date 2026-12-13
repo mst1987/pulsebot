@@ -292,7 +292,7 @@ const SERVER_RANK_MAX_LIST = 250;
 // server's values (serverDefaultsOf) and the read-only version settings the pages need.
 const SERVER_RANK_VIEW_KEYS = [
     "applicationChannelId", "officerRoleId", "raidDefaults", "botLanguage", "botLanguageDefault", "botLanguageOwn",
-    "discordVisuals", "discordVisualsDefault", "discordVisualsOwn",
+    "discordVisuals", "discordVisualsDefault", "discordVisualsOwn", "signupNoteChannelId", "guildBankChannelId",
     "versionSettings", "mainVersion", "hideOtherVersions", "signupSourceDefault", "versionDefaultsApplied",
 ];
 
@@ -327,7 +327,7 @@ const guildBankOf = (config) => JSON.stringify(serverDefaults.everyServer("guild
 /** The servers that may hold their own settings (#924): the servers, the link targets, the home guild. */
 const settingGuildsOf = (config) => serverSettingGuildIds((config && config.discordServers) || {}, (config && config.guildId) || "");
 
-const UNKNOWN_SERVER = "Dieser Discord-Server ist nicht eingetragen – erst unter Alle Server › Einstellungen › Discord-Server aufnehmen.";
+const UNKNOWN_SERVER = "Dieser Discord-Server ist nicht eingetragen – erst unter Bot & Verbund › Server & Verbund aufnehmen.";
 
 /**
  * #962: the servers a save would write a block for that may hold none - neither a
@@ -378,6 +378,9 @@ function serverDefaultsOf(config, guildId) {
         discordVisuals: serverVisuals(id, { config: cfg }),
         discordVisualsDefault: serverVisuals("", { config: cfg }),
         discordVisualsOwn: !!id && Object.keys(ownVisualsOf(((cfg.serverSettings || {})[id] || {}).discordVisuals)).length > 0,
+        // #1169: the two signup channels, shown in the server's channel table (written by full admins only)
+        signupNoteChannelId: serverDefaults.signupNoteChannelId(id, { config: cfg }),
+        guildBankChannelId: serverDefaults.guildBankChannelId(id, { config: cfg }),
     };
 }
 
@@ -399,10 +402,15 @@ function serverDefaultsPatch(body) {
     if (body.raidDefaults !== undefined && body.raidDefaults && typeof body.raidDefaults === "object") {
         out.raidDefaults = { channelId: String(body.raidDefaults.channelId || "").trim() };
     }
+    // #1169: the two signup channels of the active server (checked by badServerChannel, full admins only)
+    for (const key of SERVER_CHANNEL_FIELDS) if (body[key] !== undefined) out[key] = String(body[key] || "").trim();
     if (body.botLanguage === null) out.botLanguage = undefined;
     else if (body.botLanguage !== undefined) out.botLanguage = String(body.botLanguage || "").trim().toLowerCase() === "en" ? "en" : "de";
     return out;
 }
+
+/** #1169: a top-level signup channel that is neither left out, "" (= none) nor a snowflake. */
+const badServerChannel = (value) => value !== undefined && (typeof value !== "string" || (!!value.trim() && !isSnowflake(value.trim())));
 
 /**
  * The signup channels per server of a PATCH (#924): `{ [guildId]: { signupNoteChannelId, guildBankChannelId } }`,
@@ -437,7 +445,7 @@ const SERVER_SCOPED_KEYS = [
     "logChannels", "raidhelper", "versionOverrides", "categoryIds",
     "applicationChannelId", "officerRoleId", "raidDefaults", "botLanguage", "wclGuilds",
     "rolePermissions", "baseAccess", "userPermissions", "orgaRoleIds", "botCommandAccess",
-    "discordVisuals",
+    "discordVisuals", ...SERVER_CHANNEL_FIELDS,
 ];
 // Server-bound keys that, without an active server, edit the first server
 // (#927 Raid-Helper, as its section shows; #926 the categories, shown on the
@@ -1167,10 +1175,12 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     const badMaps = badCategoryMaps(body);
     if (badMaps.length) return error(res, 400, "invalid_category_map", `Erwartet wird je Kategorie ein Eintrag: ${badMaps.join(", ")}.`);
     if (body.serverSettingsGuildId !== undefined && typeof body.serverSettingsGuildId !== "string") return error(res, 400, "invalid_server", "Unbekannte Server-Angabe.");
+    if (SERVER_CHANNEL_FIELDS.some((k) => badServerChannel(body[k]))) return error(res, 400, "invalid_channel", "Unbekannter Kanal.");
     const rankSelf = isServerRankOnly(user);
     const bound = settingsBound(user, req, "write");
     // the rank's own reminders (#1073 part B) are no full-admin key for it, on a marked server too
-    const guarded = [...FULL_ADMIN_KEYS, ...SHARED_WRITE_KEYS].filter((k) => !(rankSelf && REMINDER_KEYS.includes(k)));
+    // #1169: the signup channels of the active server stay full-admin-only, as in the server list before
+    const guarded = [...FULL_ADMIN_KEYS, ...SHARED_WRITE_KEYS, ...SERVER_CHANNEL_FIELDS].filter((k) => !(rankSelf && REMINDER_KEYS.includes(k)));
     const touchesGuarded = guarded.some((k) => body[k] !== undefined) || touchesServerAccess(body.serverSettings);
     // #1073 part B: one key a bound writer may not send refuses the whole request, nothing is saved in part
     if (bound) {

@@ -157,6 +157,12 @@ describe("save bar change list", () => {
         expect(logic.draftChanges(base(), auto, names)).toEqual(["Log-Kanäle"]);
     });
 
+    it("names the server's note and guild bank channels, a missing value counting as empty (#1169)", () => {
+        const draft = { ...base(), signupNoteChannelId: "n1", guildBankChannelId: "b1" };
+        expect(logic.draftChanges(base(), draft, names)).toEqual(["Vielleicht & Absagen", "Gildenbank"]);
+        expect(logic.draftChanges(base(), { ...base(), guildBankChannelId: " " }, names)).toEqual([]);
+    });
+
     it("names each change once", () => {
         const draft = base();
         draft.rolePermissions = { raidlead: { history: { read: true, write: true }, channels: { read: true, write: false } } };

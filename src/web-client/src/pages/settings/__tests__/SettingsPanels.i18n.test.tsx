@@ -111,7 +111,6 @@ describe("the Einstellungen panels in English", () => {
         vi.mocked(api.getDiscordServers).mockResolvedValue(data);
         renderPage(<DiscordServersSection onConfig={noop} crumb="Connections" />);
         expect(await screen.findByText("No server yet — add the Discord your raids run on.")).toBeInTheDocument();
-        expect(screen.getByText("Add a server first, then its channels can be picked.")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Add server" })).toBeInTheDocument();
         expect(screen.getByText("0 servers")).toBeInTheDocument();
         // design B: the tabs in English, the links and the reminders behind their own tab

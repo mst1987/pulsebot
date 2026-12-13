@@ -119,6 +119,9 @@ export type DraftShape = {
     categoryRoles: Record<string, string[]>;
     logChannels: { channelId: string; versionId?: string }[];
     raidChannelId: string;
+    /** The server's channel for "Vielleicht" / "Absagen" and its guild bank channel (#1169). */
+    signupNoteChannelId?: string;
+    guildBankChannelId?: string;
     categoryLootTool: Record<string, string>;
     /** The loot system per category; missing/"" = automatic from the loot addon. */
     categoryLootSystem?: Record<string, string>;
@@ -170,10 +173,12 @@ export type DraftShape = {
 export type ChangeNames = { role: NameOf; user: NameOf; area: NameOf; category: NameOf; version?: NameOf };
 
 // The draft field and the key of its label (translated when the line is built).
-const SIMPLE_FIELDS: ["officerRoleId" | "applicationChannelId" | "raidChannelId", string][] = [
+const SIMPLE_FIELDS: ["officerRoleId" | "applicationChannelId" | "raidChannelId" | "signupNoteChannelId" | "guildBankChannelId", string][] = [
     ["officerRoleId", "settings.page.officerRole"],
     ["applicationChannelId", "settings.page.appChannel"],
     ["raidChannelId", "settings.page.raidChannel"],
+    ["signupNoteChannelId", "settings.channelTable.note"],
+    ["guildBankChannelId", "settings.channelTable.bank"],
 ];
 
 /** The loot addon's name; "" = none. The addons themselves are proper names. */

@@ -148,7 +148,7 @@ describe("the section list (#1169)", () => {
 
     it("remembers a section opened through a link, so the plain menu entry lands there next time", async () => {
         const first = renderPage(<SettingsPage />, { route: "/settings?section=logs" });
-        expect(await screen.findByText("Log-Kanäle")).toBeInTheDocument();
+        expect(await screen.findByText("Log-Auswertung je Version")).toBeInTheDocument();
         expect(window.localStorage.getItem("eh-settings-section")).toBe("\"logs\"");
         first.unmount();
         renderPage(<SettingsPage />, { route: "/settings" });
@@ -158,11 +158,53 @@ describe("the section list (#1169)", () => {
     it("keeps the page mounted on a pick, so an unsaved draft survives it", async () => {
         const user = userEvent.setup();
         renderPage(<SettingsPage />, { route: "/settings?section=raids" });
-        await user.selectOptions(await screen.findByRole("combobox", { name: "Standard-Kanal" }), "ch1");
+        await user.selectOptions(await screen.findByRole("combobox", { name: "Raid-Ankündigungen" }), "ch1");
         expect(screen.getByText("1 ungespeicherte Änderung")).toBeInTheDocument();
         await user.click(entry("Kategorien"));
         expect(await screen.findByText("Panel Kategorien")).toBeInTheDocument();
         expect(screen.getByText("1 ungespeicherte Änderung")).toBeInTheDocument();
+    });
+});
+
+describe("the channel table (#1169)", () => {
+    const withBank = (over: Partial<SettingsData> = {}) => settings({
+        config: config({ guildBankChannelId: "ch1" }),
+        ...over,
+    });
+
+    it("lists every channel and role in one table with row heads", async () => {
+        vi.mocked(api.getSettings).mockResolvedValue(withBank());
+        renderPage(<SettingsPage />, { route: "/settings?section=kanaele" });
+        const table = await screen.findByRole("table");
+        const heads = within(table).getAllByRole("rowheader").map((th) => th.textContent);
+        expect(heads).toEqual(expect.arrayContaining(["Raid-Ankündigungen", "Bewerbungen", "Wer Bewerbungen sieht", "Gildenbank"]));
+        expect(screen.getByText("Kanäle einer Kategorie (Anmeldung, Setup, Zentrale) bleiben bei der Kategorie.")).toBeInTheDocument();
+    });
+
+    it("saves a changed guild bank channel with the server the page loaded", async () => {
+        const user = userEvent.setup();
+        vi.mocked(api.getSettings).mockResolvedValue(settings({ channels: [{ id: "ch1", name: "raids", category: "" }, { id: "ch2", name: "bank", category: "" }] }));
+        renderPage(<SettingsPage />, { route: "/settings?section=kanaele" });
+        await user.selectOptions(await screen.findByRole("combobox", { name: "Gildenbank" }), "ch2");
+        await user.click(screen.getByRole("button", { name: "Speichern" }));
+        await waitFor(() => expect(api.updateSettings).toHaveBeenCalledTimes(1));
+        expect(vi.mocked(api.updateSettings).mock.calls[0][0]).toMatchObject({ guildBankChannelId: "ch2", serverSettingsGuildId: "g1" });
+    });
+
+    it("shows the guild bank channel read-only to a limited user", async () => {
+        const base = limited();
+        vi.mocked(api.getSettings).mockResolvedValue({ ...base, config: { ...base.config, guildBankChannelId: "ch1" } });
+        renderPage(<SettingsPage />, { route: "/settings?section=kanaele" });
+        await screen.findByRole("table");
+        expect(screen.queryByRole("combobox", { name: "Gildenbank" })).not.toBeInTheDocument();
+        expect(document.querySelector(".skt-read")).toHaveAttribute("data-tip", "Nur Voll-Admins ändern diesen Kanal.");
+    });
+
+    it("opens the bot appearance from the Twitch row", async () => {
+        const user = userEvent.setup();
+        renderPage(<SettingsPage />, { route: "/settings?section=kanaele" });
+        await user.click(await screen.findByRole("button", { name: "Zum Bot-Auftritt" }));
+        await waitFor(() => expect(entry("Bot-Auftritt")).toHaveAttribute("aria-current", "true"));
     });
 });
 
@@ -199,7 +241,7 @@ describe("the log channels of the active server (#921)", () => {
         const user = userEvent.setup();
         vi.mocked(api.getSettings).mockResolvedValue(withLogs());
         renderPage(<SettingsPage />, { route: "/settings?section=raids" });
-        await user.selectOptions(await screen.findByRole("combobox", { name: "Standard-Kanal" }), "ch1");
+        await user.selectOptions(await screen.findByRole("combobox", { name: "Raid-Ankündigungen" }), "ch1");
         await user.click(screen.getByRole("button", { name: "Speichern" }));
         await waitFor(() => expect(api.updateSettings).toHaveBeenCalledTimes(1));
         const body = vi.mocked(api.updateSettings).mock.calls[0][0];
@@ -239,7 +281,7 @@ describe("the log channels of the active server (#921)", () => {
         expect(screen.queryByRole("combobox", { name: /Spielversion für/ })).not.toBeInTheDocument();
 
         // the raid channel stands in the same table (Kanäle, #1169)
-        await user.selectOptions(await screen.findByRole("combobox", { name: "Standard-Kanal" }), "ch1");
+        await user.selectOptions(await screen.findByRole("combobox", { name: "Raid-Ankündigungen" }), "ch1");
         await user.click(screen.getByRole("button", { name: "Speichern" }));
         await waitFor(() => expect(api.updateSettings).toHaveBeenCalledTimes(1));
         expect("logChannels" in vi.mocked(api.updateSettings).mock.calls[0][0]).toBe(false);
@@ -355,7 +397,7 @@ describe("the save bar", () => {
         const user = userEvent.setup();
         renderPage(<SettingsPage />, { route: "/settings?section=raids" });
 
-        const channel = await screen.findByRole("combobox", { name: "Standard-Kanal" });
+        const channel = await screen.findByRole("combobox", { name: "Raid-Ankündigungen" });
         expect(screen.queryByRole("button", { name: "Speichern" })).not.toBeInTheDocument();
         expect(document.querySelector("form")).toBeNull();
 
@@ -363,7 +405,7 @@ describe("the save bar", () => {
         expect(screen.getByText("1 ungespeicherte Änderung")).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Verwerfen" }));
         expect(screen.queryByText(/ungespeicherte/)).not.toBeInTheDocument();
-        expect(screen.getByRole("combobox", { name: "Standard-Kanal" })).toHaveValue("");
+        expect(screen.getByRole("combobox", { name: "Raid-Ankündigungen" })).toHaveValue("");
         expect(api.updateSettings).not.toHaveBeenCalled();
     });
 
@@ -371,7 +413,7 @@ describe("the save bar", () => {
         const user = userEvent.setup();
         renderPage(<SettingsPage />, { route: "/settings?section=raids" });
 
-        await user.selectOptions(await screen.findByRole("combobox", { name: "Standard-Kanal" }), "ch1");
+        await user.selectOptions(await screen.findByRole("combobox", { name: "Raid-Ankündigungen" }), "ch1");
         await user.click(screen.getByRole("button", { name: "Speichern" }));
 
         await waitFor(() => expect(api.updateSettings).toHaveBeenCalledTimes(1));
@@ -470,7 +512,7 @@ describe("the save bar", () => {
         vi.mocked(api.updateSettings).mockRejectedValue(Object.assign(new Error("no_active_server"), { code: "no_active_server" }));
         renderPage(<SettingsPage />, { route: "/settings?section=raids" });
 
-        await user.selectOptions(await screen.findByRole("combobox", { name: "Standard-Kanal" }), "ch1");
+        await user.selectOptions(await screen.findByRole("combobox", { name: "Raid-Ankündigungen" }), "ch1");
         await user.click(screen.getByRole("button", { name: "Speichern" }));
         expect(await screen.findByText(/Bitte erst oben einen Server wählen/)).toBeInTheDocument();
     });
@@ -522,7 +564,7 @@ describe("the save bar", () => {
 
         // a change elsewhere does not send the pictures along
         await user.click(entry("Kanäle"));
-        await user.selectOptions(await screen.findByRole("combobox", { name: "Standard-Kanal" }), "ch1");
+        await user.selectOptions(await screen.findByRole("combobox", { name: "Raid-Ankündigungen" }), "ch1");
         await user.click(screen.getByRole("button", { name: "Speichern" }));
         await waitFor(() => expect(api.updateSettings).toHaveBeenCalledTimes(1));
         expect("discordVisuals" in vi.mocked(api.updateSettings).mock.calls[0][0]).toBe(false);
@@ -621,7 +663,7 @@ describe("the save bar", () => {
     it("hides the full admin section from a limited settings user", async () => {
         vi.mocked(api.getSettings).mockResolvedValue(limited());
         renderPage(<SettingsPage />, { route: "/settings?section=raids" });
-        await screen.findByRole("combobox", { name: "Standard-Kanal" });
+        await screen.findByRole("combobox", { name: "Raid-Ankündigungen" });
         expect(within(nav()).queryByRole("button", { name: /^Voll-Admins/ })).not.toBeInTheDocument();
     });
 
@@ -630,7 +672,7 @@ describe("the save bar", () => {
         vi.mocked(api.getSettings).mockResolvedValue(limited());
         renderPage(<SettingsPage />, { route: "/settings?section=raids" });
 
-        await user.selectOptions(await screen.findByRole("combobox", { name: "Standard-Kanal" }), "ch1");
+        await user.selectOptions(await screen.findByRole("combobox", { name: "Raid-Ankündigungen" }), "ch1");
         await user.click(screen.getByRole("button", { name: "Speichern" }));
 
         await waitFor(() => expect(api.updateSettings).toHaveBeenCalledTimes(1));
@@ -851,7 +893,7 @@ describe("in English", () => {
         expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Server settings");
 
         await user.click(within(nav).getByRole("button", { name: /^Channels/ }));
-        await user.selectOptions(await screen.findByRole("combobox", { name: "Default channel" }), "ch1");
+        await user.selectOptions(await screen.findByRole("combobox", { name: "Raid announcements" }), "ch1");
         expect(screen.getByText("1 unsaved change")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Discard" })).toBeInTheDocument();
     });

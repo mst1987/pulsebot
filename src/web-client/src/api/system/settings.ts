@@ -71,6 +71,9 @@ export type AdminConfig = {
      */
     serverSettings?: Record<string, { logChannels?: LogChannel[]; versionOverrides?: VersionOverrides; wclGuilds?: WclGuild[] }>;
     raidDefaults: { channelId: string };
+    /** #1169 the active server's signup channels (serverSettings); full admins write them. */
+    signupNoteChannelId?: string;
+    guildBankChannelId?: string;
     // The default raid template per category (category id → template id).
     categoryRaidTemplate: Record<string, string>;
     /** The game version the guild plays (#541); missing = "tbc". */

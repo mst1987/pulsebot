@@ -18,8 +18,7 @@ import ServerPlansSection from "./connections/ServerPlansSection";
 import DiscordServersSection from "./discord/SettingsDiscordServers";
 import RaidhelperServerSection from "./connections/SettingsRaidhelperServer";
 import WclGuildsSection from "./connections/SettingsWclGuilds";
-import { ChannelPicker, RolePicker } from "../../components/settings/settingsUi";
-import { FieldLabel, InfoTip } from "../../components/ui/form/Field";
+import { InfoTip } from "../../components/ui/form/Field";
 import {
     sectionParamIds, sectionsFor, sectionElsewhere, SCOPE_PATH, resolveSection, groupedSections, savesWithForm, groupLabel, sectionCrumb, sectionLabel,
     type SettingsSection, type SettingsScope } from "../../lib/settings/settingsSections";
@@ -34,7 +33,6 @@ import "../../styles/settings.css";
 import RaidLoader from "../../components/ui/layout/RaidLoader";
 import { type Draft, toDraft, serverDefaultsChanges } from "./settingsDraft";
 import { RaidsheetsSection } from "./RaidsheetsSection";
-import { LogChannelsField } from "./SettingsFields";
 import GameVersionSection, { VersionSettingsCard } from "./versions/SettingsGameVersion";
 import CategorySwitchDialog, { type CategorySwitchChoice } from "./categories/CategorySwitchDialog";
 import CategoryDeactivateDialog from "./categories/CategoryDeactivateDialog";
@@ -50,14 +48,10 @@ import VersionLaunchCard from "./versions/VersionLaunchCard";
 import ServerVersionLinksSection from "./versions/ServerVersionLinksSection";
 import TopItemsSection from "./versions/TopItemsSection";
 import SettingsTwitch from "./discord/SettingsTwitch";
+import ChannelTable from "./discord/ChannelTable";
 import { withDisabled } from "../../lib/settings/versionFeatures";
 import { useContentVersion } from "../../hooks/useContentVersion";
 import { XIcon, SaveIcon } from "../../components/ui/icons/icons";
-
-/** A module's fields on the panel card, each hint moved into its label's tooltip. */
-function ModuleCard({ children }: { children: ReactNode }) {
-    return <div className="set-card set-form">{children}</div>;
-}
 
 type PermView = "areas" | "bot";
 
@@ -578,30 +572,16 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
             case "kanaele": return (
                 <>
                     {head(activeSection)}
-                    <ModuleCard>
-                        <div className="set-field">
-                            <FieldLabel htmlFor="set-raid-channel" tip={t("settings.page.raidChannel")} tipSub={t("settings.page.raidChannelSub")}>{t("settings.page.raidChannel")}</FieldLabel>
-                            <ChannelPicker id="set-raid-channel" value={draft.raidChannelId} channels={channels} onChange={(raidChannelId) => patch({ raidChannelId })} />
-                        </div>
-                        <div className="set-field">
-                            <FieldLabel htmlFor="set-app-channel" tip={t("settings.page.appChannel")} tipSub={t("settings.page.appChannelSub")}>{t("settings.page.appChannel")}</FieldLabel>
-                            <ChannelPicker id="set-app-channel" value={draft.applicationChannelId} channels={channels} onChange={(applicationChannelId) => patch({ applicationChannelId })} />
-                        </div>
-                        <div className="set-field">
-                            <FieldLabel htmlFor="set-officer" tip={t("settings.page.officerRole")} tipSub={t("settings.page.officerRoleSub")}>{t("settings.page.officerRole")}</FieldLabel>
-                            <RolePicker id="set-officer" value={draft.officerRoleId} roles={data.roles} onChange={(officerRoleId) => patch({ officerRoleId })} placeholder={t("settings.page.noPing")} />
-                        </div>
-                        <div className="set-field">
-                            <FieldLabel tip={t("settings.page.logChannels")} tipSub={t("settings.page.logChannelsSub")}>{t("settings.page.logChannels")}</FieldLabel>
-                            {data.activeGuildId ? (
-                                <LogChannelsField
-                                    entries={draft.logChannels} channels={channels}
-                                    versions={(data.gameVersions || []).map((v) => ({ id: v.id, label: v.label }))}
-                                    onChange={(logChannels) => patch({ logChannels })}
-                                />
-                            ) : <p className="muted">{t("settings.fields.logNoServer")}</p>}
-                        </div>
-                    </ModuleCard>
+                    <ChannelTable
+                        value={draft}
+                        channels={channels}
+                        roles={data.roles || []}
+                        versions={(data.gameVersions || []).map((v) => ({ id: v.id, label: v.label }))}
+                        server={data.activeGuildId ? (data.bot?.guildName || data.activeGuildId) : ""}
+                        canEditSignup={data.canManageAccess}
+                        onChange={(fields) => patch(fields)}
+                        onOpenTwitch={() => setSection("auftritt")}
+                    />
                 </>
             );
 

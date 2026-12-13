@@ -40,6 +40,20 @@ describe("serverDefaultsChanges", () => {
     });
 });
 
+describe("serverDefaultsChanges: the two signup channels of the server (#1169)", () => {
+    it("reads both from the config and empty when missing", () => {
+        expect(draft({ signupNoteChannelId: "c4", guildBankChannelId: "c5" })).toMatchObject({ signupNoteChannelId: "c4", guildBankChannelId: "c5" });
+        expect(draft()).toMatchObject({ signupNoteChannelId: "", guildBankChannelId: "" });
+    });
+
+    it("sends only the changed channel, trimmed, and nothing for whitespace alone", () => {
+        const saved = draft({ signupNoteChannelId: "c4", guildBankChannelId: "c5" });
+        expect(serverDefaultsChanges(saved, { ...saved, guildBankChannelId: " c6 " })).toEqual({ guildBankChannelId: "c6" });
+        expect(serverDefaultsChanges(saved, { ...saved, signupNoteChannelId: "" })).toEqual({ signupNoteChannelId: "" });
+        expect(serverDefaultsChanges(saved, { ...saved, signupNoteChannelId: " c4 " })).toEqual({});
+    });
+});
+
 describe("serverDefaultsChanges: bot language default and own value (#924)", () => {
     it("reads own value and default from the config", () => {
         const d = draft({ botLanguage: "en", botLanguageDefault: "de", botLanguageOwn: true });

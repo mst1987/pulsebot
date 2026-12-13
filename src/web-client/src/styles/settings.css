@@ -165,6 +165,24 @@
 .set-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 .set-form { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
 .set-form.sheetcard { border-radius: 10px; margin: 0; }
+
+/* ---- Kanäle (#1169, canvas A1): one table "Wofür -> Kanal oder Rolle", lines instead of cards ---- */
+.skt { display: grid; gap: 12px; max-width: 860px; }
+.skt-sub, .skt-foot { margin: 0; }
+.skt-foot { font-size: 13px; }
+.skt-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.skt-table thead th { padding: 0 12px 8px 0; text-align: left; font-size: 12.5px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); }
+.skt-table tbody th, .skt-table tbody td { padding: 10px 12px 10px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line-soft); }
+.skt-table tbody th { width: 38%; font-weight: 500; }
+.skt-table tbody th > div { margin: 0; } /* the FieldLabel of the row */
+.skt-table tbody tr:last-child th, .skt-table tbody tr:last-child td { border-bottom: 0; }
+.skt-read { display: inline-block; padding-top: 6px; }
+.skt-twitch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding-top: 2px; }
+@media (max-width: 640px) {
+    .skt-table thead { display: none; }
+    .skt-table tbody tr { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+    .skt-table tbody th, .skt-table tbody td { width: auto; padding: 0; border-bottom: 0; }
+}
 .set-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
 .set-card > table.idx tr:last-child td { border-bottom: 0; }
 table.idx td.cell-act { text-align: right; white-space: nowrap; width: 1%; }
@@ -338,9 +356,6 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 .srv-secs { display: flex; flex-direction: column; gap: 50px; min-width: 0; }
 /* table heads without fill: the hairline under the head row is enough */
 .srv-page table.idx th { background: none; }
-/* an unset signup channel: a warning in the cell, the tooltip says what is missing */
-.srv-warn { display: inline-flex; align-items: center; gap: 6px; color: var(--medium); font-weight: 600; cursor: help; }
-.srv-warn svg { flex: 0 0 auto; width: 16px; height: 16px; }
 .srv-table { min-width: 0; }
 .srv-table table { table-layout: fixed; }
 .srv-table td { vertical-align: middle; }
@@ -366,9 +381,6 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 .srv-servers th:nth-child(2) { width: 22%; }
 .srv-servers th:nth-child(3), .srv-servers th:nth-child(4) { width: 16%; }
 .srv-servers th:last-child { width: 84px; }
-/* the signup channels per server (#924): server | note | bank | edit */
-.srv-signup-ch th:last-child { width: 56px; }
-.srv-signup-ch td { overflow-wrap: break-word; }
 .srv-link, .srv-server { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .srv-link { flex-wrap: wrap; gap: 0 4px; }
 .srv-server-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }
@@ -491,9 +503,6 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
     dialog.dlg.srv-dlg .dlg-foot > span:first-child { flex-basis: 100%; }
     .srv-servers th:nth-child(3), .srv-servers td:nth-child(3), .srv-servers th:nth-child(4), .srv-servers td:nth-child(4) { display: none; }
     .srv-sub { display: flex; flex-wrap: wrap; }
-    /* the channel table: the warning keeps only its icon (text for screen readers, the reason in the tooltip), so the server name keeps whole words */
-    .srv-warn-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .srv-signup-ch td { overflow-wrap: normal; }
     /* a role pair with long names wraps; the edit and delete buttons stay in view */
     .sync-row { flex-wrap: wrap; }
     .srv-server-text > .srv-muted { font-size: 13px; }

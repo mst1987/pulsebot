@@ -2,7 +2,7 @@ import { useEffect, useState, type KeyboardEvent } from "react";
 import {
     getDiscordServers, getPugInvites, getTalkOverview, postInviteChannel, postPugInvite, repostTalkOverview, updateSettings,
     type AdminConfig, type ApiError, type DiscordServers, type DiscordServersData, type PugInvites, type PugServerInvite,
-    type ServerChannels, type ServerEntry, type ServerLink, type ServerRow, type TalkOverviewStatus, type TextChannel,
+    type ServerEntry, type ServerLink, type ServerRow, type TalkOverviewStatus, type TextChannel,
 } from "../../../api";
 import { linkKey, linkStatusBadge, linkStatusOf, linkSummary, raidCategoriesText, serverCardState } from "../../../lib/settings/settingsLogic";
 import { useTableSort } from "../../../lib/ui/tableSort";
@@ -30,9 +30,9 @@ import "../../../styles/discord-tabs.css";
 // another server (or the same one). The links table is the main element: one
 // row per link with its status in words and "Neu posten" — it replaces the
 // former per-server overview row (SettingsTalkOverview). Below it the servers
-// the bot works with (Discord name first, the label an optional extra title)
-// and each server's own two signup channels (#924: no shared default, a server
-// without one posts nothing there). Each change saves at once,
+// the bot works with (Discord name first, the label an optional extra title).
+// Each server's two signup channels (#924) moved to Server-Einstellungen ›
+// Kanäle of that server (#1169). Each change saves at once,
 // only the fields it touches. Every server can be removed (#897).
 //
 // Design B (Oct 2026): four tabs under the head — Server (servers + their
@@ -50,9 +50,6 @@ type LinkSortKey = "link" | "channel" | "status" | "summary" | "shareNotes" | "i
 /** What an invite cell shows: the invite itself, or why there is none. */
 type InviteView = { code: string; url: string; error: string; deleted: boolean };
 type ServerSortKey = "server" | "status" | "categories" | "members";
-/** One server's two signup channels (#924) as a row of the channels table. */
-type ChannelRow = ServerChannels & { guildId: string };
-type ChannelSortKey = "server" | "note" | "bank";
 
 function initials(name: string): string {
     const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -104,9 +101,8 @@ export default function DiscordServersSection({ onConfig, crumb }: {
     const [data, setData] = useState<DiscordServersData | null>(null);
     const [statuses, setStatuses] = useState<TalkOverviewStatus[]>([]);
     const [error, setError] = useState("");
-    const [dialog, setDialog] = useState<"link" | "server" | "channels" | null>(null);
+    const [dialog, setDialog] = useState<"link" | "server" | null>(null);
     const [editServer, setEditServer] = useState<ServerEntry | null>(null);
-    const [editChannels, setEditChannels] = useState("");
     const [posting, setPosting] = useState("");
     // #905: the invite per link and who joined through it; null = not loaded (or failed), the columns show "—".
     const [invites, setInvites] = useState<PugInvites | null>(null);
@@ -115,7 +111,6 @@ export default function DiscordServersSection({ onConfig, crumb }: {
         link: "asc", channel: "asc", status: "asc", summary: "asc", shareNotes: "desc", invite: "desc",
     }, "link");
     const serverSort = useTableSort<ServerSortKey>("settings-servers-sort", { server: "asc", status: "desc", categories: "desc", members: "desc" }, "server");
-    const channelSort = useTableSort<ChannelSortKey>("settings-signup-channels-sort", { server: "asc", note: "asc", bank: "asc" }, "server");
 
     const load = () => {
         getDiscordServers().then((d) => { setData(d); setError(""); }).catch((err: ApiError) => setError(err.message));
@@ -417,42 +412,6 @@ export default function DiscordServersSection({ onConfig, crumb }: {
         return (s.name || s.id).toLowerCase();
     };
 
-    // #924: the two signup channels per server; a server without one posts nothing there, no other server stands in.
-    const channelRows: ChannelRow[] = Object.entries(data.channels || {}).map(([guildId, ch]) => ({ guildId, ...ch }));
-    const unsetCell = (tip: string) => <span className="srv-muted" data-tip={tip}>{t("settings.discordServers.channelUnset")}</span>;
-    // A server without the tentative/decline channel loses those messages: the cell itself warns and says why.
-    const noteUnsetCell = (guildId: string) => (
-        <span className="srv-warn" tabIndex={0} data-tip={t("settings.discordServers.noteUnsetTip", { name: guildName(data, guildId) })}>
-            <WarnIcon /><span className="srv-warn-text">{t("settings.discordServers.channelUnset")}</span>
-        </span>
-    );
-    const channelText = (r: ChannelRow, id: string) => (id ? channelName(guildChannels(data, r.guildId), id).toLowerCase() : "~");
-    const channelSortValue = (r: ChannelRow, key: ChannelSortKey) => {
-        if (key === "note") return channelText(r, r.signupNoteChannelId);
-        if (key === "bank") return channelText(r, r.guildBankChannelId);
-        return guildName(data, r.guildId).toLowerCase();
-    };
-    const channelColumns: Column<ChannelRow, ChannelSortKey>[] = [
-        { id: "server", label: t("settings.discordServers.colServer"), sortKey: "server", cell: (r) => <b>{guildName(data, r.guildId)}</b> },
-        {
-            id: "note", sortKey: "note", label: t("settings.discordServers.noteRow"), tip: t("settings.discordServers.noteTip"), tipSub: t("settings.discordServers.noteTipSub"),
-            cell: (r) => (r.signupNoteChannelId ? channelName(guildChannels(data, r.guildId), r.signupNoteChannelId) : noteUnsetCell(r.guildId)),
-        },
-        {
-            id: "bank", sortKey: "bank", label: t("settings.discordServers.bankRow"), tip: t("settings.discordServers.bankTip"), tipSub: t("settings.discordServers.bankTipSub"),
-            cell: (r) => (r.guildBankChannelId ? channelName(guildChannels(data, r.guildId), r.guildBankChannelId) : unsetCell(t("settings.discordServers.bankUnsetTip"))),
-        },
-        {
-            id: "actions", actions: true, className: "srv-actions",
-            cell: (r) => (
-                <span className="row-actions">
-                    <IconButton size="sm" icon={<PenIcon />} tip={t("settings.discordServers.editChannels")}
-                        onClick={() => { setEditChannels(r.guildId); setDialog("channels"); }} />
-                </span>
-            ),
-        },
-    ];
-
     const tabs: { id: ServerTab; count?: number }[] = [
         { id: "servers", count: data.servers.length },
         { id: "links", count: config.links.length },
@@ -467,52 +426,31 @@ export default function DiscordServersSection({ onConfig, crumb }: {
 
             <div className="srv-secs" role="tabpanel" id={`srv-panel-${tab}`} aria-labelledby={`srv-tab-${tab}`}>
                 {tab === "servers" && (
-                    <>
-                        <section className="sync-part">
-                            <PartHead
-                                variant="plain"
-                                title={t("settings.discordServers.serversTitle")}
-                                count={t("settings.discordServers.serverCount", { count: data.servers.length })}
-                                tip={t("settings.discordServers.serversTitle")}
-                                tipSub={t("settings.discordServers.serversSub")}
-                                action={(
-                                    <Button variant="ghost" size="sm" icon={<PlusIcon />} disabled={config.servers.length >= MAX_SERVERS}
-                                        onClick={() => { setEditServer(null); setDialog("server"); }}>
-                                        {t("settings.discordServers.addServer")}
-                                    </Button>
-                                )}
+                    <section className="sync-part">
+                        <PartHead
+                            variant="plain"
+                            title={t("settings.discordServers.serversTitle")}
+                            count={t("settings.discordServers.serverCount", { count: data.servers.length })}
+                            tip={t("settings.discordServers.serversTitle")}
+                            tipSub={t("settings.discordServers.serversSub")}
+                            action={(
+                                <Button variant="ghost" size="sm" icon={<PlusIcon />} disabled={config.servers.length >= MAX_SERVERS}
+                                    onClick={() => { setEditServer(null); setDialog("server"); }}>
+                                    {t("settings.discordServers.addServer")}
+                                </Button>
+                            )}
+                        />
+                        <div className="srv-table srv-servers">
+                            <DataTable
+                                rows={data.servers}
+                                columns={serverColumns}
+                                rowKey={(s) => s.id}
+                                sort={serverSort}
+                                sortValue={serverSortValue}
+                                empty={<div className="sync-empty">{t("settings.discordServers.emptyServers")}</div>}
                             />
-                            <div className="srv-table srv-servers">
-                                <DataTable
-                                    rows={data.servers}
-                                    columns={serverColumns}
-                                    rowKey={(s) => s.id}
-                                    sort={serverSort}
-                                    sortValue={serverSortValue}
-                                    empty={<div className="sync-empty">{t("settings.discordServers.emptyServers")}</div>}
-                                />
-                            </div>
-                        </section>
-
-                        <section className="sync-part">
-                            <PartHead
-                                variant="plain"
-                                title={t("settings.discordServers.channelsTitle")}
-                                tip={t("settings.discordServers.channelsTitle")}
-                                tipSub={t("settings.discordServers.channelsSub")}
-                            />
-                            <div className="srv-table srv-signup-ch">
-                                <DataTable
-                                    rows={channelRows}
-                                    columns={channelColumns}
-                                    rowKey={(r) => r.guildId}
-                                    sort={channelSort}
-                                    sortValue={channelSortValue}
-                                    empty={<div className="sync-empty">{t("settings.discordServers.channelsEmpty")}</div>}
-                                />
-                            </div>
-                        </section>
-                    </>
+                        </div>
+                    </section>
                 )}
 
                 {tab === "links" && (
@@ -570,12 +508,6 @@ export default function DiscordServersSection({ onConfig, crumb }: {
                         const servers = editing ? config.servers.map((s) => (s.guildId === entry.guildId ? entry : s)) : [...config.servers, entry];
                         const mark = editing && !!trusted !== isTrusted(entry.guildId) ? { trustedServers: { [entry.guildId]: !!trusted } } : {};
                         if (await save({ servers }, editing ? t("settings.discordServers.saved") : t("settings.discordServers.serverAdded"), mark)) setDialog(null);
-                    }} />
-            )}
-            {dialog === "channels" && editChannels && (
-                <ChannelsModal data={data} guildId={editChannels} onClose={() => setDialog(null)}
-                    onSave={async (fields) => {
-                        if (await save({ channels: { [editChannels]: fields } }, t("settings.discordServers.saved"))) setDialog(null);
                     }} />
             )}
         </div>
@@ -910,61 +842,6 @@ function ServerModal({ data, entry, invite, inviteBusy, onCopy, onInvite, onInvi
                         </div>
                     </>
                 )}
-            </div>
-        </Modal>
-    );
-}
-
-/** The two signup channels of one server (#924), saved on their own; only that server's channels are offered. */
-function ChannelsModal({ data, guildId, onClose, onSave }: {
-    data: DiscordServersData;
-    guildId: string;
-    onClose: () => void;
-    onSave: (fields: ServerChannels) => Promise<void>;
-}) {
-    const t = useT();
-    const current = data.channels?.[guildId];
-    const [fields, setFields] = useState<ServerChannels>({
-        signupNoteChannelId: current?.signupNoteChannelId || "",
-        guildBankChannelId: current?.guildBankChannelId || "",
-    });
-    const [busy, setBusy] = useState(false);
-    const picks = guildChannels(data, guildId);
-    const submit = async () => {
-        setBusy(true);
-        try { await onSave(fields); } finally { setBusy(false); }
-    };
-
-    return (
-        <Modal
-            open
-            onClose={onClose}
-            icon="channels"
-            tone="settings"
-            kicker={t("settings.editKicker")}
-            title={t("settings.discordServers.channelsDialogTitle", { name: guildName(data, guildId) })}
-            width={520}
-            className="srv-dlg"
-            initialFocus="select, input"
-            hint={<AdminOnlyBadge />}
-            footer={(
-                <>
-                    <Button variant="ghost" onClick={onClose} disabled={busy}>{t("common.cancel")}</Button>
-                    <Button variant="go" icon={<SaveIcon />} onClick={submit} disabled={busy} running={busy}>{t("common.save")}</Button>
-                </>
-            )}
-        >
-            <div className="conn-form">
-                <div className="dlg-field">
-                    <FieldLabel htmlFor="srv-note" tip={t("settings.discordServers.noteTip")} tipSub={t("settings.discordServers.noteTipSub")}>{t("settings.discordServers.noteTip")}</FieldLabel>
-                    <ChannelPicker id="srv-note" value={fields.signupNoteChannelId} channels={picks} placeholder={t("settings.discordServers.noPost")}
-                        onChange={(signupNoteChannelId) => setFields({ ...fields, signupNoteChannelId })} />
-                </div>
-                <div className="dlg-field">
-                    <FieldLabel htmlFor="srv-bank" tip={t("settings.discordServers.bankTip")} tipSub={t("settings.discordServers.bankTipSub")}>{t("settings.discordServers.bankTip")}</FieldLabel>
-                    <ChannelPicker id="srv-bank" value={fields.guildBankChannelId} channels={picks} placeholder={t("settings.discordServers.noBank")}
-                        onChange={(guildBankChannelId) => setFields({ ...fields, guildBankChannelId })} />
-                </div>
             </div>
         </Modal>
     );

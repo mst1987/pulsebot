@@ -27,6 +27,10 @@ export type Draft = {
     /** The log channels of the active server (#921); a channel without a version gets it from its category on save. */
     logChannels: LogChannelInput[];
     raidChannelId: string;
+    /** #1169 the active server's default channel for "Vielleicht" / "Absagen" (written by full admins only). */
+    signupNoteChannelId: string;
+    /** #1169 the active server's guild bank channel (written by full admins only). */
+    guildBankChannelId: string;
     categoryLootTool: Record<string, string>;
     categoryLootSystem: Record<string, string>;
     categorySignupSource: Record<string, EventSource>;
@@ -83,7 +87,7 @@ export type Draft = {
 };
 
 /** The fields of the active server (#924) as the PATCH body names them. */
-export type ServerDefaultsBody = Partial<Pick<AdminConfig, "officerRoleId" | "applicationChannelId" | "raidDefaults">> & {
+export type ServerDefaultsBody = Partial<Pick<AdminConfig, "officerRoleId" | "applicationChannelId" | "raidDefaults" | "signupNoteChannelId" | "guildBankChannelId">> & {
     /** A language; `null` drops the active server's own value ("Standard verwenden"). Without a server: the default. */
     botLanguage?: "de" | "en" | null;
     /** #961 the picture switches, all three; `null` drops the active server's own ones. Without a server: the default. */
@@ -101,6 +105,8 @@ export function serverDefaultsChanges(saved: Draft, draft: Draft): ServerDefault
     if (draft.officerRoleId.trim() !== saved.officerRoleId.trim()) out.officerRoleId = draft.officerRoleId.trim();
     if (draft.applicationChannelId.trim() !== saved.applicationChannelId.trim()) out.applicationChannelId = draft.applicationChannelId.trim();
     if (draft.raidChannelId.trim() !== saved.raidChannelId.trim()) out.raidDefaults = { channelId: draft.raidChannelId.trim() };
+    if (draft.signupNoteChannelId.trim() !== saved.signupNoteChannelId.trim()) out.signupNoteChannelId = draft.signupNoteChannelId.trim();
+    if (draft.guildBankChannelId.trim() !== saved.guildBankChannelId.trim()) out.guildBankChannelId = draft.guildBankChannelId.trim();
     if (saved.botLanguageOwn && !draft.botLanguageOwn) out.botLanguage = null;
     else if (draft.botLanguageOwn ? (!saved.botLanguageOwn || draft.botLanguage !== saved.botLanguage) : draft.botLanguage !== saved.botLanguage) {
         // An own value on the active server, or — without a server, where nothing is own — the default.
@@ -130,6 +136,8 @@ export function toDraft(config: AdminConfig, guildId = ""): Draft {
         categoryRoles: config.categoryRoles || {},
         logChannels: (guildId && config.serverSettings?.[guildId]?.logChannels) || [],
         raidChannelId: config.raidDefaults?.channelId || "",
+        signupNoteChannelId: config.signupNoteChannelId || "",
+        guildBankChannelId: config.guildBankChannelId || "",
         categoryLootTool: config.categoryLootTool || {},
         categoryLootSystem: config.categoryLootSystem || {},
         categorySignupSource: config.categorySignupSource || {},
