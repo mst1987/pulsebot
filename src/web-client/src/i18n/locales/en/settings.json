@@ -1,83 +1,66 @@
 {
-    "crumb": "Settings › {crumb}",
-    "crumbAll": "All servers › {crumb}",
-    "fullAdminSetup": "A full admin sets this up under All servers › Settings.",
+    "crumb": "Server settings › {crumb}",
+    "crumbAll": "Bot & network › {crumb}",
+    "fullAdminSetup": "A full admin sets this up under Bot & network.",
     "saving": "Saving…",
     "savedToast": "Saved.",
     "serverSwitched": "The Discord server was switched in another tab – please reload the page. Nothing was saved.",
     "noActiveServer": "Please pick a server at the top first. Channels and roles always belong to one server.",
-    "unknownServer": "This Discord server is not entered yet – add it under All servers › Settings › Discord servers first. Nothing was saved.",
+    "unknownServer": "This Discord server is not entered yet – add it under Bot & network › Servers & network first. Nothing was saved.",
     "account": "Account {id}",
     "noName": "(no name)",
     "editKicker": "Edit connection",
     "groups": {
         "server": "Server",
-        "global": "All servers"
+        "discord": "Discord",
+        "game": "Game",
+        "verbund": "Network",
+        "technik": "Technical"
     },
     "sections": {
-        "berechtigungen": {
-            "label": "Permissions",
+        "zugang": {
+            "label": "Access",
             "crumb": "Access · who may see or edit which area"
-        },
-        "verbindungen": {
-            "label": "Connections",
-            "crumb": "Connections"
-        },
-        "discordserver": {
-            "label": "Discord servers",
-            "crumb": "Connections · servers and links"
-        },
-        "vollAdmins": {
-            "label": "Full admins",
-            "crumb": "Access · applies on every server"
         },
         "kategorien": {
             "label": "Categories",
             "crumb": "Raid categories · everything that applies per raid day"
         },
-        "spielversion": {
+        "kanaele": {
+            "label": "Channels",
+            "crumb": "Discord · every channel and role the bot uses"
+        },
+        "auftritt": {
+            "label": "Bot appearance",
+            "crumb": "Discord · language, look and Twitch"
+        },
+        "version": {
             "label": "Game version",
-            "crumb": "Game versions · main version and what each version offers"
+            "crumb": "Game · this server's links, realm, logs guild and top items"
         },
-        "raids": {
-            "label": "Raid defaults",
-            "crumb": "Modules · what a new raid event starts with"
+        "quellen": {
+            "label": "Sources",
+            "crumb": "Game · where raids and sheets come from"
         },
-        "raidsheets": {
-            "label": "Raidsheets",
-            "crumb": "Modules · Google Sheets by content"
+        "verbund": {
+            "label": "Servers & network",
+            "crumb": "Network · servers, plan, links and role sync"
         },
-        "raidhelper": {
-            "label": "Raid-Helper",
-            "crumb": "Server · Raid-Helper on this server"
+        "vollAdmins": {
+            "label": "Full admins",
+            "crumb": "Network · applies on every server"
         },
-        "topitems": {
-            "label": "Top items",
-            "crumb": "Modules · the big drops for the dashboard"
+        "zugangsdaten": {
+            "label": "Credentials",
+            "crumb": "Technical · API keys and tokens"
         },
-        "twitch": {
-            "label": "Twitch",
-            "crumb": "Server · stream announcements"
-        },
-        "logs": {
-            "label": "Log analysis",
-            "crumb": "Modules · where logs are posted automatically"
-        },
-        "recruitment": {
-            "label": "Recruitment",
-            "crumb": "Modules · applications"
-        },
-        "versionlinks": {
-            "label": "Links & realm",
-            "crumb": "Game version · this server's armory, logs and realm"
+        "spielversionen": {
+            "label": "Game versions",
+            "crumb": "Technical · main version, features and defaults"
         },
         "addons": {
             "label": "Addons",
-            "crumb": "Modules · addon downloads"
-        },
-        "serverplans": {
-            "label": "Plans",
-            "crumb": "Modules · plan per server"
+            "crumb": "Technical · addon downloads"
         }
     },
     "serverPlans": {
@@ -102,11 +85,16 @@
     "page": {
         "loadError": "Could not load the settings: {message}",
         "loading": "Loading settings",
-        "kickerServer": "System · {name}",
-        "kickerNoServer": "System · no server chosen",
-        "kickerAll": "All servers",
-        "infoSub": "All values are stored in the database and apply without a bot restart.\nYou get IDs in Discord with a right-click → \"Copy ID\" (developer mode).",
-        "infoSubAll": "What every server shares: the servers and their links, connections, game versions, addons and plans. Full admins only.\nAll values are stored in the database and apply without a bot restart.",
+        "kickerServer": "Applies to {name}",
+        "kickerNoServer": "No server chosen",
+        "kickerAll": {
+            "one": "Applies to {count} server",
+            "other": "Applies to all {count} servers"
+        },
+        "toAll": "Bot & network",
+        "toServer": "Server settings",
+        "infoSub": "What applies to this Discord server only. All values are stored in the database and apply without a bot restart.\nYou get IDs in Discord with a right-click → \"Copy ID\" (developer mode).",
+        "infoSubAll": "What every server shares: the servers with plan and links, full admins, credentials, game versions with their defaults and addons. Full admins only.\nAll values are stored in the database and apply without a bot restart.",
         "navAria": "Settings sections",
         "permView": {
             "areas": "Areas",

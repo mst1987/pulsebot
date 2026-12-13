@@ -212,7 +212,7 @@ export default function RolePermissionsEditor({
             <PartHead
                 icon={icon}
                 tone="settings"
-                title={t("settings.sections.berechtigungen.label")}
+                title={t("settings.sections.zugang.label")}
                 crumb={t("settings.crumb", { crumb })}
                 action={<>{viewSwitch}<Button variant="ghost" size="sm" icon={<PlusIcon />} onClick={() => setAdding(true)}>{t("settings.permissions.addOwner")}</Button></>}
             />
@@ -436,7 +436,7 @@ export function AddOwnerModal({ mode, roles, taken, takenUsers, onClose, onAddRo
             onClose={onClose}
             icon="permissions"
             tone="settings"
-            kicker={t("settings.sections.berechtigungen.label")}
+            kicker={t("settings.sections.zugang.label")}
             title={mode === "admin" ? t("settings.permissions.addAdmin") : t("settings.permissions.addTitle")}
             width={480}
             initialFocus="select, input"

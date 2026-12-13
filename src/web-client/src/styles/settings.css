@@ -20,8 +20,34 @@
 .settings-panel .part-head .kicker { display: block; font-family: inherit; font-size: 12.5px; text-transform: none; letter-spacing: 0; font-weight: 500; }
 
 /* ---- layout ----
-   The page sits beside its icon rail (components/ui/layout/SectionRail.tsx, the rail and its
-   chip row below 900 px are in shared.css): the page head, then the open section. */
+   The page sits beside its grouped text navigation (pages/settings/SettingsNav.tsx,
+   #1169): small group headings, the sections as plain text, the active one on a
+   quiet panel tone and bold, a line, then the link to the other settings page.
+   Below 900 px, where the menu is a drawer, the list stands above the page. */
+.snav-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+.snav-main { min-width: 0; }
+.snav { align-self: stretch; border-right: 1px solid var(--line); padding-right: 14px; }
+.snav-list { position: sticky; top: 78px; display: flex; flex-direction: column; gap: 14px; }
+.snav-group { display: flex; flex-direction: column; gap: 1px; }
+.snav-head { padding: 0 10px 4px; font-size: 12.5px; font-weight: 600; color: var(--muted); overflow-wrap: anywhere; }
+.snav-item {
+    display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; font: inherit; font-size: 14px; text-align: left;
+    background: none; border: 0; border-radius: 6px; color: var(--text); cursor: pointer;
+}
+.snav-item:hover { background: var(--panel2); }
+.snav-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.snav-item.active { background: var(--panel3); font-weight: 600; }
+.snav-text { flex: 1 1 auto; min-width: 0; }
+.snav-badge { flex: 0 0 auto; }
+.snav-cross { padding: 12px 10px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); text-decoration: none; }
+.snav-cross:hover, .snav-cross:focus-visible { color: var(--text); text-decoration: underline; }
+@media (max-width: 900px) {
+    .snav-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .snav { border-right: 0; border-bottom: 1px solid var(--line); padding: 0 0 12px; }
+    .snav-list { position: static; flex-direction: row; flex-wrap: wrap; gap: 10px 18px; }
+    .snav-item { width: auto; padding: 4px 8px; }
+    .snav-cross { flex-basis: 100%; padding-top: 10px; }
+}
 .settings-panel { min-width: 0; position: relative; }
 
 /* ---- form controls inside the page's own field wrappers ---- */

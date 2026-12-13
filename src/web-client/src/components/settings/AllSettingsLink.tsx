@@ -3,7 +3,7 @@ import { Link, useOutletContext } from "react-router-dom";
 import type { ShellContext } from "../shell/Shell";
 import { useT } from "../../i18n";
 
-// A deep link into Alle Server › Einstellungen (/settings/all, #957). Only full
+// A deep link into Bot & Verbund (/settings/all, #957/#1169). Only full
 // admins may open that page (AdminGuard), so everybody else gets the hint that a
 // full admin sets it up instead of a link that ends on "no access": as a short
 // muted line in place of a button, or - inside a sentence - the plain words with
@@ -16,7 +16,7 @@ function useIsFullAdmin(): boolean {
 }
 
 export default function AllSettingsLink({ section, className, inline = false, hide = false, children }: {
-    /** A section of the page "Alle Server" (settingsSections, group "global"). */
+    /** A section of the page "Bot & Verbund" (settingsSections, scope "all"). */
     section: string;
     className?: string;
     /** Inside running text: non-admins keep the words, with the hint as tooltip. */

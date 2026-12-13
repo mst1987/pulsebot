@@ -10,7 +10,7 @@ import FullAdminRoles from "./access/FullAdminRoles";
 import { accessPatch } from "../../lib/settings/accessPatch";
 import Segment from "../../components/ui/form/Segment";
 import { useToast } from "../../components/shell/Jobs";
-import SectionRail, { RailLayout } from "../../components/ui/layout/SectionRail";
+import SettingsNav, { SettingsLayout } from "./SettingsNav";
 import CategoryMatrix from "./categories/CategoryMatrix";
 import ConnectionsSection from "./connections/SettingsConnections";
 import AddonsSection from "./connections/AddonsSection";
@@ -66,8 +66,8 @@ const PERM_VIEWS: readonly PermView[] = ["areas", "bot"];
 const NO_WCL_GUILDS: WclGuild[] = [];
 
 /**
- * #957: one page, two scopes — System › Einstellungen holds the active server's
- * sections (/settings), Alle Server › Einstellungen what every server shares
+ * #957/#1169: one page, two scopes - Server-Einstellungen hold the active server's
+ * sections (/settings), Bot & Verbund what every server shares
  * (/settings/all, full admins only, like its API routes).
  */
 export default function SettingsPage({ scope = "server" }: { scope?: SettingsScope }) {
@@ -91,7 +91,7 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
     // (they redirect there, below).
     const [section, setSection] = usePersistedSearchParam(
         scope === "all" ? "settings-all-section" : "settings-section", "section",
-        scope === "all" ? "discordserver" : "berechtigungen", sectionParamIds(scope), true,
+        scope === "all" ? "verbund" : "zugang", sectionParamIds(scope), true,
     );
     // Berechtigungen has two views: the menu's areas and the bot commands.
     const [permView, setPermView] = usePersistedSearchParam<PermView>("settings-perm-view", "perm", "areas", PERM_VIEWS);
@@ -362,7 +362,7 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
 
     const permSwitch = (
         <Segment
-            ariaLabel={t("settings.sections.berechtigungen.label")}
+            ariaLabel={t("settings.sections.zugang.label")}
             size="sm"
             value={permView}
             onChange={(v) => setPermView(v)}
@@ -376,7 +376,7 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
     // The panel of the open section.
     const panel = () => {
         switch (active) {
-            case "berechtigungen": return permView === "bot" ? (
+            case "zugang": return permView === "bot" ? (
                 <BotCommandAccess viewSwitch={permSwitch} icon={activeSection.icon} crumb={t("settings.page.botCrumb")} />
             ) : (
                 <RolePermissionsEditor
@@ -400,7 +400,7 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                 />
             );
 
-            case "verbindungen": return (
+            case "zugangsdaten": return (
                 <ConnectionsSection
                     data={data}
                     tokens={tokens}
@@ -412,16 +412,19 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                 />
             );
 
-            case "discordserver": return (
-                <DiscordServersSection
-                    onConfig={(config) => {
-                        setData({ ...data, config });
-                        // The cards behind the sidebar badge changed with the servers;
-                        // only they are refreshed, so an unsaved draft elsewhere survives.
-                        getSettings().then((d) => setData((cur) => (cur ? { ...cur, servers: d.servers } : cur))).catch(() => {});
-                    }}
-                    crumb={activeCrumb}
-                />
+            case "verbund": return (
+                <>
+                    <DiscordServersSection
+                        onConfig={(config) => {
+                            setData({ ...data, config });
+                            // The cards behind the sidebar badge changed with the servers;
+                            // only they are refreshed, so an unsaved draft elsewhere survives.
+                            getSettings().then((d) => setData((cur) => (cur ? { ...cur, servers: d.servers } : cur))).catch(() => {});
+                        }}
+                        crumb={activeCrumb}
+                    />
+                    <ServerPlansSection />
+                </>
             );
 
             case "kategorien": return (
@@ -536,7 +539,7 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                 </>
             );
 
-            case "spielversion": return (
+            case "spielversionen": return (
                 <>
                     {head(activeSection)}
                     <GameVersionSection
@@ -571,7 +574,39 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                 </>
             );
 
-            case "raids": return (
+            // #1169: every channel and role the bot uses on this server, in one table
+            case "kanaele": return (
+                <>
+                    {head(activeSection)}
+                    <ModuleCard>
+                        <div className="set-field">
+                            <FieldLabel htmlFor="set-raid-channel" tip={t("settings.page.raidChannel")} tipSub={t("settings.page.raidChannelSub")}>{t("settings.page.raidChannel")}</FieldLabel>
+                            <ChannelPicker id="set-raid-channel" value={draft.raidChannelId} channels={channels} onChange={(raidChannelId) => patch({ raidChannelId })} />
+                        </div>
+                        <div className="set-field">
+                            <FieldLabel htmlFor="set-app-channel" tip={t("settings.page.appChannel")} tipSub={t("settings.page.appChannelSub")}>{t("settings.page.appChannel")}</FieldLabel>
+                            <ChannelPicker id="set-app-channel" value={draft.applicationChannelId} channels={channels} onChange={(applicationChannelId) => patch({ applicationChannelId })} />
+                        </div>
+                        <div className="set-field">
+                            <FieldLabel htmlFor="set-officer" tip={t("settings.page.officerRole")} tipSub={t("settings.page.officerRoleSub")}>{t("settings.page.officerRole")}</FieldLabel>
+                            <RolePicker id="set-officer" value={draft.officerRoleId} roles={data.roles} onChange={(officerRoleId) => patch({ officerRoleId })} placeholder={t("settings.page.noPing")} />
+                        </div>
+                        <div className="set-field">
+                            <FieldLabel tip={t("settings.page.logChannels")} tipSub={t("settings.page.logChannelsSub")}>{t("settings.page.logChannels")}</FieldLabel>
+                            {data.activeGuildId ? (
+                                <LogChannelsField
+                                    entries={draft.logChannels} channels={channels}
+                                    versions={(data.gameVersions || []).map((v) => ({ id: v.id, label: v.label }))}
+                                    onChange={(logChannels) => patch({ logChannels })}
+                                />
+                            ) : <p className="muted">{t("settings.fields.logNoServer")}</p>}
+                        </div>
+                    </ModuleCard>
+                </>
+            );
+
+            // #1169: how the bot speaks and looks on this server, and its stream announcements
+            case "auftritt": return (
                 <>
                     {head(activeSection)}
                     <BotLanguageCard
@@ -590,17 +625,18 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                         canEditDefault={data.canManageAccess}
                         onChange={(next) => patch(next)}
                     />
-                    <ModuleCard>
-                        <div className="set-field">
-                            <FieldLabel htmlFor="set-raid-channel" tip={t("settings.page.raidChannel")} tipSub={t("settings.page.raidChannelSub")}>{t("settings.page.raidChannel")}</FieldLabel>
-                            <ChannelPicker id="set-raid-channel" value={draft.raidChannelId} channels={channels} onChange={(raidChannelId) => patch({ raidChannelId })} />
-                        </div>
-                    </ModuleCard>
+                    <SettingsTwitch
+                        key={data.activeGuildId}
+                        guildId={data.activeGuildId || ""}
+                        channels={channels}
+                        roles={data.roles || []}
+                        onRequestsChange={(count) => setData((cur) => (cur && cur.twitchRequestsOpen !== count ? { ...cur, twitchRequestsOpen: count } : cur))}
+                    />
                 </>
             );
 
-            // #923: the server's own armory/log links and realm, field by field over "Spielversion"
-            case "versionlinks": return (
+            // #923/#922/#1169: the server's own links and realm, its WCL guild per version and its top items
+            case "version": return (
                 <>
                     {head(activeSection, undefined, sectionLabel(activeSection), t("settings.serverVersionLinks.sub"))}
                     <ServerVersionLinksSection
@@ -613,80 +649,34 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                         guildId={data.activeGuildId}
                         onSaved={(config) => setData({ ...data, config })}
                     />
+                    {data.activeGuildId && (
+                        <WclGuildsSection
+                            value={data.config.serverSettings?.[data.activeGuildId]?.wclGuilds || NO_WCL_GUILDS}
+                            activeGuildId={data.activeGuildId}
+                            versions={(data.gameVersions || []).map((v) => ({ id: v.id, label: v.label }))}
+                            onSaved={(wclGuilds) => setData((cur) => {
+                                if (!cur || !cur.activeGuildId) return cur;
+                                const all = cur.config.serverSettings || {};
+                                return { ...cur, config: { ...cur.config, serverSettings: { ...all, [cur.activeGuildId]: { ...(all[cur.activeGuildId] || {}), wclGuilds } } } };
+                            })}
+                        />
+                    )}
+                    <TopItemsSection key={`top-${data.activeGuildId}`} guildId={data.activeGuildId || ""} />
                 </>
             );
 
-            case "raidsheets": return (
+            // #1169: where raids and sheets come from - Raid-Helper on this server, the raidsheets
+            case "quellen": return (
                 <>
                     {head(activeSection, undefined, t("settings.page.raidsheetsTip"), t("settings.page.raidsheetsSub"))}
+                    {data.canManageAccess && (
+                        <RaidhelperServerSection
+                            value={data.raidhelper || null}
+                            activeGuildId={data.activeGuildId}
+                            onSaved={(raidhelper) => setData({ ...data, raidhelper, raidhelperActive: raidhelper.active })}
+                        />
+                    )}
                     <RaidsheetsSection sheets={data.raidsheets} onChanged={(msg) => { toast(msg); load(); }} />
-                </>
-            );
-
-            case "topitems": return (
-                <>
-                    {head(activeSection, undefined, sectionLabel(activeSection), t("settings.page.topItemsSub"))}
-                    <TopItemsSection key={data.activeGuildId} guildId={data.activeGuildId || ""} />
-                </>
-            );
-
-            case "twitch": return (
-                <>
-                    {head(activeSection, undefined, sectionLabel(activeSection), t("settings.twitch.sub"))}
-                    <SettingsTwitch
-                        key={data.activeGuildId}
-                        guildId={data.activeGuildId || ""}
-                        channels={channels}
-                        roles={data.roles || []}
-                        onRequestsChange={(count) => setData((cur) => (cur && cur.twitchRequestsOpen !== count ? { ...cur, twitchRequestsOpen: count } : cur))}
-                    />
-                </>
-            );
-
-            case "logs": return (
-                <>
-                    {head(activeSection)}
-                    <ModuleCard>
-                        <div className="set-field">
-                            <FieldLabel tip={t("settings.page.logChannels")} tipSub={t("settings.page.logChannelsSub")}>{t("settings.page.logChannels")}</FieldLabel>
-                            {data.activeGuildId ? (
-                                <LogChannelsField
-                                    entries={draft.logChannels} channels={channels}
-                                    versions={(data.gameVersions || []).map((v) => ({ id: v.id, label: v.label }))}
-                                    onChange={(logChannels) => patch({ logChannels })}
-                                />
-                            ) : <p className="muted">{t("settings.fields.logNoServer")}</p>}
-                        </div>
-                        {/* #922 the WCL guild per version of the active server, saved on its own */}
-                        {data.activeGuildId && (
-                            <WclGuildsSection
-                                value={data.config.serverSettings?.[data.activeGuildId]?.wclGuilds || NO_WCL_GUILDS}
-                                activeGuildId={data.activeGuildId}
-                                versions={(data.gameVersions || []).map((v) => ({ id: v.id, label: v.label }))}
-                                onSaved={(wclGuilds) => setData((cur) => {
-                                    if (!cur || !cur.activeGuildId) return cur;
-                                    const all = cur.config.serverSettings || {};
-                                    return { ...cur, config: { ...cur.config, serverSettings: { ...all, [cur.activeGuildId]: { ...(all[cur.activeGuildId] || {}), wclGuilds } } } };
-                                })}
-                            />
-                        )}
-                    </ModuleCard>
-                </>
-            );
-
-            case "recruitment": return (
-                <>
-                    {head(activeSection)}
-                    <ModuleCard>
-                        <div className="set-field">
-                            <FieldLabel htmlFor="set-app-channel" tip={t("settings.page.appChannel")} tipSub={t("settings.page.appChannelSub")}>{t("settings.page.appChannel")}</FieldLabel>
-                            <ChannelPicker id="set-app-channel" value={draft.applicationChannelId} channels={channels} onChange={(applicationChannelId) => patch({ applicationChannelId })} />
-                        </div>
-                        <div className="set-field">
-                            <FieldLabel htmlFor="set-officer" tip={t("settings.page.officerRole")} tipSub={t("settings.page.officerRoleSub")}>{t("settings.page.officerRole")}</FieldLabel>
-                            <RolePicker id="set-officer" value={draft.officerRoleId} roles={data.roles} onChange={(officerRoleId) => patch({ officerRoleId })} placeholder={t("settings.page.noPing")} />
-                        </div>
-                    </ModuleCard>
                 </>
             );
 
@@ -709,57 +699,43 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                 </>
             );
 
-            case "serverplans": return (
-                <>
-                    {head(activeSection, undefined, sectionLabel(activeSection), t("settings.serverPlans.sectionSub"))}
-                    <ServerPlansSection />
-                </>
-            );
-
-            case "raidhelper": return (
-                <>
-                    {head(activeSection, undefined, sectionLabel(activeSection), t("settings.raidhelperServer.sectionSub"))}
-                    <RaidhelperServerSection
-                        value={data.raidhelper || null}
-                        activeGuildId={data.activeGuildId}
-                        onSaved={(raidhelper) => setData({ ...data, raidhelper, raidhelperActive: raidhelper.active })}
-                    />
-                </>
-            );
-
             default: return null;
         }
     };
 
-    // The icon rail left of the page (design "C · Schmale Icon-Leiste"): every
-    // section the account may open, by group, with the badges of what is open
-    // there — counted from the draft, so they follow an unsaved edit. A pick
-    // keeps the page mounted, so the draft and the save bar survive it.
+    // #1169: the sections as a grouped text list left of the page - the server's
+    // own (Zugang, Kategorien), its Discord side, its game side - with the badges
+    // of what is open there, counted from the draft so they follow an unsaved
+    // edit. Under a rule the link to the other page. A pick keeps the page
+    // mounted, so the draft and the save bar survive it.
     const navCounts = settingsNavCounts({ data, tokens, canManageAccess: data.canManageAccess, activeCategories: draft.categoryIds.length });
-    // The server block names the server its values belong to (#918).
+    // The server group is named after the server its values belong to (#918).
     const serverName = (data.bot && data.bot.guildName) || "";
     const navGroups = groupedSections(sections).map((g) => ({
-        group: groupLabel(g.group),
-        sub: g.group === "server" && serverName ? serverName : undefined,
-        items: g.items.map((s) => ({ id: s.id, label: sectionLabel(s), icon: s.icon, badge: sectionBadge(s.id, navCounts) })),
+        group: groupLabel(g.group, serverName),
+        items: g.items.map((s) => ({ id: s.id, label: sectionLabel(s), badge: sectionBadge(s.id, navCounts) })),
     }));
+    const cross = scope === "all"
+        ? { href: SCOPE_PATH.server, label: t("settings.page.toServer"), back: true }
+        : data.canManageAccess ? { href: SCOPE_PATH.all, label: t("settings.page.toAll") } : null;
+    const pageTitle = t(scope === "all" ? "shell.menu.settingsAll" : "shell.menu.settings");
 
     const inForm = savesWithForm(active);
-    const rail = <SectionRail groups={navGroups} active={active} onSelect={setSection} ariaLabel={t("settings.page.navAria")} />;
+    const nav = <SettingsNav groups={navGroups} active={active} onSelect={setSection} ariaLabel={t("settings.page.navAria")} cross={cross} />;
 
     return (
-        <RailLayout rail={rail} className="settings-layout">
+        <SettingsLayout nav={nav}>
             <div className="page-head settings-head">
                 <IconTile icon="settings" tone="settings" size="lg" />
                 <div className="ph-text">
                     {/* #957: the server page names the server its values belong to */}
                     <div className="kicker">
-                        {scope === "all" ? t("settings.page.kickerAll")
+                        {scope === "all" ? t("settings.page.kickerAll", { count: data.servers?.events.length || 0 })
                             : serverName ? t("settings.page.kickerServer", { name: serverName }) : t("settings.page.kickerNoServer")}
                     </div>
                     <h1>
-                        {t("shell.menu.settings")}
-                        <InfoTip head={t("shell.menu.settings")} sub={t(scope === "all" ? "settings.page.infoSubAll" : "settings.page.infoSub")} />
+                        {pageTitle}
+                        <InfoTip head={pageTitle} sub={t(scope === "all" ? "settings.page.infoSubAll" : "settings.page.infoSub")} />
                     </h1>
                 </div>
             </div>
@@ -782,6 +758,6 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                     <CategoryDeactivateDialog next={draft.categoryIds} guildId={data.activeGuildId || ""} names={categoryNames} onCancel={() => setDeactivating(false)} onConfirm={() => void save()} />
                 )}
             </div>
-        </RailLayout>
+        </SettingsLayout>
     );
 }

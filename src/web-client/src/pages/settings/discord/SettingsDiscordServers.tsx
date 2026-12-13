@@ -144,8 +144,8 @@ export default function DiscordServersSection({ onConfig, crumb }: {
         <div className="srv-head">
             <span className="kicker">{t("settings.crumbAll", { crumb })}</span>
             <h2 className="srv-title">
-                <span className="tipped" tabIndex={0} data-tip={t("settings.sections.discordserver.label")} data-tip-sub={t("settings.discordServers.tipSub")}>
-                    {t("settings.sections.discordserver.label")}
+                <span className="tipped" tabIndex={0} data-tip={t("settings.sections.verbund.label")} data-tip-sub={t("settings.discordServers.tipSub")}>
+                    {t("settings.sections.verbund.label")}
                 </span>
             </h2>
         </div>
@@ -669,7 +669,7 @@ function LinkModal({ data, onClose, onSave }: {
             onClose={onClose}
             icon="discordServer"
             tone="settings"
-            kicker={t("settings.sections.discordserver.label")}
+            kicker={t("settings.sections.verbund.label")}
             title={t("settings.discordServers.addLink")}
             width={520}
             className="srv-dlg"
@@ -841,7 +841,7 @@ function ServerModal({ data, entry, invite, inviteBusy, onCopy, onInvite, onInvi
             onClose={onClose}
             icon="discordServer"
             tone="settings"
-            kicker={t("settings.sections.discordserver.label")}
+            kicker={t("settings.sections.verbund.label")}
             title={entry ? guildName(data, entry.guildId) : t("settings.discordServers.addServer")}
             width={480}
             className="srv-dlg"

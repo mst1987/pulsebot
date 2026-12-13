@@ -1,83 +1,66 @@
 {
-    "crumb": "Einstellungen › {crumb}",
-    "crumbAll": "Alle Server › {crumb}",
-    "fullAdminSetup": "Das richtet ein Voll-Admin unter Alle Server › Einstellungen ein.",
+    "crumb": "Server-Einstellungen › {crumb}",
+    "crumbAll": "Bot & Verbund › {crumb}",
+    "fullAdminSetup": "Das richtet ein Voll-Admin unter Bot & Verbund ein.",
     "saving": "Speichert…",
     "savedToast": "Gespeichert.",
     "serverSwitched": "Der Discord-Server wurde in einem anderen Tab gewechselt – bitte die Seite neu laden. Nichts wurde gespeichert.",
     "noActiveServer": "Bitte erst oben einen Server wählen. Kanäle und Rollen gehören immer zu einem Server.",
-    "unknownServer": "Dieser Discord-Server ist noch nicht eingetragen – erst unter Alle Server › Einstellungen › Discord-Server aufnehmen. Nichts wurde gespeichert.",
+    "unknownServer": "Dieser Discord-Server ist noch nicht eingetragen – erst unter Bot & Verbund › Server & Verbund aufnehmen. Nichts wurde gespeichert.",
     "account": "Konto {id}",
     "noName": "(ohne Name)",
     "editKicker": "Verbindung bearbeiten",
     "groups": {
         "server": "Server",
-        "global": "Alle Server"
+        "discord": "Discord",
+        "game": "Spiel",
+        "verbund": "Verbund",
+        "technik": "Technik"
     },
     "sections": {
-        "berechtigungen": {
-            "label": "Berechtigungen",
+        "zugang": {
+            "label": "Zugang",
             "crumb": "Zugang · wer darf welchen Bereich sehen oder bearbeiten"
-        },
-        "verbindungen": {
-            "label": "Verbindungen",
-            "crumb": "Verbindungen"
-        },
-        "discordserver": {
-            "label": "Discord-Server",
-            "crumb": "Verbindungen · Server und Verknüpfungen"
-        },
-        "vollAdmins": {
-            "label": "Voll-Admins",
-            "crumb": "Zugang · gilt auf allen Servern"
         },
         "kategorien": {
             "label": "Kategorien",
             "crumb": "Raid-Kategorien · alles, was pro Raidtag gilt"
         },
-        "spielversion": {
+        "kanaele": {
+            "label": "Kanäle",
+            "crumb": "Discord · jeder Kanal und jede Rolle des Bots"
+        },
+        "auftritt": {
+            "label": "Bot-Auftritt",
+            "crumb": "Discord · Sprache, Darstellung und Twitch"
+        },
+        "version": {
             "label": "Spielversion",
-            "crumb": "Spielversionen · Hauptversion und was jede Version kann"
+            "crumb": "Spiel · Links, Realm, Logs-Gilde und Top-Items dieses Servers"
         },
-        "raids": {
-            "label": "Raid-Standardwerte",
-            "crumb": "Module · womit ein neues Raid-Event vorbelegt wird"
+        "quellen": {
+            "label": "Quellen",
+            "crumb": "Spiel · woher Raids und Sheets kommen"
         },
-        "raidsheets": {
-            "label": "Raidsheets",
-            "crumb": "Module · Google-Sheets nach Content"
+        "verbund": {
+            "label": "Server & Verbund",
+            "crumb": "Verbund · Server, Tarif, Verknüpfungen und Rollen-Abgleich"
         },
-        "raidhelper": {
-            "label": "Raid-Helper",
-            "crumb": "Server · Raid-Helper an diesem Server"
+        "vollAdmins": {
+            "label": "Voll-Admins",
+            "crumb": "Verbund · gilt auf allen Servern"
         },
-        "topitems": {
-            "label": "Top-Items",
-            "crumb": "Module · die großen Drops fürs Dashboard"
+        "zugangsdaten": {
+            "label": "Zugangsdaten",
+            "crumb": "Technik · API-Schlüssel und Tokens"
         },
-        "twitch": {
-            "label": "Twitch",
-            "crumb": "Server · Stream-Ankündigungen"
-        },
-        "logs": {
-            "label": "Log-Auswertung",
-            "crumb": "Module · wo Logs automatisch gepostet werden"
-        },
-        "recruitment": {
-            "label": "Recruitment",
-            "crumb": "Module · Bewerbungen"
-        },
-        "versionlinks": {
-            "label": "Links & Realm",
-            "crumb": "Spielversion · Armory, Logs und Realm dieses Servers"
+        "spielversionen": {
+            "label": "Spielversionen",
+            "crumb": "Technik · Hauptversion, Funktionen und Standardwerte"
         },
         "addons": {
             "label": "Addons",
-            "crumb": "Module · Downloads der Addons"
-        },
-        "serverplans": {
-            "label": "Tarife",
-            "crumb": "Module · Tarif je Server"
+            "crumb": "Technik · Downloads der Addons"
         }
     },
     "serverPlans": {
@@ -102,11 +85,16 @@
     "page": {
         "loadError": "Fehler beim Laden der Einstellungen: {message}",
         "loading": "Einstellungen werden geladen",
-        "kickerServer": "System · {name}",
-        "kickerNoServer": "System · kein Server gewählt",
-        "kickerAll": "Alle Server",
-        "infoSub": "Alle Werte werden in der Datenbank gespeichert und greifen ohne Bot-Neustart.\nIDs bekommst du in Discord per Rechtsklick → „ID kopieren“ (Entwicklermodus).",
-        "infoSubAll": "Was alle Server teilen: die Server und ihre Verknüpfungen, Verbindungen, Spielversionen, Addons und Tarife. Nur für Voll-Admins.\nAlle Werte werden in der Datenbank gespeichert und greifen ohne Bot-Neustart.",
+        "kickerServer": "Gilt für {name}",
+        "kickerNoServer": "Kein Server gewählt",
+        "kickerAll": {
+            "one": "Gilt für {count} Server",
+            "other": "Gilt für alle {count} Server"
+        },
+        "toAll": "Bot & Verbund",
+        "toServer": "Server-Einstellungen",
+        "infoSub": "Was nur für diesen Discord-Server gilt. Alle Werte werden in der Datenbank gespeichert und greifen ohne Bot-Neustart.\nIDs bekommst du in Discord per Rechtsklick → „ID kopieren“ (Entwicklermodus).",
+        "infoSubAll": "Was alle Server teilen: die Server mit Tarif und Verknüpfungen, Voll-Admins, Zugangsdaten, Spielversionen mit ihren Standardwerten und Addons. Nur für Voll-Admins.\nAlle Werte werden in der Datenbank gespeichert und greifen ohne Bot-Neustart.",
         "navAria": "Einstellungs-Bereiche",
         "permView": {
             "areas": "Bereiche",

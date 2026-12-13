@@ -171,7 +171,7 @@ export default function ConnectionsSection({ data, tokens, tokenServers = [], on
 
     return (
         <>
-            <PartHead icon={icon} tone="settings" title={t("settings.sections.verbindungen.label")}
+            <PartHead icon={icon} tone="settings" title={t("settings.sections.zugangsdaten.label")}
                 crumb={t("settings.crumbAll", { crumb: t("settings.connections.crumb", { crumb, ready, total: list.length }) })} />
             <div className="conn-grid">
                 {list.map((card) => {

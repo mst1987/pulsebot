@@ -53,7 +53,7 @@ describe("the Einstellungen panels in English", () => {
                 crumb="Access"
             />,
         );
-        expect(screen.getByText("Permissions")).toBeInTheDocument();
+        expect(screen.getByText("Access")).toBeInTheDocument();
         expect(screen.getByText("Full admins")).toBeInTheDocument();
         expect(screen.getByText("Everyone signed in")).toBeInTheDocument();
         expect(screen.getByText("1 × read · 0 × write")).toBeInTheDocument();
