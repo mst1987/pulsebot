@@ -1,5 +1,5 @@
 // The switch-over checklist from Raid-Helper to the EventHelper's own events
-// (#291, Einstellungen → Server → Raid-Helper). Computed on every read,
+// (#291, Server-Einstellungen → Quellen). Computed on every read,
 // nothing stored but the switch itself. Both are per Discord server (#927): the
 // checklist looks at that server's categories and synced events, the switch is
 // config.serverSettings[guildId].raidhelper.enabled (utils/raidhelper/servers.js).
@@ -171,7 +171,7 @@ function commandsItem() {
         why: "/event, /profil und die Anmeldung per Bot gibt es in Discord erst nach dem Registrieren. Nach jedem Update einmal ausführen.",
         detail: [],
         hint: "npm run register",
-        link: { to: "/settings?section=berechtigungen&perm=bot", label: "Bot-Befehle" },
+        link: { to: "/settings?section=zugang&perm=bot", label: "Bot-Befehle" },
     };
 }
 
@@ -184,7 +184,7 @@ function permissionsItem({ permissions }) {
             value: "nicht prüfbar",
             why: "Der Bot legt Event-Kanäle an, postet die Anmelder-Nachricht und liest die Raider-Rollen. Er ist gerade nicht verbunden.",
             detail: [],
-            link: { to: "/settings/all?section=discordserver", label: "Discord-Server" },
+            link: { to: "/settings/all?section=verbund", label: "Server & Verbund" },
         };
     }
     const missing = permissions.filter((p) => !p.ok);
@@ -195,7 +195,7 @@ function permissionsItem({ permissions }) {
         value: `${permissions.length - missing.length} / ${permissions.length}`,
         why: "Der Bot legt Event-Kanäle an, postet die Anmelder-Nachricht und liest die Raider-Rollen – was Raid-Helper bisher selbst gemacht hat.",
         detail: missing.map((p) => `fehlt: ${p.label}`),
-        link: { to: "/settings/all?section=discordserver", label: "Discord-Server" },
+        link: { to: "/settings/all?section=verbund", label: "Server & Verbund" },
     };
 }
 

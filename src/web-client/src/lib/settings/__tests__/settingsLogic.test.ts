@@ -158,6 +158,12 @@ describe("save bar change list", () => {
         expect(logic.draftChanges(base(), auto, names)).toEqual(["Log-Kanäle"]);
     });
 
+    it("names the server's note and guild bank channels, a missing value counting as empty (#1169)", () => {
+        const draft = { ...base(), signupNoteChannelId: "n1", guildBankChannelId: "b1" };
+        expect(logic.draftChanges(base(), draft, names)).toEqual(["Vielleicht & Absagen", "Gildenbank"]);
+        expect(logic.draftChanges(base(), { ...base(), guildBankChannelId: " " }, names)).toEqual([]);
+    });
+
     it("names each change once", () => {
         const draft = base();
         draft.rolePermissions = { raidlead: { history: { read: true, write: true }, channels: { read: true, write: false } } };
@@ -623,5 +629,16 @@ describe("the labels in English", () => {
         expect(logic.reminderOff(undefined)).toBe(true);
         expect(logic.reminderOff({ missingHours: 0, signedHours: 0 })).toBe(true);
         expect(logic.reminderOff({ missingHours: 0, signedHours: 2 })).toBe(false);
+    });
+});
+
+describe("serverReminderIds (#1169)", () => {
+    it("lists the listed and the missing categories of this server once, without another server's", () => {
+        expect(mod.serverReminderIds(
+            [{ id: "a" }, { id: "b" }, { id: "c" }],
+            [{ categoryId: "gone" }, { categoryId: "a" }],
+            ["b"],
+        )).toEqual(["a", "c", "gone"]);
+        expect(mod.serverReminderIds([], [], [])).toEqual([]);
     });
 });

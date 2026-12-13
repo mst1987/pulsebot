@@ -17,10 +17,19 @@ vi.mock("../../../../api", async (orig) => ({
     getTalkOverview: vi.fn(),
     repostTalkOverview: vi.fn(),
     getRoleSync: vi.fn(),
-    getReminders: vi.fn(),
     getPugOnboarding: vi.fn(),
     updateSettings: vi.fn(),
+    getServerPlans: vi.fn(),
+    saveServerPlan: vi.fn(),
 }));
+
+/** The plans view of the one listed server; the plan column and the dialog read it (#1169). */
+function plansView(over: Partial<api.ServerPlanRow> = {}): api.ServerPlansView {
+    return {
+        plans: ["free", "plus"], maxNote: 200,
+        servers: [{ guildId: "10001", plan: "free", until: "", note: "", name: "Pulse", expired: false, state: "known", ...over }],
+    };
+}
 
 function row(id: string, name: string, raidCategories: number): ServerRow {
     return {
@@ -54,19 +63,20 @@ function serversData({ links = [], raidCategories = 2, guildBankChannelId = "", 
 const LINK: ServerLink = { from: "10001", to: "20002", channelId: "c2", lang: "en", versions: ["tbc"] };
 
 // design B: every part sits on a tab; the tab comes from ?tab= like a deep link
-const render = (tab = "") => renderPage(<DiscordServersSection onConfig={() => undefined} crumb="Verbindungen" />, { route: tab ? `/?tab=${tab}` : "/" });
+const render = (tab = "") => renderPage(<DiscordServersSection onConfig={() => undefined} />, { route: tab ? `/?tab=${tab}` : "/" });
 
 beforeEach(() => {
     vi.mocked(api.getTalkOverview).mockResolvedValue({ statuses: [] });
     // #896: the role sync part mounts with a single server as well
     vi.mocked(api.getRoleSync).mockResolvedValue({ roleSync: [], servers: [], overlaps: [], drift: [], driftTotal: 0, driftError: null, lastRun: null });
-    vi.mocked(api.getReminders).mockResolvedValue({ categoryReminders: {}, categories: [], lastRun: null });
     vi.mocked(api.updateSettings).mockReset();
     vi.mocked(api.updateSettings).mockResolvedValue({ config: {} as AdminConfig });
     vi.mocked(api.getPugInvites).mockResolvedValue({ links: [], servers: [] });
     vi.mocked(api.postPugInvite).mockReset();
     vi.mocked(api.getPugOnboarding).mockReset();
     vi.mocked(api.getPugOnboarding).mockReturnValue(new Promise(() => undefined));
+    vi.mocked(api.getServerPlans).mockResolvedValue(plansView());
+    vi.mocked(api.saveServerPlan).mockReset();
 });
 
 describe("Discord-Server: Schalter PuG-Server (#906)", () => {
@@ -474,6 +484,104 @@ describe("Discord-Server: Server", () => {
     });
 });
 
+// #1169: the plan is a column of the server list and is set in the server dialog
+describe("Discord-Server: Tarif", () => {
+    it("shows the plan with its end date and expired mark in its own column", async () => {
+        vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
+        vi.mocked(api.getServerPlans).mockResolvedValue(plansView({ plan: "plus", until: "2026-01-31", note: "Spende", expired: true }));
+        render();
+        expect(await screen.findByRole("columnheader", { name: "Tarif" })).toBeInTheDocument();
+        const cell = await waitFor(() => {
+            const el = document.querySelector("td .srv-plan");
+            expect(el).not.toBeNull();
+            return el as HTMLElement;
+        });
+        expect(cell).toHaveAttribute("data-tip", "Spende");
+        expect(within(cell).getByText(/^bis /)).toBeInTheDocument();
+        expect(within(cell).getByText("abgelaufen")).toBeInTheDocument();
+    });
+
+    it("saves the server first and the changed plan after it, then closes", async () => {
+        vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
+        vi.mocked(api.saveServerPlan).mockResolvedValue(plansView({ plan: "plus" }));
+        render();
+        await waitFor(() => expect(document.querySelector("td .srv-plan")).not.toBeNull());
+        fireEvent.click(await screen.findByRole("button", { name: "Server bearbeiten" }));
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.change(within(dialog).getByLabelText("Tarif", { selector: "select" }), { target: { value: "plus" } });
+        fireEvent.change(within(dialog).getByLabelText("Notiz"), { target: { value: "  bis Juni  " } });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
+        await waitFor(() => expect(api.saveServerPlan).toHaveBeenCalledWith({ guildId: "10001", plan: "plus", until: "", note: "bis Juni" }));
+        const serverOrder = vi.mocked(api.updateSettings).mock.invocationCallOrder[0];
+        const planOrder = vi.mocked(api.saveServerPlan).mock.invocationCallOrder[0];
+        expect(serverOrder).toBeLessThan(planOrder);
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
+    it("says the server was saved but the plan was not, and keeps the dialog open", async () => {
+        vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
+        vi.mocked(api.saveServerPlan).mockRejectedValue(new Error("kaputt"));
+        render();
+        await waitFor(() => expect(document.querySelector("td .srv-plan")).not.toBeNull());
+        fireEvent.click(await screen.findByRole("button", { name: "Server bearbeiten" }));
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.change(within(dialog).getByLabelText("Tarif", { selector: "select" }), { target: { value: "plus" } });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
+        expect(await screen.findByText("Server gespeichert, Tarif nicht: kaputt")).toBeInTheDocument();
+        expect(api.updateSettings).toHaveBeenCalled();
+        expect(screen.getByRole("dialog")).toBeInTheDocument();
+    });
+
+    it("sends no plan when the server cannot be saved", async () => {
+        vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
+        vi.mocked(api.updateSettings).mockRejectedValue(new Error("Server kaputt"));
+        render();
+        await waitFor(() => expect(document.querySelector("td .srv-plan")).not.toBeNull());
+        fireEvent.click(await screen.findByRole("button", { name: "Server bearbeiten" }));
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.change(within(dialog).getByLabelText("Tarif", { selector: "select" }), { target: { value: "plus" } });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
+        await waitFor(() => expect(api.updateSettings).toHaveBeenCalled());
+        expect(api.saveServerPlan).not.toHaveBeenCalled();
+        expect(screen.getByRole("dialog")).toBeInTheDocument();
+    });
+
+    it("fills the plan fields when the plans arrive after the dialog opened", async () => {
+        vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
+        let resolvePlans: (v: api.ServerPlansView) => void = () => undefined;
+        vi.mocked(api.getServerPlans).mockReturnValue(new Promise((res) => { resolvePlans = res; }));
+        render();
+        fireEvent.click(await screen.findByRole("button", { name: "Server bearbeiten" }));
+        const dialog = await screen.findByRole("dialog");
+        expect(within(dialog).queryByLabelText("Tarif", { selector: "select" })).toBeNull();
+        resolvePlans(plansView({ plan: "plus" }));
+        expect(await within(dialog).findByLabelText("Tarif", { selector: "select" })).toHaveValue("plus");
+    });
+
+    it("sends no plan when it stays as it was", async () => {
+        vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
+        render();
+        await waitFor(() => expect(document.querySelector("td .srv-plan")).not.toBeNull());
+        fireEvent.click(await screen.findByRole("button", { name: "Server bearbeiten" }));
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
+        await waitFor(() => expect(api.updateSettings).toHaveBeenCalled());
+        expect(api.saveServerPlan).not.toHaveBeenCalled();
+    });
+
+    it("shows why the plans are missing, and no plan fields", async () => {
+        vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
+        vi.mocked(api.getServerPlans).mockRejectedValue(new Error("nope"));
+        render();
+        const alert = await screen.findByRole("alert");
+        expect(within(alert).getByText("Tarife nicht geladen")).toBeInTheDocument();
+        expect(within(alert).getByText("nope")).toBeInTheDocument();
+        fireEvent.click(await screen.findByRole("button", { name: "Server bearbeiten" }));
+        const dialog = await screen.findByRole("dialog");
+        expect(within(dialog).queryByLabelText("Tarif", { selector: "select" })).toBeNull();
+    });
+});
+
 describe("Discord-Server: Einladungen (#905)", () => {
     const invite = (extra: Partial<api.PugLinkInvite> = {}): api.PugLinkInvite => ({
         key: "10001:20002", from: "10001", to: "20002", code: "abc123", url: "https://discord.gg/abc123",
@@ -610,77 +718,37 @@ describe("Discord-Server: Einladungen (#905)", () => {
     });
 });
 
-describe("Discord-Server: Kanäle je Server (#924)", () => {
-    const channelRow = async () => {
-        const table = (await screen.findByText("Gildenbank", { selector: "th, th *" })).closest("table") as HTMLElement;
-        return within(table).getByText("Pulse").closest("tr") as HTMLElement;
-    };
-
-    it("names the guild bank channel in the server's row", async () => {
+describe("Discord-Server: Kanaele je Server (#924 -> #1169)", () => {
+    it("shows no channel table any more: the two signup channels live on Server-Einstellungen > Kanaele", async () => {
         vi.mocked(api.getDiscordServers).mockResolvedValue(serversData({ guildBankChannelId: "c1", signupNoteChannelId: "c1" }));
         render();
-        const tr = await channelRow();
-        expect(within(tr).getAllByText("#orga-gildenbank")).toHaveLength(2);
-        expect(tr.querySelector(".srv-warn")).toBeNull();
-    });
-
-    it("warns in the cell of a server without a signup note channel, the reason in its tooltip", async () => {
-        vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
-        render();
-        const tr = await channelRow();
-        expect(within(tr).getAllByText("nicht gesetzt")).toHaveLength(2);
-        // design B: no sentence under the table, the warning sits in the note cell
-        const warn = tr.querySelector(".srv-warn") as HTMLElement;
-        expect(warn.textContent).toBe("nicht gesetzt");
-        expect(warn.getAttribute("data-tip")).toBe("Ohne diesen Kanal postet der Bot Vielleicht und Absage auf Pulse nicht.");
-        expect(warn.tabIndex).toBe(0);
-        // the bank stays a quiet "nicht gesetzt": without it there is only no button
-        expect(tr.querySelectorAll(".srv-warn")).toHaveLength(1);
-    });
-
-    it("picks the channel in the server's dialog and saves only that server's channels", async () => {
-        vi.mocked(api.getDiscordServers).mockResolvedValue(serversData());
-        render();
-        const tr = await channelRow();
-        fireEvent.click(within(tr).getByRole("button", { name: "Kanäle bearbeiten" }));
-        const dialog = await screen.findByRole("dialog");
-        expect(within(dialog).getByText(/Pulse/)).toBeInTheDocument();
-        const picker = dialog.querySelector("#srv-bank") as HTMLSelectElement;
-        expect(dialog.querySelector("[data-tip-sub='Hier landen die Anfragen aus der Raid-Zentrale; leer = kein Gildenbank-Knopf.']")).not.toBeNull();
-        expect(within(picker).getByRole("option", { name: "— keine Gildenbank —" })).toBeInTheDocument();
-        // only the server's own channels are offered
-        expect(within(picker).queryByRole("option", { name: /raids/ })).toBeNull();
-        fireEvent.change(picker, { target: { value: "c1" } });
-        fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
-        await waitFor(() => expect(api.updateSettings).toHaveBeenCalled());
-        expect(vi.mocked(api.updateSettings).mock.calls[0][0]).toEqual({
-            discordServers: { channels: { "10001": { guildBankChannelId: "c1", signupNoteChannelId: "" } } },
-        });
+        await screen.findByText("1 Server");
+        expect(screen.queryByText("#orga-gildenbank")).toBeNull();
+        expect(document.querySelectorAll(".srv-secs table")).toHaveLength(1);
     });
 });
 
 describe("Discord-Server: Reiter (design B)", () => {
     const Probe = () => <output data-testid="search">{useLocation().search}</output>;
     const renderWithUrl = (route = "/") => renderPage(
-        <><DiscordServersSection onConfig={() => undefined} crumb="Verbindungen" /><Probe /></>, { route },
+        <><DiscordServersSection onConfig={() => undefined} /><Probe /></>, { route },
     );
     const tab = (name: RegExp) => screen.getByRole("tab", { name });
 
-    it("opens on the tab Server with servers and their channels, the counts beside the words", async () => {
+    it("opens on the tab Server with the servers, the counts beside the words", async () => {
         vi.mocked(api.getDiscordServers).mockResolvedValue(serversData({ links: [LINK] }));
         renderWithUrl();
         await screen.findByRole("tablist", { name: "Bereiche der Discord-Server" });
-        expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Server1", "Verknüpfungen1", "Rollen", "Erinnerungen"]);
+        expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Server1", "Verknüpfungen1", "Rollen"]);
         expect(tab(/^Server/)).toHaveAttribute("aria-selected", "true");
         expect(tab(/^Server/).tabIndex).toBe(0);
         expect(tab(/^Rollen/).tabIndex).toBe(-1);
-        // at most two parts: the servers and the channels per server, nothing of the other tabs
-        expect(document.querySelectorAll(".srv-secs > .sync-part")).toHaveLength(2);
-        expect(document.querySelectorAll(".srv-secs .part-head.is-plain")).toHaveLength(2);
+        // one part: the servers; their channels moved to Server-Einstellungen (#1169), nothing of the other tabs
+        expect(document.querySelectorAll(".srv-secs > .sync-part")).toHaveLength(1);
+        expect(document.querySelectorAll(".srv-secs .part-head.is-plain")).toHaveLength(1);
         expect(screen.getByText("1 Server")).toBeInTheDocument();
         expect(screen.queryByText("#raids")).toBeNull();
         expect(api.getRoleSync).not.toHaveBeenCalled();
-        expect(api.getReminders).not.toHaveBeenCalled();
         expect(screen.getByTestId("search").textContent).toBe("");
     });
 
@@ -698,9 +766,8 @@ describe("Discord-Server: Reiter (design B)", () => {
         expect(screen.getByTestId("search").textContent).toBe("?tab=roles");
         expect(screen.queryByText("#raids")).toBeNull();
 
-        fireEvent.click(tab(/^Erinnerungen/));
-        await waitFor(() => expect(api.getReminders).toHaveBeenCalled());
-        expect(screen.getByTestId("search").textContent).toBe("?tab=reminders");
+        // #1169: the reminders moved to Server-Einstellungen → Kategorien
+        expect(screen.queryByRole("tab", { name: /^Erinnerungen/ })).toBeNull();
 
         // back to the default: the URL is the clean one again
         fireEvent.click(tab(/^Server/));
@@ -733,12 +800,12 @@ describe("Discord-Server: Reiter (design B)", () => {
         expect(tab(/^Verknüpfungen/)).toHaveAttribute("aria-selected", "true");
         expect(document.activeElement).toBe(tab(/^Verknüpfungen/));
         fireEvent.keyDown(tab(/^Verknüpfungen/), { key: "End" });
-        expect(tab(/^Erinnerungen/)).toHaveAttribute("aria-selected", "true");
-        fireEvent.keyDown(tab(/^Erinnerungen/), { key: "ArrowRight" });
+        expect(tab(/^Rollen/)).toHaveAttribute("aria-selected", "true");
+        fireEvent.keyDown(tab(/^Rollen/), { key: "ArrowRight" });
         expect(tab(/^Server/)).toHaveAttribute("aria-selected", "true");
         fireEvent.keyDown(tab(/^Server/), { key: "ArrowLeft" });
-        expect(tab(/^Erinnerungen/)).toHaveAttribute("aria-selected", "true");
-        fireEvent.keyDown(tab(/^Erinnerungen/), { key: "Home" });
+        expect(tab(/^Rollen/)).toHaveAttribute("aria-selected", "true");
+        fireEvent.keyDown(tab(/^Rollen/), { key: "Home" });
         expect(tab(/^Server/)).toHaveAttribute("aria-selected", "true");
         // other keys change nothing
         fireEvent.keyDown(tab(/^Server/), { key: "a" });

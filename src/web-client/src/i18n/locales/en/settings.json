@@ -1,112 +1,95 @@
 {
-    "crumb": "Settings › {crumb}",
-    "crumbAll": "All servers › {crumb}",
-    "fullAdminSetup": "A full admin sets this up under All servers › Settings.",
+    "crumb": "Server settings › {crumb}",
+    "crumbAll": "Bot & network › {crumb}",
+    "fullAdminSetup": "A full admin sets this up under Bot & network.",
     "saving": "Saving…",
     "savedToast": "Saved.",
     "serverSwitched": "The Discord server was switched in another tab – please reload the page. Nothing was saved.",
     "noActiveServer": "Please pick a server at the top first. Channels and roles always belong to one server.",
-    "unknownServer": "This Discord server is not entered yet – add it under All servers › Settings › Discord servers first. Nothing was saved.",
+    "unknownServer": "This Discord server is not entered yet – add it under Bot & network › Servers & network first. Nothing was saved.",
     "account": "Account {id}",
     "noName": "(no name)",
     "editKicker": "Edit connection",
     "groups": {
         "server": "Server",
-        "global": "All servers"
+        "discord": "Discord",
+        "game": "Game",
+        "verbund": "Network",
+        "technik": "Technical"
     },
     "sections": {
-        "berechtigungen": {
-            "label": "Permissions",
+        "zugang": {
+            "label": "Access",
             "crumb": "Access · who may see or edit which area"
-        },
-        "verbindungen": {
-            "label": "Connections",
-            "crumb": "Connections"
-        },
-        "discordserver": {
-            "label": "Discord servers",
-            "crumb": "Connections · servers and links"
-        },
-        "vollAdmins": {
-            "label": "Full admins",
-            "crumb": "Access · applies on every server"
         },
         "kategorien": {
             "label": "Categories",
             "crumb": "Raid categories · everything that applies per raid day"
         },
-        "spielversion": {
+        "kanaele": {
+            "label": "Channels",
+            "crumb": "Discord · every channel and role the bot uses"
+        },
+        "auftritt": {
+            "label": "Bot appearance",
+            "crumb": "Discord · language, look and Twitch"
+        },
+        "version": {
             "label": "Game version",
-            "crumb": "Game versions · main version and what each version offers"
+            "crumb": "Game · this server's links, realm, logs guild and top items"
         },
-        "raids": {
-            "label": "Raid defaults",
-            "crumb": "Modules · what a new raid event starts with"
+        "quellen": {
+            "label": "Sources",
+            "crumb": "Game · where raids and sheets come from"
         },
-        "raidsheets": {
-            "label": "Raidsheets",
-            "crumb": "Modules · Google Sheets by content"
+        "verbund": {
+            "label": "Servers & network",
+            "crumb": "Network · servers, plan, links and role sync"
         },
-        "raidhelper": {
-            "label": "Raid-Helper",
-            "crumb": "Server · Raid-Helper on this server"
+        "vollAdmins": {
+            "label": "Full admins",
+            "crumb": "Network · applies on every server"
         },
-        "topitems": {
-            "label": "Top items",
-            "crumb": "Modules · the big drops for the dashboard"
+        "zugangsdaten": {
+            "label": "Credentials",
+            "crumb": "Technical · API keys and tokens"
         },
-        "twitch": {
-            "label": "Twitch",
-            "crumb": "Server · stream announcements"
-        },
-        "logs": {
-            "label": "Log analysis",
-            "crumb": "Modules · where logs are posted automatically"
-        },
-        "recruitment": {
-            "label": "Recruitment",
-            "crumb": "Modules · applications"
-        },
-        "versionlinks": {
-            "label": "Links & realm",
-            "crumb": "Game version · this server's armory, logs and realm"
+        "spielversionen": {
+            "label": "Game versions",
+            "crumb": "Technical · main version, features and defaults"
         },
         "addons": {
             "label": "Addons",
-            "crumb": "Modules · addon downloads"
-        },
-        "serverplans": {
-            "label": "Plans",
-            "crumb": "Modules · plan per server"
+            "crumb": "Technical · addon downloads"
         }
     },
     "serverPlans": {
         "sectionSub": "Which plan each server is on. Without an entry and past the end date a server is on Free.",
-        "server": "Server",
         "plan": "Plan",
         "until": "Valid until",
+        "untilShort": "until {date}",
         "note": "Note",
-        "planOf": "Plan of {name}",
-        "untilOf": "Valid until for {name}",
-        "noteOf": "Note on {name}",
         "plans": {
             "free": "Free"
         },
         "expired": "expired",
-        "gone": "Bot no longer there ({id})",
-        "unknown": "Discord is not answering ({id})",
-        "empty": "No server yet.",
-        "loadError": "Could not load the plans.",
-        "saved": "Plan saved."
+        "saved": "Plan saved.",
+        "loadFailed": "Plans not loaded",
+        "savedServerNotPlan": "Server saved, plan not: {error}"
     },
     "page": {
         "loadError": "Could not load the settings: {message}",
         "loading": "Loading settings",
-        "kickerServer": "System · {name}",
-        "kickerNoServer": "System · no server chosen",
-        "kickerAll": "All servers",
-        "infoSub": "All values are stored in the database and apply without a bot restart.\nYou get IDs in Discord with a right-click → \"Copy ID\" (developer mode).",
-        "infoSubAll": "What every server shares: the servers and their links, connections, game versions, addons and plans. Full admins only.\nAll values are stored in the database and apply without a bot restart.",
+        "kickerServer": "Applies to {name}",
+        "kickerNoServer": "No server chosen",
+        "kickerAll": {
+            "one": "Applies to {count} server",
+            "other": "Applies to all {count} servers"
+        },
+        "toAll": "Bot & network",
+        "toServer": "Server settings",
+        "infoSub": "What applies to this Discord server only. All values are stored in the database and apply without a bot restart.\nYou get IDs in Discord with a right-click → \"Copy ID\" (developer mode).",
+        "infoSubAll": "What every server shares: the servers with plan and links, full admins, credentials, game versions with their defaults and addons. Full admins only.\nAll values are stored in the database and apply without a bot restart.",
         "navAria": "Settings sections",
         "permView": {
             "areas": "Areas",
@@ -289,6 +272,10 @@
         "botLanguage": "Bot language: {value}",
         "botLanguageUseDefault": "Bot language: use the default ({value})",
         "discordVisuals": "Pictures in bot messages · {name} {state}",
+        "botLanguageDefault": "Default of all servers · bot language: {value}",
+        "discordVisualsOwn": "Pictures in bot messages: own value",
+        "discordVisualsUseDefault": "Pictures in bot messages: use the default",
+        "discordVisualsDefault": "Default of all servers · pictures in bot messages · {name} {state}",
         "on": "on",
         "off": "off",
         "signupCharacters": "{name} · characters per signup → {count}"
@@ -573,8 +560,24 @@
         "overlapTip": "{both} members of {from} are on {to} as well. Only they can get the role there.",
         "overlapError": "Overlap unknown"
     },
+    "channelTable": {
+        "sub": "Every channel and role the bot uses on {server}, in one place.",
+        "subNoServer": "Every channel and role the bot uses, in one place.",
+        "what": "Used for",
+        "where": "Channel or role",
+        "raid": "Raid announcements",
+        "applications": "Applications",
+        "officer": "Who sees applications",
+        "logs": "Log evaluation per version",
+        "note": "Maybe & declines",
+        "bank": "Guild bank",
+        "twitch": "Twitch announcements",
+        "twitchHint": "set per streamer",
+        "twitchLink": "Go to bot appearance",
+        "adminOnlyRead": "Only full admins change this channel.",
+        "foot": "A category's channels (signup, setup, hub) stay with the category."
+    },
     "discordServers": {
-        "tipSub": "All servers are equal. A link posts one server's raid list to a channel on another server or the same one. It shares notes only when its switch is on.",
         "loading": "Checking servers",
         "saved": "Discord servers saved.",
         "linksTitle": "Links",
@@ -695,35 +698,19 @@
         "onlyVersions": "only {list}",
         "noCategoryHint": "{name} has no raid category yet. The list stays empty until one is created there.",
         "saveLink": "Add",
-        "channelsTitle": "Channels per server",
-        "channelsSub": "Every server has its own channels. Without one the bot posts nothing there – no other server stands in.",
-        "channelsDialogTitle": "Channels of {name}",
         "channelUnset": "not set",
-        "channelsEmpty": "Add a server first, then its channels can be picked.",
-        "noteUnsetTip": "Without this channel the bot does not post tentative and decline on {name}.",
         "tabsAria": "Parts of the Discord servers",
         "tabs": {
             "servers": "Servers",
             "links": "Links",
-            "roles": "Roles",
-            "reminders": "Reminders"
+            "roles": "Roles"
         },
-        "serverCount": {
-            "one": "{count} server",
-            "other": "{count} servers"
-        },
-        "linkCount": {
-            "one": "{count} link",
-            "other": "{count} links"
-        },
-        "bankUnsetTip": "This server has no guild bank button.",
-        "editChannels": "Edit channels",
+        "serverCount": { "one": "{count} server", "other": "{count} servers" },
+        "linkCount": { "one": "{count} link", "other": "{count} links" },
         "noteTip": "Tentative & decline messages",
         "noteTipSub": "Whoever presses \"Tentative\" or \"Decline\" in Discord can leave a short message for the raid lead — the bot posts it here. Whether it is asked (required, optional, none) you set per category under Categories.",
-        "noteRow": "Tentative/decline",
         "bankTip": "Channel for guild bank requests",
         "bankTipSub": "The requests from the raid hub land here; empty = no guild bank button.",
-        "bankRow": "Guild bank",
         "noPost": "— do not post —",
         "noBank": "— no guild bank —"
     },
@@ -741,7 +728,7 @@
         "noKey": "no key",
         "effect": "Effect",
         "model": "Model",
-        "discordSub": "Whether the bot is connected and which Raid-Helper server supplies the events. Which servers are linked is set under Connections › Discord servers. The Raid-Helper API key itself stays in the .env.",
+        "discordSub": "Whether the bot is connected and which Raid-Helper server supplies the events. Which servers are linked is set under Bot & network › Servers & network. The Raid-Helper API key itself stays in the .env.",
         "eventServer": "Discord server",
         "botDefaultServer": "Bot's default server",
         "fromEnv": "from the .env",
@@ -915,7 +902,7 @@
         "foreignRole": "Role of {server} – has no effect here",
         "foreignRoleSub": "The role belongs to {server}. Nobody holds it on this server, so the permissions here have no effect. Removing it only takes it out of this server's permissions.",
         "removeHereTip": "Remove {name} from this server's permissions",
-        "adminOtherServer": "Full admin role of {server} – applies on every server, change under All servers › Full admins",
+        "adminOtherServer": "Full admin role of {server} – applies on every server, change under Bot & network › Full admins",
         "users": "Single accounts",
         "usersSub": "Permissions for one specific Discord account — for areas that go to named people instead of a group (such as the loot council). Comes on top like the base access and never takes anything away.",
         "usersEmpty": "No single account unlocked yet.",
@@ -934,7 +921,7 @@
         "invalidId": "That does not look like a Discord ID (17–20 digits).",
         "duplicate": "This account is already listed.",
         "adminsAllServers": "all servers · everything",
-        "adminsElsewhere": "apply on every server · change under All servers › Full admins",
+        "adminsElsewhere": "apply on every server · change under Bot & network › Full admins",
         "noAdminRoles": "No admin role added yet.",
         "server": "Server"
     },
@@ -944,7 +931,7 @@
             "event": "Event channel"
         },
         "stillRhTip": "{count} still on Raid-Helper",
-        "stillRhSub": "New events of {names} are still created on Raid-Helper. To switch: open the category › New events. The switch-off checklist is under Connections › Raid-Helper.",
+        "stillRhSub": "New events of {names} are still created on Raid-Helper. To switch: open the category › New events. The switch-off checklist is under Sources › Raid-Helper.",
         "stillRh": "{count} still Raid-Helper",
         "whichAria": "Which categories",
         "raidOnes": "Raid categories {count}",
@@ -1003,11 +990,11 @@
         "announce": "Announcement",
         "announceAria": "Announcement {name}",
         "notes": "Message on tentative/decline",
-        "notesSub": "Whoever presses \"Tentative\" or \"Decline\" in Discord gets a field for a short message to the raid lead. The bot posts it in the channel you pick under Connections › Discord servers — or below in one of this category's own. \"none\" does not ask and posts nothing.",
+        "notesSub": "Whoever presses \"Tentative\" or \"Decline\" in Discord gets a field for a short message to the raid lead. The bot posts it in the channel you pick under Channels — or below in one of this category's own. \"none\" does not ask and posts nothing.",
         "notesAria": "Message on tentative/decline {name}",
         "noteChannelAria": "Channel for tentative/decline {name}",
         "noteChannelTip": "Channel",
-        "noteChannelSub": "Where this category's messages go. \"Default\" is the channel under Connections › Discord servers. A channel the bot can no longer reach falls back to the default.",
+        "noteChannelSub": "Where this category's messages go. \"Default\" is the channel under Channels. A channel the bot can no longer reach falls back to the default.",
         "unreachableOption": "{id} (unreachable)",
         "unreachable": "unreachable",
         "unreachableTip": "Channel unreachable",
@@ -1639,15 +1626,10 @@
         "sheet": "Sheet"
     },
     "botLanguage": {
-        "label": "Bot language",
         "aria": "Language of the bot messages",
         "de": "Deutsch",
         "en": "English",
-        "text": "Language of the bot's public messages (signup message, setup, overview, panels) and the default for every raider. Everyone can pick their own language with /language or the DE/EN switch at the top.",
-        "defaultLabel": "Default for all servers",
-        "defaultText": "No server picked: this is the language of every server without an own value, new servers included.",
-        "defaultOnlyAdmins": "Only full admins change the default.",
-        "useDefault": "Use the default"
+        "text": "Language of the bot's public messages (signup message, setup, overview, panels) and the default for every raider. Everyone can pick their own language with /language or the DE/EN switch at the top."
     },
     "categoryDeactivate": {
         "kicker": "Deactivate categories",
@@ -1715,7 +1697,6 @@
         "done": "{name} closed"
     },
     "discordVisuals": {
-        "label": "Pictures in bot messages",
         "text": "Test: the bot draws parts of its messages as a picture. Off = the text form as before, from the message's next update.",
         "overviewWeekStrip": "Raid overview with week strip",
         "overviewWeekStripTip": "Test: each ID's week as a picture above its raids in the raid overview (/createoverview).",
@@ -1723,10 +1704,40 @@
         "setupImageTip": "Test: the groups of the posted setup as a picture instead of a list; confirm marks in the picture, the buttons stay.",
         "eventCover": "Cover of the Discord event",
         "eventCoverTip": "Test: a raid's Discord server event gets the raid's picture as its cover (the event's own picture, else the zone art).",
-        "defaultLabel": "Default for all servers",
-        "defaultText": "No server picked: this applies to every server without its own switches, new servers too.",
-        "defaultOnlyAdmins": "Only full admins change the default.",
         "noneOn": "all off"
+    },
+    "appearance": {
+        "language": "Language",
+        "visuals": "Appearance",
+        "twitch": "Twitch announcements",
+        "ownTitle": "Own value for {server}",
+        "ownAria": "Own value for {server}: {what}",
+        "ownTip": "On: this server keeps its value even when the default of all servers changes. Off: it follows the default.",
+        "noServerTitle": "Default of all servers",
+        "defaultAll": "Default of all servers: {value}",
+        "reset": "Reset to default",
+        "synced": "In sync with the default:",
+        "changeAt": "Change it under",
+        "changeLink": "Bot & network › Game versions"
+    },
+    "defaults": {
+        "title": "Default values",
+        "setting": "Setting",
+        "standard": "Default",
+        "deviating": "Servers that differ",
+        "botLanguage": "Bot language",
+        "visuals": "Discord appearance",
+        "realm": "Realm {version}",
+        "links": "Links {version}",
+        "realmAria": "Realm slug for {version}",
+        "editLinks": {
+            "one": "Edit {count} link",
+            "other": "Edit {count} links"
+        },
+        "none": "none",
+        "ownVisuals": "own appearance",
+        "ownValue": "own value",
+        "hint": "A server with its own value does not change when the default changes here."
     },
     "wclGuilds": {
         "title": "Warcraft Logs guild",
@@ -1869,7 +1880,7 @@
             "bot_offline": "Not checked: the bot is not connected right now.",
             "rate_limited": "Not checked: Twitch is throttling, the next run tries again.",
             "twitch_unavailable": "Not checked: Twitch is not answering right now.",
-            "bad_credentials": "Not checked: Twitch rejects the credentials. Please check them under Settings › Connections.",
+            "bad_credentials": "Not checked: Twitch rejects the credentials. Please check them under Bot & network › Credentials.",
             "failed": "The check failed."
         },
         "requests": {
@@ -1936,7 +1947,7 @@
         }
     },
     "serverVersionLinks": {
-        "sub": "Own armory and Warcraft Logs links and an own realm per game version, for this server only. Without an own value the standard from All servers › Game version applies. Wowhead, Softres, raid sheet and colour stay the same for every server.",
+        "sub": "Own armory and Warcraft Logs links and an own realm per game version, for this server only. Without an own value the standard from Bot & network › Game versions applies. Wowhead, Softres, raid sheet and colour stay the same for every server.",
         "hint": "Only for {server} and {version}. Off = the standard of all servers.",
         "saved": "Links and realm saved for {server}.",
         "empty": "Own value is on but empty. Enter a value or switch it off.",

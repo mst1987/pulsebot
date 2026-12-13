@@ -1,4 +1,4 @@
-// Einstellungen → Verbindungen, "Gildenbanken" (#632): the banks the sync tool
+// Bot & Verbund → Zugangsdaten, "Gildenbanken" (#632): the banks the sync tool
 // uploaded, waiting ones first, with a server select and delete.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

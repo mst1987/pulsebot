@@ -1,4 +1,4 @@
-// Einstellungen → Verbindungen → Discord-Server: the raid list of each link
+// Bot & Verbund → Server & Verbund: the raid list of each link
 // (#257, #361, #892, services/talk/talkOverview.js). Full admins, and the
 // server-admin rank with the rank on both ends of the link. A list is named by its link's `key` ("from:to");
 // `guildId` (the source server) still works and means its first link.

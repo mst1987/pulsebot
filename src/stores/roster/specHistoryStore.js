@@ -3,7 +3,7 @@ const { createJsonStore } = require("../jsonStore");
 
 // Which spec a raider signed up with at Raid-Helper, imported once when a guild
 // moves to the EventHelper's own events (#291, scripts/import-raidhelper-history.js
-// and Einstellungen → Verbindungen → Raid-Helper). It is *history*, not signups:
+// and Server-Einstellungen → Quellen). It is *history*, not signups:
 // no event is created or mirrored here, only "Zibbo came as Shadow 12 times, last
 // on 03.09.". Readers use it where nothing better exists — signupStore.lastSignupOf
 // falls back to it (the "zuletzt" of the Discord character select) and the

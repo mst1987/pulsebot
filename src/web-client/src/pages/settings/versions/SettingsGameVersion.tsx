@@ -187,7 +187,7 @@ export function VersionSettingsCard({ versions, mainVersion, value, defaults = {
 export type GameVersionOption = { id: string; label: string; short: string; /** the rule set's colour (#742) */ color?: string; /** the version's launcher icon (#951) */ icon?: string; /** false: the armory API has no realms (Forever) */ realms?: boolean };
 
 /**
- * Alle Server › Einstellungen › Spielversion (#541, #957): the bot's main
+ * Bot & Verbund › Spielversionen (#541, #957): the bot's main
  * version — only the default for something new. Full admins only (mainVersion
  * is a shared key); which version each category plays is the server's
  * (Kategorien list, CategoryVersionPick).

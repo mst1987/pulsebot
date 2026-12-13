@@ -260,7 +260,7 @@ describe("ChannelsPage — purposes", () => {
         // one channel: radio buttons, judged by what the bot may do there
         expect(within(dialog).getByRole("radio", { name: /mi-17-09-ssc/ })).toBeChecked();
         expect(within(dialog).getAllByText("Bot schreibt").length).toBeGreaterThan(0);
-        expect(within(dialog).getByRole("link", { name: "Einstellungen" })).toHaveAttribute("href", "/settings?section=raids");
+        expect(within(dialog).getByRole("link", { name: "Einstellungen" })).toHaveAttribute("href", "/settings?section=kanaele");
         await user.click(within(dialog).getByRole("radio", { name: /regeln/ }));
         await user.click(within(dialog).getByRole("button", { name: "Zuordnung speichern" }));
         await waitFor(() => expect(api.saveChannelPurpose).toHaveBeenCalledWith(expect.objectContaining({ key: "raidDefaults.channelId" }), ["c-loose"], "g1"));
@@ -272,7 +272,7 @@ describe("ChannelsPage — purposes", () => {
         await user.click(screen.getByRole("button", { name: "Zwecke zuweisen" }));
         expect(screen.queryByRole("button", { name: "Raid-Anmeldung zuordnen" })).not.toBeInTheDocument();
         const links = screen.getAllByRole("link", { name: "In Einstellungen öffnen" });
-        expect(links[1]).toHaveAttribute("href", "/settings?section=recruitment");
+        expect(links[1]).toHaveAttribute("href", "/settings?section=kanaele");
         // nor is "Zweck zuordnen" in the channel's edit
         await user.keyboard("{Escape}");
         await rowMenu(user, row("bewerbungen"), "Bearbeiten");

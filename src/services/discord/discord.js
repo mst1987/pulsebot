@@ -309,7 +309,7 @@ function warmGuildMembers(guildIds = []) {
     }));
 }
 
-// What the bot needs on a server (Einstellungen → Verbindungen → Discord-Server).
+// What the bot needs on a server (Bot & Verbund → Server & Verbund).
 // "Mitglieder lesen" is no channel permission but the privileged GuildMembers
 // intent — without it the member list (attendance, overlap, role sync) is empty.
 const REQUIRED_BOT_PERMISSIONS = [

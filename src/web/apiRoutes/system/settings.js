@@ -246,8 +246,9 @@ const ROLE_SYNC_KEYS = ["roleSync"];
 const RAIDHELPER_KEYS = ["raidhelper"];
 
 // The reminder rules of every server's categories (#957): the rules ping members, so a settings
-// writer of one server must not change those of another. A full admin edits all of them; the
-// server-admin rank itself those of its active server's categories (#1073 part B), nobody else.
+// writer of one server must not change those of another. A full admin edits all of them; whoever may
+// write `settings` on the active server those of its categories (#1169, like every other category
+// setting) - only those are shown to them, the others stay as stored when they save.
 const REMINDER_KEYS = ["categoryReminders"];
 
 // The mark "trusted" of a server (#1073): no config key, only the body's `{ [guildId]: boolean }`.
@@ -256,16 +257,19 @@ const REMINDER_KEYS = ["categoryReminders"];
 const TRUSTED_KEYS = ["trustedServers"];
 
 // Everything a non-admin settings user may neither read nor write.
-const FULL_ADMIN_KEYS = [...ACCESS_KEYS, ...CREDENTIAL_KEYS, ...GUILD_KEYS, ...TRUSTED_KEYS, ...ROLE_SYNC_KEYS, ...ADDON_KEYS, ...RAIDHELPER_KEYS, ...REMINDER_KEYS];
+const FULL_ADMIN_KEYS = [...ACCESS_KEYS, ...CREDENTIAL_KEYS, ...GUILD_KEYS, ...TRUSTED_KEYS, ...ROLE_SYNC_KEYS, ...ADDON_KEYS, ...RAIDHELPER_KEYS];
 
-// #957: what every server shares and only Alle Server › Einstellungen edits - the
+// #957: what every server shares and only Bot & Verbund (/settings/all) edits - the
 // Battle.net connection, the main version (and hiding the others), the settings
 // per version. Every settings user reads them (the pages
 // need the versions), but only a full admin writes them: one server's orga must
 // not change what all servers use. The client leaves them out on System › Einstellungen.
 // `guildId` (#1072): the fallback home server, which no page sends; whoever moves it
 // decides which server counts as the home of everything without a server of its own.
-const SHARED_WRITE_KEYS = ["blizzard", "mainVersion", "hideOtherVersions", "versionSettings", "guildId"];
+// `botLanguageDefault`/`discordVisualsDefault` (#1169): the default language and pictures of
+// every server, edited under Bot & Verbund › Spielversionen whichever server is active - the
+// server page only shows them and sets its own value over them.
+const SHARED_WRITE_KEYS = ["blizzard", "mainVersion", "hideOtherVersions", "versionSettings", "guildId", "botLanguageDefault", "discordVisualsDefault"];
 
 // #1073 part B: what a settings writer bound to the active server (settingsBound: the server-admin
 // rank, anybody on a server without the mark) may send in a PATCH. A list of what is allowed,
@@ -273,9 +277,9 @@ const SHARED_WRITE_KEYS = ["blizzard", "mainVersion", "hideOtherVersions", "vers
 // otherwise. The rank comes from Discord and anyone can create a Discord server, so nothing here
 // reaches past that server: every key is stored in that server's block, or per category behind
 // foreignCategoryEdits(). Left out for that reason: raidhelperServerId, wclGuilds, roleSync,
-// addonDownloads, every credential and SHARED_WRITE_KEYS. Two parts are narrower still:
-// SERVER_RIGHTS_KEYS for the rank itself on a server surely without the mark (mayGrantRights),
-// REMINDER_KEYS for the rank itself. docs/permissions.md has the table.
+// addonDownloads, every credential and SHARED_WRITE_KEYS. One part is narrower still:
+// SERVER_RIGHTS_KEYS for the rank itself on a server surely without the mark (mayGrantRights).
+// docs/permissions.md has the table.
 const SERVER_RIGHTS_KEYS = ["baseAccess", "userPermissions", "rolePermissions", "botCommandAccess", "orgaRoleIds"];
 const SERVER_RANK_KEYS = new Set([
     ...SERVER_RIGHTS_KEYS,
@@ -293,19 +297,18 @@ const SERVER_RANK_MAX_LIST = 250;
 // server's values (serverDefaultsOf) and the read-only version settings the pages need.
 const SERVER_RANK_VIEW_KEYS = [
     "applicationChannelId", "officerRoleId", "raidDefaults", "botLanguage", "botLanguageDefault", "botLanguageOwn",
-    "discordVisuals", "discordVisualsDefault", "discordVisualsOwn",
+    "discordVisuals", "discordVisualsDefault", "discordVisualsOwn", "signupNoteChannelId", "guildBankChannelId",
     "versionSettings", "mainVersion", "hideOtherVersions", "signupSourceDefault", "versionDefaultsApplied",
 ];
 
 /**
  * Whether a bound PATCH holds a key it may not send. `rights`: the rank may grant rights here
- * (mayGrantRights); `reminders`: it is the rank itself. A `null` on a default key only removes the
- * active server's own value (serverSettingsTarget refuses it without an active server).
+ * (mayGrantRights). A `null` on a default key only removes the active server's own value
+ * (serverSettingsTarget refuses it without an active server).
  */
-function boundRefuses(body, { rights, reminders }) {
+function boundRefuses(body, { rights }) {
     return Object.keys(body).some((key) => body[key] !== undefined && (!SERVER_RANK_KEYS.has(key)
-        || (!rights && SERVER_RIGHTS_KEYS.includes(key))
-        || (!reminders && REMINDER_KEYS.includes(key))));
+        || (!rights && SERVER_RIGHTS_KEYS.includes(key))));
 }
 
 const isPlainMap = (v) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -328,7 +331,7 @@ const guildBankOf = (config) => JSON.stringify(serverDefaults.everyServer("guild
 /** The servers that may hold their own settings (#924): the servers, the link targets, the home guild. */
 const settingGuildsOf = (config) => serverSettingGuildIds((config && config.discordServers) || {}, (config && config.guildId) || "");
 
-const UNKNOWN_SERVER = "Dieser Discord-Server ist nicht eingetragen – erst unter Alle Server › Einstellungen › Discord-Server aufnehmen.";
+const UNKNOWN_SERVER = "Dieser Discord-Server ist nicht eingetragen – erst unter Bot & Verbund › Server & Verbund aufnehmen.";
 
 /**
  * #962: the servers a save would write a block for that may hold none - neither a
@@ -379,6 +382,9 @@ function serverDefaultsOf(config, guildId) {
         discordVisuals: serverVisuals(id, { config: cfg }),
         discordVisualsDefault: serverVisuals("", { config: cfg }),
         discordVisualsOwn: !!id && Object.keys(ownVisualsOf(((cfg.serverSettings || {})[id] || {}).discordVisuals)).length > 0,
+        // #1169: the two signup channels, shown in the server's channel table (written by full admins only)
+        signupNoteChannelId: serverDefaults.signupNoteChannelId(id, { config: cfg }),
+        guildBankChannelId: serverDefaults.guildBankChannelId(id, { config: cfg }),
     };
 }
 
@@ -400,33 +406,15 @@ function serverDefaultsPatch(body) {
     if (body.raidDefaults !== undefined && body.raidDefaults && typeof body.raidDefaults === "object") {
         out.raidDefaults = { channelId: String(body.raidDefaults.channelId || "").trim() };
     }
+    // #1169: the two signup channels of the active server (checked by badServerChannel, full admins only)
+    for (const key of SERVER_CHANNEL_FIELDS) if (body[key] !== undefined) out[key] = String(body[key] || "").trim();
     if (body.botLanguage === null) out.botLanguage = undefined;
     else if (body.botLanguage !== undefined) out.botLanguage = String(body.botLanguage || "").trim().toLowerCase() === "en" ? "en" : "de";
     return out;
 }
 
-/**
- * The signup channels per server of a PATCH (#924): `{ [guildId]: { signupNoteChannelId, guildBankChannelId } }`,
- * only known servers, each channel a snowflake or "" (= none, nothing is posted). `{ error }` names the reason.
- */
-function checkServerChannels(sent, known) {
-    if (!sent || typeof sent !== "object" || Array.isArray(sent)) return { error: "Die Kanäle fehlen." };
-    const out = {};
-    for (const [rawId, raw] of Object.entries(sent)) {
-        const guildId = String(rawId).trim();
-        if (!known.has(guildId)) return { error: "Unbekannter Server." };
-        const block = raw && typeof raw === "object" ? raw : {};
-        const next = {};
-        for (const key of SERVER_CHANNEL_FIELDS) {
-            if (block[key] === undefined) continue;
-            const value = String(block[key] || "").trim();
-            if (value && !isSnowflake(value)) return { error: "Unbekannter Kanal." };
-            next[key] = value;
-        }
-        if (Object.keys(next).length) out[guildId] = next;
-    }
-    return { channels: out };
-}
+/** #1169: a top-level signup channel that is neither left out, "" (= none) nor a snowflake. */
+const badServerChannel = (value) => value !== undefined && (typeof value !== "string" || (!!value.trim() && !isSnowflake(value.trim())));
 
 // Body keys stored per Discord server (config.serverSettings[guildId]). Each
 // part of the "data per server" epic (#926) that moves a setting there adds
@@ -438,16 +426,14 @@ const SERVER_SCOPED_KEYS = [
     "logChannels", "raidhelper", "versionOverrides", "categoryIds",
     "applicationChannelId", "officerRoleId", "raidDefaults", "botLanguage", "wclGuilds",
     "rolePermissions", "baseAccess", "userPermissions", "orgaRoleIds", "botCommandAccess",
-    "discordVisuals",
+    "discordVisuals", ...SERVER_CHANNEL_FIELDS,
 ];
 // Server-bound keys that, without an active server, edit the first server
 // (#927 Raid-Helper, as its section shows; #926 the categories, shown on the
 // first server then); every other key then needs one.
 const FIRST_SERVER_FALLBACK_KEYS = ["raidhelper", "categoryIds"];
-// Server-bound keys with a global default besides (#924 bot language, #961 the
-// drawn pictures): without an active server they write that default (full admins
-// only, updateSettings).
-const GLOBAL_DEFAULT_KEYS = ["botLanguage", "discordVisuals"];
+// #1169: the global defaults of the bot language and the drawn pictures have their own keys
+// (botLanguageDefault/discordVisualsDefault); botLanguage/discordVisuals are the active server's only.
 
 /**
  * The server a PATCH of server-bound settings writes to — guarded against a
@@ -457,9 +443,9 @@ const GLOBAL_DEFAULT_KEYS = ["botLanguage", "discordVisuals"];
  * (`serverSettingsGuildId`, GET's `activeGuildId`, "" when none was active)
  * with every server-bound key, and a mismatch is refused with 409 instead of
  * overwriting.
- * Without an active server a key of GLOBAL_DEFAULT_KEYS writes the global
- * default (`global: true`); removing a server's own value (null) needs one.
- * @returns {{ guildId: string, global: boolean } | { status: number, code: string, message: string } | null}
+ * Without an active server only FIRST_SERVER_FALLBACK_KEYS write (to the first
+ * server); every other key needs one.
+ * @returns {{ guildId: string } | { status: number, code: string, message: string } | null}
  *   null when the body holds no server-bound key
  */
 function serverSettingsTarget(req, body, config) {
@@ -470,12 +456,9 @@ function serverSettingsTarget(req, body, config) {
         return { status: 409, code: "server_switched", message: "Der Discord-Server wurde gewechselt – bitte die Seite neu laden." };
     }
     const noServer = { status: 400, code: "no_active_server", message: "Kein aktiver Discord-Server." };
-    if (active) return { guildId: active, global: false };
-    if (GLOBAL_DEFAULT_KEYS.some((k) => body[k] === null)) return noServer;
-    const rest = keys.filter((k) => !GLOBAL_DEFAULT_KEYS.includes(k));
-    if (!rest.length) return { guildId: "", global: true };
-    const fallback = rest.every((k) => FIRST_SERVER_FALLBACK_KEYS.includes(k)) ? String(firstServerId(config) || "") : "";
-    return fallback ? { guildId: fallback, global: true } : noServer;
+    if (active) return { guildId: active };
+    const fallback = keys.every((k) => FIRST_SERVER_FALLBACK_KEYS.includes(k)) ? String(firstServerId(config) || "") : "";
+    return fallback ? { guildId: fallback } : noServer;
 }
 
 /** GET /api/settings — config + raidsheets + the active guild's roles/categories. */
@@ -492,7 +475,6 @@ const getSettings = withUser({}, async ({ user, req, res }) => {
     // rights = the rank itself on a server surely without the mark
     const bound = settingsBound(user, req, "read");
     const rights = mayGrantRights(user, req);
-    const reminders = isServerRankOnly(user);
     if (user.isAdmin || rights) {
         // the accounts with a grant on the active server (#925)
         const accountIds = Object.keys(accessSettings(guildId, config).userPermissions);
@@ -511,7 +493,7 @@ const getSettings = withUser({}, async ({ user, req, res }) => {
         // settings user never sees (nor can save) them.
         // #924: the per-server fields as the active server holds them, flat like before; #925 the rights
         // of the active server for a full admin only.
-        config: viewWithDefaults(config, { isAdmin: !!user.isAdmin, bound, rights, reminders, guildId }),
+        config: viewWithDefaults(config, { isAdmin: !!user.isAdmin, bound, rights, guildId }),
         canManageAccess: !!user.isAdmin,
         // #1073 part B: the rights of the active server only, for the rank on a server without the mark -
         // canManageAccess keeps meaning "full admin" on the page
@@ -558,6 +540,8 @@ const getSettings = withUser({}, async ({ user, req, res }) => {
         // One card per server (cheap: names, member counts, rights). The member
         // overlap needs a full member fetch and loads with the section itself.
         servers: user.isAdmin ? serverCards(config) : null,
+        // #1169: which servers set an own value over a default (Bot & Verbund). Full admins only.
+        serverDeviations: user.isAdmin ? serverDeviations(config) : [],
         // The full admin roles hold on every server (#925): their picker lists
         // the roles of all servers, named with their server. Full admins only.
         adminRoles: user.isAdmin ? adminRolesOf(config) : [],
@@ -567,7 +551,7 @@ const getSettings = withUser({}, async ({ user, req, res }) => {
         activeGuildId: guildId,
         // the mark at the section Twitch: open raider requests of this server, a number only
         twitchRequestsOpen: openTwitchRequests(guildId).length,
-        // Einstellungen → Server → Raid-Helper (#927): the active server's block, masked (never the key).
+        // Server-Einstellungen → Quellen (#927): the active server's block, masked (never the key).
         raidhelper: user.isAdmin ? maskedRaidhelper(raidhelperGuildOf(req, config), config) : null,
         // whether the active server reads Raid-Helper at all - without it a category offers only EventHelper
         raidhelperActive: raidhelperActive(raidhelperGuildOf(req, config), config),
@@ -645,6 +629,39 @@ function serverCards(config) {
     } catch (e) {
         console.warn("server status failed:", e.message);
         return { events: [] };
+    }
+}
+
+/**
+ * "Abweichende Server" of Bot & Verbund › Spielversionen › Standardwerte (#1169): every
+ * configured server that set an own value over a default - its language, its own picture
+ * switches, its realm or links per version (versionOverrides). Only servers with at least one;
+ * names from Discord (the label of the server list first). A failure reads as "none".
+ * @returns {Array<{ guildId: string, name: string, botLanguage?: "de"|"en",
+ *   discordVisuals?: Object<string, boolean>, realm: string[], links: string[] }>}
+ */
+function serverDeviations(config) {
+    try {
+        const names = new Map((typeof discord.listGuilds === "function" ? discord.listGuilds() || [] : []).map((g) => [g.id, g.name]));
+        const has = (value) => typeof value === "string" && value.trim() !== "";
+        return guildRoles.configuredGuildIds(config).map((gid) => {
+            const block = (config.serverSettings || {})[gid] || {};
+            const overrides = block.versionOverrides && typeof block.versionOverrides === "object" ? block.versionOverrides : {};
+            const versions = (fields) => Object.keys(overrides).filter((v) => fields.some((f) => has((overrides[v] || {})[f])));
+            const visuals = ownVisualsOf(block.discordVisuals);
+            const out = {
+                guildId: gid,
+                name: guildRoles.serverLabel(gid, config) || names.get(gid) || gid,
+                realm: versions(["blizzardRegion", "blizzardRealmSlug"]),
+                links: versions(["armoryUrlTemplate", "wclUrlTemplate"]),
+            };
+            if (block.botLanguage === "de" || block.botLanguage === "en") out.botLanguage = block.botLanguage;
+            if (Object.keys(visuals).length) out.discordVisuals = visuals;
+            return out;
+        }).filter((s) => s.botLanguage || s.discordVisuals || s.realm.length || s.links.length);
+    } catch (e) {
+        console.warn("server deviations failed:", e.message);
+        return [];
     }
 }
 
@@ -799,10 +816,11 @@ const getRoleSync = withUser({ full: true }, async ({ res }) => {
 /**
  * GET /api/settings/reminders — the reminder block: the stored rules, every
  * configured server's raid categories with names and the last sweep.
- * Full admins see every server (#957); the server-admin rank (#1073 part B) the rules and categories
- * of its active server and only when the last sweep ran - its counts and error span every server.
+ * Full admins see every server (#957); whoever may write `settings` on the active server (#1169) the
+ * rules and categories of that server and only when the last sweep ran - its counts and error span
+ * every server. A reader without write gets 403: the page then shows no block.
  */
-const getReminders = withUser({ serverAdmin: true }, async ({ user, req, res }) => {
+const getReminders = withUser({ write: "settings" }, async ({ user, req, res }) => {
     const config = getConfig();
     if (!user.isAdmin) {
         const ownIds = new Set([...(config.categoryIds || []), ...Object.keys(config.categoryReminders || {})].filter((id) => mayEditCategory(user, req, id)));
@@ -894,14 +912,16 @@ function serverSettingsWithoutAccess(serverSettings) {
  * serverSettings: a full admin gets every server's block, anybody else only
  * the active server's - the settings of another server are not theirs (#925).
  */
-function viewConfig(config, { isAdmin, bound = false, rights = false, reminders = false, guildId }) {
-    if (bound) return serverRankView(config, guildId, { rights, reminders });
+function viewConfig(config, { isAdmin, bound = false, rights = false, guildId }) {
+    if (bound) return serverRankView(config, guildId, { rights });
     const base = { ...config };
+    const gid = String(guildId || "");
     if (base.serverSettings !== undefined) {
         const blocks = serverSettingsWithoutAccess(base.serverSettings);
-        const gid = String(guildId || "");
         base.serverSettings = isAdmin ? blocks : (gid && blocks[gid] ? { [gid]: blocks[gid] } : {});
     }
+    // #1169: the reminder rules ping members - anybody but a full admin reads those of the active server only
+    if (!isAdmin && isPlainMap(base.categoryReminders)) base.categoryReminders = ownCategoryEntries(base.categoryReminders, config, gid);
     const view = isAdmin ? { ...base, ...accessSettings(guildId, config) } : omit(base, FULL_ADMIN_KEYS);
     return publicConfig(view);
 }
@@ -928,24 +948,27 @@ const mayGrantRights = (user, req) => isServerRankOnly(user) && guildRoles.serve
  * The config a bound reader gets (settingsBound): built from a list instead of cut down from the
  * whole, so a key added later stays hidden from it. The settings of the active server, the category
  * settings of its categories only - nothing of another server and no global value but the version
- * settings. `rights` adds the rights of the active server (mayGrantRights), `reminders` the reminder
- * rules of its categories (the rank itself). `blizzard` stays an empty block: the connection card
- * reads it without a guard, and its clientId is no business of one server.
+ * settings. `rights` adds the rights of the active server (mayGrantRights). `blizzard` stays an
+ * empty block: the connection card reads it without a guard, and its clientId is no business of one server.
  */
-function serverRankView(config, guildId, { rights = false, reminders = false } = {}) {
+function serverRankView(config, guildId, { rights = false } = {}) {
     const gid = String(guildId || "");
     const base = {};
     for (const key of SERVER_RANK_VIEW_KEYS) if (config[key] !== undefined) base[key] = config[key];
     const blocks = serverSettingsWithoutAccess(config.serverSettings);
     base.serverSettings = gid && blocks[gid] ? { [gid]: blocks[gid] } : {};
-    const own = serverCategoriesOf(config, gid).serverCategoryIds;
-    const shown = new Set(own);
     for (const [key, map] of Object.entries(config)) {
-        if (!/^category[A-Z]/.test(key) || (key === "categoryReminders" && !reminders) || !isPlainMap(map)) continue;
-        base[key] = Object.fromEntries(Object.entries(map).filter(([id]) => shown.has(id) || categoryGuildOf(id) === gid));
+        if (!/^category[A-Z]/.test(key) || !isPlainMap(map)) continue;
+        base[key] = ownCategoryEntries(map, config, gid);
     }
-    base.categoryIds = own;
+    base.categoryIds = serverCategoriesOf(config, gid).serverCategoryIds;
     return { ...publicConfig(rights ? { ...base, ...accessSettings(gid, config) } : base), blizzard: {} };
+}
+
+/** The entries of a category map that belong to the server `gid` (its active list or its Discord categories). */
+function ownCategoryEntries(map, config, gid) {
+    const shown = new Set(serverCategoriesOf(config, gid).serverCategoryIds);
+    return Object.fromEntries(Object.entries(map).filter(([id]) => shown.has(id) || (!!gid && categoryGuildOf(id) === gid)));
 }
 
 /** Whether a body's serverSettings touches a rights key of any server (#925). */
@@ -1168,21 +1191,19 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     const badMaps = badCategoryMaps(body);
     if (badMaps.length) return error(res, 400, "invalid_category_map", `Erwartet wird je Kategorie ein Eintrag: ${badMaps.join(", ")}.`);
     if (body.serverSettingsGuildId !== undefined && typeof body.serverSettingsGuildId !== "string") return error(res, 400, "invalid_server", "Unbekannte Server-Angabe.");
-    const rankSelf = isServerRankOnly(user);
+    if (SERVER_CHANNEL_FIELDS.some((k) => badServerChannel(body[k]))) return error(res, 400, "invalid_channel", "Unbekannter Kanal.");
     const bound = settingsBound(user, req, "write");
-    // the rank's own reminders (#1073 part B) are no full-admin key for it, on a marked server too
-    const guarded = [...FULL_ADMIN_KEYS, ...SHARED_WRITE_KEYS].filter((k) => !(rankSelf && REMINDER_KEYS.includes(k)));
+    // #1169: the signup channels of the active server stay full-admin-only, as in the server list before;
+    // the reminder rules are a category setting like the others (foreignCategoryEdits below)
+    const guarded = [...FULL_ADMIN_KEYS, ...SHARED_WRITE_KEYS, ...SERVER_CHANNEL_FIELDS];
     const touchesGuarded = guarded.some((k) => body[k] !== undefined) || touchesServerAccess(body.serverSettings);
     // #1073 part B: one key a bound writer may not send refuses the whole request, nothing is saved in part
     if (bound) {
-        if (boundRefuses(body, { rights: mayGrantRights(user, req), reminders: rankSelf })) return error(res, 403, "forbidden", "Nur Voll-Admins dürfen das ändern.");
+        if (boundRefuses(body, { rights: mayGrantRights(user, req) })) return error(res, 403, "forbidden", "Nur Voll-Admins dürfen das ändern.");
     } else if (touchesGuarded && !requireFullAdmin(req, res)) return;
     // checked before anything else, so a stale tab changes nothing at all
     const server = serverSettingsTarget(req, body, getConfig());
     if (server && server.status) return error(res, server.status, server.code, server.message);
-    // #924: without an active server the language is the default of every server - full admins only
-    const writesDefault = !!(server && server.global) && GLOBAL_DEFAULT_KEYS.some((k) => body[k] !== undefined);
-    if (writesDefault && !requireFullAdmin(req, res)) return;
     const partial = {};
     // global: the full-admin roles count on every server
     if (body.adminRoleIds !== undefined) partial.adminRoleIds = asStringArray(body.adminRoleIds);
@@ -1205,29 +1226,13 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     // normalises the result, so a PATCH of one channel keeps both servers.
     if (body.discordServers !== undefined && body.discordServers && typeof body.discordServers === "object") {
         partial.discordServers = {};
-        // The old dialog's `eventGuilds` list is gone with #891, the two global channels
-        // with #924: a tab still open on them must not overwrite what it knows nothing about.
-        if (body.discordServers.eventGuilds !== undefined || SERVER_CHANNEL_FIELDS.some((k) => body.discordServers[k] !== undefined)) {
-            return error(res, 400, "invalid_discord_servers", "Veraltetes Format – bitte die Seite neu laden.");
-        }
-        const stored = getConfig();
-        const checked = checkServersAndLinks(body.discordServers, stored.discordServers || {});
+        // Retired parts a tab still open on an old page may send - the `eventGuilds` list (#891), the two
+        // global channels (#924) and the signup channels per server (`channels`, moved to the server's own
+        // settings with #1169) - are ignored like RETIRED_FIELDS: only servers and links are read.
+        const checked = checkServersAndLinks(body.discordServers, getConfig().discordServers || {});
         if (checked.error) return error(res, 400, "invalid_discord_servers", checked.error);
         if (checked.servers) partial.discordServers.servers = checked.servers;
         if (checked.links) partial.discordServers.links = checked.links;
-        // #924: the signup channels per server, for the servers known after this save.
-        if (body.discordServers.channels !== undefined) {
-            const storedBlock = stored.discordServers || {};
-            const known = serverSettingGuildIds(
-                { servers: checked.servers || storedBlock.servers || [], links: checked.links || storedBlock.links || [] }, stored.guildId || "",
-            );
-            const channels = checkServerChannels(body.discordServers.channels, known);
-            if (channels.error) return error(res, 400, "invalid_discord_servers", channels.error);
-            // merged per server: rights sent in the same body (above) must not get lost
-            const servers = { ...(partial.serverSettings || {}) };
-            for (const [gid, block] of Object.entries(channels.channels || {})) servers[gid] = { ...(servers[gid] || {}), ...block };
-            partial.serverSettings = servers;
-        }
         if (!Object.keys(partial.discordServers).length) delete partial.discordServers;
     }
     if (body.trustedServers !== undefined) {
@@ -1237,17 +1242,12 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     }
     if (body.raidhelperServerId !== undefined) partial.raidhelperServerId = String(body.raidhelperServerId).trim();
     // #924: application channel, officer role, raid defaults and bot language belong to the active
-    // server — the one checked by serverSettingsTarget() (no first-server fallback for these).
-    // Without one the language goes to the global default (checked above).
+    // server — the one checked by serverSettingsTarget() (no first-server fallback for these,
+    // and without one it refuses them; the defaults go by their own keys below).
     const ownServer = serverDefaultsPatch(body);
     // #961 the drawn pictures: only the known switches, as booleans
     const sentVisuals = body.discordVisuals && typeof body.discordVisuals === "object" ? ownVisualsOf(body.discordVisuals) : null;
-    if (writesDefault) {
-        if (body.botLanguage !== undefined) partial.botLanguage = ownServer.botLanguage;
-        delete ownServer.botLanguage;
-        // the global default, merged per switch by the store
-        if (sentVisuals) partial.discordVisuals = sentVisuals;
-    } else if (body.discordVisuals === null) {
+    if (body.discordVisuals === null) {
         // "use the default again": the server's own switches go (serverSettingsTarget checked there is a server)
         ownServer.discordVisuals = undefined;
     } else if (sentVisuals && server && server.guildId) {
@@ -1255,6 +1255,9 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
         const before = ownVisualsOf(((getConfig().serverSettings || {})[server.guildId] || {}).discordVisuals);
         ownServer.discordVisuals = { ...before, ...sentVisuals };
     }
+    // #1169: the defaults of every server by their own keys (guarded above), whichever server is active
+    if (body.botLanguageDefault !== undefined) partial.botLanguage = String(body.botLanguageDefault || "").trim().toLowerCase() === "en" ? "en" : "de";
+    if (body.discordVisualsDefault && typeof body.discordVisualsDefault === "object") partial.discordVisuals = ownVisualsOf(body.discordVisualsDefault);
     if (Object.keys(ownServer).length) {
         const guildId = server ? server.guildId : "";
         if (!guildId || !settingGuildsOf(getConfig()).has(guildId)) {
@@ -1404,7 +1407,8 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     const before = getConfig();
     // #1073 part B: a bound writer does not see other servers' entries, so it cannot send them back
     if (bound) keepForeignCategoryEntries(partial, before, { user, req });
-    else if (rankSelf) keepForeignCategoryEntries(partial, before, { user, req, keys: ["categoryReminders"] });
+    // #1169: a settings writer on a marked server reads the reminder rules of its server only (viewConfig)
+    else keepForeignCategoryEntries(partial, before, { user, req, keys: ["categoryReminders"] });
     // #926: a save on one server never adds or removes a category of another one.
     // The server is the tab's (checked by serverSettingsTarget()), never the session's alone:
     // a tab on A saving after another tab switched to B would otherwise empty B's part.
@@ -1469,7 +1473,7 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     // a switch may have changed the raider roles (#739: they mirror the new roster) - answer what is stored now
     const after = switchedCategories.length ? getConfig() : saved;
     ok(res, {
-        config: viewWithDefaults(after, { isAdmin: !!(user && user.isAdmin), bound, rights: mayGrantRights(user, req), reminders: rankSelf, guildId: activeGuildFor(req) }),
+        config: viewWithDefaults(after, { isAdmin: !!(user && user.isAdmin), bound, rights: mayGrantRights(user, req), guildId: activeGuildFor(req) }),
         switchedCategories,
         deactivatedCategories: deactivated,
         ...(raidhelperGuild ? { raidhelper: maskedRaidhelper(raidhelperGuild, saved) } : {}),
@@ -1793,7 +1797,7 @@ const closeCategoryHandler = withUser({ csrf: true, body: true }, async ({ body,
     if (result.error) return error(res, result.error.status, result.error.code, result.error.message);
     console.log(`[settings] Kategorie ${name || categoryId} abgeschlossen (#744) von ${(user && (user.name || user.id)) || "?"}`);
     const bound = settingsBound(user, req, "write");
-    const view = { isAdmin: !!(user && user.isAdmin), bound, rights: mayGrantRights(user, req), reminders: isServerRankOnly(user), guildId: activeGuildFor(req) };
+    const view = { isAdmin: !!(user && user.isAdmin), bound, rights: mayGrantRights(user, req), guildId: activeGuildFor(req) };
     ok(res, { ...result, name, config: viewConfig(getConfig(), view), ...serverCategoriesFor(getConfig(), activeGuildFor(req), bound) });
 });
 

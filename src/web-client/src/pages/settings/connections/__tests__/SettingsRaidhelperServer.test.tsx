@@ -1,4 +1,4 @@
-// Einstellungen → Server → Raid-Helper (#927): the switch, the optional
+// Server-Einstellungen → Quellen (#927): the switch, the optional
 // Raid-Helper server id and the key per Discord server. The key is never shown,
 // only whether there is one and its last 4 characters; it is replaced or cleared.
 import { screen } from "@testing-library/react";

@@ -222,6 +222,7 @@ table.idx td:has(> .bar) { padding-top: 5px; padding-bottom: 5px; }
 .part-head.is-plain .part-title { font-size: 18px; font-weight: 600; line-height: 1.25; }
 .part-head.is-plain .part-title > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; min-width: 0; }
 .part-head.is-plain .ph-count { color: var(--muted); font-size: 14px; font-weight: 400; }
+.part-head.is-plain .info { align-self: center; }
 .tipped { text-decoration: underline dotted; text-decoration-color: var(--muted); text-underline-offset: 3px; cursor: help; }
 table.idx th[data-tip] { text-decoration: underline dotted; text-decoration-color: var(--muted); text-underline-offset: 3px; }
 

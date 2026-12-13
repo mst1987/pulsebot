@@ -1,4 +1,4 @@
-// Umstieg von Raid-Helper (#291) in Einstellungen → Verbindungen: the card's
+// Umstieg von Raid-Helper (#291) in Server-Einstellungen → Quellen: the card's
 // structure checked on the source — a compact line per item with the rest in
 // tooltips, the switch only for full admins, the import as a dry run first,
 // and the category list saying which categories still use Raid-Helper. The
@@ -26,9 +26,11 @@ describe("the card on the page", () => {
     const section = read("pages", "settings", "connections", "SettingsRaidhelperServer.tsx");
     const sections = read("lib", "settings", "settingsSections.ts");
 
-    // #927: per server, in Server > Raid-Helper (full admins only), shown while Raid-Helper is on there
-    it("sits in the per-server Raid-Helper section, for full admins only", () => {
-        expect(sections).toContain("{ id: \"raidhelper\", group: \"server\", icon: \"raidHelper\", adminOnly: true, standalone: true }");
+    // #927/#1169: per server, in Server-Einstellungen > Quellen (the Raid-Helper part for full admins only),
+    // shown while Raid-Helper is on there
+    it("sits in the per-server Raid-Helper part of Quellen, for full admins only", () => {
+        expect(sections).toContain("{ id: \"quellen\", group: \"server\", navGroup: \"game\", icon: \"raidHelper\", standalone: true }");
+        expect(read("pages", "settings", "SettingsPage.tsx")).toMatch(/case "quellen":[\s\S]*?\{data\.canManageAccess && \(\s*<RaidhelperServerSection/);
         expect(section).toContain("{current.enabled && <RaidhelperRetirementCard key={`ret-${round}`} />}");
         expect(read("pages", "settings", "connections", "SettingsConnections.tsx")).not.toContain("<RaidhelperRetirementCard");
     });

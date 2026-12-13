@@ -14,23 +14,30 @@ import RaidLoader from "../../../components/ui/layout/RaidLoader";
 import Field from "../../../components/ui/form/Field";
 import { PenIcon, SaveIcon } from "../../../components/ui/icons/icons";
 
-// Einstellungen → Verbindungen → Discord-Server, part "Erinnerungen" (#264).
+// Server-Einstellungen → Kategorien, part "Erinnerungen" (#264, moved there in #1169).
 // One line per raid category: its name, what is set as one short line, and a
 // pen that opens the dialog. The rules themselves live in src/web/reminders.js.
 
 const OFF: ReminderRule = { missingHours: 0, signedHours: 0 };
 
-export default function RemindersPart({ onConfig }: {
+export default function RemindersPart({ onConfig, onlyIds }: {
     onConfig: (config: AdminConfig) => void;
+    /** #1169: the categories of the active server (Server-Einstellungen › Kategorien); without it every category. */
+    onlyIds?: string[];
 }) {
     const [data, setData] = useState<RemindersData | null>(null);
     const [error, setError] = useState("");
+    const [denied, setDenied] = useState(false);
     const [editing, setEditing] = useState<string | null>(null);
     const toast = useToast();
     const t = useT();
 
     const load = () => {
-        getReminders().then((d) => { setData(d); setError(""); }).catch((err: ApiError) => setError(err.message));
+        getReminders().then((d) => { setData(d); setError(""); }).catch((err: ApiError) => {
+            // without write on `settings` the rules are no business of the reader (#1169): no block, no error line
+            if (err.code === "forbidden") setDenied(true);
+            else setError(err.message);
+        });
     };
     useEffect(load, []);
 
@@ -43,19 +50,22 @@ export default function RemindersPart({ onConfig }: {
         />
     );
 
+    if (denied) return null;
     if (error) return <section className="sync-part">{head}<div className="empty">{error}</div></section>;
     if (!data) return <section className="sync-part">{head}<RaidLoader compact text={t("settings.reminders.loading")} /></section>;
 
-    const editingCategory = editing ? data.categories.find((c) => c.id === editing) : null;
+    const only = onlyIds ? new Set(onlyIds) : null;
+    const categories = only ? data.categories.filter((c) => only.has(c.id)) : data.categories;
+    const editingCategory = editing ? categories.find((c) => c.id === editing) : null;
 
     return (
         <section className="sync-part">
             {head}
-            {data.categories.length === 0
+            {categories.length === 0
                 ? <div className="sync-empty">{t("settings.reminders.empty")}</div>
                 : (
                     <ul className="sync-list">
-                        {data.categories.map((c) => {
+                        {categories.map((c) => {
                             const rule = data.categoryReminders[c.id];
                             const off = reminderOff(rule);
                             return (

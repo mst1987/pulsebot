@@ -201,6 +201,7 @@ export const SERVER_SCOPED_KEYS = [
     "logChannels", "raidhelper", "versionOverrides", "categoryIds",
     "applicationChannelId", "officerRoleId", "raidDefaults", "botLanguage", "wclGuilds",
     "rolePermissions", "baseAccess", "userPermissions", "orgaRoleIds", "botCommandAccess", "discordVisuals",
+    "signupNoteChannelId", "guildBankChannelId",
 ];
 
 export function getChannels(): Promise<ChannelsData> {

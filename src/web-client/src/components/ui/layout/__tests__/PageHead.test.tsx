@@ -44,6 +44,14 @@ describe("PartHead", () => {
         expect(screen.getByRole("button", { name: "Neu" })).toBeInTheDocument();
     });
 
+    it("plain: the explanation sits behind an (i), the title has no dotted underline (#1169)", () => {
+        const { container } = render(<PartHead variant="plain" title="Server" tip="Server" tipSub="Alle Server des Verbunds" />);
+        expect(container.querySelector(".tipped")).toBeNull();
+        const info = screen.getByRole("img", { name: "Server" });
+        expect(info).toHaveClass("info");
+        expect(info).toHaveAttribute("data-tip-sub", "Alle Server des Verbunds");
+    });
+
     it("shows a count only on the plain variant", () => {
         const { container } = render(<PartHead icon="inv_misc_map_01" title="Server" count="2 Server" />);
         expect(container.querySelector(".ph-count")).toBeNull();

@@ -217,13 +217,13 @@ export default function SettingsTwitch({ guildId, channels, roles, onRequestsCha
             {!view.hasCredentials && (
                 <p className="tws-missing" role="status">
                     {t("settings.twitch.noCredentials")}{" "}
-                    <AllSettingsLink section="verbindungen" inline>{t("settings.twitch.noCredentialsLink")}</AllSettingsLink>
+                    <AllSettingsLink section="zugangsdaten" inline>{t("settings.twitch.noCredentialsLink")}</AllSettingsLink>
                 </p>
             )}
             {view.hasCredentials && view.lastRun.error === "bad_credentials" && (
                 <p className="tws-missing" role="status">
                     {t("settings.twitch.badCredentials")}{" "}
-                    <AllSettingsLink section="verbindungen" inline>{t("settings.twitch.badCredentialsLink")}</AllSettingsLink>
+                    <AllSettingsLink section="zugangsdaten" inline>{t("settings.twitch.badCredentialsLink")}</AllSettingsLink>
                 </p>
             )}
             <TwitchRequests requests={view.requests} writable={writable} full={full} onApprove={setApproving} onReject={(r) => void reject(r)} />

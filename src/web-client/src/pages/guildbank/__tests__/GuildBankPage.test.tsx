@@ -140,7 +140,7 @@ describe("guild bank page", () => {
         vi.mocked(api.getGuildBank).mockResolvedValue({ banks: [], bank: null });
         renderPage(<GuildBankPage />, { route: "/guildbank" });
         expect(await screen.findByText("Noch keine Gildenbank")).toBeInTheDocument();
-        expect(screen.getByRole("link", { name: "Zur Zuordnung" })).toHaveAttribute("href", "/settings/all?section=verbindungen");
+        expect(screen.getByRole("link", { name: "Zur Zuordnung" })).toHaveAttribute("href", "/settings/all?section=zugangsdaten");
     });
 
     // #957 review: the assignment lives on "Alle Server", which only full admins open

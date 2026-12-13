@@ -20,7 +20,7 @@ import Segment from "../../../components/ui/form/Segment";
 import { AdminOnlyBadge, RolePicker } from "../../../components/settings/settingsUi";
 import { FieldLabel } from "../../../components/ui/form/Field";
 
-// Einstellungen → Verbindungen → Discord-Server, part "Rollen-Abgleich" (#264).
+// Bot & Verbund → Server & Verbund, part "Rollen-Abgleich" (#264).
 // One line per role pair between two servers of the list (#896); add and edit
 // in a dialog. The sync only ever adds a role — whoever lost the source role
 // keeps the synced one, and the drift badge with its fold-out list says who,

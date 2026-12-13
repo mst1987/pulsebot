@@ -18,7 +18,7 @@ import { AdminOnlyBadge } from "../../../components/settings/settingsUi";
 import { InfoTip } from "../../../components/ui/form/Field";
 import { tParts, useT } from "../../../i18n";
 
-// Einstellungen → Verbindungen → "Umstieg von Raid-Helper" (#291). One compact
+// Server-Einstellungen → Quellen → "Umstieg von Raid-Helper" (#291). One compact
 // card: a line per checklist item (badge, label, value), everything else — why
 // it matters, what exactly is open, the command to run — in the label's tooltip,
 // and the one way to fix it as a small link at the line's end. Below, the switch
