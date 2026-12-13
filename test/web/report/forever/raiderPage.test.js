@@ -95,11 +95,20 @@ describe("forever/raiderPage", () => {
         expect(html).toContain("Rage Winterchill, Versuch 1");
     });
 
-    test("the weapon is a word, never the weapon's icon", () => {
+    test("the weapon shows the main hand's icon with a check mark, linked to Wowhead only in the gear table", () => {
         const html = page(0);
-        expect(html).toContain("behandelt (Öl, Stein oder Gift)");
-        expect(html).toContain("auf Gorehowl");
+        expect(html).toMatch(/<span class="ii ok" aria-label="Waffe behandelt"><img src="[^"]+"/);
+        expect(html).toContain("<span class=\"\">Öl, Stein oder Gift</span><span class=\"muted\">auf Gorehowl</span>");
         expect(html.match(/item=28773/g)).toHaveLength(1);
+    });
+
+    test("a report from before the icon lists says how to get the items", () => {
+        const report = foreverReport();
+        const p = report.consumables.players.find((x) => x.name === report.roster[0].name);
+        delete p.used;
+        p.flask = 80;
+        const html = withReportVersion(report, () => renderForeverRaider(report, 0, null));
+        expect(html).toContain("80 % der Kämpfe <span class=\"muted\">(vor dem Update ausgewertet, erneut auswerten zeigt die Items)</span>");
     });
 
     test("an unknown raider is not found", () => {
