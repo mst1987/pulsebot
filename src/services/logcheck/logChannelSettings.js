@@ -1,6 +1,12 @@
 // Log channels per Discord server (#921, epic #926):
 //
-//   config.serverSettings[guildId].logChannels = [{ channelId, versionId }]
+//   config.serverSettings[guildId].logChannels = [{ channelId, versionId, intake? }]
+//
+// `intake: true` marks a log intake (Log-Eingang): a channel a WCL webhook
+// posts every new guild report into. The bot keeps such a link as a log like
+// any other but posts its buttons into the log channel of the raid's category
+// or size instead of answering in the intake (logChannel.handleLogMessage).
+// Only `true` is stored; a normal channel has no `intake` key at all.
 //
 // The bot watches these channels of a server for Warcraft Logs links. Every
 // channel names the game version its logs belong to: a new log takes the
@@ -17,7 +23,7 @@ const { knownVersion, mainVersionFor } = require("../versions/mainVersion");
  * A logChannels list in its final shape: channel ids trimmed, one entry per
  * channel (the first wins), a version no rule set knows becomes "".
  * @param {*} raw
- * @returns {{ channelId: string, versionId: string }[]}
+ * @returns {{ channelId: string, versionId: string, intake?: true }[]}
  */
 function normalizeLogChannels(raw) {
     const out = [];
@@ -27,7 +33,9 @@ function normalizeLogChannels(raw) {
         const channelId = String(src.channelId === undefined || src.channelId === null ? "" : src.channelId).trim();
         if (!channelId || seen.has(channelId)) continue;
         seen.add(channelId);
-        out.push({ channelId, versionId: knownVersion(src.versionId) });
+        const item = { channelId, versionId: knownVersion(src.versionId) };
+        if (src.intake === true) item.intake = true;
+        out.push(item);
     }
     return out;
 }
@@ -63,21 +71,25 @@ function logChannelEntry(guildId, channelId, { config } = {}) {
  * without a versionId: it keeps the version the channel already has there,
  * else takes the main version of the channel's category, else the main
  * version (like the migration). An object with a versionId sets that version
- * ("" = none, the host decides).
+ * ("" = none, the host decides). `intake` alike: a boolean sets the mark,
+ * without one the channel keeps its stored mark.
  * @param {*} raw                  the body's list
  * @param {{ current?: Array, parentOf?: (channelId: string) => string, config?: object }} [opts]
- * @returns {{ channelId: string, versionId: string }[]}
+ * @returns {{ channelId: string, versionId: string, intake?: true }[]}
  */
 function logChannelsFromBody(raw, { current = [], parentOf = () => "", config } = {}) {
-    const before = new Map(normalizeLogChannels(current).map((c) => [c.channelId, c.versionId]));
+    const stored = normalizeLogChannels(current);
+    const before = new Map(stored.map((c) => [c.channelId, c.versionId]));
+    const intakeBefore = new Set(stored.filter((c) => c.intake).map((c) => c.channelId));
     const list = (Array.isArray(raw) ? raw : []).map((entry) => {
         const src = entry && typeof entry === "object" && !Array.isArray(entry) ? entry : { channelId: entry };
         const channelId = String(src.channelId === undefined || src.channelId === null ? "" : src.channelId).trim();
-        if (src.versionId !== undefined) return { channelId, versionId: src.versionId };
+        const intake = typeof src.intake === "boolean" ? src.intake : intakeBefore.has(channelId);
+        if (src.versionId !== undefined) return { channelId, versionId: src.versionId, intake };
         const versionId = before.has(channelId)
             ? before.get(channelId)
             : mainVersionFor({ categoryId: channelId ? parentOf(channelId) : "", config });
-        return { channelId, versionId };
+        return { channelId, versionId, intake };
     });
     return normalizeLogChannels(list);
 }

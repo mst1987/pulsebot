@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
-    fetchWclGuild, updateSettings, wclGuildKey, WCL_GUILD_DEFAULT_INTERVAL, WCL_GUILD_INTERVALS, WCL_GUILD_REGIONS,
-    type ApiError, type TextChannel, type WclGuild, type WclGuildInput,
+    fetchWclGuild, parseWclGuildLink, updateSettings, wclGuildKey, wclGuildLink, WCL_GUILD_DEFAULT_INTERVAL, WCL_GUILD_INTERVALS,
+    type ApiError, type TextChannel, type WclGuild, type WclGuildInput, type WclVersionSite,
 } from "../../../api";
 import { ChannelPicker } from "../../../components/settings/settingsUi";
 import { useToast } from "../../../components/shell/Jobs";
@@ -18,11 +18,18 @@ import { useT } from "../../../i18n";
 // one into the log channel of its raid's category or raid size — else into the
 // row's fallback channel (Ausweichkanal), without one not at all. Saved on its own
 // (only this list goes out, with the server the page loaded).
+//
+// A new row is one field: the link of the guild page on Warcraft Logs. The page
+// shows what it read from it at once (version from the host, region, realm and
+// name from the path); the server parses the link again on save and decides. A
+// stored row keeps its identity (entryKey) and shows its link rebuilt — to change
+// the guild, delete the row and paste the new link.
 
 type Props = {
     value: WclGuild[];
     activeGuildId: string;
-    versions: { id: string; label: string }[];
+    /** the versions with the host of their WCL site (`wclHost`) */
+    versions: WclVersionSite[];
     /** the text channels of the active server, for the fallback channel */
     channels: TextChannel[];
     onSaved: (list: WclGuild[]) => void;
@@ -31,6 +38,7 @@ type Props = {
 const inputOf = (e: WclGuildInput): WclGuildInput => ({
     versionId: e.versionId, guildName: e.guildName, realm: e.realm, region: e.region, interval: e.interval,
     fallbackChannelId: e.fallbackChannelId || "",
+    ...(e.link !== undefined ? { link: e.link } : {}),
 });
 const sameRows = (a: WclGuildInput[], b: WclGuildInput[]) => JSON.stringify(a.map(inputOf)) === JSON.stringify(b.map(inputOf));
 
@@ -54,12 +62,22 @@ export default function WclGuildsSection({ value, activeGuildId, versions, chann
 
     const savedByKey = new Map(value.map((e) => [wclGuildKey(e), e]));
     const dirty = !sameRows(rows, value);
-    const valid = rows.every((r) => r.versionId && r.guildName.trim() && r.realm.trim());
+    const valid = rows.every((r) => (r.link !== undefined
+        ? parseWclGuildLink(r.link, versions).ok
+        : !!(r.versionId && r.guildName.trim() && r.realm.trim())));
+    const labelOf = (id: string) => versions.find((v) => v.id === id)?.label || id;
 
     const setRow = (i: number, patch: Partial<WclGuildInput>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
     const add = () => setRows([...rows, {
-        versionId: versions[0]?.id || "", guildName: "", realm: "", region: "EU", interval: WCL_GUILD_DEFAULT_INTERVAL, fallbackChannelId: "",
+        versionId: "", guildName: "", realm: "", region: "EU", interval: WCL_GUILD_DEFAULT_INTERVAL, fallbackChannelId: "", link: "",
     }]);
+    // a pasted link fills the row's identity at once (preview, key); the server checks it again
+    const setLink = (i: number, link: string) => {
+        const read = parseWclGuildLink(link, versions);
+        setRow(i, read.ok
+            ? { link, versionId: read.versionId, guildName: read.guildName, realm: read.realm, region: read.region }
+            : { link, versionId: "", guildName: "", realm: "", region: "EU" });
+    };
 
     const failText = (err: unknown) => {
         const e = err as ApiError;
@@ -119,10 +137,7 @@ export default function WclGuildsSection({ value, activeGuildId, versions, chann
                     <table className="idx wclg-table">
                         <thead>
                             <tr>
-                                <th>{t("settings.wclGuilds.version")}</th>
-                                <th>{t("settings.wclGuilds.guild")}</th>
-                                <th>{t("settings.wclGuilds.realm")}</th>
-                                <th>{t("settings.wclGuilds.region")}</th>
+                                <th data-tip={t("settings.wclGuilds.linkTip")}>{t("settings.wclGuilds.guild")}</th>
                                 <th>{t("settings.wclGuilds.interval")}</th>
                                 <th data-tip={t("settings.wclGuilds.fallbackTip")}>{t("settings.wclGuilds.fallback")}</th>
                                 <th>{t("settings.wclGuilds.last")}</th>
@@ -135,29 +150,42 @@ export default function WclGuildsSection({ value, activeGuildId, versions, chann
                                 const saved = savedByKey.get(key);
                                 // only a stored row can be fetched (the server reads it from the settings,
                                 // so a changed fallback channel would not be used yet)
-                                const canFetch = !!saved && saved.interval === r.interval
+                                const canFetch = !!saved && r.link === undefined && saved.interval === r.interval
                                     && (saved.fallbackChannelId || "") === (r.fallbackChannelId || "");
                                 const n = i + 1;
+                                const read = r.link !== undefined ? parseWclGuildLink(r.link, versions) : null;
+                                const link = r.link === undefined ? wclGuildLink(r, versions) : "";
                                 return (
                                     <tr key={i}>
-                                        <td>
-                                            <select aria-label={t("settings.wclGuilds.versionFor", { n })} value={r.versionId} onChange={(e) => setRow(i, { versionId: e.target.value })}>
-                                                {versions.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
-                                                {r.versionId && !versions.some((v) => v.id === r.versionId) && <option value={r.versionId}>{r.versionId}</option>}
-                                            </select>
-                                        </td>
-                                        <td>
-                                            <input aria-label={t("settings.wclGuilds.guildFor", { n })} value={r.guildName} maxLength={64}
-                                                onChange={(e) => setRow(i, { guildName: e.target.value })} />
-                                        </td>
-                                        <td>
-                                            <input aria-label={t("settings.wclGuilds.realmFor", { n })} value={r.realm} maxLength={64}
-                                                placeholder="Thunderstrike" onChange={(e) => setRow(i, { realm: e.target.value })} />
-                                        </td>
-                                        <td>
-                                            <select aria-label={t("settings.wclGuilds.regionFor", { n })} value={r.region} onChange={(e) => setRow(i, { region: e.target.value })}>
-                                                {WCL_GUILD_REGIONS.map((x) => <option key={x} value={x}>{x}</option>)}
-                                            </select>
+                                        <td className="wclg-guild">
+                                            {read ? (
+                                                <>
+                                                    <input
+                                                        aria-label={t("settings.wclGuilds.linkFor", { n })} value={r.link} maxLength={300}
+                                                        placeholder={t("settings.wclGuilds.linkPlaceholder")}
+                                                        onChange={(e) => setLink(i, e.target.value)}
+                                                    />
+                                                    {r.link?.trim() && (read.ok ? (
+                                                        <div className="small wclg-what" data-read={n}>
+                                                            {t("settings.wclGuilds.detected", {
+                                                                version: labelOf(read.versionId), guild: read.guildName, realm: read.realm, region: read.region,
+                                                            })}
+                                                        </div>
+                                                    ) : (
+                                                        <div className="small wclg-what is-bad" role="alert" data-read={n}>
+                                                            {t(`settings.wclGuilds.linkError.${read.error}`)}
+                                                        </div>
+                                                    ))}
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <div data-read={n}>
+                                                        <strong>{r.guildName}</strong>
+                                                        <span className="small wclg-what"> · {[labelOf(r.versionId), r.realm, r.region].join(" · ")}</span>
+                                                    </div>
+                                                    {link && <a className="small wclg-link" href={link} target="_blank" rel="noreferrer">{link}</a>}
+                                                </>
+                                            )}
                                         </td>
                                         <td>
                                             <select aria-label={t("settings.wclGuilds.intervalFor", { n })} value={r.interval} onChange={(e) => setRow(i, { interval: Number(e.target.value) })}>

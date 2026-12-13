@@ -4,7 +4,8 @@
 // there is no message to answer.
 //
 // Which channel (the candidates: the server's log channels of the entry's
-// version or "Nach Log-Seite", logChannelsOf):
+// version or "Nach Log-Seite", logChannelsOf, without the log intakes:
+// candidatesFor; the log intake of logChannel.js picks its target the same way):
 //   1. the raid: a log autoLinkLogs linked goes to the one candidate in the raid's
 //      Discord category (the category of the matchableEvents row);
 //   2. the raid size: else the size of the report (its title names instances —
@@ -88,6 +89,23 @@ function channelSize(guildId, channel, versionId, config) {
 }
 
 /**
+ * The log channels a log of `versionId` may be posted into: the server's log
+ * channels of that version or without one ("Nach Log-Seite"), never a log
+ * intake (Log-Eingang, the webhook's dump, not a place to read results), each
+ * with its name and Discord category from the bot cache.
+ * @returns {{ channelId: string, name: string, categoryId: string, categoryName: string }[]}
+ */
+function candidatesFor(guildId, versionId, { config } = {}) {
+    const catMap = safeCategoryMap(guildId);
+    return logChannelsOf(guildId, { config })
+        .filter((c) => !c.intake && (!c.versionId || c.versionId === versionId))
+        .map((c) => {
+            const meta = catMap[c.channelId] || {};
+            return { channelId: c.channelId, name: meta.name || "", categoryId: meta.categoryId || "", categoryName: meta.categoryName || "" };
+        });
+}
+
+/**
  * Where one log goes: { channelId, why: "raid"|"size"|"fallback" } or null.
  * @param {object} log
  * @param {{ guildId: string, entry: object, candidates: Array, events: Array, config: object }} ctx
@@ -129,13 +147,7 @@ async function postGuildLogs(guildId, entry, logs) {
         return out;
     }
     const config = settingsStore().getConfig();
-    const catMap = safeCategoryMap(guildId);
-    const candidates = logChannelsOf(guildId, { config })
-        .filter((c) => !c.versionId || c.versionId === entry.versionId)
-        .map((c) => {
-            const meta = catMap[c.channelId] || {};
-            return { channelId: c.channelId, name: meta.name || "", categoryId: meta.categoryId || "", categoryName: meta.categoryName || "" };
-        });
+    const candidates = candidatesFor(guildId, entry.versionId, { config });
     const fresh = list.map((l) => logStore.getLog(l.id) || l);
     let events = [];
     if (fresh.some((l) => l.eventId)) {
@@ -180,4 +192,4 @@ async function postGuildLogs(guildId, entry, logs) {
     return out;
 }
 
-module.exports = { postGuildLogs, targetFor, sizeOfText, channelSize };
+module.exports = { postGuildLogs, targetFor, candidatesFor, sizeOfText, channelSize };

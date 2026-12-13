@@ -2,7 +2,12 @@
 // entry, and that a settings PATCH never writes the job's fields.
 const {
     INTERVALS, DEFAULT_INTERVAL, REGIONS, entryKey, normalizeWclGuilds, wclGuildsOf, allWclGuilds, wclGuildsFromBody,
+    parseWclGuildLink, WclGuildLinkError,
 } = require("../../../src/services/logcheck/wclGuildSettings");
+
+// the WCL site per version, as Einstellungen -> Spielversion could hold it
+const site = (sub) => `https://${sub}.warcraftlogs.com/character/{region}/{realm}/{char}`;
+const SITES = { versionSettings: { tbc: { wclUrlTemplate: site("fresh") }, classic: { wclUrlTemplate: site("vanilla") }, forever: { wclUrlTemplate: site("forever") } } };
 
 const entry = (over = {}) => ({ versionId: "tbc", guildName: "Pulse", realm: "Thunderstrike", region: "EU", interval: 60, ...over });
 
@@ -133,6 +138,61 @@ describe("services/logcheck/wclGuildSettings (#922)", () => {
             expect(wclGuildsFromBody([], { current })).toEqual([]);
             expect(wclGuildsFromBody(null, { current })).toEqual([]);
             expect(wclGuildsFromBody([null, "x"])).toEqual([]);
+        });
+
+        it("a new row with a link takes version, guild, realm and region from it", () => {
+            const [e] = wclGuildsFromBody([{ link: "https://vanilla.warcraftlogs.com/guild/us/living-flame/Late%20Night", interval: 15, fallbackChannelId: "" }], { current, config: SITES });
+            expect(e).toMatchObject({ versionId: "classic", guildName: "Late Night", realm: "living-flame", region: "US", interval: 15, lastRunAt: 0, lastResult: null });
+        });
+
+        it("a link that does not parse throws instead of saving a half row", () => {
+            expect(() => wclGuildsFromBody([{ link: "https://example.com/guild/eu/x/y" }], { current, config: SITES })).toThrow(WclGuildLinkError);
+            expect(() => wclGuildsFromBody([{ link: "" }], { current, config: SITES })).toThrow(WclGuildLinkError);
+        });
+    });
+
+    describe("parseWclGuildLink", () => {
+        const parse = (link) => parseWclGuildLink(link, { config: SITES });
+        const codeOf = (link) => {
+            try {
+                parse(link);
+                return "";
+            } catch (err) {
+                expect(err).toBeInstanceOf(WclGuildLinkError);
+                return err.code;
+            }
+        };
+
+        it("reads the version from the host, region, realm and name from the path", () => {
+            expect(parse("https://fresh.warcraftlogs.com/guild/eu/thunderstrike/Pulse")).toEqual({ versionId: "tbc", region: "EU", realm: "thunderstrike", guildName: "Pulse" });
+            expect(parse("https://forever.warcraftlogs.com/guild/eu/normal/Pulse")).toMatchObject({ versionId: "forever", realm: "normal" });
+        });
+
+        it("decodes special characters, spaces and umlauts, ignores trailing parts and the query", () => {
+            expect(parse("https://fresh.warcraftlogs.com/guild/eu/thunderstrike/D%C3%A4mmerung%20%26%20Co/?zone=1007")).toMatchObject({ guildName: "Dämmerung & Co" });
+            expect(parse("fresh.warcraftlogs.com/guild/EU/spineshatter/%3CNo%20Name%3E")).toMatchObject({ region: "EU", realm: "spineshatter", guildName: "<No Name>" });
+            expect(parse("https://fresh.warcraftlogs.com/guild/eu/thunderstrike/Pulse/reports")).toMatchObject({ guildName: "Pulse" });
+        });
+
+        it("refuses an unknown host, a foreign scheme or no link", () => {
+            expect(codeOf("https://www.warcraftlogs.com/guild/eu/thunderstrike/Pulse")).toBe("unknown_host");
+            expect(codeOf("https://example.com/guild/eu/thunderstrike/Pulse")).toBe("unknown_host");
+            expect(codeOf("ftp://fresh.warcraftlogs.com/guild/eu/x/y")).toBe("bad_url");
+            expect(codeOf("http://")).toBe("bad_url");
+            expect(codeOf("  ")).toBe("empty");
+        });
+
+        it("a /guild/id/<n> link asks for the link with realm and name", () => {
+            expect(codeOf("https://fresh.warcraftlogs.com/guild/id/712345")).toBe("id_link");
+            expect(() => parse("https://fresh.warcraftlogs.com/guild/id/712345")).toThrow(/Realm und Gildennamen/);
+        });
+
+        it("refuses a path that is no guild page, a part missing, a broken escape or an unknown region", () => {
+            expect(codeOf("https://fresh.warcraftlogs.com/reports/abc123")).toBe("bad_path");
+            expect(codeOf("https://fresh.warcraftlogs.com/guild/eu/thunderstrike")).toBe("bad_path");
+            expect(codeOf("https://fresh.warcraftlogs.com/guild/eu/thunderstrike/%E0%A4%A")).toBe("bad_path");
+            expect(codeOf(`https://fresh.warcraftlogs.com/guild/eu/thunderstrike/${"x".repeat(65)}`)).toBe("bad_path");
+            expect(codeOf("https://fresh.warcraftlogs.com/guild/xx/thunderstrike/Pulse")).toBe("bad_region");
         });
     });
 });

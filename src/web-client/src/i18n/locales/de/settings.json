@@ -462,6 +462,8 @@
         "logVersionAuto": "Aus der Kategorie",
         "logVersionHost": "Nach Log-Seite",
         "logVersionFor": "Spielversion für {name}",
+        "logIntake": "Log-Eingang",
+        "logIntakeTip": "Hierhin postet der Discord-Webhook von Warcraft Logs jeden neuen Gilden-Log. Der Bot antwortet hier nicht, sondern postet die Auswertungs-Knöpfe in den passenden Log-Kanal (Raid-Kategorie, Raidgröße, sonst Ausweichkanal der WCL-Gilde).",
         "logNoServer": "Log-Kanäle gelten je Server. Wähle zuerst einen Server aus."
     },
     "raiderChars": {
@@ -706,8 +708,14 @@
             "roles": "Rollen",
             "reminders": "Erinnerungen"
         },
-        "serverCount": { "one": "{count} Server", "other": "{count} Server" },
-        "linkCount": { "one": "{count} Verknüpfung", "other": "{count} Verknüpfungen" },
+        "serverCount": {
+            "one": "{count} Server",
+            "other": "{count} Server"
+        },
+        "linkCount": {
+            "one": "{count} Verknüpfung",
+            "other": "{count} Verknüpfungen"
+        },
         "bankUnsetTip": "Auf diesem Server gibt es keinen Gildenbank-Knopf.",
         "editChannels": "Kanäle bearbeiten",
         "noteTip": "Vielleicht- & Absage-Nachrichten",
@@ -1723,16 +1731,9 @@
     "wclGuilds": {
         "title": "Warcraft-Logs-Gilde",
         "titleSub": "Je Spielversion eine Gilde: der Bot holt ihre neuen Logs selbst von Warcraft Logs, im gewählten Abstand, und ordnet sie diesem Server und der Version zu – wie ein Link im Log-Kanal. Neue Logs postet er in den Log-Kanal der Raid-Kategorie, sonst der passenden Raidgröße, sonst in den Ausweichkanal.",
-        "version": "Version",
         "guild": "Gilde",
-        "realm": "Realm",
-        "region": "Region",
         "interval": "Abruf",
         "last": "Letzter Abruf",
-        "versionFor": "Version von Zeile {n}",
-        "guildFor": "Gilde von Zeile {n}",
-        "realmFor": "Realm von Zeile {n}",
-        "regionFor": "Region von Zeile {n}",
         "intervalFor": "Abruf von Zeile {n}",
         "fallback": "Ausweichkanal",
         "fallbackTip": "Hierhin postet der Bot ein neues Log, wenn weder die Kategorie des Raids noch die Raidgröße einen Log-Kanal ergibt. Ohne Ausweichkanal wird es dann nicht gepostet.",
@@ -1759,9 +1760,21 @@
         },
         "add": "Gilde hinzufügen",
         "empty": "Noch keine Gilde eingetragen. Ohne Gilde kommen Logs nur über die Log-Kanäle.",
-        "incomplete": "Jede Zeile braucht Version, Gilde und Realm.",
+        "incomplete": "Jede neue Zeile braucht einen gültigen Link der WCL-Gilde.",
         "saved": "Warcraft-Logs-Gilden gespeichert.",
-        "save": "Gilden speichern"
+        "save": "Gilden speichern",
+        "linkFor": "Link der WCL-Gilde von Zeile {n}",
+        "linkPlaceholder": "Link der WCL-Gilde, z. B. https://fresh.warcraftlogs.com/guild/eu/thunderstrike/…",
+        "linkTip": "Den Link der Gildenseite auf Warcraft Logs einfügen (die Adresse im Browser, wenn die Gilde offen ist). Daraus liest die Seite Version, Region, Realm und Gilde. Eine gespeicherte Gilde ändert man, indem man die Zeile löscht und den neuen Link einfügt.",
+        "detected": "{version} · {guild} · {realm} · {region}",
+        "linkError": {
+            "empty": "Bitte den Link der Gildenseite einfügen.",
+            "badUrl": "Das ist kein Link.",
+            "unknownHost": "Diese Seite gehört zu keiner Spielversion dieses Servers (erwartet z. B. fresh.warcraftlogs.com).",
+            "idLink": "Bitte den Link mit Realm und Gildennamen verwenden: Auf der Gildenseite oben über Region › Realm › Gilde auf den Gildennamen klicken und diese Adresse kopieren.",
+            "badPath": "Der Link zeigt auf keine Gilde (erwartet …/guild/<region>/<realm>/<gilde>).",
+            "badRegion": "Unbekannte Region im Link (erwartet EU, US, KR, TW oder CN)."
+        }
     },
     "topItems": {
         "version": "Spielversion",
@@ -1937,7 +1950,10 @@
     "raidHubs": {
         "title": "Gemeinsame Raid-Zentralen",
         "tip": "Eine Raid-Zentrale für mehrere Raid-Kategorien dieses Servers, in einem beliebigen Kanal. Die Kategorien wählst du fest – neue kommen nicht von selbst dazu. Die Raid-Zentralen je Kategorie bleiben, wie sie sind.",
-        "count": { "one": "{count} Zentrale", "other": "{count} Zentralen" },
+        "count": {
+            "one": "{count} Zentrale",
+            "other": "{count} Zentralen"
+        },
         "noServer": "Wähle oben einen Server, um gemeinsame Raid-Zentralen anzulegen.",
         "noCategories": "Dieser Server hat noch keine Raid-Kategorie.",
         "name": "Name",
@@ -1948,7 +1964,10 @@
         "new": "Neue Zentrale",
         "create": "Anlegen",
         "created": "Zentrale angelegt – jetzt einen Kanal wählen und posten",
-        "full": { "one": "Mehr als {count} Zentrale geht nicht.", "other": "Mehr als {count} Zentralen gehen nicht." },
+        "full": {
+            "one": "Mehr als {count} Zentrale geht nicht.",
+            "other": "Mehr als {count} Zentralen gehen nicht."
+        },
         "saved": "Gespeichert – die Nachricht wird neu gezeichnet",
         "savedQuiet": "Gespeichert",
         "mixedVersions": "Ohne Gildenbank: Die Kategorien spielen verschiedene Spielversionen.",

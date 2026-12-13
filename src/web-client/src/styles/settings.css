@@ -177,6 +177,7 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 .logchan-name { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .logchan-name small { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .logchan-version { flex: 0 1 190px; min-width: 0; }
+.logchan-intake { flex: none; white-space: nowrap; }
 @media (max-width: 560px) {
     .logchan { flex-wrap: wrap; }
     .logchan-name { flex-basis: 100%; }
@@ -277,6 +278,11 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 .wclg-table .cell-act > * + * { margin-left: 6px; }
 .wclg-last { white-space: nowrap; color: var(--muted); }
 .wclg-last.is-bad { color: var(--high); white-space: normal; min-width: 180px; }
+.wclg-guild { min-width: 300px; }
+.wclg-guild input { min-width: 280px; }
+.wclg-what { margin-top: 3px; color: var(--muted); }
+.wclg-what.is-bad { color: var(--high); }
+.wclg-link { display: block; margin-top: 2px; color: var(--muted); word-break: break-all; }
 .wclg-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 10px; }
 
 /* ---- Verbindungen ---- */

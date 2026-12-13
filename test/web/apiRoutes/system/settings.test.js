@@ -442,7 +442,9 @@ describe("web/apiRoutes/settings", () => {
                 expect(data.areas.map((a) => a.id)).toEqual(AREA_IDS);
                 // Einstellungen → Spielversion (#541) picks from these
                 expect(data.gameVersions.map((v) => v.id)).toEqual(["tbc", "classic", "forever"]);
-                expect(data.gameVersions[2]).toEqual({ id: "forever", label: expect.any(String), short: expect.any(String), color: "#4da3ff", icon: "/versions/forever.png", realms: false });
+                expect(data.gameVersions[2]).toEqual({ id: "forever", label: expect.any(String), short: expect.any(String), color: "#4da3ff", icon: "/versions/forever.png", realms: false, wclHost: "forever.warcraftlogs.com" });
+                // the host of each version's WCL site: the guild-link field reads the version from it
+                expect(data.gameVersions[0].wclHost).toBe("fresh.warcraftlogs.com");
                 expect(data.gameVersions[0].realms).toBe(true);
                 // "Standardwerte übernehmen" (#553): Classic has checked values, Forever none yet
                 expect(data.versionDefaults.classic).toMatchObject({ wowheadPath: "classic", softresEdition: "classic", blizzardRealmSlug: "" });
@@ -676,6 +678,26 @@ describe("web/apiRoutes/settings", () => {
                     });
                 });
 
+                it("stores the log-intake mark per server and keeps it for a bare id", async () => {
+                    activeGuildFor.mockReturnValue("guild-1");
+                    await patch("/api/settings", { serverSettingsGuildId: "guild-1", logChannels: [{ channelId: "old", intake: true }, { channelId: "set", versionId: "tbc", intake: false }] });
+                    expect(settingsStore.saveConfig).toHaveBeenLastCalledWith({
+                        serverSettings: { "guild-1": { logChannels: [
+                            { channelId: "old", versionId: "classic", intake: true },
+                            { channelId: "set", versionId: "tbc" },
+                        ] } },
+                    });
+                    settingsStore.getConfig.mockReturnValue({
+                        ...knownServers("guild-1"),
+                        mainVersion: "tbc",
+                        serverSettings: { "guild-1": { logChannels: [{ channelId: "old", versionId: "classic", intake: true }] } },
+                    });
+                    await patch("/api/settings", { serverSettingsGuildId: "guild-1", logChannels: ["old"] });
+                    expect(settingsStore.saveConfig).toHaveBeenLastCalledWith({
+                        serverSettings: { "guild-1": { logChannels: [{ channelId: "old", versionId: "classic", intake: true }] } },
+                    });
+                });
+
                 it("an empty list clears the server's channels", async () => {
                     activeGuildFor.mockReturnValue("guild-1");
                     await patch("/api/settings", { serverSettingsGuildId: "guild-1", logChannels: [] });
@@ -740,6 +762,22 @@ describe("web/apiRoutes/settings", () => {
                     ];
                     expect(settingsStore.saveConfig).toHaveBeenLastCalledWith({ serverSettings: { "guild-1": { wclGuilds } } });
                     expect(body(res).wclGuilds).toEqual(wclGuilds);
+                });
+
+                it("a new row by link takes its fields from the link; a link that does not parse is refused", async () => {
+                    activeGuildFor.mockReturnValue("guild-1");
+                    let res = await patch("/api/settings", {
+                        serverSettingsGuildId: "guild-1",
+                        wclGuilds: [{ link: "https://fresh.warcraftlogs.com/guild/eu/thunderstrike/Late%20Night", interval: 15, fallbackChannelId: "" }],
+                    });
+                    expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                    expect(body(res).wclGuilds).toEqual([expect.objectContaining({ versionId: "tbc", guildName: "Late Night", realm: "thunderstrike", region: "EU", interval: 15 })]);
+                    settingsStore.saveConfig.mockClear();
+                    res = await patch("/api/settings", { serverSettingsGuildId: "guild-1", wclGuilds: [{ link: "https://fresh.warcraftlogs.com/guild/id/712345" }] });
+                    expect(res.writeHead).toHaveBeenCalledWith(400, expect.any(Object));
+                    expect(json(res).error.code).toBe("bad_wcl_guild_link");
+                    expect(json(res).error.message).toMatch(/Realm und Gildennamen/);
+                    expect(settingsStore.saveConfig).not.toHaveBeenCalled();
                 });
 
                 it("refuses the list without an active server", async () => {
