@@ -91,10 +91,32 @@ function damageByAbility(abilities, list, linkFor, scale, roles) {
     </table></div>`;
 }
 
+/**
+ * A version without avoidable-damage tables (Forever): no ability columns,
+ * no reflected damage, no role split, only damage on fellow raiders and the
+ * deaths on boss and trash, the most deaths first.
+ */
+function deathsOnly(damage, linkFor) {
+    const list = damage.players.slice().sort((a, b) => (b.deaths || 0) - (a.deaths || 0) || (b.hostile || 0) - (a.hostile || 0));
+    const scale = damageScale(damage);
+    const body = list.map((p) => `<tr${roleAttrs(null, p.name)}>
+          <td class="pcol">${classCell(p, linkFor(p.name))}</td>
+          <td class="n">${dmgCell(p.hostile, scale.hostile)}</td>
+          <td class="n">${deathBadge(p.deaths)}</td>
+          <td class="n">${num(p.deathsTrash || 0)}</td>
+        </tr>`).join("");
+    return `<div class="dscope">${rpbTools(list, null, false)}
+      <div class="tbox scrollx"><table class="idx rpb">
+      <tr><th class="pcol">Spieler</th><th class="n" data-tip="Auf Spieler" data-tip-sub="Schaden, den der Raider unter Gedankenkontrolle o. Ä. an Mitspielern verursacht hat.">Auf Spieler</th><th class="n">Tode</th><th class="n" data-tip="davon Trash" data-tip-sub="Tode außerhalb der Boss-Kämpfe.">davon Trash</th></tr>
+      ${body}
+    </table></div></div>`;
+}
+
 function renderRpbDamagePanel(damage, roles, linkFor) {
     if (!damage || !damage.players || damage.players.length === 0) {
         return "<div class=\"empty\">Keine Schadensdaten gefunden.</div>";
     }
+    if (damage.abilities === null) return deathsOnly(damage, linkFor);
     const abilities = damage.abilities || [];
     const scale = damageScale(damage);
     const list = sortByRole(damage.players, roles);

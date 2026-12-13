@@ -294,6 +294,19 @@ describe("web/report/raiderView", () => {
             expect(renderRaiderView(ctx, null)).toContain("<span class=\"badge ok\"><img class=\"hicon\" src=\"https://wow.zamimg.com/images/wow/icons/large/inv_shield_06.jpg\" alt=\"\">Gear ok</span>");
         });
 
+        it("reads a Forever RPB without avoidable damage: deaths with trash, damage on players, no mechanics wording", () => {
+            const ctx = reportContext({
+                id: "x", versionId: "forever", roster: [{ name: "A", type: "Mage", issues: [] }],
+                rpb: { damage: { abilities: null, players: [{ name: "A", type: "Mage", hostile: 1200, deaths: 2, deathsTrash: 1 }] } },
+            }, null);
+            const { secs } = sectionsOf(ctx, "A");
+            const err = sec(secs, "err");
+            expect(err.html).toContain("Schaden auf Spieler");
+            expect(err.html).toContain("Tode im Trash");
+            expect(err.html).not.toMatch(/vermeidbar/i);
+            expect(err.crumb).toBe("Tode · Interrupts · Sunder Armor");
+        });
+
         it("says nothing about potions when the report's version does not count them (#747)", () => {
             const ctx = reportContext({ id: "x", roster: [{ name: "A", type: "Mage", issues: [] }] }, null);
             ctx.ran = new Set(["timeline"]); // a rule set without the potions analyzer

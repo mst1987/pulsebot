@@ -96,13 +96,59 @@ describe("web/report/raidGroups", () => {
 
         it("leaves out the areas whose analyzer the report's version does not run (#747)", () => {
             const forever = groupsOf({ ...fixture("case02-report"), versionId: "forever" });
-            for (const id of ["drums", "shadowresi", "rpbspells", "rpbinterrupts", "rpbdamage", "rpbvalidate", "sunder", "bosses"]) {
+            // drums/shadow resistance do not run; of RPB Forever runs no activity, so no spell ranks (rules.rpbParts)
+            for (const id of ["drums", "shadowresi", "rpbspells"]) {
                 expect([id, card(forever, id)]).toEqual([id, null]);
             }
             // what Forever runs stays
-            expect(card(forever, "gear")).not.toBeNull();
+            for (const id of ["gear", "rpbinterrupts", "rpbdamage", "rpbvalidate", "sunder", "bosses"]) {
+                expect([id, card(forever, id)]).not.toEqual([id, null]);
+            }
             // a report without a version is TBC: every area as before
             expect(card(groupsOf({ ...fixture("case02-report"), versionId: "tbc" }), "drums")).toMatchObject({ value: "5" });
+        });
+
+        it("ties the spell-rank area to the RPB part it reads (rpb.activity), not to the cooldown usage", () => {
+            const report = fixture("case02-report");
+            const only = (parts) => raidGroups({ ...reportContext(report, null), rpbParts: new Set(parts) });
+            expect(card(only(["activity"]), "rpbspells")).not.toBeNull();
+            expect(card(only(["usage"]), "rpbspells")).toBeNull();
+        });
+    });
+
+    describe("a Forever report: the RPB without avoidable damage and trash requirements", () => {
+        const report = {
+            id: "x", versionId: "forever",
+            players: [{ name: "A", type: "Mage", issues: [] }, { name: "B", type: "Priest", issues: [] }],
+            rpb: {
+                damage: { abilities: null, players: [
+                    { name: "A", type: "Mage", hostile: 1200, deaths: 2, deathsTrash: 1 },
+                    { name: "B", type: "Priest", hostile: 0, deaths: 0, deathsTrash: 0 },
+                ] },
+                validation: { requirements: [], valid: null, bossesKilled: 2, bossesTotal: 3, requirementsOnFile: false, note: "n" },
+            },
+        };
+        const groups = groupsOf(report);
+        const html = groups.map((g) => g.html).join("");
+
+        it("shows the deaths instead of avoidable damage, with the raiders who died", () => {
+            const deaths = card(groups, "rpbdamage");
+            expect(deaths).toMatchObject({ tone: "bad", value: "2", unit: "Tode" });
+            expect(deaths.html).toContain("1,2k auf Spieler");
+            expect(deaths.html).toContain(">A</span>");
+            expect(deaths.html).not.toContain(">B</span>");
+        });
+
+        it("counts the bosses without a verdict on trash requirements", () => {
+            const v = card(groups, "rpbvalidate");
+            expect(v).toMatchObject({ tone: "", value: "2 / 3", unit: "Bosse gelegt" });
+            expect(v.html).toContain("keine Anforderungen hinterlegt");
+            expect(html).not.toMatch(/Anforderungen? offen|vermeidbar/i);
+        });
+
+        it("names in the crumb only the areas it shows", () => {
+            expect(html).toContain("Raid › Tode · Log-Prüfung");
+            expect(byId(groups).err.flagged).toBe(1);
         });
     });
 
@@ -201,6 +247,17 @@ describe("web/report/raidGroups", () => {
             expect(bosses.html).toContain("<span class=\"badge mid\">Ø 30 % Uptime</span>");
             expect(bosses.html).toContain("<span>A</span>");
             expect(byId(groups).perf.flagged).toBe(1);
+        });
+
+        it("leaves a debuff nobody applied on any boss out of the boss uptime mean", () => {
+            const metrics = [{ key: "s", label: "S" }, { key: "e", label: "E" }];
+            const seenGroups = groupsOf({ id: "x", bossUptimes: { metrics, rows: [{ boss: "A", s: 96, e: 0 }, { boss: "B", s: 98, e: 0 }] } });
+            expect(card(seenGroups, "bosses").html).toContain("<span class=\"badge ok\">Ø 97 % Uptime</span>");
+            expect(byId(seenGroups).perf.flagged).toBe(0);
+            // nothing applied at all: every metric still counts, the area stays flagged
+            const noneGroups = groupsOf({ id: "x", bossUptimes: { metrics, rows: [{ boss: "A", s: 0, e: 0 }] } });
+            expect(card(noneGroups, "bosses").html).toContain("<span class=\"badge mid\">Ø 0 % Uptime</span>");
+            expect(byId(noneGroups).perf.flagged).toBe(1);
         });
 
         it("lists RPB damage deaths and validation without open requirements", () => {

@@ -6,6 +6,9 @@ const {
     roleForClass,
     collectFromSummaries,
     hasteDivisor,
+    EXCLUDE_KALECGOS,
+    exclusionOf,
+    withExclusion,
 } = require("../../../../src/utils/logcheck/rpb/common");
 
 const fights = {
@@ -39,6 +42,38 @@ describe("rpb/common fight selection", () => {
     test("empty fights list is handled", () => {
         expect(totalFightTime({})).toBe(0);
         expect(bossFights({})).toEqual([]);
+    });
+});
+
+describe("rpb/common encounter exclusion from the rule set", () => {
+    const { logcheckRules } = require("../../../../src/utils/logcheck/rules");
+    const forever = exclusionOf(logcheckRules("forever"));
+
+    test("TBC excludes Kalecgos with the same filter as before", () => {
+        const tbc = exclusionOf(logcheckRules("tbc"));
+        expect(tbc.ids).toEqual([724]);
+        expect(tbc.filter).toBe("encounterid != 724");
+        expect(EXCLUDE_KALECGOS).toBe("encounterid != 724");
+        expect(exclusionOf()).toEqual(tbc);
+    });
+
+    test("an Anniversary id with offset is still excluded for TBC", () => {
+        const anniversary = { fights: [{ id: 1, boss: 50724, start_time: 0, end_time: 1000 }, { id: 2, boss: 50601, start_time: 1000, end_time: 2000 }] };
+        expect(bossFights(anniversary).map((f) => f.id)).toEqual([2]);
+    });
+
+    test("Forever excludes nothing: no filter, every boss counts", () => {
+        expect(forever.ids).toEqual([]);
+        expect(forever.filter).toBe("");
+        expect(bossFights(fights, forever).map((f) => f.id)).toEqual([2, 3, 4]);
+        expect(totalFightTime(fights, { excluded: forever })).toBe(6000);
+        expect(totalFightTime(fights, { bossesOnly: true, excluded: forever })).toBe(5000);
+    });
+
+    test("withExclusion appends the filter only when something is excluded", () => {
+        expect(withExclusion({ sourceid: 3 })).toEqual({ sourceid: 3, filter: "encounterid != 724" });
+        expect(withExclusion({ sourceid: 3 }, forever)).toEqual({ sourceid: 3 });
+        expect(withExclusion({}, exclusionOf({ data: { excludedEncounterIds: [1, 2] } }))).toEqual({ filter: "encounterid != 1 AND encounterid != 2" });
     });
 });
 

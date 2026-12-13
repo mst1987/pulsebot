@@ -178,6 +178,25 @@ describe("rpb/damage analyzeDamage", () => {
         expect(await analyzeDamage(makeWcl(), "rep", fights, [])).toBeNull();
     });
 
+    test("with only deaths and friendly fire (Forever) asks no damage-taken table and has no abilities", async () => {
+        const wcl = makeWcl();
+        const result = await analyzeDamage(wcl, "rep", fights, players, { parts: ["friendlyFire", "deaths"] });
+        expect(wcl.getDamageTaken).not.toHaveBeenCalled();
+        expect(result.abilities).toBeNull();
+        // only the fields of the parts that ran, sorted by deaths
+        expect(result.players).toEqual([
+            { name: "Tank", type: "Warrior", hostile: 0, deaths: 2, deathsTrash: 1 },
+            { name: "Heal", type: "Priest", hostile: 7, deaths: 1, deathsTrash: 0 },
+        ]);
+    });
+
+    test("without the deaths part asks no death table", async () => {
+        const wcl = makeWcl();
+        const result = await analyzeDamage(wcl, "rep", fights, players, { parts: ["friendlyFire"] });
+        expect(wcl.getDeaths).not.toHaveBeenCalled();
+        expect(result.players.map((p) => Object.keys(p).sort())).toEqual([["hostile", "name", "type"], ["hostile", "name", "type"]]);
+    });
+
     test("skips the trash deaths call when the report has no trash", async () => {
         const wcl = makeWcl();
         const bossOnly = { end: 5000, fights: [{ id: 1, boss: 601, start_time: 0, end_time: 1000 }] };

@@ -218,7 +218,9 @@ function raiderErr(ctx, p) {
         const rows = Object.values(mech.byMechanic || {}).sort((a, b) => b.hits - a.hits).map((m) => kv(m.icon, esc(m.label), `${badge(`${m.hits}×`, m.hits >= 3 ? "bad" : m.hits === 2 ? "mid" : "", "", true)}${m.amount ? `<span class="mono mute">${fmtK(m.amount)}</span>` : ""}`)).join("");
         boxes.push(infoBox("spell_fire_selfdestruct", "Mechaniken", badge(`${mech.hits} Treffer`, mech.hits >= 3 ? "bad" : mech.hits ? "mid" : "ok"), rows || kv("", "Keine vermeidbaren Treffer", "")));
     }
-    const nDeaths = mech ? mech.deaths || 0 : deaths.length || (dmg ? dmg.deaths || 0 : 0);
+    // a version without avoidable-damage tables (Forever): the RPB counts trash deaths too
+    const dmgAvoidable = !(report.rpb && report.rpb.damage && report.rpb.damage.abilities === null);
+    const nDeaths = mech ? mech.deaths || 0 : !dmgAvoidable && dmg ? Math.max(deaths.length, dmg.deaths || 0) : deaths.length || (dmg ? dmg.deaths || 0 : 0);
     const avoidable = mech ? mech.avoidableDeaths || 0 : deaths.filter((d) => d.avoidable).length;
     if (deaths.length || mech) {
         const rows = deaths.map((d) => kv(d.abilityIcon || "ability_creature_cursed_05", `${esc(d.boss)} <span class="mono mute">${fmtTime(d.at)}</span>`, `${d.ability ? `<span class="mute">${esc(d.ability)}</span>` : ""}${d.avoidable ? badge("vermeidbar", "bad") : d.early ? badge("früh", "mid") : d.nearEnd ? badge("kurz vor dem Kill", "") : ""}`)).join("");
@@ -226,14 +228,17 @@ function raiderErr(ctx, p) {
     }
     if (dmg || kicks || sunder) {
         let rows = "";
-        if (dmg) {
+        if (dmg && !dmgAvoidable) {
+            if (dmg.hostile) rows += kv("", "Schaden auf Spieler", `<span class="mono">${num(dmg.hostile)}</span>`);
+            if (dmg.deathsTrash) rows += kv("ability_creature_cursed_05", "Tode im Trash", `<span class="mono">${esc(dmg.deathsTrash)}</span>`);
+        } else if (dmg) {
             const abilities = (report.rpb.damage.abilities || []).map((a, i) => ({ a, v: dmg.perAbility[i] || 0 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
             rows += abilities.map((x) => `<div class="kv"><span class="k">${abilityIcon(x.a)}<span data-tip="${esc(x.a.label)}" data-tip-sub="${esc((x.a.sources || []).join(", "))}">${esc(x.a.label)}</span></span><span class="mono">${num(x.v)}</span></div>`).join("");
             rows += kv("", "<b>Summe vermeidbar</b>", `<span class="mono">${num(dmg.avoidableTotal)}</span>`);
         }
         if (kicks) rows += kv("spell_frost_iceshock", "Unterbrechungen", `<span class="mono">${esc(kicks.count)}</span>${iconRow((kicks.spells || []).map((s) => iconTile({ icon: s.icon, spellId: s.spellId, label: s.name, count: s.count })))}`);
         if (sunder) rows += kv("ability_warrior_sunder", "Sunder Armor", `<span class="mono">${esc(sunder.total)}</span>${badge(`${sunder.below5} bei < 5 Stacks`, "")}`);
-        boxes.push(infoBox("spell_shadow_shadowwordpain", dmg ? "Vermeidbarer Schaden" : "Weitere", badge("RPB", "accent"), rows));
+        if (rows) boxes.push(infoBox("spell_shadow_shadowwordpain", dmg && dmgAvoidable ? "Vermeidbarer Schaden" : "Weitere", badge("RPB", "accent"), rows));
     }
     return {
         count: plural(nDeaths, "Tod", "Tode"), tone: avoidable ? "bad" : nDeaths ? "mid" : "ok",
@@ -410,7 +415,7 @@ function raiderSections(ctx, p, i, items) {
     const perf = raiderPerf(ctx, p);
     if (perf) secs.push({ key: "perf", label: "Leistung", icon: "spell_nature_bloodlust", crumb: ctx.healByName.get(name) ? "Heilung · Mana · Cooldowns" : "Aktivität · Cooldowns · Zauber", ...perf });
     const err = raiderErr(ctx, p);
-    if (err) secs.push({ key: "err", label: "Fehler", icon: "spell_fire_selfdestruct", crumb: "Mechaniken · Tode · vermeidbarer Schaden", ...err });
+    if (err) secs.push({ key: "err", label: "Fehler", icon: "spell_fire_selfdestruct", crumb: !ctx.ran || ctx.ran.has("mechanics") ? "Mechaniken · Tode · vermeidbarer Schaden" : "Tode · Interrupts · Sunder Armor", ...err });
     return { secs, dialogs: prep.dialogs };
 }
 
@@ -497,8 +502,8 @@ function renderRaiderView(ctx, openName) {
         const weight = findings.filter((f) => f.talk).length * 10 + findings.filter((f) => f.tone === "bad").length * 2 + findings.filter((f) => f.tone === "mid").length;
         return { p, i, findings, need: needOf(findings), weight };
     });
-    // a version whose log check measures neither deaths nor activity (#747)
-    const gearOnly = ctx.ran && !ctx.ran.has("timeline");
+    // a version whose log check measures neither avoidable deaths nor activity (#747, Forever)
+    const gearOnly = ctx.ran && !ctx.ran.has("mechanics");
     const groups = NEED_GROUPS.map((g) => {
         const members = rows.filter((r) => r.need === g.key).sort((a, b) => b.weight - a.weight || a.i - b.i);
         if (!members.length) return "";

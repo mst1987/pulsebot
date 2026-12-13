@@ -8,7 +8,7 @@
 // The requirement tables come from the config sheet's validate*Log tabs
 // (scripts/data-sources/rpb/config/validate*.csv) via scripts/build-rpb-data.js.
 const rpbData = require("../../../config/data/rpbData");
-const { EXCLUDE_KALECGOS, bossFights } = require("./common");
+const { exclusionOf, withExclusion, bossFights } = require("./common");
 // WCL zone id -> zone tag, used only to label the result (TBC data,
 // config/data/logcheckTables.js); detection itself runs off the killed npcs (detectZones).
 const { ZONE_TAGS } = require("../../../config/data/logcheckTables");
@@ -65,16 +65,28 @@ function detectZones(kills) {
  * @param {WarcraftLogs} wcl
  * @param {string} reportId
  * @param {object} fights
+ * @param {{ trashRequirements?: boolean }} [opts]  false: the game version has no
+ *   requirement tables (they are TBC's), so only the bosses are counted and no
+ *   kill table is fetched; the result says that nothing is on file (valid null).
  * @returns {Promise<null | object>}
  */
-async function analyzeValidation(wcl, reportId, fights) {
-    const bosses = bossFights(fights);
+async function analyzeValidation(wcl, reportId, fights, { trashRequirements = true, excluded = exclusionOf() } = {}) {
+    const bosses = bossFights(fights, excluded);
     const bossesKilled = bosses.filter((f) => f.kill).length;
+
+    if (!trashRequirements) {
+        if (bosses.length === 0) return null;
+        return {
+            ...noRequirements([], bossesKilled, bosses.length),
+            requirementsOnFile: false,
+            note: "Für diese Spielversion sind keine Trash-Anforderungen hinterlegt; gezählt werden nur die gelegten Bosse.",
+        };
+    }
 
     const end = (fights && fights.end) || 999999999999;
     let deaths;
     try {
-        deaths = await wcl.getDeaths(reportId, 0, end, { hostility: 1, filter: EXCLUDE_KALECGOS });
+        deaths = await wcl.getDeaths(reportId, 0, end, withExclusion({ hostility: 1 }, excluded));
     } catch {
         return null;
     }
@@ -93,14 +105,7 @@ async function analyzeValidation(wcl, reportId, fights) {
 
     if (requirements.length === 0) {
         if (bosses.length === 0) return null;
-        return {
-            zones,
-            bossesKilled,
-            bossesTotal: bosses.length,
-            requirements: [],
-            valid: null,
-            note: "Für diese Zone sind keine Trash-Anforderungen hinterlegt.",
-        };
+        return noRequirements(zones, bossesKilled, bosses.length);
     }
 
     const rows = requirements.map((req) => {
@@ -122,6 +127,18 @@ async function analyzeValidation(wcl, reportId, fights) {
         bossesTotal: bosses.length,
         requirements: rows,
         valid: rows.every((r) => r.ok),
+    };
+}
+
+/** Result when no trash requirements apply: bosses only, no verdict. */
+function noRequirements(zones, bossesKilled, bossesTotal) {
+    return {
+        zones,
+        bossesKilled,
+        bossesTotal,
+        requirements: [],
+        valid: null,
+        note: "Für diese Zone sind keine Trash-Anforderungen hinterlegt.",
     };
 }
 
