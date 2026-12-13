@@ -1942,5 +1942,31 @@
             "blizzardRealmSlugRealmless": "In den Links wirkt der Realm nur, wenn die Vorlage {realm} enthält. Die Armory-Abfrage dieser Version kommt ohne Realm aus.",
             "blizzardRegion": "In den Links wirkt die Region nur, wenn die Vorlage {region} enthält. Die Armory-Abfrage nutzt sie immer."
         }
+    },
+    "raidHubs": {
+        "title": "Gemeinsame Raid-Zentralen",
+        "tip": "Eine Raid-Zentrale für mehrere Raid-Kategorien dieses Servers, in einem beliebigen Kanal. Die Kategorien wählst du fest – neue kommen nicht von selbst dazu. Die Raid-Zentralen je Kategorie bleiben, wie sie sind.",
+        "count": { "one": "{count} Zentrale", "other": "{count} Zentralen" },
+        "noServer": "Wähle oben einen Server, um gemeinsame Raid-Zentralen anzulegen.",
+        "noCategories": "Dieser Server hat noch keine Raid-Kategorie.",
+        "name": "Name",
+        "namePlaceholder": "Leer = Name des Servers",
+        "categories": "Kategorien",
+        "channel": "Kanal",
+        "notPosted": "nicht gepostet",
+        "new": "Neue Zentrale",
+        "create": "Anlegen",
+        "created": "Zentrale angelegt – jetzt einen Kanal wählen und posten",
+        "full": { "one": "Mehr als {count} Zentrale geht nicht.", "other": "Mehr als {count} Zentralen gehen nicht." },
+        "saved": "Gespeichert – eine gepostete Zentrale wird neu gezeichnet",
+        "deleteTitle": "Zentrale löschen?",
+        "deleteText": "„{name}“ wird gelöscht, die Nachricht in Discord verschwindet mit.",
+        "deleted": "Zentrale gelöscht",
+        "posted": "Zentrale gepostet",
+        "takeDown": "Herunternehmen",
+        "takeDownTitle": "Nachricht herunternehmen?",
+        "takeDownText": "Die Nachricht in Discord wird gelöscht. Die Zentrale mit ihren Einstellungen bleibt und lässt sich wieder posten.",
+        "takenDown": "Nachricht heruntergenommen",
+        "links": "Links"
     }
 }

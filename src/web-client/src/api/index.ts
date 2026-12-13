@@ -43,6 +43,7 @@ export * from "./system/foreverItems";
 export * from "./system/raidArt";
 export * from "./events/signups";
 export * from "./events/availability";
+export * from "./events/raidHubs";
 export * from "./discord/orgaHub";
 export * from "./events/setup";
 export * from "./events/setupGear";

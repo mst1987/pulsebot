@@ -1942,5 +1942,31 @@
             "blizzardRealmSlugRealmless": "In the links the realm only counts when the template contains {realm}. This version's armory lookup needs no realm.",
             "blizzardRegion": "In the links the region only counts when the template contains {region}. The armory lookup always uses it."
         }
+    },
+    "raidHubs": {
+        "title": "Shared raid hubs",
+        "tip": "One raid hub for several raid categories of this server, in any channel. You pick the categories once – new ones never join by themselves. The raid hubs of each category stay as they are.",
+        "count": { "one": "{count} hub", "other": "{count} hubs" },
+        "noServer": "Pick a server above to create shared raid hubs.",
+        "noCategories": "This server has no raid category yet.",
+        "name": "Name",
+        "namePlaceholder": "Empty = the server's name",
+        "categories": "Categories",
+        "channel": "Channel",
+        "notPosted": "not posted",
+        "new": "New hub",
+        "create": "Create",
+        "created": "Hub created – now pick a channel and post it",
+        "full": { "one": "No more than {count} hub.", "other": "No more than {count} hubs." },
+        "saved": "Saved – a posted hub is redrawn",
+        "deleteTitle": "Delete hub?",
+        "deleteText": "“{name}” is deleted, together with its message in Discord.",
+        "deleted": "Hub deleted",
+        "posted": "Hub posted",
+        "takeDown": "Take down",
+        "takeDownTitle": "Take the message down?",
+        "takeDownText": "The message in Discord is deleted. The hub keeps its settings and can be posted again.",
+        "takenDown": "Message taken down",
+        "links": "Links"
     }
 }

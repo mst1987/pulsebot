@@ -575,3 +575,120 @@ describe("switched-off sections (#969)", () => {
         expect(calls).not.toContain(OFF);
     });
 });
+
+describe("Gemeinsame Raid-Zentrale (availability:<x>:h<12 hex>)", () => {
+    const hubStore = require("../../../src/stores/events/raidHubStore");
+    const RAID_A = "300000000000000001";
+    const RAID_B = "300000000000000002";
+    const NOT_HERE = "This raid hub is not available on this server.";
+    const embedTitles = (payload) => payload.embeds.map((e) => (e.data || e).title);
+    let hub;
+    beforeAll(() => hubStore.useFile(tempStoreFile("eh-cmd-availability-hubs.json")));
+    afterAll(() => hubStore.useFile(null));
+    beforeEach(() => {
+        for (const h of hubStore.listHubs()) hubStore.deleteHub(h.id);
+        mocks.access.config = { guildId: "g1", botLanguage: "en", categoryIds: [RAID_A, RAID_B], serverSettings: { g1: { botLanguage: "en" } } };
+        for (const [id, days, cat] of [["eh-h1", 2, RAID_A], ["eh-h2", 4, RAID_B]]) {
+            mocks.events.set(id, mocks.ownEvent({ id, title: `Raid ${id}`, categoryId: cat, startTime: sec() + days * DAY, signupDeadline: sec() + days * DAY - 3600 }));
+        }
+        hub = hubStore.createHub({ guildId: "g1", name: "PuGs", categoryIds: [RAID_A, RAID_B] }).hub;
+    });
+
+    it("trägt eine Abwesenheit für alle Kategorien der Zentrale ein: ein Scope mit beiden, keine Kategorie", async () => {
+        const btn = click(`availability:a:${hub.id}`, HERE);
+        await command.execute(btn);
+        expect(btn.showModal.mock.calls[0][0].data.custom_id).toBe(`availability:ma:${hub.id}`);
+        const modal = submit(`availability:ma:${hub.id}`, { from: dayPlus(0), to: dayPlus(5), reason: "Urlaub" }, HERE);
+        await command.execute(modal);
+        const picker = modalPayload(modal);
+        const offered = raidSelect(picker).options.map((o) => o.data.value);
+        expect(offered).toEqual(["eh-h1", "eh-h2"]);
+        const save = click(`availability:${tokenOf(picker)}:save`, HERE);
+        await command.execute(save);
+        const [entry] = store.listEntries({ userId: ANNA });
+        expect(entry).toMatchObject({ kind: "absence", scope: [{ guildId: "g1", categoryIds: [RAID_A, RAID_B] }] });
+        expect(mocks.signups.get(`eh-h1/${ANNA}`)).toMatchObject({ status: "absence" });
+        expect(mocks.signups.get(`eh-h2/${ANNA}`)).toMatchObject({ status: "absence" });
+        expect(mocks.signups.get(`eh-a/${ANNA}`)).toBeUndefined();
+    });
+
+    it("lehnt eine gelöschte Zentrale, eine eines anderen Servers und eine ohne Raid-Kategorie ab", async () => {
+        const gone = click("availability:a:h0123456789ab", HERE);
+        const foreign = click(`availability:a:${hub.id}`); // mockInteraction's guild-1
+        for (const i of [gone, foreign]) {
+            await command.execute(i);
+            expect(i.showModal).not.toHaveBeenCalled();
+            expect(replyPayload(i).flags & MessageFlags.Ephemeral).toBe(MessageFlags.Ephemeral);
+            expect(answerOf(replyPayload(i)).text).toContain(NOT_HERE);
+        }
+        mocks.access.config = { ...mocks.access.config, categoryIds: ["300000000000000009"] };
+        const empty = submit(`availability:ma:${hub.id}`, { from: dayPlus(0), to: dayPlus(5) }, HERE);
+        await command.execute(empty);
+        expect(empty.deferReply).not.toHaveBeenCalled();
+        expect(answerOf(replyPayload(empty)).text).toContain(NOT_HERE);
+        expect(store.listEntries({ userId: ANNA })).toEqual([]);
+    });
+
+    it("lehnt auf Deutsch ab", async () => {
+        mocks.access.config = { ...mocks.access.config, botLanguage: "de", serverSettings: { g1: { botLanguage: "de" } } };
+        const i = click("availability:r:h0123456789ab", HERE);
+        await command.execute(i);
+        expect(answerOf(replyPayload(i)).text).toContain("Diese Raid-Zentrale gibt es auf diesem Server nicht.");
+    });
+
+    it("Mein Raid zeigt den nächsten Raid jeder Kategorie, der früheste zuerst", async () => {
+        mocks.signups.set(`eh-h2/${ANNA}`, { userId: ANNA, status: "tentative", character: "Zibbo", spec: "Priest-Holy" });
+        const i = click(`availability:r:${hub.id}`, HERE);
+        await command.execute(i);
+        const payload = replyPayload(i);
+        expect(payload.flags & MessageFlags.Ephemeral).toBe(MessageFlags.Ephemeral);
+        expect(embedTitles(payload)).toEqual(["Raid eh-h1", "Raid eh-h2"]);
+        expect((payload.embeds[0].data || payload.embeds[0]).description).toContain("You are not signed up yet.");
+        expect((payload.embeds[1].data || payload.embeds[1]).description).toContain("**Zibbo**");
+    });
+
+    it("Mein Raid ohne Raid sagt es", async () => {
+        mocks.events.delete("eh-h1");
+        mocks.events.delete("eh-h2");
+        const i = click(`availability:r:${hub.id}`, HERE);
+        await command.execute(i);
+        expect(embedTitles(replyPayload(i))).toEqual(["Next raid"]);
+        expect(replyPayload(i).components).toEqual([]);
+    });
+
+    it("folgt den Schaltern der Zentrale, nicht denen einer Kategorie", async () => {
+        hubStore.setHubFeatures(hub.id, { nextRaid: false, guildBank: false });
+        store.setFeatures(RAID_A, { attendance: false });
+        try {
+            for (const id of [`availability:r:${hub.id}`, `availability:b:${hub.id}`]) {
+                const i = click(id, HERE);
+                await command.execute(i);
+                expect(answerOf(replyPayload(i)).text).toContain("This feature is switched off in this raid hub.");
+            }
+            const attend = click(`availability:a:${hub.id}`, HERE);
+            await command.execute(attend);
+            expect(attend.showModal).toHaveBeenCalled();
+        } finally {
+            store.setFeatures(RAID_A, { attendance: true });
+        }
+    });
+
+    it("schickt eine Gildenbank-Anfrage der Zentrale ohne Kategorie, die Zentrale steckt in der Modal-ID", async () => {
+        mocks.access.config = { ...mocks.access.config, serverSettings: { g1: { botLanguage: "en", guildBankChannelId: "900000" } } };
+        for (const r of bankStore.listRequests()) bankStore.removeRequest(r.id);
+        const btn = click(`availability:b:${hub.id}`, HERE);
+        await command.execute(btn);
+        expect(btn.showModal.mock.calls[0][0].toJSON().custom_id).toBe(`availability:mb:${hub.id}`);
+        const sent = submit(`availability:mb:${hub.id}`, { item: "Flask", amount: "2" }, HERE);
+        await command.execute(sent);
+        expect(answerOf(sent.editReply.mock.calls[0][0]).title).toContain("Request sent");
+        expect(bankStore.listRequests()).toEqual([expect.objectContaining({ userId: ANNA, categoryId: "", amount: 2 })]);
+    });
+
+    it("Meine Einträge behält die Zentrale in den Knöpfen", async () => {
+        const i = click(`availability:l:${hub.id}`, HERE);
+        await command.execute(i);
+        const ids = componentIds(replyPayload(i));
+        expect(ids).toEqual(expect.arrayContaining([`availability:a:${hub.id}`, `availability:p:${hub.id}`]));
+    });
+});

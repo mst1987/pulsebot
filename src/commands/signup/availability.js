@@ -18,6 +18,10 @@
 //   availability:bp:<categoryId>:<n> an item picked in the pick card's n-th group → the item modal
 //   availability:mbi:<categoryId>:<itemId>  the submitted item modal → checked and posted to the orga;
 //                                    what is not free goes on the item's waiting list (#775)
+//
+// Every <categoryId> above may also be a shared raid hub's id (h<12 hex>, stores/events/raidHubStore.js):
+// then the hub must exist on the clicked server, attendance counts for all its categories, "My raid"
+// shows the next raid of each, and the guild bank requests carry no category.
 const { MessageFlags, SlashCommandBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
 const profiles = require("../../stores/roster/raiderProfileStore");
 const settingsStore = require("../../stores/settings/settingsStore");
@@ -49,6 +53,8 @@ const {
 } = require("../../utils/signup/availabilityDialog");
 const { asEphemeral } = require("../../utils/discord/card");
 const availabilityStore = require("../../stores/events/availabilityStore");
+const raidHubStore = require("../../stores/events/raidHubStore");
+const { hubCategories } = require("../../services/signups/raidHubPanel");
 
 /**
  * The section of the raider organizer each step belongs to (availabilityStore.FEATURE_KEYS): the panel
@@ -66,14 +72,40 @@ const ephemeral = (interaction, payload) => interaction.reply(asEphemeral(payloa
 const fromEphemeral = (interaction) => !!(interaction.message && interaction.message.flags
     && typeof interaction.message.flags.has === "function" && interaction.message.flags.has(MessageFlags.Ephemeral));
 
-/** Whether the orga switched this section of the category's raid hub off (#969). */
-const switchedOff = (categoryId, feature) => !!(feature && categoryId && availabilityStore.getFeatures(categoryId)[feature] === false);
+/** The shared raid hub a customId's owner names, null for a category (or a hub that is gone). */
+const hubOf = (ref) => (raidHubStore.isHubId(ref) ? raidHubStore.getHub(ref) : null);
+
+/** The raid categories of a shared hub that still count (raid categories of its server), [] otherwise. */
+const hubCats = (ref, config) => hubCategories(hubOf(ref), config);
+
+/** The category a service stores with a request or entry: none for a shared hub. */
+const serviceCategory = (ref) => (raidHubStore.isHubId(ref) ? "" : ref);
+
+/** Whether the orga switched this section of the category's (or shared hub's) raid hub off (#969). */
+function switchedOff(ref, feature) {
+    if (!feature || !ref) return false;
+    if (raidHubStore.isHubId(ref)) {
+        const hub = hubOf(ref);
+        return !!hub && hub.features[feature] === false;
+    }
+    return availabilityStore.getFeatures(ref)[feature] === false;
+}
 const switchedOffText = (lang) => tr(lang, "This feature is switched off in this raid hub.");
 
-/** The game versions an attendance may pick characters of: the category's, else every shown one. */
-function versionsFor(categoryId, config) {
-    return categoryId ? [mainVersionFor({ categoryId, config })] : visibleVersions(config);
+/**
+ * The game versions an attendance may pick characters of: the category's, a shared
+ * hub's categories' (each once), else every shown one.
+ */
+function versionsFor(ref, config) {
+    if (raidHubStore.isHubId(ref)) {
+        const versions = [...new Set(hubCats(ref, config).map((categoryId) => mainVersionFor({ categoryId, config })))];
+        return versions.length ? versions : visibleVersions(config);
+    }
+    return ref ? [mainVersionFor({ categoryId: ref, config })] : visibleVersions(config);
 }
+
+/** The category whose game version picks the guild bank of a click: a shared hub's first category. */
+const versionCategory = (ref, config) => (raidHubStore.isHubId(ref) ? hubCats(ref, config)[0] || "" : ref);
 
 /**
  * Where an entry counts, as the list shows it: "Server: Category, Category" per
@@ -140,9 +172,9 @@ async function onModal(interaction, kind, categoryId, lang) {
         const text = tr(lang, "I could not read **{text}** as a date. Write it like **24.10.**, **24.10.2026**, **24 Oct** or a whole period like **24.10.-31.10.**", { text: wrong || "–" });
         return answer(answerPayload(`⚠️ ${text}`, { lang, components: [retryButton(kind, categoryId, lang)] }));
     }
-    const input = { kind, from: period.from, to: period.to, categoryId, comment: kind === "absence" ? read("reason") : "" };
-    // a panel's category together with its server; without a category the entry
-    // counts on the server the command ran on (execute refuses a DM) - never on every server
+    const input = { kind, from: period.from, to: period.to, categoryId: serviceCategory(categoryId), comment: kind === "absence" ? read("reason") : "" };
+    // a panel's category (or a shared hub's categories) together with its server; without a category the
+    // entry counts on the server the command ran on (execute refuses a DM) - never on every server
     input.scope = categoryId ? panelScope(categoryId, config) : commandScope(interaction);
     let pick = null;
     if (kind === "presence") {
@@ -153,8 +185,8 @@ async function onModal(interaction, kind, categoryId, lang) {
     }
     const checked = availability.checkInput(uid, input, { config });
     if (checked.error) return answer(answerPayload(`⚠️ ${serviceText(lang, checked.error)}`, { lang, components: [retryButton(kind, categoryId, lang)] }));
-    // every category (/availability): the raids of categories the raider is no raider of are not offered at all
-    const hidden = categoryId ? [] : await availability.foreignRaids(uid, checked.value, { config });
+    // every category (/availability) or a shared hub's: the raids of categories the raider is no raider of are not offered at all
+    const hidden = categoryId && !raidHubStore.isHubId(categoryId) ? [] : await availability.foreignRaids(uid, checked.value, { config });
     // the picker shows and changes one character: its fields beside the entry's list
     const first = checked.value.characters[0];
     const one = first ? { character: first.character, spec: first.spec, versionId: first.versionId } : {};
@@ -184,7 +216,7 @@ async function onGuildBankModal(interaction, categoryId, config, lang) {
     };
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const result = await guildBank.createRequest(interaction.user.id, { item: read("item"), amount: read("amount"), purpose: read("purpose") }, {
-        userName: displayName(interaction), categoryId, guildId: guildOf(interaction), config,
+        userName: displayName(interaction), categoryId: serviceCategory(categoryId), guildId: guildOf(interaction), config,
     });
     if (result.error) return interaction.editReply(answerPayload(`⚠️ ${serviceText(lang, result.error)}`, { lang }));
     return interaction.editReply(answerPayload(`✅ ${tr(lang, "Request sent – the orga will get back to you by DM.")}\n${requestSummary(result.request, lang)}`, { lang }));
@@ -205,7 +237,19 @@ const commandScope = (interaction) => [{ guildId: guildOf(interaction), category
  * resolved is stored in the old form (no server: the category decides it, scopeOf).
  */
 function panelScope(categoryId, config) {
+    // a shared hub: its server with its categories - none left means no scope (never "every category")
+    if (raidHubStore.isHubId(categoryId)) {
+        const hub = hubOf(categoryId);
+        const cats = hubCategories(hub, config);
+        return hub && cats.length ? [{ guildId: hub.guildId, categoryIds: cats }] : [];
+    }
     return [{ guildId: displayServerOf(categoryId, categoryContext(config)) || "", categoryIds: [categoryId] }];
+}
+
+/** Whether a shared hub exists on the server the click came from and still has a raid category. */
+function hubHere(ref, interaction, config) {
+    const hub = hubOf(ref);
+    return !!hub && hub.guildId === guildOf(interaction) && hubCategories(hub, config).length > 0;
 }
 
 /** Whether the interaction ran on a server of the server list - /availability without a category needs one. */
@@ -216,16 +260,16 @@ const onServerList = (interaction, config) => {
 const notHereText = (lang) => tr(lang, "Please run this on the Discord server the absence or attendance is for – or enter it on the web under Signups.");
 
 /** The guild bank offer for an organizer click: the clicked server's bank first, then the other servers'. */
-const offerOf = (interaction, categoryId, config) => guildBank.offerFor({ guildIds: [interaction.guildId], categoryId, config });
+const offerOf = (interaction, categoryId, config) => guildBank.offerFor({ guildIds: [interaction.guildId], categoryId: versionCategory(categoryId, config), config });
 
 /** "Make a request": the pick card when the bank offers something, else the free-text modal as before. */
 function onGuildBankButton(interaction, categoryId, config, lang) {
     // a panel drawn before the channel was cleared still has the button
-    const guildId = guildBank.requestGuildId({ guildId: guildOf(interaction), categoryId, config });
+    const guildId = guildBank.requestGuildId({ guildId: guildOf(interaction), categoryId: serviceCategory(categoryId), config });
     if (!guildBank.guildBankChannelId(config, guildId)) return ephemeral(interaction, answerPayload(tr(lang, "The guild bank is not set up right now."), { lang }));
     const offer = offerOf(interaction, categoryId, config);
     if (offer.bank && offer.groups.length) return interaction.reply(pickPayload({ categoryId, bank: offer.bank, groups: offer.groups, lang }));
-    return interaction.showModal(requestModal(categoryId, lang, mainVersionFor({ categoryId, config })));
+    return interaction.showModal(requestModal(categoryId, lang, versionsFor(categoryId, config)[0]));
 }
 
 /** An item picked in the pick card: its modal — or a word that it is gone meanwhile. */
@@ -234,7 +278,7 @@ function onGuildBankPick(interaction, categoryId, config, lang) {
     const offer = offerOf(interaction, categoryId, config);
     const item = offer.bank ? offer.groups.flatMap((g) => g.items).find((it) => it.itemId === itemId) : null;
     if (!item) return ephemeral(interaction, answerPayload(`⚠️ ${serviceText(lang, guildBank.NOT_OFFERED)}`, { lang }));
-    return interaction.showModal(itemModal({ categoryId, item, characters: guildBank.charactersFor(interaction.user.id, offer.bank), lang, versionId: mainVersionFor({ categoryId, config }) }));
+    return interaction.showModal(itemModal({ categoryId, item, characters: guildBank.charactersFor(interaction.user.id, offer.bank), lang, versionId: versionsFor(categoryId, config)[0] }));
 }
 
 /** The values of a select in a submitted modal, [] when it is missing (the character select shows only with two or more). */
@@ -265,7 +309,7 @@ async function onGuildBankItemModal(interaction, categoryId, config, lang) {
         amount: read("amount"),
         purpose: read("purpose"),
         characterKey: modalValues(interaction, "character")[0] || "",
-    }, { userName: displayName(interaction), categoryId, guildId: guildOf(interaction), config });
+    }, { userName: displayName(interaction), categoryId: serviceCategory(categoryId), guildId: guildOf(interaction), config });
     if (result.error) return interaction.editReply(answerPayload(`⚠️ ${serviceText(lang, result.error)}`, { lang }));
     // what went out as a request now and what waits (#775), each in its own block
     const parts = [];
@@ -281,8 +325,24 @@ async function onGuildBankItemModal(interaction, categoryId, config, lang) {
     return interaction.editReply(answerPayload(parts.join("\n\n"), { lang }));
 }
 
+/**
+ * "My raid" of a shared hub: the next raid of each of its categories (soonest first),
+ * as many as one answer carries (10 embeds, 5 rows of buttons).
+ */
+function hubRaids(userId, ref, config, lang) {
+    const withRaid = hubCats(ref, config)
+        .map((categoryId) => ({ categoryId, event: organizer.nextRaid(categoryId) }))
+        .filter((r) => r.event)
+        .sort((a, b) => (Number(a.event.startTime) || 0) - (Number(b.event.startTime) || 0))
+        .slice(0, 5);
+    if (!withRaid.length) return myRaidPayload({ event: null, lang });
+    const parts = withRaid.map((r) => myRaid(userId, r.categoryId, config, lang));
+    return { embeds: parts.flatMap((p) => p.embeds), components: parts.flatMap((p) => p.components) };
+}
+
 /** The organizer's "My raid", for this member. */
 function myRaid(userId, categoryId, config, lang) {
+    if (raidHubStore.isHubId(categoryId)) return hubRaids(userId, categoryId, config, lang);
     const event = organizer.nextRaid(categoryId);
     const signup = event ? organizer.signupOf(event.id, userId) : null;
     const first = signup && Array.isArray(signup.characters) && signup.characters[0];
@@ -385,7 +445,8 @@ async function onPicker(interaction, token, action, lang) {
     }
     if (action === "save") {
         await interaction.deferUpdate();
-        const input = { ...session };
+        // a shared hub's id is no category: the entry counts through its scope
+        const input = { ...session, categoryId: serviceCategory(session.categoryId) };
         if (session.kind === "presence") {
             const first = (session.characters || [])[0] || {};
             input.characters = [{ character: session.characterKey || first.character || session.character, spec: session.spec || first.spec }];
@@ -424,6 +485,10 @@ module.exports = {
         }
         const { token, action, categoryId } = parseId(interaction.customId);
         if (token) return onPicker(interaction, token, action, lang);
+        // a shared raid hub must exist on the clicked server and still have a raid category there
+        if (raidHubStore.isHubId(categoryId) && !hubHere(categoryId, interaction, config)) {
+            return ephemeral(interaction, answerPayload(tr(lang, "This raid hub is not available on this server."), { lang }));
+        }
         // the same for the buttons and modals of an older list without a category
         if (["a", "p", "ma", "mp"].includes(action) && !categoryId && !onServerList(interaction, config)) {
             return ephemeral(interaction, answerPayload(notHereText(lang), { lang }));

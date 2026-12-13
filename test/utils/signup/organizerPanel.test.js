@@ -199,6 +199,73 @@ describe("organizerPayload", () => {
     });
 });
 
+describe("organizerPayload einer gemeinsamen Raid-Zentrale", () => {
+    const REF = "h0123456789ab";
+    const hub = {
+        ref: REF,
+        hubName: "PuGs",
+        nextRaids: [
+            { categoryName: "╭・ Kara Mittwoch", startTime: START, attending: 9 },
+            { categoryName: "Gruul Freitag", startTime: 0, attending: 0 },
+        ],
+        guildBank: true,
+        links: [{ label: "WCL", url: "https://www.warcraftlogs.com" }],
+    };
+
+    it("nennt die Zentrale ohne den Satz je Kategorie", () => {
+        expect(texts(organizerPayload(hub))[0]).toBe("## Raid-Zentrale · PuGs\n-# Alles für deine Raids an einem Ort");
+        expect(texts(organizerPayload({ ...hub, hubName: "" }))[0]).toBe("## Raid-Zentrale\n-# Alles für deine Raids an einem Ort");
+    });
+
+    it("zeigt je Kategorie eine Zeile in einem Text, mit Mein-Raid-Knopf", () => {
+        const payload = organizerPayload(hub);
+        const block = texts(payload).find((t) => t.includes("Nächster Raid"));
+        expect(block.split("\n")).toEqual([
+            "📅 **Nächster Raid**",
+            `**Kara Mittwoch** · <t:${START}:d> <t:${START}:t> · <t:${START}:R> · 9 angemeldet`,
+            "**Gruul Freitag** · Noch kein Raid geplant.",
+        ]);
+        expect(customIds(payload)[0]).toBe(`availability:r:${REF}`);
+    });
+
+    it("trägt in allen Knöpfen die Zentralen-ID statt einer Kategorie", () => {
+        const ids = customIds(organizerPayload(hub));
+        expect(ids).toEqual(["r", "a", "p", "l", "o", "b"].map((a) => `availability:${a}:${REF}`));
+    });
+
+    it("ohne geplanten Raid fehlt Mein Raid", () => {
+        const payload = organizerPayload({ ...hub, nextRaids: [{ categoryName: "Kara", startTime: 0 }] });
+        expect(customIds(payload)).not.toContain(`availability:r:${REF}`);
+        expect(texts(organizerPayload({ ...hub, nextRaids: [] }))).toContain("📅 **Nächster Raid**\n-# Noch kein Raid geplant.");
+    });
+
+    it("spricht Englisch", () => {
+        const payload = organizerPayload({ ...hub, lang: "en" });
+        expect(texts(payload)[0]).toBe("## Raid hub · PuGs\n-# Everything for your raids in one place");
+        expect(texts(payload).join("\n")).toContain("· 9 signed up");
+    });
+
+    it("bleibt mit zehn Kategorien bei einem Text und weit unter 40 Komponenten", () => {
+        const many = Array.from({ length: 10 }, (_, i) => ({ categoryName: `Kategorie ${i} ${"x".repeat(80)}`, startTime: START + i, attending: i }));
+        const payload = organizerPayload({ ...hub, nextRaids: many, links: Array.from({ length: 5 }, (_, i) => ({ label: `L${i}`, url: `https://x.de/${i}` })) });
+        const block = texts(payload).find((t) => t.includes("Nächster Raid"));
+        expect(block.split("\n")).toHaveLength(11);
+        expect(block.length).toBeLessThan(4000);
+        expect(all(payload).length).toBeLessThanOrEqual(40);
+    });
+
+    it("schneidet überlange Zeilen vor Discords Textgrenze ab", () => {
+        const huge = Array.from({ length: 60 }, (_, i) => ({ categoryName: "y".repeat(90), startTime: START + i, attending: 1 }));
+        const block = texts(organizerPayload({ ...hub, nextRaids: huge })).find((t) => t.includes("Nächster Raid"));
+        expect(block.length).toBeLessThanOrEqual(3900);
+    });
+
+    it("hält sich an die abgeschalteten Bereiche", () => {
+        const payload = organizerPayload({ ...hub, features: { nextRaid: false, guildBank: false } });
+        expect(customIds(payload)).toEqual(["a", "p", "l", "o"].map((a) => `availability:${a}:${REF}`));
+    });
+});
+
 describe("myRaidPayload", () => {
     const event = { title: "Karazhan", startTime: START };
     const urls = { signupUrl: "https://discord.example/m", planUrl: "https://eh.example/p/abc" };

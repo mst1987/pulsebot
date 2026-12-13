@@ -16,10 +16,12 @@
 //   availability:o:<categoryId>       "Evaluation"    → myReportPayload
 //   availability:b:<categoryId>       "Make a request" → the guild bank modal (utils/signup/guildBankPost.js),
 //                                     only while a guild bank channel is set
+//   availability:<x>:h<12 hex>         the same buttons on a shared raid hub (raidHubStore.js, raidHubPanel.js)
 const {
     ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MessageFlags, SectionBuilder, SeparatorBuilder,
     SeparatorSpacingSize, TextDisplayBuilder,
 } = require("discord.js");
+const crypto = require("crypto");
 const { tr } = require("../i18n/botText");
 const { linkButton } = require("../discord/buttonEmoji");
 const { buildEmbed } = require("../discord/reply");
@@ -52,6 +54,57 @@ function shortWhen(seconds) {
     return `<t:${seconds}:d> <t:${seconds}:t>`;
 }
 
+/** A TextDisplay's text at most (Discord allows 4000; the rows stop before that). */
+const TEXT_MAX = 3900;
+
+/**
+ * A shared hub's next raid per category in one text — one TextDisplay however
+ * many categories, so the message stays far below Discord's 40 components:
+ * `**Category** · <date> <time> · <relative> · n signed up`, or that none is planned.
+ * `any` = at least one raid, so "My raid" has something to show.
+ * @param {{ categoryName: string, startTime: number, attending: number }[]} rows
+ */
+function nextRaidLines(rows, lang, emojis) {
+    const head = `${DATE_ICON(emojis)} **${tr(lang, "Next raid")}**`;
+    if (!rows.length) return { content: `${head}\n-# ${tr(lang, "No raid planned yet.")}`, any: false };
+    let content = head;
+    let any = false;
+    for (const row of rows) {
+        const name = plainCategoryName((row && row.categoryName) || "") || "?";
+        const start = row && Number(row.startTime) > 0 ? Math.floor(Number(row.startTime)) : 0;
+        const next = start
+            ? `**${name}** · ${shortWhen(start)} · <t:${start}:R> · ${tr(lang, "{count} signed up", { count: Math.max(0, Number(row.attending) || 0) })}`
+            : `**${name}** · ${tr(lang, "No raid planned yet.")}`;
+        if (content.length + next.length + 1 > TEXT_MAX) break;
+        if (start) any = true;
+        content += `\n${next}`;
+    }
+    return { content, any };
+}
+
+/**
+ * The "Next raid" section: a shared hub's line per category or the one
+ * category's next raid. Returns whether it carries the personal "My raid" button.
+ */
+function addNextRaid(c, { shared, owner, nextRaid, nextRaids, lang, emojis }) {
+    const myRaid = () => new ButtonBuilder().setCustomId(id("r", owner)).setLabel(tr(lang, "My raid")).setStyle(ButtonStyle.Primary);
+    if (shared) {
+        const block = nextRaidLines(nextRaids || [], lang, emojis);
+        if (block.any) c.addSectionComponents(section(block.content, myRaid()));
+        else c.addTextDisplayComponents(text(block.content));
+        return block.any;
+    }
+    const start = nextRaid && Number(nextRaid.startTime) > 0 ? Math.floor(Number(nextRaid.startTime)) : 0;
+    if (!start) {
+        c.addTextDisplayComponents(text(`${DATE_ICON(emojis)} **${tr(lang, "Next raid")}**\n-# ${tr(lang, "No raid planned yet.")}`));
+        return false;
+    }
+    const head = `${DATE_ICON(emojis)} **${tr(lang, "Next raid")}** · ${shortWhen(start)}`;
+    const sub = `-# <t:${start}:R> · ${tr(lang, "{count} signed up", { count: Math.max(0, Number(nextRaid.attending) || 0) })}`;
+    c.addSectionComponents(section(`${head}\n${sub}`, myRaid()));
+    return true;
+}
+
 /**
  * The organizer of a raid category, in the server language.
  * @param {object} o
@@ -65,14 +118,23 @@ function shortWhen(seconds) {
  * @param {object} [o.features] the sections switched on/off (availabilityStore.getFeatures); a missing key = on.
  *   A section that is off is left out with its divider; with no section left a short line says so. The footer
  *   about personal answers shows only while a section with such an answer (My raid, entries, evaluation, bank) does.
+ * @param {string} [o.ref] a shared hub's id (raidHubStore.js): its buttons carry it instead of the category
+ * @param {string} [o.hubName] a shared hub's name: the heading "Raid hub · <name>", no per-category line
+ * @param {{ categoryName: string, startTime: number, attending: number }[] | null} [o.nextRaids] a shared hub's
+ *   next raid per category, one line each in one text (nextRaidLines); null = the one category's `nextRaid`
  * @returns {{ flags: number, components: object[], embeds: [] }} API JSON; `embeds: []` clears an old embed panel on edit
  */
-function organizerPayload({ categoryId = "", categoryName = "", lang = "de", nextRaid = null, links = [], emojis = {}, guildBank = false, features = {} } = {}) {
+function organizerPayload({
+    categoryId = "", categoryName = "", lang = "de", nextRaid = null, links = [], emojis = {}, guildBank = false, features = {},
+    ref = "", hubName = "", nextRaids = null,
+} = {}) {
     const on = (key) => !features || features[key] !== false;
-    const category = plainCategoryName(categoryName);
+    const owner = ref || categoryId;
+    const shared = Boolean(ref);
+    const category = shared ? String(hubName || "").trim() : plainCategoryName(categoryName);
     const vars = { category };
     const c = new ContainerBuilder().setAccentColor(COLOR_PANEL);
-    c.addTextDisplayComponents(text(`## ${category ? tr(lang, "Raid hub · {category}", vars) : tr(lang, "Raid hub")}\n-# ${category
+    c.addTextDisplayComponents(text(`## ${category ? tr(lang, "Raid hub · {category}", vars) : tr(lang, "Raid hub")}\n-# ${category && !shared
         ? tr(lang, "Everything for your {category} raids in one place", vars)
         : tr(lang, "Everything for your raids in one place")}`));
     let sections = 0;
@@ -82,15 +144,7 @@ function organizerPayload({ categoryId = "", categoryName = "", lang = "de", nex
     if (on("nextRaid")) {
         sections++;
         c.addSeparatorComponents(line());
-        const start = nextRaid && Number(nextRaid.startTime) > 0 ? Math.floor(Number(nextRaid.startTime)) : 0;
-        if (start) {
-            personal++;
-            const head = `${DATE_ICON(emojis)} **${tr(lang, "Next raid")}** · ${shortWhen(start)}`;
-            const sub = `-# <t:${start}:R> · ${tr(lang, "{count} signed up", { count: Math.max(0, Number(nextRaid.attending) || 0) })}`;
-            c.addSectionComponents(section(`${head}\n${sub}`, new ButtonBuilder().setCustomId(id("r", categoryId)).setLabel(tr(lang, "My raid")).setStyle(ButtonStyle.Primary)));
-        } else {
-            c.addTextDisplayComponents(text(`${DATE_ICON(emojis)} **${tr(lang, "Next raid")}**\n-# ${tr(lang, "No raid planned yet.")}`));
-        }
+        if (addNextRaid(c, { shared, owner, nextRaid, nextRaids, lang, emojis })) personal++;
     }
 
     if (on("attendance")) {
@@ -99,7 +153,7 @@ function organizerPayload({ categoryId = "", categoryName = "", lang = "de", nex
         c.addSeparatorComponents(line());
         c.addTextDisplayComponents(text(`🏖️ **${tr(lang, "Absence & attendance")}**\n-# ${tr(lang, "Enter a period – the bot signs you off or up for every raid in it.")}`));
         c.addSeparatorComponents(gap());
-        c.addActionRowComponents(panelButtons(categoryId, lang));
+        c.addActionRowComponents(panelButtons(owner, lang));
     }
 
     if (on("evaluation")) {
@@ -108,7 +162,7 @@ function organizerPayload({ categoryId = "", categoryName = "", lang = "de", nex
         c.addSeparatorComponents(line());
         c.addSectionComponents(section(
             `📊 **${tr(lang, "Your evaluation")}**\n-# ${tr(lang, "Your latest raid, your points, your characters")}`,
-            new ButtonBuilder().setCustomId(id("o", categoryId)).setLabel(tr(lang, "Evaluation")).setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId(id("o", owner)).setLabel(tr(lang, "Evaluation")).setStyle(ButtonStyle.Secondary),
         ));
     }
 
@@ -118,7 +172,7 @@ function organizerPayload({ categoryId = "", categoryName = "", lang = "de", nex
         c.addSeparatorComponents(line());
         c.addSectionComponents(section(
             `🏦 **${tr(lang, "Guild bank")}**\n-# ${tr(lang, "Request mats, potions or enchants – the orga will get back to you by DM")}`,
-            new ButtonBuilder().setCustomId(id("b", categoryId)).setLabel(tr(lang, "Make a request")).setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId(id("b", owner)).setLabel(tr(lang, "Make a request")).setStyle(ButtonStyle.Secondary),
         ));
     }
 
@@ -218,4 +272,9 @@ function myReportPayload({ report = null, reportUrl = "", profileUrl = "", lang 
     };
 }
 
-module.exports = { organizerPayload, myRaidPayload, myReportPayload, MAX_LINKS };
+/** A short fingerprint of a panel payload: a redraw only when it changed (raid hub panels, shared hubs). */
+function payloadHash(payload) {
+    return crypto.createHash("sha1").update(JSON.stringify({ embeds: payload.embeds, components: payload.components })).digest("hex").slice(0, 16);
+}
+
+module.exports = { organizerPayload, myRaidPayload, myReportPayload, payloadHash, MAX_LINKS };
