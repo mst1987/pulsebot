@@ -130,13 +130,62 @@ Besides the log channels a server can name its Warcraft-Logs guild per game vers
 - **KI-Formulierung:** the system prompt names the game of the report's version (`systemPrompt(versionId)`, the rule set's label; `SYSTEM` is TBC's), no more fixed "TBC Classic".
 - **Whether a version can be read** is `logcheckCapability(versionId) → { possible, reason, message, missing }` (in `services/versions/versionCapabilities.js`, re-exported by `logVersion.js`): rule set ready **and** a Warcraft-Logs site known (`wclApiSite`). Reasons: `unknown_version`, `no_rules`, `rules_not_ready` (with `missing`), `no_site`. It is the "possible" of the feature `logcheck` of the per-version matrix (#761, docs/game-versions.md "Funktionen je Version"); `logcheckSupported()` asks that feature, so a log check switched off in Einstellungen → Spielversion refuses like an unsupported version, with its own text (`unsupportedMessage`: "Logcheck ist für … ausgeschaltet (Einstellungen → Spielversion).").
 
-**WoW Forever** has a rule set of its own (`ready: true`) that checks gear, consumables and potions. It needs the Warcraft-Logs link of the version (Einstellungen → Spielversion), else `no_site`; since 9 Dec 2026 the standard values carry `forever.warcraftlogs.com`, so a fresh block has it (an existing install: „Standardwerte übernehmen“).
+**WoW Forever** has a rule set of its own (`ready: true`) that checks gear, consumables and potions and runs the fight timeline, Sunder, the boss debuff uptimes and part of the RPB. It needs the Warcraft-Logs link of the version (Einstellungen → Spielversion), else `no_site`; since 9 Dec 2026 the standard values carry `forever.warcraftlogs.com`, so a fresh block has it (an existing install: „Standardwerte übernehmen“).
 
 - **Gear:** empty slots and enchants by class and spec (`gear/enchantIssues.js` on `utils/gear/enchantCheck.js`, table `config/data/enchants.js`): missing = high, medium where it comes from a librarian or a raid; weak = medium, with the better one. No gems, metas or sockets. The log does not say whether a weapon is two-handed: a filled off hand makes the main hand a one-hander, otherwise either fits (and a better one is only named where both want the same). The off hand is a weapon, a shield or a held item by its **icon** (`OFF_HAND_ICONS`); one that cannot be told is never called weak or missing, and a kind the spec has no rule for gets no verdict.
 - **Consumables** (`consumables/stackingConsumables.js`, table `config/data/consumables.js` + `foreverConsumables.json`): elixirs stack beside one flask, of one stat only one counts; "buffed" is a flask or at least one elixir. Whether it **fits the spec** is said only of flask and food, and only where the guides settle it (not for rogues and Discipline priests), and only of one that was up in at least half of the raider's boss fights. Elixirs and the weapon are not judged by spec, a hunter's bare weapon not at all. The result carries `stacking: true`, the readers word it by that.
 - **Potions** are counted by what they are for (`POTION_GROUPS`: Kampf, Mana, Heilung, Schutz); the result carries `groups` and `types`.
-- **Left out:** every other analyzer, each with its reason in `FOREVER_LEFT_OUT`; what data they need is in `FOREVER_MISSING`. Adding one = its table into `rules.data`, the analyzer reads it there, the line in `FOREVER_LEFT_OUT` goes. The report pages show only what ran (no view "Bosse", no empty panel).
-- **Bosses** come from the report (`boss` ≠ 0); there is no Forever encounter list. Without known final bosses the unfinished-raid guard (below, `raidProgress.js`) takes a log for finished **from the first kill on**: a raid still running is evaluated without asking. There is no recorded Forever report either: the tests run on the hand-made `test/helpers/fakeForeverWcl.js` (`test/utils/logcheck/report.forever.test.js`). Check ids and table shapes against the first real log.
+- **Fight timeline, Sunder, boss uptimes** run as for TBC (they read no version table; the timeline gets the `versionId`). Sunder reads Forever's log differently, checked on a real log and switched by `data.sunderLog` (TBC: all off, its golden master stays as it is):
+  - `refreshKeepsStack`: Forever's **refreshes carry no stack count**, so a refresh counts at the stack the target holds (followed per target from apply/applystack/remove) instead of as stack 1.
+  - `skipPairedRefresh`: stacking up (stack 3–5) logs **two events** at the same timestamp, source and target, `applydebuffstack` plus `refreshdebuff`; the refresh of such a pair is skipped, else every such Sunder counts twice.
+  - `creditCaster`: the debuff events name the **owner of the stack**, not the warrior who cast; the debuff follows the cast by 0–12 ms. So `buffs/sunder.js` asks once more for the Sunder casts (`getEvents … casts`, filter on the name) and credits each debuff event to the latest unused cast on the same target at most 20 ms before it (the latest, so a parried cast just before does not take the credit). Devastate stacks (no Sunder cast) keep the debuff's source, and so does everything when the casts query fails. Checked against the real log: every warrior's count stays at or below their casts (a few casts land no debuff).
+- **Boss columns:** the „Bosse“ table drops the Debuffs, Buffs and Dispel columns whose analyzer (`raidDebuffs`, `raidBuffs`, `healers`) did not run (`renderBossView` gets `ctx.ran`), so Forever shows Boss, Kampf, Tode. The player page counts deaths like the raider card: without mechanics (Forever) boss and trash from the RPB damage table.
+- **No encounter excluded:** the RPB drops the encounters in `rules.data.excludedEncounterIds` (`exclusionOf` in `rpb/common.js`): TBC Kalecgos (filter `encounterid != 724` on every table plus the suffix match in `bossFights`), Forever none and no filter.
+- **Boss uptimes card:** a debuff nobody applied on any boss (Expose Armor without a rogue) is left out of the mean, does not flag the area and gets no column in the table (`appliedMetrics` in `panels/debuffs.js`; TBC alike; with nothing applied at all every debuff still counts and shows).
+- **RPB in parts (`rules.rpbParts`):** the rule set names which RPB parts run (`RPB_PARTS`: `roles`, `usage`, `activity`, `avoidable`, `reflected`, `friendlyFire`, `deaths`, `interrupts`, `validation`; TBC all). Forever runs `deaths`, `interrupts`, `friendlyFire` and `validation` (`FOREVER_RPB_PARTS`): roles, usage and activity come out `null`, the damage table keeps the death columns with `abilities: null`, and the validation counts kills but, with no trash requirements on file (`data.rpb` is `null`), says `requirementsOnFile: false` with a note instead of a verdict. The report pages ask `ctx.rpbParts` (`rpbPartsRan` in `web/report/context.js`, `AREA_RPB_PART` in `raidGroups.js`): a part that did not run is not shown, never as empty or 0.
+- **Totems stay out on purpose:** totems work differently in Forever (Windfury among them; they no longer stack), so none of the TBC totem derivation — the Windfury bands from totem drops (`windfuryBands`, `derived`) — runs for Forever: not in raid buffs, the timeline or the boss uptimes.
+- **Left out:** every other analyzer, each with its reason in `FOREVER_LEFT_OUT`; what data they need is in `FOREVER_MISSING`. Adding one = its table into `rules.data`, the analyzer reads it there, the line in `FOREVER_LEFT_OUT` goes. The report pages show only what ran (no empty panel).
+- **Bosses** come from the report (`boss` ≠ 0); there is no Forever encounter list. Without known final bosses the unfinished-raid guard (below, `raidProgress.js`) takes a log for finished **from the first kill on**: a raid still running is evaluated without asking. Two test bases: the hand-made `test/helpers/fakeForeverWcl.js` (`test/utils/logcheck/report.forever.test.js`, the whole report and its pages) and the recorded answers of a real, anonymized Barrow report (`test/fixtures/wcl/forever-real-analyzers.json`, no names, guids or guild), which `test/utils/logcheck/report.foreverReal.test.js` replays through timeline, Sunder, boss uptimes and RPB against `test/fixtures/reportBuildGolden/forever-analyzers.json` (`UPDATE_GOLDEN=1` on that file regenerates it).
+
+## The Forever report view (variant A, "one table like Warcraft Logs")
+
+A stored report of version `forever` renders `/r/<id>` and `/r/<id>/p/<idx>` with `src/web/report/forever/`
+instead of the card pages (`reportPage.js` / `playerPage.js` branch on `recordVersion(report)`); TBC and
+reports without version keep the old pages and their goldens. `?ansicht=klassisch` opens the old pages for a
+Forever report too — the recommendations live only there.
+
+- **Files:** `model.js` (pure data: one row per raider, one cell per column, tones), `prepTable.js` (the
+  preparation table), `areas.js` (tabs Fehler, Debuffs, Kämpfe), `raidPage.js`, `raiderPage.js`, `icons.js`
+  (22-px game icons), `parts.js`; styles in `static/report-forever.css` (`layout.js` `extraCss`), behaviour
+  in `static/report.js` (`th[data-sort-key]` sorting, `select[data-autosubmit]`, `[data-copy]`).
+- **Query string** (`pageRoutes.viewOpts`): `kampf=<fight id>`, `rolle=tank|healer|melee|ranged|dps`,
+  `bereich=fehler|debuffs|kaempfe` (empty = Vorbereitung), `ansicht=klassisch`. Unknown values fall back to
+  the default (`rolle` too: only `ROLE_ORDER`), so every view is a link to share. The picker writes only filled
+  fields into the URL (`pickHref` in `report.js`).
+- **Preparation table:** flask and food are required, elixirs recommended; each counted as "x von N" over the
+  raider's own boss fights (a picked fight judges that fight). Red under 70 %, yellow under 90 % (`RED`,
+  `YELLOW`); potions are counted, never judged, and only over all fights. Items link to Wowhead (`power.js`
+  tooltip); the item comes from the aura's English name in `foreverRaidPrep.json` (an aura without item links
+  the spell). Missing = pale dashed icon (red required, yellow recommended), a weaker substitute = yellow
+  corner with "Ersatz, besser: …". Gear: the slots with a gap as icons (quality frame, Wowhead link with
+  `ench=`, so the hover is Wowhead's item tooltip) plus our own text. Weapon: a word ("behandelt" / "fehlt"),
+  never the weapon's icon — there is no sourced mapping enchant → oil/stone item yet (`weaponEnchant` in
+  `stackingConsumables.js` keeps the enchant for it). A raider with no aura at all (`fights` and `used` empty, or
+  `getBuffs` failed) is **no data**: neutral "–" with a tooltip, never red, raider page "Keine Verbrauchsgüter im
+  Log."; with a fight picked he counts as present through an aura fight, a death in that fight, or no data. A
+  report from before the icon lists shows its percentages. Under 520 px the table rows become a grid (name on
+  its own line, all columns below it, gear as "N Lücken"); the other tables get a scroll shadow.
+- **Boss uptimes** rows carry `fightId`; `areas.js` matches them to the picked fight by id, by index only when the
+  counts agree, and says so below the table when a row has no fight.
+- **Recommendations link** on the raider page follows `playerPage.js`: reviewers (`canReview`) see it for every
+  recommendation, everyone else only for released ones (`approved === true`).
+- **Areas:** a tab only exists where its data does (`areasOf`); with one area there are no tabs. Friendly fire,
+  interrupts and Sunder exist only over all fights (a note says so when a fight is picked); boss-uptime metrics
+  that are 0 everywhere are left out.
+- **Raider page:** its own link with previous/next raider, "Benutzt", "Ausrüstung" per slot (fehlt / schwach /
+  ok) and "Je Kampf". Class colours go through `--cc` and are darkened in the light theme (`color-mix`) so the
+  priest's white and the rogue's yellow stay readable.
+- **Tests:** `test/web/report/forever/` on the fixture `test/helpers/foreverReport.js`.
 
 ## The unfinished-raid guard (CLA / RPB)
 

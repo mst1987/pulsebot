@@ -8,7 +8,8 @@
 //   Elun   Discipline priest  one elixir, no food; nothing settled for the spec
 //   Shiv   Combat rogue       nothing at all
 //
-// A call the gear, consumables and potions checks do not need throws.
+// Deaths, boss debuffs, Sunder events, interrupts and friendly fire answer for the timeline,
+// boss uptimes, Sunder and the RPB parts Forever runs; any other call throws.
 
 const FIGHTS = {
     title: "Forever Testraid",
@@ -59,6 +60,28 @@ const POTIONS = [
     { id: 3, name: "Elun", type: "Priest", icon: "Priest-Discipline", abilities: [{ guid: 17531, name: "Restore Mana", total: 3, icon: "mana.jpg" }, { guid: 16666, name: "Demonic Rune", total: 1, icon: "rune.jpg" }] },
 ];
 
+// Ayla dies on the second boss, Shiv on trash; spell ids are Forever's (seen in real logs).
+const DEATHS = [
+    { id: 2, name: "Ayla", type: "Mage", fight: 3, timestamp: 260000, killingBlow: { guid: 31944, name: "Doomfire", abilityIcon: "fire.jpg" } },
+    { id: 4, name: "Shiv", type: "Rogue", fight: 1, timestamp: 20000, killingBlow: { guid: 1, name: "Melee", abilityIcon: "melee.jpg" } },
+];
+const deathsTable = (opts) => ({ entries: opts && opts.encounter === 0 ? DEATHS.filter((d) => d.fight === 1) : DEATHS });
+const BOSS_DEBUFFS = [{ guid: 9907, name: "Faerie Fire", totalUptime: 80000 }, { guid: 20355, name: "Judgement of Wisdom", totalUptime: 50000 }];
+// Brokk builds the stack on each boss and keeps it up
+// Sunder as a Forever log writes it: stack-ups to 3, 4 and 5 come twice (the stack-up and
+// a refresh at the same time), refreshes carry no stack; the casts view holds the casts
+const SUNDER_AT = [61000, 62500, 64000, 65500, 67000, 68500];
+const SUNDER = SUNDER_AT.flatMap((timestamp, i) => {
+    const hit = { sourceID: 1, targetID: 50, targetInstance: 1, timestamp };
+    const refresh = { ...hit, type: "refreshdebuff" };
+    if (i === 0) return [{ ...hit, type: "applydebuff" }];
+    if (i === 5) return [refresh];
+    return i >= 2 ? [{ ...hit, type: "applydebuffstack", stack: i + 1 }, refresh] : [{ ...hit, type: "applydebuffstack", stack: i + 1 }];
+});
+const SUNDER_CASTS = SUNDER_AT.map((timestamp) => ({ type: "cast", sourceID: 1, targetID: 50, targetInstance: 1, timestamp }));
+const INTERRUPTS = { entries: [{ entries: [{ guid: 31972, name: "Grip of the Legion", abilityIcon: "grip.jpg", details: [{ name: "Shiv", type: "Rogue", total: 3, abilities: [{ name: "Kick", total: 3 }] }] }] }] };
+const FRIENDLY_FIRE = { entries: [{ name: "Ayla", type: "Mage", total: 1200 }] };
+
 /** What the Forever API answers a key that is not opted into its new rate limits. */
 function keyNotOptedInError() {
     const error = "To use the WoW Forever API, the API key must be opted into the new API rate limits. Visit your profile page to opt in.";
@@ -78,7 +101,20 @@ function mockForeverWcl() {
         })),
         getCasts: jest.fn(async (report, start, end, opts) => ({ entries: opts && opts.filter ? POTIONS : ENTRIES })),
         getBuffs: jest.fn(async (report, start, end, opts) => ({ auras: AURAS[opts.sourceid] || [] })),
-        ...Object.fromEntries(["getDebuffs", "getDamageTaken", "getDamageDone", "getHealing", "getDeaths", "getInterrupts", "getEvents", "getAllEvents"].map((n) => [n, jest.fn(unexpected(n))])),
+        // timeline and RPB deaths, boss uptimes, Sunder, RPB interrupts and friendly fire
+        getDeaths: jest.fn(async (report, start, end, opts) => deathsTable(opts)),
+        getDebuffs: jest.fn(async () => ({ auras: BOSS_DEBUFFS })),
+        getAllEvents: jest.fn(async (report, type, start, end, opts) => {
+            if (type === "debuffs" && opts && /Sunder Armor/.test(opts.filter || "")) return SUNDER;
+            if (type === "casts" && opts && /Sunder Armor/.test(opts.filter || "")) return SUNDER_CASTS;
+            throw new Error(`unexpected WCL call for Forever: getAllEvents ${type}`);
+        }),
+        getInterrupts: jest.fn(async () => INTERRUPTS),
+        getDamageDone: jest.fn(async (report, start, end, opts) => {
+            if (opts && opts.targetclass === "player") return FRIENDLY_FIRE;
+            throw new Error("unexpected WCL call for Forever: getDamageDone");
+        }),
+        ...Object.fromEntries(["getDamageTaken", "getHealing", "getEvents"].map((n) => [n, jest.fn(unexpected(n))])),
     };
 }
 

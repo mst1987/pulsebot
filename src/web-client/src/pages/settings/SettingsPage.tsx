@@ -12,6 +12,7 @@ import Segment from "../../components/ui/form/Segment";
 import { useToast } from "../../components/shell/Jobs";
 import SettingsNav, { SettingsLayout } from "./SettingsNav";
 import CategoryMatrix from "./categories/CategoryMatrix";
+import SharedRaidHubs from "./categories/SharedRaidHubs";
 import ConnectionsSection from "./connections/SettingsConnections";
 import AddonsSection from "./connections/AddonsSection";
 import ServerPlansSection from "./connections/ServerPlansSection";
@@ -519,6 +520,7 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                     icon={activeSection.icon}
                     crumb={activeCrumb}
                 />
+                <SharedRaidHubs channels={data.channels || []} />
                 {closing && <CategoryCloseDialog category={closing} onCancel={() => setClosing(null)} onClosed={afterClose} />}
                 {switching && (
                     <CategorySwitchDialog

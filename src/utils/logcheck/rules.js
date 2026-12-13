@@ -11,10 +11,12 @@
 // before (test/utils/logcheck/report.golden.test.js).
 //
 // WoW Forever is a rule set of its own: the nine Classic classes with their
-// specs, and three checks - gear (enchants per spec, empty slots; Classic has no
-// sockets), consumables (one flask, elixirs stack) and potions. Every other
-// analyzer stays out until its data is there (`leftOut` says why, `missing`
-// what it needs), and its tables are null. Whether the log check may read a
+// specs, the checks gear (enchants per spec, empty slots; Classic has no
+// sockets), consumables (one flask, elixirs stack) and potions, plus the fight
+// timeline, Sunder, the boss uptimes and the RPB parts in `rpbParts` (deaths,
+// interrupts, friendly fire, validation). Every other analyzer stays out until
+// its data is there (`leftOut` says why, `missing` what it needs), and its
+// tables are null. Whether the log check may read a
 // version at all is decided in services/logcheck/logVersion.js: rules ready AND
 // a Warcraft-Logs site known (logcheckCapability).
 //
@@ -44,16 +46,24 @@ const CLA_ANALYZER_KEYS = [
 const RPB_ANALYZER = "rpb";
 const ALL_ANALYZERS = [...CLA_ANALYZER_KEYS, RPB_ANALYZER];
 
+/**
+ * The parts of the RPB (rpb/index.js) a rule set can switch on one by one:
+ * roles from the boss summaries, the per-player cast tables (usage, activity),
+ * avoidable and reflected damage, friendly fire, deaths, interrupts and the
+ * log validation. Only roles, usage, activity, avoidable, reflected and the
+ * trash requirements of the validation read the TBC tables (rpbData).
+ */
+const RPB_PARTS = ["roles", "usage", "activity", "avoidable", "reflected", "friendlyFire", "deaths", "interrupts", "validation"];
+
+// What of the RPB runs for WoW Forever: the parts that read nothing of TBC's tables.
+const FOREVER_RPB_PARTS = ["friendlyFire", "deaths", "interrupts", "validation"];
+
 // The analyzers WoW Forever leaves out, and why.
 const FOREVER_LEFT_OUT = {
     drums: "Trommeln gibt es erst ab TBC.",
-    totems: "Totem der beruhigenden Winde, Windzorn und Anmut der Luft stapeln in Forever nicht mehr: kein Totem-Twisting, die Auswertung misst genau das.",
+    totems: "Totems wirken in Forever anders als in Classic und TBC (Windfury zum Beispiel, und sie stapeln nicht mehr): die Auswertung leitet Windfury und Twisting aus den TBC-Totems ab, das passt hier nicht.",
     shadowResi: "Der Schattenwiderstand gilt Mutter Shahraz im Schwarzen Tempel (TBC).",
-    rpb: "Die RPB-Tabellen sind TBC-Daten: Zauber-Ränge, Tempowertung, Kalecgos, Trash-Anforderungen der TBC-Raids.",
-    sunder: "Die Rüstungs-Debuffs sind mit TBC-Rängen und -Stapeln hinterlegt.",
-    bossUptimes: "Debuff-Zeiten rechnen mit den Raid-Debuffs der TBC.",
-    timeline: "Der Kampfverlauf liest Buffs, Debuffs und Cooldowns aus den TBC-Tabellen.",
-    fightSeries: "Die Verlaufskurven gehören zum Kampfverlauf.",
+    fightSeries: "Die Verlaufskurven brauchen die v2-API von Warcraft Logs, die für Forever nicht offen ist.",
     raidDebuffs: "Für Forever sind noch keine Raid-Debuffs hinterlegt.",
     cooldowns: "Für Forever sind noch keine Cooldowns und Schmuckstücke hinterlegt.",
     mechanics: "Vermeidbarer Schaden ist je Boss hinterlegt, für Forever noch für keinen.",
@@ -69,6 +79,9 @@ const FOREVER_MISSING = [
     "Heiler-Auren und Mana-Quellen der Classic-Zeit",
     "Klassen-Cooldowns, Schmuckstücke und Ingenieurskunst mit Classic-IDs",
     "Vermeidbarer Schaden je Forever-Boss",
+    "Totem-Mechanik von Forever (Windfury und Co.) aus echten Logs",
+    "Zauber, Cooldowns und Zauberzeiten je Klasse für Nutzung und Aktivität der RPB",
+    "Trash-Anforderungen der Forever-Raids für die Log-Prüfung",
 ];
 
 const RPB_ROLE_OF_BUFF_ROLE = { tank: "Tank", healer: "Healer", caster: "Caster", melee: "Physical" };
@@ -153,8 +166,9 @@ function specRole(classDef, counts) {
  * @param {object} [o.leftOut]  analyzer key → why it does not run
  * @param {string} [o.apiSite]  the v1 site the log check asks, fixed by the rule set; "" = the
  *   Warcraft-Logs site of the version's settings (logVersion.wclApiSite)
+ * @param {string[]} [o.rpbParts]  keys of RPB_PARTS that run when the RPB does; all of them by default
  */
-function makeRuleSet({ versionId, label = "", classDefs, analyzers, ready = false, data = {}, missing = [], leftOut = {}, apiSite = "" }) {
+function makeRuleSet({ versionId, label = "", classDefs, analyzers, ready = false, data = {}, missing = [], leftOut = {}, apiSite = "", rpbParts = RPB_PARTS }) {
     const set = {
         versionId,
         label,
@@ -164,6 +178,7 @@ function makeRuleSet({ versionId, label = "", classDefs, analyzers, ready = fals
         classDefs,
         // kept in the order report.js runs them, whatever order was handed in
         analyzers: ALL_ANALYZERS.filter((k) => analyzers.includes(k)),
+        rpbParts: Object.freeze(RPB_PARTS.filter((k) => rpbParts.includes(k))),
         data,
         missing,
         leftOut,
@@ -234,9 +249,13 @@ const FOREVER = makeRuleSet({
         excludedEncounterIds: [],
         hasteRatingPerPercent: null,
         bloodlust: null,
+        // how a real Forever log writes Sunder Armor (buffs/sunder.js): refreshes without
+        // a stack count, stack-ups doubled by a refresh, debuff events naming the owner
+        sunderLog: Object.freeze({ refreshKeepsStack: true, skipPairedRefresh: true, creditCaster: true }),
     }),
     missing: FOREVER_MISSING,
     leftOut: FOREVER_LEFT_OUT,
+    rpbParts: FOREVER_RPB_PARTS,
 });
 
 const RULE_SETS = { tbc: TBC, forever: FOREVER };
@@ -259,6 +278,6 @@ function analyzersFor(versionId) {
 }
 
 module.exports = {
-    CLA_ANALYZER_KEYS, RPB_ANALYZER, ALL_ANALYZERS, FOREVER_LEFT_OUT, FOREVER_MISSING,
+    CLA_ANALYZER_KEYS, RPB_ANALYZER, ALL_ANALYZERS, RPB_PARTS, FOREVER_RPB_PARTS, FOREVER_LEFT_OUT, FOREVER_MISSING,
     logcheckRules, analyzersFor, makeRuleSet, classicRole, specRole,
 };

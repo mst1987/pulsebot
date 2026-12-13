@@ -18,7 +18,7 @@ const { ZONE_TAGS } = require("../../../src/utils/logcheck/rpb/validate");
 const gameVersions = require("../../../src/config/gameVersions");
 
 const NINE = ["Druid", "Hunter", "Mage", "Paladin", "Priest", "Rogue", "Shaman", "Warlock", "Warrior"];
-const FOREVER_RUNS = ["consumables", "potions"];
+const FOREVER_RUNS = ["consumables", "potions", "sunder", "bossUptimes", "timeline", "rpb"];
 
 describe("utils/logcheck/rules — the rule sets", () => {
     it("names the CLA analyzers report.js runs, in its order", () => {
@@ -50,6 +50,11 @@ describe("utils/logcheck/rules — TBC is today's modules, unchanged", () => {
         expect(tbc.missing).toEqual([]);
     });
 
+    it("runs every RPB part", () => {
+        expect([...tbc.rpbParts]).toEqual([...rules.RPB_PARTS]);
+        expect(Object.isFrozen(tbc.rpbParts)).toBe(true);
+    });
+
     it("knows the nine classes of its rule set", () => {
         expect([...tbc.classes].sort()).toEqual(NINE);
     });
@@ -72,7 +77,7 @@ describe("utils/logcheck/rules — TBC is today's modules, unchanged", () => {
     });
 });
 
-describe("utils/logcheck/rules — Forever: gear, consumables and potions", () => {
+describe("utils/logcheck/rules — Forever: gear, consumables, potions and the version-neutral analyzers", () => {
     const forever = rules.logcheckRules("forever");
 
     it("is ready and says what is still missing", () => {
@@ -80,7 +85,7 @@ describe("utils/logcheck/rules — Forever: gear, consumables and potions", () =
         expect(forever.missing.length).toBeGreaterThan(0);
     });
 
-    it("runs consumables and potions, and leaves out every other analyzer with its reason", () => {
+    it("runs consumables, potions, sunder, boss uptimes, the timeline and RPB, and leaves out every other analyzer with its reason", () => {
         expect(rules.analyzersFor("forever")).toEqual(FOREVER_RUNS);
         expect(Object.keys(rules.FOREVER_LEFT_OUT).sort()).toEqual(rules.ALL_ANALYZERS.filter((k) => !FOREVER_RUNS.includes(k)).sort());
         for (const reason of Object.values(rules.FOREVER_LEFT_OUT)) expect(reason).toEqual(expect.any(String));
@@ -103,6 +108,17 @@ describe("utils/logcheck/rules — Forever: gear, consumables and potions", () =
         for (const key of ["raidBuffs", "raidDebuffs", "totems", "healerSpells", "rpb", "drums", "shadowResistance", "zoneTags"]) {
             expect([key, forever.data[key]]).toEqual([key, null]);
         }
+    });
+
+    it("runs only the RPB parts that need no TBC tables", () => {
+        expect([...forever.rpbParts]).toEqual(["friendlyFire", "deaths", "interrupts", "validation"]);
+        for (const part of forever.rpbParts) expect(rules.RPB_PARTS).toContain(part);
+    });
+
+    it("leaves out the totems because the totem mechanic differs, not only the stacking", () => {
+        expect(rules.FOREVER_LEFT_OUT.totems).toMatch(/anders/);
+        expect(rules.FOREVER_LEFT_OUT.totems).toMatch(/Windfury/);
+        expect(rules.FOREVER_LEFT_OUT.raidBuffs).toEqual(expect.any(String));
     });
 
     it("hands back a copy of the analyzer list", () => {

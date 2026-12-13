@@ -44,6 +44,25 @@ describe("web/report/panels/debuffs", () => {
             expect(html).toContain("<b class=\"high\">0 %</b>");
         });
 
+        it("hides a debuff column nobody applied on any boss", () => {
+            const html = renderBossUptimesPanel({
+                metrics: [{ key: "sunder", label: "Sunder" }, { key: "expose", label: "Expose Armor" }],
+                rows: [{ boss: "Gruul", kill: true, sunder: 98, expose: 0 }, { boss: "Maulgar", kill: true, sunder: 90 }],
+            });
+            expect(html).toContain("<th data-tip=\"Sunder\"");
+            expect(html).not.toContain("Expose Armor");
+            expect((html.match(/<td>/g) || []).length).toBe(4);
+        });
+
+        it("keeps every column when nothing was applied at all", () => {
+            const html = renderBossUptimesPanel({
+                metrics: [{ key: "sunder", label: "Sunder" }, { key: "expose", label: "Expose Armor" }],
+                rows: [{ boss: "Gruul", kill: true }],
+            });
+            expect(html).toContain("<th data-tip=\"Sunder\"");
+            expect(html).toContain("<th data-tip=\"Expose Armor\"");
+        });
+
         it("says so when rows exist but metrics are missing, instead of throwing (#483)", () => {
             expect(renderBossUptimesPanel({ rows: [{ boss: "Gruul", kill: true }] })).toBe("<div class=\"empty\">Keine Boss-Daten gefunden.</div>");
             expect(renderBossUptimesPanel({ rows: [{ boss: "Gruul", kill: true }], metrics: [] })).toBe("<div class=\"empty\">Keine Boss-Daten gefunden.</div>");

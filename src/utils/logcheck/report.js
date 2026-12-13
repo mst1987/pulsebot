@@ -240,7 +240,7 @@ const CLA_ANALYZERS = [
     { key: "drums", run: (c) => analyzeDrums(c.wcl, c.reportId, c.fights) },
     { key: "potions", run: (c) => analyzePotions(c.wcl, c.reportId, c.fights, c.rules) },
     { key: "shadowResi", run: (c) => analyzeShadowResi(c.table, c.fights, c.rules) },
-    { key: "sunder", run: (c) => analyzeSunder(c.wcl, c.reportId, c.fights, c.idToPlayer) },
+    { key: "sunder", run: (c) => analyzeSunder(c.wcl, c.reportId, c.fights, c.idToPlayer, c.rules.data.sunderLog || {}) },
     { key: "bossUptimes", run: (c) => analyzeBossUptimes(c.wcl, c.reportId, c.fights) },
     // The time axis every fight chart draws on: fight bounds and deaths now,
     // debuff/totem/cooldown bands from the analyzers that build on it.

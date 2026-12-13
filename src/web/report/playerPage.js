@@ -12,6 +12,8 @@ const { ROLE_LABEL, reportContext } = require("./context");
 const { consumableWords } = require("./panels/consumables");
 const { sendDialog, raiderSections } = require("./raiderView");
 const { formatGermanDateTime } = require("../../utils/time");
+const { recordVersion } = require("../../services/logcheck/logVersion");
+const { renderForeverRaider } = require("./forever/raiderPage");
 
 /**
  * The player page: the same raider card as in Sicht Raider, opened, with the
@@ -65,8 +67,13 @@ function playerKpis(ctx, p) {
     const deaths = ctx.fights.reduce((n, f) => n + (f.deaths || []).filter((d) => d.name === name).length, 0);
     const mech = ctx.mechByName.get(name);
     const avoidable = mech ? mech.avoidableDeaths || 0 : ctx.fights.reduce((n, f) => n + (f.deaths || []).filter((d) => d.name === name && d.avoidable).length, 0);
-    if (ctx.fights.length || mech) {
-        out.push(kpi("ability_creature_cursed_05", "Tode", String(mech ? mech.deaths || 0 : deaths), avoidable ? { text: `${avoidable} vermeidbar`, bad: true } : null, avoidable ? "high" : deaths ? "medium" : "good", "", "Tode in allen Boss-Kämpfen", "Vermeidbar: der Todesstoß kam von einer Mechanik, der man ausweichen kann."));
+    // a version without avoidable-damage tables (Forever): the RPB counts trash
+    // deaths too, the same count as the raider card's Fehler (raiderView.raiderErr)
+    const dmg = ctx.rpbDmgByName.get(name);
+    const withTrash = !mech && !!dmg && !!(report.rpb && report.rpb.damage && report.rpb.damage.abilities === null);
+    const nDeaths = mech ? mech.deaths || 0 : withTrash ? Math.max(deaths, dmg.deaths || 0) : deaths;
+    if (ctx.fights.length || mech || withTrash) {
+        out.push(kpi("ability_creature_cursed_05", "Tode", String(nDeaths), avoidable ? { text: `${avoidable} vermeidbar`, bad: true } : null, avoidable ? "high" : nDeaths ? "medium" : "good", "", withTrash ? "Tode in allen Kämpfen, Boss und Trash" : "Tode in allen Boss-Kämpfen",!ctx.ran || ctx.ran.has("mechanics") ? "Vermeidbar: der Todesstoß kam von einer Mechanik, der man ausweichen kann." : ""));
     }
     const cons = ctx.consByName.get(name);
     const issues = ((ctx.gearByName.get(name) || {}).issues || p.issues || []);
@@ -146,8 +153,15 @@ function playerFightTable(ctx, p) {
  * boss with the chart in a dialog; Vorbereitung / Leistung / Fehler as
  * collapsed area heads with one badge each.
  */
-/** The page in the links of the report's version (widgets.withReportVersion, #746). */
-function renderPlayerPage(report, idx, user) {
+/**
+ * The page in the links of the report's version (widgets.withReportVersion, #746).
+ * A Forever report gets its own raider page (forever/raiderPage.js) unless
+ * ?ansicht=klassisch asks for this one.
+ */
+function renderPlayerPage(report, idx, user, opts = {}) {
+    if (recordVersion(report) === "forever" && opts.ansicht !== "klassisch") {
+        return withReportVersion(report, () => renderForeverRaider(report, idx, user));
+    }
     return withReportVersion(report, () => renderPlayerPageIn(report, idx, user));
 }
 

@@ -6,21 +6,44 @@
 const rpbData = require("../../../config/data/rpbData");
 const { logcheckRules } = require("../rules");
 
-const { EXCLUDED_ENCOUNTER_ID, HASTE_RATING_PER_PERCENT } = rpbData;
+const { HASTE_RATING_PER_PERCENT } = rpbData;
 
 const TBC_RULES = logcheckRules("tbc");
 
 // The roles the RPB groups its whole breakdown by.
 const ROLES = ["Tank", "Healer", "Caster", "Physical"];
 
-/** WCL filter expression excluding Kalecgos, which the RPB drops from every number. */
-const EXCLUDE_KALECGOS = `encounterid != ${EXCLUDED_ENCOUNTER_ID}`;
+/**
+ * The encounters the RPB drops from every number, read from the rule set
+ * (rules.data.excludedEncounterIds): TBC drops Kalecgos, WoW Forever nothing.
+ * `filter` is the WCL filter expression for them, "" when none is excluded.
+ *
+ * @param {object} [rules]  the report's rule set; TBC without one
+ * @returns {{ ids: number[], filter: string }}
+ */
+function exclusionOf(rules = TBC_RULES) {
+    const ids = ((rules && rules.data && rules.data.excludedEncounterIds) || []).slice();
+    return Object.freeze({ ids, filter: ids.map((id) => `encounterid != ${id}`).join(" AND ") });
+}
 
-/** Boss fights of a report, minus the excluded encounter. */
-function bossFights(fights) {
-    return (fights.fights || []).filter(
-        (f) => f.boss > 0 && !String(f.boss).endsWith(String(EXCLUDED_ENCOUNTER_ID)),
-    );
+const TBC_EXCLUSION = exclusionOf(TBC_RULES);
+
+/** WCL filter expression excluding Kalecgos, which the TBC RPB drops from every number. */
+const EXCLUDE_KALECGOS = TBC_EXCLUSION.filter;
+
+/** WCL table options with the exclusion's filter appended; unchanged when nothing is excluded. */
+function withExclusion(opts, excluded = TBC_EXCLUSION) {
+    return excluded.filter ? { ...opts, filter: excluded.filter } : opts;
+}
+
+/** Whether a fight's encounter is excluded (Anniversary ids carry an offset, hence the suffix match). */
+function isExcluded(boss, excluded = TBC_EXCLUSION) {
+    return excluded.ids.some((id) => String(boss || 0).endsWith(String(id)));
+}
+
+/** Boss fights of a report, minus the excluded encounters. */
+function bossFights(fights, excluded = TBC_EXCLUSION) {
+    return (fights.fights || []).filter((f) => f.boss > 0 && !isExcluded(f.boss, excluded));
 }
 
 /** Trash fights (boss === 0). */
@@ -29,13 +52,13 @@ function trashFights(fights) {
 }
 
 /**
- * Total combat time in ms across the fights the report covers, excluding Kalecgos.
+ * Total combat time in ms across the fights the report covers, minus the excluded encounters.
  * The RPB divides its "seconds active" by this to get the relative activity.
  */
-function totalFightTime(fights, { bossesOnly = false } = {}) {
-    const list = bossesOnly ? bossFights(fights) : (fights.fights || []).filter(
-        (f) => !String(f.boss || 0).endsWith(String(EXCLUDED_ENCOUNTER_ID)),
-    );
+function totalFightTime(fights, { bossesOnly = false, excluded = TBC_EXCLUSION } = {}) {
+    const list = bossesOnly
+        ? bossFights(fights, excluded)
+        : (fights.fights || []).filter((f) => !isExcluded(f.boss, excluded));
     return list.reduce((sum, f) => sum + Math.max(0, f.end_time - f.start_time), 0);
 }
 
@@ -121,6 +144,8 @@ function hasteDivisor(hasteRating) {
 module.exports = {
     ROLES,
     EXCLUDE_KALECGOS,
+    exclusionOf,
+    withExclusion,
     bossFights,
     trashFights,
     totalFightTime,

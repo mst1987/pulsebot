@@ -104,11 +104,13 @@ function onMessageDelete({ channelId, messageId }, { now = Date.now() } = {}) {
     const orgaHub = require("../orgaHub/orgaHub").onHubMessageDeleted(id, { delayMs: REDRAW_DELAY_MS });
     // a category's raid overview (/createoverview): placed by hand, so forgotten, not posted again
     const raidOverview = require("../events/overview/raidOverview").onOverviewMessageDeleted(id);
+    // a shared raid hub (raidHubPanel.js): placed by the orga, so forgotten; posted again from the web
+    const raidHub = require("../signups/raidHubPanel").onHubMessageDeleted(id);
     // the addon download centre: posted anew by its redraw
     const addonCenter = require("../addons/addonCenter").onCenterMessageDeleted(id, { delayMs: REDRAW_DELAY_MS });
     // a roster's posted picture: deleting it ends it, so forgotten, not posted again
     const rosterImage = rosterStore.forgetImagePostByMessage(id);
-    return { redrawn, setupCleared, overview, orgaHub, raidOverview, addonCenter, rosterImage, channelId: String(channelId || "") };
+    return { redrawn, setupCleared, overview, orgaHub, raidOverview, raidHub, addonCenter, rosterImage, channelId: String(channelId || "") };
 }
 
 /** Hook both into the bot client (bot.js). */

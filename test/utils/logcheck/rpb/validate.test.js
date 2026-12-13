@@ -144,4 +144,19 @@ describe("rpb/validate analyzeValidation", () => {
         const wcl = { getDeaths: jest.fn(async () => { throw new Error("boom"); }) };
         expect(await analyzeValidation(wcl, "rep", fights)).toBeNull();
     });
+
+    describe("without trash requirements on file (Forever)", () => {
+        test("counts the bosses only, asks no death table and passes no verdict", async () => {
+            const wcl = { getDeaths: jest.fn(async () => ({ entries: [] })) };
+            const result = await analyzeValidation(wcl, "rep", fights, { trashRequirements: false });
+            expect(wcl.getDeaths).not.toHaveBeenCalled();
+            expect(result).toMatchObject({ requirements: [], valid: null, bossesKilled: 1, bossesTotal: 2, requirementsOnFile: false });
+            expect(result.note).toMatch(/keine Trash-Anforderungen hinterlegt/);
+        });
+
+        test("returns null without boss fights", async () => {
+            const wcl = { getDeaths: jest.fn() };
+            expect(await analyzeValidation(wcl, "rep", { zone: 1010, fights: [] }, { trashRequirements: false })).toBeNull();
+        });
+    });
 });

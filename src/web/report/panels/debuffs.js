@@ -37,11 +37,24 @@ function uptimeCell(v) {
     return barPct(Number(v) || 0);
 }
 
+/**
+ * The boss-uptime metrics worth showing: a debuff nobody applied on any boss (e.g.
+ * Expose Armor without a rogue on it) is left out; with nothing applied at all,
+ * every metric stays.
+ */
+function appliedMetrics(data) {
+    const all = (data && data.metrics) || [];
+    const rows = (data && data.rows) || [];
+    const seen = all.filter((m) => rows.some((r) => (r[m.key] || 0) > 0));
+    return seen.length ? seen : all;
+}
+
 function renderBossUptimesPanel(data) {
     if (!data || !data.rows || data.rows.length === 0 || !data.metrics || data.metrics.length === 0) return "<div class=\"empty\">Keine Boss-Daten gefunden.</div>";
-    const head = data.metrics.map((m) => `<th data-tip="${esc(m.label)}" data-tip-sub="Debuff-Uptime pro Boss-Kampf in % der Kampfdauer. Ab 95 % grün, ab 70 % gelb.">${esc(m.label)}</th>`).join("");
+    const metrics = appliedMetrics(data);
+    const head = metrics.map((m) => `<th data-tip="${esc(m.label)}" data-tip-sub="Debuff-Uptime pro Boss-Kampf in % der Kampfdauer. Ab 95 % grün, ab 70 % gelb.">${esc(m.label)}</th>`).join("");
     const body = data.rows.map((r) => {
-        const cells = data.metrics.map((m) => `<td>${uptimeCell(r[m.key] || 0)}</td>`).join("");
+        const cells = metrics.map((m) => `<td>${uptimeCell(r[m.key] || 0)}</td>`).join("");
         const boss = r.kill ? esc(r.boss) : `${esc(r.boss)} <span class="sritems">(Wipe)</span>`;
         return `<tr><td>${boss}</td>${cells}</tr>`;
     }).join("");
@@ -127,5 +140,5 @@ function renderRaidDebuffsPanel(raidDebuffs, timeline) {
 }
 
 module.exports = {
-    SUNDER_HOW, DEBUFFS_HOW, renderSunderPanel, uptimeCell, renderBossUptimesPanel, renderRaidDebuffsPanel,
+    SUNDER_HOW, DEBUFFS_HOW, renderSunderPanel, uptimeCell, appliedMetrics, renderBossUptimesPanel, renderRaidDebuffsPanel,
 };
