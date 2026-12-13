@@ -344,7 +344,8 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 .wclg { margin-top: 18px; }
 .wclg-table { min-width: 860px; }
 .wclg-table input { width: 100%; min-width: 120px; }
-.wclg-table select { min-width: 90px; }
+/* the interval reads "alle 15 Min." / "every 1 h" in full, the channel names keep their room */
+.wclg-table select { min-width: 132px; }
 .wclg-table .cell-act { white-space: nowrap; text-align: right; }
 .wclg-table .cell-act > * + * { margin-left: 6px; }
 .wclg-last { white-space: nowrap; color: var(--muted); }
