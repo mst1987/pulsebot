@@ -26,13 +26,14 @@
 
 /* ---- form controls inside the page's own field wrappers ---- */
 .set-field input:not([type=checkbox]):not([type=radio]), .dlg-field input:not([type=checkbox]):not([type=radio]),
-.cat-detail input, .rch-row input, .inline-add input, .secret-row input {
+.cat-detail input, .rch-row input, .inline-add input, .secret-row input, .raid-hubs input:not([type=checkbox]):not([type=radio]) {
     width: 100%; min-height: var(--ctl-h); padding: 8px 12px; background-color: var(--bg); color: var(--text);
     border: 1px solid var(--line); border-radius: var(--ctl-radius); font: inherit; font-size: 14px; line-height: 1.35;
     transition: border-color .15s ease, box-shadow .15s ease;
 }
 .set-field input.mono, .dlg-field input.mono, .cat-detail input.mono, .secret-row input.mono, .inline-add input.mono { font-family: var(--font-mono); font-size: 13.5px; }
-.set-field input:focus, .dlg-field input:focus, .cat-detail input:focus, .rch-row input:focus, .inline-add input:focus, .secret-row input:focus {
+.set-field input:focus, .dlg-field input:focus, .cat-detail input:focus, .rch-row input:focus, .inline-add input:focus, .secret-row input:focus,
+.raid-hubs input:focus {
     border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft), 0 0 18px -6px var(--accent);
 }
 .set-field input:disabled, .secret-row input:disabled { opacity: .6; background-color: var(--panel2); }
@@ -753,3 +754,29 @@ tr.perm-foreign .perm-who-label { color: var(--muted); }
 .rh-server-form { padding: 14px 16px 4px; display: flex; flex-direction: column; gap: 14px; }
 .rh-server-form input.mono { max-width: 440px; width: 100%; }
 .cat-source-fixed { font-weight: 600; color: var(--text); }
+
+/* Shared raid hubs (SharedRaidHubs): a table of the hubs, the editor folded open below a row. */
+.raid-hubs { margin-top: 28px; display: flex; flex-direction: column; gap: 12px; }
+.raid-hubs > .note { margin: 0; }
+.raid-hubs-table td.raid-hubs-expand { width: 1%; text-align: right; }
+/* the categories may be long single words (a category id as fallback): break them, never widen the table */
+.raid-hubs-table tbody tr:not(.raid-hubs-detail) > td:nth-child(2) { overflow-wrap: anywhere; }
+.raid-hubs-table tr.raid-hubs-detail > td { background: var(--panel2); }
+.raid-hubs-table tr.raid-hubs-detail:hover > td { background: var(--panel2); }
+/* width 0 + min-width 100%: the editor adds nothing to the table's min-content width (long channel
+   names, link inputs) and still fills the cell, so it can never push the table past its scroll box. */
+.raid-hub-edit { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 8px; width: 0; min-width: 100%; }
+.raid-hub-field { display: flex; flex-direction: column; gap: 6px; }
+.raid-hub-field > label, .raid-hub-field > span { font-size: var(--fs-label); color: var(--muted); font-weight: 600; }
+.raid-hub-field > input { max-width: 320px; }
+.raid-hub-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.raid-hub-new { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding-top: 12px; border-top: 1px solid var(--line); }
+.raid-hub-new > input { width: 100%; max-width: 320px; }
+/* a phone: the editor takes the full width under its row, every field below the other */
+@media (max-width: 640px) {
+    .raid-hubs-table tr.raid-hubs-detail > td { padding-left: 8px; padding-right: 8px; }
+    .raid-hub-field > input, .raid-hub-new > input { max-width: none; }
+    .raid-hub-edit .cat-panel { flex-direction: column; align-items: stretch; }
+    .raid-hub-edit .cat-panel > select { width: 100%; flex: 0 0 auto; }
+    .raid-hub-edit .cat-panel-state { flex-wrap: wrap; }
+}
