@@ -71,10 +71,6 @@
             "label": "Links & realm",
             "crumb": "Game version · this server's armory, logs and realm"
         },
-        "dungeons": {
-            "label": "Dungeon best times",
-            "crumb": "Modules · guild records from the LevelHelper addon"
-        },
         "addons": {
             "label": "Addons",
             "crumb": "Modules · addon downloads"
@@ -110,7 +106,7 @@
         "kickerNoServer": "System · no server chosen",
         "kickerAll": "All servers",
         "infoSub": "All values are stored in the database and apply without a bot restart.\nYou get IDs in Discord with a right-click → \"Copy ID\" (developer mode).",
-        "infoSubAll": "What every server shares: the servers and their links, connections, game versions, dungeons, addons and plans. Full admins only.\nAll values are stored in the database and apply without a bot restart.",
+        "infoSubAll": "What every server shares: the servers and their links, connections, game versions, addons and plans. Full admins only.\nAll values are stored in the database and apply without a bot restart.",
         "navAria": "Settings sections",
         "permView": {
             "areas": "Areas",
@@ -295,10 +291,7 @@
         "discordVisuals": "Pictures in bot messages · {name} {state}",
         "on": "on",
         "off": "off",
-        "signupCharacters": "{name} · characters per signup → {count}",
-        "dungeonRecordsOn": "Post guild records: on",
-        "dungeonRecordsOff": "Post guild records: off",
-        "dungeonRecordsChannel": "Channel for guild records"
+        "signupCharacters": "{name} · characters per signup → {count}"
     },
     "lootTool": {
         "none": "none"
@@ -1459,8 +1452,7 @@
             "softres": "Softres",
             "armory": "Armory lookup",
             "wowheadLinks": "Wowhead links",
-            "raidplanCatalog": "Raid plan catalog",
-            "dungeonTimes": "Dungeon best times"
+            "raidplanCatalog": "Raid plan catalog"
         },
         "featureSub": {
             "logcheck": "Evaluating Warcraft Logs reports.",
@@ -1470,8 +1462,7 @@
             "softres": "Creating a softres list on the raid page.",
             "armory": "Fetching gear and character data from Battle.net.",
             "wowheadLinks": "Links to Wowhead for items and spells.",
-            "raidplanCatalog": "The catalog's mobs and spells in the raid plan.",
-            "dungeonTimes": "Dungeon best times from the LevelHelper addon: per character in \"My profile\", the Dungeon best times page, /bestzeiten and the posts of new guild records. Switched off, all of that is gone; the upload from the addon keeps running."
+            "raidplanCatalog": "The catalog's mobs and spells in the raid plan."
         },
         "reason": {
             "disabled": "Switched off for {version}.",
@@ -1487,8 +1478,7 @@
             "armory_not_configured": "Armory for {version} not set up (region, realm, namespace).",
             "armory_not_configured_realmless": "Armory for {version} not set up (region, namespace).",
             "no_wowhead_path": "No Wowhead path set for {version}.",
-            "no_catalog_entries": "No catalog entries for {version}.",
-            "no_dungeon_times": "No dungeon best times for {version} (no LevelHelper)."
+            "no_catalog_entries": "No catalog entries for {version}."
         }
     },
     "versionLaunch": {
@@ -1728,14 +1718,6 @@
         "defaultText": "No server picked: this applies to every server without its own switches, new servers too.",
         "defaultOnlyAdmins": "Only full admins change the default.",
         "noneOn": "all off"
-    },
-    "dungeonRecords": {
-        "post": "Post new guild records",
-        "postTip": "A gold run that is now the fastest of its dungeon goes into the channel as a card. Only runs of the last three days, at most three per upload.",
-        "channel": "Channel for guild records",
-        "channelSub": "The bot posts every new guild record here, in the bot language.",
-        "noChannel": "Without a channel nothing is posted.",
-        "featureOff": "Dungeon best times are on for no visible game version: the page and /bestzeiten are off, nothing is posted. Switch them on under Settings → Game version."
     },
     "wclGuilds": {
         "title": "Warcraft Logs guild",

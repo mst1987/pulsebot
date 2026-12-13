@@ -229,7 +229,6 @@ describe("PATCH /api/settings as the rank: what stays with full admins", () => {
         ["mainVersion", "classic"],
         ["hideOtherVersions", true],
         ["versionSettings", { classic: { x: 1 } }],
-        ["dungeonRecords", { post: true }],
         ["guildId", OWN],
         ["versionLaunch", {}],
         ["serverPlans", { [OWN]: "pro" }],
@@ -473,7 +472,7 @@ describe("GET /api/settings as the rank", () => {
     it("sees nothing global and nothing of the other server", async () => {
         const data = dataOf(await send(await rank(), "GET", "/api/settings"));
         for (const key of ["servers", "adminRoles", "roleOrigins", "raidhelper"]) expect(Object.keys(data[key] || {})).toEqual([]);
-        for (const key of ["adminRoleIds", "anthropic", "warcraftlogsV2", "github", "twitch", "discordServers", "wclGuilds", "roleSync", "raidhelperServerId", "addonDownloads", "versionLaunch", "dungeonRecords", "guildId"]) {
+        for (const key of ["adminRoleIds", "anthropic", "warcraftlogsV2", "github", "twitch", "discordServers", "wclGuilds", "roleSync", "raidhelperServerId", "addonDownloads", "versionLaunch", "guildId"]) {
             expect(data.config[key]).toBeUndefined();
         }
         expect(data.config.blizzard).toEqual({});

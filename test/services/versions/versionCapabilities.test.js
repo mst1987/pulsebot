@@ -32,14 +32,11 @@ const states = (versionId, cfg) => Object.fromEntries(
 );
 
 describe("services/versions/versionCapabilities — the matrix", () => {
-    it("has TBC do everything but the dungeon best times (no LevelHelper on its client)", () => {
-        expect(states("tbc", config())).toEqual({
-            ...Object.fromEntries(VERSION_FEATURES.map((f) => [f, "an"])),
-            dungeonTimes: "nicht möglich (no_dungeon_times)",
-        });
+    it("has TBC do everything", () => {
+        expect(states("tbc", config())).toEqual(Object.fromEntries(VERSION_FEATURES.map((f) => [f, "an"])));
     });
 
-    it("has Forever do only the BiS hand lists, the Wowhead links and the dungeon best times today, each other feature with its reason", () => {
+    it("has Forever do only the BiS hand lists and the Wowhead links today, each other feature with its reason", () => {
         expect(states("forever", config())).toEqual({
             // its rules stand, its Warcraft-Logs site is the orga's to set
             logcheck: "nicht möglich (no_site)",
@@ -52,7 +49,6 @@ describe("services/versions/versionCapabilities — the matrix", () => {
             armory: "nicht möglich (armory_not_configured_realmless)",
             wowheadLinks: "an",
             raidplanCatalog: "nicht möglich (no_catalog_entries)",
-            dungeonTimes: "an",
         });
         const logcheck = caps.featureState("forever", "logcheck", { config: config() });
         expect(logcheck.message).toBe("Für WoW Forever ist keine Warcraft-Logs-Seite eingetragen.");
@@ -77,13 +73,12 @@ describe("services/versions/versionCapabilities — the matrix", () => {
     });
 
     it("turns a switched-off feature into one that is off with its own hint", () => {
-        // every feature TBC can have (the dungeon best times are Forever's, see below)
-        for (const f of VERSION_FEATURES.filter((x) => x !== "dungeonTimes")) {
+        for (const f of VERSION_FEATURES) {
             const s = caps.featureState("tbc", f, { config: OFF });
             expect(s).toMatchObject({ possible: true, enabled: false, on: false, reason: "disabled" });
             expect(s.message).toMatch(/ist für TBC Anniversary ausgeschaltet \(Einstellungen → Spielversion\)\.$/);
         }
-        expect(caps.featureState("forever", "dungeonTimes", { config: config({}, { disabled: ["dungeonTimes"] }) }))
+        expect(caps.featureState("forever", "wowheadLinks", { config: config({}, { disabled: ["wowheadLinks"] }) }))
             .toMatchObject({ possible: true, enabled: false, on: false, reason: "disabled" });
         // a feature that is not possible keeps its own reason, switched off or not
         const off = caps.featureState("forever", "raidSheet", { config: config({}, { disabled: ["raidSheet"] }) });
@@ -91,22 +86,21 @@ describe("services/versions/versionCapabilities — the matrix", () => {
     });
 
     it("names the features on for at least one version (the menu's versionFeature)", () => {
-        expect(caps.featuresOnAnywhere({ config: config() })).toContain("dungeonTimes");
-        // switched off for Forever, the only version with dungeon best times: on nowhere
-        const off = caps.featuresOnAnywhere({ config: config({}, { disabled: ["dungeonTimes"] }) });
-        expect(off).not.toContain("dungeonTimes");
+        expect(caps.featuresOnAnywhere({ config: config() })).toContain("armory");
+        // switched off for TBC, the only version with an armory here: on nowhere
+        const off = caps.featuresOnAnywhere({ config: config({ disabled: ["armory"] }) });
+        expect(off).not.toContain("armory");
         expect(off).toContain("wowheadLinks");
         // only the features asked for, in the list's order
-        expect(caps.featuresOnAnywhere({ config: config(), features: ["dungeonTimes", "teleport", "wowheadLinks"] }))
-            .toEqual(["wowheadLinks", "dungeonTimes"]);
-        // only the versions handed in count (the shown ones): TBC alone has no dungeon best times
-        expect(caps.featuresOnAnywhere({ config: config(), versions: ["tbc"] })).not.toContain("dungeonTimes");
-        expect(caps.featuresOnAnywhere({ config: config(), versions: ["tbc", "forever"] })).toContain("dungeonTimes");
+        expect(caps.featuresOnAnywhere({ config: config(), features: ["raidplanCatalog", "teleport", "wowheadLinks"] }))
+            .toEqual(["wowheadLinks", "raidplanCatalog"]);
+        // only the versions handed in count (the shown ones): Forever alone has no armory here
+        expect(caps.featuresOnAnywhere({ config: config(), versions: ["forever"] })).not.toContain("armory");
+        expect(caps.featuresOnAnywhere({ config: config(), versions: ["tbc", "forever"] })).toContain("armory");
     });
 
     it("knows every versionFeature the menu asks for", () => {
         const asked = require("../../../src/config/menu.json").map((e) => e.versionFeature).filter(Boolean);
-        expect(asked).toContain("dungeonTimes");
         for (const f of asked) expect(VERSION_FEATURES).toContain(f);
     });
 

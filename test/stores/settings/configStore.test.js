@@ -486,13 +486,24 @@ describe("stores/settings/configStore discordVisuals (drawn pictures, a test)", 
     });
 });
 
-describe("stores/settings/configStore dungeonRecords (Neue Gildenrekorde posten)", () => {
-    it("is off by default and merges a saved field over the stored ones", () => {
+describe("stores/settings/configStore a file from before the dungeon best times were removed (13.12.2026)", () => {
+    it("loads without an error, drops the record post and the retired switch, and saves them away", () => {
+        writeFile({
+            dungeonRecords: { post: true, channelId: "123456789012345678" },
+            versionSettings: { forever: { wowheadPath: "forever", disabled: ["dungeonTimes", "softres"] } },
+        });
+        const config = configStore.getConfig();
+        expect(config).not.toHaveProperty("dungeonRecords");
+        expect(config.versionSettings.forever.disabled).toEqual(["softres"]);
+        configStore.saveConfig({ adminRoleIds: ["1"] });
+        const stored = JSON.parse(fs.__store.get(FILE));
+        expect(stored).not.toHaveProperty("dungeonRecords");
+        expect(stored.versionSettings.forever.disabled).toEqual(["softres"]);
+    });
+
+    it("ignores a record post handed to saveConfig (an old browser tab)", () => {
         writeFile({});
-        expect(configStore.getConfig().dungeonRecords).toEqual({ post: false, channelId: "" });
-        configStore.saveConfig({ dungeonRecords: { channelId: "123456789012345678" } });
-        expect(configStore.saveConfig({ dungeonRecords: { post: true } }).dungeonRecords).toEqual({ post: true, channelId: "123456789012345678" });
-        expect(configStore.saveConfig({ dungeonRecords: { channelId: "nope" } }).dungeonRecords).toEqual({ post: true, channelId: "" });
+        expect(configStore.saveConfig({ dungeonRecords: { post: true } })).not.toHaveProperty("dungeonRecords");
     });
 });
 

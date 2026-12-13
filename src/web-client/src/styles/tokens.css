@@ -107,8 +107,6 @@
     --q-uncommon-light: #178a00; --q-epic-light: #7b1fc4;
     /* an enchant on a worn item: the green the game writes it in, a little calmer */
     --enchant: #4fd644;
-    /* Dungeon-Bestzeiten: the three medals of the LevelHelper addon, as small square fields */
-    --medal-gold: #e2b53b; --medal-silver: #c4ccd6; --medal-bronze: #c57f4a;
     /* loot council: a worn item without enchant, the third need step */
     --worn-alert: #e5484d; --lc-need-3: #7f9fcb;
     /* Mein Profil + Kader weekday answers: one calm hue per weekday (the option palette), and its darker shade for text on light */
@@ -208,7 +206,6 @@
         --orga-teal: #0f8f82;
         --archive-ink: #7a5208; --archive-text: #6b5424; --archive-bg: rgba(154, 108, 18, .08); --archive-line: rgba(154, 108, 18, .35);
         --rp-unsaved-ink: #8a5a12; --rp-conflict-ink: #a8322a; --rp-saved-ink: #2b8a3e;
-        --medal-gold: #b88a12; --medal-silver: #8792a0; --medal-bronze: #a5622f;
         /* role group areas (#559): the board stays a dark picture, only the badge's shadow is softer on a light page */
         --rp-area-badge-bg: rgba(18, 22, 26, .92); --rp-area-badge-ink: #f1f3f8; --rp-area-badge-shadow: rgba(0, 0, 0, .3); --rp-area-calm-fill: .33; --rp-area-line: .6;
         --icon-blood: #8e2436; --icon-bronze: #7a5a1c; --icon-arcane: #6a4384; --icon-fel: #2a6a5e;
@@ -250,7 +247,6 @@
     --orga-teal: #0f8f82;
     --archive-ink: #7a5208; --archive-text: #6b5424; --archive-bg: rgba(154, 108, 18, .08); --archive-line: rgba(154, 108, 18, .35);
     --rp-unsaved-ink: #8a5a12; --rp-conflict-ink: #a8322a; --rp-saved-ink: #2b8a3e;
-    --medal-gold: #b88a12; --medal-silver: #8792a0; --medal-bronze: #a5622f;
     /* role group areas (#559): the board stays a dark picture, only the badge's shadow is softer on a light page */
     --rp-area-badge-bg: rgba(18, 22, 26, .92); --rp-area-badge-ink: #f1f3f8; --rp-area-badge-shadow: rgba(0, 0, 0, .3); --rp-area-calm-fill: .33; --rp-area-line: .6;
     --icon-blood: #8e2436; --icon-bronze: #7a5a1c; --icon-arcane: #6a4384; --icon-fel: #2a6a5e;

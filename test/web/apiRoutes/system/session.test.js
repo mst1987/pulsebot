@@ -292,7 +292,7 @@ describe("web/apiRoutes/session", () => {
             expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
             const data = json(res).data;
             // a full admin may look at the menu as a role ("Ansicht als Rolle")
-            expect(data.user).toEqual({ id: "42", name: "Anna", isAdmin: true, isServerAdmin: false, isOrga: true, orgaCategories: [], planFeatures: [], versionFeatures: ["dungeonTimes"], access: fullAccess(), allAccess: fullAccess(), canViewAs: true, audience: expect.any(Object), orgaRoles: [] });
+            expect(data.user).toEqual({ id: "42", name: "Anna", isAdmin: true, isServerAdmin: false, isOrga: true, orgaCategories: [], planFeatures: [], versionFeatures: [], access: fullAccess(), allAccess: fullAccess(), canViewAs: true, audience: expect.any(Object), orgaRoles: [] });
             // a full admin gets who sees every area
             expect(Object.keys(data.user.audience)).toEqual(AREA_IDS);
             expect(data.csrfToken).toBe("csrf-abc");
@@ -311,32 +311,35 @@ describe("web/apiRoutes/session", () => {
             expect(json(res).data.user.planFeatures).toEqual(["test"]);
         });
 
-        it("names the version features of the menu that are on for some version, none while switched off", async () => {
-            auth.getUser.mockReturnValue({ id: "42", name: "Anna", isAdmin: true });
-            let res = mockRes();
-            await handle("/api/session", { method: "GET" }, res);
-            expect(json(res).data.user.versionFeatures).toEqual(["dungeonTimes"]);
-            try {
-                settingsStore.getConfig.mockReturnValue({ versionSettings: { forever: { disabled: ["dungeonTimes"] } } });
+        describe("the version features of the menu (no entry asks for one today: a test entry)", () => {
+            const { MENU } = require("../../../../src/config/menu");
+            const ENTRY = { id: "test-version-feature", versionFeature: "wowheadLinks" };
+            beforeEach(() => MENU.push(ENTRY));
+            afterEach(() => {
+                MENU.splice(MENU.indexOf(ENTRY), 1);
+                settingsStore.getConfig.mockReturnValue({});
+            });
+            const off = ["tbc", "classic", "forever"].reduce((acc, v) => ({ ...acc, [v]: { disabled: ["wowheadLinks"] } }), {});
+
+            it("names those on for some version, none while switched off everywhere", async () => {
+                auth.getUser.mockReturnValue({ id: "42", name: "Anna", isAdmin: true });
+                let res = mockRes();
+                await handle("/api/session", { method: "GET" }, res);
+                expect(json(res).data.user.versionFeatures).toEqual(["wowheadLinks"]);
+                settingsStore.getConfig.mockReturnValue({ versionSettings: off });
                 res = mockRes();
                 await handle("/api/session", { method: "GET" }, res);
                 expect(json(res).data.user.versionFeatures).toEqual([]);
-            } finally {
-                settingsStore.getConfig.mockReturnValue({});
-            }
-        });
+            });
 
-        it("counts only the versions shown: on for a hidden version only, the entry stays hidden", async () => {
-            auth.getUser.mockReturnValue({ id: "42", name: "Anna", isAdmin: true });
-            try {
-                // Forever has the dungeon best times on, but only TBC is shown
-                settingsStore.getConfig.mockReturnValue({ mainVersion: "tbc", hideOtherVersions: true });
+            it("counts only the versions shown: on for a hidden version only, the entry stays hidden", async () => {
+                auth.getUser.mockReturnValue({ id: "42", name: "Anna", isAdmin: true });
+                // Forever and Classic have the Wowhead links on, but only TBC is shown
+                settingsStore.getConfig.mockReturnValue({ mainVersion: "tbc", hideOtherVersions: true, versionSettings: { tbc: off.tbc } });
                 const res = mockRes();
                 await handle("/api/session", { method: "GET" }, res);
                 expect(json(res).data.user.versionFeatures).toEqual([]);
-            } finally {
-                settingsStore.getConfig.mockReturnValue({});
-            }
+            });
         });
 
         it("sends the Discord picture of the login, else the one the bot knows", async () => {

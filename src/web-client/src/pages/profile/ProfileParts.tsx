@@ -9,10 +9,10 @@ import { useT } from "../../i18n";
 // "Mein Profil" (#255): the raider's own page. Deliberately calm — one tab
 // "Meine Infos" for what belongs to the person (when, which raids, with whom, a
 // note, the calendar, the attendance), one tab per character (its card, then
-// roster, loot and dungeon runs), every part folded to one line until it is
+// roster and loot), every part folded to one line until it is
 // opened. Every change saves itself; there is no form to submit.
 
-export type Fold = "attendance" | "leads" | "days" | "raids" | "wishes" | "avoid" | "note" | "calendar" | "syncKeys" | "twitch" | "roster" | "loot" | "dungeons" | "professions" | "wishItems" | "gearcheck" | "raidPrep" | "";
+export type Fold = "attendance" | "leads" | "days" | "raids" | "wishes" | "avoid" | "note" | "calendar" | "syncKeys" | "twitch" | "roster" | "loot" |"professions" | "wishItems" | "gearcheck" | "raidPrep" | "";
 
 /**
  * "Nicht mit X raiden": off until the raider switches it on — past a question

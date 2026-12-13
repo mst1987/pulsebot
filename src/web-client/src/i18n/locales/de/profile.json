@@ -58,7 +58,6 @@
         "attendance": "Deine Anwesenheit",
         "roster": "Im Roster",
         "loot": "Loot",
-        "dungeons": "Dungeon-Bestzeiten",
         "loading": "wird geladen",
         "loadError": "ließ sich nicht laden",
         "professions": "Berufe",
@@ -370,34 +369,6 @@
             "other": "Alle {count} Items in der Historie"
         },
         "itemFallback": "Item {id}"
-    },
-    "dungeons": {
-        "badge": "LevelHelper",
-        "badgeTip": "Aus dem Addon LevelHelper",
-        "badgeSub": "Das Sync-Tool lädt Läufe und Erfolgspunkte hoch. Zugeordnet über Name und Realm.",
-        "points": "Erfolgspunkte",
-        "pointsSum": "{points} Erfolgspunkte",
-        "pointsRank": "Platz {rank} von {count}",
-        "pointsNone": "noch nicht gelesen",
-        "medals": "Medaillen",
-        "medal": "{count} {medal}",
-        "runs": {
-            "one": "{count} Lauf",
-            "other": "{count} Läufe"
-        },
-        "fromRuns": {
-            "one": "aus {count} Lauf",
-            "other": "aus {count} Läufen"
-        },
-        "fastest": "Deine schnellsten Läufe",
-        "record": "Gildenrekord",
-        "place": "Platz {place} in der Gilde",
-        "solo": "allein",
-        "withOthers": {
-            "one": "mit {count} anderen",
-            "other": "mit {count} anderen"
-        },
-        "open": "Zu den Bestzeiten"
     },
     "all": {
         "loading": "Lade alle Charaktere …",
