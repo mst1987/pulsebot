@@ -147,6 +147,46 @@ Besides the log channels a server can name its Warcraft-Logs guild per game vers
 - **Left out:** every other analyzer, each with its reason in `FOREVER_LEFT_OUT`; what data they need is in `FOREVER_MISSING`. Adding one = its table into `rules.data`, the analyzer reads it there, the line in `FOREVER_LEFT_OUT` goes. The report pages show only what ran (no empty panel).
 - **Bosses** come from the report (`boss` ≠ 0); there is no Forever encounter list. Without known final bosses the unfinished-raid guard (below, `raidProgress.js`) takes a log for finished **from the first kill on**: a raid still running is evaluated without asking. Two test bases: the hand-made `test/helpers/fakeForeverWcl.js` (`test/utils/logcheck/report.forever.test.js`, the whole report and its pages) and the recorded answers of a real, anonymized Barrow report (`test/fixtures/wcl/forever-real-analyzers.json`, no names, guids or guild), which `test/utils/logcheck/report.foreverReal.test.js` replays through timeline, Sunder, boss uptimes and RPB against `test/fixtures/reportBuildGolden/forever-analyzers.json` (`UPDATE_GOLDEN=1` on that file regenerates it).
 
+## The Forever report view (variant A, "one table like Warcraft Logs")
+
+A stored report of version `forever` renders `/r/<id>` and `/r/<id>/p/<idx>` with `src/web/report/forever/`
+instead of the card pages (`reportPage.js` / `playerPage.js` branch on `recordVersion(report)`); TBC and
+reports without version keep the old pages and their goldens. `?ansicht=klassisch` opens the old pages for a
+Forever report too — the recommendations live only there.
+
+- **Files:** `model.js` (pure data: one row per raider, one cell per column, tones), `prepTable.js` (the
+  preparation table), `areas.js` (tabs Fehler, Debuffs, Kämpfe), `raidPage.js`, `raiderPage.js`, `icons.js`
+  (22-px game icons), `parts.js`; styles in `static/report-forever.css` (`layout.js` `extraCss`), behaviour
+  in `static/report.js` (`th[data-sort-key]` sorting, `select[data-autosubmit]`, `[data-copy]`).
+- **Query string** (`pageRoutes.viewOpts`): `kampf=<fight id>`, `rolle=tank|healer|melee|ranged|dps`,
+  `bereich=fehler|debuffs|kaempfe` (empty = Vorbereitung), `ansicht=klassisch`. Unknown values fall back to
+  the default (`rolle` too: only `ROLE_ORDER`), so every view is a link to share. The picker writes only filled
+  fields into the URL (`pickHref` in `report.js`).
+- **Preparation table:** flask and food are required, elixirs recommended; each counted as "x von N" over the
+  raider's own boss fights (a picked fight judges that fight). Red under 70 %, yellow under 90 % (`RED`,
+  `YELLOW`); potions are counted, never judged, and only over all fights. Items link to Wowhead (`power.js`
+  tooltip); the item comes from the aura's English name in `foreverRaidPrep.json` (an aura without item links
+  the spell). Missing = pale dashed icon (red required, yellow recommended), a weaker substitute = yellow
+  corner with "Ersatz, besser: …". Gear: the slots with a gap as icons (quality frame, Wowhead link with
+  `ench=`, so the hover is Wowhead's item tooltip) plus our own text. Weapon: a word ("behandelt" / "fehlt"),
+  never the weapon's icon — there is no sourced mapping enchant → oil/stone item yet (`weaponEnchant` in
+  `stackingConsumables.js` keeps the enchant for it). A raider with no aura at all (`fights` and `used` empty, or
+  `getBuffs` failed) is **no data**: neutral "–" with a tooltip, never red, raider page "Keine Verbrauchsgüter im
+  Log."; with a fight picked he counts as present through an aura fight, a death in that fight, or no data. A
+  report from before the icon lists shows its percentages. Under 520 px the table rows become a grid (name on
+  its own line, all columns below it, gear as "N Lücken"); the other tables get a scroll shadow.
+- **Boss uptimes** rows carry `fightId`; `areas.js` matches them to the picked fight by id, by index only when the
+  counts agree, and says so below the table when a row has no fight.
+- **Recommendations link** on the raider page follows `playerPage.js`: reviewers (`canReview`) see it for every
+  recommendation, everyone else only for released ones (`approved === true`).
+- **Areas:** a tab only exists where its data does (`areasOf`); with one area there are no tabs. Friendly fire,
+  interrupts and Sunder exist only over all fights (a note says so when a fight is picked); boss-uptime metrics
+  that are 0 everywhere are left out.
+- **Raider page:** its own link with previous/next raider, "Benutzt", "Ausrüstung" per slot (fehlt / schwach /
+  ok) and "Je Kampf". Class colours go through `--cc` and are darkened in the light theme (`color-mix`) so the
+  priest's white and the rogue's yellow stay readable.
+- **Tests:** `test/web/report/forever/` on the fixture `test/helpers/foreverReport.js`.
+
 ## The unfinished-raid guard (CLA / RPB)
 
 An evaluation of a raid that is still running is worth little and unfair to the raiders it judges — half the bosses have no kill to measure against and every further pull changes the numbers. So `buildReport()` refuses one, and every path into it inherits that: `/logcheck`, the log-channel buttons, the admin menu.

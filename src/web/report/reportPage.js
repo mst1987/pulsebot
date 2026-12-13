@@ -8,6 +8,8 @@ const { consumableWords } = require("./panels/consumables");
 const { raidGroups } = require("./raidGroups");
 const { renderRaiderView } = require("./raiderView");
 const { renderKeyFindings } = require("./recommendations");
+const { recordVersion } = require("../../services/logcheck/logVersion");
+const { renderForeverReport } = require("./forever/raidPage");
 
 // ---- the report page: head, KPI cards, „Das Wichtigste“, three views ---------------
 //
@@ -66,8 +68,15 @@ function kpiCards(report) {
     return `<div class="kpis">${out.join("")}</div>`;
 }
 
-/** The page in the links of the report's version (widgets.withReportVersion, #746). */
-function renderReportPage(report, user) {
+/**
+ * The page in the links of the report's version (widgets.withReportVersion, #746).
+ * A Forever report gets the one-table view (forever/raidPage.js) unless
+ * ?ansicht=klassisch asks for this page.
+ */
+function renderReportPage(report, user, opts = {}) {
+    if (recordVersion(report) === "forever" && opts.ansicht !== "klassisch") {
+        return withReportVersion(report, () => renderForeverReport(report, user, opts));
+    }
     return withReportVersion(report, () => renderReportPageIn(report, user));
 }
 

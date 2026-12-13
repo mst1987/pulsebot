@@ -12,6 +12,8 @@ const { ROLE_LABEL, reportContext } = require("./context");
 const { consumableWords } = require("./panels/consumables");
 const { sendDialog, raiderSections } = require("./raiderView");
 const { formatGermanDateTime } = require("../../utils/time");
+const { recordVersion } = require("../../services/logcheck/logVersion");
+const { renderForeverRaider } = require("./forever/raiderPage");
 
 /**
  * The player page: the same raider card as in Sicht Raider, opened, with the
@@ -151,8 +153,15 @@ function playerFightTable(ctx, p) {
  * boss with the chart in a dialog; Vorbereitung / Leistung / Fehler as
  * collapsed area heads with one badge each.
  */
-/** The page in the links of the report's version (widgets.withReportVersion, #746). */
-function renderPlayerPage(report, idx, user) {
+/**
+ * The page in the links of the report's version (widgets.withReportVersion, #746).
+ * A Forever report gets its own raider page (forever/raiderPage.js) unless
+ * ?ansicht=klassisch asks for this one.
+ */
+function renderPlayerPage(report, idx, user, opts = {}) {
+    if (recordVersion(report) === "forever" && opts.ansicht !== "klassisch") {
+        return withReportVersion(report, () => renderForeverRaider(report, idx, user));
+    }
     return withReportVersion(report, () => renderPlayerPageIn(report, idx, user));
 }
 

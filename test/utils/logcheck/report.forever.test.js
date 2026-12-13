@@ -55,8 +55,8 @@ describe("logcheck/report — a WoW Forever report", () => {
         expect(timeline.fights[1].deaths[0]).toMatchObject({ at: 60000, ability: "Doomfire", abilityId: 31944 });
         for (const f of timeline.fights) expect(f.totems).toBeNull();
         expect(bossUptimes.rows).toEqual([
-            { boss: "Wächter Eins", kill: true, faerie: 80, expose: 0, jWisdom: 50, jLight: 0 },
-            { boss: "Wächter Zwei", kill: true, faerie: 40, expose: 0, jWisdom: 25, jLight: 0 },
+            { fightId: 2, boss: "Wächter Eins", kill: true, faerie: 80, expose: 0, jWisdom: 50, jLight: 0 },
+            { fightId: 3, boss: "Wächter Zwei", kill: true, faerie: 40, expose: 0, jWisdom: 25, jLight: 0 },
         ]);
         expect(sunder).toEqual([{ name: "Brokk", type: "Warrior", total: 6, below5: 4 }]);
     });
@@ -114,7 +114,7 @@ describe("logcheck/report — a WoW Forever report", () => {
     });
 
     it.each([["reader", null], ["lead", LEAD]])("renders the raid page without empty parts or TBC's words (%s)", async (who, user) => {
-        const html = shown(renderReportPage(await build(), user));
+        const html = shown(renderReportPage(await build(), user, { ansicht: "klassisch" }));
         for (const id of ["consumables", "potions", "gear", "rpbinterrupts", "sunder", "bosses", "rpbdamage", "rpbvalidate"]) expect(html).toContain(`id="rs-${id}"`);
         for (const id of ["raidbuffs", "raiddebuffs", "drums", "shadowresi", "totems", "healers", "mechanics", "rpbspells", "activity", "cooldowns"]) expect(html).not.toContain(`id="rs-${id}"`);
         expect(html).toContain("Raid › Consumables · Tränke · Gear");
@@ -131,7 +131,7 @@ describe("logcheck/report — a WoW Forever report", () => {
     });
 
     it("leaves the boss table's columns out whose analyzers Forever does not run", async () => {
-        const html = renderReportPage(await build(), LEAD);
+        const html = renderReportPage(await build(), LEAD, { ansicht: "klassisch" });
         const head = html.match(/<table class="idx boss-table"><thead><tr>(.*?)<\/tr><\/thead>/)[1];
         expect(head).toBe("<th>Boss</th><th>Kampf</th><th>Tode</th><th></th>");
         const row = html.match(/<tbody><tr data-boss-open="[^"]+">(.*?)<\/tr>/)[1];
@@ -143,7 +143,7 @@ describe("logcheck/report — a WoW Forever report", () => {
         const rows = report.rpb.damage.players.filter((r) => r.deaths > 0);
         expect(rows.length).toBeGreaterThan(0);
         for (const r of rows) {
-            const html = renderPlayerPage(report, report.roster.findIndex((p) => p.name === r.name), LEAD);
+            const html = renderPlayerPage(report, report.roster.findIndex((p) => p.name === r.name), LEAD, { ansicht: "klassisch" });
             expect(html).toContain("Tode in allen Kämpfen, Boss und Trash");
             expect(html).not.toContain("Tode in allen Boss-Kämpfen");
         }
