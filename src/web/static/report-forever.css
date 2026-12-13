@@ -77,6 +77,9 @@
 .fa .ii.miss img { filter:grayscale(1); }
 .fa .ii.miss.bad { border-color:var(--high); opacity:.6; }
 .fa .ii.miss.mid { border-color:var(--medium); }
+/* a check mark in the corner: the weapon carries oil, stone or poison */
+.fa .ii.ok::after { content:"\2713"; position:absolute; right:-3px; bottom:-4px; font-size:11px; line-height:1; font-weight:700;
+  color:var(--good); background:var(--bg); padding:0 1px; border-radius:2px; }
 .fa .ii.sub::after { content:""; position:absolute; right:-1px; top:-1px; border-style:solid; border-width:0 7px 7px 0;
   border-color:transparent var(--medium) transparent transparent; }
 

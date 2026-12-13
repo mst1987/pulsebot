@@ -14,6 +14,8 @@ const { applyReview } = require("../../../utils/logcheck/recommendations/recomme
 const NONE = "<span class=\"none\">–</span>";
 const FALLBACK_ICON = { flask: "inv_potion_97", food: "inv_misc_food_01", elixir: "inv_potion_168" };
 const SINGULAR = { flask: "Fläschchen", food: "Essen", elixir: "Elixier" };
+/** The weapon row's icon when the log names no main hand: an oil flask. */
+const WEAPON_ICON = "inv_potion_105";
 
 function plural(n, one, many) {
     return `${n} ${n === 1 ? one : many}`;
@@ -38,16 +40,19 @@ function usedTable(report, r) {
     const rows = r.cells.map((c) => {
         const label = COLUMNS.find((x) => x.key === c.key).label;
         if (c.nodata) return `<tr><th scope="row">${esc(label)}</th><td><span class="muted">keine Daten</span></td></tr>`;
-        if (c.pct) return `<tr><th scope="row">${esc(label)}</th><td>${c.have} % der Kämpfe</td></tr>`;
+        if (c.pct) return `<tr><th scope="row">${esc(label)}</th><td>${c.have} % der Kämpfe <span class="muted">(vor dem Update ausgewertet, erneut auswerten zeigt die Items)</span></td></tr>`;
         if (!c.items.length) return `<tr><th scope="row">${esc(label)}</th><td><span class="cc">${missing(generic(c.key), c.required ? "bad" : "mid", `Kein ${SINGULAR[c.key]}`)}<span class="gap ${c.required ? "bad" : "mid"}">in keinem Kampf</span></span></td></tr>`;
         const list = c.items.map((it) => `<span class="cc">${icon({ icon: it.icon, itemId: it.itemId, spellId: it.itemId ? 0 : it.auraId, cls: it.better ? "sub" : "", tip: it.better ? it.label : "", tipSub: it.better ? `Ersatz, besser: ${it.better}` : "", label: it.label })}<span>${esc(it.label)}</span><span class="muted">in ${it.fights} von ${plural(c.of, "Kampf", "Kämpfen")}</span></span>`).join("");
         return `<tr><th scope="row">${esc(label)}</th><td><div class="stack">${list}</div></td></tr>`;
     });
     const w = r.weapon;
-    // the state in words; the weapon itself stays in the gear table, so it never reads as the oil
-    const wText = w.state === "ok" ? "behandelt (Öl, Stein oder Gift)" : w.state === "missing" ? "ohne Öl, Stein oder Gift" : "nicht bewertet";
+    // the main hand's icon with a check mark (or the missing tile), the state in words beside it
+    const wText = w.state === "ok" ? "Öl, Stein oder Gift" : w.state === "missing" ? "ohne Öl, Stein oder Gift" : "nicht bewertet";
     const wCls = w.state === "missing" ? "bad" : w.state === "ok" ? "" : "muted";
-    rows.push(`<tr><th scope="row">Waffe</th><td><span class="${wCls}">${esc(wText)}</span>${w.item ? ` <span class="muted">auf ${esc(w.item.itemName)}</span>` : ""}</td></tr>`);
+    const wPic = (w.item && w.item.icon) || WEAPON_ICON;
+    const wIcon = w.state === "ok" ? icon({ icon: wPic, cls: "ok", label: "Waffe behandelt" })
+        : w.state === "missing" ? missing(wPic, "bad", "Waffe ohne Öl, Stein oder Gift") : "";
+    rows.push(`<tr><th scope="row">Waffe</th><td><span class="cc">${wIcon}<span class="${wCls}">${esc(wText)}</span>${w.item ? `<span class="muted">auf ${esc(w.item.itemName)}</span>` : ""}</span></td></tr>`);
     const p = r.potions;
     rows.push(`<tr><th scope="row">Tränke</th><td>${p.items.length ? `<div class="stack">${p.items.map((it) => `<span class="cc">${icon({ icon: it.icon, itemId: it.itemId, count: it.count, label: it.label })}<span>${esc(it.label)}</span><span class="muted">${it.count}-mal</span></span>`).join("")}</div>` : NONE}</td></tr>`);
     return `<table class="g kv"><tbody>${rows.join("")}</tbody></table>`;

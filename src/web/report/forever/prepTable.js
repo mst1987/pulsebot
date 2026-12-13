@@ -12,6 +12,9 @@ const { th } = require("./parts");
 const FALLBACK_ICON = { flask: "inv_potion_97", food: "inv_misc_food_01", elixir: "inv_potion_168" };
 const LABEL = { flask: "Fläschchen", food: "Essen", elixir: "Elixier" };
 const NONE = "<span class=\"none\">–</span>";
+const LEGACY_SUB = "Vor dem Update ausgewertet, die einzelnen Items fehlen. Erneut auswerten zeigt jedes mit Tooltip.";
+/** The weapon column's icon when the log names no main hand: an oil flask. */
+const WEAPON_ICON = "inv_potion_105";
 const NO_DATA = "<span class=\"none\" data-tip=\"Keine Daten\" data-tip-sub=\"Zu diesem Raider stehen keine Verbrauchsgüter im Log.\">–</span>";
 
 function raiderCell(r, reportId) {
@@ -43,7 +46,8 @@ function consumableTd(cell, report, picked) {
     if (cell.nodata) return `<td data-v="-1">${NO_DATA}</td>`;
     const generic = (report.icons && report.icons[cell.key === "elixir" ? "battle" : cell.key]) || FALLBACK_ICON[cell.key];
     if (cell.pct) {
-        const pic = icon({ icon: generic, cls: cell.have ? "" : `miss ${cell.required ? "bad" : "mid"}`, tip: `${LABEL[cell.key]}: ${cell.have} % der Kämpfe` });
+        // a report built before the icon lists knows only the share, not which items
+        const pic = icon({ icon: generic, cls: cell.have ? "" : `miss ${cell.required ? "bad" : "mid"}`, tip: `${LABEL[cell.key]}: ${cell.have} % der Kämpfe`, tipSub: LEGACY_SUB });
         return `<td data-v="${cell.have}"><span class="cc">${pic}${cell.have < 100 ? `<span class="gap ${cell.tone}">${cell.have} %</span>` : ""}</span></td>`;
     }
     const of = cell.of;
@@ -67,13 +71,17 @@ function consumableTd(cell, report, picked) {
 }
 
 /**
- * The weapon's state as a word, not the weapon's icon: which oil or stone it was
- * cannot be told from the log (only an enchant id without a sourced item table).
+ * The weapon's state as the main hand's icon with a check mark, or as a missing tile.
+ * Which oil or stone it was cannot be told from the log (only an enchant id without a
+ * sourced item table), so the icon carries the page's tooltip, not Wowhead's.
  */
 function weaponTd(w) {
     const on = w.item ? `auf ${w.item.itemName}` : "";
-    if (w.state === "ok") return `<td data-v="2"><span class="okt" data-tip="Öl, Stein oder Gift auf der Waffe" data-tip-sub="${esc(on)}">behan­delt</span></td>`;
-    if (w.state === "missing") return `<td data-v="0"><span class="gt bad" data-tip="Waffe ohne Öl, Stein oder Gift" data-tip-sub="${esc(on)}">fehlt</span></td>`;
+    const pic = (w.item && w.item.icon) || WEAPON_ICON;
+    if (w.state === "ok") {
+        return `<td data-v="2"><span class="cc">${icon({ icon: pic, cls: "ok", tip: "Öl, Stein oder Gift auf der Waffe", tipSub: on, label: "Waffe behandelt" })}</span></td>`;
+    }
+    if (w.state === "missing") return `<td data-v="0"><span class="cc">${missing(pic, "bad", "Waffe ohne Öl, Stein oder Gift", on)}</span></td>`;
     return "<td data-v=\"1\"><span class=\"none\" data-tip=\"Nicht bewertet\" data-tip-sub=\"Keine Waffe im Log oder eine Klasse ohne Waffenöl\">–</span></td>";
 }
 
