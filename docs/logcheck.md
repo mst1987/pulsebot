@@ -169,9 +169,12 @@ Forever report too — the recommendations live only there.
   tooltip); the item comes from the aura's English name in `foreverRaidPrep.json` (an aura without item links
   the spell). Missing = pale dashed icon (red required, yellow recommended), a weaker substitute = yellow
   corner with "Ersatz, besser: …". Gear: the slots with a gap as icons (quality frame, Wowhead link with
-  `ench=`, so the hover is Wowhead's item tooltip) plus our own text. Weapon: a word ("behandelt" / "fehlt"),
-  never the weapon's icon — there is no sourced mapping enchant → oil/stone item yet (`weaponEnchant` in
-  `stackingConsumables.js` keeps the enchant for it). A raider with no aura at all (`fights` and `used` empty, or
+  `ench=`, so the hover is Wowhead's item tooltip) plus our own text. Weapon: the main hand's icon with a green check
+  mark (`.ii.ok`), or the pale dashed tile when nothing was on it; without a main hand in the log an oil flask
+  (`inv_potion_105`). The icon carries our own tooltip, never Wowhead's weapon tooltip, so it does not read as
+  the oil — there is no sourced mapping enchant → oil/stone item yet (`weaponEnchant` in
+  `stackingConsumables.js` keeps the enchant for it). A report built before the icon lists (`used` missing)
+  knows only shares: its cells say so in the tooltip ("Vor dem Update ausgewertet …, erneut auswerten"). A raider with no aura at all (`fights` and `used` empty, or
   `getBuffs` failed) is **no data**: neutral "–" with a tooltip, never red, raider page "Keine Verbrauchsgüter im
   Log."; with a fight picked he counts as present through an aura fight, a death in that fight, or no data. A
   report from before the icon lists shows its percentages. Under 520 px the table rows become a grid (name on

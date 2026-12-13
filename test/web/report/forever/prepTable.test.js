@@ -19,7 +19,6 @@ describe("forever/prepTable", () => {
     test("long words carry soft hyphens for the narrow grid", () => {
         const html = render();
         expect(html).toContain(">Aus­rüstung</th>");
-        expect(html).toContain(">behan­delt</span>");
     });
 
     test("item icons link to Wowhead for its tooltip", () => {
@@ -45,11 +44,26 @@ describe("forever/prepTable", () => {
         expect(html).toContain("class=\"ii miss mid\" data-tip=\"Kein Elixier\" data-tip-sub=\"in keinem von 3 Kämpfen\"");
     });
 
-    test("the weapon is a word, not the weapon's icon", () => {
+    test("the weapon is an icon with a check mark, or the missing tile; never Wowhead's weapon tooltip", () => {
         const html = render();
-        expect(html).toContain("data-tip=\"Öl, Stein oder Gift auf der Waffe\" data-tip-sub=\"auf Gorehowl\">behan­delt</span>");
-        expect(html).toContain("<span class=\"gt bad\" data-tip=\"Waffe ohne Öl, Stein oder Gift\" data-tip-sub=\"\">fehlt</span>");
+        expect(html).toContain("<span class=\"ii ok\" data-tip=\"Öl, Stein oder Gift auf der Waffe\" data-tip-sub=\"auf Gorehowl\" aria-label=\"Waffe behandelt\">");
+        expect(html).toContain("<span class=\"ii miss bad\" data-tip=\"Waffe ohne Öl, Stein oder Gift\" aria-label=\"Waffe ohne Öl, Stein oder Gift\">");
+        expect(html).not.toContain(">behan­delt<");
         expect(html).not.toContain("item=28773");
+    });
+
+    test("a raider without a main hand in the log gets the oil icon", () => {
+        const report = foreverReport();
+        const rows = raiders(report).map((r) => ({ ...r, weapon: { ...r.weapon, item: null } }));
+        const html = withReportVersion(report, () => renderPrepTable(report, rows, null));
+        expect(html).toContain("inv_potion_105");
+    });
+
+    test("a report from before the icon lists says why the items are missing", () => {
+        const report = foreverReport();
+        for (const p of report.consumables.players) { delete p.used; p.flask = 100; p.food = 0; p.elixir = 50; }
+        const html = withReportVersion(report, () => renderPrepTable(report, raiders(report), null));
+        expect(html).toContain("data-tip=\"Fläschchen: 100 % der Kämpfe\" data-tip-sub=\"Vor dem Update ausgewertet, die einzelnen Items fehlen. Erneut auswerten zeigt jedes mit Tooltip.\"");
     });
 
     test("gear gaps show the items with Wowhead's tooltip, the text and a short count", () => {
