@@ -776,6 +776,22 @@ describe("Gemeinsame Raid-Zentrale (availability:<x>:h<12 hex>)", () => {
         }
     });
 
+    it("eine an der Zentrale geänderte Kategorienauswahl wird als via pick gespeichert", async () => {
+        const foreign = jest.spyOn(availability, "foreignRaids").mockResolvedValue([]);
+        try {
+            const modal = submit(`availability:ma:${hub.id}`, { from: dayPlus(0), to: dayPlus(5) }, HERE);
+            await command.execute(modal);
+            const token = tokenOf(modalPayload(modal));
+            const k = mockInteraction({ customId: `availability:${token}:k`, userId: ANNA, values: [RAID_A], ...HERE });
+            await command.execute(k);
+            expect(k.deferUpdate).toHaveBeenCalled();
+            await command.execute(click(`availability:${token}:save`, HERE));
+            expect(store.listEntries({ userId: ANNA })[0]).toMatchObject({ scope: [{ guildId: "g1", categoryIds: [RAID_A] }], via: "pick" });
+        } finally {
+            foreign.mockRestore();
+        }
+    });
+
     it("Meine Einträge behält die Zentrale in den Knöpfen", async () => {
         const i = click(`availability:l:${hub.id}`, HERE);
         await command.execute(i);
@@ -843,6 +859,34 @@ describe("Kategorien, Raidleiter und Wochentage im Picker (availability:<token>:
         expect(raidSelect(next).options.map((o) => [o.value, o.default])).toEqual([["eh-k1", true], ["eh-k2", true]]);
         await save(token);
         expect(store.listEntries({ userId: ANNA })[0]).toMatchObject({ scope: [{ guildId: "g1", categoryIds: [RAID_A, RAID_B] }], via: "pick" });
+    });
+
+    it("verwirft die Kategorie eines fremden Servers und unbekannte IDs", async () => {
+        const RAID_C = "300000000000000003";
+        mocks.access.config = {
+            ...mocks.access.config,
+            categoryIds: [RAID_A, RAID_B, RAID_C],
+            discordServers: { servers: [{ guildId: "g1" }, { guildId: "g2" }] },
+            serverSettings: { g1: { botLanguage: "en" }, g2: { botLanguage: "en" } },
+        };
+        const live = { g1: [{ id: RAID_A, name: "A" }, { id: RAID_B, name: "B" }], g2: [{ id: RAID_C, name: "C" }] };
+        discord.listGuilds = jest.fn(() => [{ id: "g1" }, { id: "g2" }]);
+        discord.listCategories = jest.fn((g) => live[g] || []);
+        discord.isGuildAvailable = jest.fn(() => true);
+        try {
+            const picker = await openPicker(`availability:ma:${RAID_A}`);
+            // the other server's category is not even offered
+            expect(controlOf(picker, "k").options.map((o) => o.value)).toEqual([RAID_A, RAID_B]);
+            const token = tokenOf(picker);
+            const next = await pickCategories(token, [RAID_B, RAID_C, "399999999999999999"]);
+            expect(picked(next)).toEqual([RAID_B]);
+            await save(token);
+            expect(store.listEntries({ userId: ANNA })[0]).toMatchObject({ scope: [{ guildId: "g1", categoryIds: [RAID_B] }], via: "pick" });
+        } finally {
+            delete discord.listGuilds;
+            delete discord.listCategories;
+            delete discord.isGuildAvailable;
+        }
     });
 
     it("blendet Raids aus, deren Raider man nicht ist, sobald die Kategorie frei gewählt ist", async () => {

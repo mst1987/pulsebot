@@ -183,10 +183,12 @@ const kindOf = (kind) => (kind === "absence" ? "error" : "ok");
  * every category of the server. Left out with fewer than two to choose from.
  */
 function categoryRow(token, session, categories, lang) {
-    const list = (categories || []).slice(0, MAX_OPTIONS);
-    if (list.length < 2) return null;
     const scope = Array.isArray(session.scope) ? session.scope : [];
     const picked = new Set(scope.flatMap((s) => (Array.isArray(s.categoryIds) ? s.categoryIds : [])).map(String));
+    const all = categories || [];
+    // more than Discord shows: what is picked goes first, so the next change keeps it in the scope
+    const list = [...all.filter((c) => picked.has(String(c.id))), ...all.filter((c) => !picked.has(String(c.id)))].slice(0, MAX_OPTIONS);
+    if (list.length < 2) return null;
     return new ActionRowBuilder().addComponents(new StringSelectMenuBuilder()
         .setCustomId(pickId(token, "k"))
         .setPlaceholder(tr(lang, "Categories: all"))

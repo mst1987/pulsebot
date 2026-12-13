@@ -140,7 +140,8 @@ function filterOptions(entry, { now = Date.now(), config } = {}) {
 async function loadFilterOptions(entry, opts = {}) {
     const cfg = opts.config || settingsStore.getConfig();
     const first = filterOptions(entry, { ...opts, config: cfg });
-    if (!first.useful || !first.leaders.length) return first;
+    // the picker always shows the leaders, so even a single one needs its name
+    if (!first.leaders.length) return first;
     await warmLeaderNames(first.leaders.map((l) => l.id), guildsOf(entry, cfg));
     return filterOptions(entry, { ...opts, config: cfg });
 }

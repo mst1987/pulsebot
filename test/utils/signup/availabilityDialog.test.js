@@ -217,6 +217,32 @@ describe("Auswahl, Liste, Ergebnis", () => {
             expect(ids(dialog.pickerPayload("0a1b2c3d", base, raids, {}))).not.toContain("availability:0a1b2c3d:k");
         });
 
+        it("ohne Kategorienliste keine Auswahl, auch ganz ohne Optionen", () => {
+            expect(ids(dialog.pickerPayload("0a1b2c3d", base, raids, { categories: null }))).not.toContain("availability:0a1b2c3d:k");
+            expect(ids(dialog.pickerPayload("0a1b2c3d", base, raids))).toEqual(["r", "save", "x"].map((a) => `availability:0a1b2c3d:${a}`));
+        });
+
+        it("ein Bereich ohne categoryIds hakt nichts vor", () => {
+            const payload = dialog.pickerPayload("0a1b2c3d", { ...base, scope: [{ guildId: "g1" }] }, raids, { categories });
+            expect(control(payload, "availability:0a1b2c3d:k").options.some((o) => o.default)).toBe(false);
+        });
+
+        it("bei mehr als 25 Kategorien kommen die vorgehakten zuerst, damit sie im Bereich bleiben", () => {
+            const many = Array.from({ length: 30 }, (_, i) => ({ id: `c${i}`, name: `Kategorie ${i}` }));
+            const payload = dialog.pickerPayload("0a1b2c3d", { ...base, scope: [{ guildId: "g1", categoryIds: ["c27", "c29"] }] }, raids, { categories: many });
+            const k = control(payload, "availability:0a1b2c3d:k");
+            expect(k.options).toHaveLength(25);
+            expect(k.max_values).toBe(25);
+            expect(k.options.slice(0, 3).map((o) => [o.value, o.default])).toEqual([["c27", true], ["c29", true], ["c0", false]]);
+        });
+
+        it("Raidleiter ohne Namen zeigen die ID, Filter ohne Serien nur die Raidleiter", () => {
+            const payload = dialog.pickerPayload("0a1b2c3d", base, raids, { filters: { useful: false, leaders: [{ id: "l7" }] } });
+            expect(control(payload, "availability:0a1b2c3d:w").options).toEqual([expect.objectContaining({ value: "l:l7", label: "l7" })]);
+            const onlySeries = dialog.pickerPayload("0a1b2c3d", base, raids, { filters: { useful: false, series: [{ id: "s1", name: "Kara", weekdays: [], time: "" }] } });
+            expect(control(onlySeries, "availability:0a1b2c3d:w").options.map((o) => o.value)).toEqual(["s:s1"]);
+        });
+
         it("der Picker ist eine Karte: rot bei Abwesenheit, grün bei Anwesenheit", () => {
             const away = dialog.pickerPayload("0a1b2c3d", base, raids, {});
             const there = dialog.pickerPayload("0a1b2c3d", { ...base, kind: "presence" }, raids, {});
