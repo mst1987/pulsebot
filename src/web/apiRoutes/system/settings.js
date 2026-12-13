@@ -51,7 +51,8 @@ const { capabilityMatrix } = require("../../../services/versions/versionCapabili
 const { isVersionFeature, isRetiredVersionFeature, normalizeDisabled } = require("../../../config/versionFeatures");
 const { mainVersionFor, knownVersion } = require("../../../services/versions/mainVersion");
 const { logChannelsOf, logChannelsFromBody } = require("../../../services/logcheck/logChannelSettings");
-const { wclGuildsOf, wclGuildsFromBody } = require("../../../services/logcheck/wclGuildSettings");
+const { wclGuildsOf, wclGuildsFromBody, WclGuildLinkError } = require("../../../services/logcheck/wclGuildSettings");
+const { wclHostOf } = require("../../../services/logcheck/logVersion");
 const { allTwitchStreamers } = require("../../../services/twitch/twitchSettings");
 const { twitchCredentialsRejected } = require("../../../services/twitch/twitchJob");
 const { openRequests: openTwitchRequests } = require("../../../services/twitch/twitchRequests");
@@ -507,7 +508,7 @@ const getSettings = withUser({}, async ({ user, req, res }) => {
         raidTemplates: listRaidTemplates(guildId).map((t) => ({ id: t.id, name: t.name, versionId: t.versionId, size: t.size })),
         // Einstellungen → Spielversion (#541): the versions to pick from, names only.
         // `realms: false` = the version has no realms (Forever): the pages say so instead of asking for one.
-        gameVersions: VERSIONS.map((v) => ({ id: v.id, label: v.label, short: v.short, icon: v.icon || "", color: defaultColorOf(v.id), realms: hasRealms(v.id) })),
+        gameVersions: VERSIONS.map((v) => ({ id: v.id, label: v.label, short: v.short, icon: v.icon || "", color: defaultColorOf(v.id), realms: hasRealms(v.id), wclHost: wclHostOf(v.id, { config }) })),
         // The standard values per version (#553) for "Standardwerte übernehmen";
         // an all-empty block = the version has none yet (Forever).
         versionDefaults: defaultVersionSettings(config.versionSettings),
@@ -1293,7 +1294,16 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     // interval from the page; lastRunAt/lastResult stay the job's.
     if (body.wclGuilds !== undefined) {
         const { guildId } = server;
-        const wclGuilds = wclGuildsFromBody(body.wclGuilds, { current: wclGuildsOf(guildId, { config: getConfig() }) });
+        const config = getConfig();
+        const current = wclGuildsOf(guildId, { config });
+        let wclGuilds;
+        try {
+            wclGuilds = wclGuildsFromBody(body.wclGuilds, { current, config });
+        } catch (err) {
+            if (err instanceof WclGuildLinkError) return error(res, 400, "bad_wcl_guild_link", err.message);
+            throw err;
+        }
+        if (foreignWclFallback(wclGuilds, current, { user, req, guildId })) return error(res, 403, "other_server", OTHER_SERVER);
         partial.serverSettings = { ...(partial.serverSettings || {}) };
         partial.serverSettings[guildId] = { ...(partial.serverSettings[guildId] || {}), wclGuilds };
     }
@@ -1486,6 +1496,21 @@ const STORED_FORM = {
 };
 
 /** Key order does not make a value different. */
+/**
+ * #922 whether a WCL guild row newly names a fallback channel off the saving server: the
+ * fetch posts there with this server's guildId, so another server's channel would never work.
+ * A stored channel stays, so a bot offline (channel not in the cache) does not block saving again.
+ */
+function foreignWclFallback(rows, current, { user, req, guildId }) {
+    const stored = new Set(current.map((e) => e.fallbackChannelId).filter(Boolean));
+    return rows.map((e) => e.fallbackChannelId)
+        .filter((id) => id && !stored.has(id))
+        .some((id) => {
+            const owner = guildOfChannel(id);
+            return !mayUseChannel(user, req, id) || (owner !== "" && owner !== guildId);
+        });
+}
+
 function stableJson(value) {
     return JSON.stringify(value, (_k, v) => (v && typeof v === "object" && !Array.isArray(v)
         ? Object.fromEntries(Object.keys(v).sort().map((key) => [key, v[key]]))

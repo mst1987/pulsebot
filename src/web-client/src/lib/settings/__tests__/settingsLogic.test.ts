@@ -78,6 +78,7 @@ describe("save bar change list", () => {
         // the order does not count
         expect(logic.logChannelsChanged(base(), { ...base(), logChannels: [...base().logChannels].reverse() })).toBe(false);
         expect(logic.logChannelsChanged(base(), { ...base(), logChannels: [{ channelId: "l1", versionId: "forever" }, { channelId: "l2", versionId: "" }] })).toBe(true);
+        expect(logic.logChannelsChanged(base(), { ...base(), logChannels: base().logChannels.map((c, i) => (i === 0 ? { ...c, intake: true } : c)) })).toBe(true);
         // "Nach Log-Seite" ("") is not "Aus der Kategorie" (no version)
         expect(logic.logChannelsChanged(base(), { ...base(), logChannels: [{ channelId: "l1", versionId: "tbc" }, { channelId: "l2" }] })).toBe(true);
         expect(logic.logChannelsChanged(base(), { ...base(), logChannels: [] })).toBe(true);

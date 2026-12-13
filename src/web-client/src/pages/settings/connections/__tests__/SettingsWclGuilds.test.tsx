@@ -1,14 +1,19 @@
 // Einstellungen → <Server> → Log-Auswertung → Warcraft-Logs-Gilde (#922): the
 // rows of the active server, saved with the server the page loaded, "Jetzt
 // abrufen" only for a stored row, a switched tab gets the server_switched toast.
+// A new row is a pasted guild link with an instant preview; a stored row shows
+// its rebuilt link.
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { useState } from "react";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../../../api";
 import type { WclGuild } from "../../../../api";
 import { t } from "../../../../i18n";
 import { renderPage } from "../../../../test/render";
+import { BACKEND_SRC } from "../../../../test/backend";
 import WclGuildsSection from "../SettingsWclGuilds";
 
 vi.mock("../../../../api", async (orig) => ({
@@ -17,18 +22,30 @@ vi.mock("../../../../api", async (orig) => ({
     fetchWclGuild: vi.fn(),
 }));
 
-const VERSIONS = [{ id: "tbc", label: "TBC Anniversary" }, { id: "classic", label: "Classic Era" }];
+const VERSIONS = [
+    { id: "tbc", label: "TBC Anniversary", wclHost: "fresh.warcraftlogs.com" },
+    { id: "classic", label: "Classic Era", wclHost: "vanilla.warcraftlogs.com" },
+];
 const SAVED: WclGuild = {
-    versionId: "tbc", guildName: "Pulse", realm: "Thunderstrike", region: "EU", interval: 60,
+    versionId: "tbc", guildName: "Pulse", realm: "Thunderstrike", region: "EU", interval: 60, fallbackChannelId: "",
     lastRunAt: Date.now() - 5 * 60000, lastSuccessAt: Date.now() - 5 * 60000, lastResult: { found: 2, error: "", at: Date.now() - 5 * 60000 },
 };
 const KEY = "tbc|pulse|thunderstrike|EU";
+const CHANNELS = [{ id: "111111111111", name: "logs-10er", category: "10er Raids" }, { id: "222222222222", name: "logs-pug", category: "PuG" }];
 
-function show(value: WclGuild[] = [SAVED]) {
+function show(value: WclGuild[] = [SAVED], channels = CHANNELS) {
     const onSaved = vi.fn();
-    renderPage(<WclGuildsSection value={value} activeGuildId="g1" versions={VERSIONS} onSaved={onSaved} />);
+    renderPage(<WclGuildsSection value={value} activeGuildId="g1" versions={VERSIONS} channels={channels} onSaved={onSaved} />);
     return { onSaved };
 }
+const fallbackPicker = () => screen.getByRole("combobox", { name: t("settings.wclGuilds.fallbackFor", { n: 1 }) });
+
+const linkField = (n = 1) => screen.getByRole("textbox", { name: t("settings.wclGuilds.linkFor", { n }) });
+async function pasteLink(user: ReturnType<typeof userEvent.setup>, link: string, n = 1) {
+    await user.click(linkField(n));
+    await user.paste(link);
+}
+const readOf = (n = 1) => document.querySelector(`[data-read="${n}"]`);
 
 const fetchButton = () => screen.getByRole("button", { name: t("settings.wclGuilds.fetch") });
 const saveButton = () => screen.getByRole("button", { name: t("settings.wclGuilds.save") });
@@ -41,8 +58,11 @@ beforeEach(() => {
 describe("WclGuildsSection (#922)", () => {
     it("shows the saved rows with their last fetch, and an empty hint without one", () => {
         show();
-        expect(screen.getByRole("textbox", { name: t("settings.wclGuilds.guildFor", { n: 1 }) })).toHaveValue("Pulse");
-        expect(screen.getByRole("combobox", { name: t("settings.wclGuilds.versionFor", { n: 1 }) })).toHaveValue("tbc");
+        expect(readOf()).toHaveTextContent("Pulse · TBC Anniversary · Thunderstrike · EU");
+        // a stored row has no link field, it shows its link rebuilt
+        expect(screen.queryByRole("textbox", { name: t("settings.wclGuilds.linkFor", { n: 1 }) })).toBeNull();
+        expect(screen.getByRole("link", { name: "https://fresh.warcraftlogs.com/guild/eu/thunderstrike/Pulse" }))
+            .toHaveAttribute("href", "https://fresh.warcraftlogs.com/guild/eu/thunderstrike/Pulse");
         expect(document.querySelector(`[data-last="${KEY}"]`)).toHaveTextContent(t("settings.wclGuilds.found", { count: 2 }));
         expect(saveButton()).toBeDisabled();
     });
@@ -70,7 +90,7 @@ describe("WclGuildsSection (#922)", () => {
         await user.selectOptions(screen.getByRole("combobox", { name: t("settings.wclGuilds.intervalFor", { n: 1 }) }), "0");
         await user.click(saveButton());
         expect(api.updateSettings).toHaveBeenCalledWith({
-            wclGuilds: [{ versionId: "tbc", guildName: "Pulse", realm: "Thunderstrike", region: "EU", interval: 0 }],
+            wclGuilds: [{ versionId: "tbc", guildName: "Pulse", realm: "Thunderstrike", region: "EU", interval: 0, fallbackChannelId: "" }],
             serverSettingsGuildId: "g1",
         });
         expect(onSaved).toHaveBeenCalledWith([{ ...SAVED, interval: 0 }]);
@@ -85,19 +105,64 @@ describe("WclGuildsSection (#922)", () => {
             return (
                 <>
                     <button type="button" onClick={() => setOther(other + 1)}>other {other}</button>
-                    <WclGuildsSection value={[]} activeGuildId="g1" versions={VERSIONS} onSaved={() => {}} />
+                    <WclGuildsSection value={[]} activeGuildId="g1" versions={VERSIONS} channels={CHANNELS} onSaved={() => {}} />
                 </>
             );
         }
         renderPage(<Parent />);
         await user.click(screen.getByRole("button", { name: t("settings.wclGuilds.add") }));
-        await user.type(screen.getByRole("textbox", { name: t("settings.wclGuilds.guildFor", { n: 1 }) }), "Pulse");
+        await pasteLink(user, "https://fresh.warcraftlogs.com/guild/eu/thunderstrike/Pulse");
         await user.click(screen.getByRole("button", { name: "other 0" }));
         expect(screen.getByRole("button", { name: "other 1" })).toBeInTheDocument();
-        expect(screen.getByRole("textbox", { name: t("settings.wclGuilds.guildFor", { n: 1 }) })).toHaveValue("Pulse");
+        expect(linkField()).toHaveValue("https://fresh.warcraftlogs.com/guild/eu/thunderstrike/Pulse");
     });
 
-    it("a new row needs a guild and a realm before it saves", async () => {
+    it("a pasted link shows what it read and is saved with the link", async () => {
+        const user = userEvent.setup();
+        vi.mocked(api.updateSettings).mockResolvedValue({ wclGuilds: [] } as never);
+        show([]);
+        await user.click(screen.getByRole("button", { name: t("settings.wclGuilds.add") }));
+        const link = "https://vanilla.warcraftlogs.com/guild/us/living-flame/Late%20Night";
+        await pasteLink(user, link);
+        expect(readOf()).toHaveTextContent(t("settings.wclGuilds.detected", {
+            version: "Classic Era", guild: "Late Night", realm: "living-flame", region: "US",
+        }));
+        expect(readOf()).not.toHaveClass("is-bad");
+        await user.click(saveButton());
+        expect(api.updateSettings).toHaveBeenCalledWith({
+            wclGuilds: [{ versionId: "classic", guildName: "Late Night", realm: "living-flame", region: "US", interval: 60, fallbackChannelId: "", link }],
+            serverSettingsGuildId: "g1",
+        });
+    });
+
+    it("an unknown site is an error at the row and blocks the save", async () => {
+        const user = userEvent.setup();
+        show([]);
+        await user.click(screen.getByRole("button", { name: t("settings.wclGuilds.add") }));
+        await pasteLink(user, "https://www.warcraftlogs.com/guild/eu/thunderstrike/Pulse");
+        expect(screen.getByRole("alert")).toHaveTextContent(t("settings.wclGuilds.linkError.unknownHost"));
+        await user.click(saveButton());
+        expect(api.updateSettings).not.toHaveBeenCalled();
+        expect(await screen.findByText(t("settings.wclGuilds.incomplete"))).toBeInTheDocument();
+    });
+
+    it("a guild id link asks for the link with realm and name", async () => {
+        const user = userEvent.setup();
+        show([]);
+        await user.click(screen.getByRole("button", { name: t("settings.wclGuilds.add") }));
+        await pasteLink(user, "https://fresh.warcraftlogs.com/guild/id/123456");
+        expect(screen.getByRole("alert")).toHaveTextContent(t("settings.wclGuilds.linkError.idLink"));
+    });
+
+    it("a link that is no guild page says so", async () => {
+        const user = userEvent.setup();
+        show([]);
+        await user.click(screen.getByRole("button", { name: t("settings.wclGuilds.add") }));
+        await pasteLink(user, "https://fresh.warcraftlogs.com/reports/abc123");
+        expect(screen.getByRole("alert")).toHaveTextContent(t("settings.wclGuilds.linkError.badPath"));
+    });
+
+    it("a new row needs a link before it saves", async () => {
         const user = userEvent.setup();
         show([]);
         await user.click(screen.getByRole("button", { name: t("settings.wclGuilds.add") }));
@@ -123,8 +188,91 @@ describe("WclGuildsSection (#922)", () => {
         expect(fetchButton()).toBeEnabled();
         await user.selectOptions(screen.getByRole("combobox", { name: t("settings.wclGuilds.intervalFor", { n: 1 }) }), "15");
         expect(fetchButton()).toBeDisabled();
-        await user.clear(screen.getByRole("textbox", { name: t("settings.wclGuilds.guildFor", { n: 1 }) }));
+    });
+
+    it("the fallback channel is picked by name (no channel = not posted) and saved with the row", async () => {
+        const user = userEvent.setup();
+        vi.mocked(api.updateSettings).mockResolvedValue({ wclGuilds: [{ ...SAVED, fallbackChannelId: "222222222222" }] } as never);
+        const { onSaved } = show();
+        expect(fallbackPicker()).toHaveValue("");
+        expect((fallbackPicker() as HTMLSelectElement).options[0]).toHaveTextContent(t("settings.wclGuilds.fallbackNone"));
+        await user.selectOptions(fallbackPicker(), "222222222222");
+        // the fetch would still post with the stored (old) fallback: save first
         expect(fetchButton()).toBeDisabled();
+        await user.click(saveButton());
+        expect(api.updateSettings).toHaveBeenCalledWith({
+            wclGuilds: [{ versionId: "tbc", guildName: "Pulse", realm: "Thunderstrike", region: "EU", interval: 60, fallbackChannelId: "222222222222" }],
+            serverSettingsGuildId: "g1",
+        });
+        await waitFor(() => expect(onSaved).toHaveBeenCalledWith([{ ...SAVED, fallbackChannelId: "222222222222" }]));
+    });
+
+    it("a stored fallback channel that matches the row can be fetched", () => {
+        show([{ ...SAVED, fallbackChannelId: "222222222222" }]);
+        expect(fallbackPicker()).toHaveValue("222222222222");
+        expect(fetchButton()).toBeEnabled();
+    });
+
+    it("an older stored row without the field counts as no fallback channel", () => {
+        const old: Partial<WclGuild> = { ...SAVED };
+        delete old.fallbackChannelId;
+        show([old as WclGuild]);
+        expect(fallbackPicker()).toHaveValue("");
+        expect(saveButton()).toBeDisabled();
+    });
+
+    it("the last fetch names the posted logs, a failed post is shown as an error", () => {
+        show([{ ...SAVED, lastResult: { found: 2, error: "", at: Date.now(), posted: 2, postError: "" } }]);
+        const last = document.querySelector(`[data-last="${KEY}"]`);
+        expect(last).toHaveTextContent(t("settings.wclGuilds.posted", { count: 2 }));
+        expect(last).not.toHaveClass("is-bad");
+    });
+
+    it("a failed post of the last fetch marks the row", () => {
+        show([{ ...SAVED, lastResult: { found: 1, error: "", at: Date.now(), posted: 0, postError: "1 Log(s) nicht gepostet: Missing Access" } }]);
+        const last = document.querySelector(`[data-last="${KEY}"]`);
+        expect(last).toHaveTextContent("Missing Access");
+        expect(last).toHaveClass("is-bad");
+    });
+
+    it("a fetch whose post failed toasts the post error", async () => {
+        const user = userEvent.setup();
+        vi.mocked(api.fetchWclGuild).mockResolvedValue({ key: KEY, result: { found: 1, error: "", at: Date.now(), posted: 0, postError: "Logs nicht gepostet." }, wclGuilds: [SAVED] });
+        show();
+        await user.click(fetchButton());
+        expect(await screen.findByText("Logs nicht gepostet.")).toBeInTheDocument();
+    });
+
+    it("without a channel list the fallback is a channel id field", () => {
+        show([SAVED], []);
+        expect(screen.getByRole("textbox", { name: t("settings.wclGuilds.fallbackFor", { n: 1 }) })).toHaveValue("");
+    });
+
+    it("the link mirror reads special characters and rebuilds the same guild", () => {
+        const read = api.parseWclGuildLink("fresh.warcraftlogs.com/guild/EU/thunderstrike/K%C3%B6nige%20%26%20Co?page=2", VERSIONS);
+        expect(read).toEqual({ ok: true, versionId: "tbc", guildName: "Könige & Co", realm: "thunderstrike", region: "EU" });
+        if (!read.ok) return;
+        const back = api.parseWclGuildLink(api.wclGuildLink(read, VERSIONS), VERSIONS);
+        expect(back).toEqual(read);
+        expect(api.wclGuildLink({ ...read, versionId: "forever" }, VERSIONS)).toBe("");
+        expect(api.parseWclGuildLink("https://fresh.warcraftlogs.com/guild/xx/thunderstrike/Pulse", VERSIONS)).toEqual({ ok: false, error: "badRegion" });
+        expect(api.parseWclGuildLink("ftp://fresh.warcraftlogs.com/guild/eu/thunderstrike/Pulse", VERSIONS)).toEqual({ ok: false, error: "badUrl" });
+        expect(api.parseWclGuildLink("   ", VERSIONS)).toEqual({ ok: false, error: "empty" });
+    });
+
+    // the same links the server's parser reads (test/services/logcheck/wclGuildSettings.test.js)
+    describe("shared link fixture", () => {
+        const fixture = JSON.parse(readFileSync(path.join(BACKEND_SRC, "..", "test", "fixtures", "wcl", "guildLinks.json"), "utf8")) as {
+            sites: Record<string, string>;
+            cases: { link: string; result?: Record<string, string>; error?: string }[];
+        };
+        const sites = Object.entries(fixture.sites).map(([id, wclHost]) => ({ id, label: id, wclHost }));
+        const camel = (code: string) => code.replace(/_([a-z])/g, (_m, c: string) => c.toUpperCase());
+        it.each(fixture.cases)("$link", ({ link, result, error }) => {
+            const read = api.parseWclGuildLink(link, sites);
+            if (result) expect(read).toEqual({ ok: true, ...result });
+            else expect(read).toEqual({ ok: false, error: camel(error || "") });
+        });
     });
 
     it("a tab of another server gets the server-switched toast", async () => {

@@ -37,10 +37,10 @@ export type BlizzardConfig = {
 export type DiscordVisuals = { overviewWeekStrip: boolean; setupImage: boolean; eventCover: boolean };
 
 /** A log channel of a server and the game version its logs count for (#921); "" = the log's site decides. */
-export type LogChannel = { channelId: string; versionId: string };
+export type LogChannel = { channelId: string; versionId: string; intake?: boolean };
 
 /** A log channel as the settings page sends it: without a version the server derives it (#921). */
-export type LogChannelInput = { channelId: string; versionId?: string };
+export type LogChannelInput = { channelId: string; versionId?: string; intake?: boolean };
 
 export type AdminConfig = {
     adminRoleIds: string[];
@@ -353,7 +353,7 @@ export type SettingsData = {
     // The raid templates, for the default-template select per category.
     raidTemplates?: { id: string; name: string; versionId: string; size: number | null }[];
     /** Einstellungen → Spielversion (#541): the versions to pick from. */
-    gameVersions?: { id: string; label: string; short: string; color?: string; /** the version's launcher icon (#951), a file under public/versions */ icon?: string; /** false = no realms (Forever) */ realms?: boolean }[];
+    gameVersions?: { id: string; label: string; short: string; color?: string; /** the version's launcher icon (#951), a file under public/versions */ icon?: string; /** false = no realms (Forever) */ realms?: boolean; /** the host of the version's WCL site ("fresh.warcraftlogs.com"), "" without one */ wclHost?: string }[];
     /**
      * The standard values per version (#553) the "Standardwerte übernehmen"
      * button takes over; an all-empty block = the version has none yet.

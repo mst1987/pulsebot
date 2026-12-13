@@ -117,7 +117,7 @@ export type DraftShape = {
     applicationChannelId: string;
     categoryIds: string[];
     categoryRoles: Record<string, string[]>;
-    logChannels: { channelId: string; versionId?: string }[];
+    logChannels: { channelId: string; versionId?: string; intake?: boolean }[];
     raidChannelId: string;
     /** The server's channel for "Vielleicht" / "Absagen" and its guild bank channel (#1169). */
     signupNoteChannelId?: string;
@@ -327,7 +327,7 @@ function sameList(a: string[] | undefined, b: string[] | undefined): boolean {
  * another field must not write it at all.
  */
 export function logChannelsChanged(saved: Pick<DraftShape, "logChannels">, draft: Pick<DraftShape, "logChannels">): boolean {
-    const keys = (list: DraftShape["logChannels"] | undefined) => (list || []).map((c) => `${c.channelId}:${c.versionId ?? "*"}`);
+    const keys = (list: DraftShape["logChannels"] | undefined) => (list || []).map((c) => `${c.channelId}:${c.versionId ?? "*"}:${c.intake ? 1 : 0}`);
     return !sameList(keys(saved.logChannels), keys(draft.logChannels));
 }
 

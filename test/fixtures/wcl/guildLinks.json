@@ -1,0 +1,30 @@
+{
+    "_comment": "Warcraft-Logs guild links (#922) and what both parsers make of them: the server's parseWclGuildLink (test/services/logcheck/wclGuildSettings.test.js) and the client's mirror (src/web-client/src/pages/settings/connections/__tests__/SettingsWclGuilds.test.tsx). error is the server's code; the client uses the same code in camelCase (bad_region -> badRegion).",
+    "sites": {
+        "tbc": "fresh.warcraftlogs.com",
+        "classic": "vanilla.warcraftlogs.com",
+        "forever": "forever.warcraftlogs.com"
+    },
+    "cases": [
+        { "link": "https://fresh.warcraftlogs.com/guild/eu/thunderstrike/Pulse", "result": { "versionId": "tbc", "region": "EU", "realm": "thunderstrike", "guildName": "Pulse" } },
+        { "link": "https://forever.warcraftlogs.com/guild/eu/normal/Pulse", "result": { "versionId": "forever", "region": "EU", "realm": "normal", "guildName": "Pulse" } },
+        { "link": "https://vanilla.warcraftlogs.com/guild/us/living-flame/Late%20Night", "result": { "versionId": "classic", "region": "US", "realm": "living-flame", "guildName": "Late Night" } },
+        { "link": "fresh.warcraftlogs.com/guild/EU/thunderstrike/K%C3%B6nige%20%26%20Co?page=2", "result": { "versionId": "tbc", "region": "EU", "realm": "thunderstrike", "guildName": "Könige & Co" } },
+        { "link": "https://fresh.warcraftlogs.com/guild/eu/thunderstrike/D%C3%A4mmerung%20%26%20Co/?zone=1007", "result": { "versionId": "tbc", "region": "EU", "realm": "thunderstrike", "guildName": "Dämmerung & Co" } },
+        { "link": "fresh.warcraftlogs.com/guild/EU/spineshatter/%3CNo%20Name%3E", "result": { "versionId": "tbc", "region": "EU", "realm": "spineshatter", "guildName": "<No Name>" } },
+        { "link": "https://fresh.warcraftlogs.com/guild/eu/thunderstrike/Pulse/reports", "result": { "versionId": "tbc", "region": "EU", "realm": "thunderstrike", "guildName": "Pulse" } },
+
+        { "link": "https://www.warcraftlogs.com/guild/eu/thunderstrike/Pulse", "error": "unknown_host" },
+        { "link": "https://example.com/guild/eu/thunderstrike/Pulse", "error": "unknown_host" },
+        { "link": "ftp://fresh.warcraftlogs.com/guild/eu/thunderstrike/Pulse", "error": "bad_url" },
+        { "link": "http://", "error": "bad_url" },
+        { "link": "   ", "error": "empty" },
+        { "link": "", "error": "empty" },
+        { "link": "https://fresh.warcraftlogs.com/guild/id/712345", "error": "id_link" },
+        { "link": "https://fresh.warcraftlogs.com/reports/abc123", "error": "bad_path" },
+        { "link": "https://fresh.warcraftlogs.com/guild/eu/thunderstrike", "error": "bad_path" },
+        { "link": "https://fresh.warcraftlogs.com/guild/eu/thunderstrike/%E0%A4%A", "error": "bad_path" },
+        { "link": "https://fresh.warcraftlogs.com/guild/eu/thunderstrike/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "error": "bad_path" },
+        { "link": "https://fresh.warcraftlogs.com/guild/xx/thunderstrike/Pulse", "error": "bad_region" }
+    ]
+}

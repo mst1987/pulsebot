@@ -290,7 +290,11 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
             serverSettingsGuildId: data.activeGuildId || "",
             categoryRoles: draft.categoryRoles,
             // the log channels only when changed (they need an active server)
-            ...(data.activeGuildId && logChannelsChanged(saved, draft) ? { logChannels: draft.logChannels } : {}),
+            // intake always as a boolean: the server keeps its stored value when the field is
+            // missing, so a row removed and added again would otherwise stay an intake
+            ...(data.activeGuildId && logChannelsChanged(saved, draft)
+                ? { logChannels: draft.logChannels.map((c) => ({ ...c, intake: !!c.intake })) }
+                : {}),
             categoryLootTool: draft.categoryLootTool,
             // Merged on the server: "automatisch" is sent as "" and drops the entry.
             categoryLootSystem: draft.categoryLootSystem,
@@ -669,7 +673,8 @@ export default function SettingsPage({ scope = "server" }: { scope?: SettingsSco
                         <WclGuildsSection
                             value={data.config.serverSettings?.[data.activeGuildId]?.wclGuilds || NO_WCL_GUILDS}
                             activeGuildId={data.activeGuildId}
-                            versions={(data.gameVersions || []).map((v) => ({ id: v.id, label: v.label }))}
+                            versions={(data.gameVersions || []).map((v) => ({ id: v.id, label: v.label, wclHost: v.wclHost }))}
+                            channels={channels}
                             onSaved={(wclGuilds) => setData((cur) => {
                                 if (!cur || !cur.activeGuildId) return cur;
                                 const all = cur.config.serverSettings || {};

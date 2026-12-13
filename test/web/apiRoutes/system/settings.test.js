@@ -444,7 +444,9 @@ describe("web/apiRoutes/settings", () => {
                 expect(data.areas.map((a) => a.id)).toEqual(AREA_IDS);
                 // Einstellungen → Spielversion (#541) picks from these
                 expect(data.gameVersions.map((v) => v.id)).toEqual(["tbc", "classic", "forever"]);
-                expect(data.gameVersions[2]).toEqual({ id: "forever", label: expect.any(String), short: expect.any(String), color: "#4da3ff", icon: "/versions/forever.png", realms: false });
+                expect(data.gameVersions[2]).toEqual({ id: "forever", label: expect.any(String), short: expect.any(String), color: "#4da3ff", icon: "/versions/forever.png", realms: false, wclHost: "forever.warcraftlogs.com" });
+                // the host of each version's WCL site: the guild-link field reads the version from it
+                expect(data.gameVersions[0].wclHost).toBe("fresh.warcraftlogs.com");
                 expect(data.gameVersions[0].realms).toBe(true);
                 // "Standardwerte übernehmen" (#553): Classic has checked values, Forever none yet
                 expect(data.versionDefaults.classic).toMatchObject({ wowheadPath: "classic", softresEdition: "classic", blizzardRealmSlug: "" });
@@ -679,6 +681,26 @@ describe("web/apiRoutes/settings", () => {
                     });
                 });
 
+                it("stores the log-intake mark per server and keeps it for a bare id", async () => {
+                    activeGuildFor.mockReturnValue("guild-1");
+                    await patch("/api/settings", { serverSettingsGuildId: "guild-1", logChannels: [{ channelId: "old", intake: true }, { channelId: "set", versionId: "tbc", intake: false }] });
+                    expect(settingsStore.saveConfig).toHaveBeenLastCalledWith({
+                        serverSettings: { "guild-1": { logChannels: [
+                            { channelId: "old", versionId: "classic", intake: true },
+                            { channelId: "set", versionId: "tbc" },
+                        ] } },
+                    });
+                    settingsStore.getConfig.mockReturnValue({
+                        ...knownServers("guild-1"),
+                        mainVersion: "tbc",
+                        serverSettings: { "guild-1": { logChannels: [{ channelId: "old", versionId: "classic", intake: true }] } },
+                    });
+                    await patch("/api/settings", { serverSettingsGuildId: "guild-1", logChannels: ["old"] });
+                    expect(settingsStore.saveConfig).toHaveBeenLastCalledWith({
+                        serverSettings: { "guild-1": { logChannels: [{ channelId: "old", versionId: "classic", intake: true }] } },
+                    });
+                });
+
                 it("an empty list clears the server's channels", async () => {
                     activeGuildFor.mockReturnValue("guild-1");
                     await patch("/api/settings", { serverSettingsGuildId: "guild-1", logChannels: [] });
@@ -733,16 +755,32 @@ describe("web/apiRoutes/settings", () => {
                     const res = await patch("/api/settings", {
                         serverSettingsGuildId: "guild-1",
                         wclGuilds: [
-                            { versionId: "tbc", guildName: "pulse", realm: "Thunderstrike", region: "eu", interval: 15, lastRunAt: 1, lastSuccessAt: 1, lastResult: { found: 9 } },
-                            { versionId: "classic", guildName: " Alt ", realm: "Thunderstrike", region: "EU", interval: 0 },
+                            { versionId: "tbc", guildName: "pulse", realm: "Thunderstrike", region: "eu", interval: 15, fallbackChannelId: "123456789012345678", lastRunAt: 1, lastSuccessAt: 1, lastResult: { found: 9 } },
+                            { versionId: "classic", guildName: " Alt ", realm: "Thunderstrike", region: "EU", interval: 0, fallbackChannelId: "#logs" },
                         ],
                     });
                     const wclGuilds = [
-                        { versionId: "tbc", guildName: "pulse", realm: "Thunderstrike", region: "EU", interval: 15, lastRunAt: 500, lastSuccessAt: 450, lastResult: { found: 1, error: "", at: 500 } },
-                        { versionId: "classic", guildName: "Alt", realm: "Thunderstrike", region: "EU", interval: 0, lastRunAt: 0, lastSuccessAt: 0, lastResult: null },
+                        { versionId: "tbc", guildName: "pulse", realm: "Thunderstrike", region: "EU", interval: 15, fallbackChannelId: "123456789012345678", lastRunAt: 500, lastSuccessAt: 450, lastResult: { found: 1, error: "", at: 500, posted: 0, postError: "" } },
+                        { versionId: "classic", guildName: "Alt", realm: "Thunderstrike", region: "EU", interval: 0, fallbackChannelId: "", lastRunAt: 0, lastSuccessAt: 0, lastResult: null },
                     ];
                     expect(settingsStore.saveConfig).toHaveBeenLastCalledWith({ serverSettings: { "guild-1": { wclGuilds } } });
                     expect(body(res).wclGuilds).toEqual(wclGuilds);
+                });
+
+                it("a new row by link takes its fields from the link; a link that does not parse is refused", async () => {
+                    activeGuildFor.mockReturnValue("guild-1");
+                    let res = await patch("/api/settings", {
+                        serverSettingsGuildId: "guild-1",
+                        wclGuilds: [{ link: "https://fresh.warcraftlogs.com/guild/eu/thunderstrike/Late%20Night", interval: 15, fallbackChannelId: "" }],
+                    });
+                    expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                    expect(body(res).wclGuilds).toEqual([expect.objectContaining({ versionId: "tbc", guildName: "Late Night", realm: "thunderstrike", region: "EU", interval: 15 })]);
+                    settingsStore.saveConfig.mockClear();
+                    res = await patch("/api/settings", { serverSettingsGuildId: "guild-1", wclGuilds: [{ link: "https://fresh.warcraftlogs.com/guild/id/712345" }] });
+                    expect(res.writeHead).toHaveBeenCalledWith(400, expect.any(Object));
+                    expect(json(res).error.code).toBe("bad_wcl_guild_link");
+                    expect(json(res).error.message).toMatch(/Realm und Gildennamen/);
+                    expect(settingsStore.saveConfig).not.toHaveBeenCalled();
                 });
 
                 it("refuses the list without an active server", async () => {
@@ -760,6 +798,42 @@ describe("web/apiRoutes/settings", () => {
                     res = await patch("/api/settings", { wclGuilds: [] });
                     expect(res.writeHead).toHaveBeenCalledWith(409, expect.any(Object));
                     expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+                });
+
+                describe("the fallback channel", () => {
+                    const row = (fallbackChannelId) => ({ versionId: "tbc", guildName: "Pulse", realm: "Thunderstrike", region: "EU", interval: 60, fallbackChannelId });
+                    const cache = (entries) => discord.getClient.mockReturnValue({ channels: { cache: new Map(entries) } });
+                    beforeEach(() => activeGuildFor.mockReturnValue("guild-1"));
+                    afterEach(() => discord.getClient.mockReturnValue(null));
+
+                    it("refuses a newly named channel of another server, for a full admin too", async () => {
+                        cache([["555555555555", { guildId: "guild-2" }]]);
+                        const res = await patch("/api/settings", { serverSettingsGuildId: "guild-1", wclGuilds: [row("555555555555")] });
+                        expect(res.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
+                        expect(json(res).error.code).toBe("other_server");
+                        expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+                    });
+
+                    it("saves a channel of this server", async () => {
+                        cache([["444444444444", { guildId: "guild-1" }]]);
+                        const res = await patch("/api/settings", { serverSettingsGuildId: "guild-1", wclGuilds: [row("444444444444")] });
+                        expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                        expect(settingsStore.saveConfig.mock.calls.at(-1)[0].serverSettings["guild-1"].wclGuilds[0].fallbackChannelId).toBe("444444444444");
+                    });
+
+                    it("a settings writer who is not a full admin cannot send the list at all", async () => {
+                        auth.getUser.mockReturnValue({ id: "7", name: "Bob", isAdmin: false, access: { ...emptyAccess(), settings: { read: true, write: true } } });
+                        const res = await patch("/api/settings", { serverSettingsGuildId: "guild-1", wclGuilds: [row("666666666666")] });
+                        expect(res.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
+                        expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+                    });
+
+                    it("keeps a stored channel even while the bot cannot place it", async () => {
+                        settingsStore.getConfig.mockReturnValue({ ...knownServers("guild-1"), serverSettings: { "guild-1": { wclGuilds: [{ ...stored, fallbackChannelId: "777777777777" }] } } });
+                        cache([["777777777777", { guildId: "guild-2" }]]);
+                        const res = await patch("/api/settings", { serverSettingsGuildId: "guild-1", wclGuilds: [row("777777777777")] });
+                        expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                    });
                 });
 
                 it("a save without the list leaves it alone and sends none back", async () => {

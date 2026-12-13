@@ -1479,11 +1479,15 @@ async function findLogButtonMessage(channelId, sourceMessageId, of = {}) {
     }
 }
 
-/** Whether a message still exists (false on any error — a gone one or no answer). */
-async function logButtonExists(channelId, messageId) {
+/**
+ * Whether a message still exists (false on any error — a gone one or no answer).
+ * With `guildId` only a message in a channel of that server counts (data per server).
+ */
+async function logButtonExists(channelId, messageId, { guildId = "" } = {}) {
     if (!client || !channelId || !messageId) return false;
     try {
         const channel = await client.channels.fetch(channelId);
+        if (guildId && String((channel && channel.guildId) || "") !== String(guildId)) return false;
         return !!(await channel.messages.fetch(messageId));
     } catch {
         return false;

@@ -2,7 +2,9 @@
 // wclGuilds list (wclGuildSettings.js) are asked one after another for their
 // new reports. A new report becomes a log of that server and version exactly
 // like a link posted in a log channel (logStore.saveLog + autoLinkLogs, no
-// evaluation); a report the bot already knows creates nothing.
+// evaluation); a report the bot already knows creates nothing. A new, recent
+// log is then posted into the server's matching log channel (wclGuildPost.js);
+// one it could not post (Discord down) stays marked and the next fetch retries.
 //
 // One run at a time (a run still going when the next minute comes is joined,
 // not doubled), one fetch per entry at a time (the page's "Jetzt abrufen" joins
@@ -14,7 +16,8 @@
 // guild/realm/region), network errors, and 429 — which pauses only that WCL
 // site for a while; the other sites go on.
 const logStore = require("../../stores/loot/logStore");
-const { wclClientFor, wclApiSite, reportLink } = require("./logVersion");
+const { wclClientFor, wclApiSite, reportLink, linkVersion } = require("./logVersion");
+const { logChannelEntry } = require("./logChannelSettings");
 const { isApiClosed, apiClosedMessage, isKeyNotOptedIn, keyOptInMessage } = require("./apiClosed");
 const { allWclGuilds, wclGuildsOf, entryKey, normalizeWclGuilds } = require("./wclGuildSettings");
 const { isLiveInstance } = require("../../config/runMode");
@@ -114,6 +117,7 @@ async function fetchAndStore(guildId, entry, now) {
         throw e;
     }
     let found = 0;
+    const fresh = []; // the new logs with their report start, for the post
     for (const r of Array.isArray(reports) ? reports : []) {
         const reportId = String((r && r.id) || "");
         if (!/^[A-Za-z0-9]+$/.test(reportId) || logStore.getByReportId(reportId)) continue;
@@ -127,9 +131,12 @@ async function fetchAndStore(guildId, entry, now) {
             channelVersionId: entry.versionId,
         });
         if (!log) continue;
-        if (Number(r.start) > 0) logStore.setReportStart(log.id, r.start);
+        const reportStart = Number(r.start) || 0;
+        if (reportStart > 0) logStore.setReportStart(log.id, r.start);
         // saveLog runs synchronously right after getByReportId, so this is a new log
         found++;
+        fresh.push({ log, start: reportStart });
+        if (isPostable(entry, reportStart, now)) logStore.setPostPending(log.id, true);
     }
     if (found) {
         try {
@@ -138,12 +145,85 @@ async function fetchAndStore(guildId, entry, now) {
             logger.warn(`auto link after the guild fetch failed for server ${guildId}: ${e.message}`);
         }
     }
-    return found;
+    return { found, ...(await postNew(guildId, entry, fresh, now)) };
+}
+
+/**
+ * Whether a log this fetch creates is one the post owes its channel: not on the
+ * first fetch of an entry (it brings up to 14 days of old raids at once) and not
+ * a report that started more than LOOKBACK_MS ago.
+ */
+function isPostable(entry, start, now) {
+    return Number(entry && entry.lastSuccessAt) > 0 && start > 0 && now - start <= LOOKBACK_MS;
+}
+
+/**
+ * The logs of this entry the post still owes (postPending): marked by an earlier
+ * fetch of this server and version but never posted (Discord was down, the
+ * server unavailable). A mark older than LOOKBACK_MS is dropped instead - such a
+ * late post would only be noise. Only marked logs, so logs fetched before the
+ * post existed (or on a first fetch) are never posted afterwards.
+ * Also the logs a log intake of this server marked because neither the target
+ * post nor its reply in the intake went out (logChannel.handleIntakeMessage):
+ * their version is the intake's, else their link's host.
+ */
+function pendingLogs(guildId, entry, now) {
+    const out = [];
+    const config = settingsStore().getConfig();
+    for (const log of logStore.listLogs()) {
+        if (!log || !log.postPending) continue;
+        if ((log.postGuildId || log.guildId) !== guildId) continue;
+        if (pendingVersion(log, guildId, config) !== entry.versionId) continue;
+        const start = Number(log.reportStart) || 0;
+        if (log.buttonMessageId || !(start > 0) || now - start > LOOKBACK_MS) {
+            logStore.setPostPending(log.id, false);
+            continue;
+        }
+        out.push(log);
+    }
+    return out;
+}
+
+/**
+ * The version a marked log is posted under: a guild-fetch log its entry's
+ * (channelVersionId), a log from a log intake of `guildId` the intake's, else its
+ * link's host; any other log none ("" never matches an entry).
+ */
+function pendingVersion(log, guildId, config) {
+    if (log.source === "guild") return log.channelVersionId || "";
+    const ch = log.channelId && logChannelEntry(guildId, log.channelId, { config });
+    if (!ch || !ch.intake) return "";
+    return log.channelVersionId || linkVersion(log.link).hostVersionId || "";
+}
+
+/**
+ * Post the marked logs into the server's log channel (wclGuildPost.js), after
+ * the auto link so a log of a raid finds the raid's channel: the new ones of this
+ * fetch plus the ones an earlier fetch could not post. Each log only once: the
+ * fetch of an entry is joined (inFlight), the post re-reads every log right
+ * before it posts and clears the mark. Never throws: a failure is only a note in
+ * the result.
+ */
+async function postNew(guildId, entry, fresh, now) {
+    if (!(Number(entry.lastSuccessAt) > 0)) return { posted: 0, postError: "" };
+    const freshIds = new Set(fresh.map((f) => f.log.id));
+    const recent = fresh.filter((f) => isPostable(entry, f.start, now)).map((f) => f.log);
+    for (const log of pendingLogs(guildId, entry, now)) {
+        if (!freshIds.has(log.id)) recent.push(log);
+    }
+    if (!recent.length) return { posted: 0, postError: "" };
+    try {
+        const r = await require("./wclGuildPost").postGuildLogs(guildId, entry, recent);
+        return { posted: r.posted, postError: r.error || "" };
+    } catch (e) {
+        logger.warn(`posting the guild logs failed for server ${guildId}: ${e.message}`);
+        return { posted: 0, postError: "Logs nicht gepostet." };
+    }
 }
 
 /**
  * Fetch one entry now and note the result. Joins a fetch of the same entry
- * that is already running. Resolves to { found, error, at } (never throws),
+ * that is already running. Resolves to { found, error, at, posted, postError } (never throws),
  * or null when the server has no such entry.
  */
 function fetchEntry(guildId, key) {
@@ -155,11 +235,11 @@ function fetchEntry(guildId, key) {
         const now = Date.now();
         let result;
         try {
-            const found = await fetchAndStore(guildId, entry, now);
-            result = { found, error: "", at: now };
-            if (found) logger.info(`server ${guildId}: ${found} new log(s) of WCL guild "${entry.guildName}" (${entry.versionId})`);
+            const { found, posted, postError } = await fetchAndStore(guildId, entry, now);
+            result = { found, error: "", at: now, posted, postError };
+            if (found) logger.info(`server ${guildId}: ${found} new log(s) of WCL guild "${entry.guildName}" (${entry.versionId}), ${posted} posted`);
         } catch (e) {
-            result = { found: 0, error: errorMessage(e, entry.versionId), at: now };
+            result = { found: 0, error: errorMessage(e, entry.versionId), at: now, posted: 0, postError: "" };
             logger.warn(`server ${guildId}: WCL guild "${entry.guildName}" (${entry.versionId}) failed: ${result.error}`);
         }
         writeResult(guildId, key, result);

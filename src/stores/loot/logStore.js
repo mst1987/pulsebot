@@ -186,6 +186,23 @@ function setButtonMessage(id, { buttonChannelId, buttonMessageId }) {
 }
 
 /**
+ * Mark (or unmark) a log the WCL guild post still owes its channel. Set when the
+ * guild fetch stores a fresh log, cleared once the button message is out (or the
+ * log aged out of the catch-up window) - so a later fetch only catches up what
+ * the post itself missed, never logs fetched before.
+ */
+function setPostPending(id, pending) {
+    const logs = readAll();
+    const log = logs.find((l) => l.id === id);
+    if (!log) return null;
+    if (pending) log.postPending = true;
+    else delete log.postPending;
+    log.updatedAt = Date.now();
+    writeAll(logs);
+    return log;
+}
+
+/**
  * Mark a log as evaluated and attach the generated report.
  *
  * A log can be evaluated twice — once for the CLA half and once for the RPB half
@@ -433,7 +450,7 @@ function deleteLog(id) {
 }
 
 module.exports = {
-    listLogs, logsBetween, playedAtOf, getLog, getByReportId, getByReportRefId, saveLog, setButtonMessage,
+    listLogs, logsBetween, playedAtOf, getLog, getByReportId, getByReportRefId, saveLog, setButtonMessage, setPostPending,
     markEvaluated, evaluatedSections, clearEvaluation, clearSection, setLogTitle, setReportStart, setLogRaids, deleteLog, LOGS_FILE,
     linkEvent, unlinkEvent, listLogsForEvent, migrateGuilds, useFile: store.useFile,
 };

@@ -449,6 +449,8 @@
         "logVersionAuto": "From the category",
         "logVersionHost": "By log site",
         "logVersionFor": "Game version for {name}",
+        "logIntake": "Log intake",
+        "logIntakeTip": "The Warcraft Logs Discord webhook posts every new guild log here. The bot does not answer here; it posts the evaluation buttons into the matching log channel (raid category, raid size, else the WCL guild's fallback channel).",
         "logNoServer": "Log channels are set per server. Pick a server first."
     },
     "raiderChars": {
@@ -1739,18 +1741,19 @@
     },
     "wclGuilds": {
         "title": "Warcraft Logs guild",
-        "titleSub": "One guild per game version: the bot fetches its new logs from Warcraft Logs itself, at the chosen interval, and files them under this server and version – like a link in a log channel.",
-        "version": "Version",
+        "titleSub": "One guild per game version: the bot fetches its new logs from Warcraft Logs itself, at the chosen interval, and files them under this server and version – like a link in a log channel. It posts new logs into the log channel of the raid's category, else of the matching raid size, else into the fallback channel.",
         "guild": "Guild",
-        "realm": "Realm",
-        "region": "Region",
         "interval": "Fetch",
         "last": "Last fetch",
-        "versionFor": "Version of row {n}",
-        "guildFor": "Guild of row {n}",
-        "realmFor": "Realm of row {n}",
-        "regionFor": "Region of row {n}",
         "intervalFor": "Fetch of row {n}",
+        "fallback": "Fallback channel",
+        "fallbackTip": "The bot posts a new log here when neither the raid's category nor the raid size picks a log channel. Without a fallback channel it is not posted then.",
+        "fallbackFor": "Fallback channel of row {n}",
+        "fallbackNone": "— don't post —",
+        "posted": {
+            "one": "{count} posted",
+            "other": "{count} posted"
+        },
         "intervalOff": "Off",
         "intervalMinutes": "every {count} min",
         "intervalHours": "every {count} h",
@@ -1768,9 +1771,21 @@
         },
         "add": "Add guild",
         "empty": "No guild yet. Without one, logs only come in through the log channels.",
-        "incomplete": "Every row needs a version, a guild and a realm.",
+        "incomplete": "Every new row needs a valid WCL guild link.",
         "saved": "Warcraft Logs guilds saved.",
-        "save": "Save guilds"
+        "save": "Save guilds",
+        "linkFor": "WCL guild link of row {n}",
+        "linkPlaceholder": "WCL guild link, e.g. https://fresh.warcraftlogs.com/guild/eu/thunderstrike/…",
+        "linkTip": "Paste the link of the guild page on Warcraft Logs (the browser address while the guild is open). The page reads version, region, realm and guild from it. To change a saved guild, delete the row and paste the new link.",
+        "detected": "{version} · {guild} · {realm} · {region}",
+        "linkError": {
+            "empty": "Please paste the link of the guild page.",
+            "badUrl": "That is not a link.",
+            "unknownHost": "This site belongs to no game version of this server (expected e.g. fresh.warcraftlogs.com).",
+            "idLink": "Please use the link with realm and guild name: on the guild page, click the guild name in Region › Realm › Guild at the top and copy that address.",
+            "badPath": "The link does not point to a guild (expected …/guild/<region>/<realm>/<guild>).",
+            "badRegion": "Unknown region in the link (expected EU, US, KR, TW or CN)."
+        }
     },
     "topItems": {
         "version": "Game version",
@@ -1946,7 +1961,10 @@
     "raidHubs": {
         "title": "Shared raid hubs",
         "tip": "One raid hub for several raid categories of this server, in any channel. You pick the categories once – new ones never join by themselves. The raid hubs of each category stay as they are.",
-        "count": { "one": "{count} hub", "other": "{count} hubs" },
+        "count": {
+            "one": "{count} hub",
+            "other": "{count} hubs"
+        },
         "noServer": "Pick a server above to create shared raid hubs.",
         "noCategories": "This server has no raid category yet.",
         "name": "Name",
@@ -1957,7 +1975,10 @@
         "new": "New hub",
         "create": "Create",
         "created": "Hub created – now pick a channel and post it",
-        "full": { "one": "No more than {count} hub.", "other": "No more than {count} hubs." },
+        "full": {
+            "one": "No more than {count} hub.",
+            "other": "No more than {count} hubs."
+        },
         "saved": "Saved – the message is redrawn",
         "savedQuiet": "Saved",
         "mixedVersions": "No guild bank: the categories play different game versions.",
