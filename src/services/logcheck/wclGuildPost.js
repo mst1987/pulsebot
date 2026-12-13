@@ -17,7 +17,9 @@
 // size, count as no match.
 //
 // A log whose message is already stored (buttonMessageId) is never posted again
-// (read again right before each post); the message is stored on the log
+// (read again right before each post, under the post lock it shares with the log
+// intake, logPostLock.js: a report the intake is posting is skipped and keeps its
+// mark); the message is stored on the log
 // (setButtonMessage), so a link posted by hand in the same channel later finds it
 // (logButtonExists), and its postPending mark is cleared. Bot offline or server
 // unavailable: nothing is posted, the marks stay for the next fetch.
@@ -25,6 +27,7 @@
 const logStore = require("../../stores/loot/logStore");
 const discord = require("../discord/discord");
 const { logChannelsOf } = require("./logChannelSettings");
+const postLock = require("./logPostLock");
 const { loadMatchableEvents } = require("./matchableEvents");
 const { contentsForText } = require("../../config/data/raidContent");
 const { instanceById } = require("../../config/gameVersions");
@@ -127,6 +130,39 @@ function targetFor(log, { guildId, entry, candidates, events, config }) {
 }
 
 /**
+ * Post one log under its post lock: "posted", "skipped" or { error }.
+ * Reads the log again right before the post: the raids were awaited and an
+ * earlier post awaited Discord, meanwhile a link posted by hand or the log intake
+ * may have stored its button message, or the log was deleted.
+ */
+async function postOne(logId, { guildId, entry, candidates, events, config }) {
+    const log = logStore.getLog(logId);
+    if (!log) return "skipped";
+    if (log.buttonMessageId) {
+        if (log.postPending) logStore.setPostPending(log.id, false);
+        return "skipped";
+    }
+    const target = targetFor(log, { guildId, entry, candidates, events, config });
+    if (!target) return "skipped";
+    try {
+        const sent = await discord.postPayload(target.channelId, discord.logButtonPayload({
+            logId: log.id,
+            title: log.title,
+            link: log.link,
+            startMs: log.reportStart,
+            doneSections: logStore.evaluatedSections(log),
+        }), { guildId });
+        logStore.setButtonMessage(log.id, { buttonChannelId: sent.channelId || target.channelId, buttonMessageId: sent.messageId });
+        logStore.setPostPending(log.id, false);
+        return "posted";
+    } catch (e) {
+        const msg = e && e.code === "wrong_guild" ? "Kanal gehört nicht zu diesem Server." : String((e && e.message) || e).slice(0, 120);
+        logger.warn(`server ${guildId}: log ${log.reportId || log.id} not posted to ${target.channelId} (${target.why}): ${msg}`);
+        return { error: msg };
+    }
+}
+
+/**
  * Post the given new logs of one WCL guild entry. Never throws.
  * @param {string} guildId the server the entry belongs to
  * @param {object} entry the wclGuilds entry (versionId, fallbackChannelId)
@@ -159,33 +195,16 @@ async function postGuildLogs(guildId, entry, logs) {
     }
     const errors = [];
     for (const loaded of fresh) {
-        // read again right before the post: the raids were awaited and an earlier
-        // post awaited Discord, meanwhile a link posted by hand may have stored its
-        // button message, or the log was deleted
-        const log = logStore.getLog(loaded.id);
-        if (!log) { out.skipped++; continue; }
-        if (log.buttonMessageId) {
-            if (log.postPending) logStore.setPostPending(log.id, false);
-            out.skipped++;
-            continue;
-        }
-        const target = targetFor(log, { guildId, entry, candidates, events, config });
-        if (!target) { out.skipped++; continue; }
+        // the log intake posting this report right now: its post, the mark stays until it clears it
+        const lockKey = loaded.reportId || loaded.id;
+        if (!postLock.tryLock(lockKey)) { out.skipped++; continue; }
         try {
-            const sent = await discord.postPayload(target.channelId, discord.logButtonPayload({
-                logId: log.id,
-                title: log.title,
-                link: log.link,
-                startMs: log.reportStart,
-                doneSections: logStore.evaluatedSections(log),
-            }), { guildId });
-            logStore.setButtonMessage(log.id, { buttonChannelId: sent.channelId || target.channelId, buttonMessageId: sent.messageId });
-            logStore.setPostPending(log.id, false);
-            out.posted++;
-        } catch (e) {
-            const msg = e && e.code === "wrong_guild" ? "Kanal gehört nicht zu diesem Server." : String((e && e.message) || e).slice(0, 120);
-            errors.push(msg);
-            logger.warn(`server ${guildId}: log ${log.reportId || log.id} not posted to ${target.channelId} (${target.why}): ${msg}`);
+            const r = await postOne(loaded.id, { guildId, entry, candidates, events, config });
+            if (r === "posted") out.posted++;
+            else if (r === "skipped") out.skipped++;
+            else errors.push(r.error);
+        } finally {
+            postLock.unlock(lockKey);
         }
     }
     if (errors.length) out.error = `${errors.length} Log(s) nicht gepostet: ${errors[0]}`.slice(0, 300);

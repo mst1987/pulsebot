@@ -16,6 +16,7 @@ const { logChannelEntry, logChannelsOf, allLogChannels } = require("./logChannel
 const { wclGuildsOf } = require("./wclGuildSettings");
 const { candidatesFor, targetFor } = require("./wclGuildPost");
 const { loadMatchableEvents } = require("./matchableEvents");
+const postLock = require("./logPostLock");
 
 // In-process guard so a double click (or a click racing the web button) cannot
 // start two evaluations of the same log before the first marks it done.
@@ -167,7 +168,7 @@ function isLogChannel(channelId, guildId) {
 /**
  * The channels a scan visits: those of `guildId`, or of every server without
  * one, plus the old global list while it waits for its migration.
- * @returns {{ channelId: string, versionId: string }[]}
+ * @returns {{ channelId: string, versionId: string, intake?: boolean }[]}
  */
 function scanTargets(guildId) {
     const config = getConfig();
@@ -255,13 +256,13 @@ function intakeFallback(guildId, versionId, { config } = {}) {
 }
 
 /**
- * Whether a log already has its message with the buttons, wherever it is (a
- * guild fetch posts into the category's channel). A stored message that is gone
- * does not count.
+ * Whether a log already has its message with the buttons in a channel of
+ * `guildId` (a guild fetch posts into the category's channel). A stored message
+ * that is gone, or sits on another server, does not count (data per server).
  */
-async function hasLiveButton(log) {
+async function hasLiveButton(log, guildId) {
     return !!(log && log.buttonMessageId
-        && await discord.logButtonExists(log.buttonChannelId, log.buttonMessageId));
+        && await discord.logButtonExists(log.buttonChannelId, log.buttonMessageId, { guildId }));
 }
 
 /**
@@ -275,19 +276,38 @@ async function hasLiveButton(log) {
  * "Nach Log-Seite" the link host's. Without a target, or when the post fails,
  * the buttons answer in the intake as in a normal log channel.
  *
- * No double post: a log whose message already exists (the guild fetch posted it,
- * in any channel) gets nothing; the guild fetch skips a report the intake
- * created (getByReportId); a postPending mark of the fetch goes with the post.
+ * No double post: a log whose message already exists in a channel of this
+ * server (the guild fetch posted it) gets nothing; the guild fetch skips a report
+ * the intake created (getByReportId); a postPending mark of the fetch goes with
+ * the post. Each report is held under the shared post lock (logPostLock.js) from
+ * the first check to the post: a guild fetch posting it right now, or the same
+ * link arriving twice, makes this run skip it.
+ * When both the target post and the reply in the intake fail, the log is marked
+ * postPending: the next guild fetch of this server and version catches it up
+ * (wclGuildSync.pendingLogs, 48 h); without a WCL guild entry there is no fetch
+ * and so no catch-up.
  * No first-fetch and no 48-h rule: the webhook only posts new reports, and the
  * bot is online (it just read the message).
  */
 async function handleIntakeMessage(message, logChannel) {
+    const locked = [];
+    try {
+        await intakeLinks(message, logChannel, locked);
+    } finally {
+        for (const reportId of locked) postLock.unlock(reportId);
+    }
+}
+
+async function intakeLinks(message, logChannel, locked) {
     const guildId = message.guildId;
     const fresh = [];
     for (const { link, reportId } of extractWclLinks(messageText(message))) {
+        // a guild fetch posting this report, or the same link a moment ago: theirs
+        if (!postLock.tryLock(reportId)) continue;
+        locked.push(reportId);
         const existing = logStore.getByReportId(reportId);
         if (existing && logStore.evaluatedSections(existing).length >= 2) continue;
-        if (await hasLiveButton(existing)) {
+        if (await hasLiveButton(existing, guildId)) {
             if (existing.postPending) logStore.setPostPending(existing.id, false);
             continue;
         }
@@ -329,7 +349,7 @@ async function handleIntakeMessage(message, logChannel) {
         // read again: the meta and the raids were awaited, a guild fetch may have posted meanwhile
         const log = logStore.getLog(saved.id);
         if (!log) continue;
-        if (await hasLiveButton(log)) {
+        if (await hasLiveButton(log, guildId)) {
             if (log.postPending) logStore.setPostPending(log.id, false);
             continue;
         }
@@ -354,6 +374,8 @@ async function handleIntakeMessage(message, logChannel) {
                 sent = await discord.postLogButton(message, payload);
             } catch (e) {
                 console.error("postLogButton failed:", e.message);
+                // nowhere posted: the next guild fetch of this server catches it up
+                logStore.setPostPending(log.id, true);
                 continue;
             }
         }
@@ -473,7 +495,12 @@ async function evaluateLog(logId, section = SECTION_CLA, opts = {}) {
 async function scanLogChannels(guildId, { perChannel = 50 } = {}) {
     if (!discord.isOnline()) return 0;
     let count = 0;
-    for (const { channelId, versionId } of scanTargets(guildId)) {
+    for (const { channelId, versionId, intake } of scanTargets(guildId)) {
+        // A log intake is skipped: its logs need a post into the raid's channel,
+        // which a scan does not make (it only registers), so a scanned intake log
+        // would sit there without buttons; the webhook posts live, and a missed
+        // report reaches the server through the guild fetch.
+        if (intake) continue;
         let channel;
         try {
             channel = await discord.fetchTextChannel(channelId);

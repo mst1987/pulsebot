@@ -37,6 +37,7 @@ jest.mock("../../../src/services/logcheck/logVersion", () => ({
     wclApiSite: jest.fn((v) => (v === "tbc" ? "https://fresh.warcraftlogs.com" : v === "classic" ? "https://vanilla.warcraftlogs.com" : "")),
     wclClientFor: jest.fn(),
     reportLink: jest.fn(({ reportId }) => `https://fresh.warcraftlogs.com/reports/${reportId}`),
+    linkVersion: jest.fn((link) => ({ hostVersionId: /fresh\./.test(link || "") ? "tbc" : /vanilla\./.test(link || "") ? "classic" : "" })),
 }));
 jest.mock("../../../src/services/logcheck/logAutoLink", () => ({ autoLinkLogs: jest.fn(async () => ({})) }));
 jest.mock("../../../src/services/logcheck/wclGuildPost", () => ({ postGuildLogs: jest.fn(async (g, e, logs) => ({ posted: logs.length, skipped: 0, error: "" })) }));
@@ -341,6 +342,24 @@ describe("services/logcheck/wclGuildSync (#922)", () => {
                 mockLogs.set("moved", { id: "moved", source: "guild", guildId: "g9", postGuildId: "g1", channelVersionId: "tbc", reportStart: Date.now() - HOUR, buttonMessageId: "", postPending: true });
                 await sync.fetchEntry("g1", KEY);
                 expect(postGuildLogs.mock.calls[0][2].map((l) => l.id)).toEqual(["moved"]);
+            });
+
+            it("catches up a log a log intake of this server could not post (its version, else the link host's)", async () => {
+                seen();
+                mockConfig.serverSettings.g1.logChannels.push({ channelId: "in1", versionId: "tbc", intake: true }, { channelId: "in2", versionId: "", intake: true });
+                mockConfig.serverSettings.g2 = { logChannels: [{ channelId: "inX", versionId: "tbc", intake: true }] };
+                const base = { source: "listener", guildId: "g1", postGuildId: "g1", reportStart: Date.now() - HOUR, buttonMessageId: "", postPending: true };
+                mockLogs.set("intake", { ...base, id: "intake", channelId: "in1", channelVersionId: "tbc" });
+                mockLogs.set("byHost", { ...base, id: "byHost", channelId: "in2", channelVersionId: "", link: "https://fresh.warcraftlogs.com/reports/H" });
+                mockLogs.set("vanilla", { ...base, id: "vanilla", channelId: "in2", channelVersionId: "", link: "https://vanilla.warcraftlogs.com/reports/V" });
+                // a normal log channel's log, and one of another server's intake: never
+                mockLogs.set("normal", { ...base, id: "normal", channelId: "c1", channelVersionId: "tbc" });
+                mockLogs.set("foreign", { ...base, id: "foreign", channelId: "inX", channelVersionId: "tbc" });
+                mockLogs.set("staleIntake", { ...base, id: "staleIntake", channelId: "in1", channelVersionId: "tbc", reportStart: Date.now() - sync.LOOKBACK_MS - MIN });
+                await sync.fetchEntry("g1", KEY);
+                expect(postGuildLogs.mock.calls[0][2].map((l) => l.id).sort()).toEqual(["byHost", "intake"]);
+                expect(mockLogs.get("staleIntake").postPending).toBeUndefined();
+                expect(mockLogs.get("normal").postPending).toBe(true);
             });
         });
 

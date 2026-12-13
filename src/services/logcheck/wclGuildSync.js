@@ -16,7 +16,8 @@
 // guild/realm/region), network errors, and 429 — which pauses only that WCL
 // site for a while; the other sites go on.
 const logStore = require("../../stores/loot/logStore");
-const { wclClientFor, wclApiSite, reportLink } = require("./logVersion");
+const { wclClientFor, wclApiSite, reportLink, linkVersion } = require("./logVersion");
+const { logChannelEntry } = require("./logChannelSettings");
 const { isApiClosed, apiClosedMessage, isKeyNotOptedIn, keyOptInMessage } = require("./apiClosed");
 const { allWclGuilds, wclGuildsOf, entryKey, normalizeWclGuilds } = require("./wclGuildSettings");
 const { isLiveInstance } = require("../../config/runMode");
@@ -162,12 +163,17 @@ function isPostable(entry, start, now) {
  * server unavailable). A mark older than LOOKBACK_MS is dropped instead - such a
  * late post would only be noise. Only marked logs, so logs fetched before the
  * post existed (or on a first fetch) are never posted afterwards.
+ * Also the logs a log intake of this server marked because neither the target
+ * post nor its reply in the intake went out (logChannel.handleIntakeMessage):
+ * their version is the intake's, else their link's host.
  */
 function pendingLogs(guildId, entry, now) {
     const out = [];
+    const config = settingsStore().getConfig();
     for (const log of logStore.listLogs()) {
-        if (!log || !log.postPending || log.source !== "guild") continue;
-        if ((log.postGuildId || log.guildId) !== guildId || log.channelVersionId !== entry.versionId) continue;
+        if (!log || !log.postPending) continue;
+        if ((log.postGuildId || log.guildId) !== guildId) continue;
+        if (pendingVersion(log, guildId, config) !== entry.versionId) continue;
         const start = Number(log.reportStart) || 0;
         if (log.buttonMessageId || !(start > 0) || now - start > LOOKBACK_MS) {
             logStore.setPostPending(log.id, false);
@@ -176,6 +182,18 @@ function pendingLogs(guildId, entry, now) {
         out.push(log);
     }
     return out;
+}
+
+/**
+ * The version a marked log is posted under: a guild-fetch log its entry's
+ * (channelVersionId), a log from a log intake of `guildId` the intake's, else its
+ * link's host; any other log none ("" never matches an entry).
+ */
+function pendingVersion(log, guildId, config) {
+    if (log.source === "guild") return log.channelVersionId || "";
+    const ch = log.channelId && logChannelEntry(guildId, log.channelId, { config });
+    if (!ch || !ch.intake) return "";
+    return log.channelVersionId || linkVersion(log.link).hostVersionId || "";
 }
 
 /**

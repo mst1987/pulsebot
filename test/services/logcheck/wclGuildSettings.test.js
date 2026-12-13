@@ -194,5 +194,25 @@ describe("services/logcheck/wclGuildSettings (#922)", () => {
             expect(codeOf(`https://fresh.warcraftlogs.com/guild/eu/thunderstrike/${"x".repeat(65)}`)).toBe("bad_path");
             expect(codeOf("https://fresh.warcraftlogs.com/guild/xx/thunderstrike/Pulse")).toBe("bad_region");
         });
+
+        // the same links the client's mirror reads (SettingsWclGuilds.test.tsx), so both stay in step
+        describe("shared link fixture", () => {
+            const fixture = require("../../fixtures/wcl/guildLinks.json");
+            const sites = { versionSettings: Object.fromEntries(Object.entries(fixture.sites).map(([id, host]) => [id, { wclUrlTemplate: `https://${host}/character/{region}/{realm}/{char}` }])) };
+            it.each(fixture.cases)("$link", ({ link, result, error }) => {
+                if (result) {
+                    expect(parseWclGuildLink(link, { config: sites })).toEqual(result);
+                    return;
+                }
+                let code = "";
+                try {
+                    parseWclGuildLink(link, { config: sites });
+                } catch (err) {
+                    expect(err).toBeInstanceOf(WclGuildLinkError);
+                    code = err.code;
+                }
+                expect(code).toBe(error);
+            });
+        });
     });
 });

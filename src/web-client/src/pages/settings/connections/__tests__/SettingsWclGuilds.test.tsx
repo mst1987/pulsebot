@@ -3,6 +3,8 @@
 // abrufen" only for a stored row, a switched tab gets the server_switched toast.
 // A new row is a pasted guild link with an instant preview; a stored row shows
 // its rebuilt link.
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { useState } from "react";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -11,6 +13,7 @@ import * as api from "../../../../api";
 import type { WclGuild } from "../../../../api";
 import { t } from "../../../../i18n";
 import { renderPage } from "../../../../test/render";
+import { BACKEND_SRC } from "../../../../test/backend";
 import WclGuildsSection from "../SettingsWclGuilds";
 
 vi.mock("../../../../api", async (orig) => ({
@@ -255,6 +258,21 @@ describe("WclGuildsSection (#922)", () => {
         expect(api.parseWclGuildLink("https://fresh.warcraftlogs.com/guild/xx/thunderstrike/Pulse", VERSIONS)).toEqual({ ok: false, error: "badRegion" });
         expect(api.parseWclGuildLink("ftp://fresh.warcraftlogs.com/guild/eu/thunderstrike/Pulse", VERSIONS)).toEqual({ ok: false, error: "badUrl" });
         expect(api.parseWclGuildLink("   ", VERSIONS)).toEqual({ ok: false, error: "empty" });
+    });
+
+    // the same links the server's parser reads (test/services/logcheck/wclGuildSettings.test.js)
+    describe("shared link fixture", () => {
+        const fixture = JSON.parse(readFileSync(path.join(BACKEND_SRC, "..", "test", "fixtures", "wcl", "guildLinks.json"), "utf8")) as {
+            sites: Record<string, string>;
+            cases: { link: string; result?: Record<string, string>; error?: string }[];
+        };
+        const sites = Object.entries(fixture.sites).map(([id, wclHost]) => ({ id, label: id, wclHost }));
+        const camel = (code: string) => code.replace(/_([a-z])/g, (_m, c: string) => c.toUpperCase());
+        it.each(fixture.cases)("$link", ({ link, result, error }) => {
+            const read = api.parseWclGuildLink(link, sites);
+            if (result) expect(read).toEqual({ ok: true, ...result });
+            else expect(read).toEqual({ ok: false, error: camel(error || "") });
+        });
     });
 
     it("a tab of another server gets the server-switched toast", async () => {

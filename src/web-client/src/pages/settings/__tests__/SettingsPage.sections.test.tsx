@@ -231,6 +231,16 @@ describe("the log channels of the active server (#921)", () => {
         expect(vi.mocked(api.updateSettings).mock.calls[0][0].logChannels).toEqual([]);
     });
 
+    it("always sends intake as a boolean, so a row without the switch is no intake", async () => {
+        const user = userEvent.setup();
+        vi.mocked(api.getSettings).mockResolvedValue(withLogs());
+        renderPage(<SettingsPage />, { route: "/settings?section=logs" });
+        await user.selectOptions(await screen.findByRole("combobox", { name: "Spielversion für #raids" }), "forever");
+        await user.click(screen.getByRole("button", { name: "Speichern" }));
+        await waitFor(() => expect(api.updateSettings).toHaveBeenCalledTimes(1));
+        expect(vi.mocked(api.updateSettings).mock.calls[0][0].logChannels).toEqual([{ channelId: "ch1", versionId: "forever", intake: false }]);
+    });
+
     it("without an active server shows a hint and sends no log channels", async () => {
         const user = userEvent.setup();
         vi.mocked(api.getSettings).mockResolvedValue(withLogs({ activeGuildId: "" }));

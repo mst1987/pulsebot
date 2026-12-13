@@ -19,6 +19,8 @@ jest.mock("../../../src/stores/loot/logStore", () => ({
 }));
 jest.mock("../../../src/services/discord/discord", () => ({
     getClient: jest.fn(),
+    isOnline: jest.fn(() => true),
+    isGuildAvailable: jest.fn(() => true),
     getChannelCategoryMap: jest.fn(() => ({})),
     logButtonExists: jest.fn(async () => true),
     logButtonPayload: jest.fn((o) => ({ content: o.title, logId: o.logId })),
@@ -42,6 +44,7 @@ const discord = require("../../../src/services/discord/discord");
 const { autoLinkLogs } = require("../../../src/services/logcheck/logAutoLink");
 const { loadMatchableEvents } = require("../../../src/services/logcheck/matchableEvents");
 const { handleLogMessage } = require("../../../src/services/logcheck/logChannel");
+const postLock = require("../../../src/services/logcheck/logPostLock");
 
 const CLIENT = { user: { id: "botself" } };
 const LINK = "https://fresh.warcraftlogs.com/reports/RPT1";
@@ -99,7 +102,12 @@ beforeEach(() => {
     logStore.setLogTitle.mockImplementation((id, title) => { mockLogs.get(id).title = title; });
     logStore.setReportStart.mockImplementation((id, ms) => { mockLogs.get(id).reportStart = ms; });
     logStore.setButtonMessage.mockImplementation((id, b) => Object.assign(mockLogs.get(id), b));
-    logStore.setPostPending.mockImplementation((id, p) => { if (!p) delete mockLogs.get(id).postPending; });
+    logStore.setPostPending.mockImplementation((id, p) => {
+        if (p) mockLogs.get(id).postPending = true;
+        else delete mockLogs.get(id).postPending;
+    });
+    discord.isOnline.mockReturnValue(true);
+    discord.isGuildAvailable.mockReturnValue(true);
     mockGetFights.mockResolvedValue({ title: "Karazhan", start: 1791000000000 });
     discord.logButtonExists.mockResolvedValue(true);
     autoLinkLogs.mockImplementation(async () => ({}));
@@ -188,6 +196,81 @@ describe("services/logcheck/logChannel - log intake", () => {
         spy.mockRestore();
         expect(discord.postLogButton).toHaveBeenCalledTimes(1);
         expect(mockLogs.get("L-RPT1").buttonChannelId).toBe("intake");
+    });
+
+    it("marks the log postPending when neither the target post nor the reply in the intake goes out", async () => {
+        setup();
+        discord.postPayload.mockRejectedValueOnce(new Error("Missing Access"));
+        discord.postLogButton.mockRejectedValueOnce(new Error("Missing Access"));
+        const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+        await handleLogMessage(msg());
+        spy.mockRestore();
+        expect(mockLogs.get("L-RPT1").postPending).toBe(true);
+        expect(mockLogs.get("L-RPT1").buttonMessageId).toBeUndefined();
+        expect(postLock.isLocked("RPT1")).toBe(false);
+    });
+
+    it("counts a stored message only in a channel of this server", async () => {
+        setup();
+        mockLogs.set("L-RPT1", { id: "L-RPT1", reportId: "RPT1", link: LINK, title: "Karazhan", reportStart: 1, buttonChannelId: "elsewhere", buttonMessageId: "old" });
+        discord.logButtonExists.mockImplementation(async (ch, m, opts) => ch !== "elsewhere" || opts.guildId !== "g1");
+        await handleLogMessage(msg());
+        expect(discord.logButtonExists).toHaveBeenCalledWith("elsewhere", "old", { guildId: "g1" });
+        expect(discord.postPayload.mock.calls[0][0]).toBe("c10");
+        expect(mockLogs.get("L-RPT1")).toMatchObject({ buttonChannelId: "c10", buttonMessageId: "m-c10" });
+    });
+
+    it("the same link twice in quick succession posts once", async () => {
+        setup();
+        let release;
+        mockGetFights.mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve({ title: "Karazhan", start: 1791000000000 }); }));
+        const first = handleLogMessage(msg());
+        await new Promise((r) => setImmediate(r));
+        // the second message arrives while the first still waits for Warcraft Logs
+        await handleLogMessage(msg({ id: "m2" }));
+        release();
+        await first;
+        expect(discord.postPayload).toHaveBeenCalledTimes(1);
+        expect(discord.postLogButton).not.toHaveBeenCalled();
+        expect(mockGetFights).toHaveBeenCalledTimes(1);
+        expect(postLock.isLocked("RPT1")).toBe(false);
+    });
+
+    it("skips a report the guild fetch is posting right now; the fetch's post stands", async () => {
+        setup();
+        mockLogs.set("L-RPT1", { id: "L-RPT1", reportId: "RPT1", link: LINK, source: "guild", title: "Karazhan", reportStart: 1, channelVersionId: "tbc", postPending: true });
+        let release;
+        discord.postPayload.mockImplementationOnce((channelId) => new Promise((resolve) => { release = () => resolve({ channelId, messageId: "m-guild" }); }));
+        const { postGuildLogs } = require("../../../src/services/logcheck/wclGuildPost");
+        const fetching = postGuildLogs("g1", { versionId: "tbc", fallbackChannelId: "" }, [{ id: "L-RPT1" }]);
+        await new Promise((r) => setImmediate(r));
+        expect(discord.postPayload).toHaveBeenCalledTimes(1);
+        // the webhook message arrives while the fetch awaits Discord
+        await handleLogMessage(msg());
+        expect(discord.postPayload).toHaveBeenCalledTimes(1);
+        expect(discord.postLogButton).not.toHaveBeenCalled();
+        release();
+        await expect(fetching).resolves.toMatchObject({ posted: 1 });
+        expect(mockLogs.get("L-RPT1")).toMatchObject({ buttonChannelId: "c10", buttonMessageId: "m-guild" });
+        expect(mockLogs.get("L-RPT1").postPending).toBeUndefined();
+        expect(postLock.isLocked("RPT1")).toBe(false);
+    });
+
+    it("the guild fetch skips a report the intake is posting and leaves its mark", async () => {
+        setup();
+        let release;
+        discord.postPayload.mockImplementationOnce((channelId) => new Promise((resolve) => { release = () => resolve({ channelId, messageId: "m-intake" }); }));
+        const intake = handleLogMessage(msg());
+        while (!release) await new Promise((r) => setImmediate(r));
+        mockLogs.get("L-RPT1").postPending = true;
+        const { postGuildLogs } = require("../../../src/services/logcheck/wclGuildPost");
+        await expect(postGuildLogs("g1", { versionId: "tbc", fallbackChannelId: "" }, [{ id: "L-RPT1", reportId: "RPT1" }]))
+            .resolves.toMatchObject({ posted: 0, skipped: 1 });
+        release();
+        await intake;
+        expect(discord.postPayload).toHaveBeenCalledTimes(1);
+        expect(mockLogs.get("L-RPT1")).toMatchObject({ buttonMessageId: "m-intake" });
+        expect(mockLogs.get("L-RPT1").postPending).toBeUndefined();
     });
 
     it("skips a log whose both halves already ran", async () => {
