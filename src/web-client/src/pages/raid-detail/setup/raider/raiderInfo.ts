@@ -5,6 +5,7 @@ import type { SetupBuff, SetupConfirmation, SetupPerson, StoredSetup } from "../
 import type { EnchantItem, EnchantLabel, GearEnchants, SetupGear } from "../../../../api/events/setupGear";
 import type { VermerkShort } from "../../../../api/roster/vermerke";
 import { getLang, t } from "../../../../i18n";
+import { isOpenNotInLog, type OpenFields } from "../../../../lib/roster/attendanceStatus";
 import { SLOT_LABELS } from "../../../../lib/roster/rosterView";
 import { qualityName } from "../../../../lib/wow/itemQuality";
 import { classLabel } from "../../../../lib/wow/wowNames";
@@ -53,9 +54,10 @@ export function otherClassOf(gear: SetupGear | null, p: SetupPerson): string {
 /**
  * What a raid lead has to know about the raider, the most important first - always
  * in this order: signed off, raid ID used, a warning or shadowban, not in the armory
- * or another class there, "Vielleicht" / "Spät", the enchants. Empty = nothing to settle.
+ * or another class there, "Vielleicht" / "Spät", nights not in the log still to decide (only for whoever may
+ * decide them: `history.canEdit`), the enchants. Empty = nothing to settle.
  */
-export function pointsOf(p: SetupPerson, { confirmation, vermerk, gear }: { confirmation?: SetupConfirmation; vermerk?: VermerkShort; gear: SetupGear | null }): Point[] {
+export function pointsOf(p: SetupPerson, { confirmation, vermerk, gear, history }: { confirmation?: SetupConfirmation; vermerk?: VermerkShort; gear: SetupGear | null; history?: { canEdit?: boolean; nights: OpenFields[] } | null }): Point[] {
     const out: Point[] = [];
     if (confirmation === "declined") out.push({ key: "declined", text: t("setup.slot.declined"), tone: "bad" });
     const raidId = raidIdText(p.raidIdTaken);
@@ -65,6 +67,8 @@ export function pointsOf(p: SetupPerson, { confirmation, vermerk, gear }: { conf
     const other = otherClassOf(gear, p);
     if (other) out.push({ key: "class", text: t("setup.gear.otherClass", { cls: other }), tone: "warn" });
     if (markedStatus(p.status)) out.push({ key: "status", text: t("setup.panel.signedAs", { status: statusLabel(p.status) }), tone: "warn" });
+    const openNights = history?.canEdit ? history.nights.filter(isOpenNotInLog).length : 0;
+    if (openNights) out.push({ key: "openNights", text: t("attendance.open.count", { count: openNights }), tone: "warn" });
     const e = gear?.state === "found" ? gear.enchants : null;
     if (e && (e.missing || e.weak)) {
         const bad = e.items.some((i) => enchantTone(i) === "bad");

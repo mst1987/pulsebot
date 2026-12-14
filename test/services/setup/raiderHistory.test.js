@@ -48,8 +48,19 @@ describe("raiderHistory", () => {
     it("shows the last nights, and nothing without attendance", () => {
         const { nights } = raiderHistory(EVENT, WHO, { attendance: { raids } });
         expect(nights).toHaveLength(NIGHTS_SHOWN);
-        expect(nights[0]).toEqual({ eventId: "e0", title: "Barrow Deeps", startTime: 100, status: "absence", attended: false });
+        expect(nights[0]).toEqual({ eventId: "e0", title: "Barrow Deeps", startTime: 100, status: "absence", attended: false, detail: "inLog", reason: "im Log" });
         expect(raiderHistory(EVENT, WHO).nights).toEqual([]);
+    });
+
+    it("hands on the orga's override and the open question, so the panel can decide the night", () => {
+        const override = { status: "noShow", reason: "kam nicht", by: "m", byName: "M", at: 1 };
+        const open = { eventId: "o", title: "T", startTime: 1, status: "bench", attended: true, detail: "benchNotInLog", reason: "x", pending: "notInLog" };
+        const set = { eventId: "s", title: "T", startTime: 2, status: "noShow", attended: false, detail: "override", reason: "y", override };
+        const [a, b] = raiderHistory(EVENT, WHO, { attendance: { raids: [open, set] } }).nights;
+        expect(a).toMatchObject({ pending: "notInLog", detail: "benchNotInLog" });
+        expect(a).not.toHaveProperty("override");
+        expect(b).toMatchObject({ override });
+        expect(b).not.toHaveProperty("pending");
     });
 
     it("gives loot and sign-offs only with the right to them", () => {

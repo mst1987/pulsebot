@@ -81,6 +81,22 @@ export function overrideLine(o: AttendanceOverride): string {
     return who ? t("attendance.override.line", { status: statusLabel(o.status), who }) : t("attendance.override.lineNoWho", { status: statusLabel(o.status) });
 }
 
+/** The fields that make a night "open" (see isOpenNotInLog). */
+export type OpenFields = { pending?: string | null; override?: AttendanceOverride };
+
+/**
+ * A night signed up for but missing from the log (Dec 2026): it counts as bench until the orga decides what it was
+ * (noShow, bench or present). Only the orga's answers carry `pending`; an override ends it.
+ */
+export function isOpenNotInLog(night: OpenFields): boolean {
+    return night.pending === "notInLog" && !night.override;
+}
+
+/** The short label of a night: "Nicht im Log" while it is open, else its status. */
+export function nightStatusLabel(night: OpenFields & { status?: string | null; reason?: string | null; attended?: boolean }): string {
+    return isOpenNotInLog(night) ? t("attendance.open.label") : statusLabel(statusOf(night));
+}
+
 /** A night's verdict as one line: the status, why, and the override with its reason. */
 export function verdictText(night: { status?: string | null; reason?: string | null; attended?: boolean; detail?: string; override?: AttendanceOverride }): string {
     if (night.override) {
@@ -96,8 +112,10 @@ export function verdictText(night: { status?: string | null; reason?: string | n
 const PLAIN_DETAILS = new Set(["noSignup", "absence", "vacation", "tentative"]);
 
 /** The tooltip under a night's short label: the override with its reason, else why the night has its status, else what the status means. */
-export function verdictTip(night: { status?: string | null; reason?: string | null; attended?: boolean; detail?: string; override?: AttendanceOverride }): string {
+export function verdictTip(night: { status?: string | null; reason?: string | null; attended?: boolean; detail?: string; override?: AttendanceOverride; pending?: string | null }, { decide = false }: { decide?: boolean } = {}): string {
     if (night.override) return verdictText(night);
+    // only who may decide is asked to; everybody else reads "noch nicht entschieden"
+    if (isOpenNotInLog(night)) return t(decide ? "attendance.open.tip" : "attendance.open.tipRead");
     const why = night.detail && !PLAIN_DETAILS.has(night.detail) ? detailText(night.detail) : "";
     return why || statusHint(statusOf(night));
 }

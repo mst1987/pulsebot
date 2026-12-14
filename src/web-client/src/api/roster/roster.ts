@@ -111,6 +111,8 @@ export type RosterNight = {
     status?: AttendanceStatus; detail?: string; override?: AttendanceOverride;
     /** Only in the orga's answers (#990): the log suggests the raider left early - the orga confirms or dismisses it. */
     suggestion?: AttendanceSuggestion;
+    /** Only in the orga's answers (Dec 2026): signed up but missing from the log - counts as bench until the orga decides. */
+    pending?: "notInLog";
 };
 
 /** The log's suggestion for a night (#990): missed the last `missedKills` kills (the bosses, in kill order) with no other character in the raid. */

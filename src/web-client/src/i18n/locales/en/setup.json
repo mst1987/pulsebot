@@ -108,6 +108,7 @@
         "historyNone": "No raids and no loot yet.",
         "lastRaid": "last raid {date}",
         "noRaid": "no raids yet",
+        "historyOpen": "{count} open",
         "lastLoot": "last item {date}",
         "noLoot": "no loot",
         "preparation": "Enchants",

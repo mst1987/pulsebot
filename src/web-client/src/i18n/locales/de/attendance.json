@@ -107,5 +107,20 @@
             "other": "{count} Vorschläge aus dem Log"
         },
         "countHint": "Gestrichelt umrandete Felder: Laut Log früh gegangen. Klick aufs Feld bestätigt oder verwirft."
+    },
+    "open": {
+        "label": "Nicht im Log",
+        "tip": "Angemeldet, aber nicht im Log. Zählt vorerst als Bench – bitte entscheiden.",
+        "tipRead": "Angemeldet, aber nicht im Log. Zählt vorerst als Bench, noch nicht entschieden.",
+        "other": "Andere …",
+        "question": "Angemeldet, aber nicht im Log – was war?",
+        "noShowHint": "Nicht da gewesen: zählt als gefehlt.",
+        "benchHint": "War auf der Bank: zählt wie dabei.",
+        "presentHint": "War dabei, nur nicht im Log (z. B. anderer Charakter): zählt.",
+        "count": {
+            "one": "{count} Abend nicht im Log",
+            "other": "{count} Abende nicht im Log"
+        },
+        "countHint": "Angemeldet, aber nicht im Log: zählen vorerst als Bench. Orange gestrichelte Felder anklicken und entscheiden."
     }
 }

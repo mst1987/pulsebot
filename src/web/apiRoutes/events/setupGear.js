@@ -15,7 +15,9 @@
 //   GET /api/raids/setup/history?event=<id>&user=<userId>&character=<name>
 //       the same right and the same raiders: the last raid nights, the character's last loot
 //       (`null` without read access to the loot) and the sign-offs shortly before a raid (`null`
-//       without the right to the Vermerke in short) - services/setup/raiderHistory.js
+//       without the right to the Vermerke in short) - services/setup/raiderHistory.js; `canEdit`: whether
+//       the caller may set the raider's nights by hand (attendanceAccess, the raid's category and version) -
+//       the panel then opens the attendance menu on each night, the open ones ("Nicht im Log") first of all
 const { ok, error } = require("../../http/apiResponse");
 const { withUser } = require("../../http/apiHandler");
 const { getEvent, isOwnEventId } = require("../../../stores/events/eventStore");
@@ -29,6 +31,7 @@ const { gearEnchants } = require("../../../services/characters/gearEnchants");
 const { raiderHistory } = require("../../../services/setup/raiderHistory");
 const { maySeeShort } = require("../../../services/vermerke/vermerkeAccess");
 const { userCanAny } = require("../../../config/permissions");
+const { canEditAttendance } = require("../../../services/characters/attendanceAccess");
 const { setupAttendance } = require("../../setup/setupAttendance");
 const { str } = require("../../../utils/text");
 
@@ -99,6 +102,7 @@ const getSetupHistory = withUser(OF_THE_RAID, async ({ req, res, url, user }) =>
             loot: userCanAny(user, ["history", "loot"], "read"),
             signoffs: await maySeeShort(user, event.guildId, { req }),
         }),
+        canEdit: await canEditAttendance(user, str(event.categoryId), { versionId: versionOfEvent(event) }),
     });
 });
 

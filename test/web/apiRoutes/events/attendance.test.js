@@ -29,6 +29,10 @@ jest.mock("../../../../src/services/events/eventSources", () => ({
 const mockOnServer = jest.fn(() => true);
 jest.mock("../../../../src/services/events/eventServer", () => ({ allOnServer: (...a) => mockOnServer(...a), serverOfEntry: () => "" }));
 
+// every write drops the setup panel's cached nights, so its "Verlauf" shows the decision at once
+jest.mock("../../../../src/web/apiRoutes/events/setupGear", () => ({ ...jest.requireActual("../../../../src/web/apiRoutes/events/setupGear"), forgetNights: jest.fn() }));
+const { forgetNights } = require("../../../../src/web/apiRoutes/events/setupGear");
+
 const auth = require("../../../../src/web/http/auth");
 const discord = require("../../../../src/services/discord/discord");
 const rosterStore = require("../../../../src/stores/roster/rosterStore");
@@ -85,6 +89,21 @@ describe("POST /api/attendance/override", () => {
         expect(status(res)).toBe(200);
         expect(data(res)).toEqual({ eventId: "e1", userId: "100001", override: expect.objectContaining({ status: "bench", reason: "hat gewartet", by: MANAGER.id, byName: "Marc" }) });
         expect(overridesStore.getOverride("e1", "100001")).toMatchObject({ status: "bench", by: MANAGER.id });
+        expect(forgetNights).toHaveBeenCalledTimes(1);
+    });
+
+    it("decides a night signed up but missing from the log, the note as its reason", async () => {
+        const res = await post("/api/attendance/override", { eventId: "e1", userId: "100001", status: "noShow", reason: "kam nicht" });
+        expect(status(res)).toBe(200);
+        expect(overridesStore.getOverride("e1", "100001")).toMatchObject({ status: "noShow", reason: "kam nicht" });
+    });
+
+    it("keeps the setup panel's nights when nothing was written", async () => {
+        mockUser = READER;
+        await post("/api/attendance/override", { eventId: "e1", userId: "100001", status: "bench" });
+        mockUser = MANAGER;
+        await post("/api/attendance/override", { eventId: "e1", userId: "100001", status: "nope" });
+        expect(forgetNights).not.toHaveBeenCalled();
     });
 
     it("goes back to automatic with status null (or 'auto')", async () => {
@@ -93,6 +112,7 @@ describe("POST /api/attendance/override", () => {
         expect(status(res)).toBe(200);
         expect(data(res).override).toBeNull();
         expect(overridesStore.getOverride("e1", "100001")).toBeNull();
+        expect(forgetNights).toHaveBeenCalledTimes(1);
         overridesStore.setOverride("e1", "100001", { status: "noShow" });
         await post("/api/attendance/override", { eventId: "e1", userId: "100001", status: "auto" });
         expect(overridesStore.getOverride("e1", "100001")).toBeNull();

@@ -19,7 +19,10 @@
 //   - an absence entry (availabilityStore) covers the raid  -> "vacation" (excused, still missed)
 //   - signed off for this raid                              -> "absence"
 //   - the night has a log, signed/late, not in it            -> "bench" (detail
-//     benchNotInLog; for now the orga counts these as bench, Oct 2026)
+//     benchNotInLog). It counts as bench until the orga decides and is marked
+//     `pending: "notInLog"` meanwhile: the orga's views ask "was war?" (noShow,
+//     bench or present - an override, which ends the open state). The raider's
+//     own views never see the mark (neutralNight).
 //   - tentative, placed in the approved setup, not in the
 //     log                                                   -> "noShow" (no log: "present")
 //   - tentative and not placed (or no setup known)          -> "tentative": neutral,
@@ -454,8 +457,8 @@ function nightStatus(raid, key, userIds) {
         if (ids.some((id) => raid.placed && raid.placed.has(id))) return verdict(logged ? "noShow" : "present", "tentativePlaced");
         return verdict("tentative", "tentativeNotPlaced");
     }
-    // signed up but missing from the log: counted as bench for now (the orga's call, Oct 2026)
-    if (logged && (status === "signed" || status === "late")) return verdict("bench", "benchNotInLog");
+    // signed up but missing from the log: counts as bench until the orga decides (open, Dec 2026)
+    if (logged && (status === "signed" || status === "late")) return { ...verdict("bench", "benchNotInLog"), pending: "notInLog" };
     if (logged) return verdict(signUp ? "noShow" : "noSignup", "notInLog");
     // a status nobody knows (an old Raid-Helper word) says at least "not coming"
     if (signUp) return verdict("absence", "absence");
@@ -469,20 +472,23 @@ function nightEntry(raid, st) {
         attended: st.attended, status: st.status, detail: st.detail, reason: st.reason,
         ...(st.override ? { override: st.override } : {}),
         ...(st.suggestion ? { suggestion: st.suggestion } : {}),
+        ...(st.pending ? { pending: st.pending } : {}),
     };
 }
 
 /**
  * A night as the raider's own views show it (#990): a night the orga set to "left early", or whose
- * log suggestion it dismissed, reads as plainly present - the raider never sees either, nor a suggestion.
+ * log suggestion it dismissed, reads as plainly present - the raider never sees either, nor a suggestion,
+ * nor the orga's open question of a night signed up but missing from the log (`pending`).
  */
 function neutralNight(night) {
     if (!night) return night;
     const o = night.override;
     const hidden = o && (o.status === "leftEarly" || (o.status === "present" && o.reason === overridesStore.LEFT_EARLY_DISMISSED));
-    if (!hidden && !night.suggestion) return night;
+    if (!hidden && !night.suggestion && !night.pending) return night;
     const rest = { ...night };
     delete rest.suggestion;
+    delete rest.pending;
     if (hidden) {
         delete rest.override;
         return { ...rest, ...verdict("present", "inLog") };
