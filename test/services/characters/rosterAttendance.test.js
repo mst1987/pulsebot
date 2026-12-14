@@ -562,6 +562,16 @@ describe("services/characters/rosterAttendance — Status je Abend und Overrides
         expect(decided.raids[0]).not.toHaveProperty("pending");
     });
 
+    it("counts an account with several characters as present without asking when one of them stands in the log", () => {
+        mockListRaidEvents.mockReturnValue([ev("e1", 7, { signUps: [{ userId: "u1", status: "signed", character: "Anna" }] })]);
+        withReports([{ id: "r1", eventId: "e1", names: ["Bob", "Twink"] }]);
+        const out = attendanceForAccounts(buildAttendanceContext("g1", { now: NOW, versionId: "tbc" }), "cat1",
+            [{ userId: "u1", chars: [{ name: "Anna", className: "Mage" }, { name: "Twink", className: "Priest" }] }], { nights: true }).get("u1");
+        expect(out).toMatchObject({ attended: 1, total: 1 });
+        expect(out.raids[0]).toMatchObject({ status: "present", detail: "inLog", attended: true });
+        expect(out.raids[0]).not.toHaveProperty("pending");
+    });
+
     it("never explains an overridden night by a class match", () => {
         mockListRaidEvents.mockReturnValue([ev("e1", 7)]);
         withReports([{ id: "r1", eventId: "e1", names: ["Stranger"], classes: { Stranger: "Mage" } }]);

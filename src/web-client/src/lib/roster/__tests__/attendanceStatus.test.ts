@@ -60,7 +60,9 @@ describe("attendanceStatus (#677)", () => {
         const open = { status: "bench" as const, detail: "benchNotInLog", pending: "notInLog" };
         expect(isOpenNotInLog(open)).toBe(true);
         expect(nightStatusLabel(open)).toBe("Nicht im Log");
-        expect(verdictTip(open)).toBe("Angemeldet, aber nicht im Log. Zählt vorerst als Bench – bitte entscheiden.");
+        // only whoever may decide is asked to; everybody else reads it neutral
+        expect(verdictTip(open, { decide: true })).toBe("Angemeldet, aber nicht im Log. Zählt vorerst als Bench – bitte entscheiden.");
+        expect(verdictTip(open)).toBe("Angemeldet, aber nicht im Log. Zählt vorerst als Bench, noch nicht entschieden.");
         const o = { status: "noShow" as const, reason: "", by: "1", byName: "Marc", at: Date.UTC(2026, 9, 9, 12) };
         const decided = { ...open, status: "noShow" as const, override: o };
         expect(isOpenNotInLog(decided)).toBe(false);
@@ -69,7 +71,8 @@ describe("attendanceStatus (#677)", () => {
         expect(isOpenNotInLog({ status: "bench", detail: "benchNotInLog" })).toBe(false);
         await switchLang("en");
         expect(nightStatusLabel(open)).toBe("Not in log");
-        expect(verdictTip(open)).toBe("Signed up, but not in the log. Counts as bench for now – please decide.");
+        expect(verdictTip(open, { decide: true })).toBe("Signed up, but not in the log. Counts as bench for now – please decide.");
+        expect(verdictTip(open)).toBe("Signed up, but not in the log. Counts as bench for now, not decided yet.");
     });
 });
 

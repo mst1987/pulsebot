@@ -57,16 +57,18 @@ export type RaiderPanelProps = {
     /** the pencil beside the name, only for who may change profiles; it needs the character's key in the profile */
     mayRename: boolean; onRename: (profileKey: string) => void;
     onCopied: (ok: boolean) => void;
+    /** a night of "Verlauf" was decided: the editor fetches its attendance figures again (tile, tooltip) */
+    onAttendanceChanged?: () => void;
 };
 
-function PanelOf({ eventId, raid, p, setup, place, attendance, signup, vermerk, mayVermerke = false, canOpenVermerke = false, extra, onExtra, onSpec, onCharacter, lead, actions, pinned, mayRename, onRename, onCopied, folds, onFold }: RaiderPanelProps & { folds: Record<string, boolean>; onFold: (key: string) => void }) {
+function PanelOf({ eventId, raid, p, setup, place, attendance, signup, vermerk, mayVermerke = false, canOpenVermerke = false, extra, onExtra, onSpec, onCharacter, lead, actions, pinned, mayRename, onRename, onCopied, onAttendanceChanged, folds, onFold }: RaiderPanelProps & { folds: Record<string, boolean>; onFold: (key: string) => void }) {
     const t = useT();
     const { gear, history } = useRaiderData(eventId, p);
     const reasons = reasonsOf(p);
     const color = classColorProps(p.classColor);
     const key = gear.data?.profileKey;
     const rename = mayRename && key ? () => onRename(key) : undefined;
-    const points = pointsOf(p, { confirmation: actions.confirmation, vermerk, gear: gear.data });
+    const points = pointsOf(p, { confirmation: actions.confirmation, vermerk, gear: gear.data, history: history.data });
     const [first, ...more] = points;
     const found = gear.data?.state === "found" && gear.data.gear.length > 0 ? gear.data : null;
     const calm = (found && enchantLine(found.enchants)) || t("setup.panel.nothing");
@@ -152,7 +154,7 @@ function PanelOf({ eventId, raid, p, setup, place, attendance, signup, vermerk, 
                         </div>
                     </div>
                 )}
-                <RaiderFolds p={p} raid={raid} gear={gear.data} history={history.data} onHistoryChanged={() => void history.reload()} reasons={reasons} extra={extra} onExtra={onExtra} lead={lead} onCopied={onCopied} open={folds} onToggle={onFold} />
+                <RaiderFolds p={p} raid={raid} gear={gear.data} history={history.data} onHistoryChanged={() => { void history.reload(); onAttendanceChanged?.(); }} reasons={reasons} extra={extra} onExtra={onExtra} lead={lead} onCopied={onCopied} open={folds} onToggle={onFold} />
             </div>
             <RaiderActions a={actions} />
         </aside>

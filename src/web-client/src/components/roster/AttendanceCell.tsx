@@ -9,7 +9,8 @@
 // dismissing keeps the night present and ends the suggestion.
 // A night signed up for but missing from the log (`pending: "notInLog"`, orga answers only) counts as bench until
 // the orga decides: an orange dashed ring, and the menu asks "was war?" with three quick answers (noShow, bench,
-// present) - each an override that sends the reason field along as its note.
+// present) - each an override that sends the reason field along as its note; the full list waits behind "Andere ...".
+// Without `canEdit` the night stays neutral: no ring, no call to decide, only "noch nicht entschieden".
 import { useRef, useState, type RefObject } from "react";
 import { setAttendanceOverride, type ApiError, type AttendanceOverride, type AttendanceStatus, type AttendanceSuggestion } from "../../api";
 import { useT } from "../../i18n";
@@ -19,7 +20,7 @@ import { VIEWPORT_MARGIN, belowStartPosition, type Placement } from "../../lib/u
 import { useToast } from "../shell/Jobs";
 import { Button } from "../ui/Button";
 import Popover from "../ui/overlay/Popover";
-import { SaveIcon } from "../ui/icons/icons";
+import { BenchIcon, CheckIcon, SaveIcon, XIcon } from "../ui/icons/icons";
 
 /** A night as the field reads it: the server's night of any attendance answer. */
 export type AttendanceNight = {
@@ -59,10 +60,10 @@ const MENU_PLACEMENT: Placement = (anchor, box, viewport) => {
 const ERROR_CODES = new Set(["not_manager", "invalid_status", "reason_too_long", "not_found", "bad_request"]);
 
 /** The quick answers to an open "not in log" night, with their button colour: missed, bench, there. */
-const OPEN_ANSWERS: { status: AttendanceStatus; variant: "no" | "ghost" | "yes"; hint: string }[] = [
-    { status: "noShow", variant: "no", hint: "attendance.open.noShowHint" },
-    { status: "bench", variant: "ghost", hint: "attendance.open.benchHint" },
-    { status: "present", variant: "yes", hint: "attendance.open.presentHint" },
+const OPEN_ANSWERS: { status: AttendanceStatus; variant: "no" | "ghost" | "yes"; hint: string; Icon: () => JSX.Element }[] = [
+    { status: "noShow", variant: "no", hint: "attendance.open.noShowHint", Icon: XIcon },
+    { status: "bench", variant: "ghost", hint: "attendance.open.benchHint", Icon: BenchIcon },
+    { status: "present", variant: "yes", hint: "attendance.open.presentHint", Icon: CheckIcon },
 ];
 
 export default function AttendanceCell({ night, userId, name, canEdit = false, size = "md", onSaved }: {
@@ -82,10 +83,12 @@ export default function AttendanceCell({ night, userId, name, canEdit = false, s
     const date = formatDayDate(night.startTime * 1000);
     const head = night.title ? t("attendance.grid.nightTip", { date, title: night.title }) : date;
     const suggestion = suggestionOf(night);
-    const open = isOpenNotInLog(night);
+    // the open question is the orga's: only who may decide sees the ring and the call to decide
+    const notInLog = isOpenNotInLog(night);
+    const open = notInLog && canEdit;
     const verdict = suggestion
         ? `${verdictText(night)}\n${t("attendance.suggest.cellTip")} · ${suggestionText(suggestion, t)}`
-        : open ? `${t("attendance.open.label")}\n${t("attendance.open.tip")}` : verdictText(night);
+        : notInLog ? `${t("attendance.open.label")}\n${t(open ? "attendance.open.tip" : "attendance.open.tipRead")}` : verdictText(night);
     const cls = `att-sq${countsAsPresent(status) ? " is-in" : ""}${night.override ? " is-manual" : ""}${suggestion ? " has-suggest" : ""}${open ? " is-open" : ""}${size === "sm" ? " is-sm" : ""}`;
     const letter = size === "sm" ? "" : statusLetter(status);
     if (!canEdit) {
@@ -131,10 +134,12 @@ export function AttendanceEditMenu({ anchor, night, status, userId, name, date, 
     const [pick, setPick] = useState<AttendanceStatus>(night.override ? night.override.status : status);
     const [reason, setReason] = useState(night.override?.reason || "");
     const [busy, setBusy] = useState(false);
+    const open = isOpenNotInLog(night);
+    // an open night asks one question with three answers; the full list waits behind "Andere ..."
+    const [more, setMore] = useState(!open);
 
     const errorText = (e: ApiError) => (ERROR_CODES.has(e.code) ? t(`attendance.edit.err.${e.code}`) : t("attendance.edit.err.other", { message: e.message }));
     const suggestion = suggestionOf(night);
-    const open = isOpenNotInLog(night);
     /** `via`: the suggestion's buttons - confirm sets "leftEarly", dismiss keeps the night present with the server's fixed reason. */
     const save = async (next: AttendanceStatus | null, via?: "confirm" | "dismiss") => {
         setBusy(true);
@@ -150,6 +155,17 @@ export function AttendanceEditMenu({ anchor, night, status, userId, name, date, 
             setBusy(false);
         }
     };
+
+    const reasonField = (
+        <label className="att-menu-reason">
+            <span>{t("attendance.edit.reason")}</span>
+            <input
+                type="text" value={reason} maxLength={REASON_MAX} placeholder={t("attendance.edit.reasonPlaceholder")}
+                onChange={(e) => setReason(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter" && more) void save(pick); }}
+            />
+        </label>
+    );
 
     return (
         <Popover anchor={anchor} place={MENU_PLACEMENT} follow="reposition" onClose={onClose} className="att-menu" role="dialog" aria-label={t("attendance.edit.title")}>
@@ -175,43 +191,47 @@ export function AttendanceEditMenu({ anchor, night, status, userId, name, date, 
             {open && (
                 <div className="att-suggest is-open">
                     <b>{t("attendance.open.question")}</b>
-                    <span>{t("attendance.open.tip")}</span>
                     <div className="att-suggest-acts">
                         {OPEN_ANSWERS.map((a) => (
-                            <Button key={a.status} size="sm" variant={a.variant} disabled={busy} onClick={() => void save(a.status)} data-tip={t(a.hint)}>
+                            <Button key={a.status} size="sm" variant={a.variant} icon={<a.Icon />} disabled={busy} onClick={() => void save(a.status)} data-tip={t(a.hint)}>
                                 {statusLabel(a.status)}
                             </Button>
                         ))}
                     </div>
                 </div>
             )}
-            <div className="att-menu-opts" role="radiogroup" aria-label={t("attendance.edit.title")}>
-                {EDIT_ORDER.map((s) => (
-                    <button
-                        key={s} type="button" role="radio" aria-checked={pick === s} data-att={s}
-                        className={`att-menu-opt${pick === s ? " is-on" : ""}`} onClick={() => setPick(s)}
-                    >
-                        <span className={`att-sq is-sm${countsAsPresent(s) ? " is-in" : ""}`} aria-hidden="true" />
-                        <span className="att-menu-lbl">{statusLabel(s)}</span>
-                    </button>
-                ))}
-            </div>
-            {/* what the picked status means, one line - the six would make the menu too tall */}
-            <p className="att-menu-hint" data-att={pick}>{statusHint(pick)}</p>
-            <label className="att-menu-reason">
-                <span>{t("attendance.edit.reason")}</span>
-                <input
-                    type="text" value={reason} maxLength={REASON_MAX} placeholder={t("attendance.edit.reasonPlaceholder")}
-                    onChange={(e) => setReason(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") void save(pick); }}
-                />
-            </label>
-            <div className="att-menu-foot">
-                <Button size="sm" variant="ghost" disabled={busy || !night.override} onClick={() => void save(null)} data-tip={t("attendance.edit.autoHint")}>
-                    {t("attendance.edit.auto")}
+            {open && reasonField}
+            {open && (
+                <Button size="sm" variant="ghost" className="att-menu-more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+                    {t("attendance.open.other")}
                 </Button>
-                <Button size="sm" variant="go" icon={<SaveIcon />} running={busy} onClick={() => void save(pick)}>{t("attendance.edit.save")}</Button>
-            </div>
+            )}
+            {more && (
+                <>
+                    <div className="att-menu-opts" role="radiogroup" aria-label={t("attendance.edit.title")}>
+                        {EDIT_ORDER.map((s) => (
+                            <button
+                                key={s} type="button" role="radio" aria-checked={pick === s} data-att={s}
+                                className={`att-menu-opt${pick === s ? " is-on" : ""}`} onClick={() => setPick(s)}
+                            >
+                                <span className={`att-sq is-sm${countsAsPresent(s) ? " is-in" : ""}`} aria-hidden="true" />
+                                <span className="att-menu-lbl">{statusLabel(s)}</span>
+                            </button>
+                        ))}
+                    </div>
+                    {/* what the picked status means, one line - the six would make the menu too tall */}
+                    <p className="att-menu-hint" data-att={pick}>{statusHint(pick)}</p>
+                </>
+            )}
+            {!open && reasonField}
+            {more && (
+                <div className="att-menu-foot">
+                    <Button size="sm" variant="ghost" disabled={busy || !night.override} onClick={() => void save(null)} data-tip={t("attendance.edit.autoHint")}>
+                        {t("attendance.edit.auto")}
+                    </Button>
+                    <Button size="sm" variant="go" icon={<SaveIcon />} running={busy} onClick={() => void save(pick)}>{t("attendance.edit.save")}</Button>
+                </div>
+            )}
         </Popover>
     );
 }

@@ -250,6 +250,33 @@ describe("AttendanceTab — signed up, but not in the log: the orga decides", ()
         expect(screen.queryByText(/nicht im Log/)).toBeNull();
     });
 
+    it("shows readers without the right no ring and no call to decide", () => {
+        showEmil({ canEditAttendance: false });
+        const cell = cellsOf("Emil")[2];
+        expect(cell.tagName).toBe("SPAN");
+        expect(cell).not.toHaveClass("is-open");
+        expect(cell.getAttribute("data-tip-sub")).toContain("Nicht im Log");
+        expect(cell.getAttribute("data-tip-sub")).toContain("noch nicht entschieden");
+        expect(cell.getAttribute("data-tip-sub")).not.toContain("bitte entscheiden");
+    });
+
+    it("asks only the question with three answers - the full list waits behind \"Andere …\"", async () => {
+        showEmil();
+        const user = userEvent.setup();
+        await user.click(cellsOf("Emil")[2]);
+        const menu = screen.getByRole("dialog", { name: "Abend korrigieren" });
+        expect(within(menu).queryAllByRole("radio")).toHaveLength(0);
+        expect(within(menu).queryByRole("button", { name: /Speichern/ })).toBeNull();
+        expect(within(menu).getByRole("textbox")).toBeInTheDocument();
+        for (const name of ["Nicht erschienen", "Bench", "Dabei"]) expect(within(menu).getByRole("button", { name }).querySelector("svg")).not.toBeNull();
+        const other = within(menu).getByRole("button", { name: "Andere …" });
+        expect(other).toHaveAttribute("aria-expanded", "false");
+        await user.click(other);
+        expect(other).toHaveAttribute("aria-expanded", "true");
+        expect(within(menu).getAllByRole("radio")).toHaveLength(7);
+        expect(within(menu).getByRole("button", { name: /Speichern/ })).toBeInTheDocument();
+    });
+
     it("asks what happened and saves a quick answer with the reason as its note", async () => {
         const { onChanged } = showEmil();
         const user = userEvent.setup();

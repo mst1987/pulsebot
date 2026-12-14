@@ -111,6 +111,8 @@
     "open": {
         "label": "Not in log",
         "tip": "Signed up, but not in the log. Counts as bench for now – please decide.",
+        "tipRead": "Signed up, but not in the log. Counts as bench for now, not decided yet.",
+        "other": "Other …",
         "question": "Signed up, but not in the log – what happened?",
         "noShowHint": "Wasn't there: counts as missed.",
         "benchHint": "Was on the bench: counts as present.",

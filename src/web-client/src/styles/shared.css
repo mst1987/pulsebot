@@ -716,6 +716,7 @@ button.att-sq:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .att-menu-reason input { min-height: var(--ctl-h); padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--ctl-radius); background: var(--panel2); color: var(--text); font: inherit; font-size: 13px; }
 .att-menu-reason input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .att-menu-foot { display: flex; justify-content: space-between; gap: 8px; }
+.att-menu-more { align-self: flex-start; }
 /* the log's suggestion on top of the menu: what it saw, then dismiss or confirm */
 .att-suggest { display: flex; flex-direction: column; gap: 4px; padding: 8px 0 10px 10px; border-left: 3px solid var(--att); border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
 .att-suggest b { font-size: 13.5px; color: var(--text); }

@@ -41,7 +41,8 @@ function NightLine({ night, userId, name, canEdit, onChanged }: { night: History
     const t = useT();
     const [menu, setMenu] = useState(false);
     const anchor = useRef<HTMLButtonElement>(null);
-    const open = isOpenNotInLog(night);
+    // the warning colour is the call to decide - only for whoever may decide
+    const open = canEdit && isOpenNotInLog(night);
     const label = nightStatusLabel(night);
     const parts = (
         <>
@@ -57,7 +58,7 @@ function NightLine({ night, userId, name, canEdit, onChanged }: { night: History
             <button
                 ref={anchor} type="button" className={`rdr-night${open ? " is-open" : ""}`} aria-haspopup="dialog" aria-expanded={menu}
                 aria-label={`${t("attendance.edit.aria", { date })} · ${label}`}
-                data-tip={menu ? undefined : label} data-tip-sub={menu ? undefined : `${verdictTip(night)}\n${t("attendance.grid.editHint")}`}
+                data-tip={menu ? undefined : label} data-tip-sub={menu ? undefined : `${verdictTip(night, { decide: true })}\n${t("attendance.grid.editHint")}`}
                 onClick={() => setMenu((o) => !o)}
             >
                 {parts}
@@ -150,9 +151,10 @@ export function RaiderFolds({ p, raid, gear, history, onHistoryChanged, reasons,
     const t = useT();
     const fold = (key: string) => ({ open: !!open[key], onToggle: () => onToggle(key) });
 
-    const lastNight = history?.nights.find((n) => n.attended);
+    // an open "not in log" night counts as bench for now, but nobody saw the raider there: not their last raid
+    const lastNight = history?.nights.find((n) => n.attended && !isOpenNotInLog(n));
     const lastLoot = history?.loot?.items[0];
-    const openNights = history ? history.nights.filter(isOpenNotInLog).length : 0;
+    const openNights = history?.canEdit ? history.nights.filter(isOpenNotInLog).length : 0;
     const historyGist = !history ? "…" : [
         openNights ? t("setup.panel.historyOpen", { count: openNights }) : "",
         lastNight ? t("setup.panel.lastRaid", { date: formatDayMonth(lastNight.startTime * 1000) }) : t("setup.panel.noRaid"),

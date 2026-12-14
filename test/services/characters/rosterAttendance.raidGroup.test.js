@@ -26,7 +26,8 @@ jest.mock("../../../src/stores/roster/raiderCharactersStore", () => ({
     listAllAssignments: () => ({}),
 }));
 jest.mock("../../../src/stores/events/availabilityStore", () => ({ listEntries: () => [] }));
-jest.mock("../../../src/stores/events/attendanceOverridesStore", () => ({ listOverrides: () => ({}) }));
+const mockOverrides = {};
+jest.mock("../../../src/stores/events/attendanceOverridesStore", () => ({ listOverrides: () => mockOverrides }));
 
 const { buildAttendanceContext, attendanceForAccounts, attendanceFor } = require("../../../src/services/characters/rosterAttendance");
 
@@ -40,6 +41,7 @@ beforeEach(() => {
     mockLogs.length = 0;
     mockReports.clear();
     for (const k of Object.keys(mockSignups)) delete mockSignups[k];
+    for (const k of Object.keys(mockOverrides)) delete mockOverrides[k];
     mockEvents.push(
         { id: "eh-za", guildId: "g1", categoryId: "cat", title: "Zul'Aman", startTime: START, versionId: "tbc", raidGroupId: "eh-za", raidGroupIndex: 1,
             setup: lineup([{ userId: "u1", character: "Alpha", spec: "Mage-Fire", role: "ranged" }]) },
@@ -80,5 +82,25 @@ describe("a raid group's night", () => {
         const result = attendanceForAccounts(ctx, "cat", accounts, { nights: true });
         expect(result.get("u3").raids[0]).toMatchObject({ status: "noShow", detail: "tentativePlaced" });
         expect(result.get("u4").raids[0]).toMatchObject({ status: "bench", detail: "benchNotInLog" });
+    });
+
+    it("asks about a signup in no log of the group (pending), until an override on the first raid decides", () => {
+        const nightOf = (id) => attendanceForAccounts(buildAttendanceContext("g1", { now: NOW, versionId: "tbc" }), "cat", accounts, { nights: true }).get(id).raids[0];
+        // the logs of both raids count: Bravo stands in Raid 2's log only and is not asked about
+        expect(nightOf("u2")).not.toHaveProperty("pending");
+        expect(nightOf("u1")).not.toHaveProperty("pending");
+        expect(nightOf("u4")).toMatchObject({ status: "bench", detail: "benchNotInLog", pending: "notInLog", eventId: "eh-za" });
+
+        mockOverrides["eh-za"] = { u4: { status: "noShow", reason: "kam nicht" } };
+        const decided = nightOf("u4");
+        expect(decided).toMatchObject({ status: "noShow", detail: "override", attended: false, override: { status: "noShow" } });
+        expect(decided).not.toHaveProperty("pending");
+    });
+
+    it("ends the open question too when the override sits on the further raid", () => {
+        mockOverrides["eh-za2"] = { u4: { status: "present" } };
+        const night = attendanceForAccounts(buildAttendanceContext("g1", { now: NOW, versionId: "tbc" }), "cat", accounts, { nights: true }).get("u4").raids[0];
+        expect(night).toMatchObject({ status: "present", detail: "override", attended: true });
+        expect(night).not.toHaveProperty("pending");
     });
 });

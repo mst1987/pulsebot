@@ -111,6 +111,8 @@
     "open": {
         "label": "Nicht im Log",
         "tip": "Angemeldet, aber nicht im Log. Zählt vorerst als Bench – bitte entscheiden.",
+        "tipRead": "Angemeldet, aber nicht im Log. Zählt vorerst als Bench, noch nicht entschieden.",
+        "other": "Andere …",
         "question": "Angemeldet, aber nicht im Log – was war?",
         "noShowHint": "Nicht da gewesen: zählt als gefehlt.",
         "benchHint": "War auf der Bank: zählt wie dabei.",
