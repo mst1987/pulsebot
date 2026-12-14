@@ -53,7 +53,12 @@ function lastLoot(event, character) {
  */
 function raiderHistory(event, { userId, character }, { attendance = null, loot = false, signoffs = false } = {}) {
     const nights = ((attendance && attendance.raids) || []).slice(0, NIGHTS_SHOWN)
-        .map((n) => ({ eventId: n.eventId, title: n.title, startTime: n.startTime, status: n.status, attended: !!n.attended }));
+        .map((n) => ({
+            eventId: n.eventId, title: n.title, startTime: n.startTime, status: n.status, attended: !!n.attended,
+            detail: n.detail || "", reason: n.reason || "",
+            ...(n.override ? { override: n.override } : {}),
+            ...(n.pending ? { pending: n.pending } : {}),
+        }));
     return {
         nights,
         loot: loot ? lastLoot(event, character) : null,

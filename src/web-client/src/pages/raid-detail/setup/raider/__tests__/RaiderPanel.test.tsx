@@ -152,6 +152,35 @@ describe("Verlauf", () => {
         await waitFor(() => expect(fold(t("setup.panel.history"))).toHaveTextContent(t("setup.panel.noRaid")));
         expect(fold(t("setup.panel.history"))).not.toHaveTextContent(t("setup.panel.noLoot"));
     });
+
+    it("lets whoever may correct attendance decide a night signed up but not in the log, then reloads", async () => {
+        const OPEN = { eventId: "e3", title: "Black Temple", startTime: 1797000000, status: "bench" as const, detail: "benchNotInLog", attended: true, pending: "notInLog" as const };
+        history = { ...HISTORY, canEdit: true, nights: [OPEN, ...HISTORY.nights!] };
+        const user = await open("Bruno");
+        await waitFor(() => expect(fold(t("setup.panel.history"))).toHaveTextContent(/^Verlauf.*1 offen, letzter Raid/));
+        await user.click(fold(t("setup.panel.history")));
+        const night = within(panel()).getByRole("button", { name: /Nicht im Log$/ });
+        expect(night).toHaveClass("is-open");
+        const historyCalls = () => vi.mocked(client.get).mock.calls.filter(([p]) => String(p).startsWith("/api/raids/setup/history")).length;
+        const before = historyCalls();
+        history = { ...history, nights: [{ ...OPEN, status: "noShow", attended: false, pending: undefined, override: { status: "noShow", reason: "", by: "1", byName: "Marc", at: 0 } }, ...HISTORY.nights!] };
+        await user.click(night);
+        const menu = screen.getByRole("dialog");
+        expect(within(menu).getByText(t("attendance.open.question"))).toBeInTheDocument();
+        await user.click(within(menu).getByRole("button", { name: t("attendance.status.noShow") }));
+        await waitFor(() => expect(client.send).toHaveBeenCalledWith("POST", "/api/attendance/override", { eventId: "e3", userId: TANK.userId, status: "noShow" }));
+        await waitFor(() => expect(historyCalls()).toBeGreaterThan(before));
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+        await waitFor(() => expect(fold(t("setup.panel.history"))).not.toHaveTextContent("offen"));
+    });
+
+    it("shows a reader the nights without a menu", async () => {
+        history = { ...HISTORY, canEdit: false };
+        const user = await open("Bruno");
+        await user.click(fold(t("setup.panel.history")));
+        expect(within(panel()).getByText("Barrow Deeps")).toBeInTheDocument();
+        expect(within(panel()).queryByRole("button", { name: /Barrow|Dabei$/ })).not.toBeInTheDocument();
+    });
 });
 
 describe("the actions", () => {

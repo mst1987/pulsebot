@@ -2,16 +2,20 @@
 // rest open - "Verlauf" (last raids and loot), "Vorbereitung" (what to do about the
 // enchants, with the message for the raider) and "Einsatz" (why the proposal put
 // them here, extra roles, leading). What is open stays open from raider to raider.
-import type { ReactNode } from "react";
+// Whoever may correct attendance (`history.canEdit`) clicks a night of "Verlauf" and gets the attendance grid's own
+// menu (AttendanceEditMenu) - above all for a night signed up for but missing from the log, which counts as bench
+// until the orga decides; the fold's gist says how many of those are open.
+import { useRef, useState, type ReactNode } from "react";
 import type { SetupGear, SetupHistory } from "../../../../api/events/setupGear";
 import type { SetupPerson } from "../../../../api";
+import { AttendanceEditMenu } from "../../../../components/roster/AttendanceCell";
 import { Button } from "../../../../components/ui/Button";
 import WowIcon from "../../../../components/ui/icons/WowIcon";
 import { CheckIcon, ChevronRightIcon, CopyIcon, CrownIcon } from "../../../../components/ui/icons/icons";
 import { LeadChips } from "../../../../components/roster/LeadChips";
 import { useT } from "../../../../i18n";
-import { formatDayMonth } from "../../../../lib/format";
-import { statusLabel as nightLabel, statusOf, verdictTip } from "../../../../lib/roster/attendanceStatus";
+import { formatDayDate, formatDayMonth } from "../../../../lib/format";
+import { isOpenNotInLog, nightStatusLabel, statusOf, verdictTip } from "../../../../lib/roster/attendanceStatus";
 import { leadList } from "../../../../lib/roster/leaders";
 import { SLOT_LABELS } from "../../../../lib/roster/rosterView";
 import { itemQualityProps } from "../../../../lib/wow/itemQuality";
@@ -30,7 +34,45 @@ function Fold({ title, gist, open, onToggle, children }: { title: string; gist: 
     );
 }
 
-function History({ history }: { history: SetupHistory }) {
+type HistoryNight = SetupHistory["nights"][number];
+
+/** One night of "Verlauf": date, raid, status - a button that opens the attendance menu for whoever may correct it. */
+function NightLine({ night, userId, name, canEdit, onChanged }: { night: HistoryNight; userId: string; name: string; canEdit: boolean; onChanged?: () => void }) {
+    const t = useT();
+    const [menu, setMenu] = useState(false);
+    const anchor = useRef<HTMLButtonElement>(null);
+    const open = isOpenNotInLog(night);
+    const label = nightStatusLabel(night);
+    const parts = (
+        <>
+            <span className="rdr-list-date">{formatDayMonth(night.startTime * 1000)}</span>
+            <span className="rdr-list-name">{night.title}</span>
+            <span className={night.attended && !open ? "rdr-muted" : "rdr-warn"}>{label}</span>
+        </>
+    );
+    if (!canEdit) return <li data-tip={label} data-tip-sub={verdictTip(night)}>{parts}</li>;
+    const date = formatDayDate(night.startTime * 1000);
+    return (
+        <li>
+            <button
+                ref={anchor} type="button" className={`rdr-night${open ? " is-open" : ""}`} aria-haspopup="dialog" aria-expanded={menu}
+                aria-label={`${t("attendance.edit.aria", { date })} · ${label}`}
+                data-tip={menu ? undefined : label} data-tip-sub={menu ? undefined : `${verdictTip(night)}\n${t("attendance.grid.editHint")}`}
+                onClick={() => setMenu((o) => !o)}
+            >
+                {parts}
+            </button>
+            {menu && (
+                <AttendanceEditMenu
+                    anchor={anchor} night={night} status={statusOf(night)} userId={userId} name={name} date={date}
+                    onClose={() => setMenu(false)} onSaved={() => { setMenu(false); onChanged?.(); }}
+                />
+            )}
+        </li>
+    );
+}
+
+function History({ history, name, onChanged }: { history: SetupHistory; name: string; onChanged?: () => void }) {
     const t = useT();
     const { nights, loot } = history;
     return (
@@ -38,11 +80,7 @@ function History({ history }: { history: SetupHistory }) {
             {nights.length > 0 && (
                 <ul className="rdr-list">
                     {nights.map((n) => (
-                        <li key={n.eventId} data-tip={nightLabel(statusOf(n))} data-tip-sub={verdictTip(n)}>
-                            <span className="rdr-list-date">{formatDayMonth(n.startTime * 1000)}</span>
-                            <span className="rdr-list-name">{n.title}</span>
-                            <span className={n.attended ? "rdr-muted" : "rdr-warn"}>{nightLabel(statusOf(n))}</span>
-                        </li>
+                        <NightLine key={n.eventId} night={n} userId={history.userId} name={name} canEdit={!!history.canEdit} onChanged={onChanged} />
                     ))}
                 </ul>
             )}
@@ -95,11 +133,13 @@ function Preparation({ p, gear, raid, onCopied }: { p: SetupPerson; gear: SetupG
     );
 }
 
-export function RaiderFolds({ p, raid, gear, history, reasons, extra, onExtra, lead, onCopied, open, onToggle }: {
+export function RaiderFolds({ p, raid, gear, history, onHistoryChanged, reasons, extra, onExtra, lead, onCopied, open, onToggle }: {
     p: SetupPerson;
     /** "So 06.12., Barrow Deeps" - the raid in the message about the enchants */
     raid: string;
     gear: SetupGear | null; history: SetupHistory | null;
+    /** a night of "Verlauf" was set by hand - load the history again */
+    onHistoryChanged?: () => void;
     /** why the proposal put them here, in the page's words */
     reasons: string[];
     extra: string[]; onExtra?: (role: "tank" | "healer", on: boolean) => void;
@@ -112,7 +152,9 @@ export function RaiderFolds({ p, raid, gear, history, reasons, extra, onExtra, l
 
     const lastNight = history?.nights.find((n) => n.attended);
     const lastLoot = history?.loot?.items[0];
+    const openNights = history ? history.nights.filter(isOpenNotInLog).length : 0;
     const historyGist = !history ? "…" : [
+        openNights ? t("setup.panel.historyOpen", { count: openNights }) : "",
         lastNight ? t("setup.panel.lastRaid", { date: formatDayMonth(lastNight.startTime * 1000) }) : t("setup.panel.noRaid"),
         history.loot ? (lastLoot?.awardedAt ? t("setup.panel.lastLoot", { date: formatDayMonth(lastLoot.awardedAt) }) : t("setup.panel.noLoot")) : "",
     ].filter(Boolean).join(", ");
@@ -129,7 +171,7 @@ export function RaiderFolds({ p, raid, gear, history, reasons, extra, onExtra, l
     return (
         <div className="rdr-folds">
             <Fold title={t("setup.panel.history")} gist={historyGist} {...fold("history")}>
-                {history ? <History history={history} /> : <p className="rdr-muted">…</p>}
+                {history ? <History history={history} name={p.character} onChanged={onHistoryChanged} /> : <p className="rdr-muted">…</p>}
             </Fold>
             {gear?.enchants && (
                 <Fold title={t("setup.panel.preparation")} gist={enchantLine(gear.enchants)} {...fold("preparation")}>

@@ -200,6 +200,11 @@ describe("neutralNight (the raider's own view)", () => {
         expect(neutralNight(plain)).toBe(plain);
     });
 
+    it("never shows a raider the orga's open question of a night missing from the log", () => {
+        const open = { eventId: "e4", attended: true, status: "bench", detail: "benchNotInLog", reason: "x", pending: "notInLog" };
+        expect(neutralNight(open)).toEqual({ eventId: "e4", attended: true, status: "bench", detail: "benchNotInLog", reason: "x" });
+    });
+
     it("never hands a raider an open suggestion", () => {
         const suggested = { eventId: "e3", attended: true, status: "present", detail: "inLog", reason: "im Log", suggestion: { kind: "leftEarly", missedKills: 2, bosses: ["A", "B"] } };
         expect(neutralNight(suggested)).toEqual({ eventId: "e3", attended: true, status: "present", detail: "inLog", reason: "im Log" });

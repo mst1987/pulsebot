@@ -398,6 +398,8 @@ describe("services/characters/rosterAttendance — Status je Abend und Overrides
         ]);
         expect(a.raids.find((n) => n.eventId === "tentative").reason).toBe("vorläufig, nicht aufgestellt (zählt nicht)");
         expect(a).toMatchObject({ attended: 2, total: 3 });
+        // the orga still has to decide those two: the open mark, on them only
+        expect(a.raids.map((r) => r.pending || "")).toEqual(["notInLog", "notInLog", "", ""]);
     });
 
     it("expects a tentative only when the setup placed them: missing from the log is then not shown", () => {
@@ -542,6 +544,22 @@ describe("services/characters/rosterAttendance — Status je Abend und Overrides
         const back = attendanceFor(buildAttendanceContext("g1", { now: NOW, versionId: "tbc" }), "cat1", "Anna", ["u1"]);
         expect(back.raids[0]).toMatchObject({ status: "absence", detail: "absence", attended: false });
         expect(back.raids[0]).not.toHaveProperty("override");
+    });
+
+    it("asks the orga about a signup missing from the log until it decides (pending notInLog)", () => {
+        mockListRaidEvents.mockReturnValue([ev("e1", 7, { signUps: [{ userId: "u1", status: "signed" }] })]);
+        withReports([{ id: "r1", eventId: "e1", names: ["Bob"] }]);
+        const open = () => attendanceForAccounts(buildAttendanceContext("g1", { now: NOW, versionId: "tbc" }), "cat1",
+            [{ userId: "u1", chars: [{ name: "Anna", className: "Mage" }] }], { nights: true }).get("u1");
+        // counts as bench meanwhile
+        expect(open()).toMatchObject({ attended: 1, total: 1 });
+        expect(open().raids[0]).toMatchObject({ status: "bench", detail: "benchNotInLog", pending: "notInLog" });
+
+        overridesStore.setOverride("e1", "u1", { status: "noShow", reason: "kam nicht" });
+        const decided = open();
+        expect(decided).toMatchObject({ attended: 0, total: 1 });
+        expect(decided.raids[0]).toMatchObject({ status: "noShow", override: { status: "noShow", reason: "kam nicht" } });
+        expect(decided.raids[0]).not.toHaveProperty("pending");
     });
 
     it("never explains an overridden night by a class match", () => {

@@ -227,3 +227,58 @@ describe("AttendanceTab — in English", () => {
         expect(within(menu).getByRole("button", { name: "Automatic" })).toBeInTheDocument();
     });
 });
+
+describe("AttendanceTab — signed up, but not in the log: the orga decides", () => {
+    const EMIL = member("Emil", {
+        attendance: { attended: 1, total: 1, pct: 100, missed: [], present: [n("n3", "bench", { detail: "benchNotInLog", pending: "notInLog" })] },
+    });
+    const showEmil = (over = {}) => show({ members: [EMIL, BERT], ...over });
+
+    it("rings the cell, says it in the tooltip and counts the open nights above the grid", () => {
+        showEmil();
+        const cell = cellsOf("Emil")[2];
+        expect(cell).toHaveAttribute("data-att", "bench");
+        expect(cell).toHaveClass("is-open");
+        expect(cell.getAttribute("data-tip-sub")).toContain("Nicht im Log");
+        expect(cell.getAttribute("data-tip-sub")).toContain("Zählt vorerst als Bench – bitte entscheiden.");
+        expect(screen.getByText("1 Abend nicht im Log")).toBeInTheDocument();
+        expect(cellsOf("Bert").some((c) => c.classList.contains("is-open"))).toBe(false);
+    });
+
+    it("shows no count when nothing is open", () => {
+        show();
+        expect(screen.queryByText(/nicht im Log/)).toBeNull();
+    });
+
+    it("asks what happened and saves a quick answer with the reason as its note", async () => {
+        const { onChanged } = showEmil();
+        const user = userEvent.setup();
+        await user.click(cellsOf("Emil")[2]);
+        const menu = screen.getByRole("dialog", { name: "Abend korrigieren" });
+        expect(within(menu).getByText("Angemeldet, aber nicht im Log – was war?")).toBeInTheDocument();
+        expect(within(menu).getByRole("button", { name: "Bench" })).toBeInTheDocument();
+        expect(within(menu).getByRole("button", { name: "Dabei" })).toBeInTheDocument();
+        await user.type(within(menu).getByRole("textbox"), "Handy kaputt");
+        await user.click(within(menu).getByRole("button", { name: "Nicht erschienen" }));
+        await waitFor(() => expect(api.setAttendanceOverride).toHaveBeenCalledWith({ eventId: "n3", userId: "u-emil", status: "noShow", reason: "Handy kaputt" }));
+        expect(onChanged).toHaveBeenCalled();
+    });
+
+    it("drops the ring once a hand decided the night", () => {
+        const decided = member("Emil", {
+            attendance: { attended: 1, total: 1, pct: 100, missed: [], present: [n("n3", "bench", { detail: "override", pending: "notInLog", override: OVERRIDE })] },
+        });
+        show({ members: [decided] });
+        expect(cellsOf("Emil")[2]).not.toHaveClass("is-open");
+        expect(screen.queryByText(/nicht im Log/)).toBeNull();
+    });
+
+    it("words it in English", async () => {
+        await switchLang("en");
+        showEmil();
+        expect(screen.getByText("1 night not in the log")).toBeInTheDocument();
+        await userEvent.setup().click(cellsOf("Emil")[2]);
+        const menu = screen.getByRole("dialog", { name: "Correct this night" });
+        expect(within(menu).getByText("Signed up, but not in the log – what happened?")).toBeInTheDocument();
+    });
+});

@@ -93,6 +93,15 @@ a.rdr-slot-icon:focus-visible { outline: 2px solid var(--accent); outline-offset
 .rdr-fold-body { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 2px 0 12px 22px; font-size: 13px; }
 .rdr-list { align-self: stretch; }
 .rdr-list li { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+/* a night of "Verlauf" for whoever may correct it: the whole line opens the attendance menu */
+.rdr-night {
+    flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 24px; margin: 0 -4px; padding: 0 4px;
+    border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.rdr-night:hover { background: var(--panel2); }
+.rdr-night:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* signed up but not in the log - open until decided: the same dashed warning mark as the attendance grid */
+.rdr-night.is-open .rdr-warn { text-decoration: underline dashed; text-underline-offset: 3px; }
 .rdr-list-date { flex: none; width: 44px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .rdr-list-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rdr-list-slot { flex: none; width: 88px; }

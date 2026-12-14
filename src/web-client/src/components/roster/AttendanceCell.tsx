@@ -7,11 +7,14 @@
 // The log's "left early" suggestion (#990, orga answers only) rides on the field as a dashed
 // ring and a tooltip line; the menu opens with it on top: confirming sets "leftEarly",
 // dismissing keeps the night present and ends the suggestion.
+// A night signed up for but missing from the log (`pending: "notInLog"`, orga answers only) counts as bench until
+// the orga decides: an orange dashed ring, and the menu asks "was war?" with three quick answers (noShow, bench,
+// present) - each an override that sends the reason field along as its note.
 import { useRef, useState, type RefObject } from "react";
 import { setAttendanceOverride, type ApiError, type AttendanceOverride, type AttendanceStatus, type AttendanceSuggestion } from "../../api";
 import { useT } from "../../i18n";
 import { formatDayDate } from "../../lib/format";
-import { EDIT_ORDER, countsAsPresent, statusHint, statusLabel, statusLetter, statusOf, verdictText } from "../../lib/roster/attendanceStatus";
+import { EDIT_ORDER, countsAsPresent, isOpenNotInLog, statusHint, statusLabel, statusLetter, statusOf, verdictText } from "../../lib/roster/attendanceStatus";
 import { VIEWPORT_MARGIN, belowStartPosition, type Placement } from "../../lib/ui/popoverPosition";
 import { useToast } from "../shell/Jobs";
 import { Button } from "../ui/Button";
@@ -29,6 +32,7 @@ export type AttendanceNight = {
     reason?: string | null;
     override?: AttendanceOverride;
     suggestion?: AttendanceSuggestion;
+    pending?: "notInLog";
 };
 
 /** The log's suggestion of a night, when there is one the field understands. */
@@ -54,6 +58,13 @@ const MENU_PLACEMENT: Placement = (anchor, box, viewport) => {
 };
 const ERROR_CODES = new Set(["not_manager", "invalid_status", "reason_too_long", "not_found", "bad_request"]);
 
+/** The quick answers to an open "not in log" night, with their button colour: missed, bench, there. */
+const OPEN_ANSWERS: { status: AttendanceStatus; variant: "no" | "ghost" | "yes"; hint: string }[] = [
+    { status: "noShow", variant: "no", hint: "attendance.open.noShowHint" },
+    { status: "bench", variant: "ghost", hint: "attendance.open.benchHint" },
+    { status: "present", variant: "yes", hint: "attendance.open.presentHint" },
+];
+
 export default function AttendanceCell({ night, userId, name, canEdit = false, size = "md", onSaved }: {
     night: AttendanceNight;
     /** The Discord account the night belongs to. */
@@ -65,14 +76,17 @@ export default function AttendanceCell({ night, userId, name, canEdit = false, s
     onSaved?: () => void;
 }) {
     const t = useT();
-    const [open, setOpen] = useState(false);
+    const [menu, setMenu] = useState(false);
     const anchor = useRef<HTMLButtonElement>(null);
     const status = statusOf(night);
     const date = formatDayDate(night.startTime * 1000);
     const head = night.title ? t("attendance.grid.nightTip", { date, title: night.title }) : date;
     const suggestion = suggestionOf(night);
-    const verdict = suggestion ? `${verdictText(night)}\n${t("attendance.suggest.cellTip")} · ${suggestionText(suggestion, t)}` : verdictText(night);
-    const cls = `att-sq${countsAsPresent(status) ? " is-in" : ""}${night.override ? " is-manual" : ""}${suggestion ? " has-suggest" : ""}${size === "sm" ? " is-sm" : ""}`;
+    const open = isOpenNotInLog(night);
+    const verdict = suggestion
+        ? `${verdictText(night)}\n${t("attendance.suggest.cellTip")} · ${suggestionText(suggestion, t)}`
+        : open ? `${t("attendance.open.label")}\n${t("attendance.open.tip")}` : verdictText(night);
+    const cls = `att-sq${countsAsPresent(status) ? " is-in" : ""}${night.override ? " is-manual" : ""}${suggestion ? " has-suggest" : ""}${open ? " is-open" : ""}${size === "sm" ? " is-sm" : ""}`;
     const letter = size === "sm" ? "" : statusLetter(status);
     if (!canEdit) {
         return (
@@ -85,16 +99,16 @@ export default function AttendanceCell({ night, userId, name, canEdit = false, s
         <>
             <button
                 ref={anchor} type="button" className={cls} data-att={status}
-                aria-label={`${t("attendance.edit.aria", { date })} · ${verdict}`} aria-haspopup="dialog" aria-expanded={open}
-                data-tip={open ? undefined : head} data-tip-sub={open ? undefined : `${verdict}\n${t("attendance.grid.editHint")}`}
-                onClick={() => setOpen((o) => !o)}
+                aria-label={`${t("attendance.edit.aria", { date })} · ${verdict}`} aria-haspopup="dialog" aria-expanded={menu}
+                data-tip={menu ? undefined : head} data-tip-sub={menu ? undefined : `${verdict}\n${t("attendance.grid.editHint")}`}
+                onClick={() => setMenu((o) => !o)}
             >
                 {letter}
             </button>
-            {open && (
+            {menu && (
                 <AttendanceEditMenu
                     anchor={anchor} night={night} status={status} userId={userId} name={name} date={date}
-                    onClose={() => setOpen(false)} onSaved={() => { setOpen(false); onSaved?.(); }}
+                    onClose={() => setMenu(false)} onSaved={() => { setMenu(false); onSaved?.(); }}
                 />
             )}
         </>
@@ -120,6 +134,7 @@ export function AttendanceEditMenu({ anchor, night, status, userId, name, date, 
 
     const errorText = (e: ApiError) => (ERROR_CODES.has(e.code) ? t(`attendance.edit.err.${e.code}`) : t("attendance.edit.err.other", { message: e.message }));
     const suggestion = suggestionOf(night);
+    const open = isOpenNotInLog(night);
     /** `via`: the suggestion's buttons - confirm sets "leftEarly", dismiss keeps the night present with the server's fixed reason. */
     const save = async (next: AttendanceStatus | null, via?: "confirm" | "dismiss") => {
         setBusy(true);
@@ -154,6 +169,19 @@ export function AttendanceEditMenu({ anchor, night, status, userId, name, date, 
                         <Button size="sm" variant="yes" disabled={busy} onClick={() => void save("leftEarly", "confirm")} data-tip={t("attendance.suggest.confirmHint")}>
                             {t("attendance.suggest.confirm")}
                         </Button>
+                    </div>
+                </div>
+            )}
+            {open && (
+                <div className="att-suggest is-open">
+                    <b>{t("attendance.open.question")}</b>
+                    <span>{t("attendance.open.tip")}</span>
+                    <div className="att-suggest-acts">
+                        {OPEN_ANSWERS.map((a) => (
+                            <Button key={a.status} size="sm" variant={a.variant} disabled={busy} onClick={() => void save(a.status)} data-tip={t(a.hint)}>
+                                {statusLabel(a.status)}
+                            </Button>
+                        ))}
                     </div>
                 </div>
             )}

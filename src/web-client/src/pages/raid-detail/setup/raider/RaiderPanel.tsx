@@ -152,7 +152,7 @@ function PanelOf({ eventId, raid, p, setup, place, attendance, signup, vermerk, 
                         </div>
                     </div>
                 )}
-                <RaiderFolds p={p} raid={raid} gear={gear.data} history={history.data} reasons={reasons} extra={extra} onExtra={onExtra} lead={lead} onCopied={onCopied} open={folds} onToggle={onFold} />
+                <RaiderFolds p={p} raid={raid} gear={gear.data} history={history.data} onHistoryChanged={() => void history.reload()} reasons={reasons} extra={extra} onExtra={onExtra} lead={lead} onCopied={onCopied} open={folds} onToggle={onFold} />
             </div>
             <RaiderActions a={actions} />
         </aside>

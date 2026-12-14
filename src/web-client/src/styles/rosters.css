@@ -367,6 +367,8 @@ dialog.rn-dlg-steps .dlg-body { min-height: 440px; }
 .rn-att { display: flex; flex-direction: column; gap: 12px; }
 .rn-att-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .rn-att-top .rn-sub { margin: 0; }
+/* the count of nights signed up for but not in the log, in the warning colour of their dashed ring */
+.rn-att-open { color: var(--medium); }
 .rn-att-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted); }
 .rn-att-legend li { display: inline-flex; align-items: center; gap: 6px; }
 .rn-att-legend .att-sq { width: 18px; height: 18px; flex-basis: 18px; font-size: var(--fs-label); }
