@@ -2,6 +2,7 @@
 // the business of pageRoutes.js (the pages the server owns) and routeTable.js
 // (/api/*); the background jobs start in jobs.js.
 const http = require("http");
+const path = require("path");
 const { webPort } = require("../../config/variables");
 const { renderNotFound } = require("../report/render");
 const discord = require("../../services/discord/discord");
@@ -10,6 +11,7 @@ const { findPageRoute, send } = require("./pageRoutes");
 const compression = require("./compression");
 const auth = require("./auth");
 const { canonicalRedirect } = require("./canonicalHost");
+const { enterEventGuild } = require("../events/eventGuild");
 
 /**
  * One request: the first entry of pageRoutes.js that fits method and path
@@ -36,6 +38,8 @@ async function handle(req, res) {
     const hit = findPageRoute(req.method, pathname);
     if (hit) return hit.route.handler({ req, res, url, pathname, params: hit.params, rest: hit.rest });
     if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, renderNotFound());
+    // a menu page about one raid (`?event=<id>`), opened from a link: on the raid's server (eventGuild.js)
+    if (url.searchParams.has("event") && !path.posix.extname(pathname)) enterEventGuild(req, url.searchParams.get("event"));
     if (await staticClient.serve(req, res, pathname)) return undefined;
     // Only reached when dist/ was never built — see docs/web-admin.md.
     return send(res, 404, renderNotFound());
