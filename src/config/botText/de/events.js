@@ -60,6 +60,7 @@ module.exports = {
     "Cancelled.": "Abgesagt.",
     "Nobody has signed up yet.": "Noch niemand angemeldet.",
     "Add to calendar": "Zum Kalender hinzufügen",
+    "Edit setup": "Setup bearbeiten",
     "signed up": "angemeldet",
     "You are signed up as {character} ({spec})": "Du bist angemeldet als {character} ({spec})",
     "You are signed up as {character}": "Du bist angemeldet als {character}",
