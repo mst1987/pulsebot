@@ -449,7 +449,7 @@ describe("web/http/server", () => {
             auth.getUser.mockReturnValueOnce(null);
             const res = await request({ url: "/e/eh-1", method: "GET", headers: {} });
             expect(eventPublicPage.renderEventPage).toHaveBeenCalledWith("eh-1", expect.objectContaining({
-                viewer: { loggedIn: false, isMember: null, userId: "" },
+                viewer: { loggedIn: false, isMember: null, userId: "", canEditSetup: false },
                 loginUrl: "/auth/login?returnTo=%2Fe%2Feh-1",
                 inviteUrl: "",
             }));
@@ -463,7 +463,7 @@ describe("web/http/server", () => {
             auth.getUser.mockReturnValueOnce({ id: "u1", name: "Raider" });
             await request({ url: "/e/eh-1", method: "GET", headers: {} });
             expect(eventPublicPage.renderEventPage).toHaveBeenCalledWith("eh-1", expect.objectContaining({
-                viewer: { loggedIn: true, isMember: null, userId: "u1" },
+                viewer: { loggedIn: true, isMember: null, userId: "u1", canEditSetup: false },
             }));
         });
 
@@ -477,7 +477,7 @@ describe("web/http/server", () => {
             await request({ url: "/e/eh-pug", method: "GET", headers: {} });
             expect(pugMembership.pugPageViewer).toHaveBeenCalledWith(event, "u1");
             expect(eventPublicPage.renderEventPage).toHaveBeenCalledWith("eh-pug", expect.objectContaining({
-                viewer: { loggedIn: true, isMember: false, userId: "u1" },
+                viewer: { loggedIn: true, isMember: false, userId: "u1", canEditSetup: false },
                 inviteUrl: "https://discord.gg/pug",
             }));
         });
