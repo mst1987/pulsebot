@@ -87,6 +87,16 @@ describe("server: links into one raid land on its server", () => {
         expect(canWriteSetup).toHaveBeenCalledTimes(1);
     });
 
+    it("the Comp link: switched to the raid's server, its orga lands in the setup editor", async () => {
+        enterEventGuild.mockImplementationOnce((req, id) => { order.push(`enter:${id}`); return "gB"; });
+        userOnEventGuild.mockImplementationOnce((req, id, user) => user);
+        canWriteSetup.mockResolvedValueOnce(true);
+        const out = await request("GET", "/e/eh-1/comp");
+        expect(order).toEqual(["enter:eh-1", "getUser"]);
+        expect(out.status).toBe(302);
+        expect(out.headers.Location).toBe("/raids/detail?event=eh-1&tab=setup");
+    });
+
     it("the Comp link switches first, then asks for the rights", async () => {
         const out = await request("GET", "/e/eh-1/comp");
         expect(order).toEqual(["enter:eh-1", "getUser"]);

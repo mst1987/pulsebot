@@ -521,7 +521,7 @@ function renderPublicEventBody(view, { lang = "de", viewer = null, loginUrl = ""
         : `<p class="ev-empty">${esc(tr(lang, "Nobody has signed up yet."))}</p>`;
 
     // the orga of the raid (viewer.canEditSetup, pageRoutes.mayEditSetup): straight into the setup editor -
-    // opening it makes the raid's server the active one (web/http/eventGuild.js)
+    // opening it makes the raid's server the active one (web/events/eventGuild.js)
     const orga = viewer && viewer.canEditSetup
         ? `<a class="ev-link ev-orga" href="/raids/detail?event=${encodeURIComponent(view.id)}&amp;tab=setup">${esc(tr(lang, "Edit setup"))}</a>`
         : "";

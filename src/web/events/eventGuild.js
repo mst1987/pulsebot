@@ -47,11 +47,14 @@ function enterEventGuild(req, eventId) {
  * The logged-in user with the rights of the raid's server: `auth.getUser` (an active "Ansicht als" included)
  * when that server is the active one or unknown, else their own rights there (`auth.userForGuild`); null without
  * a login or for a server the person may not enter. `user`: the request's `auth.getUser` when the caller has it.
+ * An active "Ansicht als" (`user.viewAs`) is also null on another server: `userForGuild` would hand out the
+ * admin's own rights there, not those of the role being looked at.
  */
 function userOnEventGuild(req, eventId, user = auth.getUser(req)) {
     if (!user) return null;
     const guildId = eventGuildOf(eventId);
     if (!guildId || guildId === activeGuildFor(req)) return user;
+    if (user.viewAs) return null;
     return mayEnter(req, guildId) ? auth.userForGuild(req, guildId) : null;
 }
 

@@ -84,6 +84,14 @@ describe("userOnEventGuild", () => {
         expect(auth.userForGuild).toHaveBeenCalledWith(req, "gB");
     });
 
+    it("an active \"Ansicht als\" keeps its role on the active server and gets nothing on another one", () => {
+        const viewing = { id: "u1", isAdmin: false, viewAs: { roleIds: ["r1"], at: 1 } };
+        auth.getUser.mockReturnValue(viewing);
+        expect(userOnEventGuild(req, "eh-a")).toBe(viewing);
+        expect(userOnEventGuild(req, "eh-b")).toBe(null);
+        expect(auth.userForGuild).not.toHaveBeenCalled();
+    });
+
     it("null for a server the person may not enter", () => {
         mayEnterGuild.mockReturnValue(false);
         expect(userOnEventGuild(req, "eh-b")).toBe(null);
