@@ -65,6 +65,11 @@ describe("what matters most", () => {
         expect(pointsOf(p, { gear: gearOf({ state: "not_found", summary: null }) }).map((x) => x.key)).toEqual(["raidId", "armory", "status"]);
     });
 
+    it("does not count the ID of the continued raid as a point", () => {
+        const p = person("u", "X", { raidIdTaken: { local: true, title: "BT" }, raidIdHome: { title: "BT", startTime: 0, raidNo: 0 } });
+        expect(pointsOf(p, { gear: null })).toEqual([]);
+    });
+
     it("has nothing to say about a raider in order, nor about a plain hint", () => {
         expect(pointsOf(MAGE, { confirmation: "confirmed", vermerk: { level: "hint", reasons: {} } as never, gear: gearOf({ enchants: checked([item("CHEST", "best")]) }) })).toEqual([]);
         expect(pointsOf(MAGE, { gear: null })).toEqual([]);

@@ -11,7 +11,7 @@ import LevelMark from "../../../../components/vermerke/LevelMark";
 import { reasonSummary, vermerkeHref } from "../../../../components/vermerke/markText";
 import { useT } from "../../../../i18n";
 import { formatDayDate, formatDayMonth } from "../../../../lib/format";
-import { attendanceTone, benchText, dateTime, markedStatus, raidIdText, statusWord } from "../setupText";
+import { attendanceTone, benchText, dateTime, markedStatus, raidIdConflict, raidIdHomeText, raidIdText, statusWord } from "../setupText";
 import { othersWith, type Tone } from "./raiderInfo";
 
 /** One cell: label, value, and the rest of it in the tooltip. */
@@ -39,7 +39,8 @@ export function RaiderFacts({ p, place, confirmation, attendance, signup, histor
     const t = useT();
     const none = <span className="rdr-muted">{t("setup.panel.none")}</span>;
     const bench = benchText(attendance);
-    const raidId = raidIdText(p.raidIdTaken);
+    const raidId = raidIdText(raidIdConflict(p));
+    const raidIdHome = raidIdHomeText(p.raidIdHome);
     const signoffs = history?.signoffs || [];
     const missed = (attendance?.missed || []).slice(0, 5).map((m) => `${formatDayMonth(m.startTime * 1000)} ${m.title}`).join("\n");
     const reasons = vermerk ? reasonSummary(t, vermerk.reasons || {}) : "";
@@ -68,9 +69,15 @@ export function RaiderFacts({ p, place, confirmation, attendance, signup, histor
                 >
                     {bench && attendance?.lastBench ? bench : none}
                 </Fact>
-                <Fact label={t("setup.panel.raidId")} tone={raidId ? "bad" : ""} tip={raidId || undefined} tipSub={raidId ? t("setup.raidId.sub") : undefined}>
-                    {t(raidId ? "setup.panel.raidIdTaken" : "setup.panel.raidIdFree")}
-                </Fact>
+                {raidIdHome ? (
+                    <Fact label={t("setup.panel.raidId")} tone="good" tip={raidIdHome} tipSub={t("setup.raidId.homeSub")}>
+                        {t("setup.panel.raidIdHome")}
+                    </Fact>
+                ) : (
+                    <Fact label={t("setup.panel.raidId")} tone={raidId ? "bad" : ""} tip={raidId || undefined} tipSub={raidId ? t("setup.raidId.sub") : undefined}>
+                        {t(raidId ? "setup.panel.raidIdTaken" : "setup.panel.raidIdFree")}
+                    </Fact>
+                )}
                 <Fact label={t("setup.panel.place")}>
                     {place === "pool" ? none : place === "bench" ? t("setup.bench.title") : t("setup.group.title", { index: place.group })}
                 </Fact>

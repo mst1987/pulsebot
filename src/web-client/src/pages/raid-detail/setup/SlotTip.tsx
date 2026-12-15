@@ -7,7 +7,7 @@ import WowIcon from "../../../components/ui/icons/WowIcon";
 import { BenchIcon, CheckIcon, CrownIcon, SignedIcon } from "../../../components/ui/icons/icons";
 import { classColorProps } from "../../../components/character/ClassSpec";
 import SpecTile from "../SpecTile";
-import { attendanceTone, benchText, raidIdText, reasonsOf, specText, statusLabel } from "./setupText";
+import { attendanceTone, benchText, raidIdConflict, raidIdHomeText, raidIdText, reasonsOf, specText, statusLabel } from "./setupText";
 import { SigBadge } from "./Board";
 import type { VermerkShort } from "../../../api/roster/vermerke";
 import LevelMark from "../../../components/vermerke/LevelMark";
@@ -86,7 +86,8 @@ export function SlotTip({ p, attendance, removable = false, vermerk, lead }: {
     const color = classColorProps(p.classColor);
     const status = statusLabel(p.status);
     const brings = p.brings || [];
-    const raidId = raidIdText(p.raidIdTaken);
+    const raidId = raidIdText(raidIdConflict(p));
+    const raidIdHome = raidIdHomeText(p.raidIdHome);
     const reasons = reasonsOf(p);
     const noteReasons = vermerk ? reasonSummary(t, vermerk.reasons || {}) : "";
     return (
@@ -109,6 +110,7 @@ export function SlotTip({ p, attendance, removable = false, vermerk, lead }: {
             </header>
             <div className="se-tip-col">
                 {raidId && <p className="se-tip-raidid" data-tip-sub={t("setup.raidId.sub")}>{raidId}</p>}
+                {raidIdHome && <p className="se-tip-raidid se-tip-raidid-home" data-tip-sub={t("setup.raidId.homeSub")}>{raidIdHome}</p>}
                 {brings.length > 0 && (
                     <div className="se-tip-body">
                         <span className="se-tip-k">{t("setup.person.tip.brings")}</span>

@@ -177,7 +177,7 @@ export function Slot({ p, ui, inPool = false, inGroup = false, as, order, why = 
                     <span className={`se-name ${color.className || ""}`} style={color.style} data-tip={nameTip}>{shownName}</span>
                     {!inPool && <VermerkMark short={ui.vermerke?.[p.userId]} userId={p.userId} link={false} className="se-vmark" />}
                     {/* one instance per raid ID: already in another raid of this ID - a hint, the line stays movable */}
-                    {!inPool && <RaidIdMark taken={p.raidIdTaken} />}
+                    {!inPool && <RaidIdMark taken={p.raidIdTaken} home={p.raidIdHome} />}
                 </span>
                 {inPool ? <PoolWhy parts={why} /> : <span className="se-sub">
                     {/* their order number (#293), first: which of their characters this is */}

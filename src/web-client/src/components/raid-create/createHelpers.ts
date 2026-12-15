@@ -1,6 +1,6 @@
 // The pure helpers of "Neues Event" (RaidCreateDialog.tsx): dates of a
 // repeated event, the channel name for a new date, the start step's list.
-import type { ReusableEvent } from "../../api";
+import type { ContinuationCandidate, ReusableEvent } from "../../api";
 import { eventDay } from "../../lib/raids/raidTime";
 import { DISPLAY_TZ } from "../../lib/format";
 
@@ -47,4 +47,14 @@ export function latestPerCategory(events: ReusableEvent[]): ReusableEvent[] {
         if (!cur || (ev.startTime || 0) > (cur.startTime || 0)) best.set(key, ev);
     }
     return [...best.values()].sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
+}
+
+/**
+ * A raid "Fortsetzung von" offers: "Mo 15.12. · BT", with its raid number when it
+ * belongs to a raid group ("Mo 15.12. · BT · Raid 2"); `raidLabel` words that number.
+ */
+export function continuationLabel(c: ContinuationCandidate, raidLabel: (n: number) => string): string {
+    const parts = [eventDay(c.startTime).day, c.title].filter(Boolean);
+    if (c.raidNo > 0) parts.push(raidLabel(c.raidNo));
+    return parts.join(" · ");
 }

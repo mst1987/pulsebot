@@ -87,6 +87,7 @@
         "raidId": "Raid-ID",
         "raidIdFree": "frei",
         "raidIdTaken": "vergeben",
+        "raidIdHome": "aus Raid davor",
         "place": "Platz",
         "signoffs": "Absagen",
         "signoffsTip": "Kurzfristig oder nach dem Setup abgesagt, letzte 180 Tage",
@@ -581,7 +582,10 @@
         "log": "ID: laut Log schon in {title}",
         "loot": "ID: laut Loot schon in {title}",
         "other": "Schon in einem anderen Raid dieser ID",
-        "sub": "Ein Charakter kann jede Instanz nur einmal je ID besuchen. Nur ein Hinweis – einteilen geht trotzdem."
+        "sub": "Ein Charakter kann jede Instanz nur einmal je ID besuchen. Nur ein Hinweis – einteilen geht trotzdem.",
+        "home": "ID aus {title}",
+        "homeRaid": "ID aus {title} · Raid {n}",
+        "homeSub": "Gleiche ID, zweiter Abend: war im ersten Raid, hat die ID schon und wird bevorzugt gesetzt."
     },
     "leader": {
         "set": "Als Leader setzen",

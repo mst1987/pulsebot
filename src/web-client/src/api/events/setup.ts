@@ -30,6 +30,13 @@ export type SetupAttendance = {
 /** `source`: not placed in a setup here but seen in a log or with loot of the instance (title = the instance). */
 export type SetupRaidIdTaken = { local?: boolean; title?: string; raidNo?: number; startTime?: number; other?: boolean; source?: "log" | "loot" };
 
+/**
+ * ID continuation: this event continues an earlier raid of the same ID (`continuationOf`) and the
+ * character stood in that raid - it already holds the ID, which is fine here and preferred, never a
+ * conflict. `startTime` in unix seconds, `raidNo` 0 = no raid group.
+ */
+export type SetupRaidIdHome = { title: string; startTime: number; raidNo: number };
+
 /** One character a raider signed up with (#293), decorated like a slot; `priority` 0 = their choice, then "kann auch mit"; its own status (#320). */
 export type SetupCharacter = {
     character: string;
@@ -43,6 +50,7 @@ export type SetupCharacter = {
     specLabel: string;
     specIcon: string;
     raidIdTaken?: SetupRaidIdTaken;
+    raidIdHome?: SetupRaidIdHome;
     /** as on the person, for this character - bench and "Angemeldet" only */
     brings?: SetupBuff[];
     fit?: Record<string, number>;
@@ -76,6 +84,8 @@ export type SetupPerson = {
     lootReason?: SetupLootReason;
     /** Already placed in another raid of this instance and raid ID (a hint, never a block). */
     raidIdTaken?: SetupRaidIdTaken;
+    /** Stood in the raid this event continues (same ID) - a good sign, wins over `raidIdTaken`. */
+    raidIdHome?: SetupRaidIdHome;
     name: string;
     classColor: string;
     classLabel: string;
