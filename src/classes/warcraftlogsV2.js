@@ -2,6 +2,14 @@ const { createClient } = require("./httpClient");
 
 const TOKEN_TIMEOUT_MS = 10000;
 const QUERY_TIMEOUT_MS = 30000;
+const DEFAULT_SITE = "https://www.warcraftlogs.com";
+const WCL_ORIGIN = /^https:\/\/([a-z0-9-]+\.)*warcraftlogs\.com$/;
+
+/** The origin a client talks to: an https …warcraftlogs.com origin, www else. */
+function siteOf(site) {
+    const s = String(site || "").trim().replace(/\/+$/, "").toLowerCase();
+    return WCL_ORIGIN.test(s) ? s : DEFAULT_SITE;
+}
 
 /**
  * Client for the Warcraft Logs **v2** API (GraphQL, OAuth2 client credentials).
@@ -18,7 +26,10 @@ const QUERY_TIMEOUT_MS = 30000;
  * created at https://www.warcraftlogs.com/api/clients (client id + secret).
  *
  * Endpoints (same for retail and Classic reports — the v2 API is game-wide,
- * a Classic report code resolves on www just as on classic.):
+ * a Classic report code resolves on www just as on classic.). `opts.site` moves
+ * both onto another WCL site (e.g. https://forever.warcraftlogs.com, used to
+ * resolve a guild id link on the site it came from); anything that is not an
+ * https …warcraftlogs.com origin falls back to www:
  *   - token:  POST https://www.warcraftlogs.com/oauth/token
  *             grant_type=client_credentials, HTTP basic auth with id/secret
  *             → { access_token, token_type, expires_in (seconds) }
@@ -79,10 +90,12 @@ class WarcraftLogsV2 {
      * @param {object} [opts]
      * @param {string} [opts.clientId]
      * @param {string} [opts.clientSecret]
+     * @param {string} [opts.site] origin of the WCL site, default https://www.warcraftlogs.com
      */
     constructor(opts = {}) {
         this.clientId = String(opts.clientId || "").trim();
         this.clientSecret = String(opts.clientSecret || "").trim();
+        this.site = siteOf(opts.site);
         this._token = null;
         this._tokenExpiry = 0; // epoch ms
         this.lastError = null;
@@ -99,11 +112,11 @@ class WarcraftLogsV2 {
     }
 
     get tokenUrl() {
-        return "https://www.warcraftlogs.com/oauth/token";
+        return `${this.site}/oauth/token`;
     }
 
     get apiUrl() {
-        return "https://www.warcraftlogs.com/api/v2/client";
+        return `${this.site}/api/v2/client`;
     }
 
     /**

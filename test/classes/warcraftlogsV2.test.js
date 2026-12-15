@@ -40,6 +40,27 @@ describe("classes/WarcraftLogsV2", () => {
             expect(c.tokenUrl).toBe("https://www.warcraftlogs.com/oauth/token");
             expect(c.apiUrl).toBe("https://www.warcraftlogs.com/api/v2/client");
         });
+
+        it("moves both endpoints onto another WCL site, trailing slash and case ignored", () => {
+            const c = new WarcraftLogsV2({ clientId: "id", clientSecret: "secret", site: "https://Forever.WarcraftLogs.com/" });
+            expect(c.site).toBe("https://forever.warcraftlogs.com");
+            expect(c.tokenUrl).toBe("https://forever.warcraftlogs.com/oauth/token");
+            expect(c.apiUrl).toBe("https://forever.warcraftlogs.com/api/v2/client");
+        });
+
+        it("falls back to www for a site that is no https warcraftlogs.com origin", () => {
+            for (const site of ["http://forever.warcraftlogs.com", "https://evil.example.com", "https://warcraftlogs.com.evil.io", "https://forever.warcraftlogs.com/guild", "", null]) {
+                expect(new WarcraftLogsV2({ site }).site).toBe("https://www.warcraftlogs.com");
+            }
+        });
+
+        it("asks the token and the query on the chosen site", async () => {
+            respond(tokenReply(), dataReply({ ok: 1 }));
+            const c = new WarcraftLogsV2({ clientId: "id", clientSecret: "secret", site: "https://forever.warcraftlogs.com" });
+            expect(await c.query("{ ok }")).toEqual({ ok: 1 });
+            expect(sent(0).url).toBe("https://forever.warcraftlogs.com/oauth/token");
+            expect(sent(1).url).toBe("https://forever.warcraftlogs.com/api/v2/client");
+        });
     });
 
     describe("query", () => {

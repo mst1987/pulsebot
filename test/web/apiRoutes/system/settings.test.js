@@ -182,6 +182,15 @@ jest.mock("../../../../src/services/versions/contentVersions", () => ({
     archiveCsv: jest.fn(() => "type,versionId\r\nloot,tbc\r\n"),
     contentVersions: jest.fn(() => ({ mainVersion: "tbc", hideOtherVersions: false, versions: [] })),
 }));
+// An ID link is resolved over WCL v2 on save: no network, the answer per test
+// (an object, or a function of the query variables); one site per client built.
+let mockWclGuildAnswer = null;
+const mockWclClients = [];
+jest.mock("../../../../src/classes/warcraftlogsV2", () => class {
+    constructor(opts = {}) { mockWclClients.push(opts.site); }
+    isConfigured() { return mockWclGuildAnswer !== null; }
+    async query(q, variables) { return typeof mockWclGuildAnswer === "function" ? mockWclGuildAnswer(variables) : mockWclGuildAnswer; }
+});
 // The handlers are also called directly below (without the router): the
 // middleware and the body reader run for real unless a test steers them.
 jest.mock("../../../../src/web/http/apiMiddleware", () => {
@@ -779,8 +788,102 @@ describe("web/apiRoutes/settings", () => {
                     res = await patch("/api/settings", { serverSettingsGuildId: "guild-1", wclGuilds: [{ link: "https://fresh.warcraftlogs.com/guild/id/712345" }] });
                     expect(res.writeHead).toHaveBeenCalledWith(400, expect.any(Object));
                     expect(json(res).error.code).toBe("bad_wcl_guild_link");
+                    expect(json(res).error.message).toMatch(/Gilden-ID 712345/);
                     expect(json(res).error.message).toMatch(/Realm und Gildennamen/);
                     expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+                });
+
+                it("an ID link (Forever WCL) is resolved once over WCL v2 and stored as name, realm and region", async () => {
+                    activeGuildFor.mockReturnValue("guild-1");
+                    // The answer prod gave for guild 840304 (probe 2026-12-15).
+                    mockWclGuildAnswer = { guildData: { guild: { id: 840304, name: "Pulse PUG", server: { slug: "normal", name: "Normal", region: { slug: "EU" } } } } };
+                    try {
+                        const res = await patch("/api/settings", {
+                            serverSettingsGuildId: "guild-1",
+                            wclGuilds: [{ link: "https://forever.warcraftlogs.com/guild/id/840304", interval: 15, fallbackChannelId: "" }],
+                        });
+                        expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                        expect(body(res).wclGuilds).toEqual([expect.objectContaining({ versionId: "forever", guildName: "Pulse PUG", realm: "normal", region: "EU", interval: 15 })]);
+                    } finally {
+                        mockWclGuildAnswer = null;
+                    }
+                });
+
+                describe("several ID links in one save", () => {
+                    const FOREVER = "https://forever.warcraftlogs.com";
+                    const idRow = (id) => ({ link: `${FOREVER}/guild/id/${id}`, interval: 60, fallbackChannelId: "" });
+                    const guild = (name, realm = "normal") => ({ guildData: { guild: { name, server: { slug: realm, region: { slug: "EU" } } } } });
+                    beforeEach(() => {
+                        activeGuildFor.mockReturnValue("guild-1");
+                        mockWclClients.length = 0;
+                    });
+                    afterEach(() => {
+                        mockWclGuildAnswer = null;
+                    });
+
+                    it("one client (one token) per site for all rows, the same id asked once", async () => {
+                        const asked = [];
+                        mockWclGuildAnswer = (vars) => {
+                            asked.push(vars.id);
+                            return guild(`G${vars.id}`);
+                        };
+                        const res = await patch("/api/settings", { serverSettingsGuildId: "guild-1", wclGuilds: [idRow(11), idRow(12), idRow(13), idRow(11)] });
+                        expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                        expect(asked).toEqual([11, 12, 13]);
+                        expect(mockWclClients).toEqual([FOREVER]);
+                        expect(body(res).wclGuilds.map((e) => e.guildName)).toEqual(["G11", "G12", "G13"]);
+                    });
+
+                    it("more than five different ids: 400 with a German hint, no request, nothing saved", async () => {
+                        mockWclGuildAnswer = (vars) => guild(`G${vars.id}`);
+                        const res = await patch("/api/settings", { serverSettingsGuildId: "guild-1", wclGuilds: [1, 2, 3, 4, 5, 6].map(idRow) });
+                        expect(res.writeHead).toHaveBeenCalledWith(400, expect.any(Object));
+                        expect(json(res).error.code).toBe("bad_wcl_guild_link");
+                        expect(json(res).error.message).toMatch(/Höchstens 5 Gilden-ID-Links/);
+                        expect(mockWclClients).toEqual([]);
+                        expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+                    });
+
+                    it("one id of several that does not resolve: 400 for the whole save, nothing saved", async () => {
+                        mockWclGuildAnswer = (vars) => (vars.id === 22 ? { guildData: { guild: null } } : guild("Ok"));
+                        const res = await patch("/api/settings", { serverSettingsGuildId: "guild-1", wclGuilds: [idRow(21), idRow(22), idRow(23)] });
+                        expect(res.writeHead).toHaveBeenCalledWith(400, expect.any(Object));
+                        expect(json(res).error.code).toBe("bad_wcl_guild_link");
+                        expect(json(res).error.message).toMatch(/Gilden-ID 22/);
+                        expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+                    });
+
+                    it("an id that names an entry already stored keeps its lastRunAt/lastResult", async () => {
+                        mockWclGuildAnswer = guild("Pulse", "thunderstrike");
+                        const res = await patch("/api/settings", {
+                            serverSettingsGuildId: "guild-1",
+                            wclGuilds: [{ link: "https://fresh.warcraftlogs.com/guild/id/31", interval: 15, fallbackChannelId: "" }],
+                        });
+                        expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                        expect(body(res).wclGuilds).toEqual([expect.objectContaining({
+                            versionId: "tbc", guildName: "Pulse", realm: "thunderstrike", interval: 15,
+                            lastRunAt: 500, lastSuccessAt: 450, lastResult: expect.objectContaining({ found: 1, at: 500 }),
+                        })]);
+                    });
+
+                    it("the job writing while WCL answers: its newer fields are kept, not the ones read before", async () => {
+                        mockWclGuildAnswer = () => {
+                            // the guild job finishes a run while the request waits on WCL
+                            settingsStore.getConfig.mockReturnValue({
+                                ...knownServers("guild-1"),
+                                serverSettings: { "guild-1": { wclGuilds: [{ ...stored, lastRunAt: 900, lastSuccessAt: 900, lastResult: { found: 3, error: "", at: 900 } }] } },
+                            });
+                            return guild("Neu");
+                        };
+                        const res = await patch("/api/settings", {
+                            serverSettingsGuildId: "guild-1",
+                            wclGuilds: [{ ...stored, lastRunAt: 1, lastResult: null }, idRow(41)],
+                        });
+                        expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                        const [kept, added] = settingsStore.saveConfig.mock.calls.at(-1)[0].serverSettings["guild-1"].wclGuilds;
+                        expect(kept).toMatchObject({ guildName: "Pulse", lastRunAt: 900, lastSuccessAt: 900, lastResult: expect.objectContaining({ found: 3, at: 900 }) });
+                        expect(added).toMatchObject({ versionId: "forever", guildName: "Neu", lastRunAt: 0, lastResult: null });
+                    });
                 });
 
                 it("refuses the list without an active server", async () => {

@@ -1774,12 +1774,12 @@
         "linkPlaceholder": "WCL guild link, e.g. https://fresh.warcraftlogs.com/guild/eu/thunderstrike/…",
         "linkTip": "Paste the link of the guild page on Warcraft Logs (the browser address while the guild is open). The page reads version, region, realm and guild from it. To change a saved guild, delete the row and paste the new link.",
         "detected": "{version} · {guild} · {realm} · {region}",
+        "detectedId": "{version} · guild ID {id} – the bot fetches name and realm from Warcraft Logs on save.",
         "linkError": {
             "empty": "Please paste the link of the guild page.",
             "badUrl": "That is not a link.",
             "unknownHost": "This site belongs to no game version of this server (expected e.g. fresh.warcraftlogs.com).",
-            "idLink": "Please use the link with realm and guild name: on the guild page, click the guild name in Region › Realm › Guild at the top and copy that address.",
-            "badPath": "The link does not point to a guild (expected …/guild/<region>/<realm>/<guild>).",
+            "badPath": "The link does not point to a guild (expected …/guild/<region>/<realm>/<guild> or …/guild/id/<number>).",
             "badRegion": "Unknown region in the link (expected EU, US, KR, TW or CN)."
         }
     },

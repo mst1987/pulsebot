@@ -146,12 +146,34 @@ describe("WclGuildsSection (#922)", () => {
         expect(await screen.findByText(t("settings.wclGuilds.incomplete"))).toBeInTheDocument();
     });
 
-    it("a guild id link asks for the link with realm and name", async () => {
+    it("a guild id link (all Forever WCL shows) is accepted: the server fetches name and realm on save", async () => {
         const user = userEvent.setup();
+        vi.mocked(api.updateSettings).mockResolvedValue({ wclGuilds: [] } as never);
         show([]);
         await user.click(screen.getByRole("button", { name: t("settings.wclGuilds.add") }));
+        const link = "https://fresh.warcraftlogs.com/guild/id/123456";
+        await pasteLink(user, link);
+        expect(screen.queryByRole("alert")).toBeNull();
+        expect(readOf()).toHaveTextContent(t("settings.wclGuilds.detectedId", { version: "TBC Anniversary", id: 123456 }));
+        expect(saveButton()).toBeEnabled();
+        await user.click(saveButton());
+        expect(api.updateSettings).toHaveBeenCalledWith({
+            wclGuilds: [{ versionId: "tbc", guildName: "", realm: "", region: "EU", interval: 60, fallbackChannelId: "", link }],
+            serverSettingsGuildId: "g1",
+        });
+    });
+
+    it("a guild id link the server cannot resolve shows the server's text", async () => {
+        const user = userEvent.setup();
+        const message = "Die Gilden-ID 123456 ließ sich nicht auflösen: Warcraft Logs kennt diese Gilde nicht oder hat nicht geantwortet.";
+        vi.mocked(api.updateSettings).mockRejectedValue({ code: "bad_wcl_guild_link", message });
+        const { onSaved } = show([]);
+        await user.click(screen.getByRole("button", { name: t("settings.wclGuilds.add") }));
         await pasteLink(user, "https://fresh.warcraftlogs.com/guild/id/123456");
-        expect(screen.getByRole("alert")).toHaveTextContent(t("settings.wclGuilds.linkError.idLink"));
+        await user.click(saveButton());
+        expect(await screen.findByText(message)).toBeInTheDocument();
+        expect(onSaved).not.toHaveBeenCalled();
+        expect(linkField()).toHaveValue("https://fresh.warcraftlogs.com/guild/id/123456");
     });
 
     it("a link that is no guild page says so", async () => {
@@ -251,7 +273,7 @@ describe("WclGuildsSection (#922)", () => {
     it("the link mirror reads special characters and rebuilds the same guild", () => {
         const read = api.parseWclGuildLink("fresh.warcraftlogs.com/guild/EU/thunderstrike/K%C3%B6nige%20%26%20Co?page=2", VERSIONS);
         expect(read).toEqual({ ok: true, versionId: "tbc", guildName: "Könige & Co", realm: "thunderstrike", region: "EU" });
-        if (!read.ok) return;
+        if (!read.ok || "wclGuildId" in read) return;
         const back = api.parseWclGuildLink(api.wclGuildLink(read, VERSIONS), VERSIONS);
         expect(back).toEqual(read);
         expect(api.wclGuildLink({ ...read, versionId: "forever" }, VERSIONS)).toBe("");
@@ -264,7 +286,7 @@ describe("WclGuildsSection (#922)", () => {
     describe("shared link fixture", () => {
         const fixture = JSON.parse(readFileSync(path.join(BACKEND_SRC, "..", "test", "fixtures", "wcl", "guildLinks.json"), "utf8")) as {
             sites: Record<string, string>;
-            cases: { link: string; result?: Record<string, string>; error?: string }[];
+            cases: { link: string; result?: Record<string, string | number>; error?: string }[];
         };
         const sites = Object.entries(fixture.sites).map(([id, wclHost]) => ({ id, label: id, wclHost }));
         const camel = (code: string) => code.replace(/_([a-z])/g, (_m, c: string) => c.toUpperCase());

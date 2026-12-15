@@ -51,7 +51,7 @@ const { capabilityMatrix } = require("../../../services/versions/versionCapabili
 const { isVersionFeature, isRetiredVersionFeature, normalizeDisabled } = require("../../../config/versionFeatures");
 const { mainVersionFor, knownVersion } = require("../../../services/versions/mainVersion");
 const { logChannelsOf, logChannelsFromBody } = require("../../../services/logcheck/logChannelSettings");
-const { wclGuildsOf, wclGuildsFromBody, WclGuildLinkError } = require("../../../services/logcheck/wclGuildSettings");
+const { wclGuildsOf, wclGuildsFromBody, resolveWclGuildLinks, WclGuildLinkError } = require("../../../services/logcheck/wclGuildSettings");
 const { wclHostOf } = require("../../../services/logcheck/logVersion");
 const { allTwitchStreamers } = require("../../../services/twitch/twitchSettings");
 const { twitchCredentialsRejected } = require("../../../services/twitch/twitchJob");
@@ -1294,11 +1294,15 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
     // interval from the page; lastRunAt/lastResult stay the job's.
     if (body.wclGuilds !== undefined) {
         const { guildId } = server;
-        const config = getConfig();
-        const current = wclGuildsOf(guildId, { config });
         let wclGuilds;
+        let current;
         try {
-            wclGuilds = wclGuildsFromBody(body.wclGuilds, { current, config });
+            // a /guild/id/<n> link is resolved once over the WCL v2 API first; the stored
+            // list (the job's lastRunAt/lastResult) is read only after that await
+            const rows = await resolveWclGuildLinks(body.wclGuilds, { config: getConfig(), guildId });
+            const config = getConfig();
+            current = wclGuildsOf(guildId, { config });
+            wclGuilds = wclGuildsFromBody(rows, { current, config });
         } catch (err) {
             if (err instanceof WclGuildLinkError) return error(res, 400, "bad_wcl_guild_link", err.message);
             throw err;
