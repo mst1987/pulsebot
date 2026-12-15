@@ -486,6 +486,52 @@ describe("a continuation (continuationOf)", () => {
             expect(takenInRaidId(me()).get("arthas")).toMatchObject({ local: true, source: "log" });
             expect(homeInRaidId(me()).has("arthas")).toBe(false);
         });
+
+        // a log stays without an event id exactly when several raids fit it (logEventMatch.js)
+        test("the other raid of A's raid group at the same start fits too: it stays a conflict", () => {
+            mockEvents.push(ev({ id: "eh-p2", title: "Hyjal Mo", startTime: WED - 2 * DAY, raidGroupId: "rg", raidGroupIndex: 1, setup: setupOf(["Sylvanas"]) }));
+            mockHistory.push(loose());
+            expect(takenInRaidId(me()).get("arthas")).toMatchObject({ local: true, source: "log" });
+            expect(homeInRaidId(me()).has("arthas")).toBe(false);
+            expect(takenKeysFor([me()])["eh-a"]).toContain("arthas");
+            expect(homeKeysFor([me()])["eh-a"]).not.toHaveProperty("arthas");
+        });
+
+        test("a parallel raid C of the same server and instance fits too: it stays a conflict", () => {
+            mockEvents.push(ev({ id: "eh-x", title: "Hyjal PuG", startTime: WED - 2 * DAY + 30 * 60, setup: null }));
+            mockHistory.push(loose());
+            expect(takenInRaidId(me()).has("arthas")).toBe(true);
+            expect(homeInRaidId(me()).has("arthas")).toBe(false);
+            expect(takenKeysFor([me()])["eh-a"]).toContain("arthas");
+        });
+
+        test("one rival pass for home, none without a loose record of the chain", () => {
+            mockEvents.push(ev({ id: "eh-x", startTime: WED - 2 * DAY + 30 * 60 }));
+            homeInRaidId(me());
+            expect(mockCalls).toHaveLength(0);
+            mockHistory.push(loose());
+            homeInRaidId(me());
+            expect(mockCalls).toHaveLength(1);
+            expect(mockCalls[0].opts.untilSeconds - mockCalls[0].opts.sinceSeconds).toBe(9 * HOUR);
+        });
+
+        test("rivals that do not count: cancelled, another server, another instance, outside the window", () => {
+            mockEvents.push(ev({ id: "eh-x1", startTime: WED - 2 * DAY, status: "cancelled" }));
+            mockEvents.push(ev({ id: "eh-x2", startTime: WED - 2 * DAY, guildId: "g2" }));
+            mockEvents.push(ev({ id: "eh-x3", startTime: WED - 2 * DAY, instanceIds: ["bt"] }));
+            // the record starts 2 h after A: a raid 3 h after A starts more than an hour after the record
+            mockEvents.push(ev({ id: "eh-x4", startTime: WED - 2 * DAY + 3 * HOUR + 1 }));
+            mockHistory.push(loose());
+            expect(takenInRaidId(me()).has("arthas")).toBe(false);
+            expect(homeInRaidId(me()).get("arthas")).toMatchObject({ title: "Hyjal Mo" });
+        });
+
+        test("with an event id the record belongs to its raid, rivals or not", () => {
+            mockEvents.push(ev({ id: "eh-x", startTime: WED - 2 * DAY }));
+            mockHistory.push(loose({ eventId: "eh-p" }));
+            expect(takenInRaidId(me()).has("arthas")).toBe(false);
+            expect(homeInRaidId(me()).get("arthas")).toMatchObject({ title: "Hyjal Mo" });
+        });
     });
 
     test("home from a log or loot only of an instance B plays and on B's realm", () => {

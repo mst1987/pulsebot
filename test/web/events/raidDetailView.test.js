@@ -302,7 +302,12 @@ describe("web/events/raidDetailView buildRaidDetail", () => {
         const own = (await buildRaidDetail({ guildId: "g1", eventId: "eh-1" })).body;
         expect(own.continuation).toEqual(head);
         // the orga's view: a raid of another category counts too
-        expect(continuationHead).toHaveBeenCalledWith(stored, { sameCategory: false });
+        expect(continuationHead).toHaveBeenCalledWith(stored, { sameCategory: false, categoryScope: null });
+        continuationHead.mockClear();
+        // a category orga: only within its categories (the route's rights.continuationScope)
+        const scope = new Set(["cat1"]);
+        await buildRaidDetail({ guildId: "g1", eventId: "eh-1", rights: { canOrga: true, continuationScope: scope } });
+        expect(continuationHead).toHaveBeenCalledWith(stored, { sameCategory: false, categoryScope: scope });
         continuationHead.mockClear();
         loadEventGroups.mockResolvedValue(groupsWith(rhEvent()));
         expect((await buildRaidDetail({ guildId: "g1", eventId: "rh1" })).body.continuation).toBeNull();

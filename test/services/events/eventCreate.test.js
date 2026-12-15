@@ -822,6 +822,12 @@ describe("services/events/eventCreate", () => {
             // any later edit without the field keeps reporting the resting link
             const other = await updateEvent({ guildId: "g1", body: { id: later.id, title: "Kara Teil 2b" } });
             expect(other.body.notice).toContain("passt nicht mehr");
+            expect(other.body.notice).toContain(first.title);
+            // a category orga outside the continued raid's category does not read its title
+            const foreign = await updateEvent({ guildId: "g1", categoryScope: new Set(["other"]), body: { id: later.id, title: "Kara Teil 2c" } });
+            expect(foreign.body.notice).toMatch(/^Fortsetzung von dem verknüpften Raid passt nicht mehr/);
+            const inScope = await updateEvent({ guildId: "g1", categoryScope: new Set(["cat-eh"]), body: { id: later.id, title: "Kara Teil 2d" } });
+            expect(inScope.body.notice).toContain(first.title);
             // a new target that does not fit is still refused
             const second = eventStore.createEvent({
                 guildId: "g1", channelId: "c3", categoryId: "cat-eh", title: "Kara Teil 3", startTime: startTimeOf("01-10-2026", "21:00"), instanceIds: ["kara"],

@@ -150,6 +150,16 @@ describe("continuationNotice", () => {
         const b = raid("B", { startTime: WED + DAY });
         expect(continuationNotice({ ...b, continuationOf: "eh-gone" })).toMatch(/^Fortsetzung von dem verknüpften Raid passt nicht mehr/);
     });
+
+    it("names the raid to a category orga only within its categories (#729)", () => {
+        const a = raid("Hyjal Teil 1", { categoryId: "other" });
+        const b = link(raid("Hyjal Teil 2", { startTime: WED + DAY }), a);
+        eventStore.updateEvent(b.id, { startTime: WED + 7 * DAY });
+        const moved = eventStore.getEvent(b.id);
+        expect(continuationNotice(moved, { categoryScope: new Set([moved.categoryId]) })).toMatch(/^Fortsetzung von dem verknüpften Raid passt nicht mehr und wirkt nicht: ./);
+        expect(continuationNotice(moved, { categoryScope: new Set(["other"]) })).toMatch(/^Fortsetzung von Hyjal Teil 1 /);
+        expect(continuationNotice(moved, { categoryScope: null })).toMatch(/^Fortsetzung von Hyjal Teil 1 /);
+    });
 });
 
 describe("continuationHead", () => {
@@ -169,6 +179,14 @@ describe("continuationHead", () => {
         eventStore.updateEvent(a.id, { startTime: WED + 2 * DAY });
         expect(continuationHead(b)).toBeNull();
         expect(continuationHead({ ...b, continuationOf: "eh-gone" })).toBeNull();
+    });
+
+    it("is null for a category orga outside its categories (#729)", () => {
+        const a = raid("A", { categoryId: "other" });
+        const b = link(raid("B", { startTime: WED + DAY }), a);
+        expect(continuationHead(b, { categoryScope: new Set([b.categoryId]) })).toBeNull();
+        expect(continuationHead(b, { categoryScope: new Set([b.categoryId, "other"]) })).toMatchObject({ id: a.id });
+        expect(continuationHead(b, { categoryScope: null })).toMatchObject({ id: a.id });
     });
 });
 

@@ -79,16 +79,20 @@ function continuationRefusal(event, targetId) {
 /**
  * The hint for the orga when `event`'s stored link no longer holds (B moved into another
  * raid ID, A was cancelled, …): the link stays stored and rests, it counts for nothing until
- * it holds again. "" while there is no link or it holds.
+ * it holds again. "" while there is no link or it holds. A category orga (categoryScope, see
+ * outsideScope) reads the target's title only for raids of its own categories.
+ * @param {object|null} event
+ * @param {{ categoryScope?: Set<string>|null }} [opts]
  * @returns {string}
  */
-function continuationNotice(event) {
+function continuationNotice(event, { categoryScope = null } = {}) {
     const id = str(event && event.continuationOf);
     if (!id) return "";
     const target = eventStore.isOwnEventId(id) ? eventStore.getEvent(id) : null;
     const problem = continuationProblem(event, target);
     if (!problem) return "";
-    const title = str(target && target.title) || "dem verknüpften Raid";
+    const named = target && !outsideScope(target, categoryScope) ? str(target.title) : "";
+    const title = named || "dem verknüpften Raid";
     return `Fortsetzung von ${title} passt nicht mehr und wirkt nicht: ${problem}`;
 }
 
@@ -122,13 +126,15 @@ function continuationSummary(e) {
  * The raid `event` continues, for the raid page's head ("Fortsetzung von <Titel>"): only a
  * link that still holds (continuationChain), null without one.
  * @param {object|null} event
- * @param {{ sameCategory?: boolean }} [opts]  sameCategory: only a raid of event's category (a raider's view)
+ * @param {{ sameCategory?: boolean, categoryScope?: Set<string>|null }} [opts]  sameCategory: only a
+ *   raid of event's category (a raider's view); categoryScope: only a raid of these categories (a category orga)
  * @returns {{ id: string, title: string, startTime: number, raidNo: number }|null}
  */
-function continuationHead(event, { sameCategory = false } = {}) {
+function continuationHead(event, { sameCategory = false, categoryScope = null } = {}) {
     if (!event || !str(event.continuationOf)) return null;
     const prev = continuationChain(event)[0];
     if (!prev || (sameCategory && str(prev.categoryId) !== str(event.categoryId))) return null;
+    if (outsideScope(prev, categoryScope)) return null;
     return continuationSummary(prev);
 }
 

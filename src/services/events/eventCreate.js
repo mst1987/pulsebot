@@ -712,7 +712,8 @@ async function updateEvent({ guildId, body = {}, user = null, byName = "", categ
     scheduleNewestRaids();
     followAvailability(id, current, patch);
     // A stored continuation that no longer holds (the raid moved into another raid ID, …) rests.
-    const notice = continuationNotice(updated.event) || null;
+    // A category orga does not read the title of a raid outside its categories.
+    const notice = continuationNotice(updated.event, { categoryScope }) || null;
     return { status: 200, body: { id, source: "eventhelper", event: updated.event, messageError, discordEventError, notice } };
 }
 

@@ -371,8 +371,9 @@ const updateRaid = withUser({ orgaScoped: (body) => body.id, write: "raids", csr
         const refused = current ? updateRefusal(current, body, req) : null;
         if (refused) return sendResult(res, refused);
     }
-    // a category orga links only raids of its own categories (#729)
-    const categoryScope = body.continuationOf !== undefined ? await eventCategoryScope(user, req) : null;
+    // a category orga links only raids of its own categories (#729) and reads the title of a
+    // stored link's raid outside them in no notice - so the scope on every edit
+    const categoryScope = await eventCategoryScope(user, req);
     const result = await updateEvent({ guildId: activeGuildFor(req), body, user, byName: user.name, categoryScope });
     if (result.error) return sendResult(res, result);
     ok(res, result.body, result.status);

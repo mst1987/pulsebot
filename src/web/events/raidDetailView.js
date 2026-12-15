@@ -490,7 +490,8 @@ async function buildRaidDetail({ guildId, eventId, planPost = true, viewer = nul
         raidGroup: stored ? groupSummary(stored) : null,
         // the raid this one continues in the same raid ID (docs/setup.md "Raid-ID"): { id, title, startTime, raidNo }
         // for the head's "Fortsetzung von <Titel>", only while the link holds; a raider only sees one of the same category
-        continuation: stored ? continuationHead(stored, { sameCategory: !orga }) : null,
+        // a raider only within the raid's category, a category orga only within its categories
+        continuation: stored ? continuationHead(stored, { sameCategory: !orga, categoryScope: (rights && rights.continuationScope) || null }) : null,
         ownSetupPost: own.ownSetupPost,
         // only an own event: who of the orga is in its setup editor right now
         ownSetupEditors: own.ownSetupEditors,

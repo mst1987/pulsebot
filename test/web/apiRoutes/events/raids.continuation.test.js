@@ -103,17 +103,17 @@ describe("GET /api/raids/continuation-candidates", () => {
 });
 
 describe("PATCH /api/raids with continuationOf (#729)", () => {
-    it("hands the category scope to updateEvent only when the link is sent", async () => {
+    it("hands the category scope to updateEvent, with and without the link in the body", async () => {
         const scope = new Set(["catB"]);
         eventCategoryScope.mockResolvedValueOnce(scope);
         const res = await patch("/api/raids", { id: "eh-b", continuationOf: "eh-earlier" });
         expect(status(res)).toBe(200);
         expect(updateEvent).toHaveBeenCalledWith(expect.objectContaining({ categoryScope: scope }));
         updateEvent.mockClear();
-        eventCategoryScope.mockClear();
+        // the notice of a stored link that no longer holds needs the scope on a plain edit too
+        eventCategoryScope.mockResolvedValueOnce(scope);
         await patch("/api/raids", { id: "eh-b", title: "Neu" });
-        expect(eventCategoryScope).not.toHaveBeenCalled();
-        expect(updateEvent).toHaveBeenCalledWith(expect.objectContaining({ categoryScope: null }));
+        expect(updateEvent).toHaveBeenCalledWith(expect.objectContaining({ categoryScope: scope }));
     });
 
     it("passes the refusal of a target outside the scope through as 400", async () => {

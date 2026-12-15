@@ -28,7 +28,7 @@
 //
 // A continuation (raidIdContinuation.js) shares the lockout: when raid B goes on in
 // raid A's ID, A's characters (its setup groups, and the logs/loot "from A" -
-// recordFrom) are no conflict in B but its "home" - `raidIdHome` { title, startTime,
+// recordFrom; one without an event id only when no other raid fits it, ownerOf) are no conflict in B but its "home" - `raidIdHome` { title, startTime,
 // raidNo }, and the proposal prefers them. The same for the raids A continues itself, and the
 // other way round: B's characters are no conflict in A either (no home there - A
 // plays first). Only third raids still mark `raidIdTaken`. B counts as linked even
@@ -83,25 +83,66 @@ function recordFrom(rec, raid) {
 }
 
 /**
+ * The records without an event id (logs a match left open, raidIdHistory.js) of one of `instances`.
+ * A log stays without one exactly when several raids fit it (logEventMatch.js: a raid group's raids
+ * at the same start, parallel raids) - so it only belongs to a raid when no other raid fits it.
+ */
+function looseRecords(records, instances) {
+    return (records || []).filter((rec) => rec && !str(rec.eventId) && overlaps(rec.contentIds || [], instances));
+}
+
+/** Whether `raw` (a stored raid) fits one of the loose records - a rival owner (recordFrom). */
+const fitsLoose = (raw, loose) => !!loose.length && raw.status !== "cancelled" && loose.some((rec) => recordFrom(rec, raw));
+
+/**
+ * The raid of `linked` a record comes from (recordFrom) - for a record without an event id only
+ * when no raid outside `linked` and other than `selfId` fits it as well (`rivals`: the stored,
+ * not cancelled raids that fit a loose record, fitsLoose). Otherwise null: it stays a raid of its own.
+ */
+function ownerOf(rec, linked, rivals, selfId = "") {
+    const raid = linked.find((e) => recordFrom(rec, e));
+    if (!raid || str(rec.eventId)) return raid || null;
+    const mine = new Set([str(selfId), ...linked.map((e) => str(e.id))]);
+    return (rivals || []).some((o) => o && !mine.has(str(o.id)) && o.status !== "cancelled" && recordFrom(rec, o)) ? null : raid;
+}
+
+/**
+ * The stored raids (every server, not cancelled) that fit one of the `loose` records - one store
+ * pass, only when there is one; the window of a record is its start -8 h to +1 h (recordFrom).
+ */
+function rivalsOf(loose) {
+    const times = loose.map((rec) => Number(rec.startTime) || 0).filter((t) => t > 0);
+    if (!times.length) return [];
+    const where = (raw) => fitsLoose(raw, loose);
+    const opts = { sinceSeconds: Math.min(...times) - 8 * HOUR, untilSeconds: Math.max(...times) + HOUR, siblings: true, where };
+    return (eventStore.listEvents("", opts) || []).filter((e) => e && where(e));
+}
+
+/**
  * One store pass over raid ID `id`'s raids with an instance in `instances` (not cancelled),
  * filtered on the stored record, so only these are cloned:
  * - `placed`: the ones with a group setup, not in `exclude`
  * - `continuers`: the ones with a stored continuation - with or without a setup, for linkedOf
+ * - `rivals`: the ones that fit a record of `loose` (looseRecords) - for ownerOf
  */
-function weekPass(id, instances, exclude) {
-    if (!instances.size || id === null) return { placed: [], continuers: [] };
+function weekPass(id, instances, exclude, loose = []) {
+    if (!instances.size || id === null) return { placed: [], continuers: [], rivals: [] };
     // a day of margin either side: the week starts Wednesday 05:00 server time, raidIdOf decides exactly
+    // (a rival starts at most 8 h before a record of the ID - inside the margin)
     const sinceSeconds = Math.floor((id - DAY_MS) / 1000);
     const untilSeconds = Math.floor((id + 8 * DAY_MS) / 1000);
     const isPlaced = (raw) => !exclude.has(str(raw.id)) && !!(raw.setup && Array.isArray(raw.setup.groups) && raw.setup.groups.length);
     const isContinuer = (raw) => !!str(raw.continuationOf);
-    const where = (raw) => raw.status !== "cancelled"
+    const inWeek = (raw) => raw.status !== "cancelled"
         && (isPlaced(raw) || isContinuer(raw))
         && overlaps(instancesOf(raw), instances)
         && raidIdOfEvent(raw) === id;
+    const isRival = (raw) => fitsLoose(raw, loose);
+    const where = (raw) => inWeek(raw) || isRival(raw);
     // (checked again on the copies: a store without `where` must not hand the raid itself back)
-    const week = (eventStore.listEvents("", { sinceSeconds, untilSeconds, siblings: true, where }) || []).filter((e) => e && where(e));
-    return { placed: week.filter(isPlaced), continuers: week.filter(isContinuer) };
+    const found = (eventStore.listEvents("", { sinceSeconds, untilSeconds, siblings: true, where }) || []).filter((e) => e && where(e));
+    const week = found.filter(inWeek);
+    return { placed: week.filter(isPlaced), continuers: week.filter(isContinuer), rivals: found.filter(isRival) };
 }
 
 /**
@@ -171,12 +212,14 @@ function takenInRaidId(event, { excludeIds = [] } = {}) {
     if (!event) return new Map();
     const exclude = new Set([str(event.id), ...excludeIds.map(str)]);
     const id = raidIdOfEvent(event);
-    const { placed: week, continuers } = weekPass(id, instancesOf(event), exclude);
+    const instances = instancesOf(event);
+    const history = instances.size && id !== null ? historyOfRaidId(id) : [];
+    const { placed: week, continuers, rivals } = weekPass(id, instances, exclude, looseRecords(history, instances));
     const linked = linkedOf(event, continuers);
     const placed = week.filter((other) => !linked.has(str(other.id))).map((other) => ({ other, keys: placedKeys(other) }));
     const sameRealm = realmReader();
     const taken = collect(event, placed, sameRealm);
-    if (instancesOf(event).size) collectHistory(event, historyOfRaidId(id), new Set([...exclude, ...linked.keys()]), sameRealm, taken, [...linked.values()]);
+    if (instances.size) collectHistory(event, history, new Set([...exclude, ...linked.keys()]), sameRealm, taken, [...linked.values()], rivals);
     return taken;
 }
 
@@ -203,7 +246,8 @@ function homeEntryOf(prev) {
  * The characters that carry `event`'s lockout from the raids it continues
  * (raidIdContinuation.continuationChain): Map<characterKey, { title, startTime, raidNo }>.
  * A setup group place first, the nearest raid of the chain first; then the logs and loot
- * from a raid of the chain (recordFrom) that share an instance with `event`, on its realm.
+ * from a raid of the chain (recordFrom) that share an instance with `event`, on its realm - one
+ * without an event id only when no other raid fits it (ownerOf; read in one more store pass, only then).
  * @param {object} event
  * @param {object[]} [history] the raid ID's records when the caller already read them
  */
@@ -217,12 +261,14 @@ function homeInRaidId(event, history) {
         for (const key of placedKeys(prev)) if (!home.has(key)) home.set(key, entry);
     }
     const instances = instancesOf(event);
+    const records = (history || historyOfRaidId(raidIdOfEvent(event)) || []).filter((rec) => rec && overlaps(rec.contentIds || [], instances));
+    const loose = looseRecords(records, instances).filter((rec) => chain.some((e) => recordFrom(rec, e)));
+    const rivals = loose.length ? rivalsOf(loose) : [];
     const sameRealm = realmReader();
     let versionId = null;
     let keyOf = null;
-    for (const rec of history || historyOfRaidId(raidIdOfEvent(event)) || []) {
-        if (!overlaps(rec.contentIds || [], instances)) continue;
-        const prev = chain.find((e) => recordFrom(rec, e));
+    for (const rec of records) {
+        const prev = ownerOf(rec, chain, rivals, event.id);
         if (!prev) continue;
         if (versionId === null) versionId = versionOfEvent(event) || "";
         if (!sameRealm(versionId, rec.guildId, event.guildId)) continue;
@@ -327,15 +373,16 @@ function firstNameResolver(event) {
  * Folds the log and loot records of the raid ID into `taken`: same instance,
  * not one of the raids planned here, same realm. A one-word name stands for the
  * one signed-up character with that first name - or for nobody. A record without
- * an event id from one of `linked` (recordFrom) shares the lockout and does not count.
+ * an event id from one of `linked` (recordFrom) shares the lockout and does not count - unless
+ * another raid of `rivals` fits it as well (ownerOf): then it stays a conflict.
  */
-function collectHistory(event, records, exclude, sameRealm, taken, linked = []) {
+function collectHistory(event, records, exclude, sameRealm, taken, linked = [], rivals = []) {
     const instances = instancesOf(event);
     let versionId = null;
     const keyOf = firstNameResolver(event);
     for (const rec of records || []) {
         if (str(rec.eventId) && exclude.has(str(rec.eventId))) continue;
-        if (!str(rec.eventId) && linked.some((raid) => recordFrom(rec, raid))) continue;
+        if (!str(rec.eventId) && linked.length && ownerOf(rec, linked, rivals, event.id)) continue;
         const shared = [...rec.contentIds].filter((i) => instances.has(i));
         if (!shared.length) continue;
         if (versionId === null) versionId = versionOfEvent(event) || "";
@@ -417,15 +464,15 @@ function takenKeysFor(events) {
     const out = {};
     const sameRealm = realmReader();
     for (const [id, week] of byId) {
-        const { placed: others, continuers } = weekPass(id, week.instances, exclude);
-        const placed = others.map((other) => ({ other, keys: placedKeys(other) }));
         const history = historyOfRaidId(id);
+        const { placed: others, continuers, rivals } = weekPass(id, week.instances, exclude, looseRecords(history, week.instances));
+        const placed = others.map((other) => ({ other, keys: placedKeys(other) }));
         for (const event of week.events) {
             // the raids linked to this one by a continuation share its lockout - no conflict
             const linked = linkedOf(event, continuers);
             const mine = linked.size ? placed.filter(({ other }) => !linked.has(str(other.id))) : placed;
             const skip = linked.size ? new Set([...exclude, ...linked.keys()]) : exclude;
-            const taken = collectHistory(event, history, skip, sameRealm, collect(event, mine, sameRealm), [...linked.values()]);
+            const taken = collectHistory(event, history, skip, sameRealm, collect(event, mine, sameRealm), [...linked.values()], rivals);
             const keys = [...taken.keys()];
             if (keys.length) out[str(event.id)] = keys;
         }
