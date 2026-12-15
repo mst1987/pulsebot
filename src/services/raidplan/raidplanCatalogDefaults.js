@@ -223,8 +223,11 @@ const FOREVER_MOBS = [
     // The Barrow Deeps
     fmob("broodweaver-arrax", "Broodweaver Arrax", "add", "forever-barrow", "forever-barrow/khalith-the-dreadspinner"), // 271308
     fmob("corrupted-tear", "Corrupted Tear", "add", "forever-barrow", "forever-barrow/well-of-sorrow"), // 264891
+    fmob("raging-rumbler", "Raging Rumbler", "add", "forever-barrow", "forever-barrow/elder-tangleclaw"), // 267629
+    fmob("crushing-waters", "Crushing Waters", "add", "forever-barrow", "forever-barrow/elder-tangleclaw"), // 268428
     // Hyjal Summit (Forever)
     fmob("mist-forgotten-horror", "Mist-Forgotten Horror", "add", "forever-hyjal", "forever-hyjal/old-gloomlurker"), // 257495
+    fmob("foglurker", "Foglurker", "add", "forever-hyjal", "forever-hyjal/old-gloomlurker"), // 265113
     fmob("vaelorian", "Vaelorian", "add", "forever-hyjal", "forever-hyjal/time-lost-battalion"), // 250081
     fmob("basaltus", "Basaltus", "add", "forever-hyjal", "forever-hyjal/time-lost-battalion"), // 250080
     fmob("astraea", "Astraea", "add", "forever-hyjal", "forever-hyjal/time-lost-battalion"), // 261790
@@ -232,6 +235,9 @@ const FOREVER_MOBS = [
     fmob("alaro", "Ala'ro", "add", "forever-hyjal", "forever-hyjal/elder-minderel"), // 250073
     fmob("huntress-aelandra", "Huntress Aelandra", "add", "forever-hyjal", "forever-hyjal/elder-minderel"), // 254160
     fmob("huntress-sylandris", "Huntress Sylandris", "add", "forever-hyjal", "forever-hyjal/elder-minderel"), // 254161
+    fmob("blackthorne-sentinel", "Blackthorne Sentinel", "add", "forever-hyjal", "forever-hyjal/elder-minderel"), // 256481
+    fmob("druid-of-the-talon", "Druid of the Talon", "add", "forever-hyjal", "forever-hyjal/elder-minderel"), // 256477
+    fmob("druid-of-the-claw", "Druid of the Claw", "add", "forever-hyjal", "forever-hyjal/elder-minderel"), // 256478
     fmob("fragmented-soul", "Fragmented Soul", "add", "forever-hyjal", "forever-hyjal/kathris-the-haunted"), // 256819
     fmob("elder-sendariel", "Elder Sendariel", "add", "forever-hyjal", "forever-hyjal/council-of-thorns"), // 250082
     fmob("lady-starsong", "Lady Starsong", "add", "forever-hyjal", "forever-hyjal/council-of-thorns"), // 250083
@@ -240,6 +246,7 @@ const FOREVER_MOBS = [
     fmob("wild-spirit", "Wild Spirit", "add", "forever-hyjal", "forever-hyjal/the-wild-king"), // 256654
     // Onyxia's Lair (Forever)
     fmob("onyxian-whelp", "Onyxian Whelp", "add", "forever-ony", "forever-ony/onyxia"), // 11262
+    fmob("onyxian-lair-guard", "Onyxian Lair Guard", "add", "forever-ony", "forever-ony/onyxia"), // 267197
     fmob("onyxian-warder", "Onyxian Warder", "trash", "forever-ony"), // 12129
 ];
 

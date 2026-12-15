@@ -62,9 +62,16 @@ describe("shipped Forever boss guides", () => {
         }
     });
 
-    it("gives only the note to the bosses without a confirmed ability", () => {
-        const noteOnly = guides.filter((g) => g.steps.length === 0).map((g) => g.name).sort();
-        expect(noteOnly).toEqual(["Gharalis the Abyssal", "Nythus the Dreambound", "The Wild King"]);
+    it("gives every boss steps now that two guides cover each one", () => {
+        expect(guides.filter((g) => g.steps.length === 0).map((g) => g.name)).toEqual([]);
+    });
+
+    it("times steps only by phase or health, never by seconds of its own", () => {
+        for (const g of guides) {
+            for (const s of g.steps) expect([g.bossKey, ["", "phase", "hp"].includes(s.timing.kind)]).toEqual([g.bossKey, true]);
+        }
+        const kathris = guides.find((g) => g.bossKey === "forever-hyjal/kathris-the-haunted");
+        expect(kathris.steps.at(-1).timing).toEqual({ kind: "hp", from: 10, to: null, text: "" });
     });
 
     it("hands out fresh copies", () => {

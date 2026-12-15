@@ -30,8 +30,10 @@ dialog's spell lists, the suggestions, the section's mobs and the read view only
 - **Forever defaults** are separate entries, never a TBC entry with a second version: id `d:f-<slug>`,
   `versions: ["forever"]` only, the game id as a line comment, Forever icon names. Spells only when the Forever
   client has them and two sources agree (`inForever && checkedTwice` in the research data, as of 2026-12-11); mobs of
-  Barrow Deeps, Hyjal and Onyxia only when two sources name them, with an empty `icon` (generic enemy icon) until
-  real portraits exist. Tests: `raidplanCatalogAudit`, `raidplanGeneralTypes`, `raidplanMobPortraits`.
+  Barrow Deeps, Hyjal and Onyxia only when two sources give name and NPC id (Wowhead Forever tooltips plus a guide;
+  added 2026-12-15: Foglurker, Blackthorne Sentinel, Druid of the Talon/Claw of Minderel, Raging Rumbler, Crushing
+  Waters, Onyxian Lair Guard), with an empty `icon` (generic enemy icon) until real portraits exist. Not in yet (one
+  source or the id unclear): the Battalion troops, the Force of Nature treants, Tangleclaw's totems, Kathris as ghost. Tests: `raidplanCatalogAudit`, `raidplanGeneralTypes`, `raidplanMobPortraits`.
 - **Stored entries** (own ones and overrides) without `versions` became `versions: ["tbc"]` once at start
   (`raidplanCatalogStore.migrateVersions`, run by `settingsMigration.js`, idempotent, one log line). A save without
   a version is refused ("Wähle mindestens eine Spielversion."). `inVersion` still reads an entry without `versions`
@@ -213,10 +215,13 @@ A named, categorised set of target rows the orga picks for a boss instead of typ
 - No boss mechanics are invented: an own profile holds only what the orga wrote. Titles only: **who stands on a
   row is decided per plan**. A token layout is not part of a profile (follow-up).
 - **Shipped boss guides (Forever only):** `src/services/raidplan/raidplanProfileDefaults.js` ships one profile
-  per Forever boss (19, as of 2026-12-11), id `def:<bossKey>`, category "Bosskunde", `versionId: "forever"`, no
+  per Forever boss (19, as of 2026-12-15), id `def:<bossKey>`, category "Bosskunde", `versionId: "forever"`, no
   `serverId`, `builtin: true`. Notes (at most 1000 characters) and step sentences (at most 160) in German with an
   English twin (`notesEn`, `sentenceEn`; the client shows the language of the UI), ability names in English, targets
-  only catalog mobs of Forever. Gharalis, Nythus and The Wild King have a note only. Left out (no reliable
+  only catalog mobs of Forever, timing only by phase or boss health from the sources. Since 2026-12-15 every boss
+  has steps: Hyjal from wowfguides.com and Mobalytics (two independent teams), Barrow Deeps and Onyxia from
+  wowfguides.com checked against method.gg and conquestcapped.com (talentsforever copies wowfguides and does not
+  count); where they disagree a step keeps only the shared part (e.g. Tangleclaw: Fire first, Earth last). Left out (no reliable
   mechanics): Ravus & Darlissa, Del'lynar Songwood, Sonya. The store lists them after a server's own profiles
   (`listProfiles(server)`; without a server nothing, fail-closed as #945), `getProfile` finds them, so a plan's
   `profileId` stays resolvable; update and delete refuse them ("Mitgelieferte Taktiken lassen sich nicht ändern.",
