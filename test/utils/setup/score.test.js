@@ -26,6 +26,28 @@ describe("setup score", () => {
         // a continuation's character beats every soft goal, never the bench rule's order nor FILL
         expect(score.RAID_ID_HOME).toBeGreaterThan(maxSoft);
         expect(score.RAID_ID_HOME + maxSoft).toBeLessThan(score.FILL);
+        // the bench of the continued raid comes right after its characters
+        expect(score.RAID_ID_BENCH).toBeGreaterThan(maxSoft);
+        expect(score.RAID_ID_BENCH).toBeLessThan(score.RAID_ID_HOME);
+        expect(score.RAID_ID_BENCH + maxSoft).toBeLessThan(score.FILL);
+    });
+
+    it("adds the bench-of-the-continued-raid part only when one is handed in, never for the bench", () => {
+        const signups = [su("a", "Mage-Fire"), su("b", "Mage-Frost", { status: "bench" }), su("c", "Rogue-Combat")];
+        const events = [{ id: "e", size: 5, composition: {} }];
+        const w = score.resolveWeights();
+        const plain = buildModel({ events, signups }, w);
+        expect(plain.raidIdBenchOn).toBe(false);
+        expect(score.staticParts(plain, plain.cands[0], plain.cands[0].options[0], w)).not.toHaveProperty("raidIdBench");
+        const model = buildModel({ events, signups, raidIdBench: { e: { a: "Karazhan", b: "Karazhan" } } }, w);
+        expect(model.raidIdBenchOn).toBe(true);
+        const partOf = (userId) => {
+            const cand = model.cands.find((c) => c.userId === userId);
+            return score.staticParts(model, cand, cand.options[0], w).raidIdBench;
+        };
+        expect(partOf("a")).toBe(score.RAID_ID_BENCH);
+        expect(partOf("b")).toBe(0);
+        expect(partOf("c")).toBe(0);
     });
 
     it("adds the raid-ID part only in a raid that continues another, never for the bench", () => {

@@ -28,6 +28,9 @@
 //   raidIdHome  per event id { characterKey: title } of the characters that carry the raid's
 //               lockout from a raid it continues (`continuationOf`, raidIdContinuation.js) -
 //               the proposal prefers them; {} when no raid continues another
+//   raidIdBench per event id { characterKey: title } of the characters on the bench (setup.bench)
+//               of a raid it continues, without the ID's characters - preferred a little less
+//               (score.js RAID_ID_BENCH), no lockout, no "Hat die ID"
 //   loot        what "Loot-Daten laden" stored for a raid group of several raids (#1037,
 //               services/setup/setupLoot.js) - only while it still fits the raids' version
 //               and instances; one store read, never an API call
@@ -44,7 +47,7 @@ const { buildAttendanceContext, attendanceFor } = require("../characters/rosterA
 const { listStoredEvents } = require("../events/eventSources");
 const { versionOfEvent } = require("../versions/mainVersion");
 const { buildSetupProposal } = require("../../utils/setup/proposal");
-const { takenKeysFor, homeKeysFor } = require("./raidIdConflicts");
+const { takenKeysFor, homeKeysFor, benchKeysFor } = require("./raidIdConflicts");
 const { benchAndPool } = require("./setupCore");
 const { signupEventIdOf } = require("../../utils/raidGroup");
 const leaderFlagsStore = require("../../stores/roster/leaderFlagsStore");
@@ -217,7 +220,7 @@ function leaderFacts(event, userIds, allLeads, { config, guildId, known, cache, 
  * none is left. `raidIdTaken` (per event id the character keys to leave out)
  * skips the raid-ID read when the caller already has it.
  */
-function collectSetupInput(eventIds, { now = Date.now(), keepPlaced = false, shadowbannedOf = null, raidIdTaken = null, raidIdHome = null } = {}) {
+function collectSetupInput(eventIds, { now = Date.now(), keepPlaced = false, shadowbannedOf = null, raidIdTaken = null, raidIdHome = null, raidIdBench = null } = {}) {
     const events = [...new Set((Array.isArray(eventIds) ? eventIds : [eventIds]).map(String))]
         .map((id) => eventStore.getEvent(id))
         .filter(Boolean);
@@ -250,6 +253,7 @@ function collectSetupInput(eventIds, { now = Date.now(), keepPlaced = false, sha
     const rosterStatus = rosterStatusFor(events);
     const allLeads = leaderFlagsStore.allLeads();
     const leaderCtx = { config, guildId, known: new Set([...userIds, ...Object.keys(rosterStatus)]), cache: new Map(), now };
+    const home = raidIdHome || homeKeysFor(events);
     return {
         versionId: events[0].versionId,
         events: events.map((e) => ({
@@ -278,7 +282,9 @@ function collectSetupInput(eventIds, { now = Date.now(), keepPlaced = false, sha
         // (the editor hands in what it already read for the same raid)
         raidIdTaken: raidIdTaken || takenKeysFor(events),
         // a continuation: the characters of the raid it goes on from carry the ID - preferred
-        raidIdHome: raidIdHome || homeKeysFor(events),
+        raidIdHome: home,
+        // ... and who stood on its bench: preferred a little less, without the ID
+        raidIdBench: raidIdBench || benchKeysFor(events, home),
         ...lootOf(events, config),
     };
 }

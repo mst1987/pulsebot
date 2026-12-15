@@ -96,6 +96,8 @@ describe("utils/signup/botEnglish", () => {
         expect(toEnglish("Anwesenheit 42 %")).toBe("Attendance 42%");
         expect(toEnglish("War zuletzt dabei")).toBe("Was in the last raid");
         expect(toEnglish("Andere passten besser in die Aufstellung")).toBe("Others fitted the lineup better");
+        expect(toEnglish("Hat die ID aus Karazhan")).toBe("Has the lockout from Karazhan");
+        expect(toEnglish("Stand in Karazhan auf der Bank")).toBe("Was on the bench in Karazhan");
     });
 
     it("keeps a leading marker and works line by line", () => {

@@ -525,7 +525,20 @@ function blockRaidIdTaken(input, events, cands) {
  * the title (score.js RAID_ID_HOME, reasons.js). Returns whether any option got one.
  */
 function markRaidIdHome(input, events, cands) {
-    const homeIn = input && input.raidIdHome && typeof input.raidIdHome === "object" ? input.raidIdHome : {};
+    return markByKeys(input && input.raidIdHome, "raidIdHome", events, cands);
+}
+
+/**
+ * The same for the bench of the raid it continues (`input.raidIdBench`): `option.raidIdBench`
+ * holds that raid's title (score.js RAID_ID_BENCH, reasons.js) - no lockout, no raidIdHome.
+ */
+function markRaidIdBench(input, events, cands) {
+    return markByKeys(input && input.raidIdBench, "raidIdBench", events, cands);
+}
+
+/** Sets `option[field]` = title for every option whose character the per-event map names. */
+function markByKeys(map, field, events, cands) {
+    const homeIn = map && typeof map === "object" ? map : {};
     const byIdx = new Map();
     for (const e of events) {
         const map = homeIn[e.id];
@@ -539,8 +552,8 @@ function markRaidIdHome(input, events, cands) {
         for (const o of c.options) {
             const keys = byIdx.get(o.eventIdx);
             const key = keys && o.character ? characterKeyOf(o.character) : "";
-            if (!key || !keys.has(key)) continue;
-            o.raidIdHome = keys.get(key) || "?";
+            if (!key || !keys.has(key) || o.raidIdHome) continue;
+            o[field] = keys.get(key) || "?";
             any = true;
         }
     }
@@ -626,6 +639,7 @@ function buildModel(input = {}, weights) {
     applyFixed(fixedList, candByUser, ctx, warnings);
     blockRaidIdTaken(input, events, cands);
     const raidIdHomeOn = markRaidIdHome(input, events, cands);
+    const raidIdBenchOn = markRaidIdBench(input, events, cands);
     widenHardMax(events, cands);
     markLeaders(events, cands);
     // wishes: mutual or not, a one-sided wish counts half
@@ -645,6 +659,7 @@ function buildModel(input = {}, weights) {
         balanceOn,
         strengthKnown,
         raidIdHomeOn,
+        raidIdBenchOn,
         versionId: rules.id,
         rules,
         events,

@@ -37,10 +37,22 @@ jest.mock("../../../../src/services/setup/raidIdContinuation", () => ({
     continuationCandidates: jest.fn(() => mockCandidates),
 }));
 
+// a category orga's scope (#729): null = sees everything (the default orga below)
+jest.mock("../../../../src/web/events/eventCreateAccess", () => ({
+    ...jest.requireActual("../../../../src/web/events/eventCreateAccess"),
+    eventCategoryScope: jest.fn(async () => null),
+}));
+jest.mock("../../../../src/services/events/eventCreate", () => ({
+    ...jest.requireActual("../../../../src/services/events/eventCreate"),
+    updateEvent: jest.fn(async () => ({ status: 200, body: { event: { id: "eh-b" }, notice: null } })),
+}));
+
+const { eventCategoryScope } = require("../../../../src/web/events/eventCreateAccess");
+const { updateEvent } = require("../../../../src/services/events/eventCreate");
 const { continuationCandidates } = require("../../../../src/services/setup/raidIdContinuation");
 const { emptyAccess } = require("../../../../src/config/permissions");
 
-const { get } = routerClient(require("../../../../src/web/apiRoutes/events/raids"));
+const { get, patch } = routerClient(require("../../../../src/web/apiRoutes/events/raids"));
 const allAreas = () => Object.fromEntries(Object.keys(emptyAccess()).map((k) => [k, { read: true, write: true }]));
 const orga = { id: "7", name: "Bob", isAdmin: false, isOrga: true, access: allAreas() };
 const PATH = "/api/raids/continuation-candidates";
@@ -55,7 +67,7 @@ describe("GET /api/raids/continuation-candidates", () => {
         const res = await get(PATH, { id: "eh-b" });
         expect(status(res)).toBe(200);
         expect(sent(res).data).toEqual({ candidates: mockCandidates });
-        expect(continuationCandidates).toHaveBeenCalledWith(mockEvents["eh-b"]);
+        expect(continuationCandidates).toHaveBeenCalledWith(mockEvents["eh-b"], { categoryScope: null });
     });
 
     // withUser's server check (apiHandler.js) answers 404 for a raid it does not know before the
@@ -74,10 +86,40 @@ describe("GET /api/raids/continuation-candidates", () => {
         expect(continuationCandidates).not.toHaveBeenCalled();
     });
 
+    it("hands a category orga's scope to the search, so only raids of its categories come back (#729)", async () => {
+        const scope = new Set(["catB"]);
+        eventCategoryScope.mockResolvedValueOnce(scope);
+        const res = await get(PATH, { id: "eh-b" });
+        expect(status(res)).toBe(200);
+        expect(continuationCandidates).toHaveBeenCalledWith(mockEvents["eh-b"], { categoryScope: scope });
+    });
+
     it("needs a login", async () => {
         mockUser = null;
         const res = await get(PATH, { id: "eh-b" });
         expect(status(res)).toBe(401);
         expect(continuationCandidates).not.toHaveBeenCalled();
+    });
+});
+
+describe("PATCH /api/raids with continuationOf (#729)", () => {
+    it("hands the category scope to updateEvent only when the link is sent", async () => {
+        const scope = new Set(["catB"]);
+        eventCategoryScope.mockResolvedValueOnce(scope);
+        const res = await patch("/api/raids", { id: "eh-b", continuationOf: "eh-earlier" });
+        expect(status(res)).toBe(200);
+        expect(updateEvent).toHaveBeenCalledWith(expect.objectContaining({ categoryScope: scope }));
+        updateEvent.mockClear();
+        eventCategoryScope.mockClear();
+        await patch("/api/raids", { id: "eh-b", title: "Neu" });
+        expect(eventCategoryScope).not.toHaveBeenCalled();
+        expect(updateEvent).toHaveBeenCalledWith(expect.objectContaining({ categoryScope: null }));
+    });
+
+    it("passes the refusal of a target outside the scope through as 400", async () => {
+        updateEvent.mockResolvedValueOnce({ error: { status: 400, code: "invalid_continuation", message: "Diesen Raid organisierst du nicht." } });
+        const res = await patch("/api/raids", { id: "eh-b", continuationOf: "eh-a" });
+        expect(status(res)).toBe(400);
+        expect(sent(res).error.code).toBe("invalid_continuation");
     });
 });

@@ -27,11 +27,13 @@
 // Server): the payload never carries a foreign event's id or name.
 //
 // A continuation (raidIdContinuation.js) shares the lockout: when raid B goes on in
-// raid A's ID, A's characters (its setup groups, and logs/loot recorded for A's event
-// id) are no conflict in B but its "home" - `raidIdHome` { title, startTime, raidNo },
-// and the proposal prefers them. The same for the raids A continues itself, and the
+// raid A's ID, A's characters (its setup groups, and the logs/loot "from A" -
+// recordFrom) are no conflict in B but its "home" - `raidIdHome` { title, startTime,
+// raidNo }, and the proposal prefers them. The same for the raids A continues itself, and the
 // other way round: B's characters are no conflict in A either (no home there - A
-// plays first). Only third raids still mark `raidIdTaken`.
+// plays first). Only third raids still mark `raidIdTaken`. B counts as linked even
+// without a setup of its own (only a log recorded for it): weekPass reads the raids
+// with a continuation along with the ones with a setup, in the same store pass.
 //
 // Cheap: listEvents filters the frozen cached index by start time, instance,
 // status and raid ID before it clones - only the matching raids of that week
@@ -63,24 +65,43 @@ function raidIdOfEvent(event) {
 }
 
 const overlaps = (a, b) => [...a].some((i) => b.has(i));
+const HOUR = 3600;
 
 /**
- * The events of raid ID `id` with a group setup and an instance in `instances`
- * (not cancelled, not in `exclude`) - filtered on the stored record, so only
- * these are cloned.
+ * Whether a log or loot record (raidIdHistory.js) is "from" `raid`: recorded for its event id,
+ * or - recorded without one - on the same server, of one of its instances, started from an
+ * hour before the raid to eight hours after its start.
  */
-function weekEvents(id, instances, exclude) {
-    if (!instances.size || id === null) return [];
+function recordFrom(rec, raid) {
+    if (!rec || !raid) return false;
+    if (str(rec.eventId)) return str(rec.eventId) === str(raid.id);
+    if (!str(raid.guildId) || str(rec.guildId) !== str(raid.guildId)) return false;
+    if (!overlaps(rec.contentIds || [], instancesOf(raid))) return false;
+    const start = Number(raid.startTime) || 0;
+    const at = Number(rec.startTime) || 0;
+    return start > 0 && at >= start - HOUR && at <= start + 8 * HOUR;
+}
+
+/**
+ * One store pass over raid ID `id`'s raids with an instance in `instances` (not cancelled),
+ * filtered on the stored record, so only these are cloned:
+ * - `placed`: the ones with a group setup, not in `exclude`
+ * - `continuers`: the ones with a stored continuation - with or without a setup, for linkedOf
+ */
+function weekPass(id, instances, exclude) {
+    if (!instances.size || id === null) return { placed: [], continuers: [] };
     // a day of margin either side: the week starts Wednesday 05:00 server time, raidIdOf decides exactly
     const sinceSeconds = Math.floor((id - DAY_MS) / 1000);
     const untilSeconds = Math.floor((id + 8 * DAY_MS) / 1000);
-    const where = (raw) => !exclude.has(str(raw.id))
-        && raw.status !== "cancelled"
-        && !!(raw.setup && Array.isArray(raw.setup.groups) && raw.setup.groups.length)
+    const isPlaced = (raw) => !exclude.has(str(raw.id)) && !!(raw.setup && Array.isArray(raw.setup.groups) && raw.setup.groups.length);
+    const isContinuer = (raw) => !!str(raw.continuationOf);
+    const where = (raw) => raw.status !== "cancelled"
+        && (isPlaced(raw) || isContinuer(raw))
         && overlaps(instancesOf(raw), instances)
         && raidIdOfEvent(raw) === id;
     // (checked again on the copies: a store without `where` must not hand the raid itself back)
-    return (eventStore.listEvents("", { sinceSeconds, untilSeconds, siblings: true, where }) || []).filter((e) => e && where(e));
+    const week = (eventStore.listEvents("", { sinceSeconds, untilSeconds, siblings: true, where }) || []).filter((e) => e && where(e));
+    return { placed: week.filter(isPlaced), continuers: week.filter(isContinuer) };
 }
 
 /**
@@ -89,19 +110,29 @@ function weekEvents(id, instances, exclude) {
  * raider's first character of the event's version - as setupInput reads such a signup.
  */
 function placedKeys(event) {
+    const slots = [];
+    for (const g of (event.setup && event.setup.groups) || []) slots.push(...((g && g.slots) || []));
+    return keysOfSlots(event, slots);
+}
+
+/** The character keys on the bench of the event's stored setup (not the pool) - read like placedKeys. */
+function benchKeys(event) {
+    const bench = event.setup && Array.isArray(event.setup.bench) ? event.setup.bench : [];
+    return keysOfSlots(event, bench);
+}
+
+function keysOfSlots(event, slots) {
     const keys = new Set();
     let versionId = null;
-    for (const g of (event.setup && event.setup.groups) || []) {
-        for (const s of (g && g.slots) || []) {
-            if (!s) continue;
-            let name = str(s.character);
-            if (!name && str(s.userId)) {
-                if (versionId === null) versionId = versionOfEvent(event) || "";
-                name = (profileStore.firstCharacter(profileStore.getProfile(s.userId), versionId) || {}).name || "";
-            }
-            const key = name ? characterKeyOf(name) : "";
-            if (key) keys.add(key);
+    for (const s of slots) {
+        if (!s) continue;
+        let name = str(s.character);
+        if (!name && str(s.userId)) {
+            if (versionId === null) versionId = versionOfEvent(event) || "";
+            name = (profileStore.firstCharacter(profileStore.getProfile(s.userId), versionId) || {}).name || "";
         }
+        const key = name ? characterKeyOf(name) : "";
+        if (key) keys.add(key);
     }
     return keys;
 }
@@ -140,24 +171,25 @@ function takenInRaidId(event, { excludeIds = [] } = {}) {
     if (!event) return new Map();
     const exclude = new Set([str(event.id), ...excludeIds.map(str)]);
     const id = raidIdOfEvent(event);
-    const week = weekEvents(id, instancesOf(event), exclude);
-    const linked = linkedIdsOf(event, week);
+    const { placed: week, continuers } = weekPass(id, instancesOf(event), exclude);
+    const linked = linkedOf(event, continuers);
     const placed = week.filter((other) => !linked.has(str(other.id))).map((other) => ({ other, keys: placedKeys(other) }));
     const sameRealm = realmReader();
     const taken = collect(event, placed, sameRealm);
-    if (instancesOf(event).size) collectHistory(event, historyOfRaidId(id), new Set([...exclude, ...linked]), sameRealm, taken);
+    if (instancesOf(event).size) collectHistory(event, historyOfRaidId(id), new Set([...exclude, ...linked.keys()]), sameRealm, taken, [...linked.values()]);
     return taken;
 }
 
 /**
- * The ids of the raids that share `event`'s lockout by a continuation: the chain it
- * continues and the raids of `week` that continue it (directly or further down a chain).
+ * The raids that share `event`'s lockout by a continuation, by id: the chain it continues
+ * and the raids of `continuers` (weekPass) that continue it, directly or further down a chain.
+ * @returns {Map<string, object>}
  */
-function linkedIdsOf(event, week) {
+function linkedOf(event, continuers) {
     const own = str(event && event.id);
-    const linked = new Set(continuationChain(event).map((e) => str(e.id)));
-    for (const other of week || []) {
-        if (str(other.continuationOf) && continuationChain(other).some((e) => str(e.id) === own)) linked.add(str(other.id));
+    const linked = new Map(continuationChain(event).map((e) => [str(e.id), e]));
+    for (const other of continuers || []) {
+        if (str(other.id) !== own && continuationChain(other).some((e) => str(e.id) === own)) linked.set(str(other.id), other);
     }
     return linked;
 }
@@ -171,7 +203,7 @@ function homeEntryOf(prev) {
  * The characters that carry `event`'s lockout from the raids it continues
  * (raidIdContinuation.continuationChain): Map<characterKey, { title, startTime, raidNo }>.
  * A setup group place first, the nearest raid of the chain first; then the logs and loot
- * recorded for a raid of the chain (by its event id).
+ * from a raid of the chain (recordFrom) that share an instance with `event`, on its realm.
  * @param {object} event
  * @param {object[]} [history] the raid ID's records when the caller already read them
  */
@@ -184,12 +216,18 @@ function homeInRaidId(event, history) {
         const entry = homeEntryOf(prev);
         for (const key of placedKeys(prev)) if (!home.has(key)) home.set(key, entry);
     }
-    const byId = new Map(chain.map((e) => [str(e.id), e]));
-    const records = (history || historyOfRaidId(raidIdOfEvent(event)) || []).filter((rec) => byId.has(str(rec.eventId)));
-    if (!records.length) return home;
-    const keyOf = firstNameResolver(event);
-    for (const rec of records) {
-        const entry = homeEntryOf(byId.get(str(rec.eventId)));
+    const instances = instancesOf(event);
+    const sameRealm = realmReader();
+    let versionId = null;
+    let keyOf = null;
+    for (const rec of history || historyOfRaidId(raidIdOfEvent(event)) || []) {
+        if (!overlaps(rec.contentIds || [], instances)) continue;
+        const prev = chain.find((e) => recordFrom(rec, e));
+        if (!prev) continue;
+        if (versionId === null) versionId = versionOfEvent(event) || "";
+        if (!sameRealm(versionId, rec.guildId, event.guildId)) continue;
+        if (keyOf === null) keyOf = firstNameResolver(event);
+        const entry = homeEntryOf(prev);
         for (const raw of rec.keys) {
             const key = keyOf(raw);
             if (key && !home.has(key)) home.set(key, entry);
@@ -288,14 +326,16 @@ function firstNameResolver(event) {
 /**
  * Folds the log and loot records of the raid ID into `taken`: same instance,
  * not one of the raids planned here, same realm. A one-word name stands for the
- * one signed-up character with that first name - or for nobody.
+ * one signed-up character with that first name - or for nobody. A record without
+ * an event id from one of `linked` (recordFrom) shares the lockout and does not count.
  */
-function collectHistory(event, records, exclude, sameRealm, taken) {
+function collectHistory(event, records, exclude, sameRealm, taken, linked = []) {
     const instances = instancesOf(event);
     let versionId = null;
     const keyOf = firstNameResolver(event);
     for (const rec of records || []) {
         if (str(rec.eventId) && exclude.has(str(rec.eventId))) continue;
+        if (!str(rec.eventId) && linked.some((raid) => recordFrom(rec, raid))) continue;
         const shared = [...rec.contentIds].filter((i) => instances.has(i));
         if (!shared.length) continue;
         if (versionId === null) versionId = versionOfEvent(event) || "";
@@ -377,15 +417,15 @@ function takenKeysFor(events) {
     const out = {};
     const sameRealm = realmReader();
     for (const [id, week] of byId) {
-        const others = weekEvents(id, week.instances, exclude);
+        const { placed: others, continuers } = weekPass(id, week.instances, exclude);
         const placed = others.map((other) => ({ other, keys: placedKeys(other) }));
         const history = historyOfRaidId(id);
         for (const event of week.events) {
             // the raids linked to this one by a continuation share its lockout - no conflict
-            const linked = linkedIdsOf(event, others);
+            const linked = linkedOf(event, continuers);
             const mine = linked.size ? placed.filter(({ other }) => !linked.has(str(other.id))) : placed;
-            const skip = linked.size ? new Set([...exclude, ...linked]) : exclude;
-            const taken = collectHistory(event, history, skip, sameRealm, collect(event, mine, sameRealm));
+            const skip = linked.size ? new Set([...exclude, ...linked.keys()]) : exclude;
+            const taken = collectHistory(event, history, skip, sameRealm, collect(event, mine, sameRealm), [...linked.values()]);
             const keys = [...taken.keys()];
             if (keys.length) out[str(event.id)] = keys;
         }
@@ -410,4 +450,31 @@ function homeKeysFor(events) {
     return out;
 }
 
-module.exports = { takenInRaidId, homeInRaidId, markLineup, takenKeysFor, homeKeysFor };
+/**
+ * For the proposal over `events`: per event id the characters that stood on the bench
+ * (setup.bench, not the pool) of a raid it continues, `{ characterKey: title of that raid }` -
+ * the proposal prefers them a little less than the ID's characters (score.js RAID_ID_BENCH).
+ * They do not carry the lockout: no raidIdHome, never a conflict. A character that has the ID
+ * from the chain (homeInRaidId) is left out here. Only events with a continuation are read.
+ * @returns {Record<string, Record<string, string>>}
+ */
+function benchKeysFor(events, home = null) {
+    const out = {};
+    for (const event of (events || []).filter(Boolean)) {
+        if (!str(event.continuationOf) || !instancesOf(event).size) continue;
+        const chain = continuationChain(event);
+        if (!chain.length) continue;
+        // a given map (homeKeysFor) leaves out events without home characters: none, not "unknown"
+        const homeKeys = new Set(home ? Object.keys(home[str(event.id)] || {}) : homeInRaidId(event).keys());
+        const bench = new Map();
+        for (const prev of chain) {
+            for (const key of benchKeys(prev)) {
+                if (!homeKeys.has(key) && !bench.has(key)) bench.set(key, str(prev.title));
+            }
+        }
+        if (bench.size) out[str(event.id)] = Object.fromEntries(bench);
+    }
+    return out;
+}
+
+module.exports = { takenInRaidId, homeInRaidId, markLineup, takenKeysFor, homeKeysFor, benchKeysFor, recordFrom };

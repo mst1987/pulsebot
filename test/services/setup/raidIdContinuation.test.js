@@ -3,6 +3,7 @@
 const eventStore = require("../../../src/stores/events/eventStore");
 const {
     continuationProblem, continuationRefusal, continuationChain, continuationCandidates, continuationHead, linkedByContinuation,
+    continuationNotice, outsideScope,
 } = require("../../../src/services/setup/raidIdContinuation");
 const { raidIdOf } = require("../../../src/utils/time/raidId");
 const { tempStoreFile } = require("../../helpers/tempStore");
@@ -104,6 +105,50 @@ describe("continuationCandidates", () => {
         raid("A");
         expect(continuationCandidates(raid("B", { startTime: WED + DAY, instanceIds: [] }))).toEqual([]);
         expect(continuationCandidates(null)).toEqual([]);
+    });
+});
+
+describe("a category orga's scope (#729)", () => {
+    it("outsideScope: no scope sees everything, a scope only its categories", () => {
+        expect(outsideScope({ categoryId: "cat" }, null)).toBe(false);
+        expect(outsideScope({ categoryId: "cat" }, new Set(["cat"]))).toBe(false);
+        expect(outsideScope({ categoryId: "other" }, new Set(["cat"]))).toBe(true);
+        expect(outsideScope({}, new Set(["cat"]))).toBe(true);
+        expect(outsideScope(null, new Set(["cat"]))).toBe(true);
+    });
+
+    it("lists only the candidates of the orga's categories", () => {
+        const mine = raid("Meins");
+        const foreign = raid("Fremd", { categoryId: "other", startTime: WED + 3600 });
+        const b = raid("B", { startTime: WED + DAY });
+        expect(continuationCandidates(b).map((c) => c.id)).toEqual([mine.id, foreign.id]);
+        expect(continuationCandidates(b, { categoryScope: new Set(["cat"]) }).map((c) => c.id)).toEqual([mine.id]);
+        expect(continuationCandidates(b, { categoryScope: new Set() })).toEqual([]);
+    });
+});
+
+describe("continuationNotice", () => {
+    it("is empty without a link and while the link holds", () => {
+        const a = raid("Hyjal Teil 1");
+        const b = raid("Hyjal Teil 2", { startTime: WED + DAY });
+        expect(continuationNotice(b)).toBe("");
+        expect(continuationNotice(link(b, a))).toBe("");
+        expect(continuationNotice(null)).toBe("");
+    });
+
+    it("names the raid and the reason once B moved out of its raid ID - the link rests", () => {
+        const a = raid("Hyjal Teil 1");
+        const b = link(raid("Hyjal Teil 2", { startTime: WED + DAY }), a);
+        eventStore.updateEvent(b.id, { startTime: WED + 7 * DAY });
+        const moved = eventStore.getEvent(b.id);
+        expect(moved.continuationOf).toBe(a.id);
+        expect(continuationNotice(moved)).toMatch(/^Fortsetzung von Hyjal Teil 1 passt nicht mehr und wirkt nicht: ./);
+        expect(continuationChain(moved)).toEqual([]);
+    });
+
+    it("says \"dem verknüpften Raid\" when the raid is gone", () => {
+        const b = raid("B", { startTime: WED + DAY });
+        expect(continuationNotice({ ...b, continuationOf: "eh-gone" })).toMatch(/^Fortsetzung von dem verknüpften Raid passt nicht mehr/);
     });
 });
 

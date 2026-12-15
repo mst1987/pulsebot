@@ -77,6 +77,22 @@ function continuationRefusal(event, targetId) {
 }
 
 /**
+ * The hint for the orga when `event`'s stored link no longer holds (B moved into another
+ * raid ID, A was cancelled, …): the link stays stored and rests, it counts for nothing until
+ * it holds again. "" while there is no link or it holds.
+ * @returns {string}
+ */
+function continuationNotice(event) {
+    const id = str(event && event.continuationOf);
+    if (!id) return "";
+    const target = eventStore.isOwnEventId(id) ? eventStore.getEvent(id) : null;
+    const problem = continuationProblem(event, target);
+    if (!problem) return "";
+    const title = str(target && target.title) || "dem verknüpften Raid";
+    return `Fortsetzung von ${title} passt nicht mehr und wirkt nicht: ${problem}`;
+}
+
+/**
  * The raids `event` continues, nearest first: [A, the raid A continues, …] - each link
  * checked again, the first that no longer holds ends the chain.
  * @returns {object[]}
@@ -117,14 +133,26 @@ function continuationHead(event, { sameCategory = false } = {}) {
 }
 
 /**
+ * Whether a category orga's scope (eventCreateAccess.eventCategoryScope: null = global orga,
+ * else the Set of its category ids) leaves `target` out - a category orga only sees and links
+ * raids it may organise itself (#729).
+ */
+function outsideScope(target, categoryScope) {
+    if (!categoryScope) return false;
+    return !categoryScope.has(str(target && target.categoryId));
+}
+
+/**
  * The raids `event` may continue, by start: { id, title, startTime, raidNo } (raidNo: the
  * place in its raid group, 0 outside one). For GET /api/raids/continuation-candidates.
+ * @param {object} event
+ * @param {{ categoryScope?: Set<string>|null }} [opts]  categoryScope: only raids of these categories (a category orga)
  */
-function continuationCandidates(event) {
+function continuationCandidates(event, { categoryScope = null } = {}) {
     const id = raidIdOfEvent(event);
     if (!event || id === null || !weeklyOf(event).size || !str(event.guildId)) return [];
     const own = str(event.id);
-    const where = (raw) => str(raw.id) !== own && raw.status !== "cancelled" && raidIdOfEvent(raw) === id;
+    const where = (raw) => str(raw.id) !== own && raw.status !== "cancelled" && raidIdOfEvent(raw) === id && !outsideScope(raw, categoryScope);
     return (eventStore.listEvents(str(event.guildId), {
         sinceSeconds: Math.floor((id - DAY_MS) / 1000), untilSeconds: Math.floor((id + 8 * DAY_MS) / 1000), siblings: true, where,
     }) || [])
@@ -150,4 +178,5 @@ function linkedByContinuation(a, b) {
 
 module.exports = {
     continuationProblem, continuationRefusal, continuationChain, continuationCandidates, continuationHead, linkedByContinuation,
+    continuationNotice, outsideScope,
 };

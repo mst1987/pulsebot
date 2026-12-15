@@ -371,7 +371,9 @@ const updateRaid = withUser({ orgaScoped: (body) => body.id, write: "raids", csr
         const refused = current ? updateRefusal(current, body, req) : null;
         if (refused) return sendResult(res, refused);
     }
-    const result = await updateEvent({ guildId: activeGuildFor(req), body, user, byName: user.name });
+    // a category orga links only raids of its own categories (#729)
+    const categoryScope = body.continuationOf !== undefined ? await eventCategoryScope(user, req) : null;
+    const result = await updateEvent({ guildId: activeGuildFor(req), body, user, byName: user.name, categoryScope });
     if (result.error) return sendResult(res, result);
     ok(res, result.body, result.status);
 });
@@ -380,16 +382,18 @@ const updateRaid = withUser({ orgaScoped: (body) => body.id, write: "raids", csr
  * GET /api/raids/continuation-candidates?id=<eventId> — the raids the event may continue in
  * the same raid ID (its `continuationOf`, raidIdContinuation.js), by start:
  * { candidates: [{ id, title, startTime, raidNo }] }. The edit dialog's choice, so the
- * right to edit the raid (as PATCH /api/raids): the orga, or the orga of its category.
+ * right to edit the raid (as PATCH /api/raids): the orga, or the orga of its category - who
+ * then sees only raids of the categories it organises (#729).
  */
 const raidIdOfQuery = (query) => String((query && query.get("id")) || "").trim();
-const getContinuationCandidates = withUser({ orgaScoped: (body, query) => raidIdOfQuery(query), write: "raids" }, async ({ req, res, query }) => {
+const getContinuationCandidates = withUser({ orgaScoped: (body, query) => raidIdOfQuery(query), write: "raids" }, async ({ user, req, res, query }) => {
     const id = raidIdOfQuery(query);
     if (!eventStore.isOwnEventId(id)) return sendResult(res, fail(400, "not_own_event", "Nur EventHelper-Events lassen sich hier bearbeiten."));
     const event = eventStore.getEvent(id);
     const guildId = activeGuildFor(req);
     if (!event || (guildId && event.guildId && event.guildId !== guildId)) return sendResult(res, fail(404, "not_found", "Event nicht gefunden."));
-    ok(res, { candidates: continuationCandidates(event) });
+    // a category orga sees only raids of its own categories (#729)
+    ok(res, { candidates: continuationCandidates(event, { categoryScope: await eventCategoryScope(user, req) }) });
 });
 
 /** The routes of this module: the router dispatches on them, apiAccess.js gates on their area (docs/web-admin.md). */

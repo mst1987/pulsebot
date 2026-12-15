@@ -521,6 +521,17 @@ describe("buildSetupProposal", () => {
             const signups = roster(10);
             const input = { events: [{ id: "e", size: 10, composition: { tank: 1, healer: 2 } }], signups };
             expect(buildSetupProposal({ ...input, raidIdHome: {} })).toEqual(buildSetupProposal(input));
+            expect(buildSetupProposal({ ...input, raidIdBench: {} })).toEqual(buildSetupProposal(input));
+        });
+
+        it("prefers who sat on the bench of the continued raid, without claiming the ID", () => {
+            const signups = ["a", "b", "c", "d", "e"].map((id) => su(id, "Mage-Fire", { at: 1 })).concat(su("late", "Mage-Frost", { at: 99 }));
+            const input = { events: [{ id: "e", size: 5, composition: { tank: 0, healer: 0 } }], signups, raidIdBench: { e: { late: "Karazhan" } } };
+            const out = buildSetupProposal(input);
+            expect(placedIds(out)).toContain("late");
+            expect(slotOf(out, "late").reasons).toContain("Stand in Karazhan auf der Bank");
+            expect(slotOf(out, "late").reasons).not.toContain("Hat die ID aus Karazhan");
+            expectHardRules(input, out);
         });
     });
 

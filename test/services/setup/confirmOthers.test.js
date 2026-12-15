@@ -209,6 +209,26 @@ describe("otherSignups", () => {
         expect(titles(eventStore.getEvent(wed.id))).toEqual([]);
     });
 
+    it("goes by the raid of a group the raider stands in: only that one may be the continuation", () => {
+        const wed = place(raid("Mittwoch"), "confirmed");
+        const b1 = raid("Donnerstag 1", { startTime: WED + DAY });
+        const b2 = raid("Donnerstag 2", { startTime: WED + DAY });
+        eventStore.setEventRaidGroup(b1.id, { raidGroupId: b1.id, raidGroupIndex: 1 });
+        eventStore.setEventRaidGroup(b2.id, { raidGroupId: b1.id, raidGroupIndex: 2 });
+        eventStore.updateEvent(b1.id, { continuationOf: wed.id });
+        signUp(wed);
+        signUp(b1);
+        // no place in the group yet: the group as a whole carries the link
+        expect(titles(eventStore.getEvent(wed.id))).toEqual([]);
+        // placed in B2, which continues nothing: a second raid of the ID - asked
+        place(b2);
+        expect(titles(eventStore.getEvent(wed.id))).toEqual(["Donnerstag 1"]);
+        // placed in B1, the continuation: not asked
+        eventStore.setEventSetup(b2.id, null);
+        place(b1);
+        expect(titles(eventStore.getEvent(wed.id))).toEqual([]);
+    });
+
     it("knows whether the confirmation still stands", () => {
         const event = raid("Mittwoch");
         expect(hasConfirmed(event, ANNA)).toBe(false);

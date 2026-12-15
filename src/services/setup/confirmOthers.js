@@ -14,6 +14,8 @@
 // The other raids of the raid's own group (#811) share its one signup, so they are never listed,
 // and neither is a raid that continues the confirmed one or that it continues
 // (event.continuationOf, raidIdContinuation.js): it plays the same raid ID on purpose.
+// Per raid: the confirmed raid itself, on the other side the raids of that group the
+// raider stands in - another raid of a group is not linked by its sibling's continuation.
 //
 // Per character, not per person: only one character may not play the same ID twice.
 // The characters of the confirmation are the raider's places in the approved setups
@@ -104,6 +106,19 @@ function characterNames(signup, profile) {
     return [...new Set(all.filter(Boolean).map((key) => (profiles.findCharacter(profile, key) || {}).name || key))];
 }
 
+/**
+ * The raids of `event`'s group the raider stands in (approved setup) - the whole group when
+ * nowhere: a continuation links single raids, not a group (B2 of a group is not linked by B1).
+ */
+function raidsOf(event, userId) {
+    const group = groupEvents(event);
+    const placed = group.filter((raid) => {
+        const approved = approvedSetupOf(raid);
+        return !!approved && (approved.groups || []).some((g) => ((g && g.slots) || []).some((s) => s && str(s.userId) === userId));
+    });
+    return placed.length ? placed : group;
+}
+
 /** Whether the raider's answer for this raid still is "confirmed". */
 function hasConfirmed(event, userId) {
     return confirmationsFor(event, approvedSetupOf(event))[str(userId)] === "confirmed";
@@ -131,7 +146,6 @@ function otherSignups(event, userId, { now = Date.now() } = {}) {
         sinceSeconds: Math.floor((raidId - DAY_MS) / 1000), untilSeconds: Math.floor((raidId + 8 * DAY_MS) / 1000), where,
     });
     const profile = profiles.getProfile(uid);
-    const group = groupEvents(event);
     // the characters of this confirmation; without a place (an old answer) those of the signup
     let myKeys = standingIn(event, uid, profile).keys;
     if (!myKeys.size) myKeys = new Set(signupKeys(event, signupStore.getSignup(own, uid), profile));
@@ -143,7 +157,7 @@ function otherSignups(event, userId, { now = Date.now() } = {}) {
     };
     return list
         .filter((e) => allowedStatuses(e, { now }).includes("absence"))
-        .filter((e) => !linkedByContinuation(group, groupEvents(e)))
+        .filter((e) => !linkedByContinuation([event], raidsOf(e, uid)))
         .map((e) => ({ e, ...standingIn(e, uid, profile) }))
         .filter((r) => !r.confirmed && sameCharacter(r))
         .sort((a, b) => a.e.startTime - b.e.startTime)

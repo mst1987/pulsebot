@@ -811,8 +811,25 @@ describe("services/events/eventCreate", () => {
             const back = await updateEvent({ guildId: "g1", body: { id: first.id, continuationOf: later.id } });
             expect(back.error).toMatchObject({ status: 400, code: "invalid_continuation" });
             expect((await updateEvent({ guildId: "g1", body: { id: later.id, continuationOf: "eh-missing" } })).error.code).toBe("invalid_continuation");
-            // the dialog sends the link along: moving B into the next raid ID with it is refused
-            expect((await updateEvent({ guildId: "g1", body: { id: later.id, date: "2026-10-08", continuationOf: first.id } })).error.code).toBe("invalid_continuation");
+            // a valid link carries no notice
+            expect(set.body.notice).toBeNull();
+            // the dialog sends the link along unchanged: moving B into the next raid ID saves,
+            // the link rests and the answer says so (no 400)
+            const moved = await updateEvent({ guildId: "g1", body: { id: later.id, date: "2026-10-08", continuationOf: first.id } });
+            expect(moved.status).toBe(200);
+            expect(eventStore.getEvent(later.id).continuationOf).toBe(first.id);
+            expect(moved.body.notice).toContain("passt nicht mehr");
+            // any later edit without the field keeps reporting the resting link
+            const other = await updateEvent({ guildId: "g1", body: { id: later.id, title: "Kara Teil 2b" } });
+            expect(other.body.notice).toContain("passt nicht mehr");
+            // a new target that does not fit is still refused
+            const second = eventStore.createEvent({
+                guildId: "g1", channelId: "c3", categoryId: "cat-eh", title: "Kara Teil 3", startTime: startTimeOf("01-10-2026", "21:00"), instanceIds: ["kara"],
+            }).event;
+            expect((await updateEvent({ guildId: "g1", body: { id: later.id, continuationOf: second.id } })).error.code).toBe("invalid_continuation");
+            // a target outside the orga's categories is refused (#729)
+            const scoped = await updateEvent({ guildId: "g1", categoryScope: new Set(["other"]), body: { id: second.id, continuationOf: first.id } });
+            expect(scoped.error).toMatchObject({ status: 400, code: "invalid_continuation" });
             const log = eventStore.getEvent(later.id).log || [];
             expect(JSON.stringify(log)).toContain("Fortsetzung");
             const cleared = await updateEvent({ guildId: "g1", body: { id: later.id, continuationOf: "" } });
