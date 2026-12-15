@@ -23,6 +23,27 @@ describe("setup score", () => {
         expect(score.LEADER_MIN).toBeGreaterThan(score.FILL);
         expect(score.FILL).toBeGreaterThan(score.BENCH_STATUS);
         expect(score.ROLE_MIN).toBeGreaterThan(score.FILL);
+        // a continuation's character beats every soft goal, never the bench rule's order nor FILL
+        expect(score.RAID_ID_HOME).toBeGreaterThan(maxSoft);
+        expect(score.RAID_ID_HOME + maxSoft).toBeLessThan(score.FILL);
+    });
+
+    it("adds the raid-ID part only in a raid that continues another, never for the bench", () => {
+        const signups = [su("a", "Mage-Fire"), su("b", "Mage-Frost", { status: "bench" }), su("c", "Rogue-Combat")];
+        const events = [{ id: "e", size: 5, composition: {} }];
+        const w = score.resolveWeights();
+        const plain = buildModel({ events, signups }, w);
+        expect(plain.raidIdHomeOn).toBe(false);
+        expect(score.staticParts(plain, plain.cands[0], plain.cands[0].options[0], w)).not.toHaveProperty("raidIdHome");
+        const model = buildModel({ events, signups, raidIdHome: { e: { a: "Karazhan", b: "Karazhan" } } }, w);
+        expect(model.raidIdHomeOn).toBe(true);
+        const partOf = (userId) => {
+            const cand = model.cands.find((c) => c.userId === userId);
+            return score.staticParts(model, cand, cand.options[0], w).raidIdHome;
+        };
+        expect(partOf("a")).toBe(score.RAID_ID_HOME);
+        expect(partOf("b")).toBe(0);
+        expect(partOf("c")).toBe(0);
     });
 
     it("reads composition entries as exact tanks/healers and dps minimums or ranges", () => {

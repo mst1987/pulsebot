@@ -25,6 +25,9 @@
 //   raidIdTaken  per event id the character keys that already stand in a group of another
 //               raid of the same instance in the same raid ID (services/setup/raidIdConflicts.js) -
 //               the proposal leaves them in the pool; the raids planned together do not count
+//   raidIdHome  per event id { characterKey: title } of the characters that carry the raid's
+//               lockout from a raid it continues (`continuationOf`, raidIdContinuation.js) -
+//               the proposal prefers them; {} when no raid continues another
 //   loot        what "Loot-Daten laden" stored for a raid group of several raids (#1037,
 //               services/setup/setupLoot.js) - only while it still fits the raids' version
 //               and instances; one store read, never an API call
@@ -41,7 +44,7 @@ const { buildAttendanceContext, attendanceFor } = require("../characters/rosterA
 const { listStoredEvents } = require("../events/eventSources");
 const { versionOfEvent } = require("../versions/mainVersion");
 const { buildSetupProposal } = require("../../utils/setup/proposal");
-const { takenKeysFor } = require("./raidIdConflicts");
+const { takenKeysFor, homeKeysFor } = require("./raidIdConflicts");
 const { benchAndPool } = require("./setupCore");
 const { signupEventIdOf } = require("../../utils/raidGroup");
 const leaderFlagsStore = require("../../stores/roster/leaderFlagsStore");
@@ -214,7 +217,7 @@ function leaderFacts(event, userIds, allLeads, { config, guildId, known, cache, 
  * none is left. `raidIdTaken` (per event id the character keys to leave out)
  * skips the raid-ID read when the caller already has it.
  */
-function collectSetupInput(eventIds, { now = Date.now(), keepPlaced = false, shadowbannedOf = null, raidIdTaken = null } = {}) {
+function collectSetupInput(eventIds, { now = Date.now(), keepPlaced = false, shadowbannedOf = null, raidIdTaken = null, raidIdHome = null } = {}) {
     const events = [...new Set((Array.isArray(eventIds) ? eventIds : [eventIds]).map(String))]
         .map((id) => eventStore.getEvent(id))
         .filter(Boolean);
@@ -274,6 +277,8 @@ function collectSetupInput(eventIds, { now = Date.now(), keepPlaced = false, sha
         // one instance per raid ID: characters already placed in another raid of it stay in the pool
         // (the editor hands in what it already read for the same raid)
         raidIdTaken: raidIdTaken || takenKeysFor(events),
+        // a continuation: the characters of the raid it goes on from carry the ID - preferred
+        raidIdHome: raidIdHome || homeKeysFor(events),
         ...lootOf(events, config),
     };
 }

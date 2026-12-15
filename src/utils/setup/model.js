@@ -518,6 +518,35 @@ function blockRaidIdTaken(input, events, cands) {
     }
 }
 
+/**
+ * A continuation (services/setup/raidIdContinuation.js): a character that carries the
+ * raid's lockout from a raid it continues (`input.raidIdHome`, per event id
+ * { characterKey: title of that raid }) is preferred there - `option.raidIdHome` holds
+ * the title (score.js RAID_ID_HOME, reasons.js). Returns whether any option got one.
+ */
+function markRaidIdHome(input, events, cands) {
+    const homeIn = input && input.raidIdHome && typeof input.raidIdHome === "object" ? input.raidIdHome : {};
+    const byIdx = new Map();
+    for (const e of events) {
+        const map = homeIn[e.id];
+        if (!map || typeof map !== "object") continue;
+        const keys = new Map(Object.entries(map).map(([k, title]) => [characterKeyOf(k), str(title)]).filter(([k]) => k));
+        if (keys.size) byIdx.set(e.idx, keys);
+    }
+    if (!byIdx.size) return false;
+    let any = false;
+    for (const c of cands) {
+        for (const o of c.options) {
+            const keys = byIdx.get(o.eventIdx);
+            const key = keys && o.character ? characterKeyOf(o.character) : "";
+            if (!key || !keys.has(key)) continue;
+            o.raidIdHome = keys.get(key) || "?";
+            any = true;
+        }
+    }
+    return any;
+}
+
 /** Fixed raiders beyond a role's maximum widen it: the orga decided, the check turns red. */
 function widenHardMax(events, cands) {
     for (const e of events) {
@@ -596,6 +625,7 @@ function buildModel(input = {}, weights) {
     const candByUser = new Map(cands.map((c) => [c.userId, c]));
     applyFixed(fixedList, candByUser, ctx, warnings);
     blockRaidIdTaken(input, events, cands);
+    const raidIdHomeOn = markRaidIdHome(input, events, cands);
     widenHardMax(events, cands);
     markLeaders(events, cands);
     // wishes: mutual or not, a one-sided wish counts half
@@ -614,6 +644,7 @@ function buildModel(input = {}, weights) {
         lootOn: !!loot,
         balanceOn,
         strengthKnown,
+        raidIdHomeOn,
         versionId: rules.id,
         rules,
         events,

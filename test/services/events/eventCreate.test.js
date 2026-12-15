@@ -798,6 +798,28 @@ describe("services/events/eventCreate", () => {
             expect(eventStore.getEvent(ev.id).durationMinutes).toBeNull();
         });
 
+        it("links a raid as the continuation of an earlier one of the same raid ID, clears it with \"\" and refuses a bad one", async () => {
+            const first = own();
+            const later = eventStore.createEvent({
+                guildId: "g1", channelId: "c2", categoryId: "cat-eh", title: "Kara Teil 2", startTime: startTimeOf("03-10-2026", "20:00"), instanceIds: ["kara"],
+            }).event;
+            expect(eventStore.getEvent(later.id).continuationOf).toBe("");
+            const set = await updateEvent({ guildId: "g1", body: { id: later.id, continuationOf: first.id } });
+            expect(set.status).toBe(200);
+            expect(eventStore.getEvent(later.id).continuationOf).toBe(first.id);
+            // the other way round: the continued raid has to start first
+            const back = await updateEvent({ guildId: "g1", body: { id: first.id, continuationOf: later.id } });
+            expect(back.error).toMatchObject({ status: 400, code: "invalid_continuation" });
+            expect((await updateEvent({ guildId: "g1", body: { id: later.id, continuationOf: "eh-missing" } })).error.code).toBe("invalid_continuation");
+            // the dialog sends the link along: moving B into the next raid ID with it is refused
+            expect((await updateEvent({ guildId: "g1", body: { id: later.id, date: "2026-10-08", continuationOf: first.id } })).error.code).toBe("invalid_continuation");
+            const log = eventStore.getEvent(later.id).log || [];
+            expect(JSON.stringify(log)).toContain("Fortsetzung");
+            const cleared = await updateEvent({ guildId: "g1", body: { id: later.id, continuationOf: "" } });
+            expect(cleared.status).toBe(200);
+            expect(eventStore.getEvent(later.id).continuationOf).toBe("");
+        });
+
         it("still saves when the message cannot be refreshed, and says so", async () => {
             refreshEventMessage.mockRejectedValueOnce(new Error("Bot offline"));
             const ev = own();

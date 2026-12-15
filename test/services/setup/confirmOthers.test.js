@@ -128,6 +128,87 @@ describe("otherSignups", () => {
         expect(otherSignups(other, ANNA)).toEqual([expect.objectContaining({ id: first.id, placed: true })]);
     });
 
+    describe("per character, not per person", () => {
+        const KAEL = { character: "Kael Dorn", spec: "Priest-Holy" };
+        const NERA = { character: "Nerathil Sol", spec: "Mage-Fire" };
+        const placeAs = (event, character, confirmed = "") => {
+            const groups = [{ index: 1, slots: [{ ...slot(), character }] }];
+            eventStore.setEventSetup(event.id, { status: "approved", version: 1, groups, bench: [], approved: { version: 1, groups, bench: [] } });
+            if (confirmed) eventStore.setEventSetupPost(event.id, { confirmations: { [ANNA]: { status: confirmed, at: 1, by: ANNA } } });
+            return eventStore.getEvent(event.id);
+        };
+        beforeEach(() => {
+            profiles.addCharacter(ANNA, { name: "Kael Dorn", className: "Priest", specs: ["Priest-Holy"], versionId: "forever" });
+        });
+
+        it("lists a raid with the same character in its setup, not one with another character", () => {
+            const mine = placeAs(raid("Mittwoch"), "Nerathil Sol", "confirmed");
+            const same = raid("Donnerstag", { startTime: WED + DAY });
+            const other = raid("Freitag", { startTime: WED + 2 * DAY });
+            signUp(mine);
+            signUp(same, { characters: [NERA, KAEL] });
+            signUp(other, { characters: [NERA, KAEL] });
+            placeAs(same, "Nerathil Sol");
+            placeAs(other, "Kael Dorn");
+            expect(titles(mine)).toEqual(["Donnerstag"]);
+        });
+
+        it("lists a raid without a place only when every signed-up character is the confirmed one", () => {
+            const mine = placeAs(raid("Mittwoch"), "Nerathil Sol", "confirmed");
+            const only = raid("Donnerstag", { startTime: WED + DAY });
+            const free = raid("Freitag", { startTime: WED + 2 * DAY });
+            const kael = raid("Samstag", { startTime: WED + 3 * DAY });
+            signUp(mine);
+            signUp(only, { characters: [NERA] });
+            signUp(free, { characters: [NERA, KAEL] });
+            signUp(kael, { characters: [KAEL] });
+            expect(titles(mine)).toEqual(["Donnerstag"]);
+        });
+
+        it("takes a place without a name as the first character of the version", () => {
+            const mine = placeAs(raid("Mittwoch"), "", "confirmed");
+            signUp(mine);
+            signUp(raid("Donnerstag", { startTime: WED + DAY }), { characters: [NERA] });
+            signUp(raid("Freitag", { startTime: WED + 2 * DAY }), { characters: [KAEL] });
+            expect(titles(mine)).toEqual(["Donnerstag"]);
+        });
+
+        it("counts the characters of every raid of the confirmed raid's group", () => {
+            const first = raid("Raid 1");
+            const second = raid("Raid 2");
+            eventStore.setEventRaidGroup(first.id, { raidGroupId: first.id, raidGroupIndex: 1 });
+            eventStore.setEventRaidGroup(second.id, { raidGroupId: first.id, raidGroupIndex: 2 });
+            signUp(first, { characters: [NERA, KAEL] });
+            placeAs(first, "Kael Dorn");
+            const mine = placeAs(second, "Kael Dorn", "confirmed");
+            signUp(raid("Freitag", { startTime: WED + 2 * DAY }), { characters: [KAEL] });
+            signUp(raid("Samstag", { startTime: WED + 3 * DAY }), { characters: [NERA] });
+            expect(titles(mine)).toEqual(["Freitag"]);
+        });
+
+        it("goes by the signup of the raid when the raider has no place there", () => {
+            const mine = raid("Mittwoch");
+            signUp(mine, { characters: [KAEL] });
+            signUp(raid("Donnerstag", { startTime: WED + DAY }), { characters: [KAEL] });
+            signUp(raid("Freitag", { startTime: WED + 2 * DAY }), { characters: [NERA] });
+            expect(titles(mine)).toEqual(["Donnerstag"]);
+        });
+    });
+
+    it("never lists a continuation of the confirmed raid, nor the raid it continues", () => {
+        const wed = raid("Mittwoch");
+        const thu = raid("Donnerstag", { startTime: WED + DAY });
+        const fri = raid("Freitag", { startTime: WED + 2 * DAY });
+        eventStore.updateEvent(thu.id, { continuationOf: wed.id });
+        for (const e of [wed, thu, fri]) signUp(e);
+        expect(titles(place(eventStore.getEvent(thu.id), "confirmed"))).toEqual(["Freitag"]);
+        eventStore.setEventSetupPost(thu.id, { confirmations: {} });
+        expect(titles(place(wed, "confirmed"))).toEqual(["Freitag"]);
+        // a chain: Friday continues Thursday, which continues Wednesday
+        eventStore.updateEvent(fri.id, { continuationOf: thu.id });
+        expect(titles(eventStore.getEvent(wed.id))).toEqual([]);
+    });
+
     it("knows whether the confirmation still stands", () => {
         const event = raid("Mittwoch");
         expect(hasConfirmed(event, ANNA)).toBe(false);

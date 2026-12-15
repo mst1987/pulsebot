@@ -38,6 +38,7 @@ const { categoryTempVoiceFor, normalizeVoicePlan } = require("../../stores/setti
 
 const { TIMEZONE } = require("../../config/timezone");
 const { fail } = require("../../web/http/apiResult");
+const { continuationRefusal } = require("../setup/raidIdContinuation");
 const SOURCES = ["raidhelper", "eventhelper"];
 
 /** Unix seconds of a "dd-MM-yyyy" date and "HH:mm" time in Berlin time, or 0. */
@@ -631,7 +632,7 @@ const EDIT_FIELD_LABELS = {
     requiredBuffs: "Pflicht-Buffs", signupDeadline: "Anmeldeschluss", fairness: "Fairness", wishes: "Wünsche",
     durationMinutes: "Dauer", voiceChannelId: "Sprachkanal", voicePlan: "Sprachkanal",
     autoSuggest: "Vorschlag bei Anmeldeschluss", overflow: "Bei voller Größe", lockAtLimit: "Sperre bei Voll",
-    color: "Farbe", image: "Bild", emojiStyle: "Emoji-Stil",
+    color: "Farbe", image: "Bild", emojiStyle: "Emoji-Stil", continuationOf: "Fortsetzung",
 };
 
 /**
@@ -669,6 +670,13 @@ async function updateEvent({ guildId, body = {}, user = null, byName = "" }) {
     }
     const deadline = deadlineFrom(body, patch.startTime || current.startTime);
     if (deadline !== undefined) patch.signupDeadline = deadline;
+    // The raid this one continues in the same raid ID ("" clears it), checked against the
+    // raid as it will be - a new date or instance counts (raidIdContinuation.js).
+    if (body.continuationOf !== undefined) {
+        patch.continuationOf = String(body.continuationOf === null ? "" : body.continuationOf).trim();
+        const refused = continuationRefusal({ ...current, ...patch }, patch.continuationOf);
+        if (refused) return fail(400, "invalid_continuation", refused);
+    }
 
     const updated = eventStore.updateEvent(id, patch);
     if (updated.error) return fail(400, "invalid_plan", updated.error);

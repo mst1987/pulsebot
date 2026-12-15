@@ -26,6 +26,13 @@
 // only says "another raid of this ID" — no title, no id, no person (Daten je
 // Server): the payload never carries a foreign event's id or name.
 //
+// A continuation (raidIdContinuation.js) shares the lockout: when raid B goes on in
+// raid A's ID, A's characters (its setup groups, and logs/loot recorded for A's event
+// id) are no conflict in B but its "home" - `raidIdHome` { title, startTime, raidNo },
+// and the proposal prefers them. The same for the raids A continues itself, and the
+// other way round: B's characters are no conflict in A either (no home there - A
+// plays first). Only third raids still mark `raidIdTaken`.
+//
 // Cheap: listEvents filters the frozen cached index by start time, instance,
 // status and raid ID before it clones - only the matching raids of that week
 // are copied. takenKeysFor asks once per raid ID, not once per raid.
@@ -40,6 +47,7 @@ const { resetDaysOf, instanceById, hasRealms } = require("../../config/gameVersi
 const signupStore = require("../../stores/events/signupStore");
 const { signupEventIdOf } = require("../../utils/raidGroup");
 const { historyOfRaidId } = require("./raidIdHistory");
+const { continuationChain } = require("./raidIdContinuation");
 
 const str = (v) => (v === undefined || v === null ? "" : String(v).trim());
 
@@ -132,11 +140,62 @@ function takenInRaidId(event, { excludeIds = [] } = {}) {
     if (!event) return new Map();
     const exclude = new Set([str(event.id), ...excludeIds.map(str)]);
     const id = raidIdOfEvent(event);
-    const placed = weekEvents(id, instancesOf(event), exclude).map((other) => ({ other, keys: placedKeys(other) }));
+    const week = weekEvents(id, instancesOf(event), exclude);
+    const linked = linkedIdsOf(event, week);
+    const placed = week.filter((other) => !linked.has(str(other.id))).map((other) => ({ other, keys: placedKeys(other) }));
     const sameRealm = realmReader();
     const taken = collect(event, placed, sameRealm);
-    if (instancesOf(event).size) collectHistory(event, historyOfRaidId(id), exclude, sameRealm, taken);
+    if (instancesOf(event).size) collectHistory(event, historyOfRaidId(id), new Set([...exclude, ...linked]), sameRealm, taken);
     return taken;
+}
+
+/**
+ * The ids of the raids that share `event`'s lockout by a continuation: the chain it
+ * continues and the raids of `week` that continue it (directly or further down a chain).
+ */
+function linkedIdsOf(event, week) {
+    const own = str(event && event.id);
+    const linked = new Set(continuationChain(event).map((e) => str(e.id)));
+    for (const other of week || []) {
+        if (str(other.continuationOf) && continuationChain(other).some((e) => str(e.id) === own)) linked.add(str(other.id));
+    }
+    return linked;
+}
+
+/** The hint "has the ID from": the raid of the chain the character played in (always the same server). */
+function homeEntryOf(prev) {
+    return { title: str(prev.title), startTime: Number(prev.startTime) || 0, raidNo: inRaidGroup(prev) ? raidIndexOf(prev) : 0 };
+}
+
+/**
+ * The characters that carry `event`'s lockout from the raids it continues
+ * (raidIdContinuation.continuationChain): Map<characterKey, { title, startTime, raidNo }>.
+ * A setup group place first, the nearest raid of the chain first; then the logs and loot
+ * recorded for a raid of the chain (by its event id).
+ * @param {object} event
+ * @param {object[]} [history] the raid ID's records when the caller already read them
+ */
+function homeInRaidId(event, history) {
+    const home = new Map();
+    if (!event) return home;
+    const chain = continuationChain(event);
+    if (!chain.length) return home;
+    for (const prev of chain) {
+        const entry = homeEntryOf(prev);
+        for (const key of placedKeys(prev)) if (!home.has(key)) home.set(key, entry);
+    }
+    const byId = new Map(chain.map((e) => [str(e.id), e]));
+    const records = (history || historyOfRaidId(raidIdOfEvent(event)) || []).filter((rec) => byId.has(str(rec.eventId)));
+    if (!records.length) return home;
+    const keyOf = firstNameResolver(event);
+    for (const rec of records) {
+        const entry = homeEntryOf(byId.get(str(rec.eventId)));
+        for (const raw of rec.keys) {
+            const key = keyOf(raw);
+            if (key && !home.has(key)) home.set(key, entry);
+        }
+    }
+    return home;
 }
 
 /**
@@ -212,6 +271,21 @@ function firstNamesOf(event) {
 }
 
 /**
+ * A record name -> character key for `event`: a full name as it is, a one-word name the one
+ * signed-up character with that first name ("" when several have it). Reads the signups once, lazily.
+ */
+function firstNameResolver(event) {
+    let firstNames = null;
+    return (key) => {
+        if (key.includes(" ")) return key;
+        if (firstNames === null) firstNames = firstNamesOf(event);
+        const full = firstNames.get(key);
+        if (full) return full.size === 1 ? [...full][0] : "";
+        return key;
+    };
+}
+
+/**
  * Folds the log and loot records of the raid ID into `taken`: same instance,
  * not one of the raids planned here, same realm. A one-word name stands for the
  * one signed-up character with that first name - or for nobody.
@@ -219,14 +293,7 @@ function firstNamesOf(event) {
 function collectHistory(event, records, exclude, sameRealm, taken) {
     const instances = instancesOf(event);
     let versionId = null;
-    let firstNames = null;
-    const keyOf = (key) => {
-        if (key.includes(" ")) return key;
-        if (firstNames === null) firstNames = firstNamesOf(event);
-        const full = firstNames.get(key);
-        if (full) return full.size === 1 ? [...full][0] : "";
-        return key;
-    };
+    const keyOf = firstNameResolver(event);
     for (const rec of records || []) {
         if (str(rec.eventId) && exclude.has(str(rec.eventId))) continue;
         const shared = [...rec.contentIds].filter((i) => instances.has(i));
@@ -246,21 +313,39 @@ function collectHistory(event, records, exclude, sameRealm, taken) {
     return taken;
 }
 
-/** The editor's lineup with `raidIdTaken` on every person and character choice that is saved elsewhere. */
-function markLineup(lineup, taken) {
-    if (!lineup || !taken || !taken.size) return lineup;
-    const hintOf = (name) => (name ? taken.get(characterKeyOf(name)) : undefined);
+/**
+ * The editor's lineup with `raidIdTaken` on every person and character choice that is saved
+ * elsewhere, and `raidIdHome` on every one that carries the ID from a raid this one continues.
+ * @param {object|null} lineup
+ * @param {Map<string, object>} taken  takenInRaidId
+ * @param {Map<string, { title: string, startTime: number, raidNo: number }>} [home]  homeInRaidId
+ */
+function markLineup(lineup, taken, home) {
+    const hasTaken = !!(taken && taken.size);
+    const hasHome = !!(home && home.size);
+    if (!lineup || (!hasTaken && !hasHome)) return lineup;
+    const flagsOf = (name) => {
+        if (!name) return null;
+        const key = characterKeyOf(name);
+        const t = hasTaken ? taken.get(key) : undefined;
+        const h = hasHome ? home.get(key) : undefined;
+        if (!t && !h) return null;
+        return { ...(t ? { raidIdTaken: t } : {}), ...(h ? { raidIdHome: h } : {}) };
+    };
     const mark = (p) => {
         if (!p) return p;
-        const own = hintOf(p.character);
+        const own = flagsOf(p.character);
+        let changed = false;
         const characters = Array.isArray(p.characters)
             ? p.characters.map((c) => {
-                const hint = hintOf(c.character);
-                return hint ? { ...c, raidIdTaken: hint } : c;
+                const flags = flagsOf(c && c.character);
+                if (!flags) return c;
+                changed = true;
+                return { ...c, ...flags };
             })
             : p.characters;
-        if (!own && characters === p.characters) return p;
-        return { ...p, ...(own ? { raidIdTaken: own } : {}), ...(characters ? { characters } : {}) };
+        if (!own && !changed) return p;
+        return { ...p, ...(own || {}), ...(changed ? { characters } : {}) };
     };
     return {
         ...lineup,
@@ -292,10 +377,15 @@ function takenKeysFor(events) {
     const out = {};
     const sameRealm = realmReader();
     for (const [id, week] of byId) {
-        const placed = weekEvents(id, week.instances, exclude).map((other) => ({ other, keys: placedKeys(other) }));
+        const others = weekEvents(id, week.instances, exclude);
+        const placed = others.map((other) => ({ other, keys: placedKeys(other) }));
         const history = historyOfRaidId(id);
         for (const event of week.events) {
-            const taken = collectHistory(event, history, exclude, sameRealm, collect(event, placed, sameRealm));
+            // the raids linked to this one by a continuation share its lockout - no conflict
+            const linked = linkedIdsOf(event, others);
+            const mine = linked.size ? placed.filter(({ other }) => !linked.has(str(other.id))) : placed;
+            const skip = linked.size ? new Set([...exclude, ...linked]) : exclude;
+            const taken = collectHistory(event, history, skip, sameRealm, collect(event, mine, sameRealm));
             const keys = [...taken.keys()];
             if (keys.length) out[str(event.id)] = keys;
         }
@@ -303,4 +393,21 @@ function takenKeysFor(events) {
     return out;
 }
 
-module.exports = { takenInRaidId, markLineup, takenKeysFor };
+/**
+ * For the proposal over `events`: per event id the characters that carry its lockout from a
+ * raid it continues, `{ characterKey: title of that raid }` - the proposal prefers them.
+ * Only events with a continuation are read; none -> {}.
+ * @returns {Record<string, Record<string, string>>}
+ */
+function homeKeysFor(events) {
+    const out = {};
+    for (const event of (events || []).filter(Boolean)) {
+        if (!str(event.continuationOf) || !instancesOf(event).size) continue;
+        const home = homeInRaidId(event);
+        if (!home.size) continue;
+        out[str(event.id)] = Object.fromEntries([...home].map(([key, entry]) => [key, entry.title]));
+    }
+    return out;
+}
+
+module.exports = { takenInRaidId, homeInRaidId, markLineup, takenKeysFor, homeKeysFor };

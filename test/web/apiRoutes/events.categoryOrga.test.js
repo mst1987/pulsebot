@@ -202,6 +202,7 @@ const newIn = (categoryId, extra = {}) => ({ title: "Raid", date: "2026-12-01", 
 const callsFor = (event, categoryId) => ({
     "POST /api/raids": newIn(categoryId),
     "PATCH /api/raids": { id: event, title: "Neu" },
+    "GET /api/raids/continuation-candidates": { id: event },
     "GET /api/raids/manage": { event },
     "GET /api/raids/manage/move": { event, date: "2026-12-01", time: "20:00" },
     "POST /api/raids/manage/move": { event, date: "2026-12-01", time: "20:00" },
@@ -342,7 +343,11 @@ describe("the orga of a category (a manager of its roster)", () => {
             // "Als Vorlage speichern" writes a global raid template
             expect(ctx.canSaveTemplate).toBe(false);
             expect(body(await send("GET", "/api/raids/new", { event: foreign.id })).editEvent).toBeNull();
-            expect(body(await send("GET", "/api/raids/new", { event: own.id })).editEvent.id).toBe(own.id);
+            const edited = body(await send("GET", "/api/raids/new", { event: own.id })).editEvent;
+            expect(edited).toMatchObject({ id: own.id, continuationOf: "" });
+            // the edit dialog reads the raid this one continues from the same record (docs/setup.md "Raid-ID")
+            eventStore.updateEvent(own.id, { continuationOf: "eh-earlier" });
+            expect(body(await send("GET", "/api/raids/new", { event: own.id })).editEvent.continuationOf).toBe("eh-earlier");
         });
     });
 

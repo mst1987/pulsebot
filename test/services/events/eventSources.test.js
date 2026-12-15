@@ -243,5 +243,9 @@ describe("services/events/eventSources", () => {
         const raw = sources.ownUpcomingRaw("g1", { categoryId: "cat1" });
         expect(raw[0]).toMatchObject({ id: "eh-1", source: "eventhelper", channelId: "c1", leaderId: "u9", signUps: [] });
         expect(sources.ownUpcomingRaw("g1", { categoryId: "other" })).toEqual([]);
+        // the raid ID it continues travels with the plan fields ("" = none)
+        expect(raw[0].continuationOf).toBe("");
+        eventStore.listEvents.mockReturnValue([ownEvent({ continuationOf: "eh-0" })]);
+        expect(sources.ownUpcomingRaw("g1", { categoryId: "cat1" })[0].continuationOf).toBe("eh-0");
     });
 });
