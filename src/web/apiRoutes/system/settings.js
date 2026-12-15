@@ -1298,7 +1298,8 @@ const updateSettings = withUser({ csrf: true, body: true }, async ({ body, req, 
         const current = wclGuildsOf(guildId, { config });
         let wclGuilds;
         try {
-            wclGuilds = wclGuildsFromBody(body.wclGuilds, { current, config });
+            // async: a /guild/id/<n> link is resolved once over the WCL v2 API
+            wclGuilds = await wclGuildsFromBody(body.wclGuilds, { current, config });
         } catch (err) {
             if (err instanceof WclGuildLinkError) return error(res, 400, "bad_wcl_guild_link", err.message);
             throw err;

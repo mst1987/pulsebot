@@ -182,6 +182,12 @@ jest.mock("../../../../src/services/versions/contentVersions", () => ({
     archiveCsv: jest.fn(() => "type,versionId\r\nloot,tbc\r\n"),
     contentVersions: jest.fn(() => ({ mainVersion: "tbc", hideOtherVersions: false, versions: [] })),
 }));
+// An ID link is resolved over WCL v2 on save: no network, the answer per test.
+let mockWclGuildAnswer = null;
+jest.mock("../../../../src/classes/warcraftlogsV2", () => class {
+    isConfigured() { return mockWclGuildAnswer !== null; }
+    async query() { return mockWclGuildAnswer; }
+});
 // The handlers are also called directly below (without the router): the
 // middleware and the body reader run for real unless a test steers them.
 jest.mock("../../../../src/web/http/apiMiddleware", () => {
@@ -779,8 +785,25 @@ describe("web/apiRoutes/settings", () => {
                     res = await patch("/api/settings", { serverSettingsGuildId: "guild-1", wclGuilds: [{ link: "https://fresh.warcraftlogs.com/guild/id/712345" }] });
                     expect(res.writeHead).toHaveBeenCalledWith(400, expect.any(Object));
                     expect(json(res).error.code).toBe("bad_wcl_guild_link");
+                    expect(json(res).error.message).toMatch(/Gilden-ID 712345/);
                     expect(json(res).error.message).toMatch(/Realm und Gildennamen/);
                     expect(settingsStore.saveConfig).not.toHaveBeenCalled();
+                });
+
+                it("an ID link (Forever WCL) is resolved once over WCL v2 and stored as name, realm and region", async () => {
+                    activeGuildFor.mockReturnValue("guild-1");
+                    // The answer prod gave for guild 840304 (probe 2026-12-15).
+                    mockWclGuildAnswer = { guildData: { guild: { id: 840304, name: "Pulse PUG", server: { slug: "normal", name: "Normal", region: { slug: "EU" } } } } };
+                    try {
+                        const res = await patch("/api/settings", {
+                            serverSettingsGuildId: "guild-1",
+                            wclGuilds: [{ link: "https://forever.warcraftlogs.com/guild/id/840304", interval: 15, fallbackChannelId: "" }],
+                        });
+                        expect(res.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+                        expect(body(res).wclGuilds).toEqual([expect.objectContaining({ versionId: "forever", guildName: "Pulse PUG", realm: "normal", region: "EU", interval: 15 })]);
+                    } finally {
+                        mockWclGuildAnswer = null;
+                    }
                 });
 
                 it("refuses the list without an active server", async () => {

@@ -39,9 +39,11 @@ export function wclGuildKey(e: Pick<WclGuildInput, "versionId" | "guildName" | "
 /** A version with the host of its WCL site (from GET /api/settings, `gameVersions[].wclHost`). */
 export type WclVersionSite = { id: string; label: string; wclHost?: string };
 
-export type WclGuildLinkError = "empty" | "badUrl" | "unknownHost" | "idLink" | "badPath" | "badRegion";
+export type WclGuildLinkError = "empty" | "badUrl" | "unknownHost" | "badPath" | "badRegion";
 export type WclGuildLinkResult =
     | { ok: true; versionId: string; region: string; realm: string; guildName: string }
+    /** a /guild/id/<n> link (the only kind Forever WCL shows): the server resolves name, realm and region on save */
+    | { ok: true; versionId: string; wclGuildId: number; site: string }
     | { ok: false; error: WclGuildLinkError };
 
 const decoded = (part: string): string => {
@@ -56,8 +58,8 @@ const decoded = (part: string): string => {
  * Version, region, realm and name from a guild page link, for the preview of a
  * new row; mirrors parseWclGuildLink() in services/logcheck/wclGuildSettings.js,
  * which decides on save. The version is the one whose WCL host is the link's
- * (exactly one, like versionOfHost); a /guild/id/<n> link names no realm and
- * is refused.
+ * (exactly one, like versionOfHost); a /guild/id/<n> link names no realm, the
+ * server looks it up over the WCL v2 API when the row is saved.
  */
 export function parseWclGuildLink(link: string, versions: WclVersionSite[]): WclGuildLinkResult {
     const text = link.trim();
@@ -74,7 +76,10 @@ export function parseWclGuildLink(link: string, versions: WclVersionSite[]): Wcl
     if (hits.length !== 1) return { ok: false, error: "unknownHost" };
     const parts = url.pathname.split("/").filter(Boolean);
     if (parts[0] !== "guild") return { ok: false, error: "badPath" };
-    if ((parts[1] || "").toLowerCase() === "id") return { ok: false, error: "idLink" };
+    if ((parts[1] || "").toLowerCase() === "id") {
+        if (!/^\d{1,12}$/.test(parts[2] || "")) return { ok: false, error: "badPath" };
+        return { ok: true, versionId: hits[0].id, wclGuildId: Number(parts[2]), site: `https://${host}` };
+    }
     const region = decoded(parts[1] || "").toUpperCase();
     const realm = decoded(parts[2] || "");
     const guildName = decoded(parts[3] || "");

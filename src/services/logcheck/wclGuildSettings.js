@@ -110,17 +110,25 @@ const LINK_ERRORS = Object.freeze({
     empty: "Kein Link angegeben.",
     bad_url: "Das ist kein Link.",
     unknown_host: "Diese Warcraft-Logs-Seite gehört zu keiner Spielversion (Einstellungen → Spielversion → Warcraft Logs).",
-    id_link: "Bitte den Link mit Realm und Gildennamen verwenden (auf der Gildenseite oben: Region › Realm › Gilde).",
+    id_unresolved: "Die Gilden-ID ließ sich nicht über Warcraft Logs auflösen. Bitte den Link mit Region, Realm und Gildennamen verwenden.",
     bad_path: "Kein Gilden-Link: erwartet …warcraftlogs.com/guild/<region>/<realm>/<name>.",
     bad_region: "Unbekannte Region im Link.",
 });
 
 class WclGuildLinkError extends Error {
-    constructor(code) {
-        super(LINK_ERRORS[code] || LINK_ERRORS.bad_path);
+    /**
+     * @param {string} code one of LINK_ERRORS
+     * @param {string} [message] a more precise text than the code's default
+     */
+    constructor(code, message) {
+        super(message || LINK_ERRORS[code] || LINK_ERRORS.bad_path);
         this.code = code;
     }
 }
+
+const WWW_SITE = "https://www.warcraftlogs.com";
+const GUILD_ID = /^\d{1,12}$/;
+const GUILD_BY_ID = "query GuildById($id: Int!) { guildData { guild(id: $id) { name server { slug region { slug } } } } }";
 
 function decoded(part) {
     try {
@@ -136,11 +144,14 @@ function decoded(part) {
  * the version is the one whose WCL site is the link's host (versionOfHost, a
  * setting, never a table here); region, realm and name are the path's parts,
  * URL-decoded. The realm stays the slug of the link — the form the WCL v1 guild
- * endpoint is asked with. A link /guild/id/<n> names no realm or name, and the
- * v1 API cannot look an id up, so it is refused with a hint instead of guessed.
+ * endpoint is asked with. A link /guild/id/<n> (the only form some sites show,
+ * e.g. forever.warcraftlogs.com) names no realm or name, and the v1 API cannot
+ * look an id up: it answers { versionId, wclGuildId, site } instead, which
+ * resolveWclGuildId turns into the usual fields over the v2 API.
  * @param {string} link
  * @param {{ config?: object }} [opts]
- * @returns {{ versionId: string, region: string, realm: string, guildName: string }}
+ * @returns {{ versionId: string, region: string, realm: string, guildName: string }
+ *          | { versionId: string, wclGuildId: number, site: string }}
  * @throws {WclGuildLinkError}
  */
 function parseWclGuildLink(link, { config } = {}) {
@@ -159,7 +170,11 @@ function parseWclGuildLink(link, { config } = {}) {
     if (!versionId) throw new WclGuildLinkError("unknown_host");
     const parts = url.pathname.split("/").filter(Boolean);
     if (parts[0] !== "guild") throw new WclGuildLinkError("bad_path");
-    if (str(parts[1]).toLowerCase() === "id") throw new WclGuildLinkError("id_link");
+    if (str(parts[1]).toLowerCase() === "id") {
+        const id = str(parts[2]);
+        if (!GUILD_ID.test(id)) throw new WclGuildLinkError("bad_path");
+        return { versionId, wclGuildId: Number(id), site: `https://${url.hostname.toLowerCase()}` };
+    }
     const region = decoded(parts[1] || "").toUpperCase();
     const realm = decoded(parts[2] || "");
     const guildName = decoded(parts[3] || "");
@@ -169,32 +184,92 @@ function parseWclGuildLink(link, { config } = {}) {
 }
 
 /**
+ * The text for an id link that could not be resolved: names the link form with
+ * realm and guild name on exactly that site, e.g. …/guild/eu/normal/<Gildenname>
+ * for Forever (a version without realms has the one realm slug "normal" on WCL).
+ */
+function unresolvedMessage(parsed, { config, configured } = {}) {
+    let region = "eu";
+    let realm = "<realm>";
+    try {
+        const { settingsForVersion } = require("../versions/versionSettings");
+        const { hasRealms } = require("../../config/gameVersions");
+        const s = settingsForVersion(parsed.versionId, { config }) || {};
+        if (REGIONS.includes(str(s.blizzardRegion).toUpperCase())) region = str(s.blizzardRegion).toLowerCase();
+        realm = hasRealms(parsed.versionId) === false ? "normal" : str(s.blizzardRealmSlug) || "<realm>";
+    } catch {
+        // the hint stays generic
+    }
+    const why = configured
+        ? "Warcraft Logs kennt diese Gilde nicht oder hat nicht geantwortet."
+        : "Dafür fehlen die Zugangsdaten der WCL-API (Bot & Verbund → Zugangsdaten → Warcraft Logs).";
+    return `Die Gilden-ID ${parsed.wclGuildId} ließ sich nicht auflösen: ${why} `
+        + `Bitte den Link mit Region, Realm und Gildennamen verwenden, z. B. ${parsed.site}/guild/${region}/${realm}/<Gildenname>.`;
+}
+
+/**
+ * Name, realm and region of the guild behind an id link, asked once from the
+ * WCL v2 API (guildData.guild(id)): first on the site the link came from, then
+ * on www (the v2 API is game-wide; both answered for Forever, 15.12.2026). The
+ * realm is the server slug (Forever: "normal"), the region upper case.
+ * @param {{ versionId: string, wclGuildId: number, site: string }} parsed from parseWclGuildLink
+ * @param {{ config?: object }} [opts]
+ * @returns {Promise<{ versionId: string, guildName: string, realm: string, region: string }>}
+ * @throws {WclGuildLinkError} id_unresolved without v2 credentials or when no site knows the guild
+ */
+async function resolveWclGuildId(parsed, { config } = {}) {
+    const cfg = config || require("../../stores/settings/settingsStore").getConfig();
+    const creds = (cfg && cfg.warcraftlogsV2) || {};
+    const WarcraftLogsV2 = require("../../classes/warcraftlogsV2");
+    const sites = [...new Set([parsed.site, WWW_SITE].filter(Boolean))];
+    let configured = false;
+    for (const site of sites) {
+        const client = new WarcraftLogsV2({ clientId: creds.clientId, clientSecret: creds.clientSecret, site });
+        if (!client.isConfigured()) break;
+        configured = true;
+        const data = await client.query(GUILD_BY_ID, { id: parsed.wclGuildId });
+        const guild = data && data.guildData && data.guildData.guild;
+        const guildName = str(guild && guild.name);
+        const realm = str(guild && guild.server && guild.server.slug);
+        const region = str(guild && guild.server && guild.server.region && guild.server.region.slug).toUpperCase();
+        if (guildName && realm && guildName.length <= NAME_MAX && realm.length <= NAME_MAX && REGIONS.includes(region)) {
+            return { versionId: parsed.versionId, guildName, realm, region };
+        }
+    }
+    throw new WclGuildLinkError("id_unresolved", unresolvedMessage(parsed, { config: cfg, configured }));
+}
+
+/**
  * The list a settings PATCH sends for one server, in its final shape. The page
  * only edits version, guild, realm, region, interval and the fallback channel: lastRunAt,
  * lastSuccessAt and lastResult come from the stored entry with the same key, never from the body.
  * A row with a `link` (a new row of the page) takes version, guild, realm and
- * region from that link (parseWclGuildLink); a link that does not parse throws.
+ * region from that link (parseWclGuildLink; an id link resolved once over the
+ * v2 API, resolveWclGuildId); a link that does not parse or resolve throws.
  * @param {*} raw
  * @param {{ current?: Array, config?: object }} [opts]
+ * @returns {Promise<Array>}
  * @throws {WclGuildLinkError}
  */
-function wclGuildsFromBody(raw, { current = [], config } = {}) {
+async function wclGuildsFromBody(raw, { current = [], config } = {}) {
     const before = new Map(normalizeWclGuilds(current).map((e) => [entryKey(e), e]));
-    const list = (Array.isArray(raw) ? raw : []).map((src) => {
+    const list = [];
+    for (const src of Array.isArray(raw) ? raw : []) {
         const s = src && typeof src === "object" && !Array.isArray(src) ? src : {};
-        const fromLink = s.link !== undefined && s.link !== null ? parseWclGuildLink(s.link, { config }) : null;
+        let fromLink = s.link !== undefined && s.link !== null ? parseWclGuildLink(s.link, { config }) : null;
+        if (fromLink && fromLink.wclGuildId) fromLink = await resolveWclGuildId(fromLink, { config });
         const entry = {
             versionId: s.versionId, guildName: s.guildName, realm: s.realm, region: s.region, interval: s.interval, fallbackChannelId: s.fallbackChannelId,
             ...(fromLink || {}),
         };
         const old = before.get(entryKey({ ...entry, region: regionOf(entry.region), versionId: knownVersion(entry.versionId) }));
-        return {
+        list.push({
             ...entry,
             lastRunAt: old ? old.lastRunAt : 0,
             lastSuccessAt: old ? old.lastSuccessAt : 0,
             lastResult: old ? old.lastResult : null,
-        };
-    });
+        });
+    }
     return normalizeWclGuilds(list);
 }
 
@@ -208,5 +283,6 @@ module.exports = {
     allWclGuilds,
     wclGuildsFromBody,
     parseWclGuildLink,
+    resolveWclGuildId,
     WclGuildLinkError,
 };

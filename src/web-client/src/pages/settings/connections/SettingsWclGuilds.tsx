@@ -74,9 +74,10 @@ export default function WclGuildsSection({ value, activeGuildId, versions, chann
     // a pasted link fills the row's identity at once (preview, key); the server checks it again
     const setLink = (i: number, link: string) => {
         const read = parseWclGuildLink(link, versions);
-        setRow(i, read.ok
-            ? { link, versionId: read.versionId, guildName: read.guildName, realm: read.realm, region: read.region }
-            : { link, versionId: "", guildName: "", realm: "", region: "EU" });
+        if (!read.ok) setRow(i, { link, versionId: "", guildName: "", realm: "", region: "EU" });
+        // an ID link names no guild yet: the server fills name, realm and region on save
+        else if ("wclGuildId" in read) setRow(i, { link, versionId: read.versionId, guildName: "", realm: "", region: "EU" });
+        else setRow(i, { link, versionId: read.versionId, guildName: read.guildName, realm: read.realm, region: read.region });
     };
 
     const failText = (err: unknown) => {
@@ -167,9 +168,11 @@ export default function WclGuildsSection({ value, activeGuildId, versions, chann
                                                     />
                                                     {r.link?.trim() && (read.ok ? (
                                                         <div className="small wclg-what" data-read={n}>
-                                                            {t("settings.wclGuilds.detected", {
-                                                                version: labelOf(read.versionId), guild: read.guildName, realm: read.realm, region: read.region,
-                                                            })}
+                                                            {"wclGuildId" in read
+                                                                ? t("settings.wclGuilds.detectedId", { version: labelOf(read.versionId), id: read.wclGuildId })
+                                                                : t("settings.wclGuilds.detected", {
+                                                                    version: labelOf(read.versionId), guild: read.guildName, realm: read.realm, region: read.region,
+                                                                })}
                                                         </div>
                                                     ) : (
                                                         <div className="small wclg-what is-bad" role="alert" data-read={n}>

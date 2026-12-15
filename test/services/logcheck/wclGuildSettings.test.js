@@ -1,9 +1,32 @@
 // The WCL guild list of a server (#922): its final shape, the identity of an
 // entry, and that a settings PATCH never writes the job's fields.
+
+// the v2 client, faked: answers per site what mockV2Answers holds (no network)
+const mockV2Answers = {};
+const mockV2Sites = [];
+jest.mock("../../../src/classes/warcraftlogsV2", () => class FakeV2 {
+    constructor(opts = {}) {
+        this.configured = Boolean(opts.clientId && opts.clientSecret);
+        this.site = opts.site;
+    }
+    isConfigured() {
+        return this.configured;
+    }
+    async query(q, variables) {
+        mockV2Sites.push({ site: this.site, query: q, variables });
+        const a = mockV2Answers[this.site];
+        return a === undefined ? null : a;
+    }
+});
+
 const {
     INTERVALS, DEFAULT_INTERVAL, REGIONS, entryKey, normalizeWclGuilds, wclGuildsOf, allWclGuilds, wclGuildsFromBody,
-    parseWclGuildLink, WclGuildLinkError,
+    parseWclGuildLink, resolveWclGuildId, WclGuildLinkError,
 } = require("../../../src/services/logcheck/wclGuildSettings");
+
+// the answer WCL v2 gave on prod for guild 840304 (15.12.2026, www and forever alike)
+const PULSE_PUG = { guildData: { guild: { id: 840304, name: "Pulse PUG", server: { slug: "normal", name: "Normal", region: { slug: "EU" } } } } };
+const V2 = { warcraftlogsV2: { clientId: "id", clientSecret: "pw" } };
 
 // the WCL site per version, as Einstellungen -> Spielversion could hold it
 const site = (sub) => `https://${sub}.warcraftlogs.com/character/{region}/{realm}/{char}`;
@@ -12,6 +35,11 @@ const SITES = { versionSettings: { tbc: { wclUrlTemplate: site("fresh") }, class
 const entry = (over = {}) => ({ versionId: "tbc", guildName: "Pulse", realm: "Thunderstrike", region: "EU", interval: 60, ...over });
 
 describe("services/logcheck/wclGuildSettings (#922)", () => {
+    beforeEach(() => {
+        for (const k of Object.keys(mockV2Answers)) delete mockV2Answers[k];
+        mockV2Sites.length = 0;
+    });
+
     it("offers off, 15/30/60 minutes and 3/6/24 hours, 60 by default, the WCL regions", () => {
         expect(INTERVALS).toEqual([0, 15, 30, 60, 180, 360, 1440]);
         expect(DEFAULT_INTERVAL).toBe(60);
@@ -115,39 +143,122 @@ describe("services/logcheck/wclGuildSettings (#922)", () => {
     describe("wclGuildsFromBody", () => {
         const current = [{ ...entry(), lastRunAt: 500, lastSuccessAt: 400, lastResult: { found: 1, error: "", at: 500 } }];
 
-        it("keeps lastRunAt/lastResult of the stored entry with the same key, whatever the body says", () => {
-            const out = wclGuildsFromBody([{ ...entry({ guildName: "PULSE", region: "eu", interval: 15 }), lastRunAt: 9, lastSuccessAt: 9, lastResult: { found: 99 } }], { current });
+        it("keeps lastRunAt/lastResult of the stored entry with the same key, whatever the body says", async () => {
+            const out = await wclGuildsFromBody([{ ...entry({ guildName: "PULSE", region: "eu", interval: 15 }), lastRunAt: 9, lastSuccessAt: 9, lastResult: { found: 99 } }], { current });
             expect(out).toEqual([{
                 versionId: "tbc", guildName: "PULSE", realm: "Thunderstrike", region: "EU", interval: 15, fallbackChannelId: "",
                 lastRunAt: 500, lastSuccessAt: 400, lastResult: { found: 1, error: "", at: 500, posted: 0, postError: "" },
             }]);
         });
 
-        it("takes the fallback channel from the body (the page edits it)", () => {
-            const [e] = wclGuildsFromBody([{ ...entry(), fallbackChannelId: "123456789012345678" }], { current });
+        it("takes the fallback channel from the body (the page edits it)", async () => {
+            const [e] = await wclGuildsFromBody([{ ...entry(), fallbackChannelId: "123456789012345678" }], { current });
             expect(e.fallbackChannelId).toBe("123456789012345678");
-            expect(wclGuildsFromBody([{ ...entry(), fallbackChannelId: "#general" }], { current })[0].fallbackChannelId).toBe("");
+            expect((await wclGuildsFromBody([{ ...entry(), fallbackChannelId: "#general" }], { current }))[0].fallbackChannelId).toBe("");
         });
 
-        it("a new entry starts unfetched", () => {
-            const [e] = wclGuildsFromBody([{ ...entry({ guildName: "Neu" }), lastRunAt: 9, lastResult: { found: 3 } }], { current });
+        it("a new entry starts unfetched", async () => {
+            const [e] = await wclGuildsFromBody([{ ...entry({ guildName: "Neu" }), lastRunAt: 9, lastResult: { found: 3 } }], { current });
             expect(e).toMatchObject({ guildName: "Neu", lastRunAt: 0, lastSuccessAt: 0, lastResult: null });
         });
 
-        it("an empty or broken body clears the list", () => {
-            expect(wclGuildsFromBody([], { current })).toEqual([]);
-            expect(wclGuildsFromBody(null, { current })).toEqual([]);
-            expect(wclGuildsFromBody([null, "x"])).toEqual([]);
+        it("an empty or broken body clears the list", async () => {
+            expect(await wclGuildsFromBody([], { current })).toEqual([]);
+            expect(await wclGuildsFromBody(null, { current })).toEqual([]);
+            expect(await wclGuildsFromBody([null, "x"])).toEqual([]);
         });
 
-        it("a new row with a link takes version, guild, realm and region from it", () => {
-            const [e] = wclGuildsFromBody([{ link: "https://vanilla.warcraftlogs.com/guild/us/living-flame/Late%20Night", interval: 15, fallbackChannelId: "" }], { current, config: SITES });
+        it("a new row with a link takes version, guild, realm and region from it", async () => {
+            const [e] = await wclGuildsFromBody([{ link: "https://vanilla.warcraftlogs.com/guild/us/living-flame/Late%20Night", interval: 15, fallbackChannelId: "" }], { current, config: SITES });
             expect(e).toMatchObject({ versionId: "classic", guildName: "Late Night", realm: "living-flame", region: "US", interval: 15, lastRunAt: 0, lastResult: null });
         });
 
-        it("a link that does not parse throws instead of saving a half row", () => {
-            expect(() => wclGuildsFromBody([{ link: "https://example.com/guild/eu/x/y" }], { current, config: SITES })).toThrow(WclGuildLinkError);
-            expect(() => wclGuildsFromBody([{ link: "" }], { current, config: SITES })).toThrow(WclGuildLinkError);
+        it("a link that does not parse throws instead of saving a half row", async () => {
+            await expect(wclGuildsFromBody([{ link: "https://example.com/guild/eu/x/y" }], { current, config: SITES })).rejects.toThrow(WclGuildLinkError);
+            await expect(wclGuildsFromBody([{ link: "" }], { current, config: SITES })).rejects.toThrow(WclGuildLinkError);
+        });
+
+        it("a /guild/id/<n> link is resolved once over WCL v2 and saved with name, realm and region", async () => {
+            mockV2Answers["https://forever.warcraftlogs.com"] = PULSE_PUG;
+            const [e] = await wclGuildsFromBody([{ link: "https://forever.warcraftlogs.com/guild/id/840304", interval: 60, fallbackChannelId: "" }], { current, config: { ...SITES, ...V2 } });
+            expect(e).toEqual({
+                versionId: "forever", guildName: "Pulse PUG", realm: "normal", region: "EU", interval: 60, fallbackChannelId: "",
+                lastRunAt: 0, lastSuccessAt: 0, lastResult: null,
+            });
+            expect(mockV2Sites).toHaveLength(1);
+        });
+
+        it("an id link that does not resolve throws id_unresolved", async () => {
+            await expect(wclGuildsFromBody([{ link: "https://forever.warcraftlogs.com/guild/id/1" }], { current, config: SITES }))
+                .rejects.toMatchObject({ code: "id_unresolved" });
+        });
+    });
+
+    describe("resolveWclGuildId", () => {
+        const forever = { versionId: "forever", wclGuildId: 840304, site: "https://forever.warcraftlogs.com" };
+        const errorOf = async (parsed, config) => {
+            try {
+                await resolveWclGuildId(parsed, { config });
+            } catch (err) {
+                expect(err).toBeInstanceOf(WclGuildLinkError);
+                return err;
+            }
+            throw new Error("resolved");
+        };
+
+        it("asks the version's own site first, with the id as variable", async () => {
+            mockV2Answers["https://forever.warcraftlogs.com"] = PULSE_PUG;
+            expect(await resolveWclGuildId(forever, { config: { ...SITES, ...V2 } }))
+                .toEqual({ versionId: "forever", guildName: "Pulse PUG", realm: "normal", region: "EU" });
+            expect(mockV2Sites).toEqual([{ site: "https://forever.warcraftlogs.com", query: expect.stringContaining("guild(id: $id)"), variables: { id: 840304 } }]);
+        });
+
+        it("falls back to www when the version's site does not answer", async () => {
+            mockV2Answers["https://www.warcraftlogs.com"] = PULSE_PUG;
+            expect(await resolveWclGuildId(forever, { config: { ...SITES, ...V2 } })).toMatchObject({ guildName: "Pulse PUG", realm: "normal" });
+            expect(mockV2Sites.map((c) => c.site)).toEqual(["https://forever.warcraftlogs.com", "https://www.warcraftlogs.com"]);
+        });
+
+        it("asks www only once for a link from www itself, and upper-cases the region", async () => {
+            mockV2Answers["https://www.warcraftlogs.com"] = { guildData: { guild: { name: " Late Night ", server: { slug: "living-flame", region: { slug: "us" } } } } };
+            expect(await resolveWclGuildId({ versionId: "classic", wclGuildId: 5, site: "https://www.warcraftlogs.com" }, { config: { ...SITES, ...V2 } }))
+                .toEqual({ versionId: "classic", guildName: "Late Night", realm: "living-flame", region: "US" });
+            expect(mockV2Sites).toHaveLength(1);
+        });
+
+        it("without v2 credentials: id_unresolved, no request, the hint names the credentials and the name link of that site", async () => {
+            const err = await errorOf(forever, SITES);
+            expect(err.code).toBe("id_unresolved");
+            expect(mockV2Sites).toEqual([]);
+            expect(err.message).toMatch(/840304/);
+            expect(err.message).toMatch(/Zugangsdaten/);
+            expect(err.message).toContain("https://forever.warcraftlogs.com/guild/eu/normal/<Gildenname>");
+        });
+
+        it("a GraphQL answer without a usable guild is id_unresolved, after both sites", async () => {
+            mockV2Answers["https://forever.warcraftlogs.com"] = { guildData: { guild: null } };
+            mockV2Answers["https://www.warcraftlogs.com"] = { guildData: { guild: { name: "X", server: { slug: "normal", region: { slug: "Mars" } } } } };
+            const err = await errorOf(forever, { ...SITES, ...V2 });
+            expect(err.code).toBe("id_unresolved");
+            expect(err.message).toMatch(/kennt diese Gilde nicht/);
+            expect(mockV2Sites).toHaveLength(2);
+        });
+
+        it("a version with realms names its own realm in the hint, not normal", async () => {
+            const config = { versionSettings: { ...SITES.versionSettings, tbc: { wclUrlTemplate: SITES.versionSettings.tbc.wclUrlTemplate, blizzardRegion: "eu", blizzardRealmSlug: "spineshatter" } } };
+            const err = await errorOf({ versionId: "tbc", wclGuildId: 7, site: "https://fresh.warcraftlogs.com" }, config);
+            expect(err.message).toContain("https://fresh.warcraftlogs.com/guild/eu/spineshatter/<Gildenname>");
+        });
+
+        it("reads the stored config without one handed in", async () => {
+            let mod;
+            jest.isolateModules(() => {
+                jest.doMock("../../../src/stores/settings/settingsStore", () => ({ getConfig: () => ({ ...SITES, ...V2 }) }));
+                mod = require("../../../src/services/logcheck/wclGuildSettings");
+            });
+            mockV2Answers["https://forever.warcraftlogs.com"] = PULSE_PUG;
+            await expect(mod.resolveWclGuildId(forever)).resolves.toMatchObject({ guildName: "Pulse PUG" });
+            jest.dontMock("../../../src/stores/settings/settingsStore");
         });
     });
 
@@ -182,9 +293,11 @@ describe("services/logcheck/wclGuildSettings (#922)", () => {
             expect(codeOf("  ")).toBe("empty");
         });
 
-        it("a /guild/id/<n> link asks for the link with realm and name", () => {
-            expect(codeOf("https://fresh.warcraftlogs.com/guild/id/712345")).toBe("id_link");
-            expect(() => parse("https://fresh.warcraftlogs.com/guild/id/712345")).toThrow(/Realm und Gildennamen/);
+        it("a /guild/id/<n> link answers the id and the site it came from (resolved later over v2)", () => {
+            expect(parse("https://forever.warcraftlogs.com/guild/id/840304")).toEqual({ versionId: "forever", wclGuildId: 840304, site: "https://forever.warcraftlogs.com" });
+            expect(parse("forever.warcraftlogs.com/guild/ID/840304/?x=1")).toMatchObject({ wclGuildId: 840304, site: "https://forever.warcraftlogs.com" });
+            expect(codeOf("https://forever.warcraftlogs.com/guild/id/84x")).toBe("bad_path");
+            expect(codeOf("https://forever.warcraftlogs.com/guild/id/1234567890123")).toBe("bad_path");
         });
 
         it("refuses a path that is no guild page, a part missing, a broken escape or an unknown region", () => {

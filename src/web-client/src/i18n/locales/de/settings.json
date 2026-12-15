@@ -1774,12 +1774,12 @@
         "linkPlaceholder": "Link der WCL-Gilde, z. B. https://fresh.warcraftlogs.com/guild/eu/thunderstrike/…",
         "linkTip": "Den Link der Gildenseite auf Warcraft Logs einfügen (die Adresse im Browser, wenn die Gilde offen ist). Daraus liest die Seite Version, Region, Realm und Gilde. Eine gespeicherte Gilde ändert man, indem man die Zeile löscht und den neuen Link einfügt.",
         "detected": "{version} · {guild} · {realm} · {region}",
+        "detectedId": "{version} · Gilden-ID {id} – Name und Realm holt der Bot beim Speichern von Warcraft Logs.",
         "linkError": {
             "empty": "Bitte den Link der Gildenseite einfügen.",
             "badUrl": "Das ist kein Link.",
             "unknownHost": "Diese Seite gehört zu keiner Spielversion dieses Servers (erwartet z. B. fresh.warcraftlogs.com).",
-            "idLink": "Bitte den Link mit Realm und Gildennamen verwenden: Auf der Gildenseite oben über Region › Realm › Gilde auf den Gildennamen klicken und diese Adresse kopieren.",
-            "badPath": "Der Link zeigt auf keine Gilde (erwartet …/guild/<region>/<realm>/<gilde>).",
+            "badPath": "Der Link zeigt auf keine Gilde (erwartet …/guild/<region>/<realm>/<gilde> oder …/guild/id/<nummer>).",
             "badRegion": "Unbekannte Region im Link (erwartet EU, US, KR, TW oder CN)."
         }
     },
