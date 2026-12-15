@@ -11,7 +11,7 @@ import {
     type VersionSettingsBlock,
 } from "../../../lib/settings/versionLinks";
 
-const SOFTRES_LABELS: Record<string, string> = { classic: "Classic", tbc: "The Burning Crusade", wotlk: "Wrath of the Lich King" };
+const SOFTRES_LABELS: Record<string, string> = { classic: "Classic", tbc: "The Burning Crusade", wotlk: "Wrath of the Lich King", forever: "WoW Forever" };
 // A name to show the links with, so the orga sees where a template leads before saving.
 const SAMPLE_CHARACTER = "Devihra";
 const SAMPLE_ITEM = 32837;

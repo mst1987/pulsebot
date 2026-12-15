@@ -101,6 +101,37 @@ describe("utils/loot/softres", () => {
         });
     });
 
+    describe("WoW Forever", () => {
+        it("knows softres.it's own Forever edition with its three raids and their wire ids", () => {
+            expect(softres.instancesForEdition("forever")).toEqual([
+                { code: "barrowdeeps", name: "Barrow Deeps", slots: 10 },
+                { code: "hyjalsummit", name: "Hyjal Summit", slots: 20 },
+                { code: "onyxia-forever", name: "Onyxia's Lair", slots: 40 },
+            ]);
+            expect(softres.instanceIdsForCodes(["barrowdeeps", "hyjalsummit", "onyxia-forever"])).toEqual([66, 68, 67]);
+            expect(softres.listEditions()).toEqual(["classic", "tbc", "wotlk", "forever"]);
+            expect(softres.catalogue().find((g) => g.edition === "forever").label).toBe("WoW Forever");
+        });
+
+        it("maps an own Forever event's raids to Forever's lists, never to the Classic/TBC namesakes", () => {
+            expect(softres.codesForRulesetInstances(["forever-barrow", "forever-hyjal", "forever-ony"], "forever"))
+                .toEqual(["barrowdeeps", "hyjalsummit", "onyxia-forever"]);
+            expect(softres.codesForRulesetInstances(["hyjal", "ony"], "forever")).toEqual([]);
+            expect(softres.codesForRulesetInstances(["forever-hyjal"], "tbc")).toEqual([]);
+        });
+
+        it("reads a Forever title within its edition, a TBC title stays TBC", () => {
+            expect(softres.parseInstancesFromTitle("Barrow + Hyjal", "forever").map((i) => i.code)).toEqual(["barrowdeeps", "hyjalsummit"]);
+            expect(softres.parseInstancesFromTitle("Ony Forever", "forever").map((i) => i.code)).toEqual(["onyxia-forever"]);
+            expect(softres.parseInstancesFromTitle("BT & Hyjal").map((i) => i.code)).toEqual(["blacktemple", "hyjal"]);
+        });
+
+        it("builds the create payload with edition forever", () => {
+            const p = softres.buildCreatePayload({ instances: ["barrowdeeps"], edition: "forever", amount: 2, faction: "Alliance" });
+            expect(p).toMatchObject({ edition: "forever", instances: [66], faction: "alliance", reserve_limit: 2 });
+        });
+    });
+
     describe("buildItemNotes / hardReserveIds", () => {
         it("keeps only hard reserves that carry a note", () => {
             expect(softres.buildItemNotes([

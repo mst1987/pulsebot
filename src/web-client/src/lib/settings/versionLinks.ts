@@ -25,7 +25,7 @@ export const VERSION_SETTING_FIELDS: (keyof VersionSettingsBlock)[] = [
 ];
 
 export const BLIZZARD_REGIONS = ["eu", "us", "kr", "tw"];
-export const SOFTRES_EDITIONS = ["classic", "tbc", "wotlk"];
+export const SOFTRES_EDITIONS = ["classic", "tbc", "wotlk", "forever"];
 
 export function emptyBlock(): VersionSettingsBlock {
     return {

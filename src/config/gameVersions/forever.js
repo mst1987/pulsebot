@@ -174,6 +174,8 @@ module.exports = {
         armoryUrlTemplate: "https://worldofwarcraft.blizzard.com/de-de/forever/{region}/armory/character/{char}",
         wclUrlTemplate: "https://forever.warcraftlogs.com/character/{region}/normal/{name}",
         wowheadPath: "forever",
+        // softres.it's own Forever edition (config/data/softresInstances.js, 15.12.2026)
+        softresEdition: "forever",
     },
     // No realms (rulesets instead): the profile API path has no realm segment
     // and the armory gear lookup needs no realm (gameVersions.hasRealms).
