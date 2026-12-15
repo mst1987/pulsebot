@@ -245,6 +245,9 @@ function complete(e) {
         // The raid template the event started from ("" = none). The event keeps
         // its own copy of the values; nothing here ever writes to the template.
         raidTemplateId: e.raidTemplateId || "",
+        // The earlier raid of the same raid ID this one continues ("" = none): its characters
+        // carry the lockout here (services/setup/raidIdContinuation.js, docs/setup.md "Raid-ID").
+        continuationOf: e.continuationOf ? String(e.continuationOf) : "",
         signupDeadline: Number(e.signupDeadline) || 0,
         fairness: !!e.fairness,
         wishes: !!e.wishes,
@@ -417,7 +420,7 @@ function updateEvent(id, patch = {}) {
     if (idx < 0) return { error: "Event nicht gefunden." };
     const current = complete(events[idx]);
     const next = { ...current };
-    for (const key of ["title", "channelId", "channelName", "channelSuffix", "voiceChannelId", "categoryId", "categoryName", "leaderId", "raidTemplateId"]) {
+    for (const key of ["title", "channelId", "channelName", "channelSuffix", "voiceChannelId", "categoryId", "categoryName", "leaderId", "raidTemplateId", "continuationOf"]) {
         if (patch[key] !== undefined) next[key] = str(patch[key]);
     }
     if (!next.title) return { error: "Das Event braucht einen Titel." };

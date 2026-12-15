@@ -26,6 +26,7 @@ const {
 } = require("../../utils/attendance");
 const { resolveAssignmentProfiles } = require("../../stores/roster/raiderCharactersStore");
 const { getEventSheet } = require("../../stores/events/eventSheetStore");
+const { continuationHead } = require("../../services/setup/raidIdContinuation");
 const { getRaidEvent } = require("../../stores/events/raidEventStore");
 const { listStoredEvents } = require("../../services/events/eventSources");
 const { getEventSoftres } = require("../../stores/events/eventSoftresStore");
@@ -487,6 +488,10 @@ async function buildRaidDetail({ guildId, eventId, planPost = true, viewer = nul
         ownSetup: own.ownSetup,
         // the raids of the event's raid group (#811): the head links them, null outside a group
         raidGroup: stored ? groupSummary(stored) : null,
+        // the raid this one continues in the same raid ID (docs/setup.md "Raid-ID"): { id, title, startTime, raidNo }
+        // for the head's "Fortsetzung von <Titel>", only while the link holds; a raider only sees one of the same category
+        // a raider only within the raid's category, a category orga only within its categories
+        continuation: stored ? continuationHead(stored, { sameCategory: !orga, categoryScope: (rights && rights.continuationScope) || null }) : null,
         ownSetupPost: own.ownSetupPost,
         // only an own event: who of the orga is in its setup editor right now
         ownSetupEditors: own.ownSetupEditors,

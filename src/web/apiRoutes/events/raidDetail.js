@@ -45,6 +45,7 @@ const { canWriteLibrary, managesRaid } = require("../../raidplan/raidplanAccess"
 const { raidViewer } = require("../../../services/signups/eventVisibility");
 const { isGlobalRaidOrga, canOrgaRaid } = require("../../events/raidOrgaAccess");
 const { requestCache } = require("../../../services/roster/categoryOrga");
+const { eventCategoryScope } = require("../../events/eventCreateAccess");
 const { userCan, userIsOrga } = require("../../../config/permissions");
 const { maySeeShort } = require("../../../services/vermerke/vermerkeAccess");
 const { expectedRoleIds } = require("../../../services/roster/categoryRoles");
@@ -128,6 +129,8 @@ const getRaidDetail = withUser({ onServer: (body, query) => query.get("event") }
             // the Vermerke short form (#981): the one rule of every short form, never `viewer.orga`
             canSeeShort: await maySeeShort(user, guildId, { req }),
             templatesClosed: await templatesClosed(user, req, eventId),
+            // the head's continued raid (#729): a category orga sees it only inside its categories
+            continuationScope: canOrga ? await eventCategoryScope(user, req) : null,
         },
     }));
 });

@@ -211,6 +211,8 @@ function planFields(ev) {
         cancel: ev.cancel || null,
         // #811: a raid group — the first raid's id on every raid of it ("" = none) and the raid's place
         raidGroupId: ev.raidGroupId || "", raidGroupIndex: ev.raidGroupId ? raidIndexOf(ev) : 0,
+        // the earlier raid of the raid ID this one goes on in ("" = none), for the edit dialog
+        continuationOf: ev.continuationOf || "",
     };
 }
 

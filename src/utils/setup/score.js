@@ -12,11 +12,19 @@
 //                 first raids, the last ones stay without
 //   BENCH_STATUS  subtracted per placed raider who signed up as "Ersatzbank":
 //                 still better than an empty place, never better than anyone else
+//   RAID_ID_HOME  per placed character that carries the raid's lockout from a raid it
+//                 continues (option.raidIdHome, model.markRaidIdHome) - above every soft
+//                 goal together, so the ID's characters come first; never for a raider of the
+//                 "Ersatzbank" (the bench rule stays), and below FILL and the role minimums
+//   RAID_ID_BENCH per placed character that stood on the bench of the raid it continues
+//                 (option.raidIdBench, model.markRaidIdBench) - a little below RAID_ID_HOME,
+//                 still above every soft goal; the same bench rule
 //   weights.*     the soft goals, adjustable per run (see DEFAULT_WEIGHTS)
 //
 // The ranking, from strongest to weakest - and why the numbers are what they are:
 //
 //   ROLE_MIN = LEADER_MIN (48000)  >  FILL (16000)  >  BENCH_STATUS (8000)  >  14 × MAX_WEIGHT (7000)
+//   RAID_ID_HOME (7500)  >  RAID_ID_BENCH (7250)  >  14 × MAX_WEIGHT (7000);  RAID_ID_HOME + 14 × MAX_WEIGHT  <  FILL
 //
 // The minimum rules sit above the SUM of every soft goal at its maximum: the 14
 // weights of DEFAULT_WEIGHTS (the last one `balance`, #1038) at MAX_WEIGHT each
@@ -46,6 +54,10 @@ const LEADER_ORDER = 1000;
 const LEADER_ORDER_MAX = 9;
 // above SOFT_GOALS × MAX_WEIGHT: a raider of the "Ersatzbank" never beats anyone else
 const BENCH_STATUS = 8000;
+// above SOFT_GOALS × MAX_WEIGHT: a character that already has the raid's ID beats any soft goal
+const RAID_ID_HOME = 7500;
+// a little less: stood on the bench of the raid it continues - no lockout, still before any soft goal
+const RAID_ID_BENCH = 7250;
 const MAX_WEIGHT = 500;
 // A party buff everybody wants (Blood Pact, Healing Stream) is worth having, but
 // it must not outbid a targeted one for the same totem slot (Mana Spring for casters).
@@ -146,6 +158,9 @@ function staticParts(model, cand, opt, weights) {
         fairness: fairOn ? weights.fairness * cand.fairness.priority : 0,
         attendance: weights.attendance * att,
         roster: weights.roster * (ROSTER_FACTOR[cand.roster] || 0),
+        // only in a raid that continues another (older inputs keep their shape)
+        ...(model.raidIdHomeOn ? { raidIdHome: opt.raidIdHome && opt.status !== "bench" ? RAID_ID_HOME : 0 } : {}),
+        ...(model.raidIdBenchOn ? { raidIdBench: opt.raidIdBench && opt.status !== "bench" ? RAID_ID_BENCH : 0 } : {}),
     };
 }
 
@@ -289,6 +304,8 @@ function makeScorer(model) {
         // the same for loot: only with parallel raids and loaded loot data
         if (detail && lootOn) parts.loot = 0;
         if (detail && balanceOn) parts.balance = 0;
+        if (detail && model.raidIdHomeOn) parts.raidIdHome = 0;
+        if (detail && model.raidIdBenchOn) parts.raidIdBench = 0;
         let total = 0;
         if (balanceOn) {
             strengthSum.fill(0);
@@ -399,6 +416,6 @@ function makeScorer(model) {
 }
 
 module.exports = {
-    DEFAULT_WEIGHTS, MAX_WEIGHT, SOFT_GOALS, FILL, ROLE_MIN, LEADER_MIN, BENCH_STATUS,
+    DEFAULT_WEIGHTS, MAX_WEIGHT, SOFT_GOALS, FILL, ROLE_MIN, LEADER_MIN, BENCH_STATUS, RAID_ID_HOME, RAID_ID_BENCH,
     resolveWeights, staticParts, moreAvailableThanFirst, groupBuffValue, makeScorer,
 };

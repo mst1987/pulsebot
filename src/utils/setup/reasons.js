@@ -78,6 +78,10 @@ function signupReasons(model, facts, state, c, out) {
     if (state.lockOpt[c]) out.push("Von der Orga fixiert");
     const choice = characterChoiceReason(model, facts, cand, o, !!state.lockOpt[c]);
     if (choice) out.push(choice);
+    // a continuation: the character already carries this raid's ID (model.markRaidIdHome)
+    if (o.raidIdHome) out.push(`Hat die ID aus ${o.raidIdHome}`);
+    // ... or stood on its bench (model.markRaidIdBench) - no lockout, but first in line
+    else if (o.raidIdBench) out.push(`Stand in ${o.raidIdBench} auf der Bank`);
     if (!o.main) out.push(`Zweitspec als ${ROLE_LABELS[o.role]}`);
     if (o.status === "bench") out.push("Als Ersatz angemeldet – aufgestellt, weil sonst ein Platz frei bliebe");
     else if (STATUS_TEXT[o.status]) out.push(STATUS_TEXT[o.status]);

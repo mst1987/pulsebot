@@ -91,6 +91,7 @@
   "GET /api/raidplan/templates",
   "GET /api/raids",
   "GET /api/raids/channel-name",
+  "GET /api/raids/continuation-candidates",
   "GET /api/raids/detail",
   "GET /api/raids/manage",
   "GET /api/raids/manage/move",

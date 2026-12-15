@@ -1,6 +1,6 @@
 const { ok } = require("../../http/apiResponse");
 const { withUser } = require("../../http/apiHandler");
-const { sendResult } = require("../../http/apiResult");
+const { sendResult, fail } = require("../../http/apiResult");
 const { activeGuildFor } = require("../../http/activeGuild");
 const { serverSetting } = require("../../../services/discord/servers/serverSettings");
 const { loadEventGroups, eventLookbackSince } = require("../../../services/events/raidEventGroups");
@@ -26,6 +26,7 @@ const { userCan } = require("../../../config/permissions");
 const { isGlobalRaidOrga, canOrgaRaid, canCreateRaids, withOrgaFlags } = require("../../events/raidOrgaAccess");
 const { requestCache } = require("../../../services/roster/categoryOrga");
 const { newEventRow, eventCategoryScope, createGuard, updateRefusal, foreignChannelRefusal } = require("../../events/eventCreateAccess");
+const { continuationCandidates } = require("../../../services/setup/raidIdContinuation");
 
 /**
  * GET /api/raids[?version=<id>] — the active guild's upcoming events of both
@@ -370,9 +371,30 @@ const updateRaid = withUser({ orgaScoped: (body) => body.id, write: "raids", csr
         const refused = current ? updateRefusal(current, body, req) : null;
         if (refused) return sendResult(res, refused);
     }
-    const result = await updateEvent({ guildId: activeGuildFor(req), body, user, byName: user.name });
+    // a category orga links only raids of its own categories (#729) and reads the title of a
+    // stored link's raid outside them in no notice - so the scope on every edit
+    const categoryScope = await eventCategoryScope(user, req);
+    const result = await updateEvent({ guildId: activeGuildFor(req), body, user, byName: user.name, categoryScope });
     if (result.error) return sendResult(res, result);
     ok(res, result.body, result.status);
+});
+
+/**
+ * GET /api/raids/continuation-candidates?id=<eventId> — the raids the event may continue in
+ * the same raid ID (its `continuationOf`, raidIdContinuation.js), by start:
+ * { candidates: [{ id, title, startTime, raidNo }] }. The edit dialog's choice, so the
+ * right to edit the raid (as PATCH /api/raids): the orga, or the orga of its category - who
+ * then sees only raids of the categories it organises (#729).
+ */
+const raidIdOfQuery = (query) => String((query && query.get("id")) || "").trim();
+const getContinuationCandidates = withUser({ orgaScoped: (body, query) => raidIdOfQuery(query), write: "raids" }, async ({ user, req, res, query }) => {
+    const id = raidIdOfQuery(query);
+    if (!eventStore.isOwnEventId(id)) return sendResult(res, fail(400, "not_own_event", "Nur EventHelper-Events lassen sich hier bearbeiten."));
+    const event = eventStore.getEvent(id);
+    const guildId = activeGuildFor(req);
+    if (!event || (guildId && event.guildId && event.guildId !== guildId)) return sendResult(res, fail(404, "not_found", "Event nicht gefunden."));
+    // a category orga sees only raids of its own categories (#729)
+    ok(res, { candidates: continuationCandidates(event, { categoryScope: await eventCategoryScope(user, req) }) });
 });
 
 /** The routes of this module: the router dispatches on them, apiAccess.js gates on their area (docs/web-admin.md). */
@@ -383,6 +405,7 @@ const routes = [
     { method: "GET", path: "/api/raids/channel-name", handler: getChannelName, area: "raids" },
     { method: "POST", path: "/api/raids", handler: createRaid, area: "raids" },
     { method: "PATCH", path: "/api/raids", handler: updateRaid, area: "raids" },
+    { method: "GET", path: "/api/raids/continuation-candidates", handler: getContinuationCandidates, area: "raids" },
 ];
 
-module.exports = { leaderCandidates, getRaids, getPastRaids, getRaidCreateContext, getChannelName, createRaid, updateRaid, routes };
+module.exports = { leaderCandidates, getRaids, getPastRaids, getRaidCreateContext, getChannelName, createRaid, updateRaid, getContinuationCandidates, routes };

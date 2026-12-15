@@ -60,6 +60,9 @@ const RULES = [
     [/^Andere passten besser in die Aufstellung$/, "Others fitted the lineup better"],
     [/^Schon in einem anderen Raid dieser ID$/, "Already in another raid of this lockout"],
     [/^(.+): schon in einem anderen Raid dieser ID$/, "$1: already in another raid of this lockout"],
+    // utils/setup/reasons.signupReasons: a continuation, the character carries the lockout already
+    [/^Hat die ID aus (.+)$/, "Has the lockout from $1"],
+    [/^Stand in (.+) auf der Bank$/, "Was on the bench in $1"],
     // utils/setup/reasons.characterChoiceReason: the first choice is saved in another raid of this ID
     ...[["Tank", "Tank"], ["Heiler", "Healer"], ["Nahkampf", "Melee"], ["Fernkampf", "Ranged"]].flatMap(([de, en]) => [
         [new RegExp(String.raw`^Mit (.+) als ${de} statt (.+) \((.+) ist in dieser ID schon in einem anderen Raid\)$`),

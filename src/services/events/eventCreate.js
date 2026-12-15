@@ -38,6 +38,7 @@ const { categoryTempVoiceFor, normalizeVoicePlan } = require("../../stores/setti
 
 const { TIMEZONE } = require("../../config/timezone");
 const { fail } = require("../../web/http/apiResult");
+const { continuationRefusal, continuationNotice, outsideScope } = require("../setup/raidIdContinuation");
 const SOURCES = ["raidhelper", "eventhelper"];
 
 /** Unix seconds of a "dd-MM-yyyy" date and "HH:mm" time in Berlin time, or 0. */
@@ -631,7 +632,7 @@ const EDIT_FIELD_LABELS = {
     requiredBuffs: "Pflicht-Buffs", signupDeadline: "Anmeldeschluss", fairness: "Fairness", wishes: "Wünsche",
     durationMinutes: "Dauer", voiceChannelId: "Sprachkanal", voicePlan: "Sprachkanal",
     autoSuggest: "Vorschlag bei Anmeldeschluss", overflow: "Bei voller Größe", lockAtLimit: "Sperre bei Voll",
-    color: "Farbe", image: "Bild", emojiStyle: "Emoji-Stil",
+    color: "Farbe", image: "Bild", emojiStyle: "Emoji-Stil", continuationOf: "Fortsetzung",
 };
 
 /**
@@ -643,9 +644,12 @@ const EDIT_FIELD_LABELS = {
  * event came from is never touched. A Raid-Helper event is refused: it is
  * edited at Raid-Helper.
  *
- * @param {{ guildId: string, body: object }} input
+ * categoryScope (eventCreateAccess.eventCategoryScope): a category orga links only raids of
+ * its categories; null for the global orga.
+ *
+ * @param {{ guildId: string, body: object, categoryScope?: Set<string>|null }} input
  */
-async function updateEvent({ guildId, body = {}, user = null, byName = "" }) {
+async function updateEvent({ guildId, body = {}, user = null, byName = "", categoryScope = null }) {
     const id = String(body.id || "").trim();
     if (!eventStore.isOwnEventId(id)) return fail(400, "not_own_event", "Nur EventHelper-Events lassen sich hier bearbeiten.");
     const current = eventStore.getEvent(id);
@@ -669,6 +673,18 @@ async function updateEvent({ guildId, body = {}, user = null, byName = "" }) {
     }
     const deadline = deadlineFrom(body, patch.startTime || current.startTime);
     if (deadline !== undefined) patch.signupDeadline = deadline;
+    // The raid this one continues in the same raid ID ("" clears it), checked against the
+    // raid as it will be - a new date or instance counts (raidIdContinuation.js). Only a newly
+    // set target is refused; a stored link that no longer holds rests and comes back as `notice`.
+    if (body.continuationOf !== undefined) {
+        patch.continuationOf = String(body.continuationOf === null ? "" : body.continuationOf).trim();
+        if (patch.continuationOf !== String(current.continuationOf || "").trim()) {
+            const target = eventStore.isOwnEventId(patch.continuationOf) ? eventStore.getEvent(patch.continuationOf) : null;
+            const refused = continuationRefusal({ ...current, ...patch }, patch.continuationOf)
+                || (patch.continuationOf && target && outsideScope(target, categoryScope) ? "Diesen Raid organisierst du nicht." : null);
+            if (refused) return fail(400, "invalid_continuation", refused);
+        }
+    }
 
     const updated = eventStore.updateEvent(id, patch);
     if (updated.error) return fail(400, "invalid_plan", updated.error);
@@ -695,7 +711,10 @@ async function updateEvent({ guildId, body = {}, user = null, byName = "" }) {
     scheduleOverviewSync();
     scheduleNewestRaids();
     followAvailability(id, current, patch);
-    return { status: 200, body: { id, source: "eventhelper", event: updated.event, messageError, discordEventError } };
+    // A stored continuation that no longer holds (the raid moved into another raid ID, …) rests.
+    // A category orga does not read the title of a raid outside its categories.
+    const notice = continuationNotice(updated.event, { categoryScope }) || null;
+    return { status: 200, body: { id, source: "eventhelper", event: updated.event, messageError, discordEventError, notice } };
 }
 
 module.exports = {

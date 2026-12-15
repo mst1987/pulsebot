@@ -29,6 +29,11 @@ jest.mock("../../../src/services/setup/raidIdHistory", () => ({
         return mockHistory;
     },
 }));
+// the raids an event continues (raidIdContinuation.js has its own test)
+const mockChains = {};
+jest.mock("../../../src/services/setup/raidIdContinuation", () => ({
+    continuationChain: (e) => mockChains[e && e.id] || [],
+}));
 const mockSignups = {};
 jest.mock("../../../src/stores/events/signupStore", () => ({
     listSignups: (eventId) => mockSignups[eventId] || [],
@@ -47,7 +52,7 @@ jest.mock("../../../src/stores/settings/configStore", () => ({
     },
 }));
 
-const { takenInRaidId, markLineup, takenKeysFor } = require("../../../src/services/setup/raidIdConflicts");
+const { takenInRaidId, homeInRaidId, markLineup, takenKeysFor, homeKeysFor, benchKeysFor, recordFrom } = require("../../../src/services/setup/raidIdConflicts");
 const { raidIdOf } = require("../../../src/utils/time/raidId");
 
 // Wednesday 2026-12-09 20:00 Berlin and the days around it
@@ -70,6 +75,7 @@ beforeEach(() => {
     for (const k of Object.keys(mockSignups)) delete mockSignups[k];
     mockHistory.length = 0;
     mockHistoryIds.length = 0;
+    for (const k of Object.keys(mockChains)) delete mockChains[k];
 });
 
 describe("takenInRaidId", () => {
@@ -369,6 +375,213 @@ describe("logs and loot (raidIdHistory)", () => {
             mockProfiles.u1 = { userId: "u1", characters: [{ name: "Devi Res", versionId: "forever" }, { name: "Devi Old", versionId: "tbc" }] };
             mockHistory.push(frec(["devi"]));
             expect([...takenInRaidId(fev({ id: "eh-a2", raidGroupId: "eh-a", raidGroupIndex: 2 })).keys()]).toEqual(["devi res"]);
+        });
+    });
+});
+
+describe("a continuation (continuationOf)", () => {
+    const prev = ev({ id: "eh-p", title: "Hyjal Mo", startTime: WED - 2 * DAY, setup: setupOf(["Jaina"]) });
+    const third = ev({ id: "eh-c", title: "Hyjal Do", startTime: WED + DAY, setup: setupOf(["Uther"]) });
+    const me = () => ev({ continuationOf: "eh-p" });
+    beforeEach(() => {
+        mockEvents.push(prev, third);
+        mockChains["eh-a"] = [prev];
+    });
+
+    test("the characters of the continued raid are no conflict, those of a third raid are", () => {
+        const taken = takenInRaidId(me());
+        expect(taken.has("jaina")).toBe(false);
+        expect(taken.get("uther")).toMatchObject({ local: true, title: "Hyjal Do" });
+    });
+
+    test("they carry the ID from there, with the raid's title, day and place in its group", () => {
+        const home = homeInRaidId(me());
+        expect([...home]).toEqual([["jaina", { title: "Hyjal Mo", startTime: WED - 2 * DAY, raidNo: 0 }]]);
+        expect(homeInRaidId(ev()).size).toBe(1);
+        delete mockChains["eh-a"];
+        expect(homeInRaidId(ev()).size).toBe(0);
+        expect(homeInRaidId(null).size).toBe(0);
+    });
+
+    test("the nearest raid of a chain wins", () => {
+        const first = ev({ id: "eh-0", title: "Hyjal So", startTime: WED - 3 * DAY, setup: setupOf(["Jaina", "Arthas"]) });
+        mockChains["eh-a"] = [prev, first];
+        const home = homeInRaidId(me());
+        expect(home.get("jaina").title).toBe("Hyjal Mo");
+        expect(home.get("arthas").title).toBe("Hyjal So");
+    });
+
+    test("logs and loot recorded for the continued raid count as home, not as taken", () => {
+        mockHistory.push({ source: "log", contentIds: new Set(["hyjal"]), guildId: "g1", eventId: "eh-p", startTime: WED - 2 * DAY, keys: new Set(["arthas"]) });
+        expect(takenInRaidId(me()).has("arthas")).toBe(false);
+        expect(homeInRaidId(me()).get("arthas")).toEqual({ title: "Hyjal Mo", startTime: WED - 2 * DAY, raidNo: 0 });
+    });
+
+    test("in the continued raid, the characters of its continuation are no conflict either", () => {
+        delete mockChains["eh-a"];
+        mockEvents.push(ev({ id: "eh-s", title: "Hyjal Sa", startTime: WED + 3 * DAY, continuationOf: "eh-a", setup: setupOf(["Thrall"]) }));
+        mockChains["eh-s"] = [ev()];
+        const taken = takenInRaidId(ev());
+        expect(taken.has("thrall")).toBe(false);
+        expect(taken.has("uther")).toBe(true);
+        expect(homeInRaidId(ev()).size).toBe(0);
+    });
+
+    test("markLineup sets both marks, on the person and on each character", () => {
+        const home = homeInRaidId(me());
+        const taken = takenInRaidId(me());
+        const lineup = {
+            groups: [{ index: 1, slots: [slot("Jaina")] }],
+            bench: [slot("Uther")],
+            pool: [{ ...slot("Thrall"), characters: [{ character: "Thrall" }, { character: "Jaina" }, { character: "Uther" }] }],
+        };
+        const out = markLineup(lineup, taken, home);
+        expect(out.groups[0].slots[0].raidIdHome).toEqual({ title: "Hyjal Mo", startTime: WED - 2 * DAY, raidNo: 0 });
+        expect(out.groups[0].slots[0].raidIdTaken).toBeUndefined();
+        expect(out.bench[0].raidIdTaken).toMatchObject({ title: "Hyjal Do" });
+        expect(out.bench[0].raidIdHome).toBeUndefined();
+        expect(out.pool[0].raidIdHome).toBeUndefined();
+        expect(out.pool[0].characters[1].raidIdHome).toMatchObject({ title: "Hyjal Mo" });
+        expect(out.pool[0].characters[2].raidIdTaken).toMatchObject({ title: "Hyjal Do" });
+        expect(markLineup(lineup, new Map(), new Map())).toBe(lineup);
+    });
+
+    test("the proposal leaves out only the third raid and prefers the characters with the ID", () => {
+        expect(takenKeysFor([me()])).toEqual({ "eh-a": ["uther"] });
+        expect(homeKeysFor([me()])).toEqual({ "eh-a": { jaina: "Hyjal Mo" } });
+        // no continuation, no read
+        expect(homeKeysFor([ev(), null])).toEqual({});
+        expect(homeKeysFor([ev({ continuationOf: "eh-p", instanceIds: [] })])).toEqual({});
+    });
+
+    describe("a log or loot without an event id", () => {
+        const HOUR = 3600;
+        const loose = (over = {}) => ({ source: "log", contentIds: new Set(["hyjal"]), guildId: "g1", eventId: "", startTime: WED - 2 * DAY + 2 * HOUR, keys: new Set(["arthas"]), ...over });
+
+        test("recordFrom: same server, an instance of the raid, from an hour before to eight hours after its start", () => {
+            expect(recordFrom(loose(), prev)).toBe(true);
+            expect(recordFrom(loose({ startTime: WED - 2 * DAY - HOUR }), prev)).toBe(true);
+            expect(recordFrom(loose({ startTime: WED - 2 * DAY + 8 * HOUR }), prev)).toBe(true);
+            expect(recordFrom(loose({ startTime: WED - 2 * DAY - HOUR - 1 }), prev)).toBe(false);
+            expect(recordFrom(loose({ startTime: WED - 2 * DAY + 8 * HOUR + 1 }), prev)).toBe(false);
+            expect(recordFrom(loose({ guildId: "g2" }), prev)).toBe(false);
+            expect(recordFrom(loose({ contentIds: new Set(["bt"]) }), prev)).toBe(false);
+            // with an event id only that id decides
+            expect(recordFrom(loose({ eventId: "eh-p", startTime: 0 }), prev)).toBe(true);
+            expect(recordFrom(loose({ eventId: "eh-c" }), prev)).toBe(false);
+            // a raid without a server owns no loose record
+            expect(recordFrom(loose({ guildId: "" }), { ...prev, guildId: "" })).toBe(false);
+            expect(recordFrom(null, prev)).toBe(false);
+        });
+
+        test("counts as the continued raid: home in B, no conflict", () => {
+            mockHistory.push(loose());
+            expect(takenInRaidId(me()).has("arthas")).toBe(false);
+            expect(homeInRaidId(me()).get("arthas")).toMatchObject({ title: "Hyjal Mo" });
+            expect(takenKeysFor([me()])).toEqual({ "eh-a": ["uther"] });
+        });
+
+        test("outside the window it is a raid of its own: a conflict, not home", () => {
+            mockHistory.push(loose({ startTime: WED - 2 * DAY + 9 * HOUR }));
+            expect(takenInRaidId(me()).get("arthas")).toMatchObject({ local: true, source: "log" });
+            expect(homeInRaidId(me()).has("arthas")).toBe(false);
+        });
+
+        // a log stays without an event id exactly when several raids fit it (logEventMatch.js)
+        test("the other raid of A's raid group at the same start fits too: it stays a conflict", () => {
+            mockEvents.push(ev({ id: "eh-p2", title: "Hyjal Mo", startTime: WED - 2 * DAY, raidGroupId: "rg", raidGroupIndex: 1, setup: setupOf(["Sylvanas"]) }));
+            mockHistory.push(loose());
+            expect(takenInRaidId(me()).get("arthas")).toMatchObject({ local: true, source: "log" });
+            expect(homeInRaidId(me()).has("arthas")).toBe(false);
+            expect(takenKeysFor([me()])["eh-a"]).toContain("arthas");
+            expect(homeKeysFor([me()])["eh-a"]).not.toHaveProperty("arthas");
+        });
+
+        test("a parallel raid C of the same server and instance fits too: it stays a conflict", () => {
+            mockEvents.push(ev({ id: "eh-x", title: "Hyjal PuG", startTime: WED - 2 * DAY + 30 * 60, setup: null }));
+            mockHistory.push(loose());
+            expect(takenInRaidId(me()).has("arthas")).toBe(true);
+            expect(homeInRaidId(me()).has("arthas")).toBe(false);
+            expect(takenKeysFor([me()])["eh-a"]).toContain("arthas");
+        });
+
+        test("one rival pass for home, none without a loose record of the chain", () => {
+            mockEvents.push(ev({ id: "eh-x", startTime: WED - 2 * DAY + 30 * 60 }));
+            homeInRaidId(me());
+            expect(mockCalls).toHaveLength(0);
+            mockHistory.push(loose());
+            homeInRaidId(me());
+            expect(mockCalls).toHaveLength(1);
+            expect(mockCalls[0].opts.untilSeconds - mockCalls[0].opts.sinceSeconds).toBe(9 * HOUR);
+        });
+
+        test("rivals that do not count: cancelled, another server, another instance, outside the window", () => {
+            mockEvents.push(ev({ id: "eh-x1", startTime: WED - 2 * DAY, status: "cancelled" }));
+            mockEvents.push(ev({ id: "eh-x2", startTime: WED - 2 * DAY, guildId: "g2" }));
+            mockEvents.push(ev({ id: "eh-x3", startTime: WED - 2 * DAY, instanceIds: ["bt"] }));
+            // the record starts 2 h after A: a raid 3 h after A starts more than an hour after the record
+            mockEvents.push(ev({ id: "eh-x4", startTime: WED - 2 * DAY + 3 * HOUR + 1 }));
+            mockHistory.push(loose());
+            expect(takenInRaidId(me()).has("arthas")).toBe(false);
+            expect(homeInRaidId(me()).get("arthas")).toMatchObject({ title: "Hyjal Mo" });
+        });
+
+        test("with an event id the record belongs to its raid, rivals or not", () => {
+            mockEvents.push(ev({ id: "eh-x", startTime: WED - 2 * DAY }));
+            mockHistory.push(loose({ eventId: "eh-p" }));
+            expect(takenInRaidId(me()).has("arthas")).toBe(false);
+            expect(homeInRaidId(me()).get("arthas")).toMatchObject({ title: "Hyjal Mo" });
+        });
+    });
+
+    test("home from a log or loot only of an instance B plays and on B's realm", () => {
+        mockConfig.serverSettings = { g2: { versionOverrides: { tbc: { blizzardRealmSlug: "spineshatter" } } } };
+        mockHistory.push({ source: "log", contentIds: new Set(["bt"]), guildId: "g1", eventId: "eh-p", startTime: WED - 2 * DAY, keys: new Set(["arthas"]) });
+        mockHistory.push({ source: "loot", contentIds: new Set(["hyjal"]), guildId: "g2", eventId: "eh-p", startTime: WED - 2 * DAY, keys: new Set(["thrall"]) });
+        mockHistory.push({ source: "loot", contentIds: new Set(["hyjal", "bt"]), guildId: "g1", eventId: "eh-p", startTime: WED - 2 * DAY, keys: new Set(["uther"]) });
+        expect([...homeInRaidId(me()).keys()].sort()).toEqual(["jaina", "uther"]);
+    });
+
+    test("a continuation without a setup still links: its loose logs are no conflict in the continued raid", () => {
+        delete mockChains["eh-a"];
+        mockEvents.push(ev({ id: "eh-s", title: "Hyjal Sa", startTime: WED + 3 * DAY, continuationOf: "eh-a", setup: null }));
+        mockChains["eh-s"] = [ev()];
+        mockHistory.push({ source: "log", contentIds: new Set(["hyjal"]), guildId: "g1", eventId: "", startTime: WED + 3 * DAY + 3600, keys: new Set(["thrall"]) });
+        mockHistory.push({ source: "loot", contentIds: new Set(["hyjal"]), guildId: "g1", eventId: "eh-s", startTime: WED + 3 * DAY, keys: new Set(["sylvanas"]) });
+        const taken = takenInRaidId(ev());
+        expect(taken.has("thrall")).toBe(false);
+        expect(taken.has("sylvanas")).toBe(false);
+        expect(taken.has("uther")).toBe(true);
+        // still one store pass
+        expect(mockCalls).toHaveLength(1);
+        mockCalls.length = 0;
+        expect(takenKeysFor([ev()])).toEqual({ "eh-a": ["uther"] });
+        expect(mockCalls).toHaveLength(1);
+    });
+
+    describe("benchKeysFor", () => {
+        const benched = ev({ id: "eh-p", title: "Hyjal Mo", startTime: WED - 2 * DAY, setup: { ...setupOf(["Jaina"], ["Arthas", "Jaina"]), pool: [slot("Thrall")] } });
+        beforeEach(() => {
+            mockChains["eh-a"] = [benched];
+        });
+
+        test("the bench of the continued raid - not its pool, not the characters that have the ID", () => {
+            expect(benchKeysFor([me()])).toEqual({ "eh-a": { arthas: "Hyjal Mo" } });
+            // the home map of homeKeysFor is used as given
+            expect(benchKeysFor([me()], { "eh-a": { arthas: "Hyjal Mo" } })).toEqual({ "eh-a": { jaina: "Hyjal Mo" } });
+            expect(benchKeysFor([me()], {})).toEqual({ "eh-a": { arthas: "Hyjal Mo", jaina: "Hyjal Mo" } });
+        });
+
+        test("a bench character that played in a log of the chain has the ID, not the bench bonus", () => {
+            mockHistory.push({ source: "log", contentIds: new Set(["hyjal"]), guildId: "g1", eventId: "eh-p", startTime: WED - 2 * DAY, keys: new Set(["arthas"]) });
+            expect(benchKeysFor([me()])).toEqual({});
+        });
+
+        test("no continuation, no instance or no chain: nothing", () => {
+            expect(benchKeysFor([ev(), null])).toEqual({});
+            expect(benchKeysFor([ev({ continuationOf: "eh-p", instanceIds: [] })])).toEqual({});
+            delete mockChains["eh-a"];
+            expect(benchKeysFor([me()])).toEqual({});
         });
     });
 });

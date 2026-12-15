@@ -45,7 +45,7 @@ const { signupCharacters, characterStatus } = require("../../utils/setup/model")
 const { str } = require("../../utils/text");
 const { approvedSetupOf, pingTextOf, benchAndPool, confirmationsFor, setupSummary } = require("./setupCore");
 const { suggestSearch } = require("./raidSearch");
-const { takenInRaidId, markLineup } = require("./raidIdConflicts");
+const { takenInRaidId, homeInRaidId, markLineup } = require("./raidIdConflicts");
 const { eventLang } = require("../discord/botLanguage");
 const signupStore = require("../../stores/events/signupStore");
 const { inRaidGroup, signupEventIdOf } = require("../../utils/raidGroup");
@@ -867,6 +867,8 @@ function editorView(event, { canWrite = false, names = {}, signups = [], hasApiK
     if (!canWrite) return head;
     // one instance per raid ID: read once per call - the blank start's valuation takes the same answer
     const taken = takenInRaidId(event);
+    // a continuation (raidIdContinuation.js): the characters of the raid(s) it goes on from carry the ID
+    const home = homeInRaidId(event);
     // nothing stored yet: the empty start the orga drags into (no proposal needed)
     const setup = event.setup || (blank ? blankSetup(event, { raidIdTaken: { [event.id]: [...taken.keys()] } }) : null);
     const groupCount = Math.max(1, Math.ceil((Number(event.size) || 0) / 5));
@@ -877,7 +879,7 @@ function editorView(event, { canWrite = false, names = {}, signups = [], hasApiK
     return {
         ...head,
         // one instance per raid ID: who already stands in another raid of it is marked (a hint, no block)
-        setup: lineup ? markLineup(withBuffInfoAll(withCharacters(lineup, signups, table), table), taken) : null,
+        setup: lineup ? markLineup(withBuffInfoAll(withCharacters(lineup, signups, table), table), taken, home) : null,
         // how many signed-up raiders the other raids of the group hold (they are left out of "Angemeldet")
         placedElsewhere: elsewhere.size,
         // per raider: attendance and how sure the character link is — only on the page load, the client keeps it across moves

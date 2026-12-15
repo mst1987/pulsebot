@@ -506,6 +506,35 @@ describe("buildSetupProposal", () => {
         });
     });
 
+    describe("a raid that continues another in its raid ID", () => {
+        it("prefers the characters that carry the ID, with the reason", () => {
+            // six mages for five places: the one signed up last carries the lockout
+            const signups = ["a", "b", "c", "d", "e"].map((id) => su(id, "Mage-Fire", { at: 1 })).concat(su("late", "Mage-Frost", { at: 99 }));
+            const input = { events: [{ id: "e", size: 5, composition: { tank: 0, healer: 0 } }], signups, raidIdHome: { e: { late: "Karazhan" } } };
+            const out = buildSetupProposal(input);
+            expect(placedIds(out)).toContain("late");
+            expect(slotOf(out, "late").reasons).toContain("Hat die ID aus Karazhan");
+            expectHardRules(input, out);
+        });
+
+        it("changes nothing when no raid continues another", () => {
+            const signups = roster(10);
+            const input = { events: [{ id: "e", size: 10, composition: { tank: 1, healer: 2 } }], signups };
+            expect(buildSetupProposal({ ...input, raidIdHome: {} })).toEqual(buildSetupProposal(input));
+            expect(buildSetupProposal({ ...input, raidIdBench: {} })).toEqual(buildSetupProposal(input));
+        });
+
+        it("prefers who sat on the bench of the continued raid, without claiming the ID", () => {
+            const signups = ["a", "b", "c", "d", "e"].map((id) => su(id, "Mage-Fire", { at: 1 })).concat(su("late", "Mage-Frost", { at: 99 }));
+            const input = { events: [{ id: "e", size: 5, composition: { tank: 0, healer: 0 } }], signups, raidIdBench: { e: { late: "Karazhan" } } };
+            const out = buildSetupProposal(input);
+            expect(placedIds(out)).toContain("late");
+            expect(slotOf(out, "late").reasons).toContain("Stand in Karazhan auf der Bank");
+            expect(slotOf(out, "late").reasons).not.toContain("Hat die ID aus Karazhan");
+            expectHardRules(input, out);
+        });
+    });
+
     describe("one instance per raid ID", () => {
         it("leaves a character saved in another raid of this ID in the pool, with the reason", () => {
             const signups = [su("t", "Warrior-Protection"), su("h", "Priest-Holy"), su("x", "Mage-Fire", { at: 0 }), su("m", "Rogue-Combat")];

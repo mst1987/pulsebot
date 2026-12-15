@@ -105,6 +105,18 @@ describe("setupInput", () => {
         rosterStore.rosterForCategory.mockImplementation(() => null);
     });
 
+    it("hands in the characters that carry the raid ID of a continued raid ({} without one)", () => {
+        expect(collectSetupInput(["eh-new"], { now: 5000 }).raidIdHome).toEqual({});
+        const raidIdHome = { "eh-new": { alpha: "Karazhan" } };
+        expect(collectSetupInput(["eh-new"], { now: 5000, raidIdHome }).raidIdHome).toBe(raidIdHome);
+    });
+
+    it("hands in the bench of a continued raid ({} without one) and passes a given one through", () => {
+        expect(collectSetupInput(["eh-new"], { now: 5000 }).raidIdBench).toEqual({});
+        const raidIdBench = { "eh-new": { alpha: "Karazhan" } };
+        expect(collectSetupInput(["eh-new"], { now: 5000, raidIdBench }).raidIdBench).toBe(raidIdBench);
+    });
+
     it("collects event, signups, profiles, attendance, required buffs and fixed places", () => {
         const input = collectSetupInput(["eh-new", "missing"], { now: 5000 });
         expect(input.versionId).toBe("tbc");

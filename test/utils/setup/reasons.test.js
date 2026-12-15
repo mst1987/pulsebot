@@ -232,6 +232,7 @@ describe("benchReasons", () => {
         const part = bench(cand(0, { options: [opt({ role: "healer" })], raidIdBlocked: blocked }), { ev: { roles: [0, 3, 0, 0] } });
         expect(part).toContain("Zibbo, Zab: schon in einem anderen Raid dieser ID");
         expect(toEnglish("Zibbo, Zab: schon in einem anderen Raid dieser ID")).toBe("Zibbo, Zab: already in another raid of this lockout");
+        expect(toEnglish("Hat die ID aus Karazhan (Do.)")).toBe("Has the lockout from Karazhan (Do.)");
     });
 
     it("names an orga decision first", () => {

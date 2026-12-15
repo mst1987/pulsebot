@@ -45,6 +45,8 @@ jest.mock("../../../src/stores/loot/logStore", () => ({
     listLogsForEvent: jest.fn(() => []),
 }));
 jest.mock("../../../src/services/logcheck/logChannel", () => ({ backfillLogTitles: jest.fn(async () => {}) }));
+// the continuation link itself is raidIdContinuation.test's matter: here only what the page does with it
+jest.mock("../../../src/services/setup/raidIdContinuation", () => ({ continuationHead: jest.fn(() => null) }));
 
 const { loadEventGroups } = require("../../../src/services/events/raidEventGroups");
 const settingsStore = require("../../../src/stores/settings/settingsStore");
@@ -57,6 +59,7 @@ const raidplanStore = require("../../../src/stores/raidplan/raidplanStore");
 const { getEventSoftres } = require("../../../src/stores/events/eventSoftresStore");
 const logStore = require("../../../src/stores/loot/logStore");
 const { backfillLogTitles } = require("../../../src/services/logcheck/logChannel");
+const { continuationHead } = require("../../../src/services/setup/raidIdContinuation");
 const { buildRaidDetail, _internal } = require("../../../src/web/events/raidDetailView");
 const { getRaidDetail } = require("../../../src/web/apiRoutes/events/raidDetail");
 const { mockRes, status, json } = require("../../helpers/http");
@@ -113,7 +116,7 @@ describe("web/events/raidDetailView buildRaidDetail", () => {
         expect(Object.keys(body)).toEqual([
             "event", "planning", "setupFromSnapshot", "categoryName", "openToAll", "guildId", "eventsWarning", "notifyTemplates", "roles",
             "raidsheets", "matchedSheetId", "setup", "setupError", "tankCandidates", "eventSheet", "sheetLink", "raidplanPost", "eventSoftres",
-            "softresCatalogue", "softresEdition", "softresOff", "versionId", "wowheadPath", "lastNames", "archived", "softresSuggested", "attendance", "ownSignups", "ownSetup", "raidGroup", "ownSetupPost",
+            "softresCatalogue", "softresEdition", "softresOff", "versionId", "wowheadPath", "lastNames", "archived", "softresSuggested", "attendance", "ownSignups", "ownSetup", "raidGroup", "continuation", "ownSetupPost",
             "ownSetupEditors", "attendanceRoleIds", "attendanceSource", "membersError", "signupTarget", "roleTargets", "lootItems", "lootTool", "lootSystem", "eventLogs", "unlinkedLogs",
             "orga", "viewer", "progress", "steps", "playerSummaries",
         ]);
@@ -288,6 +291,27 @@ describe("web/events/raidDetailView buildRaidDetail", () => {
             jest.useRealTimers();
             backfillLogTitles.mockImplementation(async () => {});
         }
+    });
+
+    it("names the raid an own event continues for the head, and none for a Raid-Helper event", async () => {
+        const head = { id: "eh-0", title: "Tempest Keep Teil 1", startTime: FUTURE - 86400, raidNo: 0 };
+        continuationHead.mockReturnValueOnce(head);
+        loadEventGroups.mockResolvedValue(groupsWith(ownEvent()));
+        const stored = { status: "active", setup: null, continuationOf: "eh-0" };
+        getEvent.mockReturnValue(stored);
+        const own = (await buildRaidDetail({ guildId: "g1", eventId: "eh-1" })).body;
+        expect(own.continuation).toEqual(head);
+        // the orga's view: a raid of another category counts too
+        expect(continuationHead).toHaveBeenCalledWith(stored, { sameCategory: false, categoryScope: null });
+        continuationHead.mockClear();
+        // a category orga: only within its categories (the route's rights.continuationScope)
+        const scope = new Set(["cat1"]);
+        await buildRaidDetail({ guildId: "g1", eventId: "eh-1", rights: { canOrga: true, continuationScope: scope } });
+        expect(continuationHead).toHaveBeenCalledWith(stored, { sameCategory: false, categoryScope: scope });
+        continuationHead.mockClear();
+        loadEventGroups.mockResolvedValue(groupsWith(rhEvent()));
+        expect((await buildRaidDetail({ guildId: "g1", eventId: "rh1" })).body.continuation).toBeNull();
+        expect(continuationHead).not.toHaveBeenCalled();
     });
 
     // Posting the plan's link is a raid plan write (docs/permissions.md): without it there is no step to nudge.
