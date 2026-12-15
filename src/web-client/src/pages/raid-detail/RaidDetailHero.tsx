@@ -79,11 +79,16 @@ function ContinuationLink({ head }: { head: RaidContinuation }) {
     const day = when ? `${when.weekday} ${when.day} ${when.month}` : "";
     const title = head.title || t("raidDetail.hero.noTitle");
     return (
+        // two units that wrap as a whole - never a lone "·" at a line's end or start (390 px)
         <span className="rd-hero-group" data-tip={t("raidDetail.hero.continuationTip", { title })}>
-            <span className="rd-dot" aria-hidden="true">·</span>
-            <span>{t("raidDetail.hero.continuationOf")}</span>
-            <Link className="rd-hero-grouplink" to={`/raids/detail?event=${encodeURIComponent(head.id)}`}>{title}</Link>
-            {day && <><span className="rd-dot" aria-hidden="true">·</span><span>{day}</span></>}
+            <span className="rd-hero-unit">
+                <span className="rd-dot" aria-hidden="true">·</span>
+                <span>{t("raidDetail.hero.continuationOf")}</span>
+            </span>
+            <span className="rd-hero-unit">
+                <Link className="rd-hero-grouplink" to={`/raids/detail?event=${encodeURIComponent(head.id)}`}>{title}</Link>
+                {day && <><span className="rd-dot" aria-hidden="true">·</span><span>{day}</span></>}
+            </span>
         </span>
     );
 }
