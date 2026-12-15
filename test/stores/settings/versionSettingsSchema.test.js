@@ -47,7 +47,7 @@ describe("stores/settings/versionSettingsSchema", () => {
             const out = schema.normalizeBlock({
                 blizzardRegion: "mars", blizzardRealmSlug: "bad slug!", blizzardNamespace: "x y",
                 armoryUrlTemplate: "https://armory.test/no-placeholder", wclUrlTemplate: "javascript:alert(1)//{char}",
-                wowheadPath: "a/b", softresEdition: "forever", raidsheetId: "bad id", extra: "gone",
+                wowheadPath: "a/b", softresEdition: "retail", raidsheetId: "bad id", extra: "gone",
             });
             expect(out).toEqual(schema.normalizeBlock({}));
             expect(Object.values(out).every((v) => v === "")).toBe(true);
@@ -151,12 +151,12 @@ describe("stores/settings/versionSettingsSchema", () => {
 
         it("gives Forever its Wowhead path (#750) and Blizzard's armory, an unknown version nothing", () => {
             expect(schema.defaultBlock("forever")).toEqual({
-                ...schema.normalizeBlock({}), blizzardRegion: "eu", blizzardNamespace: "profile-forever-eu", armoryUrlTemplate: FOREVER_ARMORY, wclUrlTemplate: FOREVER_WCL, wowheadPath: "forever",
+                ...schema.normalizeBlock({}), blizzardRegion: "eu", blizzardNamespace: "profile-forever-eu", armoryUrlTemplate: FOREVER_ARMORY, wclUrlTemplate: FOREVER_WCL, wowheadPath: "forever", softresEdition: "forever",
             });
             // the profile namespace follows the region (Forever's API, 2026-11-26)
             expect(schema.defaultBlock("forever", { region: "us" }).blizzardNamespace).toBe("profile-forever-us");
             expect(schema.defaultBlock("wotlk")).toEqual(schema.normalizeBlock({}));
-            expect(schema.settingsDefaultsOf("forever")).toEqual({ blizzardNamespace: "profile-forever-{region}", armoryUrlTemplate: FOREVER_ARMORY, wclUrlTemplate: FOREVER_WCL, wowheadPath: "forever" });
+            expect(schema.settingsDefaultsOf("forever")).toEqual({ blizzardNamespace: "profile-forever-{region}", armoryUrlTemplate: FOREVER_ARMORY, wclUrlTemplate: FOREVER_WCL, wowheadPath: "forever", softresEdition: "forever" });
             expect(schema.versionsWithDefaults()).toEqual(["tbc", "classic", "forever"]);
         });
 
@@ -173,7 +173,7 @@ describe("stores/settings/versionSettingsSchema", () => {
             expect(block).toMatchObject({ wowheadPath: "classic-custom", blizzardRealmSlug: "firemaw", softresEdition: "classic", blizzardNamespace: "profile-classic1x-eu" });
             expect(filled).toEqual(["blizzardRegion", "blizzardNamespace", "armoryUrlTemplate", "wclUrlTemplate", "softresEdition"]);
             expect(schema.fillDefaults(schema.defaultBlock("classic"), "classic").filled).toEqual([]);
-            expect(schema.fillDefaults({}, "forever").filled).toEqual(["blizzardRegion", "blizzardNamespace", "armoryUrlTemplate", "wclUrlTemplate", "wowheadPath"]);
+            expect(schema.fillDefaults({}, "forever").filled).toEqual(["blizzardRegion", "blizzardNamespace", "armoryUrlTemplate", "wclUrlTemplate", "wowheadPath", "softresEdition"]);
             expect(schema.fillDefaults({}, "wotlk")).toEqual({ block: schema.normalizeBlock({}), filled: [] });
         });
 

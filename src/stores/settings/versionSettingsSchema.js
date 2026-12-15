@@ -11,7 +11,7 @@
 //   wclUrlTemplate      "https://…/{realm}/{char}"        Warcraft Logs page of a character
 //                       ({region} and {realm} are the two fields above, #553)
 //   wowheadPath         "tbc"                             www.wowhead.com/<path>/item=…
-//   softresEdition      "classic" | "tbc" | "wotlk" | ""  softres.it edition
+//   softresEdition      "classic" | "tbc" | "wotlk" | "forever" | ""  softres.it edition
 //   raidsheetId         id of a raidsheet (Einstellungen → Raidsheets)
 //   color               "#rrggbb"                         the version's colour in the web admin (#742);
 //                       "" = the rule set's colour (config/gameVersions/<id>.js color, see colorOf)

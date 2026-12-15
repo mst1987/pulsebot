@@ -27,8 +27,7 @@ const { defaultAddons } = require("../../../src/services/addons/addonConfig");
 // #542 moved the Battle.net realm (region, realm slug, namespace) out of
 // `blizzard` into the TBC block of `versionSettings`, next to the armory/WCL
 // templates, Wowhead "tbc" and softres "tbc"; the other versions are empty.
-// #553 adds the standard values of the other versions (Classic's; Forever has
-// none) and the list of versions they were handed to.
+// #553 adds the standard values of the other versions (Classic's and Forever's) and the list of versions they were handed to.
 // The frozen result stays as it was frozen; these are the documented changes
 // on top of it.
 const EMPTY_BLOCK = {
@@ -50,7 +49,7 @@ function after542(config) {
     };
     return {
         ...config, blizzard: credentials, versionSettings: { tbc, classic, forever: {
-            ...EMPTY_BLOCK, blizzardRegion: "eu", wowheadPath: "forever",
+            ...EMPTY_BLOCK, blizzardRegion: "eu", wowheadPath: "forever", softresEdition: "forever",
             armoryUrlTemplate: "https://worldofwarcraft.blizzard.com/de-de/forever/{region}/armory/character/{char}",
         } },
         versionDefaultsApplied: ["tbc", "classic", "forever"],

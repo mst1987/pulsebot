@@ -239,7 +239,7 @@ describe("stores/settings/settingsMigration standard values and recruitment vers
         // Forever gets its Wowhead section (#750), Blizzard's armory and profile namespace and its
         // Warcraft-Logs link (Dec 2026, realmless, {name} keeps the space); the realm stays empty
         expect(config.versionSettings.forever).toEqual({
-            ...EMPTY, blizzardRegion: "eu", wowheadPath: "forever", blizzardNamespace: "profile-forever-eu",
+            ...EMPTY, blizzardRegion: "eu", wowheadPath: "forever", softresEdition: "forever", blizzardNamespace: "profile-forever-eu",
             armoryUrlTemplate: "https://worldofwarcraft.blizzard.com/de-de/forever/{region}/armory/character/{char}",
             wclUrlTemplate: "https://forever.warcraftlogs.com/character/{region}/normal/{name}",
         });

@@ -1,5 +1,5 @@
 // softres.it instance catalogue: maps each raid to its softres.it instance code,
-// numeric softres id, display name, edition ("classic"/"tbc"/"wotlk"), raid size
+// numeric softres id, display name, edition ("classic"/"tbc"/"wotlk"/"forever"), raid size
 // and a set of title keywords used to pre-select instances from a Raid-Helper
 // event title.
 //
@@ -54,6 +54,14 @@ const INSTANCES = {
     wotlkonyxia25: { id: 47, name: "Onyxia's Lair (25)", edition: "wotlk", slots: 25, keywords: ["ony25"] },
     rubysanctum10: { id: 50, name: "The Ruby Sanctum (10)", edition: "wotlk", slots: 10, keywords: ["ruby10"] },
     rubysanctum25: { id: 51, name: "The Ruby Sanctum (25)", edition: "wotlk", slots: 25, keywords: ["ruby25", "ruby sanctum"] },
+
+    // --- WoW Forever ---
+    // softres.it's own "forever" edition (checked 15.12.2026 on its start page and
+    // with a refused create): Forever's raids are their own instances, not the
+    // Classic/TBC ones of the same name.
+    barrowdeeps: { id: 66, name: "Barrow Deeps", edition: "forever", slots: 10, keywords: ["barrow", "barrow deeps"] },
+    hyjalsummit: { id: 68, name: "Hyjal Summit", edition: "forever", slots: 20, keywords: ["hyjal", "mh", "mount hyjal"] },
+    "onyxia-forever": { id: 67, name: "Onyxia's Lair", edition: "forever", slots: 40, keywords: ["ony", "onyxia"] },
 };
 
 module.exports = { INSTANCES };

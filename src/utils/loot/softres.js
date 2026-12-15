@@ -100,20 +100,21 @@ function targetSizeForInstances(codes = []) {
 
 /** The distinct editions present in the catalogue, in a sensible order. */
 function listEditions() {
-    const order = ["classic", "tbc", "wotlk"];
+    const order = ["classic", "tbc", "wotlk", "forever"];
     const present = new Set(Object.values(INSTANCES).map((i) => i.edition));
     return order.filter((e) => present.has(e));
 }
 
-const EDITION_LABELS = { classic: "Classic", tbc: "The Burning Crusade", wotlk: "Wrath of the Lich King" };
+const EDITION_LABELS = { classic: "Classic", tbc: "The Burning Crusade", wotlk: "Wrath of the Lich King", forever: "WoW Forever" };
 
 // Rule-set instance id (config/gameVersions) → softres.it instance code. An own
 // EventHelper event names its raids by these ids, so its softres suggestion
-// needs no guess from the title (#291). The Forever raids have no softres list.
+// needs no guess from the title (#291).
 const RULESET_TO_SOFTRES = {
     kara: "kara", gruul: "gruul", mag: "magtheridon", ssc: "ssc", tk: "tempestkeep", za: "za",
     hyjal: "hyjal", bt: "blacktemple", swp: "sunwellplateau",
     ony: "onyxia", mc: "mc", bwl: "bwl", zg: "zg", aq20: "aq20", aq40: "aq40", naxx: "naxxramas",
+    "forever-barrow": "barrowdeeps", "forever-hyjal": "hyjalsummit", "forever-ony": "onyxia-forever",
 };
 
 /**
