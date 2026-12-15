@@ -106,6 +106,36 @@ describe("stores/events/eventSoftresStore", () => {
         });
     });
 
+    describe("posted card survives a new list (#811)", () => {
+        it("creating the list again keeps the posted card and the count of the same raid", () => {
+            saveEventSoftres("evt1", { raidId: "abc", url: "https://softres.it/raid/abc" });
+            markEventSoftresPosted("evt1", { channelId: "c1", messageId: "m1", message: "Hi" });
+            setEventSoftresStatus("evt1", { ok: true, filled: 3, expected: 10 });
+            const again = saveEventSoftres("evt1", { raidId: "abc", url: "https://softres.it/raid/abc", amount: 2 });
+            expect(again).toMatchObject({ postedChannelId: "c1", postedMessageId: "m1", postedMessage: "Hi", amount: 2 });
+            expect(again.postedAt).toBeGreaterThan(0);
+            expect(again.status).toMatchObject({ filled: 3, expected: 10 });
+            // another softres.it raid: the card stays, its old count does not
+            const other = saveEventSoftres("evt1", { raidId: "xyz", url: "https://softres.it/raid/xyz" });
+            expect(other).toMatchObject({ postedMessageId: "m1" });
+            expect(other.status).toBeUndefined();
+        });
+
+        it("a list on a record holding only the card keeps that card", () => {
+            expect(markEventSoftresPosted("evt1", { channelId: "c1", messageId: "m1", message: "Hi", create: true }))
+                .toMatchObject({ eventId: "evt1", url: "", raidId: "", postedMessageId: "m1" });
+            const saved = saveEventSoftres("evt1", { raidId: "abc", url: "https://softres.it/raid/abc" });
+            expect(saved).toMatchObject({ url: "https://softres.it/raid/abc", postedChannelId: "c1", postedMessageId: "m1", postedMessage: "Hi" });
+        });
+
+        it("explicit posted fields in the data win", () => {
+            saveEventSoftres("evt1", { raidId: "abc" });
+            markEventSoftresPosted("evt1", { channelId: "c1", messageId: "m1" });
+            expect(saveEventSoftres("evt1", { raidId: "abc", postedChannelId: "", postedMessageId: "" }))
+                .toMatchObject({ postedChannelId: "", postedMessageId: "" });
+        });
+    });
+
     describe("clearEventSoftresPosted (#811)", () => {
         it("forgets the posted card but keeps the list", () => {
             saveEventSoftres("evt1", { raidId: "abc", url: "https://softres.it/raid/abc" });

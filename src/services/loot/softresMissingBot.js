@@ -129,9 +129,11 @@ async function showMissing(interaction, eventId, event) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const lang = eventLang(event);
     const status = await readStatus(eventId, { event });
-    await refreshSoftresCard(eventId, { status });
     const canPing = status.ok && status.missing.length > 0 ? await mayPing(interaction) : false;
-    return interaction.editReply(asEdit(missingCard(event, status, lang, canPing)));
+    const reply = await interaction.editReply(asEdit(missingCard(event, status, lang, canPing)));
+    // The answer first: a raid group's card reads the other raids' lists too (never throws).
+    await refreshSoftresCard(eventId, { status });
+    return reply;
 }
 
 /** "Ping now": the buttons go at once, then a fresh read, then the ping in the event channel. */

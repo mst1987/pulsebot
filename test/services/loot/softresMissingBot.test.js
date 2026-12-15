@@ -74,8 +74,11 @@ describe("services/loot/softresMissingBot", () => {
             const interaction = mockInteraction({ customId: "softres-missing:eh-1" });
             interaction.deferReply.mockImplementation(async () => { order.push("defer"); });
             status.readStatus.mockImplementation(async () => { order.push("read"); return okStatus(2); });
+            interaction.editReply.mockImplementation(async () => { order.push("reply"); });
+            status.refreshSoftresCard.mockImplementationOnce(async () => { order.push("refresh"); return null; });
             await handleSoftresComponent(interaction, "g1");
-            expect(order).toEqual(["defer", "read"]);
+            // the answer comes before the card's refresh (a group card reads every raid's list)
+            expect(order).toEqual(["defer", "read", "reply", "refresh"]);
             expect(interaction.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
             expect(interaction.reply).not.toHaveBeenCalled();
             expect(status.refreshSoftresCard).toHaveBeenCalledWith("eh-1", { status: expect.objectContaining({ ok: true }) });

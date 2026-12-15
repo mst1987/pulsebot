@@ -18,14 +18,16 @@
 // active signup (no sign-off, bench or absence) — own and Raid-Helper events alike.
 // A raid of a raid group (#811) counts only its own raiders: the approved setup,
 // else the slots of its setup draft (not the bench, it does not ride along) —
-// the group shares one signup, so the signups say nothing about one raid.
+// the group shares one signup, so the signups say nothing about one raid. With
+// nobody placed yet and only one list in the group, every active signup counts.
 //
 // A raid group shares ONE card: every raid keeps its own list (eventSoftresStore,
 // by event id), and the card shows them all — a line, a link button and a
-// "Who is missing? (Raid n)" per raid. The message ids sit on the record of the
-// first raid that had a list when the card was first posted (`anchor`); posting
-// from any raid of the group edits that one card, the other records lose the ids
-// of a card they posted on their own before.
+// "Who is missing? (Raid n)" per raid (one list: the plain card). The message ids
+// always sit on the record of the group's first raid (the anchor), a record with
+// just the card when that raid has no list itself — the first raid cannot be
+// dissolved, a further one can. A card still anchored at a further raid (posted
+// before) moves there at its next post or edit.
 // Raid-Helper data comes from the stored snapshots only (eventSources.getStoredEvent,
 // raidhelperEventsStore), never from Raid-Helper itself (1000 requests a day).
 //
@@ -106,8 +108,18 @@ function lineupOf(event, raw) {
     const approved = approvedSetupOf(raw);
     if (approved) return approved.groups.flatMap((g) => g.slots || []);
     // A raid of a group: who stands in this raid's draft. The bench stays out — it does not ride along.
-    if (inRaidGroup(raw)) return ((raw.setup && raw.setup.groups) || []).flatMap((g) => (g && g.slots) || []);
+    if (inRaidGroup(raw)) {
+        const draft = ((raw.setup && raw.setup.groups) || []).flatMap((g) => (g && g.slots) || []);
+        // Nobody placed yet and the group's only list: the whole signup is expected, as before #811.
+        if (draft.length || listsInGroup(raw) > 1) return draft;
+    }
+    // A further raid's stored shape carries the group's (first raid's) signups.
     return ((event && event.signUps) || []).filter((s) => !INACTIVE.has(signupStatus(s)));
+}
+
+/** How many raids of the event's group have a softres list. */
+function listsInGroup(raw) {
+    return groupEvents(raw).filter((r) => { const sr = getEventSoftres(r.id); return Boolean(sr && sr.url); }).length;
 }
 
 function expectedRaiders(event, raw) {
@@ -319,7 +331,8 @@ function groupCardOpts(event, entries, { message = "", lang } = {}) {
 
 /**
  * The lists one card shows: in a raid group of two or more raids every raid with a
- * list, by index; else the event's own list. `{ lists: [{ eventId, index, title, sr }], primaryId }`.
+ * list, by index; else the event's own list. `{ lists: [{ eventId, index, title, sr }], primaryId, groupIds }`
+ * — `groupIds` every raid of the group (the first raid first), null outside a group.
  */
 function cardLists(eventId) {
     const id = String(eventId || "").trim();
@@ -331,16 +344,43 @@ function cardLists(eventId) {
                 .map((r) => ({ eventId: String(r.id), index: raidIndexOf(r), title: r.title, sr: getEventSoftres(r.id) }))
                 .filter((e) => e.sr && e.sr.url)
                 .slice(0, MAX_GROUP_RAIDS);
-            return { lists, primaryId: String(raids[0].id) };
+            return { lists, primaryId: String(raids[0].id), groupIds: raids.map((r) => String(r.id)) };
         }
     }
     const sr = getEventSoftres(id);
-    return { lists: sr && sr.url ? [{ eventId: id, index: 1, title: raw && raw.title, sr }] : [], primaryId: id };
+    return { lists: sr && sr.url ? [{ eventId: id, index: 1, title: raw && raw.title, sr }] : [], primaryId: id, groupIds: null };
 }
 
-/** The raid of a group whose record holds the posted card: the first one with message ids. */
-function anchorOf(lists) {
-    return lists.find((e) => e.sr.postedChannelId && e.sr.postedMessageId) || null;
+const hasCard = (sr) => Boolean(sr && sr.postedChannelId && sr.postedMessageId);
+
+/**
+ * The record of a group holding the posted card: the first raid's, else (a card
+ * posted before the anchor moved there) the first further raid with message ids.
+ * `{ eventId, sr }` or null — the record may have no list of its own.
+ */
+function anchorOf({ primaryId, groupIds }) {
+    for (const id of [primaryId, ...groupIds.filter((g) => g !== primaryId)]) {
+        const sr = getEventSoftres(id);
+        if (hasCard(sr)) return { eventId: id, sr };
+    }
+    return null;
+}
+
+/** Keep the card's ids at the group's first raid (a record with just the card when it has no list); the others forget them. */
+function moveAnchor({ primaryId, groupIds }, { channelId, messageId, message }) {
+    markEventSoftresPosted(primaryId, { channelId, messageId, message, create: true });
+    for (const id of groupIds) if (id !== primaryId) clearEventSoftresPosted(id);
+}
+
+/**
+ * The card of a group: the group card for two or more lists, the plain card of the
+ * one raid otherwise. `ev` — the route's event (its fields win for its own raid).
+ */
+function groupOpts(primaryId, entries, message, ev) {
+    if (entries.length > 1) return groupCardOpts(cardEvent(primaryId, ev || { id: primaryId }), entries, { message });
+    const [only] = entries;
+    const own = ev && String(ev.id) === only.eventId ? ev : undefined;
+    return softresCardOpts(cardEvent(only.eventId, own || { id: only.eventId }, own), only.sr, only.shown, { message });
 }
 
 /**
@@ -364,10 +404,11 @@ async function readEntries(lists, { given = {}, override = {} } = {}) {
     return out;
 }
 
-/** The group's first raid in its stored shape (kicker, start, colour, language of the card). */
-function cardEvent(primaryId, fallback) {
+/** A raid in its stored shape (kicker, start, colour, language of the card); `own` — the route's fields on top. */
+function cardEvent(primaryId, fallback, own) {
     const { event } = resolveEvent(primaryId);
-    return event ? { ...event, id: primaryId } : fallback;
+    if (!event) return fallback;
+    return { ...event, ...(own || {}), id: primaryId };
 }
 
 function rememberStatus(eventId, status) {
@@ -386,8 +427,8 @@ async function postSoftresCard({ eventId, event, message }) {
     const sr = getEventSoftres(eventId);
     if (!sr || !sr.url) throw new Error("Für dieses Event gibt es noch keine Softres-Liste.");
     const ev = { ...event, id: (event && event.id) || eventId };
-    const { lists, primaryId } = cardLists(eventId);
-    if (lists.length > 1) return postGroupCard(eventId, ev, lists, primaryId, message);
+    const group = cardLists(eventId);
+    if (group.groupIds) return postGroupCard(eventId, ev, group, message);
     // no message given: the card keeps the text of its last post
     if (message === undefined) message = sr.postedMessage || "";
     const status = await readStatus(eventId, { event: { ...(resolveEvent(eventId).event || {}), ...ev }, sr });
@@ -418,15 +459,16 @@ function rememberEntries(entries) {
 }
 
 /**
- * The group's card: edit it where it is (the anchor) or post it in the channel and
- * keep the ids on the first raid with a list; the other raids forget a card of their own.
+ * The group's card: edit it where it is (the anchor) or post it in the channel; the
+ * ids land on the group's first raid, the other raids forget a card of their own.
  */
-async function postGroupCard(eventId, ev, lists, primaryId, message) {
-    const anchor = anchorOf(lists);
+async function postGroupCard(eventId, ev, group, message) {
+    const { lists } = group;
+    const anchor = anchorOf(group);
     // no message given: the shared card keeps its text
     if (message === undefined) message = (anchor && anchor.sr.postedMessage) || "";
     const entries = await readEntries(lists, { override: { [eventId]: ev } });
-    const opts = groupCardOpts(cardEvent(primaryId, ev), entries, { message });
+    const opts = groupOpts(group.primaryId, entries, message, ev);
     let posted;
     if (anchor) {
         try {
@@ -437,28 +479,31 @@ async function postGroupCard(eventId, ev, lists, primaryId, message) {
     } else {
         posted = await discord.postLink(ev.channelId, opts);
     }
-    const target = anchor || lists[0];
-    markEventSoftresPosted(target.eventId, { channelId: posted.channelId, messageId: posted.messageId, message });
-    for (const l of lists) if (l.eventId !== target.eventId) clearEventSoftresPosted(l.eventId);
+    moveAnchor(group, { channelId: posted.channelId, messageId: posted.messageId, message });
     rememberEntries(entries);
     const own = entries.find((e) => e.eventId === eventId);
-    return { posted, edited: Boolean(anchor), status: own ? own.status : null, group: true };
+    return { posted, edited: Boolean(anchor), status: own ? own.status : null, group: lists.length > 1 };
 }
 
 /**
  * Edit a group's card once when any of its counts changed. `given` — statuses read
  * already. `{ edited, statuses }` (eventId → status); nothing when no card is posted.
+ * A card still anchored at a further raid moves to the first raid.
  */
-async function refreshGroup(lists, primaryId, given = {}) {
-    const anchor = anchorOf(lists);
-    if (!anchor) return { edited: false, statuses: null };
+async function refreshGroup(group, given = {}) {
+    const { lists, primaryId } = group;
+    const anchor = anchorOf(group);
+    if (!anchor || !lists.length) return { edited: false, statuses: null };
+    const message = anchor.sr.postedMessage || "";
+    if (anchor.eventId !== primaryId) {
+        moveAnchor(group, { channelId: anchor.sr.postedChannelId, messageId: anchor.sr.postedMessageId, message });
+    }
     const entries = await readEntries(lists, { given });
     const statuses = Object.fromEntries(entries.map((e) => [e.eventId, e.status]));
     const dirty = entries.some((e) => e.status.reason !== "fetch_failed" && changed(e.sr.status, e.status));
     if (!dirty) return { edited: false, statuses };
     try {
-        const opts = groupCardOpts(cardEvent(primaryId, { id: primaryId }), entries, { message: anchor.sr.postedMessage || "" });
-        await discord.editLink(anchor.sr.postedChannelId, anchor.sr.postedMessageId, opts);
+        await discord.editLink(anchor.sr.postedChannelId, anchor.sr.postedMessageId, groupOpts(primaryId, entries, message));
         rememberEntries(entries);
         return { edited: true, statuses };
     } catch (e) {
@@ -482,9 +527,9 @@ function changed(before, status) {
  * group edits the group's one card (every raid read, one edit at most).
  */
 async function refreshSoftresCard(eventId, { status } = {}) {
-    const { lists, primaryId } = cardLists(eventId);
-    if (lists.length > 1) {
-        const res = await refreshGroup(lists, primaryId, status ? { [String(eventId)]: status } : {});
+    const group = cardLists(eventId);
+    if (group.groupIds) {
+        const res = await refreshGroup(group, status ? { [String(eventId)]: status } : {});
         return (res.statuses && res.statuses[String(eventId)]) || null;
     }
     const sr = getEventSoftres(eventId);
@@ -505,10 +550,13 @@ async function refreshSoftresCard(eventId, { status } = {}) {
     return now;
 }
 
-/** The posted cards of raids starting in the next 7 days or at most 2 h ago. */
+/**
+ * The posted cards of raids starting in the next 7 days or at most 2 h ago — also
+ * a group's card on a record without a list of its own (the group's first raid).
+ */
 function cardsInWindow(nowS = Math.floor(Date.now() / 1000)) {
     return listEventSoftres().filter((sr) => {
-        if (!sr.url || !sr.postedChannelId || !sr.postedMessageId) return false;
+        if (!hasCard(sr)) return false;
         const { event } = resolveEvent(sr.eventId);
         const start = Number(event && event.startTime) || 0;
         return start && start >= nowS - BEHIND_S && start <= nowS + AHEAD_S;
@@ -523,11 +571,11 @@ async function sweep() {
     let edited = 0;
     const groupsDone = new Set();
     for (const sr of cardsInWindow()) {
-        const { lists, primaryId } = cardLists(sr.eventId);
-        if (lists.length > 1) {
-            if (groupsDone.has(primaryId)) continue;
-            groupsDone.add(primaryId);
-            if ((await refreshGroup(lists, primaryId)).edited) edited += 1;
+        const group = cardLists(sr.eventId);
+        if (group.groupIds) {
+            if (groupsDone.has(group.primaryId) || !group.lists.length) continue;
+            groupsDone.add(group.primaryId);
+            if ((await refreshGroup(group)).edited) edited += 1;
             continue;
         }
         const before = sr.status;
