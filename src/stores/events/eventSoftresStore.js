@@ -73,6 +73,21 @@ function markEventSoftresPosted(eventId, { channelId, messageId, message } = {})
 }
 
 /**
+ * Forget a posted card of an event (the message stays in Discord). A raid group
+ * shares ONE card (#811): when the group's card is posted, the other raids'
+ * records drop the ids of a card they posted on their own before.
+ */
+function clearEventSoftresPosted(eventId) {
+    const id = String(eventId || "").trim();
+    const events = listEventSoftres();
+    const match = events.find((e) => e.eventId === id);
+    if (!match || (!match.postedChannelId && !match.postedMessageId)) return null;
+    Object.assign(match, { postedChannelId: "", postedMessageId: "", postedMessage: "", postedAt: 0 });
+    store.write({ events });
+    return match;
+}
+
+/**
  * Remember the last fill count read from softres.it for the posted card
  * (`{ ok, filled, expected, missingKey, checkedAt }`), so the status job only
  * edits the Discord message when the count or the missing names changed.
@@ -130,5 +145,5 @@ function deleteEventSoftres(eventId) {
 
 module.exports = {
     listEventSoftres, getEventSoftres, saveEventSoftres, setEventSoftresLink,
-    markEventSoftresPosted, setEventSoftresStatus, deleteEventSoftres, useFile: store.useFile,
+    markEventSoftresPosted, clearEventSoftresPosted, setEventSoftresStatus, deleteEventSoftres, useFile: store.useFile,
 };

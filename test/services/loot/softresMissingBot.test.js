@@ -156,6 +156,15 @@ describe("services/loot/softresMissingBot", () => {
             expect(en.text).toContain("softres.it cannot be reached");
         });
 
+        it("says that nobody is placed yet for a further raid of a raid group (#811)", async () => {
+            status.resolveEvent.mockReturnValue({ event: { ...EVENT, id: "eh-2", raidGroupId: "eh-1", raidGroupIndex: 2 }, raw: null });
+            status.readStatus.mockResolvedValueOnce({ ok: false, reason: "nobody_expected" });
+            const i = mockInteraction({ customId: "softres-missing:eh-2" });
+            await handleSoftresComponent(i, "g1");
+            expect(status.readStatus).toHaveBeenCalledWith("eh-2", expect.anything());
+            expect(asEmbed(i.editReply.mock.calls[0][0]).text).toContain("In diesem Raid ist noch niemand eingeteilt.");
+        });
+
         it("refuses an unknown event or one of another server with a reply", async () => {
             status.resolveEvent.mockReturnValue({ event: null });
             const i = mockInteraction({ customId: "softres-missing:eh-1" });
@@ -191,6 +200,17 @@ describe("services/loot/softresMissingBot", () => {
             const done = asEmbed(i.editReply.mock.calls[0][0]);
             expect(done.title).toBe("2 Raider gepingt");
             expect(done.text).toContain("<#chan1>");
+        });
+
+        it("pings only the missing of the clicked raid of a group, with that raid's link (#811)", async () => {
+            const store = require("../../../src/stores/events/eventSoftresStore");
+            store.getEventSoftres.mockImplementation((id) => ({ url: `https://softres.it/raid/${id === "eh-2" ? "r2" : "r1"}` }));
+            status.resolveEvent.mockReturnValue({ event: { ...EVENT, id: "eh-2", raidGroupId: "eh-1", raidGroupIndex: 2 }, raw: null });
+            status.readStatus.mockResolvedValue(okStatus(1));
+            await handleSoftresComponent(mockInteraction({ customId: "softres-ping:eh-2" }), "g1");
+            expect(status.readStatus).toHaveBeenCalledWith("eh-2", expect.anything());
+            expect(discord.postMissingPing).toHaveBeenCalledWith("chan1", ["u0"], "Bitte Softres eintragen: https://softres.it/raid/r2");
+            store.getEventSoftres.mockImplementation(() => ({ url: "https://softres.it/raid/r1" }));
         });
 
         it("pings in English for an English event", async () => {

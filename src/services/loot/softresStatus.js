@@ -16,6 +16,16 @@
 //
 // Who is expected: the slots of the approved setup (own events), else every
 // active signup (no sign-off, bench or absence) — own and Raid-Helper events alike.
+// A raid of a raid group (#811) counts only its own raiders: the approved setup,
+// else the slots of its setup draft (not the bench, it does not ride along) —
+// the group shares one signup, so the signups say nothing about one raid.
+//
+// A raid group shares ONE card: every raid keeps its own list (eventSoftresStore,
+// by event id), and the card shows them all — a line, a link button and a
+// "Who is missing? (Raid n)" per raid. The message ids sit on the record of the
+// first raid that had a list when the card was first posted (`anchor`); posting
+// from any raid of the group edits that one card, the other records lose the ids
+// of a card they posted on their own before.
 // Raid-Helper data comes from the stored snapshots only (eventSources.getStoredEvent,
 // raidhelperEventsStore), never from Raid-Helper itself (1000 requests a day).
 //
@@ -24,9 +34,11 @@
 // not matter — against every character of the raider in the event's version.
 // Hidden reserves without the admin token, or any failure, leave the count out:
 // the card is still posted, just without "Signed up" and "Who is missing?".
-const { ButtonBuilder, ButtonStyle } = require("discord.js");
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
 const softres = require("../../utils/loot/softres");
-const { getEventSoftres, listEventSoftres, markEventSoftresPosted, setEventSoftresStatus } = require("../../stores/events/eventSoftresStore");
+const {
+    getEventSoftres, listEventSoftres, markEventSoftresPosted, clearEventSoftresPosted, setEventSoftresStatus,
+} = require("../../stores/events/eventSoftresStore");
 const eventStore = require("../../stores/events/eventStore");
 const { readSnapshot } = require("../../stores/events/raidhelperEventsStore");
 const { getProfile, charactersOfVersion } = require("../../stores/roster/raiderProfileStore");
@@ -35,13 +47,18 @@ const { versionOfEvent } = require("../versions/mainVersion");
 const { approvedSetupOf } = require("../setup/setupCore");
 const { embedColor } = require("../events/embedLook");
 const { signupStatus } = require("../../utils/attendance");
+const { inRaidGroup, raidIndexOf } = require("../../utils/raidGroup");
+const { groupEvents } = require("../events/raidGroup");
 const discord = require("../discord/discord");
+const linkCheck = require("../discord/linkCheck");
 const { eventLang } = require("../discord/botLanguage");
 const { tr } = require("../../utils/i18n/botText");
 const logger = require("../../logger").child("softresStatus");
 
 const SOFTRES_ICON = "https://softres.it/apple-touch-icon.png";
 const SOFTRES_MISSING_PREFIX = "softres-missing";
+// A group card holds at most 8 raids: 8 link buttons (2 rows) + 8 "Who is missing?" (2 rows) ≤ 5 rows.
+const MAX_GROUP_RAIDS = 8;
 const SOFTRES_PING_PREFIX = "softres-ping";
 /** Signups that do not come to the raid. */
 const INACTIVE = new Set(["absence", "bench"]);
@@ -85,11 +102,16 @@ function charNames(entry) {
  * raider — names are every character a reserve may carry (slot/signup, the
  * signup's other characters, the profile's characters of the event's version).
  */
-function expectedRaiders(event, raw) {
+function lineupOf(event, raw) {
     const approved = approvedSetupOf(raw);
-    const entries = approved
-        ? approved.groups.flatMap((g) => g.slots || [])
-        : ((event && event.signUps) || []).filter((s) => !INACTIVE.has(signupStatus(s)));
+    if (approved) return approved.groups.flatMap((g) => g.slots || []);
+    // A raid of a group: who stands in this raid's draft. The bench stays out — it does not ride along.
+    if (inRaidGroup(raw)) return ((raw.setup && raw.setup.groups) || []).flatMap((g) => (g && g.slots) || []);
+    return ((event && event.signUps) || []).filter((s) => !INACTIVE.has(signupStatus(s)));
+}
+
+function expectedRaiders(event, raw) {
+    const entries = lineupOf(event, raw);
     const versionId = event ? versionOfEvent(event) : "";
     const byUser = new Map();
     for (const e of entries) {
@@ -242,6 +264,112 @@ function softresCardOpts(event, sr, status, { message = "", lang } = {}) {
     };
 }
 
+/** A raid's line on the group card: "**Raid 2** · [Zul'Aman 2](url) · Zul'Aman · Entered 8 / 10". */
+function groupLine(entry, l) {
+    const title = String(entry.title || "Softres").replace(/[[\]]/g, "").trim() || "Softres";
+    const url = linkCheck.externalLink(entry.sr.url);
+    const parts = [`**${tr(l, "Raid {n}", { n: entry.index })}**`, url ? `[${title}](${url})` : title];
+    const instances = instancesLine(entry.sr, entry.shown);
+    if (instances) parts.push(instances);
+    if (entry.shown && entry.shown.ok) parts.push(`${tr(l, "Entered")} ${entry.shown.filled} / ${entry.shown.expected}`);
+    return parts.join(" · ");
+}
+
+/**
+ * The options of discord.postLink/editLink for the ONE card of a raid group (#811):
+ * `entries` [{ eventId, index, title, sr, shown }] — the raids with a list, by index
+ * (at most 8, so at most two rows of link buttons and two of "Who is missing?").
+ * `event` is the group's first raid (kicker, start, colour, language).
+ */
+function groupCardOpts(event, entries, { message = "", lang } = {}) {
+    const l = lang || eventLang(event);
+    const start = Number(event && event.startTime) || 0;
+    const facts = [];
+    if (start) facts.push([tr(l, "Start"), `<t:${start}:d> <t:${start}:t> · <t:${start}:R>`]);
+    const amounts = new Set(entries.map((e) => Number((e.shown && e.shown.reserveLimit) || e.sr.amount || 0)));
+    const [amount] = [...amounts];
+    if (amounts.size === 1 && amount) facts.push([tr(l, "SR per player"), String(amount)]);
+    let color;
+    try { color = embedColor(event); } catch { color = undefined; }
+    const [first, ...rest] = entries;
+    const links = rest.map((e) => new ButtonBuilder()
+        .setLabel(tr(l, "Softres Raid {n}", { n: e.index })).setStyle(ButtonStyle.Link).setURL(e.sr.url));
+    const missing = entries.filter((e) => e.shown && e.shown.ok).map((e) => new ButtonBuilder()
+        .setCustomId(`${SOFTRES_MISSING_PREFIX}:${e.eventId}`)
+        .setLabel(tr(l, "Who is missing? (Raid {n})", { n: e.index }))
+        .setStyle(ButtonStyle.Secondary));
+    // "Who is missing?" in rows of their own, under the links.
+    const rows = [];
+    for (let i = 0; i < missing.length; i += 5) rows.push(new ActionRowBuilder().addComponents(missing.slice(i, i + 5)));
+    const checkedAt = Math.max(0, ...entries.map((e) => Number(e.shown && e.shown.checkedAt) || 0));
+    return {
+        url: first.sr.url,
+        kicker: String((event && event.title) || "").trim(),
+        title: "Softres",
+        thumbnail: SOFTRES_ICON,
+        lines: entries.map((e) => groupLine(e, l)),
+        message,
+        facts,
+        color,
+        label: tr(l, "Softres Raid {n}", { n: first.index }),
+        buttons: [...links, ...rows],
+        note: checkedAt ? tr(l, "Last changed {time}", { time: `<t:${checkedAt}:R>` }) : "",
+    };
+}
+
+/**
+ * The lists one card shows: in a raid group of two or more raids every raid with a
+ * list, by index; else the event's own list. `{ lists: [{ eventId, index, title, sr }], primaryId }`.
+ */
+function cardLists(eventId) {
+    const id = String(eventId || "").trim();
+    const raw = id && eventStore.isOwnEventId(id) ? eventStore.getEvent(id) : null;
+    if (raw && inRaidGroup(raw)) {
+        const raids = groupEvents(raw);
+        if (raids.length > 1) {
+            const lists = raids
+                .map((r) => ({ eventId: String(r.id), index: raidIndexOf(r), title: r.title, sr: getEventSoftres(r.id) }))
+                .filter((e) => e.sr && e.sr.url)
+                .slice(0, MAX_GROUP_RAIDS);
+            return { lists, primaryId: String(raids[0].id) };
+        }
+    }
+    const sr = getEventSoftres(id);
+    return { lists: sr && sr.url ? [{ eventId: id, index: 1, title: raw && raw.title, sr }] : [], primaryId: id };
+}
+
+/** The raid of a group whose record holds the posted card: the first one with message ids. */
+function anchorOf(lists) {
+    return lists.find((e) => e.sr.postedChannelId && e.sr.postedMessageId) || null;
+}
+
+/**
+ * Read every list of a group card, one after the other. `given` — statuses read
+ * already (eventId → status), `override` — event fields of the route (eventId → event).
+ * `shown` is what the card shows: softres.it unreachable keeps the last count.
+ */
+async function readEntries(lists, { given = {}, override = {} } = {}) {
+    const out = [];
+    for (const l of lists) {
+        let status = given[l.eventId];
+        if (!status) {
+            const { event, raw } = resolveEvent(l.eventId);
+            const own = override[l.eventId];
+            const ev = (event || own) ? { ...(event || {}), ...(own || {}), id: l.eventId } : undefined;
+            status = await readStatus(l.eventId, { event: ev, raw, sr: l.sr });
+        }
+        const shown = status.reason === "fetch_failed" && l.sr.status && l.sr.status.ok ? { ...l.sr.status } : status;
+        out.push({ ...l, status, shown });
+    }
+    return out;
+}
+
+/** The group's first raid in its stored shape (kicker, start, colour, language of the card). */
+function cardEvent(primaryId, fallback) {
+    const { event } = resolveEvent(primaryId);
+    return event ? { ...event, id: primaryId } : fallback;
+}
+
 function rememberStatus(eventId, status) {
     setEventSoftresStatus(eventId, {
         ok: status.ok, filled: status.filled, expected: status.expected, missingKey: status.missingKey, checkedAt: status.checkedAt,
@@ -251,13 +379,17 @@ function rememberStatus(eventId, status) {
 /**
  * Post (or edit in place) the softres card of an event — the web's "Softres
  * posten". Reads softres.it fresh first. `event` is the route's own lookup (its
- * channel is trusted), `message` the orga's text. Returns `{ posted, edited, status }`;
- * throws when Discord refuses.
+ * channel is trusted), `message` the orga's text. Returns `{ posted, edited, status, group }`
+ * (`group`: the shared card of a raid group was posted or edited); throws when Discord refuses.
  */
-async function postSoftresCard({ eventId, event, message = "" }) {
+async function postSoftresCard({ eventId, event, message }) {
     const sr = getEventSoftres(eventId);
     if (!sr || !sr.url) throw new Error("Für dieses Event gibt es noch keine Softres-Liste.");
     const ev = { ...event, id: (event && event.id) || eventId };
+    const { lists, primaryId } = cardLists(eventId);
+    if (lists.length > 1) return postGroupCard(eventId, ev, lists, primaryId, message);
+    // no message given: the card keeps the text of its last post
+    if (message === undefined) message = sr.postedMessage || "";
     const status = await readStatus(eventId, { event: { ...(resolveEvent(eventId).event || {}), ...ev }, sr });
     // softres.it unreachable: post with the last known count (and its button) instead
     // of taking them away — like refreshSoftresCard; the stored count stays as it is.
@@ -277,7 +409,62 @@ async function postSoftresCard({ eventId, event, message = "" }) {
     }
     markEventSoftresPosted(eventId, { channelId: posted.channelId, messageId: posted.messageId, message });
     if (!unreachable) rememberStatus(eventId, status);
-    return { posted, edited: alreadyPosted, status };
+    return { posted, edited: alreadyPosted, status, group: false };
+}
+
+/** Remember the counts of a group card, except the ones softres.it did not answer. */
+function rememberEntries(entries) {
+    for (const e of entries) if (e.status.reason !== "fetch_failed") rememberStatus(e.eventId, e.status);
+}
+
+/**
+ * The group's card: edit it where it is (the anchor) or post it in the channel and
+ * keep the ids on the first raid with a list; the other raids forget a card of their own.
+ */
+async function postGroupCard(eventId, ev, lists, primaryId, message) {
+    const anchor = anchorOf(lists);
+    // no message given: the shared card keeps its text
+    if (message === undefined) message = (anchor && anchor.sr.postedMessage) || "";
+    const entries = await readEntries(lists, { override: { [eventId]: ev } });
+    const opts = groupCardOpts(cardEvent(primaryId, ev), entries, { message });
+    let posted;
+    if (anchor) {
+        try {
+            posted = await discord.editLink(anchor.sr.postedChannelId, anchor.sr.postedMessageId, opts);
+        } catch {
+            posted = await discord.postLink(ev.channelId, opts);
+        }
+    } else {
+        posted = await discord.postLink(ev.channelId, opts);
+    }
+    const target = anchor || lists[0];
+    markEventSoftresPosted(target.eventId, { channelId: posted.channelId, messageId: posted.messageId, message });
+    for (const l of lists) if (l.eventId !== target.eventId) clearEventSoftresPosted(l.eventId);
+    rememberEntries(entries);
+    const own = entries.find((e) => e.eventId === eventId);
+    return { posted, edited: Boolean(anchor), status: own ? own.status : null, group: true };
+}
+
+/**
+ * Edit a group's card once when any of its counts changed. `given` — statuses read
+ * already. `{ edited, statuses }` (eventId → status); nothing when no card is posted.
+ */
+async function refreshGroup(lists, primaryId, given = {}) {
+    const anchor = anchorOf(lists);
+    if (!anchor) return { edited: false, statuses: null };
+    const entries = await readEntries(lists, { given });
+    const statuses = Object.fromEntries(entries.map((e) => [e.eventId, e.status]));
+    const dirty = entries.some((e) => e.status.reason !== "fetch_failed" && changed(e.sr.status, e.status));
+    if (!dirty) return { edited: false, statuses };
+    try {
+        const opts = groupCardOpts(cardEvent(primaryId, { id: primaryId }), entries, { message: anchor.sr.postedMessage || "" });
+        await discord.editLink(anchor.sr.postedChannelId, anchor.sr.postedMessageId, opts);
+        rememberEntries(entries);
+        return { edited: true, statuses };
+    } catch (e) {
+        logger.warn(`softres group card of ${primaryId} not edited: ${e.message}`);
+        return { edited: false, statuses };
+    }
 }
 
 /** Whether the card shows something else now than the last stored count. */
@@ -291,9 +478,15 @@ function changed(before, status) {
 /**
  * Edit the posted card of an event when its count or missing names changed.
  * `status` — an already read one (the "Who is missing?" click). Returns the
- * status, or null when the event has no posted card. Never throws.
+ * status, or null when the event has no posted card. Never throws. A raid of a
+ * group edits the group's one card (every raid read, one edit at most).
  */
 async function refreshSoftresCard(eventId, { status } = {}) {
+    const { lists, primaryId } = cardLists(eventId);
+    if (lists.length > 1) {
+        const res = await refreshGroup(lists, primaryId, status ? { [String(eventId)]: status } : {});
+        return (res.statuses && res.statuses[String(eventId)]) || null;
+    }
     const sr = getEventSoftres(eventId);
     if (!sr || !sr.url || !sr.postedChannelId || !sr.postedMessageId) return null;
     const { event, raw } = resolveEvent(eventId);
@@ -322,10 +515,21 @@ function cardsInWindow(nowS = Math.floor(Date.now() / 1000)) {
     });
 }
 
-/** One pass of the job: the cards one after the other (1 vCPU, softres.it is not hammered). */
+/**
+ * One pass of the job: the cards one after the other (1 vCPU, softres.it is not
+ * hammered); a raid group's card once, with one edit at most.
+ */
 async function sweep() {
     let edited = 0;
+    const groupsDone = new Set();
     for (const sr of cardsInWindow()) {
+        const { lists, primaryId } = cardLists(sr.eventId);
+        if (lists.length > 1) {
+            if (groupsDone.has(primaryId)) continue;
+            groupsDone.add(primaryId);
+            if ((await refreshGroup(lists, primaryId)).edited) edited += 1;
+            continue;
+        }
         const before = sr.status;
         const now = await refreshSoftresCard(sr.eventId);
         if (now && now.reason !== "fetch_failed" && changed(before, now)) edited += 1;
@@ -352,7 +556,7 @@ function stopSoftresStatus() {
 
 module.exports = {
     SOFTRES_ICON, SOFTRES_MISSING_PREFIX, SOFTRES_PING_PREFIX,
-    nameKey, resolveEvent, expectedRaiders, matchReserves, readStatus, softresCardOpts,
+    nameKey, resolveEvent, expectedRaiders, matchReserves, readStatus, softresCardOpts, groupCardOpts, cardLists,
     postSoftresCard, refreshSoftresCard, cardsInWindow, sweep, startSoftresStatus, stopSoftresStatus,
     clearFetchCache, fetchRaidCached, FETCH_CACHE_MS,
 };

@@ -4,8 +4,8 @@ jest.mock("fs", () => require("../../helpers/memoryFs").memoryFs());
 const fs = require("fs");
 const {
     listEventSoftres, getEventSoftres, saveEventSoftres, setEventSoftresLink,
-    markEventSoftresPosted, setEventSoftresStatus, deleteEventSoftres,
-} = require("../../../src/stores/events/eventSoftresStore.js");
+    markEventSoftresPosted, setEventSoftresStatus, deleteEventSoftres, clearEventSoftresPosted,
+} =require("../../../src/stores/events/eventSoftresStore.js");
 
 beforeEach(() => {
     fs.__store.clear();
@@ -103,6 +103,23 @@ describe("stores/events/eventSoftresStore", () => {
             });
             expect(typeof saved.postedAt).toBe("number");
             expect(getEventSoftres("evt1")).toMatchObject({ postedChannelId: "c1", postedMessageId: "m1" });
+        });
+    });
+
+    describe("clearEventSoftresPosted (#811)", () => {
+        it("forgets the posted card but keeps the list", () => {
+            saveEventSoftres("evt1", { raidId: "abc", url: "https://softres.it/raid/abc" });
+            markEventSoftresPosted("evt1", { channelId: "c1", messageId: "m1", message: "Hi" });
+            const cleared = clearEventSoftresPosted("evt1");
+            expect(cleared).toMatchObject({ raidId: "abc", postedChannelId: "", postedMessageId: "", postedMessage: "", postedAt: 0 });
+            expect(getEventSoftres("evt1")).toMatchObject({ url: "https://softres.it/raid/abc", postedMessageId: "" });
+        });
+
+        it("returns null without a record or without a posted card", () => {
+            expect(clearEventSoftresPosted("evt1")).toBeNull();
+            saveEventSoftres("evt1", { raidId: "abc" });
+            expect(clearEventSoftresPosted("evt1")).toBeNull();
+            expect(clearEventSoftresPosted("")).toBeNull();
         });
     });
 

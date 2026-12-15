@@ -244,6 +244,7 @@ export default function SoftresModal({ ctx, open, onClose }: { ctx: RaidCtx; ope
                             <label htmlFor="rd-softres-msg">{t("raidModals.shared.message")} <span className="rd-muted">{t("raidModals.shared.optional")}</span></label>
                             <input id="rd-softres-msg" type="text" value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t("raidModals.softres.messagePlaceholder")} />
                         </div>
+                        {!!data.raidGroup && <p className="rd-muted rd-small" role="note">{t("raidModals.softres.groupHint")}</p>}
                         {posted && so.postedChannelId && so.postedMessageId && (
                             <a className="mlink rd-small" href={messageLink(data.guildId, so.postedChannelId, so.postedMessageId)} target="_blank" rel="noopener noreferrer">{t("raidModals.shared.openPosted")}</a>
                         )}
