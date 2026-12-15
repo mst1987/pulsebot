@@ -77,8 +77,10 @@ export function parseWclGuildLink(link: string, versions: WclVersionSite[]): Wcl
     const parts = url.pathname.split("/").filter(Boolean);
     if (parts[0] !== "guild") return { ok: false, error: "badPath" };
     if ((parts[1] || "").toLowerCase() === "id") {
-        if (!/^\d{1,12}$/.test(parts[2] || "")) return { ok: false, error: "badPath" };
-        return { ok: true, versionId: hits[0].id, wclGuildId: Number(parts[2]), site: `https://${host}` };
+        // positive, no leading zero, at most a GraphQL Int (int32) - like the server
+        const id = parts[2] || "";
+        if (!/^[1-9]\d{0,9}$/.test(id) || Number(id) > 2147483647) return { ok: false, error: "badPath" };
+        return { ok: true, versionId: hits[0].id, wclGuildId: Number(id), site: `https://${host}` };
     }
     const region = decoded(parts[1] || "").toUpperCase();
     const realm = decoded(parts[2] || "");
