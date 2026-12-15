@@ -375,11 +375,16 @@ const postPostSoftres = withUser(ORGA, async ({ body, req, res }) => {
     // Past raids included — the detail page is reachable for them too.
     const { found, categoryId, errorMessage, code } = await resolveEventForPost(req, eventId);
     if (errorMessage) return error(res, code === "not_found" ? 404 : 400, code, errorMessage);
-    const message = body.message !== undefined ? body.message : (sr.postedMessage || "");
+    // Without a message the card keeps its text (a raid group's: the one on its shared card).
+    const message = body.message;
     try {
         // The card reads softres.it fresh (softresStatus.js): "Signed up x / y" and "Who is missing?".
-        const { edited } = await postSoftresCard({ eventId, event: { ...found, categoryId: found.categoryId || categoryId }, message });
-        ok(res, { message: edited ? "Softres-Nachricht aktualisiert." : "Softres-Link in den Channel gepostet." });
+        // A raid of a raid group posts or edits the group's one card (#811).
+        const { edited, group } = await postSoftresCard({ eventId, event: { ...found, categoryId: found.categoryId || categoryId }, message });
+        const text = group
+            ? (edited ? "Gemeinsame Softres-Karte der Raid-Gruppe aktualisiert." : "Gemeinsame Softres-Karte der Raid-Gruppe gepostet.")
+            : (edited ? "Softres-Nachricht aktualisiert." : "Softres-Link in den Channel gepostet.");
+        ok(res, { message: text, group: Boolean(group) });
     } catch (e) {
         throw new AppError("post_failed", 500, e.message || "Posten fehlgeschlagen.");
     }

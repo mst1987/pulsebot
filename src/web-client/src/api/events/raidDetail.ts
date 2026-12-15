@@ -335,7 +335,7 @@ export function postRaidplanLink(
 
 export function postRaidSoftres(
     input: { event: string; message?: string },
-): Promise<{ message: string }> {
+): Promise<{ message: string; group?: boolean }> {
     return send("POST", "/api/raids/post-softres", input);
 }
 

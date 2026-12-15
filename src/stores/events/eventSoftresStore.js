@@ -21,17 +21,27 @@ function getEventSoftres(eventId) {
     return listEventSoftres().find((e) => e.eventId === id) || null;
 }
 
+const POSTED_FIELDS = ["postedChannelId", "postedMessageId", "postedMessage", "postedAt"];
+
 /**
  * Record (or replace) the softres list created for an event. Keyed by eventId so
- * re-creating just overwrites the previous link. Returns the saved record.
+ * re-creating just overwrites the previous link. The posted card (posted* fields)
+ * stays unless `data` sets it — a new list keeps editing the same message (#811,
+ * a raid group's card sits on its first raid, maybe before that raid had a list);
+ * the last count stays while the list is the same softres.it raid. Returns the saved record.
  */
 function saveEventSoftres(eventId, data = {}) {
     const id = String(eventId || "").trim();
     if (!id) return null;
-    const events = listEventSoftres().filter((e) => e.eventId !== id);
+    const all = listEventSoftres();
+    const prev = all.find((e) => e.eventId === id) || {};
+    const events = all.filter((e) => e.eventId !== id);
+    const posted = {};
+    for (const key of POSTED_FIELDS) posted[key] = Object.prototype.hasOwnProperty.call(data, key) ? data[key] : prev[key];
+    const raidId = String(data.raidId || "").trim();
     const saved = {
         eventId: id,
-        raidId: String(data.raidId || "").trim(),
+        raidId,
         token: String(data.token || "").trim(),
         url: String(data.url || "").trim(),
         editUrl: String(data.editUrl || "").trim(),
@@ -39,12 +49,14 @@ function saveEventSoftres(eventId, data = {}) {
         instances: Array.isArray(data.instances) ? data.instances.map(String) : [],
         amount: Number(data.amount || 1),
         hardReserveCount: Number(data.hardReserveCount || 0),
-        postedChannelId: String(data.postedChannelId || "").trim(),
-        postedMessageId: String(data.postedMessageId || "").trim(),
-        postedMessage: String(data.postedMessage || "").trim(),
-        postedAt: Number(data.postedAt || 0),
+        postedChannelId: String(posted.postedChannelId || "").trim(),
+        postedMessageId: String(posted.postedMessageId || "").trim(),
+        postedMessage: String(posted.postedMessage || "").trim(),
+        postedAt: Number(posted.postedAt || 0),
         createdAt: Date.now(),
     };
+    const status = Object.prototype.hasOwnProperty.call(data, "status") ? data.status : (prev.raidId === raidId ? prev.status : undefined);
+    if (status) saved.status = status;
     events.push(saved);
     store.write({ events });
     return saved;
@@ -54,11 +66,14 @@ function saveEventSoftres(eventId, data = {}) {
  * Record that the softres link was posted (or re-posted) as a Discord
  * message, so the event page can later edit that same message in place
  * instead of posting a new one every time. Called after
- * `discord.postLink`/`editLink`.
+ * `discord.postLink`/`editLink`. `create`: an event without a record gets one
+ * holding only the card — a raid group's first raid carries the group's card
+ * even without a list of its own (#811).
  */
-function markEventSoftresPosted(eventId, { channelId, messageId, message } = {}) {
+function markEventSoftresPosted(eventId, { channelId, messageId, message, create = false } = {}) {
     const id = String(eventId || "").trim();
     if (!id) return null;
+    if (create && !getEventSoftres(id)) saveEventSoftres(id, {});
     const events = listEventSoftres();
     const match = events.find((e) => e.eventId === id);
     if (!match) return null;
@@ -68,6 +83,21 @@ function markEventSoftresPosted(eventId, { channelId, messageId, message } = {})
         postedMessage: String(message || "").trim(),
         postedAt: Date.now(),
     });
+    store.write({ events });
+    return match;
+}
+
+/**
+ * Forget a posted card of an event (the message stays in Discord). A raid group
+ * shares ONE card (#811): when the group's card is posted, the other raids'
+ * records drop the ids of a card they posted on their own before.
+ */
+function clearEventSoftresPosted(eventId) {
+    const id = String(eventId || "").trim();
+    const events = listEventSoftres();
+    const match = events.find((e) => e.eventId === id);
+    if (!match || (!match.postedChannelId && !match.postedMessageId)) return null;
+    Object.assign(match, { postedChannelId: "", postedMessageId: "", postedMessage: "", postedAt: 0 });
     store.write({ events });
     return match;
 }
@@ -104,7 +134,9 @@ function setEventSoftresStatus(eventId, status = {}) {
 function setEventSoftresLink(eventId, { url, editUrl } = {}) {
     const id = String(eventId || "").trim();
     if (!id) return null;
-    const existing = getEventSoftres(id) || {};
+    // the last count stays only while the link points at the same softres.it raid (saveEventSoftres)
+    const existing = { ...(getEventSoftres(id) || {}) };
+    delete existing.status;
     const u = String(url || "").trim();
     const eu = String(editUrl || "").trim() || u;
     const raidMatch = u.match(/\/raid\/([a-zA-Z0-9]+)/);
@@ -130,5 +162,5 @@ function deleteEventSoftres(eventId) {
 
 module.exports = {
     listEventSoftres, getEventSoftres, saveEventSoftres, setEventSoftresLink,
-    markEventSoftresPosted, setEventSoftresStatus, deleteEventSoftres, useFile: store.useFile,
+    markEventSoftresPosted, clearEventSoftresPosted, setEventSoftresStatus, deleteEventSoftres, useFile: store.useFile,
 };

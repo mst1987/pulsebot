@@ -203,6 +203,7 @@
         "editList": "Liste bearbeiten",
         "editListSub": "Link mit Admin-Token",
         "messagePlaceholder": "z. B. Bitte bis Raidbeginn eintragen!",
+        "groupHint": "Raid-Gruppe: Es gibt eine gemeinsame Softres-Karte für alle Raids. Posten legt sie an oder aktualisiert sie, mit Link und „Wer fehlt?“ je Raid.",
         "noEdition": "Für die Spielversion dieses Events ist keine Softres-Edition eingerichtet (Einstellungen → Spielversion). Eine vorhandene Liste lässt sich unter „Link eintragen“ verknüpfen.",
         "off": "Softres ist für die Spielversion dieses Events ausgeschaltet (Einstellungen → Spielversion). Eine vorhandene Liste lässt sich unter „Link eintragen“ verknüpfen."
     }
