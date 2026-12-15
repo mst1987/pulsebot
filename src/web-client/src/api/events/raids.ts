@@ -287,8 +287,14 @@ export type UpdateRaidInput = Partial<EventPlanInput> & {
     continuationOf?: string;
 };
 
+/**
+ * PATCH /api/raids' answer. `notice`: saved, but with a caveat for the orga — e.g. the
+ * "Fortsetzung von" link rests because the raid moved into another raid ID; null otherwise.
+ */
+export type UpdateRaidResult = { id: string; messageError?: string | null; notice?: string | null };
+
 /** Edit an own (EventHelper) event with the same dialog (#261). */
-export function updateRaid(input: UpdateRaidInput): Promise<{ id: string; messageError?: string | null }> {
+export function updateRaid(input: UpdateRaidInput): Promise<UpdateRaidResult> {
     return send("PATCH", "/api/raids", input);
 }
 

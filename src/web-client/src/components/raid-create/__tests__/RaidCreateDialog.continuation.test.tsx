@@ -151,6 +151,28 @@ describe("Event bearbeiten: Fortsetzung von", () => {
         expect(screen.queryByLabelText(new RegExp(`^${esc(t("raidCreate.termin.continuation"))}`))).not.toBeInTheDocument();
     });
 
+    it("shows the server's notice after saving as a hint, not as an error", async () => {
+        const notice = "Fortsetzung von BT passt nicht mehr und wirkt nicht: andere Raid-ID";
+        vi.mocked(client.send).mockResolvedValue({ id: "b1", notice });
+        const user = userEvent.setup();
+        ctx = context({ ...EDIT_EVENT, continuationOf: "a1" });
+        const { onCreated } = await open();
+        await save(user, onCreated);
+        const hint = await screen.findByText(notice);
+        expect(hint.closest(".toast")).toHaveClass("toast-warn");
+        expect(screen.getByText(t("raidCreate.toast.saved")).closest(".toast")).toHaveClass("toast-ok");
+    });
+
+    it("shows no hint when the notice is null", async () => {
+        vi.mocked(client.send).mockResolvedValue({ id: "b1", notice: null });
+        const user = userEvent.setup();
+        const { onCreated } = await open();
+        await save(user, onCreated);
+        await screen.findByText(t("raidCreate.toast.saved"));
+        expect(document.querySelector(".toast-warn")).toBeNull();
+        expect(document.querySelectorAll(".toast")).toHaveLength(1);
+    });
+
     it("never asks for candidates when creating an event", async () => {
         ctx = context(null);
         await open("");

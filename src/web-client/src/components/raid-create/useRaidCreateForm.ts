@@ -362,6 +362,8 @@ export function useRaidCreateForm({ open, sourceId, editEventId, onCreated }: {
                 const r = await updateRaid({ id: editEventId, title, date, time, leaderId, description, ...planBody(plan), voiceChannelId, voicePlan, ...continuation });
                 if (r.messageError) toast(t("raidCreate.toast.savedWithError", { error: r.messageError }), "err");
                 else toast(t("raidCreate.toast.saved"));
+                // saved, but with a caveat (the continuation link rests): a hint, not an error
+                if (r.notice) toast(r.notice, "warn");
             } else {
                 const where = channelMode === "clone" && sourceEvent
                     ? { sourceEventId: sourceEvent.id, channelName }
