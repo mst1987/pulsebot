@@ -32,6 +32,8 @@
         "lootOriginCategory": "Same as the category ({category}).",
         "lootTip": "Loot system: {label}",
         "noTitle": "(untitled)",
+        "continuationOf": "Continues",
+        "continuationTip": "Same raid ID as {title}",
         "timeUnit": "server time",
         "cancelledTip": "Cancelled",
         "cancelled": "cancelled",

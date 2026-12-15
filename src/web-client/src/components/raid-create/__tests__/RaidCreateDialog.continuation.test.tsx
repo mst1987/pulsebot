@@ -62,7 +62,7 @@ beforeEach(() => {
     vi.mocked(client.send).mockReset();
     vi.mocked(client.get).mockImplementation((path: string) => {
         if (path.startsWith("/api/raids/new")) return Promise.resolve(ctx);
-        if (path === "/api/raids/b1/continuation-candidates") return Promise.resolve({ candidates });
+        if (path === "/api/raids/continuation-candidates?id=b1") return Promise.resolve({ candidates });
         if (path.startsWith("/api/raids/channel-name?")) return Promise.resolve({ name: "bt-di-16-12", label: "", design: "" });
         return Promise.reject({ code: "not_mocked", message: path });
     });
@@ -92,7 +92,7 @@ async function save(user: ReturnType<typeof userEvent.setup>, onCreated: () => v
 describe("Event bearbeiten: Fortsetzung von", () => {
     it("loads the candidates on open and offers Keine plus each raid, with its raid number", async () => {
         await open();
-        expect(client.get).toHaveBeenCalledWith("/api/raids/b1/continuation-candidates");
+        expect(client.get).toHaveBeenCalledWith("/api/raids/continuation-candidates?id=b1");
         const s = await waitFor(select);
         expect(s).toHaveValue("");
         const labels = [...s.options].map((o) => o.textContent);
@@ -139,7 +139,7 @@ describe("Event bearbeiten: Fortsetzung von", () => {
     it("hides the field without candidates and without a value", async () => {
         candidates = [];
         await open();
-        await waitFor(() => expect(client.get).toHaveBeenCalledWith("/api/raids/b1/continuation-candidates"));
+        await waitFor(() => expect(client.get).toHaveBeenCalledWith("/api/raids/continuation-candidates?id=b1"));
         expect(screen.queryByLabelText(new RegExp(`^${esc(t("raidCreate.termin.continuation"))}`))).not.toBeInTheDocument();
     });
 

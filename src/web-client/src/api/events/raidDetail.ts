@@ -180,6 +180,9 @@ export type RaidplanPostState = {
 /** The caller's rights on one raid (GET /api/raids/detail `viewer`, #729). */
 export type RaidViewerRights = { canOrga: boolean; canPlan: boolean; canSwitchPlan: boolean };
 
+/** Raid A that this raid continues in the same raid ID (GET /api/raids/detail `continuation`). */
+export type RaidContinuation = { id: string; title: string; startTime: number; raidNo: number };
+
 export type RaidDetailData = {
     event: RaidDetailEvent;
     /**
@@ -227,6 +230,8 @@ export type RaidDetailData = {
     ownSetup?: { status: "draft" | "approved"; changedSinceApproval: boolean; version: number; placed: number; size: number; bench: number; ok: boolean; approvedAt: number } | null;
     /** The raids of the event's raid group (#811) — the head links them; null outside a group. */
     raidGroup?: RaidGroup | null;
+    /** Raid A this raid continues in the same raid ID (startTime in seconds) — the head links it; null otherwise. */
+    continuation?: RaidContinuation | null;
     /** Wo die freigegebene Setup-Nachricht steht (#290), soweit die Leiste sie nennt. */
     ownSetupPost?: { channelId: string; messageId: string; version: number; dms: { total: number; sent: number; failed: number } | null } | null;
     attendanceRoleIds: string[];

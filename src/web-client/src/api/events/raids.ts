@@ -152,7 +152,7 @@ export type ContinuationCandidate = {
 
 /** The raids an own event can be the continuation of ("Fortsetzung von"). */
 export function getContinuationCandidates(eventId: string): Promise<{ candidates: ContinuationCandidate[] }> {
-    return get<{ candidates: ContinuationCandidate[] }>(`/api/raids/${encodeURIComponent(eventId)}/continuation-candidates`);
+    return get<{ candidates: ContinuationCandidate[] }>(`/api/raids/continuation-candidates?id=${encodeURIComponent(eventId)}`);
 }
 
 export type RaidCreateContext = {
