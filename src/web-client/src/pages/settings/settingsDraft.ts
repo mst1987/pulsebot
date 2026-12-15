@@ -27,6 +27,10 @@ export type Draft = {
     /** The log channels of the active server (#921); a channel without a version gets it from its category on save. */
     logChannels: LogChannelInput[];
     raidChannelId: string;
+    /** #1169 the active server's default channel for "Vielleicht" / "Absagen" (written by full admins only). */
+    signupNoteChannelId: string;
+    /** #1169 the active server's guild bank channel (written by full admins only). */
+    guildBankChannelId: string;
     categoryLootTool: Record<string, string>;
     categoryLootSystem: Record<string, string>;
     categorySignupSource: Record<string, EventSource>;
@@ -66,18 +70,16 @@ export type Draft = {
     hideOtherVersions: boolean;
     /** Language of the bot's public messages (default for every raider): what the active server gets. */
     botLanguage: "de" | "en";
-    /** The global default (#924); not edited through this field — without a server `botLanguage` is the default. */
+    /** The global default (#924); edited only under Bot & Verbund (#1169). */
     botLanguageDefault: "de" | "en";
     /** Whether the active server keeps its own bot language; off = it follows the default. */
     botLanguageOwn: boolean;
     /** The drawn pictures in bot messages (a test), every switch as a boolean: what the active server draws. */
     discordVisuals: Record<DiscordVisualKey, boolean>;
-    /** The global default of the pictures (#961); without a server `discordVisuals` is the default. */
+    /** The global default of the pictures (#961); edited only under Bot & Verbund (#1169). */
     discordVisualsDefault: Record<DiscordVisualKey, boolean>;
     /** Whether the active server keeps its own picture switches; off = it follows the default. */
     discordVisualsOwn: boolean;
-    /** "Neue Gildenrekorde posten" (Dungeon-Bestzeiten): off by default. */
-    dungeonRecords: { post: boolean; channelId: string };
     /** Settings per game version (#542), every version the server sent. */
     versionSettings: Record<string, VersionSettingsBlock>;
     /** The features switched off per version (#761, "Funktionen je Version"), sent inside versionSettings. */
@@ -85,10 +87,10 @@ export type Draft = {
 };
 
 /** The fields of the active server (#924) as the PATCH body names them. */
-export type ServerDefaultsBody = Partial<Pick<AdminConfig, "officerRoleId" | "applicationChannelId" | "raidDefaults">> & {
-    /** A language; `null` drops the active server's own value ("Standard verwenden"). Without a server: the default. */
+export type ServerDefaultsBody = Partial<Pick<AdminConfig, "officerRoleId" | "applicationChannelId" | "raidDefaults" | "signupNoteChannelId" | "guildBankChannelId">> & {
+    /** The active server's own language; `null` drops it ("Auf Standard zurücksetzen"). */
     botLanguage?: "de" | "en" | null;
-    /** #961 the picture switches, all three; `null` drops the active server's own ones. Without a server: the default. */
+    /** #961 the active server's own picture switches, all three; `null` drops them. */
     discordVisuals?: Record<DiscordVisualKey, boolean> | null;
 };
 
@@ -103,16 +105,31 @@ export function serverDefaultsChanges(saved: Draft, draft: Draft): ServerDefault
     if (draft.officerRoleId.trim() !== saved.officerRoleId.trim()) out.officerRoleId = draft.officerRoleId.trim();
     if (draft.applicationChannelId.trim() !== saved.applicationChannelId.trim()) out.applicationChannelId = draft.applicationChannelId.trim();
     if (draft.raidChannelId.trim() !== saved.raidChannelId.trim()) out.raidDefaults = { channelId: draft.raidChannelId.trim() };
+    if (draft.signupNoteChannelId.trim() !== saved.signupNoteChannelId.trim()) out.signupNoteChannelId = draft.signupNoteChannelId.trim();
+    if (draft.guildBankChannelId.trim() !== saved.guildBankChannelId.trim()) out.guildBankChannelId = draft.guildBankChannelId.trim();
+    // #1169: only the active server's own value; the default of all servers is
+    // edited under Bot & Verbund (defaultsChanges) and never sent from here.
     if (saved.botLanguageOwn && !draft.botLanguageOwn) out.botLanguage = null;
-    else if (draft.botLanguageOwn ? (!saved.botLanguageOwn || draft.botLanguage !== saved.botLanguage) : draft.botLanguage !== saved.botLanguage) {
-        // An own value on the active server, or — without a server, where nothing is own — the default.
+    else if (draft.botLanguageOwn && (!saved.botLanguageOwn || draft.botLanguage !== saved.botLanguage)) {
         out.botLanguage = draft.botLanguage;
     }
     const visualsChanged = DISCORD_VISUAL_KEYS.some((key) => draft.discordVisuals[key] !== saved.discordVisuals[key]);
     if (saved.discordVisualsOwn && !draft.discordVisualsOwn) out.discordVisuals = null;
-    else if (draft.discordVisualsOwn ? (!saved.discordVisualsOwn || visualsChanged) : visualsChanged) {
-        // the server's own switches, or - without a server - the default
+    else if (draft.discordVisualsOwn && (!saved.discordVisualsOwn || visualsChanged)) {
         out.discordVisuals = { ...draft.discordVisuals };
+    }
+    return out;
+}
+
+/** The defaults of all servers (#1169, Bot & Verbund › Spielversionen › Standardwerte) the draft changed. */
+export function defaultsChanges(saved: Draft, draft: Draft): {
+    botLanguageDefault?: "de" | "en";
+    discordVisualsDefault?: Record<DiscordVisualKey, boolean>;
+} {
+    const out: { botLanguageDefault?: "de" | "en"; discordVisualsDefault?: Record<DiscordVisualKey, boolean> } = {};
+    if (draft.botLanguageDefault !== saved.botLanguageDefault) out.botLanguageDefault = draft.botLanguageDefault;
+    if (DISCORD_VISUAL_KEYS.some((key) => draft.discordVisualsDefault[key] !== saved.discordVisualsDefault[key])) {
+        out.discordVisualsDefault = { ...draft.discordVisualsDefault };
     }
     return out;
 }
@@ -132,6 +149,8 @@ export function toDraft(config: AdminConfig, guildId = ""): Draft {
         categoryRoles: config.categoryRoles || {},
         logChannels: (guildId && config.serverSettings?.[guildId]?.logChannels) || [],
         raidChannelId: config.raidDefaults?.channelId || "",
+        signupNoteChannelId: config.signupNoteChannelId || "",
+        guildBankChannelId: config.guildBankChannelId || "",
         categoryLootTool: config.categoryLootTool || {},
         categoryLootSystem: config.categoryLootSystem || {},
         categorySignupSource: config.categorySignupSource || {},
@@ -166,7 +185,6 @@ export function toDraft(config: AdminConfig, guildId = ""): Draft {
         discordVisuals: discordVisualsOf(config.discordVisuals),
         discordVisualsDefault: discordVisualsOf(config.discordVisualsDefault || config.discordVisuals),
         discordVisualsOwn: config.discordVisualsOwn === true,
-        dungeonRecords: { post: config.dungeonRecords?.post === true, channelId: config.dungeonRecords?.channelId || "" },
         versionSettings: Object.fromEntries(Object.entries(config.versionSettings || {}).map(([id, block]) => [id, blockOf(block)])),
         versionDisabled: disabledFromConfig(config.versionSettings),
     };

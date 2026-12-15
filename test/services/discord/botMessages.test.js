@@ -21,6 +21,7 @@ jest.mock("../../../src/services/discord/linkCheck", () => ({
 jest.mock("../../../src/services/categories/categoryNames", () => ({ listKnownCategories: () => [{ id: "c1", name: "TBC" }] }));
 jest.mock("../../../src/stores/discord/orgaHubStore", () => ({ listHubs: () => mockData.hubs || [] }));
 jest.mock("../../../src/stores/events/availabilityStore", () => ({ listPanels: () => mockData.panels || [] }));
+jest.mock("../../../src/stores/events/raidHubStore", () => ({ listHubs: (g) => (mockData.raidHubs || []).filter((h) => !g || h.guildId === g) }));
 jest.mock("../../../src/stores/events/raidOverviewStore", () => ({ listOverviews: () => mockData.overviews || [] }));
 // Keyed per link "from:to" (#892); a pre-#892 record still sits under the source alone (`legacyKey`).
 jest.mock("../../../src/stores/discord/talkOverviewStore", () => ({
@@ -85,6 +86,17 @@ describe("collect", () => {
         expect(list.map((m) => m.kind)).toEqual(["orgaHub", "availability", "raidOverview", "roleMessage", "addonCenter", "recruitment"]);
         expect(list.find((m) => m.kind === "recruitment").title).toBe("bewerbung");
         expect(collect("", SERVERS)).toEqual([]);
+    });
+
+    it("takes a shared raid hub as a raid hub with its name, not the one of another server", () => {
+        mockData.raidHubs = [
+            { id: "h0123456789ab", name: "PuG", guildId: EVENT, channelId: CH, messageId: msg(3) },
+            { id: "h0123456789ac", name: "Fremd", guildId: OTHER, channelId: CH, messageId: msg(4) },
+            { id: "h0123456789ad", name: "Entwurf", guildId: EVENT, channelId: "", messageId: "" },
+        ];
+        const list = collect(EVENT, SERVERS);
+        expect(list).toHaveLength(1);
+        expect(list[0]).toMatchObject({ kind: "availability", kindLabel: "Raid-Zentrale", title: "PuG", categoryId: "", messageId: msg(3) });
     });
 
     // #897: an old entry without guildId belongs to the first server, its side no longer counts

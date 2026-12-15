@@ -141,10 +141,10 @@ describe("filterOptions", () => {
 });
 
 describe("loadFilterOptions / warmFilterNames", () => {
-    it("asks Discord for the leaders on the scope's servers first, and not where nothing is asked", async () => {
-        raid(0, LEAD1);
+    it("asks Discord for the leaders on the scope's servers first, and not where nobody leads", async () => {
         await loadFilterOptions(PUGS, { now: NOW });
         expect(discord.resolveUserNames).not.toHaveBeenCalled();
+        raid(0, LEAD1);
         raid(2, LEAD2);
         discord.resolveUserNames.mockImplementationOnce(async () => {
             mockMembers.g1.set(LEAD2, { displayName: "Joe" });
@@ -153,6 +153,19 @@ describe("loadFilterOptions / warmFilterNames", () => {
         const found = await loadFilterOptions(PUGS, { now: NOW });
         expect(discord.resolveUserNames).toHaveBeenCalledWith("g1", expect.arrayContaining([LEAD1, LEAD2]), { waitMs: 1500 });
         expect(found.leaders.map((l) => l.name)).toEqual(["Devihra", "Joe"]);
+    });
+
+    it("names a single leader too, though there is nothing to choose between (the picker always shows the leaders)", async () => {
+        raid(0, LEAD2);
+        raid(7, LEAD2);
+        expect(options().useful).toBe(false);
+        discord.resolveUserNames.mockImplementationOnce(async () => {
+            mockMembers.g1.set(LEAD2, { displayName: "Joe" });
+            return {};
+        });
+        const found = await loadFilterOptions(PUGS, { now: NOW });
+        expect(discord.resolveUserNames).toHaveBeenCalledWith("g1", [LEAD2], { waitMs: 1500 });
+        expect(found.leaders).toEqual([{ id: LEAD2, name: "Joe" }]);
     });
 
     it("goes on without Discord's answer", async () => {

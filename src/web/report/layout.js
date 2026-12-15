@@ -63,7 +63,8 @@ ${body}
 (function(){try{var t=localStorage.getItem("eh-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}})();
 </script>
 <link rel="stylesheet" href="${assetUrl("report.css")}">
-<link rel="stylesheet" href="${assetUrl("report-version.css")}">${opts.extraStyle ? `
+<link rel="stylesheet" href="${assetUrl("report-version.css")}">${opts.extraCss ? `
+<link rel="stylesheet" href="${assetUrl(opts.extraCss)}">` : ""}${opts.extraStyle ? `
 <style>
 ${opts.extraStyle}
 </style>` : ""}
@@ -94,7 +95,7 @@ function publicBar(user) {
  * admins, the public header + centered column for everyone else.
  * @param {object} opts { user, body, crumbs } — crumbs are only used by the admin chrome.
  */
-function shellPage(title, { user, body, crumbs = [] }) {
+function shellPage(title, { user, body, crumbs = [], extraCss = "" }) {
     if (user && user.isAdmin) {
         const chrome = renderAdminChrome({
             user,
@@ -104,9 +105,9 @@ function shellPage(title, { user, body, crumbs = [] }) {
             actions: themeToggleBtn(),
             esc,
         });
-        return layout(title, chrome, { bare: true, extraStyle: CHROME_STYLE });
+        return layout(title, chrome, { bare: true, extraStyle: CHROME_STYLE, extraCss });
     }
-    return layout(title, `${publicBar(user)}${body}`);
+    return layout(title, `${publicBar(user)}${body}`, { extraCss });
 }
 
 // Login state for the public header. Admins never see this — they get the admin

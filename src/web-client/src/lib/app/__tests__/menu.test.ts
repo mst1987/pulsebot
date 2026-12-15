@@ -76,25 +76,20 @@ describe("menu entries behind a plan feature (#1080)", () => {
 });
 
 describe("menu entries behind a game-version feature", () => {
-    const dungeons = MENU.find((e) => e.id === "dungeons")!;
+    // no entry asks for one today: a test entry
+    const versioned = { ...MENU.find((e) => e.id === "roster")!, versionFeature: "wowheadLinks" };
 
-    it("asks Dungeon-Bestzeiten for the feature dungeonTimes", () => {
-        expect(dungeons.versionFeature).toBe("dungeonTimes");
+    it("has no real entry asking for one", () => {
+        expect(MENU.filter((e) => e.versionFeature)).toEqual([]);
     });
 
     it("hides the entry while the feature is on for no version, shows it while on for one", () => {
-        expect(mayOpen({ ...everyArea, versionFeatures: [] }, dungeons)).toBe(false);
-        expect(mayOpen({ id: "1", name: "A", isAdmin: true, access: {}, versionFeatures: [] }, dungeons)).toBe(false);
-        expect(mayOpen({ ...everyArea, versionFeatures: ["dungeonTimes"] }, dungeons)).toBe(true);
+        expect(mayOpen({ ...everyArea, versionFeatures: [] }, versioned)).toBe(false);
+        expect(mayOpen({ id: "1", name: "A", isAdmin: true, access: {}, versionFeatures: [] }, versioned)).toBe(false);
+        expect(mayOpen({ ...everyArea, versionFeatures: ["wowheadLinks"] }, versioned)).toBe(true);
         // a session without the list hides nothing; an entry without the field is left alone
-        expect(mayOpen(everyArea, dungeons)).toBe(true);
+        expect(mayOpen(everyArea, versioned)).toBe(true);
         expect(mayOpen({ ...everyArea, versionFeatures: [] }, MENU.find((e) => e.id === "roster")!)).toBe(true);
-    });
-
-    it("leaves it out of the Roster family's rail while it is hidden", () => {
-        const ids = (u: SessionUser) => menuLines(u).find((l) => l.top.id === "roster")!.hrefs;
-        expect(ids({ ...everyArea, versionFeatures: ["dungeonTimes"] })).toContain("/roster/dungeons");
-        expect(ids({ ...everyArea, versionFeatures: [] })).not.toContain("/roster/dungeons");
     });
 });
 
@@ -121,7 +116,7 @@ describe("Alle Server › Einstellungen (#957)", () => {
 
 describe("version-neutral pages (#742)", () => {
     it("are Kanaele, Rollen, Rollen-Nachrichten, both Einstellungen, Systemstatus, Befehle and Vermerke - the one list; every other page follows the version", () => {
-        expect(MENU.filter((e) => e.neutral).map((e) => e.id).sort()).toEqual(["channels", "commandStats", "discordOverview", "members", "roleMessages", "serverRoles", "settings", "settingsAll", "system", "vermerke"]);
+        expect(MENU.filter((e) => e.neutral).map((e) => e.id).sort()).toEqual(["channels", "commandStats", "discordOverview", "members", "roleMessages", "serverRoles", "settings", "settingsAll", "system", "twitch", "vermerke"]);
     });
 
     it("count an addon's detail page as neutral, while the page Addons itself follows the version", () => {

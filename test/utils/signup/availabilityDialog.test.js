@@ -7,8 +7,14 @@ const { tempStoreFile } = require("../../helpers/tempStore");
 
 const ANNA = "200000000000000001";
 const SESSIONS_FILE = tempStoreFile("eh-availability-dialog-sessions.json");
-const embedOf = (payload) => payload.embeds[0].data || payload.embeds[0];
-const ids = (payload) => payload.components.flatMap((r) => r.components.map((c) => c.data.custom_id));
+const { asEmbed, cardButtons, isCardPayload } = require("../../helpers/card");
+
+const embedOf = asEmbed;
+const controls = (payload) => cardButtons(payload);
+const ids = (payload) => controls(payload).map((c) => c.custom_id);
+const control = (payload, id) => controls(payload).find((c) => c.custom_id === id);
+const boxOf = (payload) => (typeof payload.components[0].toJSON === "function" ? payload.components[0].toJSON() : payload.components[0]);
+const rowCount = (payload) => boxOf(payload).components.map((c) => (typeof c.toJSON === "function" ? c.toJSON() : c)).filter((c) => c.type === 1).length;
 
 beforeAll(() => {
     profiles.useFile(tempStoreFile("eh-availability-dialog.json"));
@@ -115,7 +121,7 @@ describe("Auswahl, Liste, Ergebnis", () => {
         expect(embedOf(payload).description).toContain("Reason: Urlaub");
         expect(embedOf(payload).description).toContain("(2 of 2)");
         expect(embedOf(payload).description).toContain("Raids created later in this period sign you off automatically.");
-        const select = payload.components[0].components[0].toJSON();
+        const select = control(payload, "availability:0a1b2c3d:r");
         expect(select.max_values).toBe(2);
         expect(select.min_values).toBe(0);
         expect(select.options.every((o) => o.default)).toBe(true);
@@ -136,7 +142,7 @@ describe("Auswahl, Liste, Ergebnis", () => {
             series: [{ id: "cat1", name: "Kara", weekdays: [4, 6], time: "19:30" }, { id: "cat2", name: "", weekdays: [], time: "" }],
         };
         const session = { kind: "absence", from: "2030-03-17", to: "2030-03-20", selected: null };
-        const pick = (payload, action) => payload.components.map((r) => r.components[0].toJSON()).find((c) => c.custom_id === `availability:0a1b2c3d:${action}`);
+        const pick = (payload, action) => control(payload, `availability:0a1b2c3d:${action}`);
 
         it("zeigt beide Auswahlfelder vor den Raids, nichts gewählt = alle", () => {
             const payload = dialog.pickerPayload("0a1b2c3d", session, raids, { lang: "de", filters });
@@ -165,19 +171,22 @@ describe("Auswahl, Liste, Ergebnis", () => {
             expect(embedOf(up).description).toContain("Raids created later sign you up automatically when they fit: **Thu**.");
         });
 
-        it("fragt nicht, wo es nichts zu wählen gibt, und ohne Leiter und Serien nur nach den Tagen", () => {
-            expect(ids(dialog.pickerPayload("0a1b2c3d", session, raids, { filters: { ...filters, useful: false } }))).toHaveLength(3);
+        it("zeigt Tage und Leiter/Serien immer, ohne Leiter und Serien nur die Tage", () => {
+            expect(ids(dialog.pickerPayload("0a1b2c3d", session, raids, { filters: { ...filters, useful: false } }))).toEqual(["d", "w", "r", "save", "x"].map((a) => `availability:0a1b2c3d:${a}`));
+            expect(ids(dialog.pickerPayload("0a1b2c3d", session, raids, {}))).toEqual(["r", "save", "x"].map((a) => `availability:0a1b2c3d:${a}`));
             expect(ids(dialog.pickerPayload("0a1b2c3d", session, raids, { filters: { useful: true, leaders: [], series: [] } }))).toEqual(["d", "r", "save", "x"].map((a) => `availability:0a1b2c3d:${a}`));
         });
 
-        it("behält das Gewählte unter den 25 Optionen und bleibt bei fünf Zeilen", () => {
+        it("behält das Gewählte unter den 25 Optionen und bleibt bei sechs Zeilen", () => {
             profiles.addCharacter(ANNA, { name: "Zibbo", className: "Priest", specs: [{ key: "Priest-Holy", gear: "ready" }] });
             const leaders = Array.from({ length: 30 }, (_, i) => ({ id: `l${i}`, name: `Leiter ${i}` }));
-            const payload = dialog.pickerPayload("0a1b2c3d", { ...session, kind: "presence", filter: { leaderIds: ["l29"] } }, raids, { profile: profiles.getProfile(ANNA), filters: { ...filters, leaders } });
+            const categories = [{ id: "c1", name: "TBC" }, { id: "c2", name: "Forever" }];
+            const payload = dialog.pickerPayload("0a1b2c3d", { ...session, kind: "presence", filter: { leaderIds: ["l29"] } }, raids, { profile: profiles.getProfile(ANNA), filters: { ...filters, leaders }, categories });
             const who = pick(payload, "w");
             expect(who.options).toHaveLength(25);
             expect(who.options[0]).toMatchObject({ value: "l:l29", default: true });
-            expect(payload.components).toHaveLength(5);
+            expect(ids(payload)).toEqual(["c", "k", "d", "w", "r", "save", "x"].map((a) => `availability:0a1b2c3d:${a}`));
+            expect(rowCount(payload)).toBe(6);
         });
 
         it("liest die Werte der Auswahl", () => {
@@ -186,14 +195,72 @@ describe("Auswahl, Liste, Ergebnis", () => {
         });
     });
 
+    describe("Kategorien", () => {
+        const categories = [{ id: "c1", name: "╭・ TBC Montag" }, { id: "c2", name: "Forever" }, { id: "c3", name: "" }];
+        const base = { kind: "absence", from: "2030-03-17", to: "2030-03-20", selected: null };
+
+        it("bietet die Raid-Kategorien des Servers an, nichts gewählt = alle", () => {
+            const payload = dialog.pickerPayload("0a1b2c3d", { ...base, scope: [{ guildId: "g1", categoryIds: [] }] }, raids, { lang: "de", categories });
+            const k = control(payload, "availability:0a1b2c3d:k");
+            expect(k).toMatchObject({ placeholder: "Kategorien: alle", min_values: 0, max_values: 3 });
+            expect(k.options.map((o) => [o.value, o.label, o.default])).toEqual([["c1", "TBC Montag", false], ["c2", "Forever", false], ["c3", "c3", false]]);
+            expect(control(dialog.pickerPayload("0a1b2c3d", base, raids, { lang: "en", categories }), "availability:0a1b2c3d:k").placeholder).toBe("Categories: all");
+        });
+
+        it("hakt die Kategorien des Eintrags vor", () => {
+            const payload = dialog.pickerPayload("0a1b2c3d", { ...base, scope: [{ guildId: "g1", categoryIds: ["c2", "c3"] }] }, raids, { categories });
+            expect(control(payload, "availability:0a1b2c3d:k").options.filter((o) => o.default).map((o) => o.value)).toEqual(["c2", "c3"]);
+        });
+
+        it("lässt die Auswahl weg, wenn der Server höchstens eine Raid-Kategorie hat", () => {
+            expect(ids(dialog.pickerPayload("0a1b2c3d", base, raids, { categories: [categories[0]] }))).not.toContain("availability:0a1b2c3d:k");
+            expect(ids(dialog.pickerPayload("0a1b2c3d", base, raids, {}))).not.toContain("availability:0a1b2c3d:k");
+        });
+
+        it("ohne Kategorienliste keine Auswahl, auch ganz ohne Optionen", () => {
+            expect(ids(dialog.pickerPayload("0a1b2c3d", base, raids, { categories: null }))).not.toContain("availability:0a1b2c3d:k");
+            expect(ids(dialog.pickerPayload("0a1b2c3d", base, raids))).toEqual(["r", "save", "x"].map((a) => `availability:0a1b2c3d:${a}`));
+        });
+
+        it("ein Bereich ohne categoryIds hakt nichts vor", () => {
+            const payload = dialog.pickerPayload("0a1b2c3d", { ...base, scope: [{ guildId: "g1" }] }, raids, { categories });
+            expect(control(payload, "availability:0a1b2c3d:k").options.some((o) => o.default)).toBe(false);
+        });
+
+        it("bei mehr als 25 Kategorien kommen die vorgehakten zuerst, damit sie im Bereich bleiben", () => {
+            const many = Array.from({ length: 30 }, (_, i) => ({ id: `c${i}`, name: `Kategorie ${i}` }));
+            const payload = dialog.pickerPayload("0a1b2c3d", { ...base, scope: [{ guildId: "g1", categoryIds: ["c27", "c29"] }] }, raids, { categories: many });
+            const k = control(payload, "availability:0a1b2c3d:k");
+            expect(k.options).toHaveLength(25);
+            expect(k.max_values).toBe(25);
+            expect(k.options.slice(0, 3).map((o) => [o.value, o.default])).toEqual([["c27", true], ["c29", true], ["c0", false]]);
+        });
+
+        it("Raidleiter ohne Namen zeigen die ID, Filter ohne Serien nur die Raidleiter", () => {
+            const payload = dialog.pickerPayload("0a1b2c3d", base, raids, { filters: { useful: false, leaders: [{ id: "l7" }] } });
+            expect(control(payload, "availability:0a1b2c3d:w").options).toEqual([expect.objectContaining({ value: "l:l7", label: "l7" })]);
+            const onlySeries = dialog.pickerPayload("0a1b2c3d", base, raids, { filters: { useful: false, series: [{ id: "s1", name: "Kara", weekdays: [], time: "" }] } });
+            expect(control(onlySeries, "availability:0a1b2c3d:w").options.map((o) => o.value)).toEqual(["s:s1"]);
+        });
+
+        it("der Picker ist eine Karte: rot bei Abwesenheit, grün bei Anwesenheit", () => {
+            const away = dialog.pickerPayload("0a1b2c3d", base, raids, {});
+            const there = dialog.pickerPayload("0a1b2c3d", { ...base, kind: "presence" }, raids, {});
+            expect(isCardPayload(away)).toBe(true);
+            expect(away.embeds).toEqual([]);
+            expect(embedOf(away).title).toBe("Abwesenheit eintragen");
+            expect(embedOf(away).color).not.toBe(embedOf(there).color);
+        });
+    });
+
     it("Anwesenheit: Charakter-Auswahl mit dem gewählten als Vorgabe", () => {
         profiles.addCharacter(ANNA, { name: "Zibbo", className: "Priest", specs: [{ key: "Priest-Holy", gear: "ready" }] });
         const session = { kind: "presence", from: "2030-03-17", to: "2030-03-20", character: "Zibbo", characterKey: "zibbo", spec: "Priest-Holy", versionId: "tbc", selected: ["eh-b"] };
         const payload = dialog.pickerPayload("0a1b2c3d", session, raids, { profile: profiles.getProfile(ANNA), lang: "en" });
         expect(embedOf(payload).description).toContain("Character: **Zibbo** · Holy (TBC Anniversary)");
-        const chars = payload.components[0].components[0].toJSON();
+        const chars = control(payload, "availability:0a1b2c3d:c");
         expect(chars.options).toEqual([expect.objectContaining({ value: "zibbo|Priest-Holy", default: true })]);
-        const raidSelect = payload.components[1].components[0].toJSON();
+        const raidSelect = control(payload, "availability:0a1b2c3d:r");
         expect(raidSelect.options.map((o) => o.default)).toEqual([false, true]);
     });
 
@@ -217,7 +284,7 @@ describe("Auswahl, Liste, Ergebnis", () => {
         };
         const payload = dialog.listPayload([entry], { lang: "en", placeOf: (e) => (e.id === "e3" ? "Pulse" : "") });
         expect(embedOf(payload).description).toContain("✅ **There** · Mon 1 Apr 2030 · Pulse · Zibbo · Holy, Zibbowar · Protection");
-        const del = payload.components[0].components[0].toJSON();
+        const del = control(payload, "availability:del:");
         expect(del.options[0].description).toContain("Zibbowar · Protection");
     });
 
@@ -225,5 +292,10 @@ describe("Auswahl, Liste, Ergebnis", () => {
         const summary = { title: "Absence saved", description: "x" };
         expect(embedOf(dialog.savedPayload(summary, { kind: "absence", dm: true, lang: "en" })).description).toBe("x");
         expect(embedOf(dialog.savedPayload(summary, { kind: "absence", dm: false, lang: "en" })).description).toContain("could not send you a DM");
+        const away = dialog.savedPayload(summary, { kind: "absence", dm: true, lang: "en" });
+        const there = dialog.savedPayload(summary, { kind: "presence", dm: true, lang: "en" });
+        expect(isCardPayload(away)).toBe(true);
+        expect(embedOf(away).title).toBe("Absence saved");
+        expect(embedOf(away).color).not.toBe(embedOf(there).color);
     });
 });

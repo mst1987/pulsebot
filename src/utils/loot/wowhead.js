@@ -16,6 +16,7 @@ function branchFor(edition, path = "") {
     if (path) return String(path);
     if (edition === "classic") return "classic";
     if (edition === "wotlk") return "wotlk";
+    if (edition === "forever") return "forever";
     return "tbc";
 }
 

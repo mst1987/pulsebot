@@ -325,6 +325,18 @@ describe("web/pages/eventPublicPage", () => {
             expect(out).toMatch(/>Sign up</);
         });
 
+        it("the raid's orga gets a link into the setup editor, nobody else", () => {
+            const view = publicEventView(event(), signups(), { now: NOW });
+            const link = "href=\"/raids/detail?event=eh-1&amp;tab=setup\"";
+            const orga = render(view, { viewer: { loggedIn: true, isMember: null, canEditSetup: true } });
+            expect(orga).toContain(link);
+            expect(orga).toContain(">Edit setup</a>");
+            expect(render(view, { viewer: { loggedIn: true, isMember: null } })).not.toContain(link);
+            expect(render(view)).not.toContain("Edit setup");
+            // German by default
+            expect(render(view, { lang: "de", viewer: { loggedIn: true, canEditSetup: true } })).toContain(">Setup bearbeiten</a>");
+        });
+
         it("offers no sign-up once the raid is cancelled, closed or past its deadline", () => {
             for (const over of [{ status: "cancelled" }, { signupsClosed: true }, { signupDeadline: Math.floor(NOW / 1000) - 60 }]) {
                 const out = html(over);

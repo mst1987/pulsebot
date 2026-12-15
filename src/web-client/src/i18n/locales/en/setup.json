@@ -108,6 +108,7 @@
         "historyNone": "No raids and no loot yet.",
         "lastRaid": "last raid {date}",
         "noRaid": "no raids yet",
+        "historyOpen": "{count} open",
         "lastLoot": "last item {date}",
         "noLoot": "no loot",
         "preparation": "Enchants",
@@ -297,7 +298,7 @@
         "recreate": "Create again",
         "create": "Create",
         "addKey": "Add key",
-        "noKey": "Without an Anthropic key (Settings › Connections) there is no AI explanation.",
+        "noKey": "Without an Anthropic key (Bot & network › Credentials) there is no AI explanation.",
         "outdated": "for version {version} — outdated",
         "version": "Version {version}",
         "none": "No explanation for this setup yet."

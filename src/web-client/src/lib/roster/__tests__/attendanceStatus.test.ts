@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { switchLang } from "../../../test/i18n";
-import { EDIT_ORDER, STATUS_ORDER, countsAsPresent, countsForQuota, detailText, overrideLine, statusHint, statusLabel, statusLetter, statusOf, verdictText, verdictTip } from "../attendanceStatus";
+import { EDIT_ORDER, STATUS_ORDER, countsAsPresent, countsForQuota, detailText, isOpenNotInLog, nightStatusLabel, overrideLine, statusHint, statusLabel, statusLetter, statusOf, verdictText, verdictTip } from "../attendanceStatus";
 import { attendanceGrid } from "../attendanceGrid";
 import { member } from "../../../pages/roster/rosters.fixture";
 
@@ -54,6 +54,25 @@ describe("attendanceStatus (#677)", () => {
         // "Nicht angemeldet" · "keine Anmeldung" says the same twice: the tooltip explains the status instead
         expect(verdictTip({ status: "noSignup", detail: "noSignup" })).toBe(statusHint("noSignup"));
         expect(verdictTip({ status: "noShow" })).toBe(statusHint("noShow"));
+    });
+
+    it("asks the orga about a night signed up but not in the log - until a hand decides it", async () => {
+        const open = { status: "bench" as const, detail: "benchNotInLog", pending: "notInLog" };
+        expect(isOpenNotInLog(open)).toBe(true);
+        expect(nightStatusLabel(open)).toBe("Nicht im Log");
+        // only whoever may decide is asked to; everybody else reads it neutral
+        expect(verdictTip(open, { decide: true })).toBe("Angemeldet, aber nicht im Log. Zählt vorerst als Bench – bitte entscheiden.");
+        expect(verdictTip(open)).toBe("Angemeldet, aber nicht im Log. Zählt vorerst als Bench, noch nicht entschieden.");
+        const o = { status: "noShow" as const, reason: "", by: "1", byName: "Marc", at: Date.UTC(2026, 9, 9, 12) };
+        const decided = { ...open, status: "noShow" as const, override: o };
+        expect(isOpenNotInLog(decided)).toBe(false);
+        expect(nightStatusLabel(decided)).toBe(statusLabel("noShow"));
+        expect(verdictTip(decided)).toBe("von Hand: Nicht erschienen (Marc, 09.10.)");
+        expect(isOpenNotInLog({ status: "bench", detail: "benchNotInLog" })).toBe(false);
+        await switchLang("en");
+        expect(nightStatusLabel(open)).toBe("Not in log");
+        expect(verdictTip(open, { decide: true })).toBe("Signed up, but not in the log. Counts as bench for now – please decide.");
+        expect(verdictTip(open)).toBe("Signed up, but not in the log. Counts as bench for now, not decided yet.");
     });
 });
 

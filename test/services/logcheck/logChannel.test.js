@@ -431,6 +431,19 @@ describe("services/logcheck/logChannel — scanLogChannels", () => {
         expect(client.channels.fetch).toHaveBeenCalledWith("logch");
     });
 
+    it("skips a log intake: a scan only registers, an intake log needs its post into the raid's channel", async () => {
+        const intake = makeChannel({ id: "intakech", guildId: "g1", messages: [["m1", { content: "https://fresh.warcraftlogs.com/reports/IN1", embeds: [], components: [] }]] });
+        getConfig.mockReturnValue({ serverSettings: {
+            g1: { logChannels: [{ channelId: "intakech", versionId: "tbc", intake: true }, { channelId: "logch", versionId: "tbc" }] },
+        } });
+        const client = makeClient({ user: BOT, channels: [intake] });
+        discord.getClient.mockReturnValue(client);
+
+        expect(await scanLogChannels("g1")).toBe(0);
+        expect(client.channels.fetch.mock.calls.map((c) => c[0])).toEqual(["logch"]);
+        expect(logStore.saveLog).not.toHaveBeenCalled();
+    });
+
     it("visits every server's channels and the old global list without a guild", async () => {
         getConfig.mockReturnValue({
             serverSettings: { g1: { logChannels: [{ channelId: "logch", versionId: "" }] }, g2: { logChannels: [{ channelId: "otherch", versionId: "" }] } },

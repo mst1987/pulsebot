@@ -10,6 +10,7 @@ describe("utils/loot/wowhead", () => {
             expect(wowhead.branchFor("classic")).toBe("classic");
             expect(wowhead.branchFor("tbc")).toBe("tbc");
             expect(wowhead.branchFor("wotlk")).toBe("wotlk");
+            expect(wowhead.branchFor("forever")).toBe("forever");
             expect(wowhead.branchFor("unknown")).toBe("tbc");
             // a version's own Wowhead path (#542) wins over the edition
             expect(wowhead.branchFor("tbc", "forever")).toBe("forever");

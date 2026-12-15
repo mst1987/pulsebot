@@ -92,8 +92,6 @@ function channelPurposes(config) {
     for (const l of servers.links || []) {
         if (l && l.channelId) add("overview", "Raid-Übersicht", l.channelId, [...POST, "ReadMessageHistory"], { guildId: str(l.to) });
     }
-    const dungeon = config.dungeonRecords || {};
-    if (dungeon.post) add("dungeonRecords", "Dungeon-Bestzeiten", dungeon.channelId, POST);
     add("addonCenter", "Addon-Zentrale", addonCenterStore.getSettings().channelId, [...POST, "ReadMessageHistory"]);
     return out.filter((p) => p.channelId || p.required);
 }

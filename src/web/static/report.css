@@ -38,6 +38,7 @@
   --icon-blood:#d4707e; --icon-bronze:#c49a4c; --icon-arcane:#b690cc; --icon-fel:#6cb2a2;
   /* Discord's mark keeps its Blurple in both themes (brand rule) */
   --discord-blurple:#5865f2;
+  --twitch-purple:#9146ff;
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {

@@ -4,7 +4,10 @@
 // and the main menu folds nothing out any more (design "C · Schmale
 // Icon-Leiste"). On the Einstellungen page every per-category setting has one
 // home (the category matrix), and explanations sit in tooltips instead of hint
-// paragraphs. What the rail, the sections and the save bar do is tested in
+// paragraphs. The two settings pages (#1169) have their own grouped text list
+// instead of the rail (pages/settings/SettingsNav.tsx), which turns into a
+// wrapping row at the same breakpoint.
+// What the rail, the sections and the save bar do is tested in
 // src/web-client/src/components/ui/layout/__tests__/SectionRail.test.tsx, components/shell/__tests__/Shell.test.tsx,
 // lib/settings/__tests__/settingsSections.test.ts and pages/settings/__tests__/SettingsPage.sections.test.tsx;
 // the areas of Historie & Loot in pages/history/__tests__/HistoryPage.areas.test.tsx.
@@ -78,9 +81,18 @@ describe("the section rail and the main menu", () => {
 
     it("switches the settings section inside the page and keeps ?section= links working", () => {
         // a hint elsewhere links ?section=<id>; the page reads that param and remembers it
-        // #957: one page per scope (this server / Alle Server), each remembering its own section
-        expect(settingsSrc).toMatch(/usePersistedSearchParam\(\s*scope === "all" \? "settings-all-section" : "settings-section", "section",\s*scope === "all" \? "discordserver" : "berechtigungen", sectionParamIds\(scope\), true,/);
-        expect(settingsSrc).toContain("<SectionRail groups={navGroups} active={active} onSelect={setSection}");
+        // #957/#1169: one page per scope (Server-Einstellungen / Bot & Verbund), each remembering its own section
+        expect(settingsSrc).toMatch(/usePersistedSearchParam\(\s*scope === "all" \? "settings-all-section" : "settings-section", "section",\s*scope === "all" \? "verbund" : "zugang", sectionParamIds\(scope\), true,/);
+        expect(settingsSrc).toContain("<SettingsNav groups={navGroups} active={active} onSelect={setSection}");
+    });
+
+    it("gives the settings pages a text list beside the page that wraps into a row where the menu is a drawer (#1169)", () => {
+        const settings = cssParts(readClient("styles", "settings.css"));
+        const narrowSettings = settings.blocks["@media (max-width: 900px)"];
+        expect(settings.outside).toMatch(/\.snav-layout \{[^}]*grid-template-columns: 220px minmax\(0, 1fr\)/);
+        expect(narrowSettings).toMatch(/\.snav-layout \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+        expect(narrowSettings).toMatch(/\.snav-list \{[^}]*flex-direction: row; flex-wrap: wrap;/);
+        expect(settingsSrc).not.toContain("SectionRail");
     });
 
     it("puts the rail on the raid list and the raid plan's list pages, not on the raid detail or the plan editor", () => {
@@ -149,9 +161,9 @@ describe("the two page widths", () => {
         for (const dense of [".kp-page", ".rd-page", ".rp-templates"]) expect(list).not.toContain(dense);
     });
 
-    it("narrows the settings panel by its open section, except Berechtigungen and Kategorien", () => {
+    it("narrows the settings panel by its open section, except Zugang and Kategorien", () => {
         const list = narrow[1];
-        expect(list).toContain(".settings-panel:not([data-section=\"berechtigungen\"]):not([data-section=\"kategorien\"])");
+        expect(list).toContain(".settings-panel:not([data-section=\"zugang\"]):not([data-section=\"kategorien\"])");
         expect(settingsSrc).toContain("data-section={active}");
     });
 

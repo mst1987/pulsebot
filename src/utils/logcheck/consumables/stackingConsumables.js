@@ -30,6 +30,26 @@ function weaponState(player) {
     return NO_WEAPON_JUDGEMENT.has(player.type) ? null : false;
 }
 
+/** The temporary enchant id on the main hand (oil, stone, poison), or null. */
+function weaponEnchantOf(player) {
+    const weapon = (player.gear || []).find((g) => g && Number(g.slot) === 15 && Number(g.id) > 0);
+    const id = weapon && weapon.temporaryEnchant ? Number(weapon.temporaryEnchant) : 0;
+    return id > 0 ? id : null;
+}
+
+function noteUsed(map, guid, aura, up) {
+    const entry = map.get(guid) || { id: Number(guid), name: aura.name || "", icon: aura.abilityIcon || "", fights: new Set() };
+    for (const id of up) entry.fights.add(id);
+    map.set(guid, entry);
+}
+
+/** The auras of one kind, most worn first, each with the boss fights it was up in. */
+function usedList(map) {
+    return [...map.values()]
+        .map((e) => ({ ...e, fights: [...e.fights].sort((a, b) => a - b) }))
+        .sort((a, b) => b.fights.length - a.fights.length || a.id - b.id);
+}
+
 /**
  * The flask and food that the spec's guides do not name, with what they name first.
  * Only one that was up in at least half of the raider's boss fights (`denom`): a
@@ -64,6 +84,7 @@ function stackingPlayer(table, player, auras, bossFights, fightsOf, icons) {
     const worn = { flask: new Map(), elixir: new Map(), food: new Map() }; // aura id -> the fights it was up in
     const stats = new Map(); // fight id -> the stats its elixirs raise
     const present = new Set();
+    const used = { flask: new Map(), elixir: new Map(), food: new Map() }; // every aura worn, also an unknown food
     for (const aura of auras) {
         if (!aura.bands) continue;
         const up = fightsOf(aura.bands, bossFights);
@@ -74,6 +95,7 @@ function stackingPlayer(table, player, auras, bossFights, fightsOf, icons) {
         if (!kind) continue;
         if (aura.abilityIcon && !icons[ICON_OF_KIND[kind]]) icons[ICON_OF_KIND[kind]] = aura.abilityIcon;
         if (known && up.size) worn[kind].set(guid, new Set([...(worn[kind].get(guid) || []), ...up]));
+        if (up.size) noteUsed(used[kind], guid, aura, up);
         for (const id of up) {
             cov[kind].add(id);
             if (kind !== "elixir") continue;
@@ -90,7 +112,11 @@ function stackingPlayer(table, player, auras, bossFights, fightsOf, icons) {
         weaponOiled: weaponState(player),
         elixirAvg: denom ? Math.round((elixirs * 10) / denom) / 10 : 0,
         wrong: wrongOnes(table, player, worn, denom),
+        spec: String(player.icon || ""),
+        fights: [...present].sort((a, b) => a - b),
+        used: { flask: usedList(used.flask), elixir: usedList(used.elixir), food: usedList(used.food) },
+        weaponEnchant: weaponEnchantOf(player),
     };
 }
 
-module.exports = { stackingPlayer, weaponState };
+module.exports = { stackingPlayer, weaponState, weaponEnchantOf };

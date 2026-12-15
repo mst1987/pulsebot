@@ -4,7 +4,7 @@ describe("logcheck/bossUptimes analyzeBossUptimes", () => {
     test("computes per-boss debuff uptime percentages", async () => {
         const fights = {
             fights: [
-                { name: "Gruul", boss: 1, kill: true, start_time: 0, end_time: 100 },
+                { id: 7, name: "Gruul", boss: 1, kill: true, start_time: 0, end_time: 100 },
                 { name: "Trash", boss: 0, start_time: 100, end_time: 200 }, // ignored
             ],
         };
@@ -19,7 +19,7 @@ describe("logcheck/bossUptimes analyzeBossUptimes", () => {
         const out = await analyzeBossUptimes(wcl, "rep", fights);
         expect(out.rows).toHaveLength(1);
         expect(out.rows[0]).toMatchObject({
-            boss: "Gruul", kill: true, faerie: 80, expose: 0, jWisdom: 50, jLight: 0,
+            fightId: 7, boss: "Gruul", kill: true, faerie: 80, expose: 0, jWisdom: 50, jLight: 0,
         });
         expect(out.metrics.map((m) => m.key)).toEqual(["faerie", "expose", "jWisdom", "jLight"]);
         expect(wcl.getDebuffs).toHaveBeenCalledTimes(1); // only the boss fight

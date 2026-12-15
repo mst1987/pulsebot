@@ -8,7 +8,7 @@ const METRICS = [
 ];
 
 /**
- * @returns {Promise<null | { metrics: [{key,label}], rows: [{boss, kill, ...uptimes}] }>}
+ * @returns {Promise<null | { metrics: [{key,label}], rows: [{fightId, boss, kill, ...uptimes}] }>}
  */
 async function analyzeBossUptimes(wcl, reportId, fights) {
     const bossFights = (fights.fights || []).filter((f) => f.boss && f.boss > 0);
@@ -25,7 +25,7 @@ async function analyzeBossUptimes(wcl, reportId, fights) {
             continue;
         }
         const auras = (table && table.auras) || [];
-        const row = { boss: f.name, kill: !!f.kill };
+        const row = { fightId: f.id, boss: f.name, kill: !!f.kill };
         for (const m of METRICS) {
             let uptime = 0;
             for (const a of auras) {

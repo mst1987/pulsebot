@@ -1,7 +1,7 @@
 // POST /api/ingest/loot — the main endpoint the loot-sync companion tool talks to
 // (plus /api/ingest/raids for its raid list, /api/ingest/guildbank for guild
 // bank scans, /api/ingest/guildbank/handouts for the in-game hand-out list and
-// /api/ingest/levelhelper for the LevelHelper addon's dungeon runs).
+// /api/ingest/levelhelper, a silent placeholder since the dungeon best times are gone).
 //
 // Unlike every other /api/* route this one has no Discord session behind it: the
 // uploader runs unattended on a raidleader's PC and authenticates with a bearer
@@ -41,9 +41,6 @@ const { queueItemEmojiSync } = require("../../../services/guildbank/itemEmojis")
 const { GuildBankParseError } = require("../../../utils/guildbank/guildBankScan");
 const { handoutList, reportHandouts, HandoutReportError } = require("../../../services/guildbank/handouts");
 const { advanceWaitlist } = require("../../../services/signups/guildBank");
-const { ingestLevelHelper } = require("../../../services/dungeons/dungeonRuns");
-const { postNewRecords } = require("../../../services/dungeons/dungeonRecords");
-const { LevelHelperParseError } = require("../../../utils/dungeons/levelHelperUpload");
 
 /** The token behind the request, or null after sending the 401. */
 function requireToken(req, res) {
@@ -65,11 +62,10 @@ function requireToken(req, res) {
  * for a personal key (#1000), `[guildId]` for a server key (#994), null for an old key (the rules
  * from before #994). A personal key whose owner is orga nowhere (any more) gets the 403
  * `no_server` and `undefined` back - the caller stops.
- * `opts` go on to serversOfToken (`rolesOnly`: an upload tied to no server, #1072).
  * @returns {Promise<string[]|null|undefined>}
  */
-async function requireServers(token, res, opts) {
-    const servers = await (opts ? serversOfToken(token, opts) : serversOfToken(token));
+async function requireServers(token, res) {
+    const servers = await serversOfToken(token);
     if (Array.isArray(servers) && !servers.length) {
         error(res, 403, "no_server", "Dieser Schlüssel gilt gerade für keinen Server: Du bist auf keinem Server Orga.");
         return undefined;
@@ -649,31 +645,16 @@ async function ingestHandoutReport(req, res) {
 }
 
 /**
- * POST /api/ingest/levelhelper — the dungeon runs and achievement points of the
- * LevelHelper addon (format "levelhelper-runs" v1, utils/dungeons/levelHelperUpload.js),
- * same bearer-token auth as the loot upload. Anything that does not fit refuses
- * the whole request (400, the message names the field); the same run reported
- * again merges (services/dungeons/dungeonRuns.js). Answer:
- * `{ ok: true, versionId, runs: { added, merged, skipped }, characters: { updated } }`.
- * A new guild record is posted after the answer, when the setting is on.
+ * POST /api/ingest/levelhelper - silent placeholder: the dungeon best times are gone (13.12.2026),
+ * but the released sync app still uploads the LevelHelper runs every few minutes and would show an
+ * error on a 404. Same bearer-token auth as the loot upload; nothing is read, checked or stored.
+ * Answer: `{ ok: true, ignored: true }`.
+ * Remove once a sync app without the LevelHelper upload is released (docs/loot-import.md).
  */
 async function ingestLevelHelperRuns(req, res) {
     const token = requireToken(req, res);
     if (!token) return;
-    // the runs are not tied to a server, but a personal key whose owner is orga nowhere stops here;
-    // the server-admin rank does not count: it is no orga role and the runs are every server's (#1072)
-    if (await requireServers(token, res, { rolesOnly: true }) === undefined) return;
-    const body = await readJsonBody(req);
-    let result;
-    try {
-        result = ingestLevelHelper(body, { tokenName: token.name });
-    } catch (e) {
-        if (e instanceof LevelHelperParseError) return error(res, 400, "parse_failed", e.message);
-        throw e;
-    }
-    touchToken(token.id);
-    ok(res, { ok: true, versionId: result.versionId, runs: result.runs, characters: result.characters });
-    if (result.touched.length) postNewRecords({ versionId: result.versionId, touched: result.touched }).catch(() => {});
+    ok(res, { ok: true, ignored: true });
 }
 
 /**

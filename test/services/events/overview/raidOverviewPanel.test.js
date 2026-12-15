@@ -96,10 +96,20 @@ describe("services/events/overview/raidOverviewPanel", () => {
             expect(fillLine({}, 4, "en", n)).toBe("4 signed up");
         });
 
-        it("says full, and whether the waiting list takes more", () => {
-            expect(fillLine({ size: 10 }, 10, "en", n)).toBe("10 / 10 full");
-            expect(fillLine({ size: 10, overflow: "waitlist" }, 12, "en", n)).toBe("12 / 10 full · waiting list open");
-            expect(fillLine({ size: 10, overflow: "waitlist" }, 10, "de", n)).toBe("10 / 10 voll · Warteliste offen");
+        it("never says full: once the places are taken it counts the next raid from 0", () => {
+            expect(fillLine({ size: 20 }, 20, "en", n)).toBe("20 signed up · raid 2 0 / 20");
+            expect(fillLine({ size: 20 }, 29, "en", n)).toBe("29 signed up · raid 2 9 / 20");
+            expect(fillLine({ size: 10, overflow: "waitlist" }, 32, "en", n)).toBe("32 signed up · raid 4 2 / 10");
+            expect(fillLine({ size: 10 }, 16, "de", n)).toBe("16 angemeldet · 2. Raid 6 / 10");
+            expect(fillLine({ size: 10 }, 16, "de", n)).not.toMatch(/voll|full/);
+        });
+
+        it("says the setup stands once it is approved, before closed or how full", () => {
+            expect(fillLine({ size: 10, setupDone: true }, 16, "de", n)).toBe("Setup steht");
+            expect(fillLine({ size: 10, setupDone: true, signupsClosed: true }, 4, "en", n)).toBe("Setup ready");
+            const icons = { eh_ui_orgaapproved: { id: "9", name: "eh_ui_orgaapproved" } };
+            expect(fillLine({ size: 10, setupDone: true }, 10, "en", n, icons)).toBe("<:eh_ui_orgaapproved:9> Setup ready");
+            expect(fillLine({ size: 10, setupDone: true }, 10, "en", n, {})).toBe("Setup ready");
         });
 
         it("says closed when the orga closed the signup or the deadline passed", () => {
@@ -215,16 +225,32 @@ describe("services/events/overview/raidOverviewPanel", () => {
             expect(bar(24)).toBe(e("g").repeat(5));
         });
 
-        it("is orange when full", () => {
-            expect(bar(25)).toBe(e("o").repeat(5));
-            expect(bar(30)).toBe(e("o").repeat(5));
+        it("opens a new bar for the next raid once the places are taken, the full one stays green", () => {
+            const full = e("g").repeat(5);
+            expect(bar(25)).toBe(`${full} ${e("e").repeat(5)}`);
+            expect(bar(30)).toBe(`${full} ${e("n") + e("e").repeat(4)}`);
+            expect(bar(38)).toBe(`${full} ${e("g").repeat(3) + e("e").repeat(2)}`);
+            expect(bar(50)).toBe(`${full} ${full} ${e("e").repeat(5)}`);
+        });
+
+        it("draws at most three bars: two full ones and the raid being filled", () => {
+            const full = e("g").repeat(5);
+            // 80 / 25: three raids full, the fourth has 5 - two full bars shown, then the fourth's
+            expect(bar(80)).toBe(`${full} ${full} ${e("n") + e("e").repeat(4)}`);
+            expect(bar(80).split(" ")).toHaveLength(3);
+        });
+
+        it("has no bar once the setup stands", () => {
+            expect(fillBar({ size: 25, setupDone: true }, 13, emojis)).toBe("");
+            expect(fillBar({ size: 25, setupDone: true }, 30, emojis)).toBe("");
         });
 
         it("has no bar without a size, and falls back to unicode without the emojis", () => {
             expect(fillBar({}, 4, emojis)).toBe("");
-            expect(fillBar({ size: 25 }, 25, {})).toBe("🟧🟧🟧🟧🟧");
+            expect(fillBar({ size: 25 }, 24, {})).toBe("🟩🟩🟩🟩🟩");
             expect(fillBar({ size: 25 }, 13, {})).toBe("🟩🟩🟩▫️▫️");
             expect(fillBar({ size: 25 }, 1, {})).toBe("⬜▫️▫️▫️▫️");
+            expect(fillBar({ size: 20 }, 29, {})).toBe("🟩🟩🟩🟩🟩 🟩🟩▫️▫️▫️");
         });
 
         it("goes before the fill line, and the small icons before time, leader and ID", () => {
@@ -323,6 +349,20 @@ describe("services/events/overview/raidOverviewPanel", () => {
             const tomorrow = build(events(), { weekStrip: true, now: NOW + 86400000 });
             expect(tomorrow.images[0].svg).not.toBe(a.images[0].svg);
             expect(payloadHash(tomorrow, "en")).not.toBe(payloadHash(a, "en"));
+        });
+
+        it("draws every raid of the ID in its picture, also those the text cut off as \"+n more raids\"", () => {
+            // 16 raids this ID: the text lists at most MAX_RAIDS, the picture all of them
+            const many = Array.from({ length: 16 }, (_, i) => raid(`r${i}`, `2026-10-${i < 8 ? 17 : 18}T${String(12 + (i % 8)).padStart(2, "0")}:00:00`,
+                { instanceIds: [i === 15 ? "ssc" : "kara"], size: 10 }));
+            const payload = build(many, { weekStrip: true });
+            expect(shownRaids({ categoryName: "🔥 PUG Raids", events: many, now: NOW, lang: "en", attending }).length).toBeLessThan(16);
+            expect(texts(payload)).toMatch(/\+\d+ more raids/);
+            const alt = nodes(payload).find((n) => n.type === 12).items[0].description;
+            expect(alt.match(/ 0\/10/g)).toHaveLength(16);
+            // the last raid of Sunday is one the text left out - it is in the picture
+            expect(alt).toContain("Sun 18.10. SSC 0/10");
+            expect(payload.images[0].svg).toContain(">+7<");
         });
 
         it("stays within Discord's 40 components with pictures on", () => {

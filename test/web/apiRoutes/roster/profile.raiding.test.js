@@ -25,7 +25,6 @@ const { getConfig } = require("../../../../src/stores/settings/settingsStore");
 const profiles = require("../../../../src/stores/roster/raiderProfileStore");
 const rosterStore = require("../../../../src/stores/roster/rosterStore");
 const lootStore = require("../../../../src/stores/loot/lootStore");
-const dungeonRuns = require("../../../../src/stores/roster/dungeonRunStore");
 const { tempStoreFile } = require("../../../helpers/tempStore");
 const { get } = routerClient(require("../../../../src/web/apiRoutes/roster/profile"));
 
@@ -37,7 +36,6 @@ beforeAll(() => {
     profiles.useFile(tempStoreFile("prr-profiles.json"));
     rosterStore.useFile(tempStoreFile("prr-rosters.json"));
     lootStore.useFile(tempStoreFile("prr-loot.json"));
-    dungeonRuns.useFile(tempStoreFile("prr-dungeons.json"));
     profiles.addCharacter(ME.id, { name: "Borka", className: "Druid", source: "log", versionId: "tbc" });
     profiles.addCharacter(ME.id, { name: "Devi Res", className: "Mage", source: "log", versionId: "forever" });
     profiles.addCharacter(OTHER.id, { name: "Bobby Tank", className: "Warrior", source: "log", versionId: "forever" });
@@ -46,13 +44,9 @@ beforeAll(() => {
     rosterStore.upsertMember(roster.id, OTHER.id, { status: "trial", chars: ["Bobby Tank"] });
     lootStore.addImport("ev_forever", [{ source: "manual", rawId: "r1", character: "Devi Res", characterKey: "devi res", itemId: 1, itemName: "Staff", awardedAt: 1790000000000 }], { eventLabel: "Forever Do", guildId: "g1" });
     lootStore.addImport("ev_tbc", [{ source: "manual", rawId: "r2", character: "Borka", characterKey: "borka", itemId: 2, itemName: "Helm", awardedAt: 1790000000000 }], { eventLabel: "SSC", guildId: "g1" });
-    dungeonRuns.update(() => ({
-        runs: [{ id: "dr_1", versionId: "forever", dungeon: "The Deadmines", seconds: 1800, start: 1, at: 2, medal: "gold", members: [{ guid: "", name: "Devi Res", class: "MAGE" }], addonIds: ["a"] }],
-        characters: [],
-    }));
 });
 afterAll(() => {
-    for (const s of [profiles, rosterStore, lootStore, dungeonRuns]) s.useFile(null);
+    for (const s of [profiles, rosterStore, lootStore]) s.useFile(null);
 });
 beforeEach(() => {
     getUser.mockReturnValue(ME);
@@ -60,29 +54,22 @@ beforeEach(() => {
 });
 
 describe("GET /api/profile/raiding", () => {
-    it("answers the main version without ?version=: the own roster, loot and dungeon runs", async () => {
+    it("answers the main version without ?version=: the own roster and loot", async () => {
         const data = body(await get("/api/profile/raiding"));
         expect(data.versionId).toBe("forever");
         expect(data.rosters).toEqual([expect.objectContaining({ name: "Forever Donnerstag", status: "core", chars: ["forever~devi res"] })]);
         expect(Object.keys(data.characters)).toEqual(["forever~devi res"]);
         expect(data.characters["forever~devi res"].loot).toMatchObject({ count: 1, items: [expect.objectContaining({ itemName: "Staff" })] });
-        expect(data.characters["forever~devi res"].dungeons).toMatchObject({ runs: 1, medals: { gold: 1, silver: 0, bronze: 0 } });
     });
 
-    it("answers the version asked for, never a mix - TBC has no dungeon block", async () => {
+    it("answers the version asked for, never a mix", async () => {
         const data = body(await get("/api/profile/raiding", { version: "tbc" }));
         expect(data.versionId).toBe("tbc");
         expect(data.rosters).toEqual([]);
         expect(Object.keys(data.characters)).toEqual(["borka"]);
-        expect(data.characters.borka).toMatchObject({ loot: { count: 1 }, dungeons: null });
-        expect(data.dungeonTimes).toBe(false);
-    });
-
-    it("sends no dungeon data while the feature „Dungeon-Bestzeiten“ is switched off for the version", async () => {
-        getConfig.mockReturnValue({ mainVersion: "forever", versionSettings: { forever: { disabled: ["dungeonTimes"] } } });
-        const data = body(await get("/api/profile/raiding"));
-        expect(data.dungeonTimes).toBe(false);
-        expect(data.characters["forever~devi res"].dungeons).toBeNull();
+        expect(data.characters.borka).toMatchObject({ loot: { count: 1 } });
+        expect(data).not.toHaveProperty("dungeonTimes");
+        expect(data.characters.borka).not.toHaveProperty("dungeons");
     });
 
     it("answers only the main version while the other versions are hidden", async () => {

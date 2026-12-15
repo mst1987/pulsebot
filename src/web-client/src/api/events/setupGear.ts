@@ -3,7 +3,7 @@
 import { get } from "../client";
 import type { GearItem } from "../loot/history";
 import type { ProfileCharacter } from "../roster/profile";
-import type { AttendanceStatus } from "../roster/roster";
+import type { AttendanceOverride, AttendanceStatus } from "../roster/roster";
 import type { GameClass } from "./raidTemplates";
 
 /** found = the armory knows the character; not_found = it does not; unavailable = no answer; not_configured = no access for this version. */
@@ -67,12 +67,18 @@ export function getSetupGear(eventId: string, userId: string, character: string,
 export type SetupHistory = {
     userId: string;
     character: string;
-    nights: { eventId: string; title: string; startTime: number; status: AttendanceStatus; attended: boolean }[];
+    /** `detail`/`reason` say why, `override` a night set by hand, `pending` a night signed up for but missing from the log. */
+    nights: {
+        eventId: string; title: string; startTime: number; status: AttendanceStatus; attended: boolean;
+        detail?: string; reason?: string; override?: AttendanceOverride; pending?: "notInLog";
+    }[];
     loot: {
         count: number;
         items: { itemId: number; name: string; iconUrl: string; quality: number | null; link: string; awardedAt: number; reasonLabel: string; offspec: boolean }[];
     } | null;
     signoffs: { title: string; startTime: number; afterSetup: boolean; hoursBefore: number | null }[] | null;
+    /** Whether the caller may set these nights by hand (canEditAttendance of the raid's category). */
+    canEdit?: boolean;
 };
 
 export function getSetupHistory(eventId: string, userId: string, character: string): Promise<SetupHistory> {

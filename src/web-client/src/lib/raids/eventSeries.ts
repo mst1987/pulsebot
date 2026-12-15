@@ -6,6 +6,7 @@
 import type { EventSeries, EventSeriesInput, SeriesCategory, SeriesDate, SeriesDateState, SeriesEntry } from "../../api";
 import { t } from "../../i18n";
 import { formatDayDate, formatTime, isoDay } from "../format";
+import { raidLabel } from "../wow/raidIcons";
 
 /** The weekdays as the series stores them (1 = Monday … 7 = Sunday); names via weekdayShort/weekdayLong. */
 export const WEEKDAYS = [{ value: 1 }, { value: 2 }, { value: 3 }, { value: 4 }, { value: 5 }, { value: 6 }, { value: 7 }];
@@ -165,4 +166,74 @@ export function previewQuery(draft: EventSeriesInput): string {
     params.set("enabled", draft.enabled ? "1" : "0");
     if (draft.title) params.set("title", draft.title);
     return params.toString();
+}
+
+// ---- the page's filter (more series than fit at a glance) ----
+
+/** What the list shows: a free text, the state, a raid (instance id), a leader (user id) and a weekday (0 = any). */
+export type SeriesFilter = { q: string; state: "all" | "active" | "off" | "problem"; raid: string; leader: string; day: number };
+
+export const NO_FILTER: SeriesFilter = { q: "", state: "all", raid: "", leader: "", day: 0 };
+
+/** Whether any part of the filter narrows the list. */
+export function isFiltered(f: SeriesFilter): boolean {
+    return !!f.q.trim() || f.state !== "all" || !!f.raid || !!f.leader || !!f.day;
+}
+
+/** A series that creates its dates: switched on, in an active category whose new events are EventHelper's. */
+export function seriesRuns(c: SeriesCategory, s: SeriesEntry): boolean {
+    return s.enabled && c.source === "eventhelper" && !c.inactive;
+}
+
+/** How many of its coming dates failed or were interrupted. */
+export function seriesProblems(s: SeriesEntry): number {
+    return s.upcoming.filter((o) => o.state === "failed" || o.state === "interrupted").length;
+}
+
+/** The instance ids a series raids, from its template (its own, else the category's default). */
+export function seriesRaids(s: SeriesEntry): string[] {
+    return (s.template && s.template.instanceIds) || [];
+}
+
+/** Whether one series passes the filter; `leaderName` is the name the page shows for its leader. */
+export function matchesFilter(c: SeriesCategory, s: SeriesEntry, f: SeriesFilter, leaderName = ""): boolean {
+    if (f.state === "active" && !seriesRuns(c, s)) return false;
+    if (f.state === "off" && seriesRuns(c, s)) return false;
+    if (f.state === "problem" && !seriesProblems(s)) return false;
+    if (f.raid && !seriesRaids(s).includes(f.raid)) return false;
+    if (f.leader && s.leaderId !== f.leader) return false;
+    if (f.day && !s.weekdays.includes(f.day)) return false;
+    const q = f.q.trim().toLowerCase();
+    if (!q) return true;
+    const next = nextDate(s.upcoming);
+    const hay = [s.title, s.summary, s.template ? s.template.name : "", leaderName, c.name, next ? channelOf(next) : "", raidLabel(seriesRaids(s))];
+    return hay.some((x) => String(x || "").toLowerCase().includes(q));
+}
+
+/**
+ * The categories as the filtered list shows them: unfiltered every category (an empty one offers "Serie
+ * einrichten"); filtered only those with a matching series, each with just those. `shown` / `total` count series.
+ */
+export function filterCategories(categories: SeriesCategory[], f: SeriesFilter, leaderName: (id: string) => string): { categories: SeriesCategory[]; shown: number; total: number } {
+    const total = categories.reduce((n, c) => n + c.series.length, 0);
+    if (!isFiltered(f)) return { categories, shown: total, total };
+    const out = categories
+        .map((c) => ({ ...c, series: c.series.filter((s) => matchesFilter(c, s, f, leaderName(s.leaderId))) }))
+        .filter((c) => c.series.length > 0);
+    return { categories: out, shown: out.reduce((n, c) => n + c.series.length, 0), total };
+}
+
+/** The choices the filter offers: the raids, leaders and weekdays the series actually have, in a stable order. */
+export function filterOptions(categories: SeriesCategory[]): { raids: string[]; leaders: string[]; days: number[] } {
+    const raids = new Set<string>();
+    const leaders = new Set<string>();
+    const days = new Set<number>();
+    for (const c of categories) {
+        for (const s of c.series) {
+            for (const id of seriesRaids(s)) raids.add(id);
+            if (s.leaderId) leaders.add(s.leaderId);
+            for (const d of s.weekdays) days.add(d);
+        }
+    }
+    return { raids: [...raids], leaders: [...leaders], days: [...days].sort((a, b) => a - b) };
 }

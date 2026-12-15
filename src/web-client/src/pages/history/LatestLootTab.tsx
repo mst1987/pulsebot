@@ -134,7 +134,7 @@ export function LatestLootTab({ categories, lead }: { categories: Category[]; le
                         ? (
                             <div className="empty">
                                 {view.topOnly && !data.topItemCount
-                                    ? <>{t("history.latest.noTop")} <Link className="mlink" to="/settings?section=loot">{t("history.latest.noTopLink")}</Link>.</>
+                                    ? <>{t("history.latest.noTop")} <Link className="mlink" to="/settings?section=version">{t("history.latest.noTopLink")}</Link>.</>
                                     : t("history.latest.empty")}
                             </div>
                         )

@@ -1303,7 +1303,7 @@ describe("web/apiRoutes/raidDetail", () => {
                 url: "https://softres.it/1", kicker: "GDKP Kara", title: "Softres", message: "Bitte prüfen", label: "Softres öffnen",
             }));
             expect(eventSoftresStore.markEventSoftresPosted).toHaveBeenCalledWith("e1", { channelId: "chan1", messageId: "m1", message: "Bitte prüfen" });
-            expect(json(res)).toEqual({ data: { message: "Softres-Link in den Channel gepostet." } });
+            expect(json(res)).toEqual({ data: { message: "Softres-Link in den Channel gepostet.", group: false } });
         });
 
         it("edits the already-posted softres message in place instead of posting a new one", async () => {
@@ -1315,7 +1315,7 @@ describe("web/apiRoutes/raidDetail", () => {
             const res = await post("/api/raids/post-softres", { event: "e1", message: "Neuer Text" });
             expect(discord.editLink).toHaveBeenCalledWith("chan1", "old-m1", expect.objectContaining({ message: "Neuer Text" }));
             expect(discord.postLink).not.toHaveBeenCalled();
-            expect(json(res)).toEqual({ data: { message: "Softres-Nachricht aktualisiert." } });
+            expect(json(res)).toEqual({ data: { message: "Softres-Nachricht aktualisiert.", group: false } });
         });
 
         it("returns 500 with the Discord error message on post failure", async () => {

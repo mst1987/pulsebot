@@ -71,9 +71,11 @@ const raidDebuffs = buildDebuffs(classic.classes, {
 const instances = [
     {
         id: "forever-barrow", name: "Barrow Deeps", short: "Barrow", sizes: [10], defaultSize: 10,
-        icon: "spell_shadow_raisedead",
-        // Placeholder: Blizzard's zone art has no "barrow-deeps" yet (403). The Auchenai crypt shares the theme
-        // (a crypt, skulls, the risen dead); swap in the real slug when it exists.
+        // The icon of Blizzard's own raid achievement "Conqueror of the Deeps" (Achievement 62035, client
+        // build 1.60.1.71346); Hyjal below likewise ("Conqueror of the Wilds", 62034).
+        icon: "achievement_dungeon_vaultofthewardens",
+        // Fallback only: Blizzard's zone art has no "barrow-deeps" (403). The picture the messages show is the
+        // loading screen a super-admin uploads (Systemstatus › Raidbilder, `npm run forever:raidart`).
         art: "auchenai-crypts",
         color: "#5a6f8f",
         zoneNames: ["barrow deeps"],
@@ -87,8 +89,8 @@ const instances = [
     },
     {
         id: "forever-hyjal", name: "Hyjal Summit (Forever)", short: "Hyjal F", sizes: [20], defaultSize: 20,
-        // Forever's Hyjal has no Archimonde; a Hyjal-made off-hand instead of his portrait.
-        icon: "inv_offhand_hyjal_d_01",
+        // Forever's Hyjal has no Archimonde, so not TBC's boss portrait.
+        icon: "achievement_zone_mount-hyjal",
         art: "the-battle-for-mount-hyjal",
         color: "#2f7a4f",
         // What a log or a title says: Forever's Hyjal Summit, not TBC's ("hyjal").
@@ -131,11 +133,6 @@ module.exports = {
     // The version's colour in the web admin (#742, dark theme); see tbc.js.
     color: "#4da3ff",
     characterNames: { lastName: true },
-    // Dungeon best times (feature "dungeonTimes", services/versions/versionCapabilities.js):
-    // the LevelHelper addon runs on this client and reports group runs and
-    // achievement points (docs/dungeon-leaderboard.md); "Mein Profil" shows them
-    // per character only for a version that has this.
-    dungeonTimes: true,
     // Classic's classes, so Classic's assignment types (#751): no Misdirection.
     raidplanTypesLeftOut: classic.raidplanTypesLeftOut,
     // The version's own curve for a raid size without an instance suggestion
@@ -177,6 +174,8 @@ module.exports = {
         armoryUrlTemplate: "https://worldofwarcraft.blizzard.com/de-de/forever/{region}/armory/character/{char}",
         wclUrlTemplate: "https://forever.warcraftlogs.com/character/{region}/normal/{name}",
         wowheadPath: "forever",
+        // softres.it's own Forever edition (config/data/softresInstances.js, 15.12.2026)
+        softresEdition: "forever",
     },
     // No realms (rulesets instead): the profile API path has no realm segment
     // and the armory gear lookup needs no realm (gameVersions.hasRealms).

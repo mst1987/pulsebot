@@ -20,6 +20,8 @@ jest.mock("../../../../src/services/characters/characterArmory", () => ({
 jest.mock("../../../../src/web/setup/setupAttendance", () => ({ setupAttendance: jest.fn(() => ({})) }));
 jest.mock("../../../../src/services/setup/raiderHistory", () => ({ raiderHistory: jest.fn(() => ({ nights: [], loot: null, signoffs: null })) }));
 jest.mock("../../../../src/services/vermerke/vermerkeAccess", () => ({ maySeeShort: jest.fn(async () => false) }));
+jest.mock("../../../../src/services/characters/attendanceAccess", () => ({ canEditAttendance: jest.fn(async () => true) }));
+const { canEditAttendance } = require("../../../../src/services/characters/attendanceAccess");
 
 const { setupAttendance } = require("../../../../src/web/setup/setupAttendance");
 const { raiderHistory } = require("../../../../src/services/setup/raiderHistory");
@@ -117,6 +119,14 @@ describe("GET /api/raids/setup/history", () => {
         expect(raiderHistory).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), { attendance: { raids: [1] }, loot: true, signoffs: true });
         // worked out once for the whole raid, not per raider opened
         expect(setupAttendance).toHaveBeenCalledTimes(1);
+    });
+
+    it("says whether the caller may set the raider's nights by hand (the raid's category and version)", async () => {
+        mockEvents.set(ID, { ...mockEvents.get(ID), categoryId: "cat1" });
+        expect(body(await ask(ORGA))).toMatchObject({ canEdit: true });
+        expect(canEditAttendance).toHaveBeenLastCalledWith(expect.objectContaining({ id: "orga" }), "cat1", { versionId: "tbc" });
+        canEditAttendance.mockResolvedValueOnce(false);
+        expect(body(await ask(ORGA))).toMatchObject({ canEdit: false });
     });
 
     it("answers without the nights when the attendance cannot be read", async () => {

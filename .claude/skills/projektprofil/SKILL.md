@@ -207,6 +207,9 @@ dateigebundene Regeln nach `.claude/rules/` — nicht hierher und nicht in `CLAU
 22. `client.channels.fetch` und `discord.channelVisible` arbeiten über Servergrenzen hinweg. Ein Post
     in einen Kanal aus den Einstellungen eines Servers geht über `postNotice`/`postPayload` mit
     `{ guildId }` (`assertChannelGuild`, Code `wrong_guild`) oder prüft `channel.guildId` selbst.
+    Kanäle aus Verknüpfungen (`link.channelId`) und aus `raidOverviewStore` werden beim Speichern
+    nicht an ihren Server gebunden: jeder Job prüft nach `fetchTextChannel` die erwartete Gilde
+    selbst (Verknüpfung: `to`, Übersicht: ihre `guildId`; Muster `newestRaids.channelOf`).
 23. Rechte je Server (#925): Jede Route, die eine Datensatz-ID oder `?guildId=`/`body.guildId`
     annimmt, prüft, ob der Datensatz zum aktiven Server gehört (Voll-Admins ausgenommen). Muster:
     `cla.js` `onActiveServer`, `eventManage.ownEvent`. Fremder Datensatz → 404 `not_found`,

@@ -20,6 +20,7 @@ const addonCenterStore = require("../../stores/settings/addonCenterStore");
 const { roleMessageGuild } = require("./roles/guildRoles");
 const recruitmentStore = require("../../stores/roster/recruitmentStore");
 const availabilityStore = require("../../stores/events/availabilityStore");
+const raidHubStore = require("../../stores/events/raidHubStore");
 
 const CACHE_MS = 10 * 60 * 1000;
 const PARALLEL = 4;
@@ -65,6 +66,7 @@ function collect(guildId, config) {
     const out = [];
     for (const h of orgaHubStore.listHubs().filter(onGuild)) out.push(entry("orgaHub", h));
     for (const p of availabilityStore.listPanels().filter(onGuild)) out.push(entry("availability", p));
+    for (const h of raidHubStore.listHubs(gid).filter(onGuild)) out.push(entry("availability", h, { title: h.name }));
     for (const o of raidOverviewStore.listOverviews().filter(onGuild)) out.push(entry("raidOverview", o));
     const servers = (config && config.discordServers) || {};
     // One raid list per link (#892, store keyed `from:to`): every link posted on this server.

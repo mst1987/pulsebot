@@ -107,5 +107,20 @@
             "other": "{count} suggestions from the log"
         },
         "countHint": "Fields with a dashed border: left early according to the log. Click the field to confirm or dismiss."
+    },
+    "open": {
+        "label": "Not in log",
+        "tip": "Signed up, but not in the log. Counts as bench for now – please decide.",
+        "tipRead": "Signed up, but not in the log. Counts as bench for now, not decided yet.",
+        "other": "Other …",
+        "question": "Signed up, but not in the log – what happened?",
+        "noShowHint": "Wasn't there: counts as missed.",
+        "benchHint": "Was on the bench: counts as present.",
+        "presentHint": "Was there, just not in the log (e.g. another character): counts.",
+        "count": {
+            "one": "{count} night not in the log",
+            "other": "{count} nights not in the log"
+        },
+        "countHint": "Signed up, but not in the log: they count as bench for now. Click the orange dashed fields and decide."
     }
 }

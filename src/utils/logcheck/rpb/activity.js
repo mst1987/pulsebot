@@ -113,9 +113,9 @@ function hasteSecondsFromBuffs(castEntries, buffAuras) {
  * @param {object} gearSpellHaste  name -> haste rating (from collectFromSummaries)
  * @returns {null | object}
  */
-function analyzeActivity(fights, players, tables = {}, gearSpellHaste = {}) {
+function analyzeActivity(fights, players, tables = {}, gearSpellHaste = {}, excluded = undefined) {
     if (!players || players.length === 0) return null;
-    const raidSeconds = Math.max(1, Math.round(totalFightTime(fights) / 1000));
+    const raidSeconds = Math.max(1, Math.round(totalFightTime(fights, { excluded }) / 1000));
 
     const rows = [];
     for (const p of players) {

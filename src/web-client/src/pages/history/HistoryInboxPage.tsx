@@ -72,7 +72,7 @@ export default function HistoryInboxPage() {
                     sub={t("history.inbox.infoSub")}
                 />
                 <div className="ph-act">
-                    <AllSettingsLink hide className={buttonClass("ghost", "md", true)} section="verbindungen">
+                    <AllSettingsLink hide className={buttonClass("ghost", "md", true)} section="zugangsdaten">
                         <WowIcon name="addons" size={22} />{t("history.inbox.manageToken")}
                     </AllSettingsLink>
                 </div>
@@ -102,7 +102,7 @@ export default function HistoryInboxPage() {
                     <div className="empty">
                         {t("history.inbox.empty")}<br />
                         {t("history.inbox.emptyHint")}{" "}
-                        <AllSettingsLink inline className="mlink" section="verbindungen">{t("history.inbox.emptyLink")}</AllSettingsLink>.
+                        <AllSettingsLink inline className="mlink" section="zugangsdaten">{t("history.inbox.emptyLink")}</AllSettingsLink>.
                         {waitCount > 0 && (
                             // Nothing ready, but uploads wait for their raid: say so and jump there.
                             <div className="hl-inbox-waithint">

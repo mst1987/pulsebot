@@ -25,6 +25,7 @@ const { ruleFor, resolveBotAccess, eventMemberRoles, serverAdminPasses } = requi
 const { configForGuild, interactionGuildId } = require("../discord/servers/serverAccess");
 const { getConfig } = require("../../stores/settings/configStore");
 const { SOFTRES_MISSING_PREFIX, SOFTRES_PING_PREFIX, resolveEvent, readStatus, refreshSoftresCard } = require("./softresStatus");
+const { inRaidGroup } = require("../../utils/raidGroup");
 
 /** Own events (eh-…) and Raid-Helper events (numeric ids). */
 const EVENT_ID = /^(eh-[a-z0-9]{1,40}|\d{1,25})$/;
@@ -68,9 +69,12 @@ const answer = (spec) => card({ ...spec, ephemeral: true });
 const asEdit = (payload) => ({ ...payload, flags: payload.flags & ~MessageFlags.Ephemeral });
 
 /** Why there is no count, for the raider. */
-function noCountText(status, lang) {
+function noCountText(status, lang, event) {
     if (status.reason === "hidden") return tr(lang, "The soft reserves of this list are hidden — the bot cannot see who has entered.");
-    if (status.reason === "nobody_expected") return tr(lang, "Nobody is signed up for this raid yet.");
+    if (status.reason === "nobody_expected") {
+        // a raid of a group counts who is placed in it, not the group's signups (#811)
+        return inRaidGroup(event) ? tr(lang, "Nobody is placed in this raid yet.") : tr(lang, "Nobody is signed up for this raid yet.");
+    }
     if (status.reason === "no_softres") return tr(lang, "This raid has no softres list.");
     return tr(lang, "softres.it cannot be reached right now — please try again later.");
 }
@@ -101,7 +105,7 @@ async function mayPing(interaction) {
 /** The list a click on "Who is missing?" answers with; `canPing` = the clicker is orga. */
 function missingCard(event, status, lang, canPing = false) {
     const kicker = kickerOf(event);
-    if (!status.ok) return answer({ kind: "info", kicker, title: tr(lang, "No count available"), text: noCountText(status, lang) });
+    if (!status.ok) return answer({ kind: "info", kicker, title: tr(lang, "No count available"), text: noCountText(status, lang, event) });
     const n = status.missing.length;
     if (!n) return answer({ kind: "ok", kicker, title: tr(lang, "Everyone has entered their soft reserves"), text: `${status.filled} / ${status.expected}` });
     return answer({
@@ -125,9 +129,11 @@ async function showMissing(interaction, eventId, event) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const lang = eventLang(event);
     const status = await readStatus(eventId, { event });
-    await refreshSoftresCard(eventId, { status });
     const canPing = status.ok && status.missing.length > 0 ? await mayPing(interaction) : false;
-    return interaction.editReply(asEdit(missingCard(event, status, lang, canPing)));
+    const reply = await interaction.editReply(asEdit(missingCard(event, status, lang, canPing)));
+    // The answer first: a raid group's card reads the other raids' lists too (never throws).
+    await refreshSoftresCard(eventId, { status });
+    return reply;
 }
 
 /** "Ping now": the buttons go at once, then a fresh read, then the ping in the event channel. */

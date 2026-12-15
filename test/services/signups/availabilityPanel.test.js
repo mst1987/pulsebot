@@ -3,7 +3,11 @@ let mockConfig = { guildId: "g1", botLanguage: "en", serverSettings: { g1: { bot
 jest.mock("../../../src/stores/settings/settingsStore", () => ({ getConfig: () => mockConfig }));
 let mockNext = null;
 jest.mock("../../../src/services/signups/organizer", () => ({ nextRaidSummary: jest.fn(() => mockNext) }));
-jest.mock("../../../src/logger", () => ({ warn: jest.fn(), debug: jest.fn(), info: jest.fn(), error: jest.fn() }));
+jest.mock("../../../src/logger", () => {
+    const log = { warn: jest.fn(), debug: jest.fn(), info: jest.fn(), error: jest.fn() };
+    log.child = () => log;
+    return log;
+});
 jest.mock("../../../src/services/discord/roles/guildRoles", () => ({ eventGuildIds: () => ["g1", "g2"] }));
 jest.mock("../../../src/services/discord/discord", () => ({
     listCategories: jest.fn((guildId) => (guildId === "g2" ? [{ id: "cat1", name: "Raids TBC" }] : [])),

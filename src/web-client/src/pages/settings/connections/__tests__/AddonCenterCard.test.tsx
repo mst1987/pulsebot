@@ -61,7 +61,8 @@ describe("AddonCenterCard", () => {
         expect(await screen.findByRole("heading", { name: t("addon.center.title") })).toBeInTheDocument();
         expect(screen.getByText(t("addon.center.note"))).toBeInTheDocument();
         expect(channel()).toHaveValue("");
-        expect(screen.getByRole("option", { name: "#addon-downloads · WoW Forever" })).toBeInTheDocument();
+        // The category is the option group now, not a suffix on every channel.
+        expect(screen.getByRole("group", { name: "WoW Forever" })).toContainElement(screen.getByRole("option", { name: "#addon-downloads" }));
         expect(role()).toHaveValue("");
         expect(screen.queryByRole("switch")).toBeNull();
         expect(screen.getByRole("button", { name: t("addon.center.post") })).toBeDisabled();

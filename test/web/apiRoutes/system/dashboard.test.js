@@ -577,6 +577,20 @@ describe("web/apiRoutes/dashboard", () => {
             expect(data.tasks).toEqual([]);
             expect(dashboardData.loadNewLoot).toHaveBeenCalledWith(0, { versionId: "tbc", guildId: "guild-1" });
         });
+
+        it("keeps the icon a last raid brings and reads a bare title within its own version", async () => {
+            auth.getUser.mockReturnValue({ id: "1", name: "Admin", isAdmin: true });
+            dashboardData.loadNextRaids.mockResolvedValue({ raids: [], error: null });
+            dashboardData.loadRecentEvents.mockResolvedValue({
+                events: [
+                    { id: "b", title: "Barrow Deeps", startTime: 2, logs: [], icon: "achievement_dungeon_vaultofthewardens" },
+                    { id: "h", title: "Hyjal", startTime: 1, logs: [], versionId: "forever" },
+                ],
+                error: null,
+            });
+            const data = json(await get("/api/dashboard")).data;
+            expect(data.recentEvents.events.map((e) => e.icon)).toEqual(["achievement_dungeon_vaultofthewardens", "achievement_zone_mount-hyjal"]);
+        });
     });
 
     describe("GET /api/dashboard/next-raid", () => {

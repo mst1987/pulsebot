@@ -144,7 +144,7 @@ export default function RolePermissionsEditor({
     viewSwitch?: ReactNode;
     areas: Area[];
     roles: Role[];
-    /** The full admin roles (all servers, #925): shown here read-only, edited under Alle Server › Voll-Admins. */
+    /** The full admin roles (all servers, #925): shown here read-only, edited under Bot & Verbund › Voll-Admins. */
     adminRoleIds: string[];
     value: RolePermissions;
     onChange: (next: RolePermissions) => void;
@@ -212,7 +212,7 @@ export default function RolePermissionsEditor({
             <PartHead
                 icon={icon}
                 tone="settings"
-                title={t("settings.sections.berechtigungen.label")}
+                title={t("settings.sections.zugang.label")}
                 crumb={t("settings.crumb", { crumb })}
                 action={<>{viewSwitch}<Button variant="ghost" size="sm" icon={<PlusIcon />} onClick={() => setAdding(true)}>{t("settings.permissions.addOwner")}</Button></>}
             />
@@ -301,7 +301,7 @@ export default function RolePermissionsEditor({
                         />
                         {!roleIds.length && (
                             <tr><td colSpan={span} className="perm-empty">
-                                {roles.length ? t("settings.permissions.rolesEmpty") : t("settings.permissions.rolesNotLoaded")}
+                                <span className="perm-empty-text">{roles.length ? t("settings.permissions.rolesEmpty") : t("settings.permissions.rolesNotLoaded")}</span>
                             </td></tr>
                         )}
                         {roleIds.map((id) => {
@@ -356,7 +356,7 @@ export default function RolePermissionsEditor({
                             tipSub={t("settings.permissions.usersSub")}
                         />
                         {!userIds.length && (
-                            <tr><td colSpan={span} className="perm-empty">{t("settings.permissions.usersEmpty")}</td></tr>
+                            <tr><td colSpan={span} className="perm-empty"><span className="perm-empty-text">{t("settings.permissions.usersEmpty")}</span></td></tr>
                         )}
                         {userIds.map((id) => {
                             const name = userNames[id] || t("settings.account", { id: id.slice(-4) });
@@ -408,7 +408,7 @@ export default function RolePermissionsEditor({
 
 /**
  * "Rolle oder Konto": pick a role, or enter a Discord id (checked as a snowflake).
- * In mode "admin" (Alle Server › Voll-Admins, #925) a role only, named with its server.
+ * In mode "admin" (Bot & Verbund › Voll-Admins, #925) a role only, named with its server.
  */
 export function AddOwnerModal({ mode, roles, taken, takenUsers, onClose, onAddRole, onAddUser }: {
     mode: "grant" | "admin";
@@ -436,7 +436,7 @@ export function AddOwnerModal({ mode, roles, taken, takenUsers, onClose, onAddRo
             onClose={onClose}
             icon="permissions"
             tone="settings"
-            kicker={t("settings.sections.berechtigungen.label")}
+            kicker={t("settings.sections.zugang.label")}
             title={mode === "admin" ? t("settings.permissions.addAdmin") : t("settings.permissions.addTitle")}
             width={480}
             initialFocus="select, input"

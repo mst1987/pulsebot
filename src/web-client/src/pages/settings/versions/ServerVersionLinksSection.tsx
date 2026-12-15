@@ -32,10 +32,10 @@ function copyOverrides(raw: VersionOverrides | undefined): VersionOverrides {
 }
 
 /**
- * Einstellungen → Server → Links & Realm (#923, epic #926): per game version
+ * Server-Einstellungen → Spielversion → Links & Realm (#923, epic #926): per game version
  * this server's own armory and log templates and its own Battle.net realm.
  * Each field is an OwnValue — off, the server takes the standard of
- * "Alle Server → Spielversion" (shown under it); on, only this server gets the
+ * "Bot & Verbund → Spielversionen" (shown under it); on, only this server gets the
  * value typed in. Wowhead, Softres, raidsheet and colour stay shared. The
  * section saves itself (only the loaded server's versionOverrides, refused
  * with 409 after a server switch in another tab), so it never mixes with the

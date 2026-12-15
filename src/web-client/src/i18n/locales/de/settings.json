@@ -1,116 +1,95 @@
 {
-    "crumb": "Einstellungen › {crumb}",
-    "crumbAll": "Alle Server › {crumb}",
-    "fullAdminSetup": "Das richtet ein Voll-Admin unter Alle Server › Einstellungen ein.",
+    "crumb": "Server-Einstellungen › {crumb}",
+    "crumbAll": "Bot & Verbund › {crumb}",
+    "fullAdminSetup": "Das richtet ein Voll-Admin unter Bot & Verbund ein.",
     "saving": "Speichert…",
     "savedToast": "Gespeichert.",
     "serverSwitched": "Der Discord-Server wurde in einem anderen Tab gewechselt – bitte die Seite neu laden. Nichts wurde gespeichert.",
     "noActiveServer": "Bitte erst oben einen Server wählen. Kanäle und Rollen gehören immer zu einem Server.",
-    "unknownServer": "Dieser Discord-Server ist noch nicht eingetragen – erst unter Alle Server › Einstellungen › Discord-Server aufnehmen. Nichts wurde gespeichert.",
+    "unknownServer": "Dieser Discord-Server ist noch nicht eingetragen – erst unter Bot & Verbund › Server & Verbund aufnehmen. Nichts wurde gespeichert.",
     "account": "Konto {id}",
     "noName": "(ohne Name)",
     "editKicker": "Verbindung bearbeiten",
     "groups": {
         "server": "Server",
-        "global": "Alle Server"
+        "discord": "Discord",
+        "game": "Spiel",
+        "verbund": "Verbund",
+        "technik": "Technik"
     },
     "sections": {
-        "berechtigungen": {
-            "label": "Berechtigungen",
+        "zugang": {
+            "label": "Zugang",
             "crumb": "Zugang · wer darf welchen Bereich sehen oder bearbeiten"
-        },
-        "verbindungen": {
-            "label": "Verbindungen",
-            "crumb": "Verbindungen"
-        },
-        "discordserver": {
-            "label": "Discord-Server",
-            "crumb": "Verbindungen · Server und Verknüpfungen"
-        },
-        "vollAdmins": {
-            "label": "Voll-Admins",
-            "crumb": "Zugang · gilt auf allen Servern"
         },
         "kategorien": {
             "label": "Kategorien",
             "crumb": "Raid-Kategorien · alles, was pro Raidtag gilt"
         },
-        "spielversion": {
+        "kanaele": {
+            "label": "Kanäle",
+            "crumb": "Discord · jeder Kanal und jede Rolle des Bots"
+        },
+        "auftritt": {
+            "label": "Bot-Auftritt",
+            "crumb": "Discord · Sprache, Darstellung und Twitch"
+        },
+        "version": {
             "label": "Spielversion",
-            "crumb": "Spielversionen · Hauptversion und was jede Version kann"
+            "crumb": "Spiel · Links, Realm, Logs-Gilde und Top-Items dieses Servers"
         },
-        "raids": {
-            "label": "Raid-Standardwerte",
-            "crumb": "Module · womit ein neues Raid-Event vorbelegt wird"
+        "quellen": {
+            "label": "Quellen",
+            "crumb": "Spiel · woher Raids und Sheets kommen"
         },
-        "raidsheets": {
-            "label": "Raidsheets",
-            "crumb": "Module · Google-Sheets nach Content"
+        "verbund": {
+            "label": "Server & Verbund",
+            "crumb": "Verbund · Server, Tarif, Verknüpfungen und Rollen-Abgleich"
         },
-        "raidhelper": {
-            "label": "Raid-Helper",
-            "crumb": "Server · Raid-Helper an diesem Server"
+        "vollAdmins": {
+            "label": "Voll-Admins",
+            "crumb": "Verbund · gilt auf allen Servern"
         },
-        "topitems": {
-            "label": "Top-Items",
-            "crumb": "Module · die großen Drops fürs Dashboard"
+        "zugangsdaten": {
+            "label": "Zugangsdaten",
+            "crumb": "Technik · API-Schlüssel und Tokens"
         },
-        "twitch": {
-            "label": "Twitch",
-            "crumb": "Server · Stream-Ankündigungen"
-        },
-        "logs": {
-            "label": "Log-Auswertung",
-            "crumb": "Module · wo Logs automatisch gepostet werden"
-        },
-        "recruitment": {
-            "label": "Recruitment",
-            "crumb": "Module · Bewerbungen"
-        },
-        "versionlinks": {
-            "label": "Links & Realm",
-            "crumb": "Spielversion · Armory, Logs und Realm dieses Servers"
-        },
-        "dungeons": {
-            "label": "Dungeon-Bestzeiten",
-            "crumb": "Module · Gildenrekorde aus dem Addon LevelHelper"
+        "spielversionen": {
+            "label": "Spielversionen",
+            "crumb": "Technik · Hauptversion, Funktionen und Standardwerte"
         },
         "addons": {
             "label": "Addons",
-            "crumb": "Module · Downloads der Addons"
-        },
-        "serverplans": {
-            "label": "Tarife",
-            "crumb": "Module · Tarif je Server"
+            "crumb": "Technik · Downloads der Addons"
         }
     },
     "serverPlans": {
         "sectionSub": "Welchen Tarif jeder Server hat. Ohne Eintrag und nach dem Ablaufdatum gilt Free.",
-        "server": "Server",
         "plan": "Tarif",
         "until": "Gültig bis",
+        "untilShort": "bis {date}",
         "note": "Notiz",
-        "planOf": "Tarif von {name}",
-        "untilOf": "Gültig bis für {name}",
-        "noteOf": "Notiz zu {name}",
         "plans": {
             "free": "Free"
         },
         "expired": "abgelaufen",
-        "gone": "Bot nicht mehr dabei ({id})",
-        "unknown": "Discord antwortet nicht ({id})",
-        "empty": "Noch kein Server.",
-        "loadError": "Die Tarife konnten nicht geladen werden.",
-        "saved": "Tarif gespeichert."
+        "saved": "Tarif gespeichert.",
+        "loadFailed": "Tarife nicht geladen",
+        "savedServerNotPlan": "Server gespeichert, Tarif nicht: {error}"
     },
     "page": {
         "loadError": "Fehler beim Laden der Einstellungen: {message}",
         "loading": "Einstellungen werden geladen",
-        "kickerServer": "System · {name}",
-        "kickerNoServer": "System · kein Server gewählt",
-        "kickerAll": "Alle Server",
-        "infoSub": "Alle Werte werden in der Datenbank gespeichert und greifen ohne Bot-Neustart.\nIDs bekommst du in Discord per Rechtsklick → „ID kopieren“ (Entwicklermodus).",
-        "infoSubAll": "Was alle Server teilen: die Server und ihre Verknüpfungen, Verbindungen, Spielversionen, Dungeons, Addons und Tarife. Nur für Voll-Admins.\nAlle Werte werden in der Datenbank gespeichert und greifen ohne Bot-Neustart.",
+        "kickerServer": "Gilt für {name}",
+        "kickerNoServer": "Kein Server gewählt",
+        "kickerAll": {
+            "one": "Gilt für {count} Server",
+            "other": "Gilt für alle {count} Server"
+        },
+        "toAll": "Bot & Verbund",
+        "toServer": "Server-Einstellungen",
+        "infoSub": "Was nur für diesen Discord-Server gilt. Alle Werte werden in der Datenbank gespeichert und greifen ohne Bot-Neustart.\nIDs bekommst du in Discord per Rechtsklick → „ID kopieren“ (Entwicklermodus).",
+        "infoSubAll": "Was alle Server teilen: die Server mit Tarif und Verknüpfungen, Voll-Admins, Zugangsdaten, Spielversionen mit ihren Standardwerten und Addons. Nur für Voll-Admins.\nAlle Werte werden in der Datenbank gespeichert und greifen ohne Bot-Neustart.",
         "navAria": "Einstellungs-Bereiche",
         "permView": {
             "areas": "Bereiche",
@@ -142,10 +121,6 @@
         "badgeCategories": {
             "one": "{count} aktive Raid-Kategorien",
             "other": "{count} aktive Raid-Kategorien"
-        },
-        "badgeTwitch": {
-            "one": "{count} offene Twitch-Anfrage",
-            "other": "{count} offene Twitch-Anfragen"
         },
         "unsaved": {
             "one": "{count} ungespeicherte Änderung",
@@ -293,12 +268,13 @@
         "botLanguage": "Bot-Sprache: {value}",
         "botLanguageUseDefault": "Bot-Sprache: Standard verwenden ({value})",
         "discordVisuals": "Bilder in Bot-Nachrichten · {name} {state}",
+        "botLanguageDefault": "Standard aller Server · Bot-Sprache: {value}",
+        "discordVisualsOwn": "Bilder in Bot-Nachrichten: eigener Wert",
+        "discordVisualsUseDefault": "Bilder in Bot-Nachrichten: Standard verwenden",
+        "discordVisualsDefault": "Standard aller Server · Bilder in Bot-Nachrichten · {name} {state}",
         "on": "an",
         "off": "aus",
-        "signupCharacters": "{name} · Charaktere je Anmeldung → {count}",
-        "dungeonRecordsOn": "Gildenrekorde posten: an",
-        "dungeonRecordsOff": "Gildenrekorde posten: aus",
-        "dungeonRecordsChannel": "Kanal für Gildenrekorde"
+        "signupCharacters": "{name} · Charaktere je Anmeldung → {count}"
     },
     "lootTool": {
         "none": "keins"
@@ -469,6 +445,8 @@
         "logVersionAuto": "Aus der Kategorie",
         "logVersionHost": "Nach Log-Seite",
         "logVersionFor": "Spielversion für {name}",
+        "logIntake": "Log-Eingang",
+        "logIntakeTip": "Hierhin postet der Discord-Webhook von Warcraft Logs jeden neuen Gilden-Log. Der Bot antwortet hier nicht, sondern postet die Auswertungs-Knöpfe in den passenden Log-Kanal (Raid-Kategorie, Raidgröße, sonst Ausweichkanal der WCL-Gilde).",
         "logNoServer": "Log-Kanäle gelten je Server. Wähle zuerst einen Server aus."
     },
     "raiderChars": {
@@ -578,8 +556,24 @@
         "overlapTip": "{both} Mitglieder von {from} sind auch auf {to}. Nur sie können die Rolle dort bekommen.",
         "overlapError": "Überschneidung unbekannt"
     },
+    "channelTable": {
+        "sub": "Jeder Kanal und jede Rolle, die der Bot auf {server} nutzt, an einem Ort.",
+        "subNoServer": "Jeder Kanal und jede Rolle, die der Bot nutzt, an einem Ort.",
+        "what": "Wofür",
+        "where": "Kanal oder Rolle",
+        "raid": "Raid-Ankündigungen",
+        "applications": "Bewerbungen",
+        "officer": "Wer Bewerbungen sieht",
+        "logs": "Log-Auswertung je Version",
+        "note": "Vielleicht & Absagen",
+        "bank": "Gildenbank",
+        "twitch": "Twitch-Ankündigungen",
+        "twitchHint": "je Streamer festgelegt",
+        "twitchLink": "Zur Twitch-Seite",
+        "adminOnlyRead": "Nur Voll-Admins ändern diesen Kanal.",
+        "foot": "Kanäle einer Kategorie (Anmeldung, Setup, Zentrale) bleiben bei der Kategorie."
+    },
     "discordServers": {
-        "tipSub": "Alle Server sind gleichwertig. Eine Verknüpfung postet die Raid-Liste eines Servers in einen Kanal auf einem anderen oder demselben Server. Vermerke teilt sie nur, wenn ihr Schalter an ist.",
         "loading": "Server werden geprüft",
         "saved": "Discord-Server gespeichert.",
         "linksTitle": "Verknüpfungen",
@@ -700,29 +694,19 @@
         "onlyVersions": "nur {list}",
         "noCategoryHint": "{name} hat noch keine Raid-Kategorie. Die Liste bleibt leer, bis dort eine angelegt ist.",
         "saveLink": "Anlegen",
-        "channelsTitle": "Kanäle je Server",
-        "channelsSub": "Jeder Server hat eigene Kanäle. Ohne Eintrag postet der Bot dort nichts – ein anderer Server springt nicht ein.",
-        "channelsDialogTitle": "Kanäle von {name}",
         "channelUnset": "nicht gesetzt",
-        "channelsEmpty": "Erst einen Server hinzufügen, dann lassen sich seine Kanäle wählen.",
-        "noteUnsetTip": "Ohne diesen Kanal postet der Bot Vielleicht und Absage auf {name} nicht.",
         "tabsAria": "Bereiche der Discord-Server",
         "tabs": {
             "servers": "Server",
             "links": "Verknüpfungen",
-            "roles": "Rollen",
-            "reminders": "Erinnerungen"
+            "roles": "Rollen"
         },
         "serverCount": { "one": "{count} Server", "other": "{count} Server" },
         "linkCount": { "one": "{count} Verknüpfung", "other": "{count} Verknüpfungen" },
-        "bankUnsetTip": "Auf diesem Server gibt es keinen Gildenbank-Knopf.",
-        "editChannels": "Kanäle bearbeiten",
         "noteTip": "Vielleicht- & Absage-Nachrichten",
         "noteTipSub": "Wer in Discord „Vielleicht“ oder „Absagen“ drückt, kann eine kurze Nachricht an die Raidleitung hinterlassen — der Bot postet sie hier. Ob gefragt wird (Pflicht, optional, keine), stellst du je Kategorie unter Kategorien ein.",
-        "noteRow": "Vielleicht/Absage",
         "bankTip": "Kanal für Gildenbank-Anfragen",
         "bankTipSub": "Hier landen die Anfragen aus der Raid-Zentrale; leer = kein Gildenbank-Knopf.",
-        "bankRow": "Gildenbank",
         "noPost": "— nicht posten —",
         "noBank": "— keine Gildenbank —"
     },
@@ -740,7 +724,7 @@
         "noKey": "kein Key",
         "effect": "Wirkung",
         "model": "Modell",
-        "discordSub": "Ob der Bot verbunden ist und welcher Raid-Helper-Server die Events liefert. Welche Server verknüpft sind, steht unter Verbindungen › Discord-Server. Der Raid-Helper-API-Key selbst bleibt in der .env.",
+        "discordSub": "Ob der Bot verbunden ist und welcher Raid-Helper-Server die Events liefert. Welche Server verknüpft sind, steht unter Bot & Verbund › Server & Verbund. Der Raid-Helper-API-Key selbst bleibt in der .env.",
         "eventServer": "Discord-Server",
         "botDefaultServer": "Standard-Server des Bots",
         "fromEnv": "aus der .env",
@@ -914,7 +898,7 @@
         "foreignRole": "Rolle von {server} – greift hier nicht",
         "foreignRoleSub": "Die Rolle gehört zu {server}. Auf diesem Server hat sie niemand, die Rechte hier wirken also nicht. Entfernen nimmt sie nur aus den Rechten dieses Servers.",
         "removeHereTip": "{name} aus den Rechten dieses Servers entfernen",
-        "adminOtherServer": "Voll-Admin-Rolle von {server} – gilt auf allen Servern, ändern unter Alle Server › Voll-Admins",
+        "adminOtherServer": "Voll-Admin-Rolle von {server} – gilt auf allen Servern, ändern unter Bot & Verbund › Voll-Admins",
         "users": "Einzelne Konten",
         "usersSub": "Rechte für ein bestimmtes Discord-Konto — für Bereiche, die an benannte Personen gehen statt an eine Gruppe (etwa den Loot-Council). Kommt oben drauf wie der Basiszugang und nimmt nie etwas weg.",
         "usersEmpty": "Noch kein einzelnes Konto freigeschaltet.",
@@ -933,7 +917,7 @@
         "invalidId": "Das sieht nicht nach einer Discord-ID aus (17–20 Ziffern).",
         "duplicate": "Dieses Konto ist bereits eingetragen.",
         "adminsAllServers": "alle Server · alles",
-        "adminsElsewhere": "gelten auf allen Servern · ändern unter Alle Server › Voll-Admins",
+        "adminsElsewhere": "gelten auf allen Servern · ändern unter Bot & Verbund › Voll-Admins",
         "noAdminRoles": "Noch keine Admin-Rolle eingetragen.",
         "server": "Server"
     },
@@ -943,7 +927,7 @@
             "event": "Event-Kanal"
         },
         "stillRhTip": "{count} noch auf Raid-Helper",
-        "stillRhSub": "Neue Events von {names} werden noch bei Raid-Helper angelegt. Umstellen: Kategorie öffnen › Neue Events. Die Abschalt-Checkliste steht unter Verbindungen › Raid-Helper.",
+        "stillRhSub": "Neue Events von {names} werden noch bei Raid-Helper angelegt. Umstellen: Kategorie öffnen › Neue Events. Die Abschalt-Checkliste steht unter Quellen › Raid-Helper.",
         "stillRh": "{count} noch Raid-Helper",
         "whichAria": "Welche Kategorien",
         "raidOnes": "Raid-Kategorien {count}",
@@ -1002,11 +986,11 @@
         "announce": "Ankündigung",
         "announceAria": "Ankündigung {name}",
         "notes": "Nachricht bei Vielleicht/Absage",
-        "notesSub": "Wer in Discord „Vielleicht“ oder „Absagen“ drückt, bekommt ein Feld für eine kurze Nachricht an die Raidleitung. Der Bot postet sie in den Kanal, den du unter Verbindungen › Discord-Server wählst — oder darunter in einen eigenen dieser Kategorie. „keine“ fragt nicht und postet nichts.",
+        "notesSub": "Wer in Discord „Vielleicht“ oder „Absagen“ drückt, bekommt ein Feld für eine kurze Nachricht an die Raidleitung. Der Bot postet sie in den Kanal, den du unter Kanäle wählst — oder darunter in einen eigenen dieser Kategorie. „keine“ fragt nicht und postet nichts.",
         "notesAria": "Nachricht bei Vielleicht/Absage {name}",
         "noteChannelAria": "Kanal für Vielleicht/Absage {name}",
         "noteChannelTip": "Kanal",
-        "noteChannelSub": "Wohin die Nachrichten dieser Kategorie gehen. „Standard“ ist der Kanal unter Verbindungen › Discord-Server. Ein Kanal, den der Bot nicht mehr erreicht, fällt auf den Standard zurück.",
+        "noteChannelSub": "Wohin die Nachrichten dieser Kategorie gehen. „Standard“ ist der Kanal unter Kanäle. Ein Kanal, den der Bot nicht mehr erreicht, fällt auf den Standard zurück.",
         "unreachableOption": "{id} (nicht erreichbar)",
         "unreachable": "nicht erreichbar",
         "unreachableTip": "Kanal nicht erreichbar",
@@ -1167,6 +1151,7 @@
         "hubFeatures": "Bereiche in Discord",
         "hubFeaturesAllOff": "Alle Bereiche sind aus – die Nachricht zeigt nur noch die Überschrift und den Hinweis, dass nichts eingeschaltet ist.",
         "hubFeatureSaved": "Gespeichert – die Nachricht wird neu gezeichnet",
+        "hubFeatureSavedQuiet": "Gespeichert",
         "hubFeature": {
             "raid": {
                 "nextRaid": "Nächster Raid",
@@ -1459,8 +1444,7 @@
             "softres": "Softres",
             "armory": "Armory-Abruf",
             "wowheadLinks": "Wowhead-Links",
-            "raidplanCatalog": "Raidplan-Katalog",
-            "dungeonTimes": "Dungeon-Bestzeiten"
+            "raidplanCatalog": "Raidplan-Katalog"
         },
         "featureSub": {
             "logcheck": "Auswertung von Warcraft-Logs-Berichten.",
@@ -1470,8 +1454,7 @@
             "softres": "Softres-Liste auf der Raid-Seite anlegen.",
             "armory": "Ausrüstung und Charakterdaten von Battle.net abrufen.",
             "wowheadLinks": "Links auf Wowhead für Items und Zauber.",
-            "raidplanCatalog": "Mobs und Zauber des Katalogs im Raidplan.",
-            "dungeonTimes": "Dungeon-Bestzeiten aus dem Addon LevelHelper: je Charakter in „Mein Profil“, die Seite Dungeon-Bestzeiten, /bestzeiten und die Posts neuer Gildenrekorde. Ausgeschaltet ist all das weg; der Upload aus dem Addon läuft weiter."
+            "raidplanCatalog": "Mobs und Zauber des Katalogs im Raidplan."
         },
         "reason": {
             "disabled": "Für {version} ausgeschaltet.",
@@ -1487,8 +1470,7 @@
             "armory_not_configured": "Armory für {version} nicht eingerichtet (Region, Realm, Namespace).",
             "armory_not_configured_realmless": "Armory für {version} nicht eingerichtet (Region, Namespace).",
             "no_wowhead_path": "Kein Wowhead-Pfad für {version} eingetragen.",
-            "no_catalog_entries": "Keine Katalog-Einträge für {version}.",
-            "no_dungeon_times": "Keine Dungeon-Bestzeiten für {version} (kein LevelHelper)."
+            "no_catalog_entries": "Keine Katalog-Einträge für {version}."
         }
     },
     "versionLaunch": {
@@ -1640,15 +1622,10 @@
         "sheet": "Sheet"
     },
     "botLanguage": {
-        "label": "Bot-Sprache",
         "aria": "Sprache der Bot-Nachrichten",
         "de": "Deutsch",
         "en": "English",
-        "text": "Sprache der öffentlichen Bot-Nachrichten (Anmelde-Nachricht, Setup, Übersicht, Panels) und Standard für alle Raider. Jeder kann seine eigene Sprache mit /language oder dem DE/EN-Schalter oben wählen.",
-        "defaultLabel": "Standard für alle Server",
-        "defaultText": "Kein Server gewählt: Das ist die Sprache jedes Servers ohne eigenen Wert, auch neuer Server.",
-        "defaultOnlyAdmins": "Den Standard ändern nur Voll-Admins.",
-        "useDefault": "Standard verwenden"
+        "text": "Sprache der öffentlichen Bot-Nachrichten (Anmelde-Nachricht, Setup, Übersicht, Panels) und Standard für alle Raider. Jeder kann seine eigene Sprache mit /language oder dem DE/EN-Schalter oben wählen."
     },
     "categoryDeactivate": {
         "kicker": "Kategorien deaktivieren",
@@ -1716,7 +1693,6 @@
         "done": "{name} abgeschlossen"
     },
     "discordVisuals": {
-        "label": "Bilder in Bot-Nachrichten",
         "text": "Test: der Bot zeichnet Teile seiner Nachrichten als Bild. Aus = die bisherige Textform, ab der nächsten Aktualisierung der Nachricht.",
         "overviewWeekStrip": "Raid-Übersicht mit Wochenleiste",
         "overviewWeekStripTip": "Test: die Woche jeder ID als Bild über ihren Raids in der Raid-Übersicht (/createoverview).",
@@ -1724,33 +1700,56 @@
         "setupImageTip": "Test: die Gruppen des geposteten Setups als Bild statt als Liste; Bestätigen-Haken im Bild, Knöpfe bleiben.",
         "eventCover": "Titelbild des Discord-Events",
         "eventCoverTip": "Test: das Discord-Server-Event eines Raids bekommt das Bild des Raids als Titelbild (eigenes Event-Bild, sonst die Zonengrafik).",
-        "defaultLabel": "Standard für alle Server",
-        "defaultText": "Kein Server gewählt: Das gilt für jeden Server ohne eigene Schalter, auch für neue Server.",
-        "defaultOnlyAdmins": "Den Standard ändern nur Voll-Admins.",
         "noneOn": "alle aus"
     },
-    "dungeonRecords": {
-        "post": "Neue Gildenrekorde posten",
-        "postTip": "Ein Gold-Lauf, der jetzt der schnellste seines Dungeons ist, kommt als Karte in den Kanal. Nur Läufe der letzten drei Tage, höchstens drei je Upload.",
-        "channel": "Kanal für Gildenrekorde",
-        "channelSub": "Hier postet der Bot jeden neuen Gildenrekord, in der Bot-Sprache.",
-        "noChannel": "Ohne Kanal wird nichts gepostet.",
-        "featureOff": "Dungeon-Bestzeiten sind für keine sichtbare Spielversion eingeschaltet: Seite und /bestzeiten sind aus, gepostet wird nichts. Einschalten unter Einstellungen → Spielversion."
+    "appearance": {
+        "language": "Sprache",
+        "visuals": "Darstellung",
+        "twitch": "Twitch-Ankündigungen",
+        "ownTitle": "Eigener Wert für {server}",
+        "ownAria": "Eigener Wert für {server}: {what}",
+        "ownTip": "An: Dieser Server behält seinen Wert, auch wenn der Standard aller Server wechselt. Aus: Er folgt dem Standard.",
+        "noServerTitle": "Standard aller Server",
+        "defaultAll": "Standard aller Server: {value}",
+        "reset": "Auf Standard zurücksetzen",
+        "synced": "Mit dem Standard synchronisiert:",
+        "changeAt": "Ändern unter",
+        "changeLink": "Bot & Verbund › Spielversionen"
+    },
+    "defaults": {
+        "title": "Standardwerte",
+        "setting": "Einstellung",
+        "standard": "Standard",
+        "deviating": "Abweichende Server",
+        "botLanguage": "Bot-Sprache",
+        "visuals": "Discord-Darstellung",
+        "realm": "Realm {version}",
+        "links": "Links {version}",
+        "realmAria": "Realm-Slug für {version}",
+        "editLinks": {
+            "one": "{count} Link bearbeiten",
+            "other": "{count} Links bearbeiten"
+        },
+        "none": "keine",
+        "ownVisuals": "eigene Darstellung",
+        "ownValue": "eigener Wert",
+        "hint": "Ein Server mit eigenem Wert ändert sich nicht, wenn hier der Standard wechselt."
     },
     "wclGuilds": {
         "title": "Warcraft-Logs-Gilde",
-        "titleSub": "Je Spielversion eine Gilde: der Bot holt ihre neuen Logs selbst von Warcraft Logs, im gewählten Abstand, und ordnet sie diesem Server und der Version zu – wie ein Link im Log-Kanal.",
-        "version": "Version",
+        "titleSub": "Je Spielversion eine Gilde: der Bot holt ihre neuen Logs selbst von Warcraft Logs, im gewählten Abstand, und ordnet sie diesem Server und der Version zu – wie ein Link im Log-Kanal. Neue Logs postet er in den Log-Kanal der Raid-Kategorie, sonst der passenden Raidgröße, sonst in den Ausweichkanal.",
         "guild": "Gilde",
-        "realm": "Realm",
-        "region": "Region",
         "interval": "Abruf",
         "last": "Letzter Abruf",
-        "versionFor": "Version von Zeile {n}",
-        "guildFor": "Gilde von Zeile {n}",
-        "realmFor": "Realm von Zeile {n}",
-        "regionFor": "Region von Zeile {n}",
         "intervalFor": "Abruf von Zeile {n}",
+        "fallback": "Ausweichkanal",
+        "fallbackTip": "Hierhin postet der Bot ein neues Log, wenn weder die Kategorie des Raids noch die Raidgröße einen Log-Kanal ergibt. Ohne Ausweichkanal wird es dann nicht gepostet.",
+        "fallbackFor": "Ausweichkanal von Zeile {n}",
+        "fallbackNone": "— nicht posten —",
+        "posted": {
+            "one": "{count} gepostet",
+            "other": "{count} gepostet"
+        },
         "intervalOff": "Aus",
         "intervalMinutes": "alle {count} Min.",
         "intervalHours": "alle {count} Std.",
@@ -1768,9 +1767,21 @@
         },
         "add": "Gilde hinzufügen",
         "empty": "Noch keine Gilde eingetragen. Ohne Gilde kommen Logs nur über die Log-Kanäle.",
-        "incomplete": "Jede Zeile braucht Version, Gilde und Realm.",
+        "incomplete": "Jede neue Zeile braucht einen gültigen Link der WCL-Gilde.",
         "saved": "Warcraft-Logs-Gilden gespeichert.",
-        "save": "Gilden speichern"
+        "save": "Gilden speichern",
+        "linkFor": "Link der WCL-Gilde von Zeile {n}",
+        "linkPlaceholder": "Link der WCL-Gilde, z. B. https://fresh.warcraftlogs.com/guild/eu/thunderstrike/…",
+        "linkTip": "Den Link der Gildenseite auf Warcraft Logs einfügen (die Adresse im Browser, wenn die Gilde offen ist). Daraus liest die Seite Version, Region, Realm und Gilde. Eine gespeicherte Gilde ändert man, indem man die Zeile löscht und den neuen Link einfügt.",
+        "detected": "{version} · {guild} · {realm} · {region}",
+        "detectedId": "{version} · Gilden-ID {id} – Name und Realm holt der Bot beim Speichern von Warcraft Logs.",
+        "linkError": {
+            "empty": "Bitte den Link der Gildenseite einfügen.",
+            "badUrl": "Das ist kein Link.",
+            "unknownHost": "Diese Seite gehört zu keiner Spielversion dieses Servers (erwartet z. B. fresh.warcraftlogs.com).",
+            "badPath": "Der Link zeigt auf keine Gilde (erwartet …/guild/<region>/<realm>/<gilde> oder …/guild/id/<nummer>).",
+            "badRegion": "Unbekannte Region im Link (erwartet EU, US, KR, TW oder CN)."
+        }
     },
     "topItems": {
         "version": "Spielversion",
@@ -1789,9 +1800,6 @@
         "readOnly": "Nur lesen – Ändern braucht Schreibrecht für Einstellungen."
     },
     "twitch": {
-        "sub": "Der Bot postet und pingt, sobald ein Streamer auf Twitch live geht.",
-        "loading": "Lade Stream-Ankündigungen …",
-        "add": "Hinzufügen",
         "check": "Jetzt prüfen",
         "checking": "Prüfe …",
         "empty": "Noch kein Streamer eingetragen.",
@@ -1810,10 +1818,6 @@
             "other": "fehlgeschlagen"
         },
         "col": {
-            "streamer": "Streamer",
-            "channel": "Kanal",
-            "role": "Rolle",
-            "filter": "Filter",
             "status": "Status",
             "statusTip": "Der Status kann bis zu fünf Minuten alt sein."
         },
@@ -1822,11 +1826,10 @@
             "one": "{first} und {count} weiteres",
             "other": "{first} und {count} weitere"
         },
-        "roleNone": "Kein Ping",
         "channelUnknown": "Unbekannter Kanal",
         "roleUnknown": "Unbekannte Rolle",
         "status": {
-            "liveSince": "Live seit {time}",
+            "startedAt": "Beginn {time}",
             "live": "Live",
             "filtered": "Live, Spiel passt nicht zum Filter",
             "offline": "Offline",
@@ -1840,11 +1843,21 @@
         },
         "statusError": {
             "channel_gone": "Kanal gibt es nicht mehr",
-            "no_permission": "Bot darf in diesem Kanal nicht posten",
+            "no_permission": "Bot darf in {channel} nicht schreiben",
             "wrong_guild": "Kanal liegt auf einem anderen Server",
             "post_failed": "Posten fehlgeschlagen",
             "end_gave_up": "Nachricht ließ sich nicht als beendet markieren",
-            "unknown": "Fehler beim Posten ({code})"
+            "unknown": "Posten fehlgeschlagen",
+            "thisChannel": "diesem Kanal",
+            "code": "Meldung: {code}"
+        },
+        "statusErrorHint": {
+            "channel_gone": "Über den Stift einen neuen Kanal wählen.",
+            "no_permission": "Dem Bot in Discord für den Kanal „Kanal ansehen“ und „Nachrichten senden“ geben.",
+            "wrong_guild": "Über den Stift einen Kanal dieses Servers wählen.",
+            "post_failed": "Bei der nächsten Prüfung versucht der Bot es erneut.",
+            "end_gave_up": "Die Nachricht in Discord von Hand bearbeiten oder löschen.",
+            "unknown": "Bei der nächsten Prüfung versucht der Bot es erneut."
         },
         "movedChannel": "Laufende Nachricht bleibt in {channel}, der nächste Stream erscheint im neuen Kanal.",
         "messageGone": "Nachricht in Discord gelöscht, für diesen Stream kommt keine neue.",
@@ -1865,7 +1878,7 @@
             "bot_offline": "Nicht geprüft: Der Bot ist gerade nicht verbunden.",
             "rate_limited": "Nicht geprüft: Twitch bremst gerade, der nächste Lauf versucht es wieder.",
             "twitch_unavailable": "Nicht geprüft: Twitch antwortet gerade nicht.",
-            "bad_credentials": "Nicht geprüft: Twitch lehnt die Zugangsdaten ab. Bitte unter Einstellungen › Verbindungen prüfen.",
+            "bad_credentials": "Nicht geprüft: Twitch lehnt die Zugangsdaten ab. Bitte unter Bot & Verbund › Zugangsdaten prüfen.",
             "failed": "Prüfung fehlgeschlagen."
         },
         "requests": {
@@ -1893,7 +1906,6 @@
             "editTitle": "Streamer bearbeiten",
             "approveTitle": "Anfrage freigeben",
             "approveAction": "Freigeben",
-            "requestedBy": "Angefragt von {name}",
             "requestLogin": "Twitch-Name",
             "approveNeedsChannel": "Erst einen Kanal wählen.",
             "login": "Name oder Link",
@@ -1928,11 +1940,16 @@
             "too_many_games": "Der Spielfilter ist voll, mehr Spiele gehen nicht.",
             "invalid_list": "Der Spielfilter ist ungültig.",
             "not_found": "Diesen Streamer gibt es nicht mehr in der Liste.",
-            "other_server": "Kanal oder Rolle gehört nicht zu diesem Server."
+            "other_server": "Kanal oder Rolle gehört nicht zu diesem Server.",
+            "invalid_member": "Diese Person gibt es auf diesem Server nicht.",
+            "not_member": "Diese Person ist auf diesem Server nicht Mitglied.",
+            "member_unknown": "Discord antwortet gerade nicht. Bitte gleich noch einmal versuchen.",
+            "member_request_open": "Für diese Person wartet schon eine Anfrage mit einem anderen Kanal.",
+            "member_has_channel": "Diese Person ist schon mit einem anderen Kanal eingetragen."
         }
     },
     "serverVersionLinks": {
-        "sub": "Eigene Armory- und Warcraft-Logs-Links und ein eigener Realm je Spielversion, nur für diesen Server. Ohne eigenen Wert gilt der Standard aus Alle Server › Spielversion. Wowhead, Softres, Raidsheet und Farbe bleiben für alle Server gleich.",
+        "sub": "Eigene Armory- und Warcraft-Logs-Links und ein eigener Realm je Spielversion, nur für diesen Server. Ohne eigenen Wert gilt der Standard aus Bot & Verbund › Spielversionen. Wowhead, Softres, Raidsheet und Farbe bleiben für alle Server gleich.",
         "hint": "Gilt nur für {server} und {version}. Aus = Standard aller Server.",
         "saved": "Links und Realm für {server} gespeichert.",
         "empty": "Eigener Wert ist an, aber leer. Wert eintragen oder Schalter ausschalten.",
@@ -1942,5 +1959,39 @@
             "blizzardRealmSlugRealmless": "In den Links wirkt der Realm nur, wenn die Vorlage {realm} enthält. Die Armory-Abfrage dieser Version kommt ohne Realm aus.",
             "blizzardRegion": "In den Links wirkt die Region nur, wenn die Vorlage {region} enthält. Die Armory-Abfrage nutzt sie immer."
         }
+    },
+    "raidHubs": {
+        "title": "Gemeinsame Raid-Zentralen",
+        "tip": "Eine Raid-Zentrale für mehrere Raid-Kategorien dieses Servers, in einem beliebigen Kanal. Die Kategorien wählst du fest – neue kommen nicht von selbst dazu. Die Raid-Zentralen je Kategorie bleiben, wie sie sind.",
+        "count": {
+            "one": "{count} Zentrale",
+            "other": "{count} Zentralen"
+        },
+        "noServer": "Wähle oben einen Server, um gemeinsame Raid-Zentralen anzulegen.",
+        "noCategories": "Dieser Server hat noch keine Raid-Kategorie.",
+        "name": "Name",
+        "namePlaceholder": "Leer = Name des Servers",
+        "categories": "Kategorien",
+        "channel": "Kanal",
+        "notPosted": "nicht gepostet",
+        "new": "Neue Zentrale",
+        "create": "Anlegen",
+        "created": "Zentrale angelegt – jetzt einen Kanal wählen und posten",
+        "full": {
+            "one": "Mehr als {count} Zentrale geht nicht.",
+            "other": "Mehr als {count} Zentralen gehen nicht."
+        },
+        "saved": "Gespeichert – die Nachricht wird neu gezeichnet",
+        "savedQuiet": "Gespeichert",
+        "mixedVersions": "Ohne Gildenbank: Die Kategorien spielen verschiedene Spielversionen.",
+        "deleteTitle": "Zentrale löschen?",
+        "deleteText": "„{name}“ wird gelöscht, die Nachricht in Discord verschwindet mit.",
+        "deleted": "Zentrale gelöscht",
+        "posted": "Zentrale gepostet",
+        "takeDown": "Herunternehmen",
+        "takeDownTitle": "Nachricht herunternehmen?",
+        "takeDownText": "Die Nachricht in Discord wird gelöscht. Die Zentrale mit ihren Einstellungen bleibt und lässt sich wieder posten.",
+        "takenDown": "Nachricht heruntergenommen",
+        "links": "Links"
     }
 }

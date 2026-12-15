@@ -64,8 +64,8 @@ const { shortFor } = require("../../services/vermerke/vermerkeShort");
  * The version of the event on this page and its settings (#542): an own event
  * carries its version, a scanned Raid-Helper one its stored version (#737),
  * one not scanned yet plays its category's. The softres edition and the
- * default raidsheet follow it - a version without a softres edition (Forever
- * until softres.it has it) offers no list at all. The raid's server picks its
+ * default raidsheet follow it - a version without a softres edition offers
+ * no list at all. The raid's server picks its
  * own armory/log templates (#923).
  */
 function eventVersionSettings(found, config) {

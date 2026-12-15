@@ -11,12 +11,15 @@
 // art the instance shows without an own picture ("" when it has none). Errors: 404 `unknown_instance`,
 // 413 `too_large` (the rest of the body is drained so the client gets the answer), 400 `invalid`
 // (empty, or neither JPEG nor PNG by its first bytes).
+// After a stored or removed picture every Discord message that shows it is drawn again in the background
+// (services/events/raidArtRedraw.js) - the answer does not wait for it.
 const { ok, error } = require("../../http/apiResponse");
 const { withUser } = require("../../http/apiHandler");
 const { readRawBody } = require("../../http/apiBody");
 const { VERSIONS } = require("../../../config/gameVersions");
 const { raidArtUrl } = require("../../../services/events/embedLook");
 const store = require("../../../stores/events/raidArtStore");
+const raidArtRedraw = require("../../../services/events/raidArtRedraw");
 
 // How much of an oversized body is still read (and dropped) to answer 413; beyond it the connection is cut.
 const DRAIN_BYTES = 16 * 1024 * 1024;
@@ -50,6 +53,16 @@ function overview() {
     };
 }
 
+/** Redraw the messages showing the picture, not awaited: an unhandled rejection would end the process. */
+function redrawLater(id) {
+    const warn = (e) => console.warn(`[raidArt] ${id}: ${(e && e.message) || e}`);
+    try {
+        Promise.resolve(raidArtRedraw.afterRaidArtChange(id)).catch(warn);
+    } catch (e) {
+        warn(e);
+    }
+}
+
 /** GET /api/system/raid-art */
 const getRaidArt = withUser({ full: true }, async ({ res }) => {
     ok(res, overview());
@@ -66,6 +79,7 @@ const postRaidArt = withUser({ full: true, csrf: true }, async ({ req, res, quer
     if (buffer === null) return error(res, 413, "too_large", "Das Bild ist größer als 1 MB.");
     const saved = store.saveArt(id, buffer);
     if (!saved.ok) return error(res, saved.code === "too_large" ? 413 : 400, saved.code, saved.error);
+    redrawLater(id);
     ok(res, { ok: true, instance: id, url: artPath(id, saved.mtime), uploadedAt: new Date(saved.mtime).toISOString() });
 });
 
@@ -73,7 +87,9 @@ const postRaidArt = withUser({ full: true, csrf: true }, async ({ req, res, quer
 const deleteRaidArt = withUser({ full: true, csrf: true, body: true }, async ({ body, res }) => {
     const id = String(body.instance || "");
     if (!store.isArtId(id)) return error(res, 404, "unknown_instance", UNKNOWN);
-    ok(res, { ok: true, removed: store.deleteArt(id) });
+    const removed = store.deleteArt(id);
+    if (removed) redrawLater(id);
+    ok(res, { ok: true, removed });
 });
 
 /** The routes of this module: the router dispatches on them, apiAccess.js gates on their area (docs/web-admin.md). */

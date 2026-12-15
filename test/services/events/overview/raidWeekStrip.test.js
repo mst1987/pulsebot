@@ -30,10 +30,10 @@ describe("services/events/overview/raidWeekStrip", () => {
         expect(raidTag({})).toBe("RAID");
     });
 
-    it("colours a raid by how full it is: grey under a third, green, orange when full", () => {
+    it("colours a raid by how full it is: grey under a third, green above - also when full, never orange", () => {
         expect(fillState({ size: 25 }, 3).color).toBe(PALETTE.grey);
         expect(fillState({ size: 25 }, 17)).toMatchObject({ color: PALETTE.green, share: 17 / 25 });
-        expect(fillState({ size: 10 }, 12)).toMatchObject({ color: PALETTE.orange, share: 1 });
+        expect(fillState({ size: 10 }, 12)).toMatchObject({ color: PALETTE.green, share: 1 });
         expect(fillState({}, 5)).toEqual({ share: null, color: PALETTE.grey, size: 0 });
     });
 
@@ -52,8 +52,8 @@ describe("services/events/overview/raidWeekStrip", () => {
         expect(out.svg).toContain(">SSC<");
         expect(out.svg).toContain(">20:00<");
         expect(out.svg).toContain(">19:30<");
-        // full Kara: orange border, SSC 17/25: green
-        expect(out.svg).toContain(`stroke="${PALETTE.orange}"`);
+        // full Kara and SSC 17/25: both green, no orange
+        expect(out.svg).not.toContain(`stroke="${PALETTE.orange}"`);
         expect(out.svg).toContain(`stroke="${PALETTE.green}"`);
         expect(out.alt).toBe("This ID · Wed 14.10. – Tue 20.10. · Sat 17.10. KARA 10/10 · Sun 18.10. SSC 17/25");
     });

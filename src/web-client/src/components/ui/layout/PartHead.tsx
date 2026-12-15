@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import IconTile, { type TileTone } from "../icons/IconTile";
+import { InfoTip } from "../form/Field";
 
 // The second head level: which part of the page. A tinted bar with an icon tile,
 // the title, a breadcrumb/kicker under it and at most one action (a button, a
@@ -28,8 +29,12 @@ export function PartHead({ icon, tone, title, crumb, tip, tipSub, action, varian
             <div className="part-title">
                 {icon && !plain && <IconTile icon={icon} tone={tone} />}
                 <div>
-                    <span className={tip ? "tipped" : undefined} data-tip={tip} data-tip-sub={tipSub} tabIndex={tip ? 0 : undefined}>{title}</span>
+                    {plain ? <span>{title}</span> : (
+                        <span className={tip ? "tipped" : undefined} data-tip={tip} data-tip-sub={tipSub} tabIndex={tip ? 0 : undefined}>{title}</span>
+                    )}
                     {plain && count !== undefined && count !== null && <span className="ph-count">{count}</span>}
+                    {/* #1169: the plain head carries no dotted underline, its explanation sits behind an (i) */}
+                    {plain && tip && <InfoTip head={tip} sub={tipSub} />}
                     {crumb && <span className="kicker">{crumb}</span>}
                 </div>
             </div>

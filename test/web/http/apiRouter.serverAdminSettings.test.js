@@ -229,7 +229,6 @@ describe("PATCH /api/settings as the rank: what stays with full admins", () => {
         ["mainVersion", "classic"],
         ["hideOtherVersions", true],
         ["versionSettings", { classic: { x: 1 } }],
-        ["dungeonRecords", { post: true }],
         ["guildId", OWN],
         ["versionLaunch", {}],
         ["serverPlans", { [OWN]: "pro" }],
@@ -473,7 +472,7 @@ describe("GET /api/settings as the rank", () => {
     it("sees nothing global and nothing of the other server", async () => {
         const data = dataOf(await send(await rank(), "GET", "/api/settings"));
         for (const key of ["servers", "adminRoles", "roleOrigins", "raidhelper"]) expect(Object.keys(data[key] || {})).toEqual([]);
-        for (const key of ["adminRoleIds", "anthropic", "warcraftlogsV2", "github", "twitch", "discordServers", "wclGuilds", "roleSync", "raidhelperServerId", "addonDownloads", "versionLaunch", "dungeonRecords", "guildId"]) {
+        for (const key of ["adminRoleIds", "anthropic", "warcraftlogsV2", "github", "twitch", "discordServers", "wclGuilds", "roleSync", "raidhelperServerId", "addonDownloads", "versionLaunch", "guildId"]) {
             expect(data.config[key]).toBeUndefined();
         }
         expect(data.config.blizzard).toEqual({});
@@ -756,11 +755,24 @@ describe("an account with settings through its server, without the rank (C)", ()
             ["wclGuilds", { [OWN]: "mine" }],
             ["baseAccess", { raids: ALL }],
             ["rolePermissions", { [ROLE_FREE]: { settings: ALL } }],
-            ["categoryReminders", { [CAT_OWN]: { missingHours: 12, signedHours: 0 } }],
         ])("may not set %s", async (key, value) => {
             const session = await enter();
             const before = onDisk();
             expect(status(await patch(session, { [key]: value }))).toBe(403);
+            expect(onDisk()).toBe(before);
+        });
+
+        // #1169: settings write of the server is enough for the reminders of its own categories
+        it("keeps the reminders of its own categories, never the other server's", async () => {
+            const session = await enter();
+            seed({ ...stored(), categoryReminders: { [CAT_FOREIGN]: { missingHours: 24, signedHours: 0 } } });
+            const view = dataOf(await send(session, "GET", "/api/settings/reminders"));
+            expect(JSON.stringify(view.categoryReminders)).not.toContain(CAT_FOREIGN);
+            expect(status(await patch(session, { categoryReminders: { [CAT_OWN]: { missingHours: 12, signedHours: 0 } } }))).toBe(200);
+            expect(current().categoryReminders[CAT_OWN]).toBeDefined();
+            expect(current().categoryReminders[CAT_FOREIGN]).toEqual({ missingHours: 24, signedHours: 0 });
+            const before = onDisk();
+            expect(status(await patch(session, { categoryReminders: { [CAT_FOREIGN]: { missingHours: 1, signedHours: 0 } } }))).toBe(403);
             expect(onDisk()).toBe(before);
         });
 

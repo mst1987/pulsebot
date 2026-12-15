@@ -243,6 +243,16 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
         return { ...next, setup: { ...next.setup, groups: next.setup.groups.map((g) => ({ ...g, slots: g.slots.map(named) })), bench: next.setup.bench.map(named), pool: (next.setup.pool || []).map(named) } };
     };
 
+    /**
+     * A night was decided in the raider panel: fetch the setup again, but take only its attendance figures -
+     * the lineup, names and everything else stay as shown, nothing flickers. A failed fetch keeps the old figures.
+     */
+    const reloadAttendance = () => {
+        getRaidSetup(eventId)
+            .then((next) => { if (next.attendance) setData((prev) => (prev ? { ...prev, attendance: next.attendance } : prev)); })
+            .catch(() => undefined);
+    };
+
     /** Answer of a mutating call: take the server's lineup, tell the parent the step changed. */
     const accept = (next: SetupEditorData, message?: string) => {
         if (next.setup) confirmedVersion.current = next.setup.version;
@@ -1142,6 +1152,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
                         lead={leadOf(inspectedPerson.userId, true)}
                         mayRename={mayRename} onRename={(key) => setRenaming({ userId: inspectedPerson.userId, key })}
                         onCopied={(ok) => jobs.notify(t(ok ? "setup.panel.copied" : "setup.panel.copyFailed"), ok ? undefined : "err")}
+                        onAttendanceChanged={reloadAttendance}
                     />
                 </div>
             )}

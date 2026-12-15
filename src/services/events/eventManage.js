@@ -43,6 +43,8 @@ const { refreshEventMessage } = require("./eventMessage");
 const { refreshSetupMessage, postOrEditSetupMessage } = require("../setup/setupMessage");
 const discordEvent = require("../discord/discordEvent");
 const { scheduleOverviewSync } = require("../talk/talkOverview");
+// A PuG server's newest raids (docs/discord-servers.md) follow every move, cancel, reopen and delete.
+const { scheduleNewestRaids } = require("../talk/newestRaids");
 const { deliverUserPing, sendDms } = require("../discord/pingDelivery");
 const { tr } = require("../../utils/i18n/botText");
 const { getConfig } = require("../../stores/settings/settingsStore");
@@ -291,6 +293,7 @@ async function moveEvent({ guildId, eventId, date, time, renameChannel = true, n
         }
     }
     scheduleOverviewSync();
+    scheduleNewestRaids();
 
     const detail = [
         `${plan.from.label} → ${plan.to.label}`,
@@ -491,6 +494,7 @@ async function cancelEvent({ guildId, eventId, reason, archiveChannel = false, n
         }
     }
     scheduleOverviewSync();
+    scheduleNewestRaids();
 
     const archived = !!(event.cancel && event.cancel.archived);
     log(event.id, "cancel", actor, [
@@ -533,6 +537,7 @@ async function reopenEvent({ guildId, eventId, user, byName }) {
     // A cancelled Discord event cannot be revived — a new one is created (#305).
     const discordEventError = discordEvent.warningOf(await discordEvent.reopenForEvent(event.id).catch((e) => ({ warning: (e && e.message) || "Fehler" })));
     scheduleOverviewSync();
+    scheduleNewestRaids();
     log(event.id, "reopen", actorOf(user, byName));
     return {
         status: 200,
@@ -707,6 +712,7 @@ async function deleteEvent({ guildId, eventId, archiveChannel = false, notify = 
         }
     }
     scheduleOverviewSync();
+    scheduleNewestRaids();
 
     // The event's own log went with it — the console keeps who deleted what.
     console.log(`[eventManage] Event ${event.id} „${event.title}“ (${whenLabel(event.startTime)}) gelöscht von ${actor.byName || "?"} (${actor.by || "?"}) · ${[

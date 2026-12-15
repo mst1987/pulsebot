@@ -71,7 +71,7 @@ function EmptyBank({ canSettings, version, others }: { canSettings: boolean; ver
                 <p>{t("guildbank.empty.text")}</p>
                 <p>{t("guildbank.empty.assign")}</p>
                 {canSettings && (
-                    <AllSettingsLink className={buttonClass("ghost")} section="verbindungen">{t("guildbank.empty.toSettings")}</AllSettingsLink>
+                    <AllSettingsLink className={buttonClass("ghost")} section="zugangsdaten">{t("guildbank.empty.toSettings")}</AllSettingsLink>
                 )}
             </div>
         </>

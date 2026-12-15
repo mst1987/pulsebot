@@ -61,7 +61,7 @@ describe("web/dashboard/dashboardOverview", () => {
 
         it("gives a Forever event its own icon, not TBC's Hyjal", () => {
             const f = zoneForEvent({ source: "eventhelper", title: "Hyjal", versionId: "forever", instanceIds: [] });
-            expect(f).toEqual({ contentId: "forever-hyjal", icon: "inv_offhand_hyjal_d_01" });
+            expect(f).toEqual({ contentId: "forever-hyjal", icon: "achievement_zone_mount-hyjal" });
             expect(zoneForEvent({ source: "eventhelper", title: "x", instanceIds: ["forever-ony"] }).contentId).toBe("forever-ony");
         });
     });
@@ -278,7 +278,7 @@ describe("roleDriftTask", () => {
             ],
         };
         const task = roleDriftTask(drift);
-        expect(task).toMatchObject({ id: "rolesync", tone: "mid", count: 4, href: "/settings/all?section=discordserver" });
+        expect(task).toMatchObject({ id: "rolesync", tone: "mid", count: 4, href: "/settings/all?section=verbund" });
         expect(task.ref.text).toBe("3 Mitglieder haben @Raider nur noch auf Pulse Talk · +1 Rolle");
         expect(tasksFor({ roleDrift: drift }).map((t) => t.id)).toEqual(["rolesync"]);
     });

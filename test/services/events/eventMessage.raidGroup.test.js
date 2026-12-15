@@ -12,8 +12,10 @@ jest.mock("../../../src/stores/events/eventStore", () => ({
 jest.mock("../../../src/stores/events/signupStore", () => ({ listSignups: jest.fn(() => []), onSignupsChanged: jest.fn() }));
 jest.mock("../../../src/services/discord/discord", () => require("../../helpers/discordMock").withClientHelpers({ getClient: jest.fn() }));
 jest.mock("../../../src/config/variables", () => ({ publicBaseUrl: "https://eh.example", embedAccentColor: 7 }));
+const mockSoftres = new Map();
+jest.mock("../../../src/stores/events/eventSoftresStore", () => ({ getEventSoftres: (id) => mockSoftres.get(id) || null }));
 
-const { _internal: { buildEventMessage } } = require("../../../src/services/events/eventMessage");
+const { _internal: { buildEventMessage, groupSoftresLinks } } = require("../../../src/services/events/eventMessage");
 const { buildSetupMessage, buildSetupDm } = require("../../../src/services/setup/setupMessage");
 const { groupSummary } = require("../../../src/services/events/raidGroup");
 const { ownEvent } = require("../../factories/events");
@@ -23,6 +25,7 @@ const sibling = ownEvent({ id: "eh-za2", title: "Zul'Aman 2", guildId: "g1", rai
 
 beforeEach(() => {
     mockEvents.clear();
+    mockSoftres.clear();
     mockEvents.set(primary.id, primary);
     mockEvents.set(sibling.id, sibling);
 });
@@ -39,6 +42,28 @@ describe("the signup message of a raid group", () => {
 
     it("says nothing of a group outside one", () => {
         expect(text(buildEventMessage(ownEvent(), [], { lang: "en" }))).not.toMatch(/raids\*\* ·/);
+    });
+
+    it("links every softres list of the group: \"SR: Raid 1 · Raid 2\"", () => {
+        mockSoftres.set("eh-za", { url: "https://softres.it/raid/a1" });
+        mockSoftres.set("eh-za2", { url: "https://softres.it/raid/a2" });
+        const group = groupSummary(primary);
+        const srLinks = groupSoftresLinks(group);
+        expect(srLinks).toEqual([{ index: 1, url: "https://softres.it/raid/a1" }, { index: 2, url: "https://softres.it/raid/a2" }]);
+        const msg = text(buildEventMessage(primary, [], { lang: "de", raidGroup: group, srUrl: "https://softres.it/raid/a1", srLinks }));
+        expect(msg).toContain("SR: [Raid 1](https://softres.it/raid/a1) · [Raid 2](https://softres.it/raid/a2)");
+        expect(msg).not.toContain("[SR](");
+    });
+
+    it("keeps the single [SR] link while only one raid of the group has a list, and outside a group", () => {
+        mockSoftres.set("eh-za", { url: "https://softres.it/raid/a1" });
+        const group = groupSummary(primary);
+        const one = text(buildEventMessage(primary, [], { lang: "de", raidGroup: group, srUrl: "https://softres.it/raid/a1", srLinks: groupSoftresLinks(group) }));
+        expect(one).toContain("[SR](https://softres.it/raid/a1)");
+        expect(one).not.toContain("SR: [Raid");
+        expect(groupSoftresLinks(null)).toEqual([]);
+        const plain = text(buildEventMessage(ownEvent(), [], { lang: "en", srUrl: "https://softres.it/raid/x" }));
+        expect(plain).toContain("[SR](https://softres.it/raid/x)");
     });
 });
 

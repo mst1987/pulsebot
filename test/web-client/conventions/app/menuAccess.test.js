@@ -35,8 +35,7 @@ describe("one menu for both front ends", () => {
     it("gives every entry an id, a label, a group, its areas and an icon of the set", () => {
         for (const entry of MENU) {
             expect(entry).toEqual({
-                // a sub entry keeps its parent's colour (the raid plan pages under Raid-Events,
-                // Dungeon-Bestzeiten under Roster)
+                // a sub entry keeps its parent's colour (the raid plan pages under Raid-Events)
                 ...(entry.sub ? { area: parentOf(entry).id, sub: true } : {}),
                 // the download page (Addons, #818, where the sync tool page was) wears the System colour
                 ...(entry.id === "addon" ? { area: "system" } : {}),
@@ -44,6 +43,8 @@ describe("one menu for both front ends", () => {
                 ...(entry.id === "settingsAll" ? { area: "settings" } : {}),
                 // the command statistics (Befehle) wear the colour of Systemstatus
                 ...(entry.id === "commandStats" ? { area: "system" } : {}),
+                // Gilde › Twitch moved out of the server settings and keeps their colour (its right is settings)
+                ...(entry.id === "twitch" ? { area: "settings" } : {}),
                 // an adminOnly entry (Systemstatus) belongs to no area: full admins only
                 ...(entry.adminOnly ? { adminOnly: true } : {}),
                 // a version-neutral page keeps the brand colour whichever version is shown (#742)
@@ -52,7 +53,7 @@ describe("one menu for both front ends", () => {
                 ...(entry.landing ? { landing: expect.stringMatching(/^\//) } : {}),
                 // a page without a server stands under "Alle Server" (#918)
                 ...(entry.scope ? { scope: "all" } : {}),
-                // hidden when a game-version feature is off for every version (Dungeon-Bestzeiten)
+                // hidden when a game-version feature is off for every version (no entry uses it today)
                 ...(entry.versionFeature ? { versionFeature: expect.stringMatching(/^[a-zA-Z]+$/) } : {}),
                 id: expect.stringMatching(/^[a-zA-Z]+$/),
                 label: expect.any(String),
@@ -82,13 +83,14 @@ describe("one menu for both front ends", () => {
             // Oct 2026: loot pages moved under Raids (no own Loot group), Roster + Gildenbank under Gilde, Kanäle under System
             { name: "Raids", ids: ["raids", "cla", "history", "lootcouncil"] },
             // Vermerke (#980) beside Roster and Kaderplaner, as the user wanted (Oct 2026). Gilde may hold
-            // five: Kaderplaner and Vermerke are orga-only, a raider sees three at most there.
-            { name: "Gilde", ids: ["roster", "kader", "vermerke", "recruitment", "bank"] },
+            // six: Kaderplaner and Vermerke are orga-only, a raider sees three at most there.
+            // Twitch (Dec 2026) is orga-only as well (area settings), so a raider still sees three.
+            { name: "Gilde", ids: ["roster", "kader", "vermerke", "recruitment", "twitch", "bank"] },
             { name: "System", ids: ["channels", "settings"] },
         ]);
         // a group is one contiguous block, so its heading is printed once
         expect(new Set(groups.map((g) => g.name)).size).toBe(groups.length);
-        for (const g of groups) expect(g.ids.length).toBeLessThanOrEqual(g.name === "Gilde" ? 5 : 4);
+        for (const g of groups) expect(g.ids.length).toBeLessThanOrEqual(g.name === "Gilde" ? 6 : 4);
     });
 
     it("marks exactly the pages without a server as \"Alle Server\" (#918)", () => {
@@ -102,7 +104,7 @@ describe("one menu for both front ends", () => {
         const icons = Object.fromEntries(MENU.filter((e) => !e.sub).map((e) => [e.id, e.icon]));
         // Discord's own pages wear plain line icons, as in Discord's own interface
         expect(Object.fromEntries(MENU.filter((e) => e.sub).map((e) => [e.id, e.icon]))).toEqual({
-            planTemplates: "raidplan", planCatalog: "catalog", dungeons: "bestTimes",
+            planTemplates: "raidplan", planCatalog: "catalog",
             roleMessages: "message",
             members: "members",
             serverRoles: "roles",
@@ -114,6 +116,7 @@ describe("one menu for both front ends", () => {
             signups: "signups",
             absences: "absences",
             recruitment: "recruitment",
+            twitch: "twitch",
             cla: "logs",
             raids: "raids",
             roster: "roster",

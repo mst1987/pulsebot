@@ -112,7 +112,9 @@ function renderRpbValidationPanel(v) {
     const verdict = !v.requirements || !v.requirements.length
         ? ""
         : v.valid ? badge("Trash-Anforderungen erfüllt", "ok") : badge(`${unmet} Anforderung${unmet === 1 ? "" : "en"} nicht erfüllt`, "bad");
-    const header = `<div class="badges">${badge(`Zone: ${zones}`, "")}${badge(`${v.bossesKilled} / ${v.bossesTotal} Bosse gelegt`, v.bossesKilled >= v.bossesTotal ? "ok" : "mid", "achievement_boss_illidan")}${verdict}</div>`;
+    // no zone tags without requirement tables (Forever): the zone badge would only say "unbekannt"
+    const zoneBadge = v.requirementsOnFile === false ? "" : badge(`Zone: ${zones}`, "");
+    const header = `<div class="badges">${zoneBadge}${badge(`${v.bossesKilled} / ${v.bossesTotal} Bosse gelegt`, v.bossesKilled >= v.bossesTotal ? "ok" : "mid", "achievement_boss_illidan")}${verdict}</div>`;
 
     if (!v.requirements || v.requirements.length === 0) {
         return `${header}<div class="empty">${esc(v.note || "Keine Trash-Anforderungen hinterlegt.")}</div>`;

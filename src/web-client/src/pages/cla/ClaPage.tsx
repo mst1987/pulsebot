@@ -252,7 +252,7 @@ export default function ClaPage() {
                             )
                             : (
                                 <a
-                                    className={buttonClass("ghost", "sm", true)} href="/settings?section=logs"
+                                    className={buttonClass("ghost", "sm", true)} href="/settings?section=kanaele"
                                     data-tip={t("cla.toolbar.noChannels")} data-tip-sub={t("cla.toolbar.noChannelsSub")}
                                 ><WowIcon name="channels" size={18} />{t("cla.toolbar.setupChannels")}</a>
                             )}

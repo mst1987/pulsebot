@@ -28,6 +28,9 @@ const discord = require("../discord/discord");
 const { serverLang } = require("../discord/botLanguage");
 const { allTwitchStreamers, matchesGameFilter } = require("./twitchSettings");
 const { liveCard, endedCard } = require("./twitchCard");
+const twitchLive = require("./twitchLive");
+const twitchHistory = require("./twitchHistory");
+const { ownerOf } = require("./twitchRequests");
 const {
     getTwitchState, setTwitchState, removeTwitchState, listTwitchStates,
 } = require("../../stores/discord/twitchStateStore");
@@ -445,12 +448,33 @@ function askErrorOf(e) {
     return "twitch_unavailable";
 }
 
+/**
+ * Keep what the Twitch page shows (twitchLive) and collect the history's sighting. Runs
+ * after the entry's announcement is settled and never throws: the page is no reason for a
+ * run to stop, nor for a ping to go out twice.
+ */
+function noteForPage(cfg, entry, stream, now, sightings) {
+    try {
+        if (!stream) {
+            twitchLive.noteOffline(entry.guildId, entry.login);
+            return;
+        }
+        twitchLive.noteLive(entry.guildId, entry.login, stream, now);
+        const owner = entry.source === "raider" ? ownerOf(entry.guildId, entry.login, cfg) : null;
+        sightings.push(twitchHistory.sightingOf(entry, stream, now, owner ? owner.userId : ""));
+    } catch (e) {
+        logFailure(`page data of ${entry.login}`, e);
+    }
+}
+
 async function run({ guildId = "", now = Date.now() } = {}) {
     const cfg = settingsStore().getConfig();
     const twitch = clientFor(cfg);
-    if (!twitch) return { skipped: "no_credentials" };
-    if (!discord.isOnline()) return { skipped: "bot_offline" };
-    if (now < pausedUntil) return { skipped: "rate_limited" };
+    // the 90 days of the history hold on every way out, also when nothing is asked
+    const skip = (why) => { twitchHistory.recordRun([], now); return { skipped: why }; };
+    if (!twitch) return skip("no_credentials");
+    if (!discord.isOnline()) return skip("bot_offline");
+    if (now < pausedUntil) return skip("rate_limited");
 
     const all = allTwitchStreamers({ config: cfg });
     const listed = new Set(all.map((e) => `${e.guildId}:${e.login}`));
@@ -470,6 +494,7 @@ async function run({ guildId = "", now = Date.now() } = {}) {
     if (!entries.length && !tombstones.length) {
         // nothing was asked: a server's own check must not wipe the error of a run that did ask
         if (!guildId) lastRun = { at: now, error: "" };
+        twitchHistory.recordRun([], now);
         return { checked: 0, live: 0 };
     }
 
@@ -485,16 +510,21 @@ async function run({ guildId = "", now = Date.now() } = {}) {
         lastRun = { at: now, error };
         rejectedKey = error === "bad_credentials" ? clientKey : "";
         logger.warn(`Twitch did not answer (${(e && (e.status || e.kind)) || "error"}): nothing changes this run`);
-        return { skipped: error };
+        return skip(error);
     }
 
     const byLogin = new Map(streams.map((s) => [String(s.user_login || "").toLowerCase(), s]));
     let live = 0;
+    const sightings = [];
     for (const entry of entries) {
-        if (!reachable(entry.guildId)) continue;
         const stream = byLogin.get(entry.login);
-        // Twitch's doc: `type` is "" on an error of that stream, which says nothing either way
-        if (stream && stream.type !== "live") continue;
+        // Twitch's doc: `type` is "" on an error of that stream, which says nothing either way.
+        // The state stays as it is (no ping, no end); only the page drops the picture it can
+        // no longer vouch for and falls back to the state's own (older) display.
+        if (!reachable(entry.guildId) || (stream && stream.type !== "live")) {
+            twitchLive.noteOffline(entry.guildId, entry.login);
+            continue;
+        }
         try {
             if (stream) {
                 live += 1;
@@ -507,10 +537,13 @@ async function run({ guildId = "", now = Date.now() } = {}) {
             const error = errorCodeOf(e);
             if (error) setTwitchState(entry.guildId, entry.login, { error });
         }
+        noteForPage(cfg, entry, stream, now, sightings);
     }
     for (const r of tombstones) {
         settleTombstone(r.guildId, r.login, r.state, byLogin.get(r.login.toLowerCase()), now);
+        twitchLive.noteOffline(r.guildId, r.login);
     }
+    twitchHistory.recordRun(sightings, now);
     lastRun = { at: now, error: "" };
     return { checked: entries.length, live };
 }
@@ -540,7 +573,9 @@ function twitchStatusOf(entries) {
     return (entries || []).map((entry) => {
         const s = getTwitchState(entry.guildId, entry.login);
         const running = !!s.streamId && !s.endedAt;
-        const display = s.display || {};
+        // the last check's picture and viewers; after a restart the state's (older) ones
+        const fresh = running ? twitchLive.liveOf(entry.guildId, entry.login) : null;
+        const display = fresh || s.display || {};
         let state = "offline";
         if (running) state = s.announced ? "live" : "filtered";
         const moved = running && s.announced && !!s.messageId && s.channelId !== entry.channelId;
@@ -552,6 +587,9 @@ function twitchStatusOf(entries) {
             title: running ? display.title || "" : "",
             game: running ? display.game || "" : "",
             viewers: running ? display.viewers || 0 : 0,
+            thumbnail: fresh ? fresh.thumbnail : "",
+            messageId: running && s.announced ? s.messageId || "" : "",
+            channelId: running && s.announced ? s.channelId || "" : "",
             messageGone: !!s.messageGone,
             postedChannelId: moved ? s.channelId : "",
             error: s.error || "",
@@ -595,6 +633,7 @@ function _resetForTests() {
     lastRun = { at: 0, error: "" };
     rejectedKey = "";
     unwrittenPosts.clear();
+    twitchLive._resetForTests();
 }
 
 module.exports = { runTwitchCheck, twitchStatusOf, lastTwitchRun, twitchCredentialsRejected, startTwitchJob, stopTwitchJob, _resetForTests };

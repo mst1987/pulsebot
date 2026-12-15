@@ -783,7 +783,7 @@ describe("POST /api/lootcouncil/armory", () => {
         primeArmoryGear.mockResolvedValueOnce({ configured: false });
         res = await call(postArmoryRefresh, "/api/lootcouncil/armory");
         expect(status(res)).toBe(400);
-        expectError(res, "armory_not_configured", "Für die Armory fehlen die Battle.net-Zugangsdaten (Einstellungen → Verbindungen).");
+        expectError(res, "armory_not_configured", "Für die Armory fehlen die Battle.net-Zugangsdaten (Einstellungen → Bot & Verbund → Zugangsdaten).");
     });
 });
 

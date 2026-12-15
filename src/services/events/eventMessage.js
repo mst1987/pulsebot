@@ -582,6 +582,21 @@ function phaseLine(event, phase, head, lang) {
 }
 
 /**
+ * The softres link of the link line: "[SR](url)", or for a raid group with two
+ * or more lists "SR: [Raid 1](u1) · [Raid 2](u2)" (#811); "" without a list.
+ */
+function srLinkText(srUrl, srLinks, lang) {
+    const group = (Array.isArray(srLinks) ? srLinks : [])
+        .map((l) => ({ index: l && l.index, url: linkCheck.externalLink(l && l.url) }))
+        .filter((l) => l.url);
+    if (group.length > 1) {
+        return `SR: ${group.map((l) => `[${tr(lang, "Raid {n}", { n: l.index })}](${l.url})`).join(" · ")}`;
+    }
+    const sr = linkCheck.externalLink(srUrl);
+    return sr ? `[SR](${sr})` : "";
+}
+
+/**
  * The message payload for an event and its signups — pure, plain API JSON.
  * @param {object} event   an eventStore event (`status` "cancelled" / "closed" is honoured, #288)
  * @param {object[]} signups signupStore signups
@@ -589,6 +604,8 @@ function phaseLine(event, phase, head, lang) {
  *   `emojis`: name → { id, name, animated } (appEmojis.appEmojiMap()); none = labels only
  *   `icsUrl`: the calendar link; empty = the event's own `/r/cal/<id>.ics` (#308)
  *   `compUrl`/`srUrl`: the comp sheet and softres.it links (#357); empty = no such link on record, left out
+ *   `srLinks`: a raid group's softres lists `[{ index, url }]` (#811) — two or more replace `srUrl` with
+ *     "SR: Raid 1 · Raid 2"
  *   `lang`: the server language ("de" | "en", German by default)
  *   `pingMissing`: the category has raider roles → the orga's "Ping missing" button (hasRaiderRoles)
  *   `discordNames`: userId → Discord name (hoverNames.resolveHoverNames); a version with last names then shows these
@@ -596,7 +613,7 @@ function phaseLine(event, phase, head, lang) {
  */
 function buildEventMessage(event, signups, {
     emojis = {}, now = Date.now(), icsUrl = "", raidArt = false, titleSize = "normal", compUrl = "", srUrl = "", lang = "de",
-    pingMissing = false, raidGroup = null, discordNames = null,
+    pingMissing = false, raidGroup = null, discordNames = null, srLinks = null,
 } = {}) {
     const list = (signups || []).filter((s) => s && s.userId).map(migrateSignup);
     const c = rosterCounts(list);
@@ -694,9 +711,9 @@ function buildEventMessage(event, signups, {
     // (eventSoftresStore), when either is on record (#357). The sheet was
     // "Comp" until #520 gave that name to the setup link.
     const sheet = linkCheck.externalLink(compUrl);
-    const sr = linkCheck.externalLink(srUrl);
+    const sr = srLinkText(srUrl, srLinks, lang);
     if (sheet) links.push(`[Sheet](${sheet})`);
-    if (sr) links.push(`[SR](${sr})`);
+    if (sr) links.push(sr);
     const cal = linkCheck.externalLink(icsUrl) || (base ? icsUrlFor(event.id) : "");
     if (cal) links.push(`[${word(lang, "calendar")}](${cal})`);
     if (links.length) tail.push({ name: ZWS, value: links.join("  ·  "), inline: false });
@@ -750,6 +767,14 @@ async function payloadFor(event) {
     return { lang, payload: await buildPayload(event, lang) };
 }
 
+/** The softres lists of a raid group's raids `[{ index, url }]`, by index; empty outside a group. */
+function groupSoftresLinks(raidGroup) {
+    if (!raidGroup || !Array.isArray(raidGroup.raids)) return [];
+    return raidGroup.raids
+        .map((r) => ({ index: r.index, url: ((getEventSoftres(r.id) || {}).url) || "" }))
+        .filter((r) => r.url);
+}
+
 async function buildPayload(event, lang) {
     await loadAppEmojis(discord.getClient());
     // The category's look (Einstellungen › Kategorien): raid picture and title size.
@@ -757,6 +782,7 @@ async function buildPayload(event, lang) {
     const sheetLink = resolveEventSheetLink(getEventSheet(event.id), event.categoryId);
     const softres = getEventSoftres(event.id);
     const signups = listSignups(event.id);
+    const raidGroup = groupSummary(event);
     return buildEventMessage(event, signups, {
         discordNames: await resolveHoverNames(event, [...rosterEntries(signups).map((e) => e.userId), event.leaderId]),
         emojis: appEmojiMap(),
@@ -766,7 +792,8 @@ async function buildPayload(event, lang) {
         srUrl: (softres && softres.url) || "",
         lang,
         pingMissing: hasRaiderRoles(event),
-        raidGroup: groupSummary(event),
+        raidGroup,
+        srLinks: groupSoftresLinks(raidGroup),
     });
 }
 
@@ -942,6 +969,6 @@ module.exports = {
     // only for the tests (#424): not part of the module's API
     _internal: {
         LIMITS, signupButtonId, joinSelectId, buttonId, pickSelectId, signupNumbers, embedLength, blockValue, payloadHash,
-        buildEventMessage, sweepEventMessages, redrawEventMessage,
+        buildEventMessage, sweepEventMessages, redrawEventMessage, groupSoftresLinks,
     },
 };

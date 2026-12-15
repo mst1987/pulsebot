@@ -175,6 +175,18 @@ function uploadedArtUrl(instanceId) {
     return `${base}/raid-art/${instanceId}?v=${mtime}`;
 }
 
+/**
+ * The raid picture of an evening as the web page shows it: the leading instance's uploaded picture as a
+ * path on this server (no https base needed, the browser asks the page's own host), else Blizzard's
+ * zone art; "" when none of the ids is known or the instance has no art.
+ */
+function webRaidArt(instanceIds) {
+    const inst = leadInstance(instanceIds);
+    if (!inst) return "";
+    const mtime = artVersion(inst.id);
+    return mtime ? `/raid-art/${inst.id}?v=${mtime}` : raidArtUrl(inst.art);
+}
+
 // The look of the signup message a category can switch (Einstellungen ›
 // Kategorien): the raid picture below the message and how large the letter
 // tiles of the title are. What is not stored is the default.
@@ -270,5 +282,5 @@ module.exports = {
     IMAGE_MODES, DEFAULT_IMAGE_MODE, MAX_URL, TITLE_SIZES, MESSAGE_LOOK_DEFAULTS, RAID_ART_BASE,
     normalizeColor, colorProblem, colorValue, usableUrl, normalizeImage, imageProblem, normalizeLook,
     leadInstance, ruleSetLook, lookOf, embedColor, embedImageFields,
-    raidArtUrl, uploadedArtUrl, normalizeCategoryMessageLook, messageLookOf,
+    raidArtUrl, uploadedArtUrl, webRaidArt, normalizeCategoryMessageLook, messageLookOf,
 };

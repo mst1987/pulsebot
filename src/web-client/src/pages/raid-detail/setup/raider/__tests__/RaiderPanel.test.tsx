@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as client from "../../../../../api/client";
 import type { SetupEditorData, SetupGear, SetupHistory, SetupPlacementInput } from "../../../../../api";
 import { t } from "../../../../../i18n";
+import { formatDayMonth } from "../../../../../lib/format";
 import { renderPage } from "../../../../../test/render";
 import { EVENT_ID, MAGE, PRIEST, ROGUE, TANK, editorData, raiderAnswer, setupCtx } from "../../../../../test/fixtures/setupEditor";
 import SetupEditor from "../../SetupEditor";
@@ -151,6 +152,58 @@ describe("Verlauf", () => {
         await open("Bruno");
         await waitFor(() => expect(fold(t("setup.panel.history"))).toHaveTextContent(t("setup.panel.noRaid")));
         expect(fold(t("setup.panel.history"))).not.toHaveTextContent(t("setup.panel.noLoot"));
+    });
+
+    it("lets whoever may correct attendance decide a night signed up but not in the log, then reloads", async () => {
+        const OPEN = { eventId: "e3", title: "Black Temple", startTime: 1797000000, status: "bench" as const, detail: "benchNotInLog", attended: true, pending: "notInLog" as const };
+        history = { ...HISTORY, canEdit: true, nights: [OPEN, ...HISTORY.nights!] };
+        const user = await open("Bruno");
+        await waitFor(() => expect(fold(t("setup.panel.history"))).toHaveTextContent(/^Verlauf.*1 offen, letzter Raid/));
+        // the open night counts as bench, but nobody saw them there: the last raid stays Barrow Deeps
+        expect(fold(t("setup.panel.history"))).toHaveTextContent(t("setup.panel.lastRaid", { date: formatDayMonth(1795000000 * 1000) }));
+        // the head band names it as something to settle instead of "Nichts zu klären"
+        expect(within(panel()).getByText("1 Abend nicht im Log")).toHaveClass("rdr-warn");
+        expect(within(panel()).queryByText(t("setup.panel.nothing"))).toBeNull();
+        await user.click(fold(t("setup.panel.history")));
+        const night = within(panel()).getByRole("button", { name: /Nicht im Log$/ });
+        expect(night).toHaveClass("is-open");
+        const historyCalls = () => vi.mocked(client.get).mock.calls.filter(([p]) => String(p).startsWith("/api/raids/setup/history")).length;
+        const before = historyCalls();
+        // the editor's own attendance figures (tile, tooltip) come again too - only them
+        const pageCalls = () => vi.mocked(client.get).mock.calls.filter(([p]) => String(p).startsWith("/api/raids/setup?")).length;
+        const pagesBefore = pageCalls();
+        history = { ...history, nights: [{ ...OPEN, status: "noShow", attended: false, pending: undefined, override: { status: "noShow", reason: "", by: "1", byName: "Marc", at: 0 } }, ...HISTORY.nights!] };
+        await user.click(night);
+        const menu = screen.getByRole("dialog");
+        expect(within(menu).getByText(t("attendance.open.question"))).toBeInTheDocument();
+        await user.click(within(menu).getByRole("button", { name: t("attendance.status.noShow") }));
+        await waitFor(() => expect(client.send).toHaveBeenCalledWith("POST", "/api/attendance/override", { eventId: "e3", userId: TANK.userId, status: "noShow" }));
+        await waitFor(() => expect(historyCalls()).toBeGreaterThan(before));
+        await waitFor(() => expect(pageCalls()).toBe(pagesBefore + 1));
+        expect(within(panel()).queryByText("1 Abend nicht im Log")).toBeNull();
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+        await waitFor(() => expect(fold(t("setup.panel.history"))).not.toHaveTextContent("offen"));
+    });
+
+    it("words an open night neutral for a reader: no warning, no count, no call to decide", async () => {
+        const OPEN = { eventId: "e3", title: "Black Temple", startTime: 1797000000, status: "bench" as const, detail: "benchNotInLog", attended: true, pending: "notInLog" as const };
+        history = { ...HISTORY, canEdit: false, nights: [OPEN, ...HISTORY.nights!] };
+        const user = await open("Bruno");
+        await waitFor(() => expect(fold(t("setup.panel.history"))).toHaveTextContent(/letzter Raid/));
+        expect(fold(t("setup.panel.history"))).not.toHaveTextContent("offen");
+        expect(within(panel()).queryByText("1 Abend nicht im Log")).toBeNull();
+        await user.click(fold(t("setup.panel.history")));
+        const label = within(panel()).getByText(t("attendance.open.label"));
+        expect(label).not.toHaveClass("rdr-warn");
+        expect(label.closest("li")!.getAttribute("data-tip-sub")).toBe(t("attendance.open.tipRead"));
+    });
+
+    it("shows a reader the nights without a menu", async () => {
+        history = { ...HISTORY, canEdit: false };
+        const user = await open("Bruno");
+        await user.click(fold(t("setup.panel.history")));
+        expect(within(panel()).getByText("Barrow Deeps")).toBeInTheDocument();
+        expect(within(panel()).queryByRole("button", { name: /Barrow|Dabei$/ })).not.toBeInTheDocument();
     });
 });
 

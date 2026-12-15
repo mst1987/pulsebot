@@ -17,7 +17,7 @@ const {
     normalizeCategorySetupDms, normalizeCategoryLanguage, normalizeCategoryAttendance, normalizeCategoryFlags, normalizeCategoryServerOverview, normalizeCategoryVoiceChannel, normalizeCategoryAnnounce,
     normalizeCategorySignupNotes, normalizeCategorySignupCharacters, normalizeCategoryRaidTemplate, normalizeCategorySheets, normalizeCategoryPlanning,
     normalizeRoleSync, roleSyncContext, normalizeCategoryReminders, normalizeMainVersion, normalizeCategoryVersion, normalizeCategoryEras, normalizeVersionSettings,
-    normalizeDiscordVisuals, normalizeDungeonRecords, mergeServerSettings, normalizeCategoryTempVoice,
+    normalizeDiscordVisuals, mergeServerSettings, normalizeCategoryTempVoice,
 } = require("./configSchema");
 const { planningOf } = require("../../services/events/planning");
 const { normalizeBackupSettings } = require("../../services/backup/backupConfig");
@@ -191,12 +191,10 @@ const MERGED_FIELDS = ["blizzard", "twitch", "anthropic", "warcraftlogsV2", "git
 
 /**
  * Small blocks merged per field before they are normalised: the drawn pictures
- * (a switch sent alone leaves the others as they are) and the dungeon record
- * post (the switch sent alone keeps the channel).
+ * (a switch sent alone leaves the others as they are).
  */
 const MERGED_BLOCKS = [
     ["discordVisuals", normalizeDiscordVisuals],
-    ["dungeonRecords", normalizeDungeonRecords],
 ];
 
 /** `next[key]` = the stored block with the sent fields over it, normalised; nothing sent leaves it alone. */

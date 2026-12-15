@@ -12,7 +12,10 @@ jest.mock("../../../../src/web/http/auth", () => ({
     csrfToken: () => "tok",
 }));
 
+jest.mock("../../../../src/services/events/raidArtRedraw", () => ({ afterRaidArtChange: jest.fn() }));
+
 const path = require("path");
+const { afterRaidArtChange } = require("../../../../src/services/events/raidArtRedraw");
 const fs = require("fs");
 const route = require("../../../../src/web/apiRoutes/system/raidArt");
 const store = require("../../../../src/stores/events/raidArtStore");
@@ -59,6 +62,7 @@ let dir;
 beforeEach(() => {
     mockUser = ADMIN;
     mockCsrf = true;
+    afterRaidArtChange.mockClear();
     dir = path.dirname(tempStoreFile("x"));
     store.useDir(dir);
 });
@@ -113,6 +117,20 @@ describe("/api/system/raid-art", () => {
         const list = body(await get("/api/system/raid-art"));
         const barrow = list.versions.find((v) => v.id === "forever").instances.find((i) => i.id === "forever-barrow");
         expect(barrow).toMatchObject({ present: true, url: body(r).url });
+    });
+
+    it("redraws the Discord messages of the instance after an upload and a delete, not after a refused one", async () => {
+        await upload("forever-ony", JPG);
+        expect(afterRaidArtChange).toHaveBeenCalledTimes(1);
+        expect(afterRaidArtChange).toHaveBeenLastCalledWith("forever-ony");
+        await upload("forever-ony", Buffer.alloc(0));
+        await upload("nope", JPG);
+        expect(afterRaidArtChange).toHaveBeenCalledTimes(1);
+        await post("/api/system/raid-art/delete", { instance: "forever-ony" });
+        expect(afterRaidArtChange).toHaveBeenCalledTimes(2);
+        // nothing stored, nothing to redraw
+        await post("/api/system/raid-art/delete", { instance: "forever-ony" });
+        expect(afterRaidArtChange).toHaveBeenCalledTimes(2);
     });
 
     it.each([

@@ -4,12 +4,15 @@ import { XIcon, PlusIcon } from "../../components/ui/icons/icons";
 import { ChannelPicker } from "../../components/settings/settingsUi";
 import { Button, IconButton } from "../../components/ui/Button";
 import { splitList } from "./settingsDraft";
+import Switch from "../../components/ui/form/Switch";
 import { useT } from "../../i18n";
 
 // The log channels of the active server (#921): one row per channel with the
 // game version its logs count for. A channel added here has no version yet —
 // the server takes it from the channel's category when saving. Built as rows so
-// further per-channel choices (#922) can sit next to the version.
+// further per-channel choices (#922) can sit next to the version. The switch
+// "Log-Eingang" marks the channel a Warcraft-Logs webhook posts into: its logs
+// get their buttons in the matching log channel, not under the webhook post.
 const AUTO_VERSION = "__auto";
 
 export function LogChannelsField({ entries, channels, versions, onChange }: {
@@ -29,7 +32,10 @@ export function LogChannelsField({ entries, channels, versions, onChange }: {
     // "Aus der Kategorie" is offered only before a version is picked (the server
     // keeps a saved channel's version when it is sent without one).
     const setVersion = (channelId: string, value: string) => {
-        if (value !== AUTO_VERSION) onChange(entries.map((e) => (e.channelId === channelId ? { channelId, versionId: value } : e)));
+        if (value !== AUTO_VERSION) onChange(entries.map((e) => (e.channelId === channelId ? { ...e, versionId: value } : e)));
+    };
+    const setIntake = (channelId: string, intake: boolean) => {
+        onChange(entries.map((e) => (e.channelId === channelId ? { ...e, intake } : e)));
     };
     return (
         <>
@@ -53,6 +59,10 @@ export function LogChannelsField({ entries, channels, versions, onChange }: {
                                     {versions.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
                                     {e.versionId && !versions.some((v) => v.id === e.versionId) && <option value={e.versionId}>{e.versionId}</option>}
                                 </select>
+                                <Switch
+                                    className="logchan-intake" checked={!!e.intake} onChange={(v) => setIntake(e.channelId, v)}
+                                    label={t("settings.fields.logIntake")} tip={t("settings.fields.logIntakeTip")}
+                                />
                                 <IconButton
                                     icon={<XIcon />} tip={t("settings.fields.removeChannel")} size="sm"
                                     onClick={() => onChange(entries.filter((x) => x.channelId !== e.channelId))}

@@ -1,7 +1,7 @@
 // Guild bank requests (the "Gildenbank" area of the raider organizer, docs/
 // signups.md): a raider asks for mats, potions or enchants, the bot posts the
 // request as a card into the orga channel of its server (#924, Einstellungen →
-// Verbindungen → Discord-Server, `serverSettings[guildId].guildBankChannelId`;
+// Server-Einstellungen → Kanäle, `serverSettings[guildId].guildBankChannelId`;
 // requestGuildId says which server), and the orga handles it there — the raider
 // gets a DM in their own language. No channel on that server = no guild bank
 // button there, nothing is posted.

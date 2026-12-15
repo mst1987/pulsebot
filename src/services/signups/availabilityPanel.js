@@ -14,16 +14,16 @@
 // every five minutes, each panel whose fingerprint no longer matches (#586 left
 // the panels posted before it in English until somebody changed the
 // language). "in 3 days" needs no redraw: Discord counts a <t:…:R> down itself.
-const crypto = require("crypto");
 const store = require("../../stores/events/availabilityStore");
 const discord = require("../discord/discord");
 const { eventGuildIds } = require("../discord/roles/guildRoles");
 const settingsStore = require("../../stores/settings/settingsStore");
 const { categoryLang } = require("../discord/botLanguage");
-const { organizerPayload } = require("../../utils/signup/organizerPanel");
+const { organizerPayload, payloadHash } = require("../../utils/signup/organizerPanel");
 const { guildBankChannelId } = require("../../utils/signup/guildBankPost");
 const { storedCategoryGuilds, firstServerId } = require("../discord/servers/serverOf");
 const { nextRaidSummary } = require("./organizer");
+const raidHubs = require("./raidHubPanel");
 const { appEmojiMap } = require("../discord/appEmojis");
 const logger = require("../../logger");
 
@@ -44,11 +44,6 @@ function categoryNameFor(categoryId, { config } = {}) {
         }
     }
     return "";
-}
-
-/** The fingerprint of a panel payload: embeds and components as Discord gets them. */
-function payloadHash(payload) {
-    return crypto.createHash("sha1").update(JSON.stringify({ embeds: payload.embeds, components: payload.components })).digest("hex").slice(0, 16);
 }
 
 /** The server a category's panel belongs to: its category's server, else the first server (#924). */
@@ -143,9 +138,11 @@ let firstTimer = null;
 let sweepTimer = null;
 
 function sweep() {
+    // the shared raid hubs (raidHubPanel.js) ride along in the same round
     return refreshPanels({ onlyStale: true })
-        .then((r) => {
-            if (r.edited) logger.debug(`[availability] Panels: ${r.edited} neu gezeichnet, ${r.unchanged} aktuell`);
+        .then(async (r) => {
+            const h = await raidHubs.refreshHubs({ onlyStale: true });
+            if (r.edited || h.edited) logger.debug(`[availability] Panels: ${r.edited + h.edited} neu gezeichnet, ${r.unchanged + h.unchanged} aktuell`);
         })
         .catch((e) => logger.warn(`[availability] panel refresh: ${(e && e.message) || e}`));
 }

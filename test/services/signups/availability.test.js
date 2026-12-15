@@ -321,6 +321,20 @@ describe("createEntry – Anwesenheit", () => {
         }
     });
 
+    it("an attendance from a free pick in the Discord picker asks no membership: its scope is the server clicked on", async () => {
+        discord.guildMembership.mockImplementation(async () => false);
+        try {
+            discord.guildMembership.mockClear();
+            const pick = await availability.createEntry(ANNA, { scope: ALL, kind: "presence", from: today, to: dayPlus(3), character: "nerathil", spec: "Mage-Arcane" }, { now: NOW, via: "pick" });
+            expect(pick.results[0]).toMatchObject({ eventId: "eh-a", ok: true });
+            expect(discord.guildMembership).not.toHaveBeenCalled();
+            // ... but it is no panel: an absence from it signs off only where the raider role fits
+            expect(availability._internal.fromPanel(pick.entry)).toBe(false);
+        } finally {
+            discord.guildMembership.mockImplementation(async () => null);
+        }
+    });
+
     it("an attendance from the web asks each PuG server once, all servers at once (#907)", async () => {
         mockEvents.set("eh-b", raid("eh-b", 4, { guildId: "g-other" }));
         mockConfig = { ...mockConfig, discordServers: { servers: [{ guildId: "g1" }, { guildId: "g-other" }] } };

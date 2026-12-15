@@ -8,7 +8,7 @@
 // plaintext comes back once, at creation, and is never stored (stores/loot/ingestTokenStore.js).
 // The servers come from the rights the session already holds (auth.sessionGuildAccess), never from
 // a fresh member lookup per page view (docs/known-issues.md: member lookups without a time limit).
-// The old server keys stay in Einstellungen › Verbindungen and never show here.
+// The old server keys stay in Bot & Verbund › Zugangsdaten and never show here.
 const { ok, error: apiError } = require("../../http/apiResponse");
 const { withUser } = require("../../http/apiHandler");
 const { sessionGuildAccess } = require("../../http/auth");

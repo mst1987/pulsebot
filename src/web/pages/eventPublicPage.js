@@ -314,6 +314,7 @@ const PAGE_STYLE = `
   .ev-crumb b { color:var(--text); font-weight:700; }
   .ev-crumb .sep { margin:0 6px; opacity:.6; }
   .ev-bar .theme-toggle { width:32px; height:32px; flex:0 0 auto; }
+  .ev-orga { font-size:13px; font-weight:600; white-space:nowrap; flex:0 0 auto; }
   .ev-head { margin:22px 0 4px; }
   .ev-title { font-size:26px; line-height:1.2; font-weight:800; letter-spacing:-.3px; margin:0 0 8px; overflow-wrap:anywhere; }
   .ev-when { margin:0; font-size:16px; }
@@ -519,7 +520,13 @@ function renderPublicEventBody(view, { lang = "de", viewer = null, loginUrl = ""
         ? `<dl class="ev-rows">${roster.map((g) => rowHtml(g, lang)).join("")}</dl>`
         : `<p class="ev-empty">${esc(tr(lang, "Nobody has signed up yet."))}</p>`;
 
-    return `<div class="ev-bar"><nav class="ev-crumb">${crumb}</nav>${themeToggleBtn(normalizeLang(lang))}</div>
+    // the orga of the raid (viewer.canEditSetup, pageRoutes.mayEditSetup): straight into the setup editor -
+    // opening it makes the raid's server the active one (web/events/eventGuild.js)
+    const orga = viewer && viewer.canEditSetup
+        ? `<a class="ev-link ev-orga" href="/raids/detail?event=${encodeURIComponent(view.id)}&amp;tab=setup">${esc(tr(lang, "Edit setup"))}</a>`
+        : "";
+
+    return `<div class="ev-bar"><nav class="ev-crumb">${crumb}</nav>${orga}${themeToggleBtn(normalizeLang(lang))}</div>
     <header class="ev-head">
       <h1 class="ev-title">${esc(view.title)}</h1>
       <p class="ev-when"><b>${esc(fmtDate(view.startTime, lang))}</b><span>${esc(until)}</span></p>

@@ -10,7 +10,7 @@ import AttendanceCell from "../../components/roster/AttendanceCell";
 import { formatDayDate, formatDayMonth } from "../../lib/format";
 import { attendanceTone } from "../../lib/roster/rosterView";
 import { attendanceGrid } from "../../lib/roster/attendanceGrid";
-import { EDIT_ORDER, countsAsPresent, statusHint, statusLabel, statusLetter } from "../../lib/roster/attendanceStatus";
+import { EDIT_ORDER, countsAsPresent, isOpenNotInLog, statusHint, statusLabel, statusLetter } from "../../lib/roster/attendanceStatus";
 import { MemberAvatar } from "./RosterParts";
 
 /** On a narrow screen the newest raids stand right: the box starts scrolled to its end (once). */
@@ -33,6 +33,8 @@ export default function AttendanceTab({ data, onOpen, onChanged }: {
     const canEdit = !!data.canEditAttendance;
     // the log's open "left early" suggestions (#990) - only orga answers carry them
     const suggested = rows.reduce((n, r) => n + r.cells.filter((c) => c?.suggestion?.kind === "leftEarly").length, 0);
+    // nights signed up for but missing from the log - bench until the orga decides (orga answers only, too)
+    const notInLog = rows.reduce((n, r) => n + r.cells.filter((c) => c && isOpenNotInLog(c)).length, 0);
     return (
         <section className="rn-att" aria-label={t("roster.detail.tabAttendance")}>
             <div className="rn-att-top">
@@ -43,6 +45,12 @@ export default function AttendanceTab({ data, onOpen, onChanged }: {
                         <>
                             {" "}
                             <b className="rn-att-suggested" data-tip={t("attendance.suggest.countHint")}>{t("attendance.suggest.count", { count: suggested })}</b>
+                        </>
+                    )}
+                    {notInLog > 0 && (
+                        <>
+                            {" "}
+                            <b className="rn-att-open" data-tip={t("attendance.open.countHint")}>{t("attendance.open.count", { count: notInLog })}</b>
                         </>
                     )}
                 </p>

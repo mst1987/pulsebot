@@ -20,8 +20,9 @@
 //             (event ids deselected when it was entered), applied ({ [eventId]:
 //             { at, ok, error? } } — every raid it was applied to once, so a
 //             raid is never touched twice), createdBy, createdAt,
-//             via ("panel" = entered in Discord, "web" = the web dialog, "" =
-//             older entries, all from Discord) }
+//             via ("panel" = entered at a panel in Discord, "pick" = entered in Discord
+//             with categories picked freely in the picker, "web" = the web dialog,
+//             "" = older entries, all from Discord) }
 //   panel = { categoryId, guildId, channelId, messageId, postedAt, postedBy, hash }
 //   links = { [categoryId]: [{ label, url, emoji? }] } — the link buttons of a
 //           category's raider organizer (WCL invite, info sheet …), at most
@@ -40,7 +41,7 @@ const { checkButtonEmoji, parseButtonEmoji } = require("../../utils/discord/butt
 
 const KINDS = ["absence", "presence"];
 /** Where an entry was made: Discord (a category's panel or /availability) or the web dialog. */
-const VIAS = ["panel", "web"];
+const VIAS = ["panel", "pick", "web"];
 const COMMENT_MAX = 100;
 /** How many entries one raider may have at once. */
 const MAX_ENTRIES = 20;

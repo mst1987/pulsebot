@@ -37,6 +37,7 @@ const RaidplanTemplatesPage = lazyWithReload(() => import("./pages/raidplan/Raid
 const RaidplanCatalogPage = lazyWithReload(() => import("./pages/raidplan/RaidplanCatalogPage"));
 const EventSeriesPage = lazyWithReload(() => import("./pages/EventSeriesPage"));
 const RecruitmentPage = lazyWithReload(() => import("./pages/recruitment/RecruitmentPage"));
+const TwitchPage = lazyWithReload(() => import("./pages/twitch/TwitchPage"));
 const HistoryPage = lazyWithReload(() => import("./pages/history/HistoryPage"));
 const HistoryEventPage = lazyWithReload(() => import("./pages/history/HistoryEventPage"));
 const HistoryInboxPage = lazyWithReload(() => import("./pages/history/HistoryInboxPage"));
@@ -44,7 +45,6 @@ const HistoryCharPage = lazyWithReload(() => import("./pages/history/HistoryChar
 const RostersPage = lazyWithReload(() => import("./pages/roster/RostersPage"));
 const RosterDetailPage = lazyWithReload(() => import("./pages/roster/RosterDetailPage"));
 const RosterCharsPage = lazyWithReload(() => import("./pages/roster/RosterCharsPage"));
-const DungeonsPage = lazyWithReload(() => import("./pages/dungeons/DungeonsPage"));
 const AbsencesPage = lazyWithReload(() => import("./pages/absences/AbsencesPage"));
 const ProfilePage = lazyWithReload(() => import("./pages/profile/ProfilePage"));
 const SignupsPage = lazyWithReload(() => import("./pages/SignupsPage"));
@@ -304,6 +304,7 @@ function MenuApp() {
                                 <Route path="raids/plan-catalog" element={<Guard user={user} areas={["raidplan"]}><RaidplanCatalogPage /></Guard>} />
                                 <Route path="raids/series" element={<Guard user={user} areas={["raids"]}><EventSeriesPage /></Guard>} />
                                 <Route path="recruitment" element={<Guard user={user} areas={["recruitment"]}><RecruitmentPage /></Guard>} />
+                                <Route path="twitch" element={<Guard user={user} areas={["settings"]}><TwitchPage /></Guard>} />
                                 {/* "loot" opens the same three pages, cut down to the loot views. */}
                                 <Route path="history" element={<Guard user={user} areas={["history", "loot"]}><HistoryPage /></Guard>} />
                                 {/* The addon inbox is not open to the read-only "loot" area. */}
@@ -322,8 +323,6 @@ function MenuApp() {
                                 <Route path="roster" element={<Guard user={user} areas={["roster"]}><RostersPage /></Guard>} />
                                 <Route path="roster/r/:rosterId/:tab?" element={<Guard user={user} areas={["roster"]}><RosterDetailPage /></Guard>} />
                                 <Route path="roster/chars" element={<Guard user={user} areas={["roster"]}><RosterCharsPage /></Guard>} />
-                                {/* Dungeon-Bestzeiten: a page of the Roster family, readable by every member (base access "signup") */}
-                                <Route path="roster/dungeons" element={<Guard user={user} areas={["roster", "signup"]}><DungeonsPage /></Guard>} />
                                 {/* Same character page, reached from the roster — the page keeps
                                     its back-link pointing at wherever it was opened from. */}
                                 <Route path="roster/char" element={<Guard user={user} areas={["roster"]}><HistoryCharPage /></Guard>} />

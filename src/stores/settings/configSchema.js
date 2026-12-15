@@ -36,8 +36,7 @@ const CONFIG_DEFAULTS = {
     // With discordServers.servers set, getConfig() reports the first one here —
     // this key is only the fallback for an install that never picked one.
     guildId: guildId || "",
-    // The Discord servers the bot works with (Einstellungen → Verbindungen →
-    // Discord-Server), the server federation of #893: `servers` lists every
+    // The Discord servers the bot works with (Bot & Verbund → Server & Verbund), the server federation of #893: `servers` lists every
     // server as an equal ({ guildId, label }), `links` are directed
     // ({ from, to, channelId }: the raid list of `from` is posted to channelId
     // on `to`; from = to is allowed). All empty = no server configured yet. The channels
@@ -69,7 +68,7 @@ const CONFIG_DEFAULTS = {
         clientSecret: blizzardClientSecret || "",
     },
     // Twitch app credentials for the stream announcements (docs/twitch.md): full
-    // admins only, on Einstellungen → Verbindungen. Empty → the job does nothing.
+    // admins only, on Bot & Verbund → Zugangsdaten. Empty → the job does nothing.
     twitch: {
         clientId: twitchClientId || "",
         clientSecret: twitchClientSecret || "",
@@ -103,7 +102,7 @@ const CONFIG_DEFAULTS = {
     // install; an install from before #291 keeps "raidhelper" for the categories
     // it already had (signupSourcesOf() pins them once, nothing flips silently).
     signupSourceDefault: "eventhelper",
-    // Switching Raid-Helper off (#291, Verbindungen → Raid-Helper): with
+    // Switching Raid-Helper off (#291, Server-Einstellungen → Quellen): with
     // `disabled` no request goes to raid-helper.xyz any more (utils/
     // raidhelper/client.js); the stored history stays readable.
     raidhelperRetirement: { disabled: false, at: 0, byName: "" },
@@ -196,27 +195,23 @@ const CONFIG_DEFAULTS = {
     // target version: { [versionId]: { [itemId]: { at, byName } } } — item ids
     // of VERSION_LAUNCH_MANUAL only (services/versions/versionLaunch.js).
     versionLaunch: {},
-    // Drawn pictures in bot messages (a test, Oct 2026; Einstellungen -> Raid-Standardwerte
+    // Drawn pictures in bot messages (a test, Oct 2026; Server-Einstellungen -> Bot-Auftritt
     // -> "Bilder in Bot-Nachrichten"): the raid overview's week strip
     // (services/events/overview/raidWeekStrip.js), the setup as a graphic (services/setup/setupImage.js)
     // and the raid's picture as the cover of the Discord server event (discordEventCover.js).
     // On unless switched off; off, the message is drawn as before at its next redraw.
     discordVisuals: { ...DISCORD_VISUALS_DEFAULT },
-    // "Neue Gildenrekorde posten" (Einstellungen -> Dungeon-Bestzeiten): a gold
-    // run of the LevelHelper addon that is now the fastest of its dungeon goes
-    // into `channelId` as a card (services/dungeons/dungeonRecords.js). Off by default.
-    dungeonRecords: { post: false, channelId: "" },
     // The top items are per server and game version since #952:
     // serverSettings[guildId].topItems (services/loot/topItems.js). The global
     // list of before stays as `topItemsLegacy` for one release (legacyTopItems).
     // Claude phrases the log recommendations for the raiders (Einstellungen →
-    // Verbindungen → KI-Formulierung). Empty key = the rules' own text is shown.
+    // Zugangsdaten → KI-Formulierung). Empty key = the rules' own text is shown.
     anthropic: { apiKey: "", model: "" },
-    // Warcraft Logs v2 API client (Einstellungen → Verbindungen → Warcraft
+    // Warcraft Logs v2 API client (Bot & Verbund → Zugangsdaten → Warcraft
     // Logs): the raid DPS/HPS and boss-health curves of the fight timeline.
     // Empty = the report has no such curves; the v1 key in .env does the rest.
     warcraftlogsV2: { clientId: "", clientSecret: "" },
-    // GitHub (Einstellungen -> Verbindungen -> GitHub, #818): a fine-grained token
+    // GitHub (Bot & Verbund -> Zugangsdaten -> GitHub, #818): a fine-grained token
     // with read-only "Contents" on the addon repos, for the private ones among
     // the addon downloads. Never sent to the browser (publicConfig: hasToken).
     github: { token: "" },
@@ -333,13 +328,6 @@ function normalizeCategoryRaidTemplate(raw) {
 function normalizeDiscordVisuals(raw) {
     const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
     return Object.fromEntries(Object.keys(DISCORD_VISUALS_DEFAULT).map((key) => [key, src[key] !== false]));
-}
-
-/** `{ post, channelId }`: post only a literal true, the channel only a snowflake. */
-function normalizeDungeonRecords(raw) {
-    const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-    const channelId = String(src.channelId === undefined || src.channelId === null ? "" : src.channelId).trim();
-    return { post: src.post === true, channelId: /^\d{17,20}$/.test(channelId) ? channelId : "" };
 }
 
 /** "de" | "en"; anything else is the default, German. */
@@ -1109,9 +1097,20 @@ function withoutGlobalFields924(stored) {
     return out;
 }
 
+// Fields of removed features: a stored one drops out on load and with it at the next save
+// (`dungeonRecords`: the dungeon record post, gone with the dungeon best times 13.12.2026).
+const RETIRED_FIELDS = Object.freeze(["dungeonRecords"]);
+
+function withoutRetiredFields(stored) {
+    if (!RETIRED_FIELDS.some((key) => key in stored)) return stored;
+    const out = { ...stored };
+    for (const key of RETIRED_FIELDS) delete out[key];
+    return out;
+}
+
 /** A stored config.json merged over the defaults, every field in its final shape. */
 function normalizeConfig(raw) {
-    const stored = withoutGlobalTopItems(withoutGlobalFields924(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}));
+    const stored = withoutRetiredFields(withoutGlobalTopItems(withoutGlobalFields924(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {})));
     const discordServers = normalizeDiscordServers(stored.discordServers, { fallbackGuildId: String(stored.guildId || "").trim() || CONFIG_DEFAULTS.guildId });
     const homeGuildId = (discordServers.servers[0] && discordServers.servers[0].guildId)
         || String(stored.guildId || "").trim() || CONFIG_DEFAULTS.guildId;
@@ -1169,7 +1168,6 @@ function normalizeConfig(raw) {
         botLanguage: normalizeBotLanguage(stored.botLanguage),
         versionLaunch: normalizeVersionLaunch(stored.versionLaunch),
         discordVisuals: normalizeDiscordVisuals(stored.discordVisuals),
-        dungeonRecords: normalizeDungeonRecords(stored.dungeonRecords),
         ...legacyTopItems(stored),
         roleSync: normalizeRoleSync(stored.roleSync, roleSyncContext(discordServers, (stored.discordServers || {}).talkGuildId)),
         categoryReminders: normalizeCategoryReminders(stored.categoryReminders),
@@ -1187,6 +1185,6 @@ module.exports = {
     normalizeCategorySignupNotes, normalizeCategorySignupCharacters, normalizeCategorySignupSource, configuredCategoryIds, signupSourcesOf,
     normalizeRaidhelperRetirement, normalizeVersionLaunch, VERSION_LAUNCH_MANUAL, normalizeCategorySheets, normalizeCategoryPlanning, normalizeCategoryRoles,
     normalizeMainVersion, normalizeCategoryVersion, normalizeCategoryEras, normalizeVersionSettings, normalizeBotLanguage,
-    normalizeDiscordVisuals, DISCORD_VISUALS_DEFAULT, normalizeDungeonRecords,
+    normalizeDiscordVisuals, DISCORD_VISUALS_DEFAULT,
     normalizeCategoryTempVoice, tempVoiceSettings, categoryTempVoiceFor,
 };

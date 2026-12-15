@@ -22,6 +22,7 @@ const { warningOf } = discordEvent;
 const { announceEvent } = require("./eventAnnounce");
 const availability = require("../signups/availability");
 const { scheduleOverviewSync, RAIDHELPER_CREATE_DELAY_MS } = require("../talk/talkOverview");
+const { scheduleNewestRaids } = require("../talk/newestRaids");
 const { raidContentIds } = require("./overview/raidListing");
 const { getConfig, getRaidTemplate } = require("../../stores/settings/settingsStore");
 const { getChannelConfig } = require("../../stores/discord/channelArchiveStore");
@@ -496,6 +497,8 @@ async function publishOwnEvent(eventId, body) {
     // warning — never a failed create.
     const discordEventError = warningOf(await discordEvent.createForEvent(eventId).catch((e) => ({ warning: (e && e.message) || "Fehler" })));
     scheduleOverviewSync();
+    // A PuG server's newest raids (docs/discord-servers.md); debounced, so a series posts one message.
+    scheduleNewestRaids({ since: (eventStore.getEvent(eventId) || {}).createdAt });
     // "Beim Anlegen ankündigen" (#306): the category's switch unless the body
     // names its own. It runs after the signup message so the ping can link it,
     // and it never fails the create — a refused post comes back as announceError.
@@ -690,6 +693,7 @@ async function updateEvent({ guildId, body = {}, user = null, byName = "" }) {
     const discordEventError = warningOf(await discordEvent.syncForEvent(id).catch((e) => ({ warning: (e && e.message) || "Fehler" })));
     // Title and time also show in the links' raid lists (#257).
     scheduleOverviewSync();
+    scheduleNewestRaids();
     followAvailability(id, current, patch);
     return { status: 200, body: { id, source: "eventhelper", event: updated.event, messageError, discordEventError } };
 }

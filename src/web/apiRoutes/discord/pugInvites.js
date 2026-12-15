@@ -1,4 +1,4 @@
-// Einstellungen → Verbindungen → Discord-Server: the bot's invites per link
+// Bot & Verbund → Server & Verbund: the bot's invites per link
 // and where members came from (#905, services/discord/pug/pugInvites.js). Full
 // admins, and the server-admin rank for its own server: a link only with the rank
 // on both ends (docs/permissions.md).

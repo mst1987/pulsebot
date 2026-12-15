@@ -17,6 +17,9 @@ module.exports = {
     "Next raid": "Nächster Raid",
     "No raid planned yet.": "Noch kein Raid geplant.",
     "This feature is switched off in this raid hub.": "Diese Funktion ist in dieser Raid-Zentrale ausgeschaltet.",
+    // a shared raid hub (availability:<x>:h<12 hex>) that was deleted, belongs to another server or lost its categories
+    "This raid hub is not available on this server.": "Diese Raid-Zentrale gibt es auf diesem Server nicht.",
+    "This raid hub has no guild bank because its raids belong to different game versions. Please use the raid hub of your raid's category.": "Diese Raid-Zentrale hat keine Gildenbank, weil ihre Raids zu verschiedenen Spielversionen gehören. Nimm bitte die Raid-Zentrale der Kategorie deines Raids.",
     // /availability in a DM or on a server outside the server list: no "every server" entry
     "Please run this on the Discord server the absence or attendance is for – or enter it on the web under Signups.":
         "Bitte auf dem Discord-Server ausführen, für den die Ab-/Anwesenheit gelten soll – oder im Web unter Anmeldungen eintragen.",
@@ -64,6 +67,7 @@ module.exports = {
     "No raid in this period fits yet.": "In diesem Zeitraum passt noch kein Raid.",
     "Raids created later sign you off automatically when they fit: **{filter}**.": "Später eingestellte Raids melden dich nur ab, wenn sie dazu passen: **{filter}**.",
     "Raids created later sign you up automatically when they fit: **{filter}**.": "Später eingestellte Raids melden dich nur an, wenn sie dazu passen: **{filter}**.",
+    "Categories: all": "Kategorien: alle",
     "Raid days: all": "Raidtage: alle",
     "Raid leader or series: all": "Raidleiter oder Serie: alle",
     "Raid leader": "Raidleiter",

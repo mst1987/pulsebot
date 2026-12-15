@@ -9,12 +9,14 @@ jest.mock("../../../src/stores/events/eventSoftresStore", () => ({
     getEventSoftres: jest.fn(() => null),
     listEventSoftres: jest.fn(() => []),
     markEventSoftresPosted: jest.fn(),
+    clearEventSoftresPosted: jest.fn(),
     setEventSoftresStatus: jest.fn(),
 }));
 jest.mock("../../../src/stores/events/eventStore", () => ({
     isOwnEventId: jest.fn((id) => String(id).startsWith("eh-")),
     getEvent: jest.fn(() => null),
 }));
+jest.mock("../../../src/services/events/raidGroup", () => ({ groupEvents: jest.fn(() => []) }));
 jest.mock("../../../src/stores/events/raidhelperEventsStore", () => ({ readSnapshot: jest.fn(() => ({ events: [] })) }));
 jest.mock("../../../src/stores/roster/raiderProfileStore", () => ({
     getProfile: jest.fn(() => null),
@@ -40,6 +42,7 @@ const { getProfile } = require("../../../src/stores/roster/raiderProfileStore");
 const { getStoredEvent } = require("../../../src/services/events/eventSources");
 const { eventLang } = require("../../../src/services/discord/botLanguage");
 const discord = require("../../../src/services/discord/discord");
+const { groupEvents } = require("../../../src/services/events/raidGroup");
 const s = require("../../../src/services/loot/softresStatus");
 
 const signup = (userId, name, extra = {}) => ({ userId, name, ...extra });
@@ -57,7 +60,12 @@ beforeEach(() => {
     getProfile.mockReset().mockReturnValue(null);
     store.getEventSoftres.mockReset().mockReturnValue(null);
     store.listEventSoftres.mockReset().mockReturnValue([]);
+    store.markEventSoftresPosted.mockReset();
+    store.clearEventSoftresPosted.mockReset();
     softres.fetchRaid.mockReset();
+    groupEvents.mockReset().mockReturnValue([]);
+    discord.postLink.mockReset().mockImplementation(async (channelId) => ({ channelId, messageId: "m-new" }));
+    discord.editLink.mockReset().mockImplementation(async (channelId, messageId) => ({ channelId, messageId }));
     s.clearFetchCache();
 });
 
@@ -318,6 +326,226 @@ describe("services/loot/softresStatus", () => {
         });
     });
 
+    describe("a raid group (#811)", () => {
+        const start = 1800000000;
+        const raw1 = { id: "eh-1", title: "ZA", raidGroupId: "eh-1", raidGroupIndex: 1, setup: { groups: [{ slots: [signup("u1", "Alpha"), signup("u2", "Beta")] }] } };
+        const raw2 = {
+            id: "eh-2", title: "ZA 2", raidGroupId: "eh-1", raidGroupIndex: 2,
+            setup: { groups: [{ slots: [signup("u3", "Gamma"), { name: "Leer" }] }], bench: [signup("u4", "Delta")] },
+        };
+        const SR1 = { eventId: "eh-1", raidId: "r1", url: "https://softres.it/raid/r1", instances: ["kara"], amount: 1 };
+        const SR2 = { eventId: "eh-2", raidId: "r2", url: "https://softres.it/raid/r2", instances: ["kara"], amount: 1 };
+        let lists;
+
+        beforeEach(() => {
+            lists = { "eh-1": SR1, "eh-2": SR2 };
+            const raws = { "eh-1": raw1, "eh-2": raw2 };
+            eventStore.getEvent.mockImplementation((id) => raws[id] || null);
+            groupEvents.mockReturnValue([raw1, raw2]);
+            store.getEventSoftres.mockImplementation((id) => lists[id] || null);
+            // the store's card fields, as far as the card's anchor goes (a record with just the card included)
+            store.markEventSoftresPosted.mockImplementation((id, { channelId, messageId, message }) => {
+                lists[id] = { eventId: id, url: "", ...lists[id], postedChannelId: channelId, postedMessageId: messageId, postedMessage: message };
+            });
+            store.clearEventSoftresPosted.mockImplementation((id) => {
+                if (lists[id]) lists[id] = { ...lists[id], postedChannelId: "", postedMessageId: "", postedMessage: "" };
+            });
+            getStoredEvent.mockImplementation((id) => (raws[id]
+                ? { id, title: raws[id].title, startTime: start, channelId: "chan1", signUps: [signup("u1", "Alpha"), signup("u2", "Beta"), signup("u3", "Gamma")] }
+                : null));
+            // r1: Alpha entered, Beta missing; r2: Gamma entered
+            softres.fetchRaid.mockImplementation(async (raidId) => (raidId === "r1" ? raid([reserve("Alpha")]) : raid([reserve("Gamma")], { raidId: "r2" })));
+        });
+
+        it("expects a further raid's own draft slots, not the bench and not the shared signups", () => {
+            expect(s.expectedRaiders(getStoredEvent("eh-2"), raw2).map((r) => r.userId)).toEqual(["u3"]);
+            const approved = { ...raw2, setup: { ...raw2.setup, approved: { groups: [{ slots: [signup("u5", "Eps")] }] } } };
+            expect(s.expectedRaiders(getStoredEvent("eh-2"), approved).map((r) => r.userId)).toEqual(["u5"]);
+        });
+
+        it("collects the lists of the group by index, the event alone outside one", () => {
+            expect(s.cardLists("eh-2")).toMatchObject({ primaryId: "eh-1", lists: [{ eventId: "eh-1", index: 1 }, { eventId: "eh-2", index: 2 }] });
+            delete lists["eh-1"];
+            expect(s.cardLists("eh-2").lists.map((l) => l.eventId)).toEqual(["eh-2"]);
+            groupEvents.mockReturnValue([raw1]);
+            expect(s.cardLists("eh-1")).toEqual({ lists: [], primaryId: "eh-1", groupIds: null });
+        });
+
+        it("expects every active signup while nobody is placed and the group has only one list", () => {
+            const empty = { ...raw2, setup: { groups: [{ slots: [] }] } };
+            const ev = { ...getStoredEvent("eh-2"), signUps: [signup("u1", "Alpha"), signup("u2", "Beta", { status: "bench" }), signup("u3", "Gamma")] };
+            delete lists["eh-1"];
+            expect(s.expectedRaiders(ev, empty).map((r) => r.userId)).toEqual(["u1", "u3"]);
+            // two lists: each raid only its own raiders — nobody placed, nobody expected
+            lists["eh-1"] = SR1;
+            expect(s.expectedRaiders(ev, empty)).toEqual([]);
+        });
+
+        it("keeps at most eight raids on one card", () => {
+            const many = Array.from({ length: 10 }, (_, i) => ({ id: `eh-${i + 1}`, raidGroupId: "eh-1", raidGroupIndex: i + 1 }));
+            groupEvents.mockReturnValue(many);
+            store.getEventSoftres.mockImplementation((id) => ({ eventId: id, url: `https://softres.it/raid/${id}` }));
+            expect(s.cardLists("eh-1").lists).toHaveLength(8);
+        });
+
+        it("builds one card: a line per raid, a link per further raid, a 'Who is missing?' per raid", () => {
+            const entries = [
+                { eventId: "eh-1", index: 1, title: "ZA", sr: SR1, shown: { ok: true, filled: 1, expected: 2, reserveLimit: 2, checkedAt: 10 } },
+                { eventId: "eh-2", index: 2, title: "ZA 2", sr: SR2, shown: { ok: true, filled: 1, expected: 1, reserveLimit: 2, checkedAt: 20 } },
+            ];
+            const o = s.groupCardOpts({ id: "eh-1", title: "ZA", startTime: start }, entries);
+            expect(o).toMatchObject({ url: SR1.url, label: "Softres Raid 1", kicker: "ZA", title: "Softres" });
+            expect(o.lines).toEqual([
+                `**Raid 1** · [ZA](${SR1.url}) · ${softres.nameOf("kara")} · Eingetragen 1 / 2`,
+                `**Raid 2** · [ZA 2](${SR2.url}) · ${softres.nameOf("kara")} · Eingetragen 1 / 1`,
+            ]);
+            expect(o.facts).toContainEqual(["SR je Spieler", "2"]);
+            const [link, row] = o.buttons;
+            expect(link.toJSON()).toMatchObject({ label: "Softres Raid 2", url: SR2.url });
+            expect(row.toJSON().components).toEqual([
+                expect.objectContaining({ custom_id: "softres-missing:eh-1", label: "Wer fehlt? (Raid 1)" }),
+                expect.objectContaining({ custom_id: "softres-missing:eh-2", label: "Wer fehlt? (Raid 2)" }),
+            ]);
+            expect(o.note).toBe("Zuletzt geändert <t:20:R>");
+        });
+
+        it("leaves out the count and the button of a raid without one, and SR per player when they differ", () => {
+            const entries = [
+                { eventId: "eh-1", index: 1, title: "ZA", sr: { ...SR1, amount: 1 }, shown: { ok: false, reason: "hidden" } },
+                { eventId: "eh-2", index: 2, title: "ZA 2", sr: SR2, shown: { ok: true, filled: 0, expected: 1, reserveLimit: 2, checkedAt: 0 } },
+            ];
+            const o = s.groupCardOpts({ id: "eh-1", title: "ZA" }, entries);
+            expect(o.lines[0]).not.toMatch(/Eingetragen/);
+            expect(o.facts).toEqual([]);
+            expect(o.buttons[1].toJSON().components.map((c) => c.custom_id)).toEqual(["softres-missing:eh-2"]);
+            expect(o.note).toBe("");
+        });
+
+        it("posts the one card from any raid, keeps it on the first and forgets the others' cards", async () => {
+            const r = await s.postSoftresCard({ eventId: "eh-2", event: { id: "eh-2", title: "ZA 2", channelId: "chan1" }, message: "Bitte" });
+            expect(r).toMatchObject({ edited: false, group: true, status: expect.objectContaining({ ok: true, filled: 1, expected: 1 }) });
+            expect(discord.postLink).toHaveBeenCalledTimes(1);
+            expect(discord.postLink).toHaveBeenCalledWith("chan1", expect.objectContaining({ kicker: "ZA", message: "Bitte", label: "Softres Raid 1" }));
+            expect(store.markEventSoftresPosted).toHaveBeenCalledWith("eh-1", { channelId: "chan1", messageId: "m-new", message: "Bitte", create: true });
+            expect(store.clearEventSoftresPosted).toHaveBeenCalledWith("eh-2");
+            expect(store.setEventSoftresStatus).toHaveBeenCalledWith("eh-1", expect.objectContaining({ filled: 1, expected: 2, missingKey: "u2" }));
+            expect(store.setEventSoftresStatus).toHaveBeenCalledWith("eh-2", expect.objectContaining({ filled: 1, expected: 1 }));
+        });
+
+        it("moves a card posted at a further raid to the first raid, editing it in place with its text", async () => {
+            lists["eh-2"] = { ...SR2, postedChannelId: "chan1", postedMessageId: "m2", postedMessage: "Alt" };
+            const r = await s.postSoftresCard({ eventId: "eh-1", event: { id: "eh-1", channelId: "chan1" } });
+            expect(r).toMatchObject({ edited: true, group: true });
+            expect(discord.postLink).not.toHaveBeenCalled();
+            expect(discord.editLink).toHaveBeenCalledWith("chan1", "m2", expect.objectContaining({ message: "Alt" }));
+            expect(store.markEventSoftresPosted).toHaveBeenCalledWith("eh-1", { channelId: "chan1", messageId: "m2", message: "Alt", create: true });
+            expect(store.clearEventSoftresPosted).toHaveBeenCalledWith("eh-2");
+        });
+
+        it("anchors the card at the first raid even when only a further raid has a list (the plain card)", async () => {
+            delete lists["eh-1"];
+            const r = await s.postSoftresCard({ eventId: "eh-2", event: { id: "eh-2", title: "ZA 2", channelId: "chan1" }, message: "Bitte" });
+            expect(r).toMatchObject({ edited: false, group: false, status: expect.objectContaining({ ok: true, expected: 1 }) });
+            expect(discord.postLink).toHaveBeenCalledWith("chan1", expect.objectContaining({ kicker: "ZA 2", label: "Softres öffnen", url: SR2.url }));
+            expect(store.markEventSoftresPosted).toHaveBeenCalledWith("eh-1", { channelId: "chan1", messageId: "m-new", message: "Bitte", create: true });
+            // a record with just the card: the job finds it, the refresh edits the card there
+            expect(lists["eh-1"]).toMatchObject({ url: "", postedMessageId: "m-new" });
+            lists["eh-2"] = { ...lists["eh-2"], status: { ok: true, filled: 0, expected: 1, missingKey: "u3" } };
+            await s.refreshSoftresCard("eh-2");
+            expect(discord.editLink).toHaveBeenCalledWith("chan1", "m-new", expect.objectContaining({ url: SR2.url, message: "Bitte" }));
+            expect(await s.refreshSoftresCard("eh-1")).toBeNull();
+        });
+
+        it("keeps an old card of a further raid anchored through a new list and the raid's dissolving — no second post", async () => {
+            // before the deploy: raid 2 posted a card of its own, raid 1 had no list
+            delete lists["eh-1"];
+            lists["eh-2"] = { ...SR2, postedChannelId: "chan1", postedMessageId: "m2", postedMessage: "Alt" };
+            // raid 1 gets a list: the group card replaces raid 2's card in place, the ids move to raid 1
+            lists["eh-1"] = SR1;
+            await s.postSoftresCard({ eventId: "eh-1", event: { id: "eh-1", channelId: "chan1" } });
+            expect(discord.editLink).toHaveBeenLastCalledWith("chan1", "m2", expect.objectContaining({ label: "Softres Raid 1" }));
+            expect(lists["eh-1"]).toMatchObject({ postedMessageId: "m2", url: SR1.url });
+            expect(lists["eh-2"].postedMessageId).toBe("");
+            // raid 2 is dissolved: raid 1 keeps the card and edits it, nothing is posted twice
+            const alone2 = { id: "eh-2", title: "ZA 2" };
+            eventStore.getEvent.mockImplementation((id) => (id === "eh-1" ? raw1 : alone2));
+            groupEvents.mockReturnValue([raw1]);
+            const r = await s.postSoftresCard({ eventId: "eh-1", event: { id: "eh-1", channelId: "chan1" } });
+            expect(r).toMatchObject({ edited: true, group: false });
+            expect(discord.editLink).toHaveBeenLastCalledWith("chan1", "m2", expect.objectContaining({ url: SR1.url, message: "Alt" }));
+            expect(discord.postLink).not.toHaveBeenCalled();
+        });
+
+        it("moves the ids of an old card at a further raid on the job's refresh, too", async () => {
+            lists["eh-2"] = { ...SR2, postedChannelId: "chan1", postedMessageId: "m2", postedMessage: "Alt" };
+            await s.refreshSoftresCard("eh-2");
+            expect(store.markEventSoftresPosted).toHaveBeenCalledWith("eh-1", { channelId: "chan1", messageId: "m2", message: "Alt", create: true });
+            expect(store.clearEventSoftresPosted).toHaveBeenCalledWith("eh-2");
+            expect(discord.editLink).toHaveBeenCalledWith("chan1", "m2", expect.objectContaining({ message: "Alt" }));
+        });
+
+        it("posts anew when the card is gone", async () => {
+            lists["eh-1"] = { ...SR1, postedChannelId: "chan1", postedMessageId: "m1" };
+            discord.editLink.mockRejectedValueOnce(new Error("Unknown Message"));
+            await s.postSoftresCard({ eventId: "eh-1", event: { id: "eh-1", channelId: "chan1" } });
+            expect(discord.postLink).toHaveBeenCalledTimes(1);
+            expect(store.markEventSoftresPosted).toHaveBeenCalledWith("eh-1", expect.objectContaining({ messageId: "m-new" }));
+        });
+
+        it("refreshes the group's card once and only when a count changed", async () => {
+            const known1 = { ok: true, filled: 1, expected: 2, missingKey: "u2" };
+            const known2 = { ok: true, filled: 1, expected: 1, missingKey: "" };
+            lists["eh-1"] = { ...SR1, postedChannelId: "chan1", postedMessageId: "m1", postedMessage: "Text", status: known1 };
+            lists["eh-2"] = { ...SR2, status: known2 };
+            expect(await s.refreshSoftresCard("eh-2")).toMatchObject({ ok: true, filled: 1 });
+            expect(discord.editLink).not.toHaveBeenCalled();
+            lists["eh-2"] = { ...SR2, status: { ...known2, filled: 0, missingKey: "u3" } };
+            await s.refreshSoftresCard("eh-2");
+            expect(discord.editLink).toHaveBeenCalledTimes(1);
+            expect(discord.editLink).toHaveBeenCalledWith("chan1", "m1", expect.objectContaining({ message: "Text", kicker: "ZA" }));
+        });
+
+        it("takes the status a click read already, and does nothing without a posted card", async () => {
+            lists["eh-1"] = { ...SR1, postedChannelId: "chan1", postedMessageId: "m1" };
+            const given = { ok: true, filled: 1, expected: 1, missingKey: "", checkedAt: 1 };
+            expect(await s.refreshSoftresCard("eh-2", { status: given })).toBe(given);
+            expect(softres.fetchRaid).toHaveBeenCalledTimes(1);
+            lists["eh-1"] = SR1;
+            discord.editLink.mockClear();
+            expect(await s.refreshSoftresCard("eh-2")).toBeNull();
+            expect(discord.editLink).not.toHaveBeenCalled();
+        });
+
+        it("does not throw when Discord refuses the edit", async () => {
+            lists["eh-1"] = { ...SR1, postedChannelId: "chan1", postedMessageId: "m1" };
+            discord.editLink.mockRejectedValueOnce(new Error("Missing Access"));
+            await expect(s.refreshSoftresCard("eh-1")).resolves.toMatchObject({ ok: true });
+            expect(store.setEventSoftresStatus).not.toHaveBeenCalled();
+        });
+
+        it("sweeps a group's card once, with one edit", async () => {
+            const soon = Math.floor(Date.now() / 1000) + 600;
+            getStoredEvent.mockImplementation((id) => ({ id, title: id, startTime: soon, signUps: [] }));
+            // an old state: both raids still hold a card of their own
+            lists["eh-1"] = { ...SR1, postedChannelId: "chan1", postedMessageId: "m1" };
+            lists["eh-2"] = { ...SR2, postedChannelId: "chan1", postedMessageId: "m2" };
+            store.listEventSoftres.mockReturnValue([lists["eh-1"], lists["eh-2"]]);
+            expect(await s.sweep()).toBe(1);
+            expect(discord.editLink).toHaveBeenCalledTimes(1);
+            expect(softres.fetchRaid).toHaveBeenCalledTimes(2);
+        });
+
+        it("sweeps the card of a first raid without a list of its own", async () => {
+            const soon = Math.floor(Date.now() / 1000) + 600;
+            getStoredEvent.mockImplementation((id) => ({ id, title: id, startTime: soon, signUps: [] }));
+            lists["eh-1"] = { eventId: "eh-1", url: "", postedChannelId: "chan1", postedMessageId: "m1" };
+            store.listEventSoftres.mockReturnValue([lists["eh-1"], lists["eh-2"]]);
+            expect(await s.sweep()).toBe(1);
+            expect(discord.editLink).toHaveBeenCalledWith("chan1", "m1", expect.objectContaining({ url: SR2.url }));
+            expect(softres.fetchRaid).toHaveBeenCalledTimes(1);
+        });
+    });
+
     describe("the job", () => {
         const now = 1800000000;
         const card = (eventId) => ({ eventId, raidId: "r", url: "u", postedChannelId: "c", postedMessageId: "m" });
@@ -327,6 +555,9 @@ describe("services/loot/softresStatus", () => {
             const starts = { soon: now + 3600, past: now - 3600, far: now + 8 * 86400, old: now - 3 * 3600, unposted: now };
             getStoredEvent.mockImplementation((id) => ({ id, startTime: starts[id] }));
             expect(s.cardsInWindow(now).map((c) => c.eventId)).toEqual(["soon", "past"]);
+            // a group's first raid holding just the card (no list of its own) counts too
+            store.listEventSoftres.mockReturnValue([{ ...card("soon"), url: "" }]);
+            expect(s.cardsInWindow(now).map((c) => c.eventId)).toEqual(["soon"]);
         });
 
         it("sweeps the cards one by one and counts the edits", async () => {

@@ -1,6 +1,7 @@
 // A whole WoW Forever report, from the (hand-made) Warcraft-Logs answers to the
-// pages: gear, consumables and potions with Forever's own tables, nothing of TBC's
-// and nothing of the checks that stay out (utils/logcheck/rules.js).
+// pages: gear, consumables and potions with Forever's own tables, the timeline, boss
+// uptimes, Sunder and the RPB parts Forever runs, nothing of TBC's and nothing of the
+// checks that stay out (utils/logcheck/rules.js).
 let mockClient;
 jest.mock("../../../src/classes/warcraftlogs.js", () => function WarcraftLogsMock() { return mockClient; });
 jest.mock("../../../src/stores/settings/configStore.js", () => ({
@@ -25,7 +26,7 @@ const named = (list, name) => list.find((p) => p.name === name);
 const shown = (html) => html.replace(/<(style|script)[\s\S]*?<\/\1>/g, "");
 
 // words only TBC's log check has a use for
-const TBC_WORDS = /beide Elixiere|beiden Elixieren|Sockel|Meta-?Gem|Metasockel|geölt|Destruction|Haste|Trommel|Drums|Schattenwiderstand|Sunder/;
+const TBC_WORDS = /beide Elixiere|beiden Elixieren|Sockel|Meta-?Gem|Metasockel|geölt|Destruction|Haste|Trommel|Drums|Schattenwiderstand|Windfury|Twist/;
 
 beforeEach(() => {
     mockClient = mockForeverWcl();
@@ -34,16 +35,44 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe("logcheck/report — a WoW Forever report", () => {
-    it("runs gear, consumables and potions without an error, and nothing else", async () => {
+    it("runs only Forever's checks without an error, and none of TBC's", async () => {
         const errors = jest.spyOn(console, "error").mockImplementation(() => {});
         const report = await build();
 
         expect(errors).not.toHaveBeenCalled();
         expect(report).toMatchObject({ versionId: "forever", title: "Forever Testraid", zone: "Testgewölbe" });
-        for (const key of ["drums", "shadowResi", "sunder", "bossUptimes", "timeline", "raidDebuffs", "cooldowns", "totems", "mechanics", "activity", "healers", "raidBuffs", "rpb"]) {
+        for (const key of ["drums", "shadowResi", "raidDebuffs", "cooldowns", "totems", "mechanics", "activity", "healers", "raidBuffs", "fightSeries"]) {
             expect([key, report[key] || null]).toEqual([key, null]);
         }
-        for (const name of ["getEvents", "getAllEvents", "getDebuffs", "getDamageTaken", "getHealing", "getDeaths"]) expect(mockClient[name]).not.toHaveBeenCalled();
+        for (const name of ["getEvents", "getDamageTaken", "getHealing"]) expect(mockClient[name]).not.toHaveBeenCalled();
+        // the only events asked for are the Sunder debuffs and casts
+        expect(mockClient.getAllEvents.mock.calls.map((c) => c[1])).toEqual(["debuffs", "casts"]);
+    });
+
+    it("runs the timeline, boss uptimes and Sunder over all fights, without any totem band", async () => {
+        const { timeline, bossUptimes, sunder } = await build();
+        expect(timeline.fights.map((f) => [f.boss, f.deaths.map((d) => d.name)])).toEqual([["Wächter Eins", []], ["Wächter Zwei", ["Ayla"]]]);
+        expect(timeline.fights[1].deaths[0]).toMatchObject({ at: 60000, ability: "Doomfire", abilityId: 31944 });
+        for (const f of timeline.fights) expect(f.totems).toBeNull();
+        expect(bossUptimes.rows).toEqual([
+            { fightId: 2, boss: "Wächter Eins", kill: true, faerie: 80, expose: 0, jWisdom: 50, jLight: 0 },
+            { fightId: 3, boss: "Wächter Zwei", kill: true, faerie: 40, expose: 0, jWisdom: 25, jLight: 0 },
+        ]);
+        expect(sunder).toEqual([{ name: "Brokk", type: "Warrior", total: 6, below5: 4 }]);
+    });
+
+    it("runs only deaths, interrupts, friendly fire and the validation of the RPB", async () => {
+        const { rpb } = await build();
+        expect(rpb).toMatchObject({ byRole: null, usage: null, activity: null });
+        expect(rpb.damage.abilities).toBeNull();
+        expect(named(rpb.damage.players, "Ayla")).toEqual({ name: "Ayla", type: "Mage", hostile: 1200, deaths: 1, deathsTrash: 0 });
+        expect(named(rpb.damage.players, "Shiv")).toEqual({ name: "Shiv", type: "Rogue", hostile: 0, deaths: 1, deathsTrash: 1 });
+        expect(named(rpb.interrupts.players, "Shiv")).toMatchObject({ count: 3 });
+        // no requirements for Forever's trash: no verdict either way
+        expect(rpb.validation).toMatchObject({ requirements: [], valid: null, bossesKilled: 2, bossesTotal: 2 });
+        expect(rpb.validation.note).toMatch(/keine Trash-Anforderungen/);
+        // nothing the switched-off roles part would have asked for
+        expect(mockClient.getSummary).not.toHaveBeenCalled();
     });
 
     it("judges the gear by class and spec: enchants and empty slots, no gems", async () => {
@@ -85,16 +114,39 @@ describe("logcheck/report — a WoW Forever report", () => {
     });
 
     it.each([["reader", null], ["lead", LEAD]])("renders the raid page without empty parts or TBC's words (%s)", async (who, user) => {
-        const html = shown(renderReportPage(await build(), user));
-        for (const id of ["consumables", "potions", "gear"]) expect(html).toContain(`id="rs-${id}"`);
-        for (const id of ["raidbuffs", "raiddebuffs", "drums", "shadowresi", "sunder", "bosses", "totems", "healers", "mechanics", "rpbspells"]) expect(html).not.toContain(`id="rs-${id}"`);
+        const html = shown(renderReportPage(await build(), user, { ansicht: "klassisch" }));
+        for (const id of ["consumables", "potions", "gear", "rpbinterrupts", "sunder", "bosses", "rpbdamage", "rpbvalidate"]) expect(html).toContain(`id="rs-${id}"`);
+        for (const id of ["raidbuffs", "raiddebuffs", "drums", "shadowresi", "totems", "healers", "mechanics", "rpbspells", "activity", "cooldowns"]) expect(html).not.toContain(`id="rs-${id}"`);
         expect(html).toContain("Raid › Consumables · Tränke · Gear");
-        expect(html).not.toContain("id=\"rg-perf\"");
-        expect(html).not.toContain("id=\"rg-err\"");
-        expect(html).not.toMatch(/Consumables · Buffs|vermeidbare Tode/);
-        expect(html).not.toContain("href=\"#bosse\"");
+        // the group heads name only the areas Forever shows
+        expect(html).toContain("Raid › Interrupts · Sunder Armor · Boss-Uptimes");
+        expect(html).toContain("Raid › Tode · Log-Prüfung");
+        expect(html).toContain("data-show=\"view-bosse\"");
+        // no avoidable damage measured: the card counts deaths, the validation gives no verdict
+        expect(html).toContain("keine Anforderungen hinterlegt");
+        expect(html).not.toMatch(/Anforderungen? offen|Nahkampf/);
+        expect(html).not.toMatch(/Consumables · Buffs|vermeidbar|Totem/i);
         expect(html).not.toMatch(TBC_WORDS);
         expect(html).not.toMatch(/Keine Daten|undefined|NaN/);
+    });
+
+    it("leaves the boss table's columns out whose analyzers Forever does not run", async () => {
+        const html = renderReportPage(await build(), LEAD, { ansicht: "klassisch" });
+        const head = html.match(/<table class="idx boss-table"><thead><tr>(.*?)<\/tr><\/thead>/)[1];
+        expect(head).toBe("<th>Boss</th><th>Kampf</th><th>Tode</th><th></th>");
+        const row = html.match(/<tbody><tr data-boss-open="[^"]+">(.*?)<\/tr>/)[1];
+        expect(row.match(/<td/g)).toHaveLength(4);
+    });
+
+    it("counts a raider's deaths on the player page like the raider card does: boss and trash", async () => {
+        const report = await build();
+        const rows = report.rpb.damage.players.filter((r) => r.deaths > 0);
+        expect(rows.length).toBeGreaterThan(0);
+        for (const r of rows) {
+            const html = renderPlayerPage(report, report.roster.findIndex((p) => p.name === r.name), LEAD, { ansicht: "klassisch" });
+            expect(html).toContain("Tode in allen Kämpfen, Boss und Trash");
+            expect(html).not.toContain("Tode in allen Boss-Kämpfen");
+        }
     });
 
     it("renders every raider's page without empty parts or TBC's words", async () => {
@@ -103,6 +155,7 @@ describe("logcheck/report — a WoW Forever report", () => {
             const html = shown(renderPlayerPage(report, i, LEAD));
             expect(html).toContain(report.roster[i].name);
             expect(html).not.toContain("Consumables · Buffs");
+            expect(html).not.toMatch(/vermeidbar|Totem/i);
             expect(html).not.toMatch(TBC_WORDS);
             expect(html).not.toMatch(/Keine Daten|undefined|NaN/);
         }

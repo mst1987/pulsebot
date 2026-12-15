@@ -41,6 +41,7 @@ const { mainVersionFor } = require("../../versions/mainVersion");
 const { roleBelowBot } = require("../roles/memberRoles");
 const { discordErrorText } = require("../discordChannels");
 const { grantsOf } = require("./pugRoleGuard");
+const { pugServerIds, isPugServer } = require("./pugServers");
 const { accessSettings, fullAdminRoleIds } = require("../servers/serverAccess");
 const rosterStore = require("../../../stores/roster/rosterStore");
 
@@ -116,17 +117,6 @@ function serverCategories(guild, config) {
     }
     const byName = (a, b) => a.name.localeCompare(b.name);
     return { pug: pug.sort(byName), other: other.sort(byName) };
-}
-
-/** The servers with the switch "PuG-Server" (`pug: true` in discordServers.servers), in list order. */
-function pugServerIds(config = getConfig()) {
-    const servers = (config && config.discordServers && config.discordServers.servers) || [];
-    return servers.filter((s) => s && s.pug === true).map((s) => str(s.guildId)).filter(Boolean);
-}
-
-/** Whether a server has the switch "PuG-Server": only those get roles & onboarding. */
-function isPugServer(guildId, config = getConfig()) {
-    return pugServerIds(config).includes(str(guildId));
 }
 
 /**

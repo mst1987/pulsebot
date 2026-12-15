@@ -43,6 +43,15 @@ function hostOfSite(site) {
 }
 
 /**
+ * The host of a version's Warcraft-Logs site ("fresh.warcraftlogs.com"), "" without one.
+ * @param {string} versionId
+ * @param {{ config?: object }} [opts]
+ */
+function wclHostOf(versionId, { config } = {}) {
+    return hostOfSite(versionLinks(versionId, { config }).wclSite);
+}
+
+/**
  * The version whose Warcraft-Logs site is `host`, "" when no version or more
  * than one names it.
  * @param {string} host  e.g. "fresh.warcraftlogs.com"
@@ -51,7 +60,7 @@ function hostOfSite(site) {
 function versionOfHost(host, { config } = {}) {
     const h = str(host).toLowerCase();
     if (!h) return "";
-    const hits = VERSIONS.map((v) => v.id).filter((id) => hostOfSite(versionLinks(id, { config }).wclSite) === h);
+    const hits = VERSIONS.map((v) => v.id).filter((id) => wclHostOf(id, { config }) === h);
     return hits.length === 1 ? hits[0] : "";
 }
 
@@ -269,6 +278,6 @@ function unsupportedMessage(versionId, opts) {
 }
 
 module.exports = {
-    versionOfHost, linkVersion, resolveReportVersion, recordVersion, knownLogVersion, categoryVersion,
+    versionOfHost, wclHostOf, linkVersion, resolveReportVersion, recordVersion, knownLogVersion, categoryVersion,
     logcheckCapability, logcheckSupported, wclApiSite, wclClientFor, reportLink, linkConflict, unsupportedMessage, inVersionList, listedVersions,
 };

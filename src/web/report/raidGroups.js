@@ -5,7 +5,7 @@ const { esc } = require("./layout");
 const { badge, groupHead, detailDialog, whoList, whatList, metricCard, barCell, hicon, fmtK, sumOf, avgOf } = require("./widgets");
 const { renderGearPanel, renderConsumablesPanel, renderShadowResiPanel, renderDrumsPanel } = require("./panels/consumables");
 const { renderPotionsPanel } = require("./panels/potions");
-const { renderSunderPanel, renderBossUptimesPanel, renderRaidDebuffsPanel } = require("./panels/debuffs");
+const { renderSunderPanel, appliedMetrics, renderBossUptimesPanel, renderRaidDebuffsPanel } = require("./panels/debuffs");
 const { groupByBoss } = require("./fightTopics");
 const { renderHealersPanel } = require("./panels/healers");
 const { renderRaidBuffsPanel } = require("./panels/buffs");
@@ -31,7 +31,7 @@ function rpbPart(title, html) {
 /** One area: a metric card and its detail dialog. `flag` marks it as auffällig for the group head. */
 function area(o) {
     return {
-        id: o.id, flag: !!o.flag,
+        id: o.id, label: o.label, flag: !!o.flag,
         card: metricCard({ ...o, tip: o.tip || AREA_HOW[o.id] }),
         dialog: detailDialog(`rs-${o.id}`, o.icon, o.dialogTone || (o.flag ? "mid" : ""), esc(o.label), o.crumb, o.body, o.footNote),
     };
@@ -246,8 +246,10 @@ function sunderArea({ report, linkFor }) {
 
 function bossUptimesArea({ report }) {
     if (!has(report.bossUptimes, "rows")) return null;
-    const { rows, metrics } = report.bossUptimes;
-    const meanOf = (r) => ((metrics || []).length ? avgOf(metrics, (m) => r[m.key] || 0) : 0);
+    const { rows } = report.bossUptimes;
+    // a debuff nobody applied on any boss neither lowers the mean nor flags the area (same columns as the panel)
+    const metrics = appliedMetrics(report.bossUptimes);
+    const meanOf = (r) => (metrics.length ? avgOf(metrics, (m) => r[m.key] || 0) : 0);
     const avg = avgOf(rows, meanOf);
     const lowest = rows.slice().sort((a, b) => meanOf(a) - meanOf(b));
     return area({ id: "bosses", icon: "achievement_boss_illidan", label: "Boss-Uptimes", crumb: "Raid › Leistung › Boss-Uptimes · je Boss-Kampf",
@@ -280,6 +282,7 @@ function mechanicsArea({ report, linkFor }) {
 function rpbDamageArea({ report, linkFor }) {
     const { rpb, roles } = rpbOf(report);
     if (!(rpb && has(rpb.damage, "players"))) return null;
+    if (rpb.damage.abilities === null) return rpbDeathsArea(rpb, roles, linkFor);
     const list = rpb.damage.players.slice().sort((a, b) => (b.avoidableTotal || 0) - (a.avoidableTotal || 0));
     const deaths = sumOf(list, (p) => p.deaths);
     return area({ id: "rpbdamage", icon: "spell_shadow_shadowwordpain", label: "Vermeidbarer Schaden", crumb: `Raid › Fehler › ${rpb.damage.heading || "Vermeidbarer Schaden"} · RPB · alle Boss-Kämpfe`,
@@ -287,10 +290,29 @@ function rpbDamageArea({ report, linkFor }) {
         who: whoList("Meiste", list, (p) => fmtK(p.avoidableTotal)), flag: deaths > 0, dialogTone: "bad", body: renderRpbDamagePanel(rpb.damage, roles, linkFor), footNote: "Sortiert nach Rolle · Klick auf einen Raider öffnet seine Seite" });
 }
 
+/**
+ * The RPB damage area of a version without avoidable-damage tables (Forever):
+ * only deaths and damage on fellow raiders were measured, so the card counts
+ * deaths instead of showing an avoidable total of 0.
+ */
+function rpbDeathsArea(rpb, roles, linkFor) {
+    const list = rpb.damage.players.slice().sort((a, b) => (b.deaths || 0) - (a.deaths || 0));
+    const deaths = sumOf(list, (p) => p.deaths);
+    const hostile = sumOf(list, (p) => p.hostile);
+    return area({ id: "rpbdamage", tip: "Tode je Raider (Boss und Trash) und Schaden, den ein Raider an Mitspielern verursacht hat.", icon: "spell_shadow_shadowwordpain", label: "Tode", crumb: "Raid › Fehler › Tode · RPB · alle Kämpfe",
+        value: String(deaths), unit: deaths === 1 ? "Tod" : "Tode", tone: deaths ? "bad" : "", badges: [badge("RPB", "accent"), hostile ? badge(`${fmtK(hostile)} auf Spieler`, "mid") : ""].filter(Boolean),
+        who: whoList("Meiste", list.filter((p) => p.deaths > 0), (p) => p.deaths), flag: deaths > 0, dialogTone: deaths ? "bad" : "", body: renderRpbDamagePanel(rpb.damage, roles, linkFor), footNote: "Klick auf einen Raider öffnet seine Seite" });
+}
+
 function rpbValidationArea({ report }) {
     const { rpb } = rpbOf(report);
     if (!(rpb && rpb.validation)) return null;
     const v = rpb.validation;
+    if (v.requirementsOnFile === false) {
+        // nothing to check against for this version: bosses only, no verdict
+        return area({ id: "rpbvalidate", tip: "Für diese Spielversion sind keine Trash-Anforderungen hinterlegt; gezählt werden nur die gelegten Bosse.", icon: "inv_misc_note_02", label: "Log-Prüfung", crumb: "Raid › Fehler › Log-Prüfung · RPB",
+            value: `${v.bossesKilled} / ${v.bossesTotal}`, unit: "Bosse gelegt", badges: [badge("keine Anforderungen hinterlegt", "")], body: renderRpbValidationPanel(v) });
+    }
     const unmet = (v.requirements || []).filter((r) => !r.ok);
     return area({ id: "rpbvalidate", icon: "inv_misc_note_02", label: "Log-Prüfung", crumb: "Raid › Fehler › Log-Prüfung · RPB",
         value: String(unmet.length), unit: unmet.length === 1 ? "Anforderung offen" : "Anforderungen offen", tone: unmet.length ? "mid" : "ok",
@@ -305,16 +327,26 @@ const AREA_GROUPS = [
         crumbWithoutBuffs: "Raid › Consumables · Tränke · Gear",
         areas: [raidBuffsArea, raidDebuffsArea, consumablesArea, potionsArea, drumsArea, shadowResiArea, gearArea] },
     { id: "perf", icon: "spell_nature_bloodlust", tone: "mid", label: "Leistung", crumb: "Raid › Aktivität · Cooldowns · Heiler · Totems · Zauber",
+        // analyzers the fixed crumb names; a version without one of them (Forever) lists the shown areas instead
+        crumbNeeds: ["activity", "cooldowns", "healers", "totems"],
         areas: [activityArea, cooldownsArea, healersArea, totemsArea, rpbSpellsArea, rpbInterruptsArea, sunderArea, bossUptimesArea] },
     { id: "err", icon: "spell_fire_selfdestruct", tone: "bad", label: "Fehler", crumb: "Raid › Mechaniken · Tode · vermeidbarer Schaden",
+        crumbNeeds: ["mechanics"],
         areas: [mechanicsArea, rpbDamageArea, rpbValidationArea] },
 ];
+
+/** The crumb of a group head: the fixed one, unless the version left out an analyzer it names. */
+function groupCrumb(ctx, g, list) {
+    if (g.crumbWithoutBuffs && ctx.ran && !ctx.ran.has("raidBuffs")) return g.crumbWithoutBuffs;
+    if (g.crumbNeeds && ctx.ran && g.crumbNeeds.some((k) => !ctx.ran.has(k))) return `Raid › ${list.map((a) => a.label).join(" · ")}`;
+    return g.crumb;
+}
 
 /** One area group: its head counts the areas that stand out; null when none of its areas has data. */
 function areaGroup(ctx, g, list) {
     if (!list.length) return null;
     const flagged = list.filter((a) => a.flag).length;
-    const crumb = g.crumbWithoutBuffs && ctx.ran && !ctx.ran.has("raidBuffs") ? g.crumbWithoutBuffs : g.crumb;
+    const crumb = groupCrumb(ctx, g, list);
     const action = flagged ? badge(`${flagged} ${flagged === 1 ? "Bereich" : "Bereiche"} auffällig`, g.tone === "bad" ? "bad" : "mid", "", true) : badge("unauffällig", "ok", "", true);
     return {
         id: g.id, flagged,
@@ -334,10 +366,17 @@ const AREA_ANALYZER = new Map([
     [rpbSpellsArea, "rpb"], [rpbInterruptsArea, "rpb"], [rpbDamageArea, "rpb"], [rpbValidationArea, "rpb"],
 ]);
 
-/** Whether an area's analyzer ran (a context without `ran` counts every one as run). */
+// The RPB part each RPB area stands for (rules.rpbParts): Forever runs only some.
+const AREA_RPB_PART = new Map([
+    [rpbSpellsArea, "activity"], [rpbInterruptsArea, "interrupts"], [rpbDamageArea, "deaths"], [rpbValidationArea, "validation"],
+]);
+
+/** Whether an area's analyzer ran (a context without `ran` counts every one as run), and for an RPB area its part. */
 function areaRan(ctx, fn) {
     const key = AREA_ANALYZER.get(fn);
-    return !key || !ctx.ran || ctx.ran.has(key);
+    if (key && ctx.ran && !ctx.ran.has(key)) return false;
+    const part = AREA_RPB_PART.get(fn);
+    return !part || !ctx.rpbParts || ctx.rpbParts.has(part);
 }
 
 /** The three area groups of Sicht Raid, only those with something in them: { id, flagged, html }. */

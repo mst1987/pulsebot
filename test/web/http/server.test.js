@@ -172,7 +172,14 @@ describe("web/http/server", () => {
             store.getReport.mockReturnValue({ id: "abc" });
             auth.getUser.mockReturnValue({ id: "u1", name: "Admin", isAdmin: true });
             await request({ url: "/r/abc123", method: "GET", headers: {} });
-            expect(render.renderReportPage).toHaveBeenCalledWith({ id: "abc" }, { id: "u1", name: "Admin", isAdmin: true });
+            expect(render.renderReportPage).toHaveBeenCalledWith({ id: "abc" }, { id: "u1", name: "Admin", isAdmin: true }, { kampf: "", rolle: "", bereich: "", ansicht: "" });
+        });
+
+        it("GET /r/<id> hands the view options of the query string to renderReportPage", async () => {
+            store.getReport.mockReturnValue({ id: "abc" });
+            auth.getUser.mockReturnValue(null);
+            await request({ url: "/r/abc123?kampf=12&rolle=tank&bereich=fehler&ansicht=klassisch", method: "GET", headers: {} });
+            expect(render.renderReportPage).toHaveBeenCalledWith({ id: "abc" }, null, { kampf: "12", rolle: "tank", bereich: "fehler", ansicht: "klassisch" });
         });
 
         it("GET /r/<id> returns 404 when missing", async () => {
@@ -187,7 +194,7 @@ describe("web/http/server", () => {
             auth.getUser.mockReturnValue(null);
             const res = await request({ url: "/r/abc123/p/2", method: "GET", headers: {} });
             expect(store.getReport).toHaveBeenCalledWith("abc123");
-            expect(render.renderPlayerPage).toHaveBeenCalledWith({ id: "abc" }, 2, null);
+            expect(render.renderPlayerPage).toHaveBeenCalledWith({ id: "abc" }, 2, null, { kampf: "", rolle: "", bereich: "", ansicht: "" });
             expect(res.end).toHaveBeenCalledWith("PLAYER_PAGE");
         });
 
@@ -195,7 +202,7 @@ describe("web/http/server", () => {
             store.getReport.mockReturnValue({ id: "abc" });
             auth.getUser.mockReturnValue({ id: "u1", name: "Admin", isAdmin: true });
             await request({ url: "/r/abc123/p/2", method: "GET", headers: {} });
-            expect(render.renderPlayerPage).toHaveBeenCalledWith({ id: "abc" }, 2, { id: "u1", name: "Admin", isAdmin: true });
+            expect(render.renderPlayerPage).toHaveBeenCalledWith({ id: "abc" }, 2, { id: "u1", name: "Admin", isAdmin: true }, { kampf: "", rolle: "", bereich: "", ansicht: "" });
         });
 
         // An unknown GET is a client route as far as the server is concerned;
@@ -442,7 +449,7 @@ describe("web/http/server", () => {
             auth.getUser.mockReturnValueOnce(null);
             const res = await request({ url: "/e/eh-1", method: "GET", headers: {} });
             expect(eventPublicPage.renderEventPage).toHaveBeenCalledWith("eh-1", expect.objectContaining({
-                viewer: { loggedIn: false, isMember: null, userId: "" },
+                viewer: { loggedIn: false, isMember: null, userId: "", canEditSetup: false },
                 loginUrl: "/auth/login?returnTo=%2Fe%2Feh-1",
                 inviteUrl: "",
             }));
@@ -456,7 +463,7 @@ describe("web/http/server", () => {
             auth.getUser.mockReturnValueOnce({ id: "u1", name: "Raider" });
             await request({ url: "/e/eh-1", method: "GET", headers: {} });
             expect(eventPublicPage.renderEventPage).toHaveBeenCalledWith("eh-1", expect.objectContaining({
-                viewer: { loggedIn: true, isMember: null, userId: "u1" },
+                viewer: { loggedIn: true, isMember: null, userId: "u1", canEditSetup: false },
             }));
         });
 
@@ -470,7 +477,7 @@ describe("web/http/server", () => {
             await request({ url: "/e/eh-pug", method: "GET", headers: {} });
             expect(pugMembership.pugPageViewer).toHaveBeenCalledWith(event, "u1");
             expect(eventPublicPage.renderEventPage).toHaveBeenCalledWith("eh-pug", expect.objectContaining({
-                viewer: { loggedIn: true, isMember: false, userId: "u1" },
+                viewer: { loggedIn: true, isMember: false, userId: "u1", canEditSetup: false },
                 inviteUrl: "https://discord.gg/pug",
             }));
         });

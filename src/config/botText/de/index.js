@@ -13,7 +13,6 @@ const AREAS = [
     require("./raidOverview"),
     require("./guildBank"),
     require("./logcheck"),
-    require("./dungeons"),
     require("./addons"),
     require("./roleMessages"),
     require("./softres"),

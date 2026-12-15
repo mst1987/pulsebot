@@ -32,6 +32,7 @@ const { sessionCookie, clearedSessionCookie } = require("./sessionCookie");
 const { runMode } = require("../../config/runMode");
 const auth = require("./auth");
 const { userHasMenuAccess } = require("../../config/permissions");
+const { enterEventGuild, userOnEventGuild } = require("../events/eventGuild");
 const apiRouter = require("./apiRouter");
 const { serveAsset } = require("../report/assets");
 
@@ -217,6 +218,16 @@ function eventCalendar({ res, params }) {
     return res.end(body);
 }
 
+/**
+ * Whether `user` (auth.getUser of the request) may edit the setup of `event` (setupAccess.canWriteSetup with
+ * menu access) - with the rights of the raid's server, whatever server is active (eventGuild.userOnEventGuild).
+ */
+async function mayEditSetup(req, event, requestUser) {
+    const user = event && requestUser ? userOnEventGuild(req, event.id, requestUser) : null;
+    if (!user || !userHasMenuAccess(user)) return false;
+    return !!(await canWriteSetup(user, event, req));
+}
+
 // The public event page (#308): /e/<eventId>, no login, nothing personal —
 // see eventPublicPage.js. Who looks only picks the sign-up button (#908):
 // logged in → the signup in the menu, else the Discord login coming back here;
@@ -225,10 +236,13 @@ function eventCalendar({ res, params }) {
 async function eventPage({ req, res, params }) {
     const user = auth.getUser(req);
     const userId = user ? String(user.id || "") : "";
+    const event = getEvent(params[0]);
     // a PuG raid: whether the viewer is on its server and its invite (#905, #907); "" shows no join button
-    const { isMember, inviteUrl } = await pugPageViewer(getEvent(params[0]), userId);
+    const { isMember, inviteUrl } = await pugPageViewer(event, userId);
+    // the orga of this raid gets a link into the setup editor - with the rights of the raid's server,
+    // whatever server is active (eventGuild.js; the link itself switches the server)
     const html = renderEventPage(params[0], {
-        viewer: { loggedIn: !!user, isMember, userId },
+        viewer: { loggedIn: !!user, isMember, userId, canEditSetup: await mayEditSetup(req, event, user) },
         loginUrl: `/auth/login?returnTo=${encodeURIComponent(`/e/${params[0]}`)}`,
         inviteUrl,
     });
@@ -245,12 +259,14 @@ async function eventPage({ req, res, params }) {
 // page — once a setup is approved, to its setup section. The setup message links
 // here too. Only own events have that page and the message, so an unknown id — a
 // Raid-Helper one included — is a 404. Nothing is cached: the answer depends on who asks.
+// The raid's server becomes the active one first (eventGuild.js): the rights are those of that server, and
+// the editor opens there instead of on the server chosen last.
 async function eventComp({ req, res, params }) {
     const event = getEvent(params[0]);
     if (!event) return send(res, 404, renderNotFound());
     const id = encodeURIComponent(event.id);
-    const user = auth.getUser(req);
-    const orga = !!user && userHasMenuAccess(user) && (await canWriteSetup(user, event, req));
+    enterEventGuild(req, event.id);
+    const orga = await mayEditSetup(req, event, auth.getUser(req));
     // with an approved setup straight down to it (the page's `#setup` heading)
     const publicPage = `/e/${id}${approvedSetupOf(event) ? "#setup" : ""}`;
     return redirect(res, orga ? `/raids/detail?event=${id}&tab=setup` : publicPage, { "Cache-Control": "no-store" });
@@ -301,16 +317,23 @@ function docs({ req, res }) {
     return send(res, 200, renderDocsPage(auth.getUser(req)));
 }
 
+/** The view options of a report page from its query string (?kampf=&rolle=&bereich=&ansicht=). */
+function viewOpts(url) {
+    const q = url && url.searchParams;
+    const get = (k) => (q && q.get(k)) || "";
+    return { kampf: get("kampf"), rolle: get("rolle"), bereich: get("bereich"), ansicht: get("ansicht") };
+}
+
 // per-raider detail page: /r/<id>/p/<idx>
-function playerPage({ req, res, params }) {
+function playerPage({ req, res, params, url }) {
     const report = getReport(params[0]);
-    if (report) return send(res, 200, renderPlayerPage(report, Number(params[1]), auth.getUser(req)));
+    if (report) return send(res, 200, renderPlayerPage(report, Number(params[1]), auth.getUser(req), viewOpts(url)));
     return send(res, 404, renderNotFound());
 }
 
-function reportPage({ req, res, params }) {
+function reportPage({ req, res, params, url }) {
     const report = getReport(params[0]);
-    if (report) return send(res, 200, renderReportPage(report, auth.getUser(req)));
+    if (report) return send(res, 200, renderReportPage(report, auth.getUser(req), viewOpts(url)));
     return send(res, 404, renderNotFound());
 }
 
