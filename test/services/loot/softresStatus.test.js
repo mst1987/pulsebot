@@ -409,7 +409,7 @@ describe("services/loot/softresStatus", () => {
                     text: softres.nameOf("kara"),
                     facts: [["SR je Spieler", "2"], ["Eingetragen", "1 / 2"]],
                     thumbnail: wowIconUrl(softres.iconOf("kara")),
-                    color: 0x123456,
+                    color: RAID_GROUP_COLORS[0],
                 },
                 {
                     kicker: "Raid 2 von 3 · ZA 2",
@@ -417,7 +417,7 @@ describe("services/loot/softresStatus", () => {
                     text: softres.nameOf("gruul"),
                     facts: [["SR je Spieler", "1"], ["Eingetragen", "1 / 1"]],
                     thumbnail: wowIconUrl(softres.iconOf("gruul")),
-                    color: RAID_GROUP_COLORS[0],
+                    color: RAID_GROUP_COLORS[1],
                 },
             ]);
             expect(softres.iconOf("kara")).toBeTruthy();
@@ -434,11 +434,37 @@ describe("services/loot/softresStatus", () => {
             const entry = (n) => ({ eventId: `eh-${n}`, index: n, title: `R${n}`, sr: { ...SR1, url: `https://softres.it/raid/r${n}` }, shown: { ok: false } });
             const a = s.groupCardOpts({ id: "eh-1" }, [entry(1), entry(3)], { total: 3 });
             const b = s.groupCardOpts({ id: "eh-1" }, [entry(3)], { total: 3 });
-            expect(a.blocks[1].color).toBe(RAID_GROUP_COLORS[1]);
-            expect(b.blocks[0].color).toBe(RAID_GROUP_COLORS[1]);
+            expect(a.blocks[0].color).toBe(RAID_GROUP_COLORS[0]);
+            expect(a.blocks[1].color).toBe(RAID_GROUP_COLORS[2]);
+            expect(b.blocks[0].color).toBe(RAID_GROUP_COLORS[2]);
             expect(b.blocks[0].kicker).toBe("Raid 3 von 3 · R3");
-            // raid 9 and on wrap around the palette
+            // eight raids eight colours, raid 9 and on wrap around the palette
+            expect(RAID_GROUP_COLORS).toHaveLength(8);
+            expect(new Set(RAID_GROUP_COLORS).size).toBe(8);
             expect(s.groupCardOpts({ id: "eh-1" }, [entry(9)]).blocks[0].color).toBe(RAID_GROUP_COLORS[0]);
+        });
+
+        it("escapes the raid's title in the line above the heading", () => {
+            const entry = { eventId: "eh-1", index: 1, title: "*Kara* [Anmeldung](https://x.y)", sr: SR1, shown: { ok: false } };
+            const o = s.groupCardOpts({ id: "eh-1" }, [entry], { total: 1 });
+            expect(o.blocks[0].kicker).toBe("Raid 1 von 1 · \\*Kara\\* \\[Anmeldung](https://x.y)");
+            // rendered: no bold, no masked link
+            const kicker = cardStack(o).components.find((c) => c.type === ComponentType.Container).components[0].components[0].content.split("\n")[0];
+            expect(kicker).not.toMatch(/(^|[^\\])\*Kara/);
+            expect(kicker).not.toMatch(/(^|[^\\])\[Anmeldung\]\(/);
+        });
+
+        it("leaves out the link button of a list without a valid https link, its block stays", () => {
+            const entries = [
+                { eventId: "eh-1", index: 1, title: "A", sr: { ...SR1, url: "javascript:alert(1)" }, shown: { ok: false } },
+                { eventId: "eh-2", index: 2, title: "B", sr: SR2, shown: { ok: false } },
+                { eventId: "eh-3", index: 3, title: "C", sr: { ...SR2, url: "" }, shown: { ok: false } },
+            ];
+            const o = s.groupCardOpts({ id: "eh-1" }, entries, { total: 3 });
+            expect(o.blocks).toHaveLength(3);
+            expect(o.blocks[0].title).toBe("Softres · Raid 1");
+            expect(o.buttons.map((b) => b.toJSON())).toEqual([expect.objectContaining({ label: "Softres Raid 2", url: SR2.url })]);
+            expect(() => cardStack(o)).not.toThrow();
         });
 
         it("leaves out the count and the button of a raid without one, the softres icon without instances", () => {
@@ -514,7 +540,7 @@ describe("services/loot/softresStatus", () => {
             const [, posted] = discord.postLink.mock.calls[0];
             expect(posted).toMatchObject({ url: SR2.url, message: "Bitte" });
             expect(posted.blocks).toEqual([expect.objectContaining({
-                kicker: "Raid 2 von 2 · ZA 2", title: `[Softres · Raid 2](${SR2.url})`, color: RAID_GROUP_COLORS[0],
+                kicker: "Raid 2 von 2 · ZA 2", title: `[Softres · Raid 2](${SR2.url})`, color: RAID_GROUP_COLORS[1],
             })]);
             expect(posted.buttons[0].toJSON()).toMatchObject({ label: "Softres Raid 2", url: SR2.url });
             expect(store.markEventSoftresPosted).toHaveBeenCalledWith("eh-1", { channelId: "chan1", messageId: "m-new", message: "Bitte", create: true });

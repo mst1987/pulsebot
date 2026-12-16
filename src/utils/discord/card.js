@@ -130,6 +130,9 @@ function card({
 
 /** Discord: at most 40 components in one Components V2 message, nested ones counted (tried on the dev server). */
 const MAX_COMPONENTS = 40;
+/** A stacked card: the shared text above keeps at least this much when blocks crowd it out, the note at most this much. */
+const STACK_TOP_MIN = 200;
+const STACK_NOTE_MAX = 300;
 
 /** How many components a V2 component tree holds: every container, section, accessory, text, row and button counts once. */
 function countComponents(list) {
@@ -143,16 +146,22 @@ function countComponents(list) {
     return n;
 }
 
-/** One block of a stacked card: its own container with its accent bar, head, text and facts in ONE text display. */
-function blockContainer(block, take, withPicture) {
+/** The text of one block of a stacked card, uncut: kicker, head, text and facts. */
+function blockBody(block) {
     const b = block || {};
-    const c = new ContainerBuilder().setAccentColor(Number.isInteger(b.color) ? b.color : KIND_COLORS.raid);
-    const body = take([
+    return [
         str(b.kicker).trim() ? `-# ${str(b.kicker).trim()}` : "",
         str(b.title).trim() ? `## ${str(b.title).trim()}` : "",
         str(Array.isArray(b.text) ? b.text.join("\n") : b.text).trim(),
         factsLine(b.facts),
-    ].filter(Boolean).join("\n")) || "​";
+    ].filter(Boolean).join("\n");
+}
+
+/** One block of a stacked card: its own container with its accent bar, head, text and facts in ONE text display (`text`, already cut). */
+function blockContainer(block, text, withPicture) {
+    const b = block || {};
+    const c = new ContainerBuilder().setAccentColor(Number.isInteger(b.color) ? b.color : KIND_COLORS.raid);
+    const body = text || "​";
     const pic = withPicture ? str(b.thumbnail).trim() : "";
     if (pic) {
         c.addSectionComponents(new SectionBuilder()
@@ -170,17 +179,29 @@ function blockContainer(block, take, withPicture) {
  *   cardStack({ text, facts, blocks: [{ color, kicker, title, text, facts, thumbnail }], buttons, note, allowedMentions, ephemeral })
  *
  * Past Discord's 40 components the pictures go, all of them (never some blocks with and some without).
+ *
+ * The 4000 characters go to the blocks first: the shared text above is cut before any block (it keeps at least
+ * STACK_TOP_MIN), and blocks that still do not fit share what is left fairly — so a long orga message never cuts a
+ * block's title link.
  */
 function cardStack({ text, facts, blocks, buttons, note, allowedMentions, ephemeral = false } = {}) {
+    const list = Array.isArray(blocks) ? blocks : [];
+    const foot = str(note).trim() ? cut(`-# ${str(note).trim()}`, STACK_NOTE_MAX) : "";
+    const bodies = list.map(blockBody);
+    const topRaw = [str(Array.isArray(text) ? text.join("\n") : text).trim(), factsLine(facts)].filter(Boolean).join("\n");
+    const need = bodies.reduce((n, s) => n + s.length, 0) + foot.length;
+    const top = cut(topRaw, Math.max(CARD_TEXT_LIMIT - need, Math.min(topRaw.length, STACK_TOP_MIN)));
+    let left = CARD_TEXT_LIMIT - top.length - foot.length;
+    const cutBodies = bodies.map((s, i) => {
+        const out = cut(s, Math.min(s.length, Math.floor(left / (bodies.length - i))));
+        left -= out.length;
+        return out;
+    });
     const build = (withPictures) => {
-        let budget = CARD_TEXT_LIMIT;
-        const take = (s) => { const out = cut(s, budget); budget -= out.length; return out; };
         const out = [];
-        const top = take([str(Array.isArray(text) ? text.join("\n") : text).trim(), factsLine(facts)].filter(Boolean).join("\n"));
         if (top.trim()) out.push(new TextDisplayBuilder().setContent(top));
-        for (const b of Array.isArray(blocks) ? blocks : []) out.push(blockContainer(b, take, withPictures));
+        list.forEach((b, i) => out.push(blockContainer(b, cutBodies[i], withPictures)));
         out.push(...buttonRows(buttons));
-        const foot = str(note).trim() ? take(`-# ${str(note).trim()}`) : "";
         if (foot.trim()) out.push(new TextDisplayBuilder().setContent(foot));
         return out.map((c) => c.toJSON());
     };

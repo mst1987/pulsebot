@@ -139,6 +139,34 @@ describe("cardStack", () => {
         const all = JSON.stringify(p.components).match(/q+/g).join("");
         expect(all.length).toBeLessThanOrEqual(CARD_TEXT_LIMIT);
     });
+
+    it("cuts a long shared text before any block, so every block title link stays whole", () => {
+        const message = "q".repeat(3800);
+        const many = Array.from({ length: 8 }, (_, i) => ({
+            kicker: `Raid ${i + 1} von 8 · Barrow Deeps`,
+            title: `[Softres · Raid ${i + 1}](https://softres.it/raid/abc${i + 1})`,
+            text: "Barrow Deeps · 10 Spieler",
+            facts: [["Reserviert", `${i + 3}/10`], ["Limit", "2"]],
+        }));
+        const p = cardStack({ text: message, blocks: many, buttons: [link(1)], note: "Stand 20:00" });
+        const texts = JSON.stringify(p.components).match(/"content":"((?:[^"\\]|\\.)*)"/g).map((m) => JSON.parse(m.slice(10)));
+        expect(texts.join("").length).toBeLessThanOrEqual(CARD_TEXT_LIMIT);
+        const containers = p.components.filter((c) => c.type === ComponentType.Container);
+        containers.forEach((c, i) => {
+            expect(c.components[0].content).toContain(`## [Softres · Raid ${i + 1}](https://softres.it/raid/abc${i + 1})`);
+            expect(c.components[0].content).toContain("**Limit** 2");
+        });
+        expect(p.components[0].content.endsWith("…")).toBe(true);
+        expect(p.components[p.components.length - 1].content).toBe("-# Stand 20:00");
+    });
+
+    it("lets blocks that do not fit share the budget fairly, keeping a short head for the shared text", () => {
+        const long = "q".repeat(CARD_TEXT_LIMIT);
+        const p = cardStack({ text: long, blocks: [{ title: "[A](https://a.test)", text: long }, { title: "[B](https://b.test)", text: long }] });
+        expect(p.components[0].content.length).toBeGreaterThanOrEqual(150);
+        expect(p.components[1].components[0].content).toContain("## [A](https://a.test)");
+        expect(p.components[2].components[0].content).toContain("## [B](https://b.test)");
+    });
 });
 
 describe("countComponents", () => {

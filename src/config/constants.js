@@ -11,12 +11,13 @@ const RAIDHELPER_BOT_ID = "579155972115660803";
 // admin web UI's --accent token (violet/cyan redesign, 2026-07).
 const EMBED_ACCENT_COLOR = 0x8a7cff;
 
-// Accent bars of raid 2, 3, ... of a raid group (raid 1 keeps the event's own colour, services/events/embedLook.js), on the
-// group's softres card (services/loot/softresStatus.js, #811) — the same raid number always gets the same colour. Muted,
-// mid-light tones that read on Discord's light and dark theme, hues far apart, taken from the cloth of Blizzard's banners and
-// tabards: steel blue, rust, moss, wine, slate, leather, dark teal. No gold (raid 1's and the item colours' place), no
-// violet/cyan (the old look), no bright web palette.
-const RAID_GROUP_COLORS = Object.freeze([0x4f7cac, 0xb5523b, 0x5b8c5a, 0xa0566e, 0x6c7a89, 0x8a6d4e, 0x3f7f7a]);
+// Accent bars of raid 1, 2, ... of a raid group on the group's softres card (services/loot/softresStatus.js, #811): raid n
+// the n-th tone, eight raids eight colours, a ninth starts over — the same raid number always gets the same colour (a
+// single list outside a group keeps the event's own colour, services/events/embedLook.js). Muted, mid-light tones that read
+// on Discord's light and dark theme, hues far apart, taken from the cloth of Blizzard's banners and tabards: steel blue,
+// rust, moss, wine, slate, leather, dark teal, olive. No gold (the item colours' place), no violet/cyan (the old look), no
+// bright web palette.
+const RAID_GROUP_COLORS = Object.freeze([0x4f7cac, 0xb5523b, 0x5b8c5a, 0xa0566e, 0x6c7a89, 0x8a6d4e, 0x3f7f7a, 0x7d7a3e]);
 
 // How long an ephemeral bot reply stays before it is deleted (utils/discord/reply.js).
 const REPLY_DELETE_AFTER_MS = 60000;

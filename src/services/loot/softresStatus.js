@@ -38,7 +38,7 @@
 // not matter — against every character of the raider in the event's version.
 // Hidden reserves without the admin token, or any failure, leave the count out:
 // the card is still posted, just without "Signed up" and "Who is missing?".
-const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown } = require("discord.js");
 const softres = require("../../utils/loot/softres");
 const {
     getEventSoftres, listEventSoftres, markEventSoftresPosted, clearEventSoftresPosted, setEventSoftresStatus,
@@ -280,10 +280,10 @@ function softresCardOpts(event, sr, status, { message = "", lang } = {}) {
     };
 }
 
-/** The accent bar of raid `n` of a group: raid 1 the event's colour, the others RAID_GROUP_COLORS (config/constants.js). */
-function raidColor(n, eventColor) {
-    if (n <= 1) return eventColor;
-    return RAID_GROUP_COLORS[(n - 2) % RAID_GROUP_COLORS.length];
+/** The accent bar of raid `n` of a group: RAID_GROUP_COLORS (config/constants.js) in order, raid 1 the first, then round again. */
+function raidColor(n) {
+    const i = Math.max(0, (Number(n) || 1) - 1);
+    return RAID_GROUP_COLORS[i % RAID_GROUP_COLORS.length];
 }
 
 /** The picture of a raid's block: the icon of its first instance, else the softres icon. */
@@ -294,8 +294,9 @@ function raidThumbnail(sr, status) {
 }
 
 /** A raid's block on the group card: "Raid 2 of 3 · Zul'Aman 2", "Softres · Raid 2" linked to its list, instances, facts. */
-function groupBlock(entry, total, eventColor, l) {
-    const raidTitle = String(entry.title || "").trim();
+function groupBlock(entry, total, l) {
+    // The raid's title is the orga's free text: escaped, so "*Kara*" or "[x](url)" stays text in the line above the heading.
+    const raidTitle = escapeMarkdown(String(entry.title || "").trim(), { maskedLink: true, heading: true });
     const heading = tr(l, "Softres · Raid {n}", { n: entry.index }).replace(/[[\]]/g, "");
     const url = linkCheck.externalLink(entry.sr.url);
     const amount = Number((entry.shown && entry.shown.reserveLimit) || entry.sr.amount || 0);
@@ -308,7 +309,7 @@ function groupBlock(entry, total, eventColor, l) {
         text: instancesLine(entry.sr, entry.shown),
         facts,
         thumbnail: raidThumbnail(entry.sr, entry.shown),
-        color: raidColor(entry.index, eventColor),
+        color: raidColor(entry.index),
     };
 }
 
@@ -318,18 +319,20 @@ function groupBlock(entry, total, eventColor, l) {
  * what they share once (the orga's message, the start, "Last changed"). `entries`
  * [{ eventId, index, title, sr, shown }] by index (at most 8, so at most two rows of
  * link buttons and two of "Who is missing?"), `total` the raids of the group.
- * `event` is the group's first raid (start, colour of raid 1, language).
+ * `event` is the group's first raid (start, language); the raids take RAID_GROUP_COLORS in order.
  */
 function groupCardOpts(event, entries, { message = "", lang, total } = {}) {
     const l = lang || eventLang(event);
     const start = Number(event && event.startTime) || 0;
     const facts = [];
     if (start) facts.push([tr(l, "Start"), `<t:${start}:d> <t:${start}:t> · <t:${start}:R>`]);
-    let color;
-    try { color = embedColor(event); } catch { color = undefined; }
     const m = Math.max(Number(total) || 0, ...entries.map((e) => e.index));
-    const links = entries.map((e) => new ButtonBuilder()
-        .setLabel(tr(l, "Softres Raid {n}", { n: e.index })).setStyle(ButtonStyle.Link).setURL(e.sr.url));
+    // A link button only for a list with a checked https link; a raid without one keeps its block, just no button.
+    const links = entries
+        .map((e) => ({ e, url: linkCheck.externalLink(e.sr && e.sr.url) }))
+        .filter((x) => x.url)
+        .map(({ e, url }) => new ButtonBuilder()
+            .setLabel(tr(l, "Softres Raid {n}", { n: e.index })).setStyle(ButtonStyle.Link).setURL(url));
     const missing = entries.filter((e) => e.shown && e.shown.ok).map((e) => new ButtonBuilder()
         .setCustomId(`${SOFTRES_MISSING_PREFIX}:${e.eventId}`)
         .setLabel(tr(l, "Who is missing? (Raid {n})", { n: e.index }))
@@ -340,7 +343,7 @@ function groupCardOpts(event, entries, { message = "", lang, total } = {}) {
     const checkedAt = Math.max(0, ...entries.map((e) => Number(e.shown && e.shown.checkedAt) || 0));
     return {
         url: entries[0].sr.url,
-        blocks: entries.map((e) => groupBlock(e, m, color, l)),
+        blocks: entries.map((e) => groupBlock(e, m, l)),
         message,
         facts,
         buttons: [...links, ...rows],
