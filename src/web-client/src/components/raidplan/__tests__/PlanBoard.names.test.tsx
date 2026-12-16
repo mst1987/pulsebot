@@ -60,4 +60,28 @@ describe("name plates", () => {
         const c = classesOf({ fewNames: true, selected: { kind: "token", id: "far" } });
         expect(c.far).not.toContain("rp-nm-hover");
     });
+
+    it("a multi-selection names nobody but the viewer: the others only on hover, the count under the box", () => {
+        const multi = [{ kind: "token", id: "mate" }, { kind: "token", id: "far" }];
+        const c = classesOf({ fewNames: true, tilt: true, multi, multiBox: { x0: 0.1, y0: 0.2, x1: 0.9, y1: 0.4 } });
+        expect(c.mate).toContain("rp-nm-hover");
+        expect(c.far).toContain("rp-nm-hover");
+        expect(c.me).not.toContain("rp-nm-hover");
+    });
+});
+
+describe("area labels in the oblique view", () => {
+    const zone = { id: "z1", type: "danger", shape: "rect", label: "Frostfalle", x: 0.1, y: 0.1, w: 0.3, h: 0.2, color: "#000", opacity: 0.3, rotation: 0, lock: false, hidden: false };
+    const plates = (tilt: boolean) => {
+        const { container, unmount } = render(<PlanBoard bossName="Boss" bossIcon="" mapUrl="" tokens={[]} zones={[zone] as never} icons={[boss]} players={players} roster={[]} tilt={tilt} />);
+        const out = Array.from(container.querySelectorAll(".rp-zoneplate"), (e) => e.textContent);
+        unmount();
+        return out;
+    };
+    it("stand upright over the figures, outside the floor's stack", () => {
+        expect(plates(true)).toEqual([expect.stringContaining("Frostfalle")]);
+    });
+    it("lie in the area in the top view (no extra plate)", () => {
+        expect(plates(false)).toEqual([]);
+    });
 });

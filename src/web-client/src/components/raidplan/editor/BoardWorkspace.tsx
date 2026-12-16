@@ -192,8 +192,8 @@ export default function BoardWorkspace({
     const boardPx = () => boardPxOf(boardRef.current);
 
     const { selected, setSelected, multi, setMulti, currentSel, chooseItems } = useBoardSelection({ board, bossKey: boss.key, withAuto, onBossChange: () => setMenu(null) });
-    // ---- the view of the map: from above (the sheet 1:1, the default here) or oblique (docs/raidplan/stage3d.md) ----
-    const [tiltView, setTiltView] = useTilt("eh-rp-tilt-editor", "top");
+    // ---- the view of the map: oblique (the default, like the read view) or from above (the sheet 1:1) (docs/raidplan/stage3d.md) ----
+    const [tiltView, setTiltView] = useTilt("eh-rp-tilt-editor", "tilt");
     const tilted = tiltView === "tilt";
     // on a narrow place the oblique board fills it zoomed in, by the read view's rule (WYSIWYG)
     const tf = useTiltFill(tilted, mapPx);

@@ -1098,6 +1098,16 @@ export default function PlanBoard({
                 const fig = canFace(i.iconKey) ? figure(i.iconKey, px, faceOf(i)) : figure("", px, 0);
                 return figPlate(`icon:${i.id}`, i.x, i.y, iconBoardLabel(i), figTop(fig, px) + auraUp(`icon:${i.id}`, px), sizeStyle(i.size, SIZE_RANGES.icon.def));
             })}
+            {/* oblique: an area's label stands upright at its corner, over every figure (a treant standing in "Frostfalle" never hides
+                the word); the flat label inside the area is hidden then (stage3d.css) */}
+            {tilt && size.w > 0 && zones.filter((z) => !z.hidden && z.type !== "role").map((z) => {
+                const zoneLabel = zoneBoardLabel(z);
+                return (
+                    <div key={`zplate:${z.id}`} className="rp-zoneplate" aria-hidden="true" style={{ "--rp-x": `${z.x * 100}%`, "--rp-y": `${z.y * 100}%`, "--rp-mw": `${Math.max(20, Math.round(z.w * size.w - 12))}px` } as CSSProperties}>
+                        <span className={`rp-zone-label${zoneLabel ? "" : " is-glyph"}`}><span aria-hidden="true">{ZONE_GLYPHS[z.type]}</span>{zoneLabel ? ` ${zoneLabel}` : ""}</span>
+                    </div>
+                );
+            })}
             {tilt && autoMobs.filter((m) => !m.style.hidden && m.style.showLabel && m.style.label && !noName(m.size, SIZE_RANGES.icon.def, 1, m.style.showName)).map((m) => {
                 const px = scaled(m.size, SIZE_RANGES.icon.def);
                 // the same facing as the body above (autoFaceOf), so the plate sits over the sprite's actual direction frame
