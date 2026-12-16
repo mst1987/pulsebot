@@ -25,7 +25,7 @@ jest.mock("../../../src/classes/githubReleases", () => ({
 const github = require("../../../src/classes/githubReleases");
 const { resetAddonReleaseCache } = require("../../../src/services/addons/addonReleases");
 const { resetDownloadLimit, LIMIT } = require("../../../src/services/addons/downloadLimit");
-const { defaultAddons } = require("../../../src/services/addons/addonConfig");
+const { sampleAddons } = require("../../helpers/addonFixtures");
 const store = require("../../../src/stores/settings/addonCenterStore");
 const bot = require("../../../src/services/addons/addonCenterBot");
 const button = require("../../../src/commands/lookup/addonCenterButton");
@@ -67,7 +67,7 @@ beforeEach(() => {
     resetDownloadLimit();
     mockBase = "https://eh.example";
     mockAccess = { isAdmin: false, access: member };
-    mockConfig = { addonDownloads: defaultAddons(), github: { token: TOKEN }, discordServers: { servers: [{ guildId: "g1", trusted: true }], links: [] } };
+    mockConfig = { addonDownloads: sampleAddons(), github: { token: TOKEN }, discordServers: { servers: [{ guildId: "g1", trusted: true }], links: [] } };
     github.fetchLatestRelease.mockResolvedValue(release([zip]));
     github.openAssetStream.mockImplementation(async () => ({ stream: Readable.from([Buffer.from("PK-zip-bytes")]), size: 12 }));
 });

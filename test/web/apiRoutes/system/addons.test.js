@@ -15,7 +15,7 @@ const { fetchLatestRelease, openAssetStream } = require("../../../../src/classes
 const route = require("../../../../src/web/apiRoutes/system/addons");
 const { resetAddonReleaseCache } = require("../../../../src/services/addons/addonReleases");
 const { resetDownloadLimit, LIMIT } = require("../../../../src/services/addons/downloadLimit");
-const { defaultAddons } = require("../../../../src/services/addons/addonConfig");
+const { sampleAddons } = require("../../../helpers/addonFixtures");
 const { routerClient, status, body } = require("../../../helpers/http");
 const { emptyAccess } = require("../../../../src/config/permissions");
 
@@ -67,7 +67,7 @@ beforeEach(() => {
     resetAddonReleaseCache();
     resetDownloadLimit();
     mockUser = ADMIN;
-    mockConfig = { addonDownloads: defaultAddons(), github: { token: TOKEN }, discordServers: { servers: [{ guildId: "g1", trusted: true }], links: [] }, mainVersion: "forever" };
+    mockConfig = { addonDownloads: sampleAddons(), github: { token: TOKEN }, discordServers: { servers: [{ guildId: "g1", trusted: true }], links: [] }, mainVersion: "forever" };
     githubWith({
         "mst1987/levelhelper": release("0.3.0", ["LevelHelper-0.3.0.zip"]),
         "mst1987/eventhelper-addon": release("1.14.0", ["EventHelperSync.exe", "EventHelperSync-1.14.0.zip"]),
@@ -186,7 +186,7 @@ describe("GET /api/addons/detail", () => {
     });
 
     it("answers the same 404 for an unknown, a disabled and (for a raider) an orga-only addon", async () => {
-        mockConfig = { ...mockConfig, addonDownloads: defaultAddons().map((a) => (a.id === "aurakit" ? { ...a, enabled: false } : a)) };
+        mockConfig = { ...mockConfig, addonDownloads: sampleAddons().map((a) => (a.id === "aurakit" ? { ...a, enabled: false } : a)) };
         mockUser = member();
         for (const addon of ["nope", "", "aurakit", "eventhelper-sync"]) {
             const res = await get("/api/addons/detail", { addon });
@@ -217,7 +217,7 @@ describe("GET /api/addons/name (no login)", () => {
     });
 
     it("answers the same 404 for an unknown, a disabled and an orga-only addon, even for the orga", async () => {
-        mockConfig = { ...mockConfig, addonDownloads: defaultAddons().map((a) => (a.id === "aurakit" ? { ...a, enabled: false } : a)) };
+        mockConfig = { ...mockConfig, addonDownloads: sampleAddons().map((a) => (a.id === "aurakit" ? { ...a, enabled: false } : a)) };
         for (const user of [null, orga, ADMIN]) {
             mockUser = user;
             for (const addon of ["nope", "", "aurakit", "eventhelper-sync"]) {
@@ -334,7 +334,7 @@ describe("orga-only addons", () => {
     });
 
     it("follow an explicit false in the settings, for the raider too", async () => {
-        mockConfig = { ...mockConfig, addonDownloads: defaultAddons().map((a) => ({ ...a, orgaOnly: false })) };
+        mockConfig = { ...mockConfig, addonDownloads: sampleAddons().map((a) => ({ ...a, orgaOnly: false })) };
         mockUser = member();
         expect(ids(body(await get("/api/addons", { version: "tbc" })))).toEqual(["eventhelper-sync"]);
     });

@@ -8,15 +8,28 @@ const {
 describe("the default addons", () => {
     it("are the five own addons, the four private ones for Forever", () => {
         expect(DEFAULT_ADDONS.map((a) => [a.id, a.repo, a.private, a.versions])).toEqual([
-            ["levelhelper", "mst1987/levelhelper", true, ["forever"]],
-            ["professionkit", "mst1987/professionkit", true, ["forever"]],
             ["aurakit", "mst1987/aurakit", true, ["forever"]],
             ["macrohelper", "mst1987/macrohelper", true, ["forever"]],
+            ["crafthelper", "mst1987/crafthelper", true, ["forever"]],
+            ["cooldownhelper", "mst1987/cooldownhelper", true, ["forever"]],
             ["eventhelper-sync", "mst1987/eventhelper-addon", false, ["tbc", "forever"]],
         ]);
         expect(DEFAULT_ADDONS.find((a) => a.id === "aurakit").assets).toEqual(["AuraKit-*.zip"]);
         expect(DEFAULT_ADDONS.find((a) => a.id === "macrohelper").assets).toEqual(["MacroHelper-*.zip"]);
+        expect(DEFAULT_ADDONS.find((a) => a.id === "crafthelper").assets).toEqual(["CraftHelper-*.zip"]);
         expect(DEFAULT_ADDONS.find((a) => a.id === "eventhelper-sync").assets).toEqual(["EventHelperSync.exe", "EventHelperSync-*.zip"]);
+    });
+
+    it("no longer offer LevelHelper and ProfessionKit (the live list of Dec 2026)", () => {
+        expect(DEFAULT_ADDONS.map((a) => a.id)).toEqual(["aurakit", "macrohelper", "crafthelper", "cooldownhelper", "eventhelper-sync"]);
+    });
+
+    it("offer CooldownHelper as the full package and as the sync alone, with an install hint", () => {
+        const cooldown = DEFAULT_ADDONS.find((a) => a.id === "cooldownhelper");
+        expect(cooldown.assets).toEqual(["CooldownHelper-*.zip", "CooldownHelper_Sync-*.zip"]);
+        expect(assetMatches(cooldown, "CooldownHelper-1.0.0.zip")).toBe(true);
+        expect(assetMatches(cooldown, "CooldownHelper_Sync-1.0.0.zip")).toBe(true);
+        expect(cooldown.install).toMatch(/CooldownHelper_Sync/);
     });
 
     it("mark only the sync tool as orga-only", () => {
@@ -165,7 +178,7 @@ describe("orgaOnly", () => {
 
     it("of an entry stored before the flag follows the default entry with the same id, else false", () => {
         expect(normalizeAddon(stored({ id: "eventhelper-sync" })).orgaOnly).toBe(true);
-        expect(normalizeAddon(stored({ id: "levelhelper" })).orgaOnly).toBe(false);
+        expect(normalizeAddon(stored({ id: "aurakit" })).orgaOnly).toBe(false);
         expect(normalizeAddon(stored({ id: "my-own" })).orgaOnly).toBe(false);
         expect(normalizeAddon(stored({ id: "my-own", orgaOnly: "yes" })).orgaOnly).toBe(false);
     });
@@ -181,12 +194,12 @@ describe("curseforge", () => {
     const stored = (over) => ({ name: "X", repo: "x/x", ...over });
     const CANON = "https://www.curseforge.com/wow/addons/pulse-aurakit";
 
-    it("is set by default for AuraKit and MacroHelper only", () => {
+    it("is set by default for the four Pulse addons, not for the sync tool", () => {
         expect(DEFAULT_ADDONS.map((a) => [a.id, a.curseforge])).toEqual([
-            ["levelhelper", ""],
-            ["professionkit", ""],
             ["aurakit", CANON],
             ["macrohelper", "https://www.curseforge.com/wow/addons/pulse-macrohelper"],
+            ["crafthelper", "https://www.curseforge.com/wow/addons/pulse-crafthelper"],
+            ["cooldownhelper", "https://www.curseforge.com/wow/addons/pulse-cooldownhelper"],
             ["eventhelper-sync", ""],
         ]);
     });
@@ -219,7 +232,7 @@ describe("curseforge", () => {
 
     it("of an entry stored before the field follows the default entry with the same id, else empty", () => {
         expect(normalizeAddon(stored({ id: "aurakit" })).curseforge).toBe(CANON);
-        expect(normalizeAddon(stored({ id: "levelhelper" })).curseforge).toBe("");
+        expect(normalizeAddon(stored({ id: "eventhelper-sync" })).curseforge).toBe("");
         expect(normalizeAddon(stored({ id: "my-own" })).curseforge).toBe("");
     });
 
