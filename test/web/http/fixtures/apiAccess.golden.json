@@ -348,7 +348,8 @@
     "/api/raidplan/public",
     "/api/raidplan/progress",
     "/api/addons/name",
-    "/api/signups/raid"
+    "/api/signups/raid",
+    "/api/raidplan/models"
   ],
   "anyArea": [
     "/api/session/guild",
@@ -369,6 +370,8 @@
     "/api/addon-center",
     "/api/addon-center",
     "/api/addon-center",
+    "/api/raidplan/models/delete",
+    "/api/raidplan/models/upload",
     "/api/settings/server-plans",
     "/api/settings/server-plans",
     "/api/system/backup",

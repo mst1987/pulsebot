@@ -23,6 +23,7 @@ const { buildIcs, icsFileName } = require("../../services/events/icsFeed");
 const calendarFeed = require("../pages/calendarFeed");
 const raidplanStore = require("../../stores/raidplan/raidplanStore");
 const raidArtStore = require("../../stores/events/raidArtStore");
+const raidplanModelStore = require("../../stores/raidplan/raidplanModelStore");
 const { getEvent } = require("../../stores/events/eventStore");
 const { approvedSetupOf } = require("../../services/setup/setupCore");
 const { canWriteSetup } = require("../setup/setupAccess");
@@ -304,6 +305,21 @@ function raidArt({ res, rest }) {
     return res.end(art.buffer);
 }
 
+// Model sprites of the raid plan stage (docs/raidplan/models.md): /rp-model/<key>/<dir>.png, no login - the
+// public plan /p/<token> shows them too. Key and file name are checked against their fixed shapes before any
+// file is touched (raidplanModelStore); the url carries ?v=<version>, so the week-long cache never hides a new
+// upload. Only the pictures are served here, meta.json reaches the client through GET /api/raidplan/models.
+function raidplanModel({ res, params }) {
+    const file = raidplanModelStore.readModelFile(params[0], `${params[1]}.png`);
+    if (!file) return send(res, 404, renderNotFound());
+    res.writeHead(200, {
+        "Content-Type": "image/png",
+        "Cache-Control": "public, max-age=604800",
+        "X-Content-Type-Options": "nosniff",
+    });
+    return res.end(file.buffer);
+}
+
 // The report pages' stylesheet and client script (#423): /r-assets/<file>, no
 // login, a fixed list of files — see report/assets.js.
 function reportAsset({ res, url, pathname }) {
@@ -358,6 +374,7 @@ const PAGE_ROUTES = [
     { name: "event-page", method: "GET", pattern: /^\/e\/([a-zA-Z0-9_-]+)\/?$/, handler: eventPage },
     { name: "raidplan-map", method: "GET", pattern: /^\/rp-map\/((?:[te]\/[a-z0-9-]{3,40}\/)?[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9-]+)?)$/, handler: raidplanMap },
     { name: "raid-art", method: "GET", prefix: "/raid-art/", handler: raidArt },
+    { name: "raidplan-model", method: "GET", pattern: /^\/rp-model\/((?:boss|mob|display)-[1-9]\d{0,8})\/([0-7])\.png$/, handler: raidplanModel },
     { name: "report-asset", method: "GET", prefix: "/r-assets/", handler: reportAsset },
     { name: "docs", method: "GET", exact: ["/docs", "/docs/"], handler: docs },
     { name: "report-player", method: "GET", pattern: /^\/r\/([a-zA-Z0-9]+)\/p\/(\d+)\/?$/, handler: playerPage },

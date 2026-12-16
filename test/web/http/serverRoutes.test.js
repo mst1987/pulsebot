@@ -91,6 +91,10 @@ jest.mock("../../../src/stores/events/raidArtStore", () => ({
     ...jest.requireActual("../../../src/stores/events/raidArtStore"),
     readArt: jest.fn((id) => (id === "bt" ? { buffer: Buffer.from(`ART:${id}`), mime: "image/jpeg", mtime: 1 } : null)),
 }));
+jest.mock("../../../src/stores/raidplan/raidplanModelStore", () => ({
+    ...jest.requireActual("../../../src/stores/raidplan/raidplanModelStore"),
+    readModelFile: jest.fn((key, name) => (key === "boss-3337" && name === "0.png" ? { buffer: Buffer.from(`MODEL:${key}/${name}`), mtime: 1 } : null)),
+}));
 
 // The asset files themselves change with every report-style tweak; what the
 // server owns is only "ask serveAsset, else 404" (their content: reportAssets tests).
@@ -212,6 +216,12 @@ const CASES = [
     ["GET", "/raid-art/BT"],
     ["GET", "/raid-art/..%2f.env"],
     ["GET", "/raid-art/bt.jpg"],
+    ["GET", "/rp-model/boss-3337/0.png?v=1"],
+    ["GET", "/rp-model/boss-3337/1.png"],
+    ["GET", "/rp-model/boss-3337/8.png"],
+    ["GET", "/rp-model/npc-1/0.png"],
+    ["GET", "/rp-model/boss-3337/meta.json"],
+    ["GET", "/rp-model/..%2fboss-3337/0.png"],
     ["GET", "/r-assets/report.css?v=1"],
     ["GET", "/r-assets/report.js?v=old"],
     ["GET", "/r-assets/nope.js"],

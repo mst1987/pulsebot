@@ -1,0 +1,160 @@
+// scripts/forever-models/build.js: arguments, target keys, display -> model lookup, mesh and meta.json; the run
+// against a real client is not part of the suite (it reads the installed game).
+const fs = require("fs");
+const path = require("path");
+const build = require("../../../scripts/forever-models/build");
+const { ENCOUNTERS, NPCS } = require("../../../scripts/forever-models/creatures");
+const png = require("../../../scripts/lib/png");
+const { tempStoreFile } = require("../../helpers/tempStore");
+
+const { parseArgs, resolveTarget, rowsById, modelOf, textureFdid, buildMesh, meshHeight, metaFor, writeSprites, SKIN_TYPES } = build;
+
+describe("parseArgs", () => {
+    it("takes one of --encounter, --npc or --display and numbers only", () => {
+        expect(parseArgs(["--encounter", "3337"])).toMatchObject({ encounter: "3337", npc: "", display: "", height: "256" });
+        expect(parseArgs(["--npc", "249823", "--display", "130229", "--out", "x"])).toMatchObject({ npc: "249823", display: "130229", out: "x" });
+        expect(() => parseArgs([])).toThrow("fehlt");
+        expect(() => parseArgs(["--npc", "abc"])).toThrow("erwartet eine Zahl");
+        expect(() => parseArgs(["--encounter", "1", "--npc", "2"])).toThrow("schließen sich aus");
+    });
+
+    it.each([[["--foo", "1"]], [["--npc"]], [["npc", "1"]], [["--toString", "1"]]])("rejects %j", (argv) => {
+        expect(() => parseArgs(argv)).toThrow("Unbekannte oder unvollst");
+    });
+});
+
+describe("resolveTarget", () => {
+    const encounters = { 10: { npc: 100 } };
+    const npcs = { 100: { name: "Boss", display: 5, source: "Quelle" }, 200: { name: "Add", display: null, source: "unbelegt" } };
+
+    it("keys a boss by encounter, an NPC by its id and a bare display by the display", () => {
+        expect(resolveTarget({ encounter: "10" }, encounters, npcs)).toEqual({ key: "boss-10", npc: 100, encounter: 10, display: 5, displaySource: "Quelle", standIn: false, name: "Boss" });
+        expect(resolveTarget({ npc: "100" }, encounters, npcs).key).toBe("mob-100");
+        expect(resolveTarget({ display: "7" }, encounters, npcs)).toMatchObject({ key: "display-7", npc: null, display: 7, standIn: false });
+    });
+
+    it("marks another display than the proven one as a stand-in", () => {
+        expect(resolveTarget({ npc: "200", display: "9" }, encounters, npcs)).toMatchObject({ key: "mob-200", display: 9, standIn: true, name: "Add" });
+        expect(resolveTarget({ npc: "100", display: "5" }, encounters, npcs).standIn).toBe(false);
+        expect(resolveTarget({ npc: "300", display: "9" }, encounters, npcs)).toMatchObject({ key: "mob-300", standIn: true, name: null });
+    });
+
+    it("asks for --display when the display is unproven and rejects unknown encounters", () => {
+        expect(() => resolveTarget({ npc: "200" }, encounters, npcs)).toThrow("--display");
+        expect(() => resolveTarget({ npc: "300" }, encounters, npcs)).toThrow("nicht eingetragen");
+        expect(() => resolveTarget({ encounter: "11" }, encounters, npcs)).toThrow("nicht in scripts/forever-models/creatures.js");
+    });
+
+    it("knows Bandalar and his treant with sources", () => {
+        expect(ENCOUNTERS[3337].npc).toBe(249790);
+        for (const npc of Object.values(NPCS)) expect(npc.source).toEqual(expect.any(String));
+        expect(resolveTarget({ encounter: "3337", display: "150" })).toMatchObject({ key: "boss-3337", npc: 249790, standIn: true });
+    });
+});
+
+describe("rowsById and modelOf", () => {
+    const displays = rowsById("ID,ModelID,CreatureModelScale,TextureVariationFileDataID_0,TextureVariationFileDataID_1,TextureVariationFileDataID_2\n150,25,1.5,124671,0,0\n151,99,0,0,0,0\n");
+    const models = rowsById("ID,FileDataID,ModelScale\n25,124670,2\n");
+
+    it("follows display -> model -> M2 file", () => {
+        expect(modelOf(150, displays, models)).toEqual({ modelId: 25, fdid: 124670, displayScale: 1.5, modelScale: 2, skins: [124671, 0, 0] });
+    });
+
+    it("names the missing link", () => {
+        expect(() => modelOf(1, displays, models)).toThrow("CreatureDisplayInfo 1");
+        expect(() => modelOf(151, displays, models)).toThrow("CreatureModelData 99");
+    });
+});
+
+describe("textureFdid", () => {
+    const m2 = { textures: [{ type: 0, fdid: 11 }, { type: 11, fdid: 0 }, { type: 13, fdid: 0 }, { type: 2, fdid: 0 }] };
+
+    it("takes the model's own file or the display's skin", () => {
+        expect(SKIN_TYPES).toEqual({ 11: 0, 12: 1, 13: 2 });
+        expect(textureFdid(m2, 0, [21, 22, 23])).toBe(11);
+        expect(textureFdid(m2, 1, [21, 22, 23])).toBe(21);
+        expect(textureFdid(m2, 2, [21, 22, 0])).toBe(0);
+        expect(textureFdid(m2, 3, [21, 22, 23])).toBe(0);
+        expect(textureFdid(m2, 9, [21, 22, 23])).toBe(0);
+    });
+});
+
+function model() {
+    const m2 = {
+        vertices: { position: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 2, 0, 0, 5]), normal: new Float32Array(12), uv: new Float32Array(8) },
+        textures: [{ type: 0, fdid: 500 }, { type: 11, fdid: 0 }],
+        materials: [{ blend: 0 }, { blend: 1 }, { blend: 4 }],
+        textureCombos: [0, 1],
+    };
+    const skin = {
+        triangles: Uint32Array.from([0, 1, 2, 0, 1, 3, 0, 2, 3]),
+        sections: [{ id: 0, indexStart: 0, indexCount: 3 }, { id: 101, indexStart: 3, indexCount: 3 }, { id: 102, indexStart: 6, indexCount: 3 }],
+        batches: [
+            { section: 0, material: 0, textureCombo: 0 },
+            { section: 0, material: 1, textureCombo: 1 },
+            { section: 0, material: 2, textureCombo: 0 },
+            { section: 2, material: 0, textureCombo: 0 },
+        ],
+    };
+    return { m2, skin };
+}
+
+describe("buildMesh and meshHeight", () => {
+    it("draws the chosen geosets, skips glow materials and loads each texture", () => {
+        const { m2, skin } = model();
+        const loaded = [];
+        const { mesh, textures, skipped } = buildMesh(m2, skin, [600, 0, 0], (fdid) => (loaded.push(fdid), { fdid }));
+        expect(skipped).toBe(1);
+        expect(textures).toEqual([500, 600]);
+        expect(loaded).toEqual([500, 600]);
+        expect(mesh.draws).toHaveLength(2);
+        expect([...mesh.draws[0].triangles]).toEqual([0, 1, 2]);
+        expect(mesh.draws[0]).toMatchObject({ texture: { fdid: 500 }, alphaTest: false });
+        expect(mesh.draws[1]).toMatchObject({ texture: { fdid: 600 }, alphaTest: true });
+        // vertex 3 (z = 5) only belongs to geosets that are not drawn
+        expect(meshHeight(mesh)).toBe(2);
+    });
+
+    it("draws grey without a texture file", () => {
+        const { m2, skin } = model();
+        const loaded = [];
+        const { mesh, textures } = buildMesh(m2, skin, [0, 0, 0], (fdid) => (loaded.push(fdid), {}));
+        expect(loaded).toEqual([500]);
+        expect(textures).toEqual([500]);
+        expect(mesh.draws[1].texture).toBeNull();
+    });
+});
+
+describe("metaFor and writeSprites", () => {
+    const target = { key: "mob-249823", name: "Treant", npc: 249823, encounter: null, display: 130229, displaySource: "--display", standIn: true };
+    const mesh = { position: new Float32Array([0, 0, 0, 0, 0, 3.4]), draws: [{ triangles: Uint32Array.from([0, 1, 1]) }] };
+    const rendered = { frame: { width: 204, height: 256, scale: 50.12345, footX: 102, footY: 195.6123 } };
+    const meta = metaFor({ target, model: { modelId: 141, fdid: 123756, displayScale: 0.65, modelScale: 1 }, rendered, mesh, textures: [123758], skipped: 0, build: "1.60.1.71427" });
+
+    it("states size, foot point, height in yards and the camera", () => {
+        expect(meta).toMatchObject({
+            key: "mob-249823",
+            standIn: true,
+            model: { id: 141, fdid: 123756 },
+            scale: 0.65,
+            height: 2.21,
+            dirs: 8,
+            elevation: 35,
+            projection: "orthographic",
+            size: { width: 204, height: 256 },
+            foot: { x: 102, y: 195.6 },
+            pxPerYard: 77.113,
+            build: "1.60.1.71427",
+        });
+    });
+
+    it("writes eight PNGs and meta.json under the key", () => {
+        const out = path.dirname(tempStoreFile("x"));
+        const img = { width: 2, height: 2, data: Buffer.alloc(16, 255) };
+        const dir = writeSprites(out, meta, Array.from({ length: 8 }, () => img));
+        expect(dir).toBe(path.join(out, "mob-249823"));
+        expect(fs.readdirSync(dir).sort()).toEqual(["0.png", "1.png", "2.png", "3.png", "4.png", "5.png", "6.png", "7.png", "meta.json"]);
+        expect(png.decode(fs.readFileSync(path.join(dir, "7.png")))).toMatchObject({ width: 2, height: 2 });
+        expect(JSON.parse(fs.readFileSync(path.join(dir, "meta.json"), "utf8"))).toEqual(meta);
+    });
+});
