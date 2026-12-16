@@ -101,12 +101,35 @@ describe("utils/loot/softres", () => {
         });
     });
 
+    describe("iconOf", () => {
+        it("takes the icon of the rule-set instance behind a softres code", () => {
+            expect(softres.iconOf("onyxia")).toBe("achievement_boss_onyxia");
+            expect(softres.iconOf("mc")).toBe("achievement_boss_ragnaros");
+            expect(softres.iconOf("naxxramas")).toBe("achievement_boss_kelthuzad_01");
+            expect(softres.iconOf("za")).toBe("achievement_boss_zuljin");
+            expect(softres.iconOf("sunwellplateau")).toBe("achievement_boss_kiljaedan");
+            expect(softres.iconOf("barrowdeeps")).toBe("achievement_dungeon_vaultofthewardens");
+        });
+
+        it("answers empty for codes without a rule-set instance", () => {
+            expect(softres.iconOf("doomwalker")).toBe("");
+            expect(softres.iconOf("nope")).toBe("");
+            expect(softres.iconOf("")).toBe("");
+        });
+
+        it("hands the icon through the catalogue, and leaves it out where none is known", () => {
+            const tbc = softres.catalogue().find((g) => g.edition === "tbc").instances;
+            expect(tbc.find((i) => i.code === "kara").icon).toBe("achievement_boss_princemalchezaar_02");
+            expect(tbc.find((i) => i.code === "doomlordkazzak")).not.toHaveProperty("icon");
+        });
+    });
+
     describe("WoW Forever", () => {
         it("knows softres.it's own Forever edition with its three raids and their wire ids", () => {
             expect(softres.instancesForEdition("forever")).toEqual([
-                { code: "barrowdeeps", name: "Barrow Deeps", slots: 10 },
-                { code: "hyjalsummit", name: "Hyjal Summit", slots: 20 },
-                { code: "onyxia-forever", name: "Onyxia's Lair", slots: 40 },
+                { code: "barrowdeeps", name: "Barrow Deeps", slots: 10, icon: "achievement_dungeon_vaultofthewardens" },
+                { code: "hyjalsummit", name: "Hyjal Summit", slots: 20, icon: "achievement_zone_mount-hyjal" },
+                { code: "onyxia-forever", name: "Onyxia's Lair", slots: 40, icon: "achievement_boss_onyxia" },
             ]);
             expect(softres.instanceIdsForCodes(["barrowdeeps", "hyjalsummit", "onyxia-forever"])).toEqual([66, 68, 67]);
             expect(softres.listEditions()).toEqual(["classic", "tbc", "wotlk", "forever"]);

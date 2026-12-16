@@ -12,6 +12,8 @@ module.exports = {
     "Nobody is placed in this raid yet.": "In diesem Raid ist noch niemand eingeteilt.",
     "Softres Raid {n}": "Softres Raid {n}",
     "Who is missing? (Raid {n})": "Wer fehlt? (Raid {n})",
+    "Raid {n} of {m}": "Raid {n} von {m}",
+    "Softres · Raid {n}": "Softres · Raid {n}",
     "This raid has no softres list.": "Dieser Raid hat keine Softres-Liste.",
     "softres.it cannot be reached right now — please try again later.": "softres.it ist gerade nicht erreichbar — bitte später noch einmal versuchen.",
     "Everyone has entered their soft reserves": "Alle haben ihre Softres eingetragen",

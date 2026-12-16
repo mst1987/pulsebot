@@ -128,6 +128,94 @@ function card({
     };
 }
 
+/** Discord: at most 40 components in one Components V2 message, nested ones counted (tried on the dev server). */
+const MAX_COMPONENTS = 40;
+/** A stacked card: the shared text above keeps at least this much when blocks crowd it out, the note at most this much. */
+const STACK_TOP_MIN = 200;
+const STACK_NOTE_MAX = 300;
+
+/** How many components a V2 component tree holds: every container, section, accessory, text, row and button counts once. */
+function countComponents(list) {
+    let n = 0;
+    for (const c of Array.isArray(list) ? list : []) {
+        if (!c) continue;
+        n += 1;
+        if (Array.isArray(c.components)) n += countComponents(c.components);
+        if (c.accessory) n += countComponents([c.accessory]);
+    }
+    return n;
+}
+
+/** The text of one block of a stacked card, uncut: kicker, head, text and facts. */
+function blockBody(block) {
+    const b = block || {};
+    return [
+        str(b.kicker).trim() ? `-# ${str(b.kicker).trim()}` : "",
+        str(b.title).trim() ? `## ${str(b.title).trim()}` : "",
+        str(Array.isArray(b.text) ? b.text.join("\n") : b.text).trim(),
+        factsLine(b.facts),
+    ].filter(Boolean).join("\n");
+}
+
+/** One block of a stacked card: its own container with its accent bar, head, text and facts in ONE text display (`text`, already cut). */
+function blockContainer(block, text, withPicture) {
+    const b = block || {};
+    const c = new ContainerBuilder().setAccentColor(Number.isInteger(b.color) ? b.color : KIND_COLORS.raid);
+    const body = text || "​";
+    const pic = withPicture ? str(b.thumbnail).trim() : "";
+    if (pic) {
+        c.addSectionComponents(new SectionBuilder()
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(body))
+            .setThumbnailAccessory(new ThumbnailBuilder().setURL(pic)));
+    } else c.addTextDisplayComponents(new TextDisplayBuilder().setContent(body));
+    return c;
+}
+
+/**
+ * Several cards in ONE message, one container per block (each with its own accent colour), for things that come in parts —
+ * the softres card of a raid group, one block per raid. What all blocks share stays outside them, once: `text` and `facts`
+ * above, the `buttons` (five to a row) and the grey `note` below.
+ *
+ *   cardStack({ text, facts, blocks: [{ color, kicker, title, text, facts, thumbnail }], buttons, note, allowedMentions, ephemeral })
+ *
+ * Past Discord's 40 components the pictures go, all of them (never some blocks with and some without).
+ *
+ * The 4000 characters go to the blocks first: the shared text above is cut before any block (it keeps at least
+ * STACK_TOP_MIN), and blocks that still do not fit share what is left fairly — so a long orga message never cuts a
+ * block's title link.
+ */
+function cardStack({ text, facts, blocks, buttons, note, allowedMentions, ephemeral = false } = {}) {
+    const list = Array.isArray(blocks) ? blocks : [];
+    const foot = str(note).trim() ? cut(`-# ${str(note).trim()}`, STACK_NOTE_MAX) : "";
+    const bodies = list.map(blockBody);
+    const topRaw = [str(Array.isArray(text) ? text.join("\n") : text).trim(), factsLine(facts)].filter(Boolean).join("\n");
+    const need = bodies.reduce((n, s) => n + s.length, 0) + foot.length;
+    const top = cut(topRaw, Math.max(CARD_TEXT_LIMIT - need, Math.min(topRaw.length, STACK_TOP_MIN)));
+    let left = CARD_TEXT_LIMIT - top.length - foot.length;
+    const cutBodies = bodies.map((s, i) => {
+        const out = cut(s, Math.min(s.length, Math.floor(left / (bodies.length - i))));
+        left -= out.length;
+        return out;
+    });
+    const build = (withPictures) => {
+        const out = [];
+        if (top.trim()) out.push(new TextDisplayBuilder().setContent(top));
+        list.forEach((b, i) => out.push(blockContainer(b, cutBodies[i], withPictures)));
+        out.push(...buttonRows(buttons));
+        if (foot.trim()) out.push(new TextDisplayBuilder().setContent(foot));
+        return out.map((c) => c.toJSON());
+    };
+    let components = build(true);
+    if (countComponents(components) > MAX_COMPONENTS) components = build(false);
+    return {
+        flags: MessageFlags.IsComponentsV2 | (ephemeral ? MessageFlags.Ephemeral : 0),
+        components,
+        content: "",
+        embeds: [],
+        allowedMentions: allowedMentions || { parse: [] },
+    };
+}
+
 /**
  * An embed spec (reply.js' buildEmbed input: title, description, fields, color, footer, author) as a card — what the reply
  * helpers send now. `footer` (a text or `{ text }`) becomes the note, `author` the line above the heading.
@@ -153,4 +241,6 @@ function cardFromEmbed(embed = {}, opts = {}) {
  */
 const asEphemeral = (payload) => ({ ...(payload || {}), flags: (Number(payload && payload.flags) || 0) | MessageFlags.Ephemeral });
 
-module.exports = { card, cardFromEmbed, asEphemeral, factsLine, KIND_COLORS, CARD_TEXT_LIMIT };
+module.exports = {
+    card, cardStack, countComponents, cardFromEmbed, asEphemeral, factsLine, KIND_COLORS, CARD_TEXT_LIMIT, MAX_COMPONENTS,
+};

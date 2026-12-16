@@ -125,7 +125,7 @@ function CreateForm({ raidId, suggested, catalogue, edition, run, onReady, onCre
                         {g.instances.map((i) => (
                             <label key={i.code} className={`rd-check${selected.has(i.code) ? " on" : ""}`}>
                                 <input type="checkbox" checked={selected.has(i.code)} onChange={() => toggle(i.code, g.edition)} />
-                                <WowIcon name={INSTANCE_ICONS[i.code] || "inv_misc_questionmark"} size={20} />
+                                <WowIcon name={i.icon || INSTANCE_ICONS[i.code] || "inv_misc_questionmark"} size={20} />
                                 {i.name}
                             </label>
                         ))}

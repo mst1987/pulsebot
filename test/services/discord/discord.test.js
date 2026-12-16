@@ -1,4 +1,4 @@
-const { ChannelType, ComponentType } = require("discord.js");
+const { ButtonBuilder, ButtonStyle, ChannelType, ComponentType } = require("discord.js");
 const discord = require("../../../src/services/discord/discord.js");
 const dc = require("../../helpers/discordClient");
 const { KIND_COLORS } = require("../../../src/utils/discord/card");
@@ -685,6 +685,24 @@ describe("services/discord/discord channel management", () => {
             expect(card.description).toBeUndefined();
         });
 
+        it("posts one container per block with `blocks` (the softres card of a raid group, #811)", async () => {
+            const send = jest.fn(async () => ({ id: "m1", url: "u" }));
+            setClientWithChannels(dc.makeChannel({ id: "chan", send }));
+            const link = (n) => new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(`Softres Raid ${n}`).setURL(`https://softres.it/raid/${n}`);
+            await discord.postLink("chan", {
+                url: "https://softres.it/raid/1", message: "Bitte", facts: [["Start", "<t:1:f>"]], note: "Zuletzt",
+                blocks: [{ kicker: "Raid 1 von 2", title: "A", color: 0x111111 }, { kicker: "Raid 2 von 2", title: "B", color: 0x222222 }],
+                buttons: [link(1), link(2)],
+            });
+            const payload = send.mock.calls[0][0];
+            expect(payload).toMatchObject({ content: "", embeds: [] });
+            const types = payload.components.map((c) => c.type);
+            expect(types).toEqual([ComponentType.TextDisplay, ComponentType.Container, ComponentType.Container, ComponentType.ActionRow, ComponentType.TextDisplay]);
+            expect(payload.components[0].content).toBe("Bitte\n**Start** <t:1:f>");
+            expect(payload.components.slice(1, 3).map((c) => c.accent_color)).toEqual([0x111111, 0x222222]);
+            expect(payload.components[3].components.map((b) => b.label)).toEqual(["Softres Raid 1", "Softres Raid 2"]);
+        });
+
         it("throws without a url", async () => {
             setClientWithChannels();
             await expect(discord.postLink("chan", { url: "" })).rejects.toThrow("Kein Link");
@@ -712,6 +730,15 @@ describe("services/discord/discord channel management", () => {
             const payload = message.edit.mock.calls[0][0];
             expect(payload).toMatchObject({ content: "", embeds: [] });
             expect(asEmbed(payload)).toMatchObject({ title: "X", description: "Neu!" });
+        });
+
+        it("replaces every block on an edit with `blocks` (#811): the new set, nothing appended", async () => {
+            const message = botMessage();
+            setClientWithChannels(dc.makeChannel({ id: "chan", messages: [message] }));
+            await discord.editLink("chan", "m9", { url: "https://softres.it/raid/1", blocks: [{ title: "A" }, { title: "B" }, { title: "C" }] });
+            const payload = message.edit.mock.calls[0][0];
+            expect(payload).toMatchObject({ content: "", embeds: [] });
+            expect(payload.components.filter((c) => c.type === ComponentType.Container)).toHaveLength(3);
         });
 
         it("throws when the message wasn't posted by the bot", async () => {
