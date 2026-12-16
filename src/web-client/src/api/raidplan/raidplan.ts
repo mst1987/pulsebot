@@ -474,8 +474,10 @@ export type RaidplanSectionWarning = { code: "version" | "boss"; from: string; t
 export type RaidplanSectionImport = {
     board: RaidplanBoard;
     warnings: RaidplanSectionWarning[];
-    /** catalog entries (mobs, spells) the target's game version does not know */
+    /** catalog entries (mobs, spells) the target's game version does not know, and a tactic profile (`profile:<id>`) it lacks; at most 50 */
     droppedRefs: { ref: string; name: string }[];
+    /** how many more were dropped beyond the listed ones */
+    droppedMore?: number;
     map: null | { kind: "embedded"; mime: string; bytes: number } | { kind: "reference"; source: string; key: string };
     source: { gameVersion: string; instanceId: string; bossKey: string; bossName: string; exportedAt: string };
 };

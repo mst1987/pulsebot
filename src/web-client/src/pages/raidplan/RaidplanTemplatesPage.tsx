@@ -571,7 +571,7 @@ function TemplateEditor({ template, canWrite, version, guilds, profiles, onProfi
     const transfer = useSectionTransfer({
         target: { template: tpl.id }, bossKey: selected, bossName: boss ? boss.name : selected, dirty: unsavedKeys.includes(selected), canWrite,
         mapKey: boss && !boss.defaults ? `t/${tpl.id}/${boss.key}` : null,
-        apply: (key, b) => histEdit(key, () => b),
+        apply: (key, b) => histEdit(key, () => b), draft,
         onMapChanged: () => { void reloadMaps(); },
     });
     const more = (

@@ -35,7 +35,8 @@ const finite = (n: unknown, min: number, max: number): n is number =>
 export function parseMeta(text: string): ModelMetaFile | null {
     let meta: unknown;
     try {
-        meta = JSON.parse(text);
+        // like the server: a byte order mark from a Windows editor is no error
+        meta = JSON.parse(text.replace(/^\uFEFF/, ""));
     } catch {
         return null;
     }

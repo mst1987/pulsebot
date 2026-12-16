@@ -349,6 +349,11 @@
         "none": "Im gewählten Ordner liegt kein Modell-Ordner (boss-, mob- oder display-Zahl mit meta.json und PNGs).",
         "summary": "{ok} von {total} Ordnern hochgeladen.",
         "resultOk": "hochgeladen",
+        "uploadedList": {
+            "one": "{count} hochgeladenen Ordner zeigen",
+            "other": "{count} hochgeladene Ordner zeigen"
+        },
+        "problemsLabel": "Übersprungene und fehlgeschlagene Ordner",
         "resultSkipped": "übersprungen: {reason}",
         "resultFailed": "fehlgeschlagen: {reason}",
         "problem": {

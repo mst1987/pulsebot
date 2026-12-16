@@ -18,6 +18,7 @@ const { getEvent, isOwnEventId } = require("../../../stores/events/eventStore");
 const store = require("../../../stores/raidplan/raidplanStore");
 const templateStore = require("../../../stores/raidplan/raidplanTemplateStore");
 const catalogStore = require("../../../stores/raidplan/raidplanCatalogStore");
+const profileStore = require("../../../stores/raidplan/raidplanProfileStore");
 const raidplan = require("../../raidplan/raidplan");
 const rosterSource = require("../../raidplan/raidplanRosterSource");
 const raidplanAccess = require("../../raidplan/raidplanAccess");
@@ -123,7 +124,7 @@ const exportTemplateSection = withUser({}, async ({ user, req, res, url }) => {
 });
 
 /** Reads the posted file into the section's board; answers it (nothing is saved). */
-async function importInto(req, res, { gameVersion, bossKey, sections }) {
+async function importInto(req, res, { gameVersion, bossKey, sections, profileIds = [] }) {
     const raw = await readRawBody(req, sectionFile.LIMITS.fileBytes, { drain: DRAIN });
     if (raw === null) return error(res, 413, "too_large", "Die Datei ist größer als 8 MB.");
     const result = sectionFile.readImport(raw, {
@@ -131,6 +132,7 @@ async function importInto(req, res, { gameVersion, bossKey, sections }) {
         catalog: catalogStore.catalogView(gameVersion),
         sniff: store.sniffImage,
         mapBytes: store.LIMITS.mapBytes,
+        profileIds,
     });
     if (result.code) return sendFailure(res, result);
     ok(res, result);
@@ -143,7 +145,10 @@ const importPlanSection = withUser({ orgaScoped: BY_QUERY, globalByWrite: true, 
     const { sections } = planSections(found.event);
     const section = sectionOf(res, sections, url.searchParams.get("boss"));
     if (!section) return;
-    await importInto(req, res, { gameVersion: raidplan.planVersion(found.event), bossKey: section.key, sections });
+    // the tactic profiles a save of this plan keeps (as PUT /api/raidplan): the server's own, the shipped ones of its version
+    const version = raidplan.planVersion(found.event);
+    const profileIds = profileStore.listProfiles(raidplan.planServer(found.event)).filter((p) => !p.builtin || p.versionId === version).map((p) => p.id);
+    await importInto(req, res, { gameVersion: version, bossKey: section.key, sections, profileIds });
 });
 
 /** POST /api/raidplan/templates/section/import — the library's write (raidplan write, the tab's server). */
@@ -155,6 +160,7 @@ const importTemplateSection = withUser({ write: "raidplan", csrf: true }, async 
     const sections = templateSections(template);
     const section = sectionOf(res, sections, url.searchParams.get("boss"));
     if (!section) return;
+    // a template keeps no tactic profile (raidplanTemplateStore): a file's profile is dropped and listed
     await importInto(req, res, { gameVersion: template.versionId, bossKey: section.key, sections });
 });
 

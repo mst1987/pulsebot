@@ -51,7 +51,8 @@ const finite = (n, min, max) => typeof n === "number" && Number.isFinite(n) && n
 function parseMeta(text) {
     let meta;
     try {
-        meta = JSON.parse(String(text));
+        // editors on Windows like to save UTF-8 with a BOM, which JSON.parse refuses
+        meta = JSON.parse(String(text).replace(/^\uFEFF/, ""));
     } catch {
         return null;
     }

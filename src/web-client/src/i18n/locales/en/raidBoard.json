@@ -1332,7 +1332,7 @@
             "one": "{count} player without a role left out",
             "other": "{count} players without a role left out"
         },
-        "mapSkipped": "The own map is larger than 5 MB and is missing from the file.",
+        "mapSkipped": "The own map is larger than 3 MB and is missing from the file.",
         "exportFailed": "Export failed: {error}",
         "tooLarge": "The file is larger than 8 MB and is not read.",
         "readFailed": "Import failed: {error}",
@@ -1345,6 +1345,11 @@
             "one": "{count} entry is not in the catalog and is left out:",
             "other": "{count} entries are not in the catalog and are left out:"
         },
+        "droppedMore": {
+            "one": "and {count} more",
+            "other": "and {count} more"
+        },
+        "droppedProfile": "Tactic profile (unknown on this server)",
         "mapEmbedded": "The map from the file is uploaded right away and replaces this section's own map; that cannot be undone.",
         "mapReference": "The file names a catalog map; it is not chosen automatically.",
         "mapTooLarge": "The map in the file is too large for the server and is left out.",

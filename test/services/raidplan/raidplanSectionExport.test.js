@@ -143,4 +143,62 @@ describe("readImport", () => {
         const ref = exp.readImport(fileOf({ map: { kind: "reference", source: "boss", key: "supremus" } }), { target, catalog, sniff });
         expect(ref.map).toEqual({ kind: "reference", source: "boss", key: "supremus" });
     });
+
+    it("embeds and takes a map up to one limit, the map store's", () => {
+        expect(exp.LIMITS.embedMapBytes).toBe(store.LIMITS.mapBytes);
+    });
+
+    it.each([
+        ["slots", { slots: Array.from({ length: 61 }, () => ({})) }, "Slots"],
+        ["rows", { assignments: Array.from({ length: 61 }, () => ({})) }, "Einteilungen"],
+        ["steps", { steps: Array.from({ length: 31 }, () => ({})) }, "Schritte"],
+        ["moved objects", { autoPos: Object.fromEntries(Array.from({ length: 81 }, (_, i) => [`k${i}`, {}])) }, "verschobene Objekte"],
+        ["animations", { scenes: Array.from({ length: 9 }, () => ({})) }, "Animationen"],
+        ["frames", { scenes: [{ frames: Array.from({ length: 25 }, () => ({})) }] }, "Bilder je Animation"],
+        ["changes", { scenes: [{ frames: [{ changes: Array.from({ length: 61 }, () => ({})) }] }] }, "nderungen je Bild"],
+        ["loops", { scenes: [{ loops: Array.from({ length: 13 }, () => ({})) }] }, "Schleifen je Animation"],
+    ])("refuses a file with too many %s before reading it", (_label, board, text) => {
+        const r = exp.readImport(fileOf({ board }), { target, catalog });
+        expect(r.code).toBe("invalid");
+        expect(r.error).toContain(text);
+    });
+
+    it("reads a huge file of unknown references in time and lists only the first ones", () => {
+        // 60 rows with 850 unknown mob targets each: about 51k references
+        const assignments = Array.from({ length: 60 }, (_, i) => ({
+            id: `r${i}`, type: "tank", assignees: [],
+            targets: Array.from({ length: 850 }, (_, j) => ({ kind: "mob", ref: `d:x${i}-${j}`, name: "X" })),
+        }));
+        // the same reference twice is listed once
+        assignments[1].targets[0] = { ...assignments[0].targets[0] };
+        const start = Date.now();
+        const r = exp.readImport(fileOf({ board: { assignments } }), { target, catalog });
+        expect(Date.now() - start).toBeLessThan(5000);
+        expect(r.droppedRefs).toHaveLength(exp.LIMITS.droppedRefs);
+        expect(r.droppedRefs[0]).toEqual({ ref: "d:x0-0", name: "X" });
+        expect(r.droppedRefs.length + r.droppedMore).toBe(60 * 850 - 1);
+    });
+
+    it.each([
+        ["a scene that is null", [null]],
+        ["frames that are text", [{ id: "s", frames: "x" }]],
+        ["a frame that is null", [{ id: "s", frames: [null] }]],
+        ["changes and loops that are null", [{ id: "s", frames: [{ id: "f", changes: [null, 3] }], loops: [null] }]],
+    ])("does not break on %s", (_label, scenes) => {
+        const r = exp.readImport(fileOf({ board: { scenes } }), { target, catalog });
+        expect(r.code).toBeUndefined();
+        expect(Array.isArray(r.board.scenes)).toBe(true);
+    });
+
+    it("keeps a tactic profile the target knows and drops (and lists) one it does not", () => {
+        const board = { ...sampleBoard(), profileId: "def:supremus" };
+        const file = JSON.stringify(exp.buildExport({ board, roster, meta }).file);
+        expect(JSON.parse(file).board.profileId).toBe("def:supremus");
+        const known = exp.readImport(file, { target, catalog, profileIds: ["def:supremus", "p1"] });
+        expect(known.board.profileId).toBe("def:supremus");
+        expect(known.droppedRefs.map((d) => d.ref)).not.toContain("profile:def:supremus");
+        const unknown = exp.readImport(file, { target, catalog, profileIds: ["p1"] });
+        expect(unknown.board.profileId || "").toBe("");
+        expect(unknown.droppedRefs).toContainEqual({ ref: "profile:def:supremus", name: "" });
+    });
 });

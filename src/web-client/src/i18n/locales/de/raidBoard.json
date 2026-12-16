@@ -1332,7 +1332,7 @@
             "one": "{count} Spieler ohne Rolle weggelassen",
             "other": "{count} Spieler ohne Rolle weggelassen"
         },
-        "mapSkipped": "Die eigene Karte ist größer als 5 MB und fehlt in der Datei.",
+        "mapSkipped": "Die eigene Karte ist größer als 3 MB und fehlt in der Datei.",
         "exportFailed": "Export fehlgeschlagen: {error}",
         "tooLarge": "Die Datei ist größer als 8 MB und wird nicht gelesen.",
         "readFailed": "Import fehlgeschlagen: {error}",
@@ -1345,6 +1345,11 @@
             "one": "{count} Eintrag fehlt im Katalog und fällt weg:",
             "other": "{count} Einträge fehlen im Katalog und fallen weg:"
         },
+        "droppedMore": {
+            "one": "und {count} weiterer",
+            "other": "und {count} weitere"
+        },
+        "droppedProfile": "Taktik-Profil (auf diesem Server unbekannt)",
         "mapEmbedded": "Die Karte aus der Datei wird sofort hochgeladen und ersetzt die eigene Karte dieses Abschnitts; das lässt sich nicht rückgängig machen.",
         "mapReference": "Die Datei nennt eine Katalog-Karte; sie wird nicht automatisch gewählt.",
         "mapTooLarge": "Die Karte in der Datei ist zu groß für den Server und wird weggelassen.",

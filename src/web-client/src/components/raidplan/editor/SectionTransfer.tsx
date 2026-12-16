@@ -3,10 +3,10 @@
 // sends a file to the server, which checks it against the open section, then (after a confirmation that
 // lists what is lost) puts the answer into the editor as one undoable step. Nothing is stored before
 // "Save"; only an embedded map is uploaded at once (the confirmation says so).
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Download, Upload } from "lucide-react";
 import { useConfirm } from "../../ui";
-import { useToast } from "../../shell/Jobs";
+import { useJobs } from "../../shell/Jobs";
 import { useT } from "../../../i18n";
 import {
     exportRaidplanSection, importRaidplanSection, uploadRaidplanMap,
@@ -34,7 +34,12 @@ export type SectionTransferOptions = {
     apply: (bossKey: string, board: RaidplanBoard) => void;
     /** an embedded map was uploaded: reload the map list */
     onMapChanged?: () => void;
+    /** the editor's draft (bossKey -> board): the import's toast closes once the imported board is no longer there (undo) */
+    draft?: Record<string, unknown>;
 };
+
+/** The one toast of an import: a newer import replaces it, an undo closes it. */
+export const IMPORT_TOAST = "raidplan-section-import";
 
 /** The file name: `raidplan-<boss>-<yyyy-mm-dd>.json`. */
 export function exportFileName(bossKey: string, now = new Date()): string {
@@ -76,10 +81,19 @@ function embeddedDataUrl(text: string): string | null {
 export function useSectionTransfer(opts: SectionTransferOptions): { items: ToolItem[]; input: ReactNode } {
     const t = useT();
     const ask = useConfirm();
-    const toast = useToast();
+    const { notify: toast, clear: clearToast } = useJobs();
     const fileRef = useRef<HTMLInputElement>(null);
     const optsRef = useRef(opts);
     optsRef.current = opts;
+    // the board the last import put into the draft; when the draft no longer holds it (undo, a later edit) its toast goes
+    const imported = useRef<{ key: string; board: unknown } | null>(null);
+    const draft = opts.draft;
+    useEffect(() => {
+        const last = imported.current;
+        if (!last || !draft || draft[last.key] === last.board) return;
+        imported.current = null;
+        clearToast(IMPORT_TOAST);
+    }, [draft, clearToast]);
 
     const runExport = async () => {
         const o = optsRef.current;
@@ -95,6 +109,8 @@ export function useSectionTransfer(opts: SectionTransferOptions): { items: ToolI
             toast(t("raidBoard.transfer.exportFailed", { error: (err as Error).message }), "err");
         }
     };
+
+    const droppedLabel = (r: { ref: string; name: string }): string => (r.ref.startsWith("profile:") ? t("raidBoard.transfer.droppedProfile") : r.name || r.ref);
 
     const confirmText = (res: RaidplanSectionImport, name: string): ReactNode => {
         const danger: string[] = [];
@@ -114,8 +130,11 @@ export function useSectionTransfer(opts: SectionTransferOptions): { items: ToolI
                 {danger.map((d) => <p key={d} className="rp-transfer-warn" role="alert">{d}</p>)}
                 {res.droppedRefs.length > 0 && (
                     <>
-                        <p>{t("raidBoard.transfer.dropped", { count: res.droppedRefs.length })}</p>
-                        <ul className="rp-transfer-dropped">{res.droppedRefs.map((r) => <li key={r.ref}>{r.name || r.ref}</li>)}</ul>
+                        <p>{t("raidBoard.transfer.dropped", { count: res.droppedRefs.length + (res.droppedMore || 0) })}</p>
+                        <ul className="rp-transfer-dropped">
+                            {res.droppedRefs.map((r) => <li key={r.ref}>{droppedLabel(r)}</li>)}
+                            {res.droppedMore ? <li>{t("raidBoard.transfer.droppedMore", { count: res.droppedMore })}</li> : null}
+                        </ul>
                     </>
                 )}
                 {mapNote && <p className="rp-transfer-note">{mapNote}</p>}
@@ -149,6 +168,8 @@ export function useSectionTransfer(opts: SectionTransferOptions): { items: ToolI
         });
         if (!ok) return;
         const now = o;
+        clearToast(IMPORT_TOAST);
+        imported.current = null;
         now.apply(now.bossKey, res.board);
         let mapFailed = "";
         const dataUrl = res.map && res.map.kind === "embedded" && now.mapKey ? embeddedDataUrl(text) : null;
@@ -163,8 +184,9 @@ export function useSectionTransfer(opts: SectionTransferOptions): { items: ToolI
                 mapFailed = (err as Error).message;
             }
         }
-        if (mapFailed) toast(t("raidBoard.transfer.mapFailed", { error: mapFailed }), "warn");
-        else toast(t("raidBoard.transfer.imported", { name: now.bossName }), res.droppedRefs.length || foreign ? "warn" : "ok");
+        imported.current = { key: now.bossKey, board: res.board };
+        if (mapFailed) toast(t("raidBoard.transfer.mapFailed", { error: mapFailed }), "warn", { key: IMPORT_TOAST });
+        else toast(t("raidBoard.transfer.imported", { name: now.bossName }), res.droppedRefs.length || foreign ? "warn" : "ok", { key: IMPORT_TOAST });
     };
 
     const items: ToolItem[] = [

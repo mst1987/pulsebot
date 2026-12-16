@@ -208,7 +208,7 @@ export default function RaidplanTab({ ctx }: { ctx: RaidCtx }) {
     const transfer = useSectionTransfer({
         target: { event: eventId }, bossKey: selected, bossName: boss ? boss.name : selected, dirty: unsavedKeys.includes(selected), canWrite,
         mapKey: boss && !boss.defaults ? `e/${eventId}/${boss.key}` : null,
-        apply: (key, b) => histEdit(key, () => b),
+        apply: (key, b) => histEdit(key, () => b), draft,
         onMapChanged: reloadMaps,
     });
 

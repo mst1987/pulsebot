@@ -23,7 +23,7 @@ Entry point: [raidplan.md](../raidplan.md).
 - `board`: objects, zones, lines, texts, mobs, view settings, the animations (scenes) and the tactic of the
   section — what the save's cleaner keeps.
 - `map`: `null` (the standard map of the boss), `{ kind: "embedded", mime, dataUrl }` for an uploaded map of
-  its own up to 5 MB, or `{ kind: "reference", source, key }` for a catalog map.
+  its own up to 3 MB (the map store's `LIMITS.mapBytes`, the same limit in both directions), or `{ kind: "reference", source, key }` for a catalog map.
 - The file name is `raidplan-<boss>-<date>.json`; the whole file may be 8 MB at most.
 
 ## Export
@@ -33,7 +33,8 @@ Entry point: [raidplan.md](../raidplan.md).
   role slot of his role on this boss (the next free number); a token without a role is dropped. `user:`
   references of rows and steps point at the slot the player became, or are dropped. What an animation did with a
   removed object goes with it.
-- An own map above 5 MB is left out (the dialog says so); the standard map is never embedded.
+- An own map above 3 MB (`LIMITS.mapBytes`) is left out (the dialog says so); the standard map is never embedded.
+- The tactic profile (`profileId`) of the section travels along.
 
 ## Import
 
@@ -41,13 +42,25 @@ Entry point: [raidplan.md](../raidplan.md).
   is **not saved** — the usual unsaved strip shows it. An embedded map is uploaded right away through the map
   route (not undoable); the confirmation says so.
 - The server trusts nothing: JSON, `format` and `v` are checked, the board goes through the save's cleaner with
-  no players allowed, the boss reference `b:<key>` follows the target section, a template's `profileId` is
-  dropped.
+  no players allowed, the boss reference `b:<key>` follows the target section.
+- **Limits first:** every list of the board (objects, rows, steps, animations with their frames, changes and
+  loops) is checked against the store's limits before anything else; a file above one is refused as a whole
+  (400 `invalid`, "Höchstens N … je Boss."), so a huge file cannot keep the server busy.
+- **Tactic profile:** `profileId` is kept when the target knows the profile — a profile of the target's server
+  or a shipped one of its game version (`def:<bossKey>`), as a plan save keeps it. Otherwise it is dropped and
+  listed (`profile:<id>`). A template keeps no profile (its store drops it), so there it is always listed.
+- **Dropped references** are listed once each, the first 50 by name; `droppedMore` counts the rest.
 - **Another boss or game version** is allowed, with a warning in the confirmation. **TBC and Forever stay
   apart:** catalog references are checked against the target's version; unknown ones (also those of the other
   version) are dropped and listed by name.
 - An embedded map that the map store would refuse (above its 3 MB limit, `LIMITS.mapBytes`) is not taken over:
   warning `map_too_large`, the section keeps its map.
+- **Rows still show players after an import into a raid:** a row with a class list and a count ("Jäger ×2"
+  for Misdirection) is filled from the raid's setup when the plan is shown (`expandClassRefs`, #525), even with
+  `assignees: []` in the file. That is the normal automatic assignment of a raid, not left-over state; the file
+  itself carries no players.
+- The import toast ("… importiert. Prüfen und speichern.") replaces the one of an earlier import and closes when
+  the import is undone.
 
 ## Rights and routes
 
@@ -59,7 +72,7 @@ Entry point: [raidplan.md](../raidplan.md).
 | `POST /api/raidplan/templates/section/import?id=<tpl>&boss=<key>&libraryGuildId=` | raidplan write, CSRF |
 
 The import body is the file itself, read raw up to 8 MB (413 `too_large` above). The answer is
-`{ board, warnings, droppedRefs, map, source }` or 400 `invalid`.
+`{ board, warnings, droppedRefs, droppedMore, map, source }` or 400 `invalid`.
 
 ## Code and tests
 

@@ -349,6 +349,11 @@
         "none": "The picked folder holds no model folder (boss-, mob- or display-number with meta.json and PNGs).",
         "summary": "{ok} of {total} folders uploaded.",
         "resultOk": "uploaded",
+        "uploadedList": {
+            "one": "Show {count} uploaded folder",
+            "other": "Show {count} uploaded folders"
+        },
+        "problemsLabel": "Skipped and failed folders",
         "resultSkipped": "skipped: {reason}",
         "resultFailed": "failed: {reason}",
         "problem": {

@@ -73,10 +73,16 @@ describe("RaidplanModelsSection", () => {
         expect(vi.mocked(api.uploadRaidplanModelFile).mock.calls.map((c) => [c[0], c[2]])).toEqual([
             ["mob-1", "0.png"], ["mob-1", "1.png"], ["mob-1", "meta.json"],
         ]);
-        expect(screen.getByText(t("system.models.resultOk")).closest("li")).toHaveTextContent("mob-1");
-        const skipped = screen.getByText(t("system.models.resultSkipped", { reason: t("system.models.problem.badMeta") })).closest("li") as HTMLElement;
+        // only the skipped folder is listed; the uploaded one folds away behind a disclosure
+        const problems = screen.getByRole("list", { name: t("system.models.problemsLabel") });
+        expect(within(problems).getAllByRole("listitem")).toHaveLength(1);
+        const skipped = within(problems).getByText(t("system.models.resultSkipped", { reason: t("system.models.problem.badMeta") })).closest("li") as HTMLElement;
         expect(skipped).toHaveTextContent("boss-7");
         expect(skipped).toHaveClass("sy-model-bad");
+        expect(screen.queryByText(t("system.models.resultOk"))).not.toBeInTheDocument();
+        const done = screen.getByText(t("system.models.uploadedList", { count: 1 })).closest("details") as HTMLElement;
+        expect(done.open).toBe(false);
+        expect(done).toHaveTextContent("mob-1");
         // the list is fetched again
         await waitFor(() => expect(api.getRaidplanModelList).toHaveBeenCalledTimes(2));
     });

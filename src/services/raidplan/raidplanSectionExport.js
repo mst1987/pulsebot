@@ -16,16 +16,21 @@
 // save, with no players allowed. Pure apart from the catalog lookups passed in; tested in
 // test/services/raidplan/raidplanSectionExport.test.js.
 const boardOf = require("./raidplanBoard");
+const assignOf = require("./raidplanAssign");
+const stepsOf = require("./raidplanSteps");
 const scenesOf = require("./raidplanScenes");
 const { str } = require("../../utils/text");
 
 const FORMAT = "eventhelper-raidplan-section";
 const VERSION = 1;
 const LIMITS = {
-    // the whole file (an embedded map is base64: 5 MB of picture are about 6.7 MB of text)
+    // the whole file (an embedded map is base64: 3 MB of picture are about 4 MB of text, the rest is the board)
     fileBytes: 8 * 1024 * 1024,
-    // an own map is embedded up to this size; a bigger one is left out (the UI says so)
-    embedMapBytes: 5 * 1024 * 1024,
+    // an own map is embedded up to the map store's limit (raidplanStore LIMITS.mapBytes, 3 MB): a bigger one could not
+    // be imported anyway and is left out (the UI says so)
+    embedMapBytes: 3 * 1024 * 1024,
+    // dropped references listed in the import answer; the rest is only counted
+    droppedRefs: 50,
 };
 const ROLE_KINDS = ["tank", "healer", "melee", "ranged", "dps"];
 const MAP_MIMES = ["image/png", "image/jpeg", "image/webp"];
@@ -121,7 +126,8 @@ function stripPlayers(raw, roster) {
  */
 function buildExport({ board, roster = [], meta = {}, map = null, now = Date.now() } = {}) {
     const { board: bare, players } = stripPlayers(board, roster);
-    const cleaned = boardOf.cleanBoard(bare, { allowedUserIds: [], allowTokens: false });
+    // the tactic profile goes along as a reference (the saved board was checked when it was saved)
+    const cleaned = boardOf.cleanBoard(bare, { allowedUserIds: [], allowTokens: false, profileIds: [str(bare.profileId)].filter(Boolean) });
     if (cleaned.code) return cleaned;
     let fileMap = null;
     let mapSkipped = false;
@@ -154,12 +160,41 @@ function embeddedMap(raw, sniff, maxBytes) {
 }
 
 /**
+ * The first list of a file's board that is longer than the store would ever keep, as an error text, or "".
+ * Checked before anything else touches the lists, so a crafted file cannot make the import work through
+ * thousands of entries (an exported board is always within these limits).
+ */
+function overLimit(board) {
+    const B = boardOf.LIMITS;
+    const S = scenesOf.LIMITS;
+    const lists = [
+        ["slots", B.slotsPerBoss, "Slots"], ["marks", B.marksPerBoss, "Marker"], ["zones", B.zonesPerBoss, "Zonen"],
+        ["lines", B.linesPerBoss, "Linien"], ["texts", B.textsPerBoss, "Texte"], ["icons", B.iconsPerBoss, "Icons"],
+        ["mobs", B.mobsPerBoss, "Mobs"], ["targets", B.targetsPerBoss, "Aufgabenzeilen"],
+        ["assignments", assignOf.LIMITS.perBoard, "Einteilungen"], ["steps", stepsOf.LIMITS.steps, "Schritte"],
+        ["scenes", S.scenes, "Animationen"],
+    ];
+    const too = (max, what) => `Höchstens ${max} ${what} je Boss.`;
+    for (const [key, max, what] of lists) if (listOf(board[key]).length > max) return too(max, what);
+    for (const key of ["autoPos", "autoStyle"]) if (Object.keys(objectOf(board[key])).length > B.autoPos) return too(B.autoPos, "verschobene Objekte");
+    for (const scene of listOf(board.scenes)) {
+        const s = objectOf(scene);
+        if (listOf(s.frames).length > S.frames) return too(S.frames, "Bilder je Animation");
+        if (listOf(s.loops).length > S.loops) return too(S.loops, "Schleifen je Animation");
+        for (const frame of listOf(s.frames)) if (listOf(objectOf(frame).changes).length > S.changes) return too(S.changes, "Änderungen je Bild");
+    }
+    return "";
+}
+
+/**
  * Reads a file into the board of the section it is imported into. `target` = { gameVersion, bossKey, bossKeys } (the keys of
  * the sections of the target plan or template), `catalog` = { mobs, spells } of the target's game version (catalogView),
- * `sniff` / `mapBytes` = the map store's image check and limit. Returns
- * `{ board, warnings, droppedRefs, map, source }` or `{ code: "invalid", error }`.
+ * `sniff` / `mapBytes` = the map store's image check and limit, `profileIds` = the tactic profiles the target may use
+ * (the file's `profileId` stays when it is one of them, else it is dropped and listed). Returns
+ * `{ board, warnings, droppedRefs, droppedMore, map, source }` or `{ code: "invalid", error }`; `droppedRefs` lists at
+ * most LIMITS.droppedRefs references, `droppedMore` counts the others.
  */
-function readImport(input, { target = {}, catalog = {}, sniff = null, mapBytes = 3 * 1024 * 1024 } = {}) {
+function readImport(input, { target = {}, catalog = {}, sniff = null, mapBytes = 3 * 1024 * 1024, profileIds = [] } = {}) {
     let parsed;
     try {
         parsed = JSON.parse(Buffer.isBuffer(input) ? input.toString("utf8") : str(input));
@@ -170,6 +205,8 @@ function readImport(input, { target = {}, catalog = {}, sniff = null, mapBytes =
     if (file.format !== FORMAT) return { code: "invalid", error: "Die Datei ist kein exportierter Raidplan-Abschnitt." };
     if (file.v !== VERSION) return { code: "invalid", error: "Diese Version des Exports wird nicht unterstützt." };
     if (!file.board || typeof file.board !== "object" || Array.isArray(file.board)) return { code: "invalid", error: "Die Datei enthält keinen Abschnitt." };
+    const tooMany = overLimit(file.board);
+    if (tooMany) return { code: "invalid", error: tooMany };
 
     const source = { gameVersion: str(file.gameVersion), instanceId: str(file.instanceId), bossKey: str(file.bossKey), bossName: str(file.bossName).slice(0, 80), exportedAt: str(file.exportedAt).slice(0, 40) };
     const warnings = [];
@@ -180,7 +217,14 @@ function readImport(input, { target = {}, catalog = {}, sniff = null, mapBytes =
     const spellIds = new Set(listOf(catalog.spells).map((s) => str(s && s.id)));
     const bossKeys = new Set(listOf(target.bossKeys).map(str));
     const droppedRefs = [];
-    const drop = (ref, name) => { if (!droppedRefs.some((d) => d.ref === ref)) droppedRefs.push({ ref, name: str(name).slice(0, 80) }); };
+    const droppedSeen = new Set();
+    let droppedMore = 0;
+    const drop = (ref, name) => {
+        if (droppedSeen.has(ref)) return;
+        droppedSeen.add(ref);
+        if (droppedRefs.length < LIMITS.droppedRefs) droppedRefs.push({ ref, name: str(name).slice(0, 80) });
+        else droppedMore += 1;
+    };
     // a mob reference in the target, "" = unknown there (dropped and listed)
     const mobRef = (ref, name) => {
         const r = str(ref);
@@ -235,7 +279,12 @@ function readImport(input, { target = {}, catalog = {}, sniff = null, mapBytes =
         return k ? `auto:${k}` : "";
     });
 
-    const cleaned = boardOf.cleanBoard(board, { allowedUserIds: [], allowTokens: false });
+    // the tactic profile: kept when the target knows it (a shipped `def:<bossKey>` or an own profile of its server)
+    const profileId = str(board.profileId);
+    const profiles = listOf(profileIds).map(str);
+    if (profileId && !profiles.includes(profileId)) drop(`profile:${profileId}`, "");
+
+    const cleaned = boardOf.cleanBoard(board, { allowedUserIds: [], allowTokens: false, profileIds: profiles });
     if (cleaned.code) return cleaned;
 
     let map = null;
@@ -247,7 +296,7 @@ function readImport(input, { target = {}, catalog = {}, sniff = null, mapBytes =
     } else if (rawMap.kind === "reference") {
         map = { kind: "reference", source: str(rawMap.source).slice(0, 20), key: str(rawMap.key).slice(0, 120) };
     }
-    return { board: cleaned.board, warnings, droppedRefs, map, source };
+    return { board: cleaned.board, warnings, droppedRefs, droppedMore, map, source };
 }
 
 module.exports = { FORMAT, VERSION, LIMITS, buildExport, readImport, stripPlayers };

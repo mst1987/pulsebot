@@ -39,7 +39,12 @@ export type BackgroundJob = {
     link?: { href: string; label: string; external?: boolean };
     /** WoW icon of the action (JobSpec.icon); the status sits on it as a dot. */
     icon?: string;
+    /** A toast with a key replaces the open one of the same key and can be closed by it (ToastOptions). */
+    key?: string;
 };
+
+/** Options of a one-off toast: `key` = one toast per key (a newer one replaces it; `clear(key)` closes it). */
+export type ToastOptions = { key?: string };
 
 /** How a finished job describes itself in its toast. */
 export type JobOutcome = { message: string; link?: BackgroundJob["link"] };
@@ -77,7 +82,9 @@ type JobsApi = {
      */
     run: <T>(spec: JobSpec<T>, runner: (update: JobUpdate) => Promise<T>) => Promise<T | null>;
     /** One-off feedback without a job behind it (saved, deleted, …); "warn" = done, but with a caveat. */
-    notify: (message: string, type?: "ok" | "err" | "warn") => void;
+    notify: (message: string, type?: "ok" | "err" | "warn", opts?: ToastOptions) => void;
+    /** Closes the toast of this key, if one is open. */
+    clear: (key: string) => void;
 };
 
 const JobsContext = createContext<JobsApi | null>(null);
@@ -161,13 +168,18 @@ export function JobsProvider({ children }: { children: ReactNode }) {
         }
     }, [patch, dismiss]);
 
-    const notify = useCallback((message: string, type: "ok" | "err" | "warn" = "ok") => {
+    const notify = useCallback((message: string, type: "ok" | "err" | "warn" = "ok", opts: ToastOptions = {}) => {
         const id = nextId.current++;
         const state: JobState = type === "err" ? "error" : type === "warn" ? "warn" : "done";
-        setJobs((list) => [...list, { id, label: "", detail: "", state, seconds: 0, message }]);
+        const key = opts.key;
+        setJobs((list) => [...(key ? list.filter((j) => j.key !== key) : list), { id, label: "", detail: "", state, seconds: 0, message, key }]);
     }, []);
 
-    const api = useMemo<JobsApi>(() => ({ run, notify }), [run, notify]);
+    const clear = useCallback((key: string) => {
+        setJobs((list) => (list.some((j) => j.key === key) ? list.filter((j) => j.key !== key) : list));
+    }, []);
+
+    const api = useMemo<JobsApi>(() => ({ run, notify, clear }), [run, notify, clear]);
 
     return (
         <JobsContext.Provider value={api}>

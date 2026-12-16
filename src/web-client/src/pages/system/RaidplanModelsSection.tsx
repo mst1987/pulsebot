@@ -16,7 +16,9 @@ import { resetRaidplanModels } from "../../components/raidplan/raidplanModelsCac
 // without a session cookie in a script. Every folder is checked first like the server does (lib/system/modelUpload);
 // a broken one is skipped and named, the others go up file by file, the PNGs first and meta.json last (the list
 // names a set only once its meta.json is there). Below: the models on the server, sortable, each with its preview
-// (direction 0), its height and a delete button. Loaded lazily by SystemPage.
+// (direction 0), its height and a delete button. After an upload one line sums it up; only skipped or failed folders
+// are listed, the uploaded ones fold away behind a disclosure so a big batch does not push the table down.
+// Loaded lazily by SystemPage.
 
 type SortKey = "key" | "height" | "dirs";
 const SORT_DEFAULTS: Record<SortKey, "asc" | "desc"> = { key: "asc", height: "desc", dirs: "desc" };
@@ -183,6 +185,9 @@ export default function RaidplanModelsSection() {
         },
     ];
 
+    const bad = results.filter((r) => r.tone === "bad");
+    const good = results.filter((r) => r.tone === "ok");
+
     const sortValue = (row: Row, key: SortKey): SortValue => {
         if (key === "height") return row.height;
         if (key === "dirs") return row.dirs;
@@ -216,14 +221,20 @@ export default function RaidplanModelsSection() {
             {status.error && !status.data && <p className="hint" role="alert">{t("system.models.loadFailed", { error: status.error.message })}</p>}
             {progress && <p className="sy-items-line sy-model-progress" role="status">{t("system.models.progress", progress)}</p>}
             {note && !progress && <p className={`sy-backup-note${note.tone === "bad" ? " sy-backup-note-bad" : ""}`} role="status">{note.text}</p>}
-            {results.length > 0 && (
-                <ul className="sy-model-results">
-                    {results.map((r) => (
-                        <li key={r.key} className={r.tone === "bad" ? "sy-model-bad" : undefined}>
+            {bad.length > 0 && (
+                <ul className="sy-model-results" aria-label={t("system.models.problemsLabel")}>
+                    {bad.map((r) => (
+                        <li key={r.key} className="sy-model-bad">
                             <span className="sy-model-name">{r.key}</span> {r.text}
                         </li>
                     ))}
                 </ul>
+            )}
+            {good.length > 0 && !progress && (
+                <details className="sy-model-done">
+                    <summary>{t("system.models.uploadedList", { count: good.length })}</summary>
+                    <p className="sy-model-done-keys">{good.map((r) => r.key).join(", ")}</p>
+                </details>
             )}
             {status.data && (
                 <>

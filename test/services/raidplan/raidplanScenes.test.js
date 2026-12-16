@@ -139,6 +139,13 @@ describe("scenes on a board", () => {
         expect(r[0].loops).toEqual([{ obj: "x" }]);
         expect(scenes.reidScenes(undefined)).toEqual([]);
     });
+
+    it("renameRefs skips what is no object instead of breaking (an imported file)", () => {
+        const keep = (ref) => ref;
+        expect(scenes.renameRefs([null, 3, [], { frames: "x", loops: null }], keep)).toEqual([{ frames: [], loops: [] }]);
+        expect(scenes.renameRefs([{ frames: [null, { changes: [null, { obj: "a" }] }] }], keep)[0].frames).toEqual([{ changes: [{ obj: "a" }] }]);
+        expect(scenes.renameRefs("x", keep)).toEqual([]);
+    });
 });
 
 describe("a single raider of a group marker (member:<slot>~<user>)", () => {

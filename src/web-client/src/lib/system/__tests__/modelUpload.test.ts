@@ -26,6 +26,10 @@ describe("parseMeta", () => {
         expect(parseMeta(JSON.stringify(META))).toMatchObject({ height: 3.5, dirs: 2 });
     });
 
+    it("reads a meta saved with a byte order mark, as the server does", () => {
+        expect(parseMeta(`\uFEFF${JSON.stringify(META)}`)).toMatchObject({ height: 3.5, dirs: 2 });
+    });
+
     it.each([
         ["no JSON", "{"],
         ["an array", "[]"],

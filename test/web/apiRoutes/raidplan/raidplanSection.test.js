@@ -37,6 +37,8 @@ const { routerClient, mockRes, status, body } = require("../../../helpers/http")
 const { tempStoreFile } = require("../../../helpers/tempStore");
 const { ownEvent } = require("../../../factories/events");
 const { emptyAccess } = require("../../../../src/config/permissions");
+const settingsStore = require("../../../../src/stores/settings/settingsStore");
+const profileStore = require("../../../../src/stores/raidplan/raidplanProfileStore");
 
 const { get, handle, urlFor } = routerClient(route);
 
@@ -185,6 +187,51 @@ describe("plan section", () => {
     it("needs the CSRF token to import", async () => {
         mockCsrf = false;
         expect(status(await importFile("/api/raidplan/section/import", { event: "eh-1", boss: BOSS }, {}))).toBe(403);
+    });
+
+    it("keeps the plan of another server's raid out: export and import answer 404", async () => {
+        seedPlan();
+        const file = body(await get("/api/raidplan/section/export", { event: "eh-1", boss: BOSS })).file;
+        mockEvents["eh-2"] = ownEvent({ id: "eh-2", guildId: "999999", title: "BT fremd", instanceIds: ["bt"] });
+        expect(status(await get("/api/raidplan/section/export", { event: "eh-2", boss: BOSS }))).toBe(404);
+        expect(status(await importFile("/api/raidplan/section/import", { event: "eh-2", boss: BOSS }, file))).toBe(404);
+    });
+
+    it("refuses an import into an archived raid with 409 archived", async () => {
+        seedPlan();
+        const file = body(await get("/api/raidplan/section/export", { event: "eh-1", boss: BOSS })).file;
+        const config = jest.spyOn(settingsStore, "getConfig").mockReturnValue({ mainVersion: "forever", hideOtherVersions: true });
+        try {
+            const r = await importFile("/api/raidplan/section/import", { event: "eh-1", boss: BOSS }, file);
+            expect(status(r)).toBe(409);
+            expect(body(r).error.code).toBe("archived");
+        } finally {
+            config.mockRestore();
+        }
+    });
+
+    it("keeps a profile the raid knows and lists an unknown one as dropped", async () => {
+        seedPlan();
+        const file = body(await get("/api/raidplan/section/export", { event: "eh-1", boss: BOSS })).file;
+        const list = jest.spyOn(profileStore, "listProfiles").mockReturnValue([
+            { id: "p-own", name: "Eigenes", builtin: false },
+            { id: "def:forever-boss", name: "Mitgeliefert", builtin: true, versionId: "forever" },
+        ]);
+        const withProfile = (profileId) => importFile("/api/raidplan/section/import", { event: "eh-1", boss: BOSS }, { ...file, board: { ...file.board, profileId } });
+        try {
+            const kept = body(await withProfile("p-own"));
+            expect(list).toHaveBeenCalledWith("500000");
+            expect(kept.board.profileId).toBe("p-own");
+            expect(kept.droppedRefs).toEqual([]);
+            // a shipped profile of another game version is not one this tbc raid knows
+            for (const id of ["def:forever-boss", "gibt-es-nicht"]) {
+                const gone = body(await withProfile(id));
+                expect(gone.board.profileId || "").toBe("");
+                expect(gone.droppedRefs).toEqual(expect.arrayContaining([expect.objectContaining({ ref: `profile:${id}` })]));
+            }
+        } finally {
+            list.mockRestore();
+        }
     });
 });
 

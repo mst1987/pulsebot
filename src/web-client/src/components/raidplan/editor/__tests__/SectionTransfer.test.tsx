@@ -1,6 +1,7 @@
 // Export / import of one boss section (docs/raidplan/export.md): the "More" menu entries, the download, the
 // confirmation before an import replaces the section and the size limit before anything is sent.
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../../../api";
 import type { RaidplanBoard, RaidplanSectionImport } from "../../../../api";
@@ -157,5 +158,51 @@ describe("useSectionTransfer: import", () => {
         renderPage(<Harness {...opts()} />);
         pick("not json");
         expect(await screen.findByText(t("raidBoard.transfer.readFailed", { error: "invalid_file" }))).toBeInTheDocument();
+    });
+});
+
+describe("useSectionTransfer: the import's toast", () => {
+    /** The editor's draft as state: apply puts the board in, "undo" takes it out again. */
+    function DraftHarness(props: Partial<SectionTransferOptions>) {
+        const [draft, setDraft] = useState<Record<string, unknown>>({});
+        const { items, input } = useSectionTransfer(opts({ ...props, draft, apply: (key, b) => setDraft((d) => ({ ...d, [key]: b })) }));
+        return (
+            <div>
+                {items.map((it) => <button key={it.id} type="button" onClick={it.onSelect}>{it.label}</button>)}
+                <button type="button" onClick={() => setDraft({})}>undo</button>
+                {input}
+            </div>
+        );
+    }
+
+    async function importOnce() {
+        pick("{}");
+        fireEvent.click(await within(dialog()).findByRole("button", { name: t("raidBoard.transfer.confirmAction") }));
+        await waitFor(() => expect(within(dialog()).queryByRole("button", { name: t("raidBoard.transfer.confirmAction") })).not.toBeInTheDocument());
+    }
+
+    it("keeps one toast for repeated imports and closes it on undo", async () => {
+        vi.mocked(api.importRaidplanSection).mockImplementation(async () => importAnswer({ board: { ...BOARD } }));
+        renderPage(<DraftHarness />);
+        const done = t("raidBoard.transfer.imported", { name: "Supremus" });
+        await importOnce();
+        expect(await screen.findByText(done)).toBeInTheDocument();
+        await importOnce();
+        await waitFor(() => expect(api.importRaidplanSection).toHaveBeenCalledTimes(2));
+        expect(screen.getAllByText(done)).toHaveLength(1);
+        await act(async () => { fireEvent.click(screen.getByRole("button", { name: "undo" })); });
+        await waitFor(() => expect(screen.queryByText(done)).not.toBeInTheDocument());
+    });
+
+    it("counts what is beyond the listed references and names a dropped profile", async () => {
+        vi.mocked(api.importRaidplanSection).mockResolvedValue(importAnswer({
+            droppedRefs: [{ ref: "d:a", name: "Fremd" }, { ref: "profile:p9", name: "p9" }], droppedMore: 7,
+        }));
+        renderPage(<Harness {...opts()} />);
+        pick("{}");
+        expect(await screen.findByText(t("raidBoard.transfer.dropped", { count: 9 }))).toBeInTheDocument();
+        expect(screen.getByText(t("raidBoard.transfer.droppedMore", { count: 7 }))).toBeInTheDocument();
+        expect(screen.getByText(t("raidBoard.transfer.droppedProfile"))).toBeInTheDocument();
+        expect(screen.queryByText("p9")).not.toBeInTheDocument();
     });
 });
