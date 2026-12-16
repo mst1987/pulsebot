@@ -83,11 +83,15 @@ describe("resolveTarget", () => {
 });
 
 describe("rowsById and modelOf", () => {
-    const displays = rowsById("ID,ModelID,CreatureModelScale,TextureVariationFileDataID_0,TextureVariationFileDataID_1,TextureVariationFileDataID_2\n150,25,1.5,124671,0,0\n151,99,0,0,0,0\n");
+    const displays = rowsById("ID,ModelID,CreatureModelScale,ExtendedDisplayInfoID,TextureVariationFileDataID_0,TextureVariationFileDataID_1,TextureVariationFileDataID_2\n150,25,1.5,0,124671,0,0\n151,99,0,0,0,0,0\n152,25,1,161562,0,0,0\n");
     const models = rowsById("ID,FileDataID,ModelScale\n25,124670,2\n");
 
     it("follows display -> model -> M2 file", () => {
-        expect(modelOf(150, displays, models)).toEqual({ modelId: 25, fdid: 124670, displayScale: 1.5, modelScale: 2, skins: [124671, 0, 0] });
+        expect(modelOf(150, displays, models)).toEqual({ modelId: 25, fdid: 124670, displayScale: 1.5, modelScale: 2, skins: [124671, 0, 0], extraId: 0 });
+    });
+
+    it("names the extra display info of a humanoid NPC", () => {
+        expect(modelOf(152, displays, models).extraId).toBe(161562);
     });
 
     it("names the missing link", () => {
@@ -106,6 +110,14 @@ describe("textureFdid", () => {
         expect(textureFdid(m2, 2, [21, 22, 0])).toBe(0);
         expect(textureFdid(m2, 3, [21, 22, 23])).toBe(0);
         expect(textureFdid(m2, 9, [21, 22, 23])).toBe(0);
+    });
+
+    it("takes a humanoid's texture by type, but never over the model's own file", () => {
+        const overrides = { 0: 99, 2: 31, 11: 32 };
+        expect(textureFdid(m2, 0, [21, 22, 23], overrides)).toBe(11);
+        expect(textureFdid(m2, 3, [21, 22, 23], overrides)).toBe(31);
+        expect(textureFdid(m2, 1, [21, 22, 23], overrides)).toBe(32);
+        expect(textureFdid(m2, 2, [21, 22, 23], overrides)).toBe(23);
     });
 });
 
@@ -152,6 +164,15 @@ describe("buildMesh and meshHeight", () => {
         expect(loaded).toEqual([500]);
         expect(textures).toEqual([500]);
         expect(mesh.draws[1].texture).toBeNull();
+    });
+
+    it("draws exactly the given geosets with the humanoid's textures", () => {
+        const { m2, skin } = model();
+        const { mesh, textures } = buildMesh(m2, skin, [0, 0, 0], (fdid) => ({ fdid }), { geosets: new Set([0, 102]), textures: { 11: 700 } });
+        expect(textures).toEqual([500, 700]);
+        expect(mesh.draws.map((d) => [...d.triangles])).toEqual([[0, 1, 2], [0, 1, 2], [0, 2, 3]]);
+        expect(mesh.draws[1].texture).toEqual({ fdid: 700 });
+        expect(meshHeight(mesh)).toBe(5);
     });
 });
 

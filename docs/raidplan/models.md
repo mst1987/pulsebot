@@ -129,12 +129,42 @@ names a set only once it is complete.
   | The Wild King | 256466 |
   | Khalith | Khalith |
 
+## Humanoid NPCs
+
+Vaelorian, Sylvestris, Anara, Minderel, Tracker Stillwind, Sendariel, Del'lynar and their night elf adds are no
+creature models: their display points at a player-race body (`CreatureDisplayInfo.ExtendedDisplayInfoID` ≠ 0).
+`humanoid.js` reads what the client puts on that body; `build.js` loads its tables (wago CSVs, same build) only
+for such a display.
+
+- **Body texture:** `CreatureDisplayInfoExtra` brings a baked texture for M2 texture type 1 (skin, face, hair on
+  the scalp, worn cloth and armour in one image). `HDBakeMaterialResourcesID` (512×256) fits the current HD
+  models; `BakeMaterialResourcesID` (256×256) is the fallback. Material → file through `TextureFileData`.
+- **Other textures:** hair mesh (type 6), eyes (19) and the rest come from the customisation materials. The
+  texture layout of the race model (`ChrRaceXChrModel` → `ChrModel.CharComponentTextureLayoutID`) maps each
+  type to a texture target (`ChrModelTextureLayer`, lowest layer); the chosen material for that target names
+  the texture. The cape (type 2) is `ModelMaterialResourcesID_0` of the cape item.
+- **Customisation:** `CreatureDisplayInfoOption` lists the chosen `ChrCustomizationChoice`s; their
+  `ChrCustomizationElement`s set geosets (`ChrCustomizationGeoset`: group `GeosetType`, variant `GeosetID`,
+  0 hides the group) and materials. An element bound to another choice (`RelatedChrCustomizationChoiceID`, e.g.
+  the hair texture of one hair colour) counts only when that choice is taken.
+- **Gear:** `NPCModelItemSlotDisplayInfo` (`NpcModelID` = extra id, `ItemSlot` 0-based: 0 head, 1 shoulder,
+  2 shirt, 3 chest, 4 belt, 5 legs, 6 feet, 7 wrist, 8 hands, 9 tabard, 10 cape) → `ItemDisplayInfo`. Its
+  `GeosetGroup_<i>` picks variant 1 + value of the matching body group (`ITEM_GEOSETS`); the chest goes last and
+  wins robe and sleeves over trousers and shirt.
+- **Geosets:** exactly one variant per group: body 0, hair style 1, the first variant of every other group,
+  then customisation, then gear. Drawing every geoset at once gives the grey "all hair styles and beards" body.
+
+Limits:
+
+- **No attached models:** helmets, shoulders, weapons and belt buckles are separate M2 files on attachment
+  points. They are not drawn (Tracker Stillwind's helmet is missing, so his hair shows).
+- **Bind pose:** the renderer draws no bones. The male HD body stands with arms down, the female HD body in a
+  T-pose with arms out, and long braids stick out backwards. A real stand pose comes with the animations (#1191).
+- **Fragmented Soul** (256819) uses the old night elf model without an extra row and without texture variants:
+  it stays white.
+
 Known limits of the renderer:
 
-- **Humanoid NPCs:** NPCs built from the character models (night elf bodies with customisation and gear,
-  `CreatureDisplayInfoExtra`) render as a grey body without gear. Don't upload them; they keep their portrait.
-  Concerned: Vaelorian, Sylvestris, Anara, Minderel, Tracker Stillwind, Sendariel, Del'lynar and their humanoid
-  adds.
 - **Three NPCs fail:** Wild Spirit 256654 and Crushing Waters 268428 have no visible height, and the Boulder
   263934 has height 0.
 - **Very large heights:** some models report very large heights (Nythus 71.6 yd, Onyxia 35.7 yd). The stage
@@ -146,6 +176,7 @@ Known limits of the renderer:
   rasterizer with a unit cube (directions, frame, foot point, alpha test, downsampling), the build steps without
   client or network, the `meta.json` contract with the store (cube on the ground and floating through
   `renderAll` → `metaFor` → `parseMeta`), and `upload.test.js` with a mocked `fetch` (login, headers, order,
-  error texts, cookie and CSRF token never in the output).
+  error texts, cookie and CSRF token never in the output). `humanoid.test.js` runs the humanoid chain on
+  hand-built table rows (chosen elements, geoset variants, gear order, texture targets, HD bake first).
 - `test/stores/raidplan/raidplanModelStore.test.js`, `test/web/apiRoutes/raidplan/raidplanModels.test.js`, the
   `rp-model` cases of `pageRoutes.test.js` and `serverRoutes.test.js`.

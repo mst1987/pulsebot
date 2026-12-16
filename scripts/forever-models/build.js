@@ -21,6 +21,7 @@ const png = require("../lib/png");
 const { parseM2, parseSkin, pickGeosets, BLEND } = require("./m2");
 const { renderAll, DIRECTIONS, ELEVATION } = require("./raster");
 const { ENCOUNTERS, NPCS } = require("./creatures");
+const humanoid = require("./humanoid");
 const { parseMeta } = require("../../src/stores/raidplan/raidplanModelStore");
 
 const ROOT = path.resolve(__dirname, "../..");
@@ -94,7 +95,7 @@ function rowsById(text) {
     return out;
 }
 
-/** Display + model data of `displayId`: `{ modelId, fdid, displayScale, modelScale, skins: [fdid x 3] }`. */
+/** Display + model data of `displayId`: `{ modelId, fdid, displayScale, modelScale, skins: [fdid x 3], extraId }` (extraId > 0 = humanoid NPC). */
 function modelOf(displayId, displays, models) {
     const d = displays.get(displayId);
     if (!d) throw new Error(`CreatureDisplayInfo ${displayId} gibt es in diesem Build nicht.`);
@@ -107,24 +108,30 @@ function modelOf(displayId, displays, models) {
         displayScale: Number(d.CreatureModelScale) || 1,
         modelScale: Number(m.ModelScale) || 1,
         skins: [0, 1, 2].map((i) => Number(d[`TextureVariationFileDataID_${i}`]) || 0),
+        extraId: Number(d.ExtendedDisplayInfoID) || 0,
     };
 }
 
-/** FileDataID of texture `index` of the model: its own file, or the display's skin for types 11-13. */
-function textureFdid(m2, index, skins) {
+/**
+ * FileDataID of texture `index` of the model: its own file, the display's skin for types 11-13, or for a humanoid NPC
+ * the texture of its type from `overrides` (`{ [type]: fdid }`, humanoid.js: baked body, hair, cape).
+ */
+function textureFdid(m2, index, skins, overrides = {}) {
     const tex = m2.textures[index];
     if (!tex) return 0;
     if (tex.type === 0) return tex.fdid;
+    if (Object.hasOwn(overrides, tex.type)) return overrides[tex.type];
     return Object.hasOwn(SKIN_TYPES, tex.type) ? skins[SKIN_TYPES[tex.type]] || 0 : 0;
 }
 
 /**
  * The mesh for the rasterizer from the parsed model and skin. `loadTexture(fdid)` returns a decoded image or null.
  * Additive and modulating materials (glows, shadows) are left out: a still picture with alpha test cannot show them.
- * Returns `{ mesh, textures: [fdid], skipped: number }`.
+ * `geosets` (Set of section ids) draws exactly those instead of the first variant per group; `textures` overrides
+ * textures by type (see textureFdid). Returns `{ mesh, textures: [fdid], skipped: number }`.
  */
-function buildMesh(m2, skin, skins, loadTexture) {
-    const keep = pickGeosets(skin.sections);
+function buildMesh(m2, skin, skins, loadTexture, { geosets = null, textures: overrides = {} } = {}) {
+    const keep = pickGeosets(skin.sections, geosets);
     const draws = [];
     const used = new Set();
     let skipped = 0;
@@ -136,7 +143,7 @@ function buildMesh(m2, skin, skins, loadTexture) {
             continue;
         }
         const section = skin.sections[batch.section];
-        const fdid = textureFdid(m2, m2.textureCombos[batch.textureCombo], skins);
+        const fdid = textureFdid(m2, m2.textureCombos[batch.textureCombo], skins, overrides);
         if (fdid) used.add(fdid);
         draws.push({
             triangles: skin.triangles.subarray(section.indexStart, section.indexStart + section.indexCount),
@@ -250,7 +257,16 @@ async function main(argv = process.argv.slice(2), { log = console.log, fetchImpl
             }
             return cache.get(fdid);
         };
-        const { mesh, textures, skipped } = buildMesh(m2, skin, model.skins, loadTexture);
+        let look = {};
+        if (model.extraId) {
+            const tables = await sources.fetchCsvs(humanoid.TABLES, build, cacheDir, fetchImpl, log);
+            const rows = Object.fromEntries(humanoid.TABLES.map((name) => [name, toObjs(tables.get(name))]));
+            const npc = humanoid.humanoidOf(model.extraId, rows);
+            if (!npc) throw new Error(`CreatureDisplayInfoExtra ${model.extraId} (aus Display ${target.display}) gibt es in diesem Build nicht.`);
+            look = { geosets: npc.geosets(skin.sections.map((s) => s.id)), textures: npc.textures };
+            log(`Menschenähnlich: Extra ${npc.extraId}, Rasse ${npc.race}, Geschlecht ${npc.sex}, Texturen ${JSON.stringify(npc.textures)}`);
+        }
+        const { mesh, textures, skipped } = buildMesh(m2, skin, model.skins, loadTexture, look);
         const rendered = renderAll(mesh, { height: Number(opts.height) });
         const meta = metaFor({ target, model, rendered, mesh, textures, skipped, build });
         const dir = writeSprites(opts.out, meta, rendered.images);
