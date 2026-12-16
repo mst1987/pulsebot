@@ -610,6 +610,57 @@
     "body": "NOT_FOUND"
   },
   {
+    "request": "GET /rp-model/boss-3337/0.png?v=1",
+    "status": 200,
+    "headers": {
+      "Content-Type": "image/png",
+      "Cache-Control": "public, max-age=604800",
+      "X-Content-Type-Options": "nosniff"
+    },
+    "body": "MODEL:boss-3337/0.png"
+  },
+  {
+    "request": "GET /rp-model/boss-3337/1.png",
+    "status": 404,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-cache"
+    },
+    "body": "NOT_FOUND"
+  },
+  {
+    "request": "GET /rp-model/boss-3337/8.png",
+    "status": 200,
+    "headers": {
+      "Content-Type": "text/html"
+    },
+    "body": "SPA:/rp-model/boss-3337/8.png"
+  },
+  {
+    "request": "GET /rp-model/npc-1/0.png",
+    "status": 200,
+    "headers": {
+      "Content-Type": "text/html"
+    },
+    "body": "SPA:/rp-model/npc-1/0.png"
+  },
+  {
+    "request": "GET /rp-model/boss-3337/meta.json",
+    "status": 200,
+    "headers": {
+      "Content-Type": "text/html"
+    },
+    "body": "SPA:/rp-model/boss-3337/meta.json"
+  },
+  {
+    "request": "GET /rp-model/..%2fboss-3337/0.png",
+    "status": 200,
+    "headers": {
+      "Content-Type": "text/html"
+    },
+    "body": "SPA:/rp-model/../boss-3337/0.png"
+  },
+  {
     "request": "GET /r-assets/report.css?v=1",
     "status": 200,
     "headers": {
