@@ -41,6 +41,10 @@ lie on top.
   its foot on the floor point. Without a model they show their portrait on a stand.
 - **Size of a sprite (proposal):** the icon size counts as 2 yards; `modelPxPerYard` estimates the pixels per yard
   from the sprite frame and the model height, so a boss towers over a player disc.
+- **Damped height (proposal):** `shownHeight(realYd, boss)` draws a model true to scale up to `FIGURE_TRUE_YD = 4`
+  yards and above it approaches `FIGURE_MAX_YD = 8` softly (`4 + 4 · (1 − e^(−(h − 4) / 6))`); a boss is lifted by
+  `FIGURE_BOSS = 1.15` first. A taller model always stays taller, but a 72 yd titan no longer covers the map. Examples:
+  Bandalar 3.9 → 4.3, treant 3.3 → 3.3, Arrax 12.2 → 7.3, Gloomlurker 18 → 7.8, Nythus 71.6 → 8.
 - **Oblique sizes (proposal):** `tiltSizeFactor` shrinks player discs to `TILT_DISC = 0.66` of their top-view size
   and enlarges boss/add figures by `TILT_FIGURE = 1.16`; flat things keep their size. Names are measured on the
   unscaled size, so they stay legible.
@@ -50,9 +54,16 @@ lie on top.
   not the tilt), just under the standing figures.
 - **Boss name plate:** in the oblique view the name of a boss/add sits as `.rp-figname` above the figure, outside
   `.rp-stack` on its own layer — players never cover it.
-- **Few names:** oblique, player names only show on hover, for the selected token, for "me" in the read view and
-  for highlighted tokens (`is-fewnames`). The view option "Alle Namen zeigen" (`ViewPrefs.tiltNames`, default off)
-  shows them all again; "Namen anzeigen" off hides every name as before.
+- **Name rule:** oblique, a player name shows only for the own player ("ich"), for the players linked to the
+  focused task (`linkedUsers`), on hover, for a single selected token and for the animation's focus
+  (`is-fewnames`). A multi-selection shows names only on hover. The view option "Alle Namen zeigen"
+  (`ViewPrefs.tiltNames`, default off) shows them all again, in the editor and the read view alike; "Namen anzeigen"
+  off hides every name as before.
+- **Names make way:** `placeLabels` (`lib/raidplan/board/nameLabels.ts`) tries above, below, right and left of the
+  disc and takes the first side that hits neither a boss/add figure, another figure, a zone plate nor an earlier
+  name; with no free side the name shows only on hover. In the top view the side is always "above".
+- **Upright labels:** zone names ("Frostfalle") stand upright as `.rp-zoneplate` at the zone's corner, above the
+  figures; "n ausgewählt" stands upright under the selection box.
 - **Clicks through a model:** a sprite's box is mostly see-through. In the editor a press on `.rp-sprite` looks
   under the pointer (`objectThroughFigure` over `document.elementsFromPoint`); if a slot, token, mark, icon, auto
   mob or text lies below, the press is sent to it again as a fresh `pointerdown`, so its own handler selects,
@@ -60,7 +71,23 @@ lie on top.
   of two overlapping models the front one keeps it.
 
 Models come from `GET /api/raidplan/models` through `useRaidplanModels` (fetched once, cached); a failed fetch is
-tried again every 30 seconds while a board is shown (`RETRY_MS`), the board draws discs meanwhile.
+tried again every 30 seconds while a board is shown (`RETRY_MS`), the board draws discs meanwhile. The board loads
+them in the top view too: the portraits below use the sprites as a fallback.
+
+## Portraits and the palette
+
+`FigurePortrait` draws a boss or mob key (`boss:<id>`, `mob:<npc>`) wherever no sprite stands: in the palette and in
+the top view. `portraitSources` lists, in order, the portrait file (`/bosses/<id>.jpg`, `/mobs/<npc>.png`) and the
+crop of the model's front sprite (`/rp-model/<key>/0.png`, class `rp-portrait-crop`, `object-position: 50% 18%` —
+proposal); each picture that fails hands over to the next, then the caller's fallback (spell icon or the enemy
+symbol). Most Forever mobs have no portrait file, so the crop is their usual picture.
+
+**Palette "Encounter":** this boss, then the mobs of the section (`sectionMobs`: the catalog's adds of this boss, on a
+trash section the instance's trash, the mobs added by hand), then enemy and boss position. The other bosses of the
+plan fold away below in a `<details>` ("2 andere Bosse", closed). A mob inserts the same object as the crosshair of
+`MobsBar` (`mobInsertSpec`): `mob:<npc>` when the catalog mob has an NPC id (`npc`) **and** a model exists, else its
+spell icon as before — so it stands as its model sprite in the oblique view. The catalog field `npc` is set in
+`raidplanCatalogDefaults.js` for the Forever mobs; an admin override keeps it (the admin form does not edit it).
 
 ## Views and switch
 
@@ -69,11 +96,20 @@ tried again every 30 seconds while a board is shown (`RETRY_MS`), the board draw
 
 | Where | Default | Key |
 |---|---|---|
-| Editor (map and "Animation") | top | `eh-rp-tilt-editor` |
+| Editor (map and "Animation") | oblique | `eh-rp-tilt-editor` |
 | Read view `/p/<token>` | oblique | `eh-rp-tilt-read` |
 
-The editor starts in the top view because placing is exacter there; everything (dragging, sizes, facing, the
-animation view with ways and loops) also works oblique. The template thumbnails stay top view.
+Both start oblique, boards without a map too; an own choice is kept, and it is stored only on a real switch.
+Everything (dragging, sizes, facing, the animation view with ways and loops) works in both views. The template
+thumbnails stay top view.
+
+**WYSIWYG:** the editor and the read view draw the same board the same way. Before, the read view multiplied a size
+cap (`tiltCap`, 1240 px) into the object scale whenever the picture was cut, so on frames wider than 1240 px discs
+and models shrank against the floor (measured at 2000 px: disc .0157 instead of .0214 of the board width, sprite
+.0658 instead of .0927), and the fill zoom of narrow stages existed only in the read view. Now the oblique board is
+at most `TILT_MAX_W = 1600` px wide in both (`boardMaxW`), the picture stops growing instead of the objects
+shrinking, and the fill zoom applies in the editor, the animation editor and the read view alike. A saved view
+remembers its centre together with `ky`.
 
 ## Read view
 
@@ -88,7 +124,8 @@ board frame takes the whole stage (`PlanBoard` prop `frameAspect`) and the view 
 can never be pushed out of its band, and zoomed far enough it fills the frame. The section then opens zoomed so the
 picture is 70 % of the stage high (`fillZoom(ky, TILT_FILL)`, at most 400 %), centred on the saved view's centre, else
 on the boss of the tank rows, else the middle; a saved view with more zoom keeps its zoom. Pan, zoom and "Einpassen"
-work as usual; a resize only re-clamps the view. Top view and editor are unchanged. The thresholds are proposals.
+work as usual; a resize only re-clamps the view. The editor and the animation editor do the same (WYSIWYG above); the
+top view is unchanged. The thresholds are proposals.
 
 ## Unsaved strip
 
@@ -99,5 +136,6 @@ of a drag. It is now an overlay hanging under the sticky toolbar over the map's 
 ## Tests
 
 - Vitest: `lib/raidplan/board/__tests__/stage3d.test.ts` (projection and inverse, depth order, direction choice,
-  figure choice, aspect).
+  figure choice, aspect, damped height, portrait sources); `nameLabels` tests; `FigurePortrait.test.tsx`,
+  `editor/__tests__/Palette.test.tsx` (encounter order, other bosses, inserted object).
 - Jest conventions: `test/web-client/conventions/raidplan/` (namespace `rp-`/`is-`, the frame aspect).

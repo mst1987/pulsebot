@@ -42,7 +42,8 @@ loop   { id, obj, path: [[x, y]], closed, period, from, to, trail }
 - `x`/`y` 0..1 like every board point (a zone's is its top-left corner, a line's its middle); `rotation` 0..359;
   `opacity` 0.1..1; `scale` 0.25..4 of the object's own size (a zone grows round its middle, a group marker also scales
   its ring); `hidden` true fades out / false fades in; `badge` a WoW icon name shown on the object (`""` takes it off);
-  `auras` up to 3 further icon names (buffs / debuffs) beside the badge, `[]` takes them off; `pulse` a pulsing ring;
+  `auras` up to 3 further icon names (buffs / debuffs) beside the badge, `[]` takes them off (the server reads at most
+  16 entries of a list, `AURAS_READ`, before it keeps 3); `pulse` a pulsing ring;
   `warn` (only on a movement) = "Vorher Richtung zeigen": arrows blink one second (`WARN_S`) in the walking direction,
   then it walks. `path` = points a movement passes (a Catmull-Rom curve through them, by its length).
 - `delay`/`dur` 0..60 s in tenths (defaults 0 / 1), `ease` `inout` (default) | `linear` | `in` | `out`.
@@ -87,10 +88,15 @@ loop   { id, obj, path: [[x, y]], closed, period, from, to, trail }
 - `useScenePlayer` (hooks) runs the time with `requestAnimationFrame`: play / pause, seek, to frame k, speed 0.5x /
   0.75x (default, calm enough to follow every step) / 1x / 2x, loop (default: the scene's own). At the start of every
   frame after the first it **holds one second** (`STEP_HOLD_S`), so the step's caption and focus show before anything
-  moves. With `prefers-reduced-motion` the sheet shows frame by frame (`boardAfter`) and the badge / pulse animations
-  are off.
+  moves. A jump to a step (`toFrame`, not the first) gets the same rest moment once it plays; scrubbing the slider
+  (`seek`) ends a hold and the time goes on from where it was put. With `prefers-reduced-motion` the sheet shows frame
+  by frame (`boardAfter`) and the badge / pulse animations are off.
 - **Warn:** a movement with `warn` starts `WARN_S` later; meanwhile `fx.warn` carries its direction and `PlanBoard`
-  blinks small arrows that way. The badge / auras of that change already switch when the arrows start.
+  blinks small arrows that way. The badge / auras of that change already switch when the arrows start - also in the
+  order of switches: they are sorted by `warnAt ?? start`, so a later frame's badge is not undone by an earlier frame's
+  warned walk.
+- **Scene end:** when a scene without loop has played to its end and stopped (`sceneEnded`), nothing is in focus any
+  more - no rings, no dimming, in the read view and the editor preview alike.
 - **Focus (`actorsOf`):** the actors of the current frame - what moves, fades in, gets a badge or auras or pulses in it;
   frame 0 has none, a change that only fades out, turns or hides does not count. `boardAt` / `boardAfter` return them
   as `focus`; `PlanBoard` (`focus` prop, read view and editor preview) lays a selection ring flat on the floor under
@@ -173,6 +179,12 @@ to is always visible, a frame reads as sentences, and a new action is built Wer 
   pushes the later ones back by its length; removing a frame pulls them forward (the first one left starts at 0); a
   longer or shorter frame moves the ones after it; swapping frames swaps their content, the times stay. A change in the
   first frame takes no time (the starting position); a new change of a later frame takes one second (at most the frame).
+- **Auto-lengthen:** when a change of a later frame is patched so it runs past the frame's end (a later start, a longer
+  time, "Vorher Richtung zeigen" adds `WARN_S`; `changeEnd`), the frame grows to fit (`setFrameLength`, rounded up to a
+  tenth), so the next step never starts while it still walks. Only the patched change counts; a frame shortened on
+  purpose afterwards keeps its length, and its list shows "läuft über das Taktende" (`overruns`).
+- **Auras in the list:** buffs / debuffs of a change are a part of their own (`auras`) - shown with their icons, removable
+  with the bin; `auras: []` ("takes them off") counts as a change.
 - **`boardOf` keeps `scenes`** (`lib/raidplan/model.ts`) - without it a save from the editor would drop them.
 
 ### Ways and loops (#712)
