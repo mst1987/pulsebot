@@ -9,7 +9,7 @@ import { openView } from "../../../../lib/raidplan/board/boardView";
 import { TILT_FILL } from "../../../../lib/raidplan/board/stage3d";
 import { useTiltFill } from "../../../../hooks/useTiltFill";
 import { deriveAuto, type AutoPlan } from "../../../../lib/raidplan/assign/autoPlace";
-import { autoAtOf, boardAfter, boardAt, clock, frameLength, loopHint, moveHints, positionOf } from "../../../../lib/raidplan/anim/scene";
+import { autoAtOf, boardAfter, boardAt, clock, frameLength, loopHint, moveHints, positionOf, sceneEnded } from "../../../../lib/raidplan/anim/scene";
 import { addFrame, addScene, changeOf, insertIndex, insertPoint, loopInsertIndex, loopsOf, moveIn, movePoint, newScene, pathOf, removePoint, sceneRef, setPath, updateLoop, withScene, SCENE_LIMITS } from "../../../../lib/raidplan/anim/sceneEdit";
 import { actorIndex, actsIn, centroid, frameParts, loopAll, loopsInFrame, moveAllTo, patchAll, sceneActors, selectionSummary } from "../../../../lib/raidplan/anim/sceneActions";
 import { memberOffsets } from "../../../../lib/raidplan/board/members";
@@ -316,7 +316,7 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
                             showNames={board.showNames !== false} showBadges={board.showBadges !== false} showRoleRings={board.showRoleRings !== false}
                             groupColors={board.groupColors} groupMarks={board.groupMarks} showSelection={false}
                             lit={preview ? [] : live} onObjectDown={preview ? undefined : startDrag}
-                            fx={state ? state.fx : undefined} focus={preview && state ? state.focus : undefined} trails={[...(state ? state.trails : []), ...hints, ...selLoops.map(loopHint), ...wizWay]} overlay={overlay}
+                            fx={state ? state.fx : undefined} focus={preview && state && !sceneEnded(scene, player.t, player.playing) ? state.focus : undefined} trails={[...(state ? state.trails : []), ...hints, ...selLoops.map(loopHint), ...wizWay]} overlay={overlay}
                         />
                         {preview && <SceneCaption scene={scene} t={player.t} />}
                         {picking && (

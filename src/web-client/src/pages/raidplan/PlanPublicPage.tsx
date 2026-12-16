@@ -20,7 +20,7 @@ import TiltSwitch from "../../components/raidplan/TiltSwitch";
 import { useTilt } from "../../hooks/useTilt";
 import ScenePlayerBar, { SceneCaption } from "../../components/raidplan/ScenePlayerBar";
 import { useScenePlayer } from "../../hooks/useScenePlayer";
-import { autoAtOf, boardAfter, boardAt, frameAt, playable } from "../../lib/raidplan/anim/scene";
+import { autoAtOf, boardAfter, boardAt, frameAt, playable, sceneEnded } from "../../lib/raidplan/anim/scene";
 import { memberOffsets } from "../../lib/raidplan/board/members";
 import StageBar from "./stage/StageBar";
 import BossStrip from "./stage/BossStrip";
@@ -188,7 +188,7 @@ export default function PlanPublicPage({ token }: { token: string }) {
     const player = useScenePlayer(scene, { autoplay: true });
     // a scene started from its step (#1188) goes back to the base formation a moment after its end; one opened from the bar stays
     const fromStep = useRef(false);
-    const sceneDone = !!scene && !scene.loop && !player.playing && scene.length > 0 && player.t >= scene.length;
+    const sceneDone = sceneEnded(scene, player.t, player.playing);
     useEffect(() => {
         if (!sceneDone || !fromStep.current) return undefined;
         const timer = window.setTimeout(() => { fromStep.current = false; setAnimId(""); }, BACK_TO_BASE_MS);
@@ -337,7 +337,7 @@ export default function PlanPublicPage({ token }: { token: string }) {
                         <PlanBoard
                             bossName={boss.name} bossIcon={boss.iconUrl} mapUrl={boss.mapUrl} maxHeight={boardHeight} frameAspect={tiltFill ? tiltFill.aspect : undefined} onAspect={onAspect}
                             tokens={drawn.tokens} slots={drawn.slots} marks={drawn.marks} zones={drawn.zones} icons={drawn.icons} objectScale={objectScale} lines={drawn.lines} texts={drawn.texts} mapOpacity={boss.mapOpacity}
-                            fx={anim ? anim.fx : undefined} focus={anim ? anim.focus : undefined} trails={anim ? anim.trails : undefined}
+                            fx={anim ? anim.fx : undefined} focus={anim && !sceneDone ? anim.focus : undefined} trails={anim ? anim.trails : undefined}
                             players={players} roster={planned} me={data.meIds} links={prefs.links && !anim ? assignmentLinks({ ...boss, places: auto ? autoPlaces(auto) : {} } as never, data.meIds, auto || null) : []} auto={auto} assignments={boss.assignments} showRings={shownFor(boss.showRings, prefs.groupRings)} groupColors={boss.groupColors} groupMarks={boss.groupMarks} focusGroup={focusGroup}
                             view={bv.view} frameRef={bv.frame} tilt={tiltView === "tilt"} fewNames={!prefs.tiltNames} namedIds={linkedUsers({ ...boss, places: auto ? autoPlaces(auto) : {} } as never, data.meIds, auto || null)} showNames={shownFor(boss.showNames, prefs.names)} showBadges={boss.showBadges !== false} showRoleRings={shownFor(boss.showRoleRings, prefs.roleRings)} highlightMe={prefs.highlight}
                         />

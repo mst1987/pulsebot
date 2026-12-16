@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RaidplanBoard, RaidplanScene } from "../../../../api";
-import { PATH_LIMITS, addFrame, addLoop, addScene, changeOf, frameSummary, insertIndex, insertPoint, loopInsertIndex, loopsOf, moveFrame, moveIn, movePoint, newLoopId, newScene, patchChange, pathOf, removeChange, removeFrame, removeLoop, removePoint, removeScene, sceneRef, setCaption, setFrameLength, setPath, updateLoop, withScene, SCENE_LIMITS } from "../sceneEdit";
+import { PATH_LIMITS, addFrame, addLoop, addScene, changeEnd, changeOf, frameSummary, insertIndex, insertPoint, loopInsertIndex, loopsOf, moveFrame, moveIn, movePoint, newLoopId, newScene, overruns, patchChange, pathOf, removeChange, removeFrame, removeLoop, removePoint, removeScene, sceneRef, setCaption, setFrameLength, setPath, updateLoop, withScene, SCENE_LIMITS } from "../sceneEdit";
+import { WARN_S } from "../scene";
 
 const scene = (): RaidplanScene => ({
     id: "s", title: "S", loop: false, length: 6, stepId: "", loops: [],
@@ -77,11 +78,36 @@ describe("changes of an object in a frame", () => {
     });
     it("a change left with nothing to change goes; removeChange takes it off", () => {
         expect(changeOf(patchChange(scene(), 1, "token:u9", { auras: ["spell_frost_frostnova"] }), 1, "token:u9")).toMatchObject({ auras: ["spell_frost_frostnova"] });
+        // "auras off" (an empty list) is a change of its own
+        expect(changeOf(patchChange(scene(), 1, "token:u9", { auras: [] }), 1, "token:u9")).toMatchObject({ auras: [] });
         let s = patchChange(scene(), 1, "slot:g1", { badge: undefined });
         expect(changeOf(s, 1, "slot:g1")).toBeUndefined();
         s = removeChange(scene(), 2, "slot:g1");
         expect(s.frames[2].changes).toEqual([]);
         expect(patchChange(scene(), 1, "mark:m", { delay: 2 }).frames[1].changes).toHaveLength(1);
+    });
+    it("a change that runs past its frame lengthens it: a later start, a longer time, the warning's arrows", () => {
+        // frame b (2..3) is 1 s long
+        const later = patchChange(scene(), 1, "token:u1", { x: 0.5, y: 0.5, delay: 0.5, dur: 1 });
+        expect(ats(later)).toEqual([0, 2, 3.5]);
+        expect(later.length).toBe(6.5);
+        expect(overruns(later, 1)).toBe(false);
+        // the warning's arrows blink WARN_S before it walks: 1 s more
+        const warned = patchChange(later, 1, "token:u1", { warn: true });
+        expect(changeEnd(changeOf(warned, 1, "token:u1")!)).toBe(1 + WARN_S + 0.5);
+        expect(ats(warned)).toEqual([0, 2, 4.5]);
+        // the last frame lengthens the scene
+        const last = patchChange(scene(), 2, "slot:g1", { dur: 4.25 });
+        expect(last.length).toBe(7.3);
+        // what fits changes nothing; the first frame never runs
+        expect(ats(patchChange(scene(), 1, "token:u1", { x: 0.5, y: 0.5, dur: 1 }))).toEqual([0, 2, 3]);
+        expect(ats(patchChange(scene(), 0, "token:u1", { x: 0.5, y: 0.5, dur: 9 }))).toEqual([0, 2, 3]);
+    });
+    it("a frame shortened on purpose keeps its length and names what runs over", () => {
+        const s = setFrameLength(scene(), 2, 1);
+        expect(s.length).toBe(4);
+        expect(overruns(s, 2)).toBe(true);
+        expect(overruns(s, 1)).toBe(false);
     });
     it("a new change in a short frame takes at most the frame", () => {
         const s = setFrameLength(scene(), 1, 0.5);

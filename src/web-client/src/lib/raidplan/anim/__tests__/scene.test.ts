@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RaidplanChange, RaidplanScene } from "../../../../api";
-import { actorsOf, boardAfter, boardAt, clock, ease, frameAt, frameLength, frameRest, lerpAngle, loopPoint, MAX_AURAS, moveHints, pathPoint, playable, positionOf, stepCrossed, WARN_S, type SceneBoard } from "../scene";
+import { actorsOf, boardAfter, boardAt, clock, ease, frameAt, frameLength, frameRest, lerpAngle, loopPoint, MAX_AURAS, moveHints, pathPoint, playable, positionOf, sceneEnded, stepCrossed, WARN_S, type SceneBoard } from "../scene";
 
 const look = { opacity: 1, hidden: false };
 const board = (): SceneBoard => ({
@@ -89,6 +89,20 @@ describe("boardAt", () => {
         const still = scene({ frames: [{ id: "a", at: 0, caption: "", changes: [ch("token:u1", { opacity: 0.5, warn: true })] }] });
         expect(boardAt(board(), still, 0.5).fx).toEqual({});
         expect(frameRest(still, 0)).toBe(1);
+    });
+    it("a switch of a warn change counts from its arrows: a later frame's badge still wins over it", () => {
+        // frame b at 1: walks with a warning (arrows from 1, walk from 2) and sets badge a; frame c at 1.5 sets badge b
+        const sc = scene({
+            frames: [
+                { id: "a", at: 0, caption: "", changes: [] },
+                { id: "b", at: 1, caption: "", changes: [ch("token:u1", { x: 0.1, y: 0.5, warn: true, badge: "spell_a" })] },
+                { id: "c", at: 1.5, caption: "", changes: [ch("token:u1", { badge: "spell_b", dur: 0 })] },
+            ],
+        });
+        expect(boardAt(board(), sc, 1.2).fx["token:u1"].badge).toBe("spell_a");
+        expect(boardAt(board(), sc, 1.7).fx["token:u1"].badge).toBe("spell_b");
+        // sorted by the walk's start (2) badge a would come back here
+        expect(boardAt(board(), sc, 2.5).fx["token:u1"].badge).toBe("spell_b");
     });
     it("stepCrossed names the start of a later frame the time runs over, not the first one and not on a jump back", () => {
         expect(stepCrossed(bloodboil, 1.9, 2.05)).toBe(2);
@@ -301,5 +315,18 @@ describe("actorsOf: who a step puts in focus", () => {
         expect(boardAfter(board(), s, 1).focus).toEqual(actorsOf(s, 1));
         expect(boardAt(board(), s, 1.5).focus).toEqual(actorsOf(s, 1));
         expect(boardAt(board(), null, 0).focus).toEqual([]);
+    });
+});
+
+describe("sceneEnded: the end picture has no focus", () => {
+    const s = scene({ length: 4, frames: [{ id: "f0", at: 0, caption: "", changes: [] }, { id: "f1", at: 1, caption: "", changes: [ch("token:u1", { x: 0.4, y: 0.4 })] }] });
+    it("is over only when a scene that does not loop stands still at its end", () => {
+        expect(sceneEnded(s, 4, false)).toBe(true);
+        expect(sceneEnded(s, 5, false)).toBe(true);
+        expect(sceneEnded(s, 4, true)).toBe(false);
+        expect(sceneEnded(s, 3.9, false)).toBe(false);
+        expect(sceneEnded({ ...s, loop: true }, 4, false)).toBe(false);
+        expect(sceneEnded({ ...s, length: 0 }, 0, false)).toBe(false);
+        expect(sceneEnded(null, 4, false)).toBe(false);
     });
 });

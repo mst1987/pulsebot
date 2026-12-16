@@ -1562,6 +1562,9 @@
             "badgeOn": "gets {name}",
             "anIcon": "an icon",
             "badgeOff": "loses the debuff",
+            "aurasOne": "gets 1 buff/debuff",
+            "aurasOn": "gets {n} buffs/debuffs",
+            "aurasOff": "loses their buffs/debuffs",
             "pulseOn": "pulses",
             "pulseOff": "stops pulsing",
             "hide": "disappears",
@@ -1580,8 +1583,10 @@
             "takes": "{s} s",
             "points": "via {n} points",
             "at": "from {s} s",
-            "round": "one round {s} s"
+            "round": "one round {s} s",
+            "late": "runs past the step's end"
         },
+        "lateTip": "The next step starts before this is done. Lengthen the step or shorten the time.",
         "whatHappens": "What happens in this step",
         "nothingYet": "Nothing happens in this step yet. Add something with \"+ Action\" or drag an object on the map.",
         "editAction": "Edit: {what}",

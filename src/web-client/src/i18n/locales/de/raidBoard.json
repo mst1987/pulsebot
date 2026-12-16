@@ -1562,6 +1562,9 @@
             "badgeOn": "bekommt {name}",
             "anIcon": "ein Symbol",
             "badgeOff": "verliert den Debuff",
+            "aurasOne": "bekommt 1 Buff/Debuff",
+            "aurasOn": "bekommt {n} Buffs/Debuffs",
+            "aurasOff": "verliert seine Buffs/Debuffs",
             "pulseOn": "pulsiert",
             "pulseOff": "hört auf zu pulsieren",
             "hide": "verschwindet",
@@ -1580,8 +1583,10 @@
             "takes": "{s} s",
             "points": "über {n} Wegpunkte",
             "at": "ab {s} s",
-            "round": "eine Runde {s} s"
+            "round": "eine Runde {s} s",
+            "late": "läuft über das Taktende"
         },
+        "lateTip": "Der nächste Takt beginnt, bevor das hier fertig ist. Takt verlängern oder Zeit kürzen.",
         "whatHappens": "Was passiert in diesem Takt",
         "nothingYet": "In diesem Takt passiert noch nichts. Lege mit „+ Aktion“ etwas an oder ziehe ein Objekt auf der Karte.",
         "editAction": "Ändern: {what}",

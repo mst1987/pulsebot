@@ -24,6 +24,8 @@ const { str } = require("../../utils/text");
 const { newId } = require("../../utils/ids");
 
 const LIMITS = { scenes: 8, frames: 24, changes: 60, loops: 12, path: 16, loopPath: 24, title: 60, caption: 120, seconds: 600, step: 60, auras: 3 };
+/** How many entries of a sent auras list are read at all (the rest is ignored before any work): room for doubles and junk. */
+const AURAS_READ = 16;
 const EASES = ["inout", "linear", "in", "out"];
 const OBJ_KINDS = ["token", "slot", "icon", "mark", "zone", "line", "text"];
 const OBJ_REF = /^(token|slot|icon|mark|zone|line|text):([\w-]{1,40})$/;
@@ -86,7 +88,8 @@ function cleanChange(raw, refs) {
     }
     if (Array.isArray(o.auras)) {
         // further buffs / debuffs beside the badge; [] takes them off
-        out.auras = [...new Set(o.auras.map((a) => str(a).toLowerCase()).filter((a) => ICON_NAME.test(a)))].slice(0, LIMITS.auras);
+        // a huge list is cut before any work on it; then cleaned, without doubles, at most LIMITS.auras
+        out.auras = [...new Set(o.auras.slice(0, AURAS_READ).map((a) => str(a).toLowerCase()).filter((a) => ICON_NAME.test(a)))].slice(0, LIMITS.auras);
     }
     if (Object.keys(out).length === 1) return null;
     // "show the direction first": only a movement can blink its arrows before it starts

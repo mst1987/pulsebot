@@ -191,6 +191,7 @@
 .rp-act-sentence { font-size: 14px; line-height: 1.3; }
 .rp-act-meta { display: flex; flex-wrap: wrap; gap: 4px; }
 .rp-act-meta span { padding: 1px 7px; border-radius: 3px; background: var(--panel); color: var(--muted); font-size: var(--fs-label); font-weight: 700; }
+.rp-act-meta .rp-act-late { background: var(--rp-warn); color: var(--rp-warn-ink); }
 .rp-act-edit { display: flex; flex-direction: column; gap: 8px; padding: 6px 10px 10px; border-top: 1px solid var(--line); }
 .rp-anim-addact { align-self: stretch; justify-content: center; }
 

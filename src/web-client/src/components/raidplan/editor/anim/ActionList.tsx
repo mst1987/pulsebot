@@ -3,7 +3,8 @@ import { Pencil, Route, Trash2 } from "lucide-react";
 import type { RaidplanEase, RaidplanLoop, RaidplanScene } from "../../../../api";
 import { buttonClass } from "../../../ui/Button";
 import Switch from "../../../ui/form/Switch";
-import { EASES, PATH_LIMITS, patchChange, removeLoop, setPath, updateLoop, valueAfter, BADGE_PRESETS } from "../../../../lib/raidplan/anim/sceneEdit";
+import { frameLength } from "../../../../lib/raidplan/anim/scene";
+import { changeEnd, EASES, PATH_LIMITS, patchChange, removeLoop, setPath, updateLoop, valueAfter, BADGE_PRESETS } from "../../../../lib/raidplan/anim/sceneEdit";
 import { removePart, type ActionPart, type Actor } from "../../../../lib/raidplan/anim/sceneActions";
 import { BadgePicker, LoopEditor, Row, Stepper } from "./AnimParts";
 import type { Draw } from "./AnimWorkspace";
@@ -50,7 +51,11 @@ export default function ActionList({ scene, frame, parts, loops, index, canWrite
             if (!icon) return lost && BADGE_PRESETS.includes(lost) ? t("raidBoard.anim.act.badgeLost", { name: t(`raidBoard.anim.preset.${lost}`) }) : t("raidBoard.anim.act.badgeOff");
             return t("raidBoard.anim.act.badgeOn", { name: BADGE_PRESETS.includes(icon) ? t(`raidBoard.anim.preset.${icon}`) : t("raidBoard.anim.act.anIcon") });
         }
-        if (p.part === "pulse") return t(p.value ? "raidBoard.anim.act.pulseOn" : "raidBoard.anim.act.pulseOff");
+        if (p.part === "auras") {
+            const n = Array.isArray(p.value) ? p.value.length : 0;
+            return n ? t(n === 1 ? "raidBoard.anim.act.aurasOne" : "raidBoard.anim.act.aurasOn", { n }) : t("raidBoard.anim.act.aurasOff");
+        }
+        if (p.part === "pulse") return t(p.value ?"raidBoard.anim.act.pulseOn" : "raidBoard.anim.act.pulseOff");
         if (p.part === "hidden") return t(p.value ? "raidBoard.anim.act.hide" : "raidBoard.anim.act.show");
         if (p.part === "rotation") return t("raidBoard.anim.act.turn", { deg: Number(p.value) });
         if (p.part === "opacity") return t("raidBoard.anim.act.opacity", { n: Math.round(Number(p.value) * 100) });
@@ -59,7 +64,7 @@ export default function ActionList({ scene, frame, parts, loops, index, canWrite
     const meta = (p: ActionPart): string[] => {
         const c = p.change;
         const out = frame === 0 ? [t("raidBoard.anim.when.start")] : [c.delay > 0 ? t("raidBoard.anim.when.after", { s: s1(c.delay) }) : t("raidBoard.anim.when.now")];
-        if (frame > 0 && p.part !== "badge" && p.part !== "pulse") out.push(t("raidBoard.anim.when.takes", { s: s1(c.dur) }), t(`raidBoard.anim.easeName.${c.ease}`));
+        if (frame > 0 && p.part !== "badge" && p.part !== "auras" && p.part !== "pulse") out.push(t("raidBoard.anim.when.takes", { s: s1(c.dur) }), t(`raidBoard.anim.easeName.${c.ease}`));
         if (p.part === "move" && p.points > 0) out.push(t("raidBoard.anim.when.points", { n: p.points }));
         return out;
     };
@@ -85,7 +90,10 @@ export default function ActionList({ scene, frame, parts, loops, index, canWrite
                                 {avatar(p.obj)}
                                 <span className="rp-act-text">
                                     <span className="rp-act-sentence"><strong>{nameOf(p.obj)}</strong> {sentence(p)}</span>
-                                    <span className="rp-act-meta">{meta(p).map((m) => <span key={m}>{m}</span>)}</span>
+                                    <span className="rp-act-meta">
+                                        {meta(p).map((m) => <span key={m}>{m}</span>)}
+                                        {frame > 0 && changeEnd(c) > frameLength(scene, frame) && <span className="rp-act-late" data-tip={t("raidBoard.anim.lateTip")}>{t("raidBoard.anim.when.late")}</span>}
+                                    </span>
                                 </span>
                             </button>
                             {canWrite && (

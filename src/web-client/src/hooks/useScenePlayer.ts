@@ -44,29 +44,37 @@ export function useScenePlayer(scene: RaidplanScene | null, { autoplay = false }
     const length = scene ? scene.length : 0;
     const tRef = useRef(0);
     tRef.current = t;
+    // real time until which the player holds at a step's start (0: not holding); shared with seek / toFrame, which end a hold
+    const holdUntil = useRef(0);
+    // a jump to a step's start (toFrame): the next tick holds there too, as if the time had run into it
+    const holdNext = useRef(false);
 
     useEffect(() => {
         setT(0);
         setLoop(!!scene && scene.loop);
         setPlaying(!!scene && autoplay);
+        holdUntil.current = 0;
+        holdNext.current = false;
     }, [scene ? scene.id : "", autoplay]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
         if (!playing || !scene || length <= 0) return undefined;
         let last = 0;
         let raf = 0;
-        // real time until which the player holds at a step's start (0: not holding)
-        let holdUntil = 0;
         const tick = (now: number) => {
             const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
             last = now;
-            if (holdUntil) {
-                if (now < holdUntil) { raf = window.requestAnimationFrame(tick); return; }
-                holdUntil = 0;
+            if (holdNext.current) {
+                holdNext.current = false;
+                if (!still) holdUntil.current = now + STEP_HOLD_S * 1000;
+            }
+            if (holdUntil.current) {
+                if (now < holdUntil.current) { raf = window.requestAnimationFrame(tick); return; }
+                holdUntil.current = 0;
             }
             let next = tRef.current + dt * speed;
             const step = still ? null : stepCrossed(scene, tRef.current, next);
-            if (step !== null) { next = step; holdUntil = now + STEP_HOLD_S * 1000; }
+            if (step !== null) { next = step; holdUntil.current = now + STEP_HOLD_S * 1000; }
             if (next >= length) {
                 if (loop) next %= length;
                 else { setT(length); setPlaying(false); return; }
@@ -85,10 +93,19 @@ export function useScenePlayer(scene: RaidplanScene | null, { autoplay = false }
     }, [length]);
     const pause = useCallback(() => setPlaying(false), []);
     const toggle = useCallback(() => (playing ? pause() : play()), [playing, play, pause]);
-    const seek = useCallback((v: number) => setT(Math.max(0, Math.min(length, v))), [length]);
+    // scrubbing ends a hold: the time goes on from where it was put
+    const seek = useCallback((v: number) => {
+        holdUntil.current = 0;
+        holdNext.current = false;
+        setT(Math.max(0, Math.min(length, v)));
+    }, [length]);
+    // a jump to a step (not the first): it gets its rest moment once it plays, like a step the time runs into
     const toFrame = useCallback((k: number) => {
         if (!scene || scene.frames.length === 0) return;
         const i = Math.max(0, Math.min(scene.frames.length - 1, k));
+        holdUntil.current = 0;
+        holdNext.current = i > 0;
+        tRef.current = scene.frames[i].at;
         setT(scene.frames[i].at);
     }, [scene]);
     return { t, playing, speed, loop, still, play, pause, toggle, seek, toFrame, setSpeed, setLoop };

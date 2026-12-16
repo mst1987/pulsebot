@@ -126,9 +126,9 @@ export function direction(from: Pt, to: Pt): Dir {
     return DIRS[(Math.round(a / (Math.PI / 4)) + 8) % 8];
 }
 
-export type PartKind = "move" | "badge" | "pulse" | "hidden" | "rotation" | "opacity" | "scale";
+export type PartKind = "move" | "badge" | "auras" | "pulse" | "hidden" | "rotation" | "opacity" | "scale";
 /** One readable part of what a frame does: an actor, what (move / badge / …) and its value, and the change it is part of. */
-export type ActionPart = { obj: string; part: PartKind; dir: Dir; points: number; value: string | number | boolean | undefined; change: RaidplanChange };
+export type ActionPart = { obj: string; part: PartKind; dir: Dir; points: number; value: string | number | boolean | string[] | undefined; change: RaidplanChange };
 
 /** What frame k does, part by part in the order of its changes; `fromOf` = where an actor stood before the frame (for the way it goes). */
 export function frameParts(scene: RaidplanScene, k: number, fromOf: (ref: string) => Pt | null): ActionPart[] {
@@ -142,6 +142,8 @@ export function frameParts(scene: RaidplanScene, k: number, fromOf: (ref: string
             out.push({ ...base, part: "move", dir: from ? direction(from, { x: c.x, y: c.y }) : "", points: (c.path || []).length });
         }
         if (c.badge !== undefined) out.push({ ...base, part: "badge", value: c.badge });
+        // auras ([] = they come off): the sheet sets them, the editor shows and removes them
+        if (c.auras !== undefined) out.push({ ...base, part: "auras", value: c.auras });
         if (c.pulse !== undefined) out.push({ ...base, part: "pulse", value: c.pulse });
         if (c.hidden !== undefined) out.push({ ...base, part: "hidden", value: c.hidden });
         if (c.rotation !== undefined) out.push({ ...base, part: "rotation", value: c.rotation });
@@ -152,7 +154,7 @@ export function frameParts(scene: RaidplanScene, k: number, fromOf: (ref: string
 }
 
 /** The fields a part of a change stands for (taking the part off takes these off). */
-const PART_FIELDS: Record<PartKind, (keyof RaidplanChange)[]> = { move: ["x", "y", "path", "warn"], badge: ["badge"], pulse: ["pulse"], hidden: ["hidden"], rotation: ["rotation"], opacity: ["opacity"], scale: ["scale"] };
+const PART_FIELDS: Record<PartKind, (keyof RaidplanChange)[]> = { move: ["x", "y", "path", "warn"], badge: ["badge"], auras: ["auras"], pulse: ["pulse"], hidden: ["hidden"], rotation: ["rotation"], opacity: ["opacity"], scale: ["scale"] };
 /** The scene without one part of an actor's change in frame k (a change left with nothing goes). */
 export function removePart(scene: RaidplanScene, k: number, obj: string, part: PartKind): RaidplanScene {
     const patch: Partial<RaidplanChange> = {};

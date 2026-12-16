@@ -103,6 +103,24 @@ describe("a frame as readable parts", () => {
         expect(changeOf(noMove, 1, "slot:g3")!.x).toBeUndefined();
         expect(changeOf(removePart(removePart(noMove, 1, "slot:g3", "badge"), 1, "slot:g3", "pulse"), 1, "slot:g3")).toBeUndefined();
     });
+    it("lists auras as a part, \"auras off\" ([]) too, and takes them off on their own", () => {
+        const s = scene({ frames: [scene().frames[0], { id: "b", at: 2, caption: "", changes: [
+            { obj: "slot:g3", x: 0.2, y: 0.9, auras: [], delay: 0, dur: 1, ease: "inout" },
+            { obj: "icon:boss", auras: ["spell_fire_felfire", "spell_frost_frostbolt02"], delay: 0, dur: 0, ease: "inout" },
+        ] }] });
+        const parts = frameParts(s, 1, () => null);
+        expect(parts.map((p) => [p.obj, p.part, p.value])).toEqual([
+            ["slot:g3", "move", undefined],
+            ["slot:g3", "auras", []],
+            ["icon:boss", "auras", ["spell_fire_felfire", "spell_frost_frostbolt02"]],
+        ]);
+        // taking the walk off keeps "auras off": an empty list still changes something
+        expect(changeOf(removePart(s, 1, "slot:g3", "move"), 1, "slot:g3")).toMatchObject({ auras: [] });
+        // taking the auras off leaves the walk; the last part takes the change with it
+        expect(changeOf(removePart(s, 1, "slot:g3", "auras"), 1, "slot:g3")).toMatchObject({ x: 0.2, y: 0.9 });
+        expect(changeOf(removePart(s, 1, "slot:g3", "auras"), 1, "slot:g3")!.auras).toBeUndefined();
+        expect(changeOf(removePart(s, 1, "icon:boss", "auras"), 1, "icon:boss")).toBeUndefined();
+    });
     it("lists the loops that start in a frame and knows who acts there", () => {
         const loop = (id: string, from: number) => ({ id, obj: "slot:g3", path: [[0, 0], [1, 1]] as [number, number][], closed: true, period: 10, from, to: 0, trail: false });
         const s = scene({ loops: [loop("a", 0.5), loop("b", 2), loop("c", 5)] });
