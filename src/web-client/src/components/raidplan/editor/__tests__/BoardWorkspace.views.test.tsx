@@ -134,7 +134,7 @@ describe("the view 'Karte'", () => {
         expect(screen.queryByRole("menu")).toBeNull();
         fireEvent.click(screen.getByRole("button", { name: "Ansicht" }));
         const view = screen.getByRole("dialog", { name: "Ansicht" });
-        for (const label of [/Elemente zum Ziehen/, /Besetzung über der Karte/, /Auswahlmodus/, /Sheet-Vorschau/, /Namen zeigen/]) {
+        for (const label of [/Elemente zum Ziehen/, /Besetzung über der Karte/, /Auswahlmodus/, /Sheet-Vorschau/, /^Namen zeigen/, /Alle Namen zeigen/]) {
             expect(within(view).getByRole("switch", { name: label })).toBeTruthy();
         }
         // the map's own switch moved out of the menu, next to the zoom

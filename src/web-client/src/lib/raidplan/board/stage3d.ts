@@ -180,6 +180,27 @@ export function modelPxPerYard(m: ModelMeta): number {
     return m.height && m.height > 0 && m.size ? Math.max(1, m.size.height - 4) / m.height : 1;
 }
 
+/** Up to this height (yards) a model is drawn true to scale. */
+export const FIGURE_TRUE_YD = 4;
+/** No model is drawn taller than this (yards): a dragon of 36 yd or a titan of 72 yd would cover the whole board. */
+export const FIGURE_MAX_YD = 8;
+/** How softly the height above FIGURE_TRUE_YD approaches FIGURE_MAX_YD (yards): 12 yd is shown as about 7, 18 yd as about 7.6. */
+const FIGURE_SOFT_YD = 6;
+/** A boss stands a little taller than his adds (before the cap, so the largest bosses still end at FIGURE_MAX_YD). */
+export const FIGURE_BOSS = 1.15;
+
+/**
+ * The height (yards) a model of `realYd` is drawn with, the same in the editor and the read view: true to scale up to FIGURE_TRUE_YD, above it
+ * damped towards FIGURE_MAX_YD - a taller model always stays taller. A boss is lifted by FIGURE_BOSS first.
+ */
+export function shownHeight(realYd: number, boss = false): number {
+    if (!(realYd > 0)) return 0;
+    const h = realYd * (boss ? FIGURE_BOSS : 1);
+    if (h <= FIGURE_TRUE_YD) return h;
+    const room = FIGURE_MAX_YD - FIGURE_TRUE_YD;
+    return FIGURE_TRUE_YD + room * (1 - Math.exp(-(h - FIGURE_TRUE_YD) / FIGURE_SOFT_YD));
+}
+
 /** How a figure stands on the board: a sprite of the rendered model, or the portrait on a stand when there is none. */
 export type Figure = { kind: "sprite"; url: string; w: number; h: number; fx: number; fy: number } | { kind: "portrait" };
 
@@ -190,7 +211,10 @@ export function figureOf(iconKey: string, models: Record<string, ModelMeta>, ico
     if (!m || !m.size) return { kind: "portrait" };
     const dirs = m.dirs && m.dirs > 0 ? m.dirs : 8;
     const dir = dirs >= 8 ? spriteDir(angle) : 0;
-    const k = (iconPx * 0.5) / modelPxPerYard(m);
+    const perYard = modelPxPerYard(m);
+    // the model's true height, damped for the board (shownHeight): a 72 yd titan must not cover the map
+    const realYd = m.height && m.height > 0 ? m.height : Math.max(1, m.size.height - 4) / perYard;
+    const k = ((iconPx * 0.5) / perYard) * (shownHeight(realYd, key.startsWith("boss-")) / realYd);
     const foot = m.foot || { x: m.size.width / 2, y: m.size.height };
     const v = m.v !== undefined && m.v !== null ? `?v=${encodeURIComponent(String(m.v))}` : "";
     return { kind: "sprite", url: `/rp-model/${key}/${dir}.png${v}`, w: m.size.width * k, h: m.size.height * k, fx: foot.x * k, fy: foot.y * k };

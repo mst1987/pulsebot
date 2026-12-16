@@ -558,6 +558,28 @@ function linkPlayer(board: RaidplanBoard, kind: string, ref: string): string {
 }
 
 /**
+ * The raiders a viewer's own tasks tie him to (docs/raidplan/stage3d.md "Names"): everyone of a row he is part of - its other assignees (the
+ * second tank of his tank row) and the raiders it targets (the tank he heals, the player he dispels) - and, the other way round, the
+ * assignees of a row that targets him. A group or a class as a target is no person and names nobody. Without `me`: nobody.
+ */
+export function linkedUsers(board: RaidplanBoard, me: string[] = [], plan: AutoPlan | null = null): string[] {
+    if (me.length === 0) return [];
+    const out = new Set<string>();
+    for (const a of board.assignments || []) {
+        const who = (a.assignees || []).map((r, j) => {
+            const p = r.split(":");
+            const auto = plan ? plan.tanks.find((x) => x.rowId === a.id && x.j === j + 1) : undefined;
+            return auto && auto.userId ? auto.userId : linkPlayer(board, p[0] === "slot" ? "slot" : "user", p[0] === "slot" ? `${p[1]}:${p[2]}` : p[1]);
+        });
+        const targets = (a.targets || []).map((tg) => linkPlayer(board, tg.kind, tg.ref));
+        const all = [...who, ...targets].filter(Boolean);
+        if (all.some((u) => me.indexOf(u) >= 0)) all.forEach((u) => out.add(u));
+    }
+    me.forEach((u) => out.delete(u));
+    return [...out];
+}
+
+/**
  * The thin lines of the rows on the map, one per assignee and target whose two ends are ON THE MAP, coloured by the row's type: a healer to what
  * he heals, a tank to the mob he tanks, a kicker / a hunter / a warlock to his target. `plan` = what the auto placement put on the map (the tanks
  * of the tank rows and the raiders of the task rows at their auto places, the auto mobs): an assignee the plan places starts at his place there,

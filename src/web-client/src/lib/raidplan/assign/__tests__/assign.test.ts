@@ -195,6 +195,26 @@ describe("lines on the map", () => {
     });
 });
 
+describe("raiders tied to the viewer's tasks (linkedUsers)", () => {
+    const b = board({
+        slots: [slot("tank", 1, "t1", 0.1, 0.1), slot("tank", 2, "t2", 0.2, 0.1), slot("healer", 1, "h1", 0.3, 0.1)],
+        assignments: [
+            { id: "tk", type: "tank", assignees: ["slot:tank:1", "slot:tank:2"], targets: [{ kind: "mob", ref: "b:boss" }], note: "", suggested: false },
+            { id: "hl", type: "heal", assignees: ["slot:healer:1"], targets: [{ kind: "slot", ref: "tank:1" }, { kind: "group", ref: "1" }], note: "", suggested: false },
+            { id: "dp", type: "dispel", assignees: ["user:d1"], targets: [{ kind: "player", ref: "x1" }], note: "", suggested: false },
+        ],
+    });
+    it("names the partner of a row, its target, and who targets the viewer - a group names nobody", () => {
+        expect(lib.linkedUsers(b, ["t1"]).sort()).toEqual(["h1", "t2"]);
+        expect(lib.linkedUsers(b, ["h1"])).toEqual(["t1"]);
+        expect(lib.linkedUsers(b, ["x1"])).toEqual(["d1"]);
+    });
+    it("nobody without a viewer or a task", () => {
+        expect(lib.linkedUsers(b, [])).toEqual([]);
+        expect(lib.linkedUsers(b, ["zz"])).toEqual([]);
+    });
+});
+
 describe("wiring and texts", () => {
     it("has every type and picker text in both languages", () => {
         for (const file of [deBoard, enBoard]) {

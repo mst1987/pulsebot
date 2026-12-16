@@ -38,7 +38,7 @@ export function ZoomControls({ view, zoomIn, zoomOut, fit, actual, hand, setHand
  * the board, so the read view looks the same. With `label` it is the tool row's "Ansicht ▾" (a labelled button), and `extra` puts the
  * editor's own switches (elements, selection mode, sheet preview, map on / off …) at the top of the same pop-up.
  */
-export function ViewOptions({ board, canWrite, edit, prefs, setPref, links, onLinks, label, extra, tilt = false }: { board: RaidplanBoard; canWrite: boolean; edit: (fn: (b: RaidplanBoard) => RaidplanBoard, merge?: boolean) => void; prefs: ViewPrefs; setPref: (p: Partial<ViewPrefs>) => void; links: boolean; onLinks: (on: boolean) => void; label?: string; extra?: ReactNode; tilt?: boolean }) {
+export function ViewOptions({ board, canWrite, edit, prefs, setPref, links, onLinks, label, extra }: { board: RaidplanBoard; canWrite: boolean; edit: (fn: (b: RaidplanBoard) => RaidplanBoard, merge?: boolean) => void; prefs: ViewPrefs; setPref: (p: Partial<ViewPrefs>) => void; links: boolean; onLinks: (on: boolean) => void; label?: string; extra?: ReactNode; tilt?: boolean }) {
     const t = useT();
     const [open, setOpen] = useState(false);
     const box = useRef<HTMLDivElement>(null);
@@ -76,7 +76,7 @@ export function ViewOptions({ board, canWrite, edit, prefs, setPref, links, onLi
                     {local(t("raidBoard.view.selection"), prefs.selection, (v) => setPref({ selection: v }), <BoxSelect size={15} aria-hidden="true" />)}
                     {local(t("raidBoard.view.links"), links, onLinks, <Link2 size={15} aria-hidden="true" />)}
                     {local(t("raidBoard.view.minimap"), prefs.minimap, (v) => setPref({ minimap: v }), <MapIcon size={15} aria-hidden="true" />)}
-                    {tilt && board.showNames !== false && local(t("raidBoard.view.allNames"), prefs.tiltNames, (v) => setPref({ tiltNames: v }), <Type size={15} aria-hidden="true" />)}
+                    {board.showNames !== false && local(t("raidBoard.view.allNames"), prefs.tiltNames, (v) => setPref({ tiltNames: v }), <Type size={15} aria-hidden="true" />)}
                 </div>
             )}
         </div>
@@ -84,7 +84,7 @@ export function ViewOptions({ board, canWrite, edit, prefs, setPref, links, onLi
 }
 
 /** The read view's small view menu: what one viewer wants to see (remembered in this browser); it can only hide more than the plan shows. */
-export function SheetViewMenu({ prefs, setPref, hasLinks, tilt = false }: { prefs: ViewPrefs; setPref: (p: Partial<ViewPrefs>) => void; hasLinks: boolean; tilt?: boolean }) {
+export function SheetViewMenu({ prefs, setPref, hasLinks }: { prefs: ViewPrefs; setPref: (p: Partial<ViewPrefs>) => void; hasLinks: boolean; tilt?: boolean }) {
     const t = useT();
     const [open, setOpen] = useState(false);
     const box = useRef<HTMLSpanElement>(null);
@@ -99,7 +99,7 @@ export function SheetViewMenu({ prefs, setPref, hasLinks, tilt = false }: { pref
                 <div className="rp-viewopts-pop rp-sheetview-pop" role="dialog" aria-label={t("raidBoard.view.menu")}>
                     <span className="rp-kicker">{t("raidBoard.view.menu")}</span>
                     {row(t("raidBoard.view.names"), prefs.names, (v) => setPref({ names: v }), <Type size={15} aria-hidden="true" />)}
-                    {tilt && prefs.names && row(t("raidBoard.view.allNames"), prefs.tiltNames, (v) => setPref({ tiltNames: v }), <Type size={15} aria-hidden="true" />)}
+                    {prefs.names && row(t("raidBoard.view.allNames"), prefs.tiltNames, (v) => setPref({ tiltNames: v }), <Type size={15} aria-hidden="true" />)}
                     {row(t("raidBoard.view.roleRings"), prefs.roleRings, (v) => setPref({ roleRings: v }), <CircleUser size={15} aria-hidden="true" />)}
                     {row(t("raidBoard.view.groupRings"), prefs.groupRings, (v) => setPref({ groupRings: v }), <CircleDashed size={15} aria-hidden="true" />)}
                     {row(t("raidBoard.view.mine"), prefs.highlight, (v) => setPref({ highlight: v }), <Star size={15} aria-hidden="true" />)}

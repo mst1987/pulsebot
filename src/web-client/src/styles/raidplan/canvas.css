@@ -124,6 +124,16 @@
 .rp-canvas .rp-token.is-noname .rp-token-name { display: none; }
 .rp-canvas .rp-token .rp-ico { border-width: calc(var(--rp-s, 38px) * .079); }
 .rp-canvas .rp-token-me { top: calc(var(--rp-s, 38px) * -.9); padding: calc(var(--rp-s, 38px) * .026) calc(var(--rp-s, 38px) * .18); font-size: calc(var(--rp-s, 38px) * .29); }
+/* where a raider's name plate goes (PlanBoard nameCls, lib/raidplan/board/nameLabels.ts): the first side of the disc that covers no boss, add,
+   label or other plate - above, below, right, left; "rp-nm-hover" = not wanted (few names) or no free side: the name only on hover */
+.rp-canvas .rp-token.rp-nm-above > .rp-token-name { top: auto; bottom: calc(var(--rp-s, 38px) * .58); }
+.rp-canvas .rp-token.rp-nm-right > .rp-token-name { top: 0; bottom: auto; left: calc(var(--rp-s, 38px) * .55); transform: translateY(-50%); }
+.rp-canvas .rp-token.rp-nm-left > .rp-token-name { top: 0; bottom: auto; left: auto; right: calc(var(--rp-s, 38px) * .55); transform: translateY(-50%); }
+.rp-canvas .rp-token.rp-nm-hover:not(:hover) > .rp-token-name { display: none; }
+.rp-canvas .rp-token.rp-nm-hover:hover { z-index: 100006; }
+/* the viewer's own plate is marked by an accent ring instead of the "you" pill that would sit where the plate is */
+.rp-canvas .rp-token.is-me:is(.rp-nm-above, .rp-nm-below, .rp-nm-right, .rp-nm-left) > .rp-token-me { display: none; }
+.rp-canvas .rp-token.is-me:is(.rp-nm-above, .rp-nm-below, .rp-nm-right, .rp-nm-left) > .rp-token-name { box-shadow: 0 0 0 1.5px var(--accent); }
 /* the group badge sits at the icon's upper right: the name hangs below the icon, so the two never meet */
 /* the group badge (#511): ONE placement for every token kind - a child of the zero-size anchor, centred near the icon's upper right corner; its size, digit and rim come from lib/raidplan/board/labelScale.ts badgeMetrics (a share of the icon with floor and ceiling) */
 .rp-canvas .rp-token > .rp-token-gbadge { left: calc(var(--rp-s, 38px) * .42 - var(--rp-badge, 19px) / 2); top: calc(var(--rp-s, 38px) * -.42 - var(--rp-badge, 19px) / 2); right: auto; bottom: auto; min-width: var(--rp-badge, 19px); height: var(--rp-badge, 19px); padding: 0 calc(var(--rp-badge, 19px) * .18); border-radius: calc(var(--rp-badge, 19px) / 2); border-width: var(--rp-bb, 1px); border-color: var(--rp-icon-outline); box-shadow: 0 0 calc(var(--rp-badge, 19px) * .2) var(--rp-text-halo); font-size: var(--rp-bf, 11px); line-height: calc(var(--rp-badge, 19px) - 2 * var(--rp-bb, 1px)); }

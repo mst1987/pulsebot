@@ -79,9 +79,9 @@
 }
 /* an animation puts auras on the raider: the plate moves above their row (auraSize: a third of the disc, at least 10px, plus the gap) */
 .rp-board.is-tilt .rp-canvas .rp-token.is-auras { --rp-aura-up: calc(max(10px, var(--rp-s, 38px) / 4) + 3px); }
-/* few names: a raider's name only on hover, for the selection, the lit actors and the viewer himself */
-.rp-board.is-tilt.is-fewnames .rp-token:not(.rp-iconobj):not(:hover):not(.is-selected):not(.is-me):not(.rp-lit) .rp-token-name { display: none; }
-.rp-board.is-tilt.is-fewnames .rp-token:not(.rp-iconobj):is(:hover, .is-selected, .is-me, .rp-lit) { z-index: 100006; }
+/* the plate's side (canvas.css "rp-nm-"): above is the default here; below hangs under the disc, right and left beside its centre */
+.rp-board.is-tilt .rp-canvas .rp-token.rp-nm-below:not(.rp-iconobj) > .rp-token-name { top: calc(var(--rp-s, 38px) * .5 + 2px); bottom: auto; }
+.rp-board.is-tilt .rp-canvas .rp-token:is(.rp-nm-right, .rp-nm-left):not(.rp-iconobj) > .rp-token-name { top: 0; bottom: auto; }
 
 /* the "Oben | Schräg" switch */
 .rp-tiltseg { display: inline-flex; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel2); }

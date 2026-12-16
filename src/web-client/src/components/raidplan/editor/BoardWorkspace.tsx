@@ -29,7 +29,7 @@ import Besetzung from "./assign/Besetzung";
 import MobsBar from "./assign/MobsBar";
 import AssignRosterModal from "./assign/AssignRosterModal";
 import { expandClassRefs } from "../../../lib/raidplan/assign/classRefs";
-import { assignmentLinks, bossIconOf, scopeOf, sectionMobs as sectionMobsOf } from "../../../lib/raidplan/assign/assign";
+import { assignmentLinks, bossIconOf, linkedUsers, scopeOf, sectionMobs as sectionMobsOf } from "../../../lib/raidplan/assign/assign";
 import { NO_AUTO, boardPxOf, toBoardPoint, type Menu } from "./workspace/types";
 import { useMapSize } from "./workspace/useMapSize";
 import { useBoardSelection, useSelectionEdits } from "./workspace/useBoardSelection";
@@ -172,6 +172,8 @@ export default function BoardWorkspace({
     // a raider the tank rows put on the map is placed (not in the list, not in his group ring)
     const missing = useMemo(() => unplaced(roster, { ...board, autoUsers: auto.users }), [roster, board, auto]);
     const links = useMemo(() => (showLinks ? assignmentLinks({ ...board, assignments: filledRows, places: autoPlaces(auto) }, me || [], auto) : []), [showLinks, board, filledRows, me, auto]);
+    // the raiders the viewer's own tasks tie him to keep their name plate with few names (PlanBoard namedIds)
+    const namedIds = useMemo(() => linkedUsers({ ...board, assignments: filledRows, places: autoPlaces(auto) }, me || [], auto), [board, filledRows, me, auto]);
     // where the objects of the tank rows stand now: handed to the selection code (rubber band, Ctrl+A, moving / scaling / aligning a selection)
     // as the transient `autoAt`, and taken off again before the board is kept
     const autoAt = useMemo(() => {
@@ -377,7 +379,7 @@ export default function BoardWorkspace({
             {onAnimView && !noMap && (
                 <AnimWorkspace
                     boss={boss} board={board} edit={edit} players={players} roster={roster} rows={filledRows} isEvent={isEvent} canWrite={canWrite} me={me} mapPx={mapPx} baseAuto={auto}
-                    tilt={tilted} fewNames={!prefs.tiltNames} tiltSwitch={<TiltSwitch value={tiltView} onChange={setTiltView} />}
+                    tilt={tilted} fewNames={!prefs.tiltNames} namedIds={namedIds} tiltSwitch={<TiltSwitch value={tiltView} onChange={setTiltView} />}
                 />
             )}
             {onMapView && !noMap && (
@@ -388,7 +390,7 @@ export default function BoardWorkspace({
                     onPointerDown={boardWrapDown} onPointerMove={boardWrapMove} onPointerUp={boardWrapEnd} onPointerCancel={boardWrapEnd}
                 >
                     <PlanBoard
-                        boardRef={boardRef} frameRef={setFrame} view={bv.view} tilt={tilted} fewNames={!prefs.tiltNames}
+                        boardRef={boardRef} frameRef={setFrame} view={bv.view} tilt={tilted} fewNames={!prefs.tiltNames} namedIds={namedIds}
                         showNames={board.showNames !== false} showBadges={board.showBadges !== false} showRoleRings={board.showRoleRings !== false} highlightMe={prefs.highlight} showSelection={prefs.selection}
                         bossName={boss.name}
                         bossIcon={boss.iconUrl}

@@ -27,7 +27,7 @@ import BossStrip from "./stage/BossStrip";
 import MineCard from "./stage/MineCard";
 import TasksPanel from "./stage/TasksPanel";
 import { bossesWithMine } from "../../lib/raidplan/view/bossMine";
-import { assignmentLinks } from "../../lib/raidplan/assign/assign";
+import { assignmentLinks, linkedUsers } from "../../lib/raidplan/assign/assign";
 import { splitMine } from "../../lib/raidplan/view/mineView";
 import RaidLoader from "../../components/ui/layout/RaidLoader";
 import { TipLayer } from "../../components/ui/overlay/Tip";
@@ -339,7 +339,7 @@ export default function PlanPublicPage({ token }: { token: string }) {
                             tokens={drawn.tokens} slots={drawn.slots} marks={drawn.marks} zones={drawn.zones} icons={drawn.icons} objectScale={objectScale} lines={drawn.lines} texts={drawn.texts} mapOpacity={boss.mapOpacity}
                             fx={anim ? anim.fx : undefined} focus={anim ? anim.focus : undefined} trails={anim ? anim.trails : undefined}
                             players={players} roster={planned} me={data.meIds} links={prefs.links && !anim ? assignmentLinks({ ...boss, places: auto ? autoPlaces(auto) : {} } as never, data.meIds, auto || null) : []} auto={auto} assignments={boss.assignments} showRings={shownFor(boss.showRings, prefs.groupRings)} groupColors={boss.groupColors} groupMarks={boss.groupMarks} focusGroup={focusGroup}
-                            view={bv.view} frameRef={bv.frame} tilt={tiltView === "tilt"} fewNames={!prefs.tiltNames} showNames={shownFor(boss.showNames, prefs.names)} showBadges={boss.showBadges !== false} showRoleRings={shownFor(boss.showRoleRings, prefs.roleRings)} highlightMe={prefs.highlight}
+                            view={bv.view} frameRef={bv.frame} tilt={tiltView === "tilt"} fewNames={!prefs.tiltNames} namedIds={linkedUsers({ ...boss, places: auto ? autoPlaces(auto) : {} } as never, data.meIds, auto || null)} showNames={shownFor(boss.showNames, prefs.names)} showBadges={boss.showBadges !== false} showRoleRings={shownFor(boss.showRoleRings, prefs.roleRings)} highlightMe={prefs.highlight}
                         />
                     </div>
                     <div ref={zoomRef} className="rp-zoomctl" role="group" aria-label={t("raidBoard.zoom.title")}>

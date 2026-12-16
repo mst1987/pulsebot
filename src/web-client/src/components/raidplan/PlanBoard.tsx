@@ -21,6 +21,7 @@ import { autoFacing, mobIconNo, type AutoPlan, type AutoTank } from "../../lib/r
 import type { SceneFx, SceneTrail } from "../../lib/raidplan/anim/scene";
 import { layerKey, layerZIndex } from "../../lib/raidplan/board/layers";
 import { HEADROOM, TILT_C, auraSize, boardMaxW, figureOf, objectThroughFigure, screenAngle, standZ, tiltAspect, tiltPlateFont, tiltSizeFactor, type Figure } from "../../lib/raidplan/board/stage3d";
+import { NAME_PRIO, placeLabels, plateWidth, type NameLabel, type NameSide, type Rect } from "../../lib/raidplan/board/nameLabels";
 import { useRaidplanModels } from "./useRaidplanModels";
 import "../../styles/raidplan/index.css";
 
@@ -157,10 +158,14 @@ type BoardProps = {
     /** The oblique view (#1188, lib/raidplan/board/stage3d.ts): the floor tilted, players, bosses and adds standing on their floor point. */
     tilt?: boolean;
     /**
-     * Few names (oblique view): a player's name shows only on hover, for the selection, the lit actors and the viewer himself, so the
-     * names do not pile up behind the boss. The names of bosses and adds always show (their own plate above the figure).
+     * Few names (both views, default of editor and read view): a raider's name shows only for the viewer, the raiders his tasks link him
+     * to (`namedIds`), the single selection, the lit and focused actors - everyone else on hover. Without it every raider carries a
+     * plate. Either way a plate takes the first side of its disc that covers no boss, add, label or other plate (nameLabels.ts), or
+     * falls back to hover. The names of bosses and adds always show.
      */
     fewNames?: boolean;
+    /** The raiders tied to the viewer by a task (assign.ts linkedUsers): with few names they keep their plate. */
+    namedIds?: string[];
 };
 
 /** The pixel size of an element, kept up to date (the lines are drawn in pixels so an arrow head never stretches). */
@@ -203,7 +208,7 @@ function arrowHead(x1: number, y1: number, x2: number, y2: number, width: number
  */
 export default function PlanBoard({
     boardRef, bossName, bossIcon, mapUrl, mapOpacity = 1, tokens, slots = [], marks = [], icons = [], objectScale = 1, zones = [], lines = [], texts = [], players, roster = [],
-    me = "", assignments, maxHeight, frameAspect, showRings = true, view = FIT, frameRef, showNames = true, showBadges = true, showRoleRings = true, highlightMe = true, showSelection = true, groupColors, groupMarks, focusGroup = 0, multi = [], multiBox = null, band = null, onMultiScale, onMultiMove, selected = null, dragKey = "", onObjectDown, onObjectKey, onObjectOpen, onContext, links, emptyText, auto, fx, trails, overlay, lit, focus, onAspect, tilt = false, fewNames = false,
+    me = "", assignments, maxHeight, frameAspect, showRings = true, view = FIT, frameRef, showNames = true, showBadges = true, showRoleRings = true, highlightMe = true, showSelection = true, groupColors, groupMarks, focusGroup = 0, multi = [], multiBox = null, band = null, onMultiScale, onMultiMove, selected = null, dragKey = "", onObjectDown, onObjectKey, onObjectOpen, onContext, links, emptyText, auto, fx, trails, overlay, lit, focus, onAspect, tilt = false, fewNames = false, namedIds,
 }: BoardProps) {
     const t = useT();
     const [aspect, setAspect] = useState(0);
@@ -580,13 +585,117 @@ export default function PlanBoard({
             </div>
         );
     };
+    // ---- raider names (lib/raidplan/board/nameLabels.ts, docs/raidplan/stage3d.md "Namen"): with few names only the viewer, the raiders his
+    // tasks link him to, the single selection and the lit / focused actors carry a plate; every plate takes the first free side of its disc
+    // (above, below, right, left) that covers no boss, add, figure plate, zone label or other plate - else it only shows on hover
+    const namedSet = new Set(namedIds || []);
+    const nameSides: Record<string, NameSide> = {};
+    const nameWanted = new Set<string>();
+    if (size.w > 0 && showNames) {
+        const c = tilt ? TILT_C : 1;
+        const sx = (x: number) => x * size.w;
+        const sy = (y: number) => y * size.h * c;
+        const labels: NameLabel[] = [];
+        const obstacles: Rect[] = [];
+        const wantPrio = (kind: ObjectKind, id: string, userId: string): number => {
+            if (isMe(userId)) return NAME_PRIO.me;
+            if (isSel(kind, id) || (picked(kind, id) && multi.length === 1)) return NAME_PRIO.selected;
+            if (litCls(kind, id) === " rp-lit" || (focusSet.size > 0 && inFocus(kind, id))) return NAME_PRIO.focus;
+            if (namedSet.has(userId)) return NAME_PRIO.linked;
+            return fewNames ? -1 : NAME_PRIO.rest;
+        };
+        const addLabel = (kind: ObjectKind, id: string, userId: string, x: number, y: number, s: number, font: number, text: string, maxW: number) => {
+            const prio = wantPrio(kind, id, userId);
+            if (prio < 0) return;
+            const key = `${kind}:${id}`;
+            const f = tilt ? font * 0.82 : font;
+            nameWanted.add(key);
+            labels.push({ key, x: sx(x), y: sy(y) - (tilt ? s / 2 : 0), r: tilt ? s / 2 + 1 + auraUp(key, s) : s * 0.58 - 2, w: plateWidth(text, f, maxW), h: f * 1.4, prio });
+        };
+        const tokenFont = (sz: number | undefined, def: number, mult = 1) => labelOf(plain(sz, def) * mult, def).font;
+        for (const tok of tokens) {
+            const p = players.get(tok.userId);
+            if (tok.hidden || !p || noName(tok.size, SIZE_RANGES.token.def, 1, tok.showName)) continue;
+            const s = scaled(tok.size, SIZE_RANGES.token.def);
+            addLabel("token", tok.userId, tok.userId, tok.x, tok.y, s, tokenFont(tok.size, SIZE_RANGES.token.def), p.character, s * (tilt ? 4.5 : 2.6));
+        }
+        for (const sl of slots) {
+            if (sl.hidden || sl.placed === false) continue;
+            if (sl.kind === "group") {
+                const { gs, ts, sp } = groupScales(sl);
+                const around = splitMembers(boardOwn, sl, roster);
+                const memberBase = scaled(sl.size, SIZE_RANGES.member.def);
+                const nameRoom = ringNameWidth(Math.max(around.length, 1), ringUnit(memberBase * gs * sp, memberBase * gs * ts), memberBase * gs * ts);
+                for (const p of around) {
+                    const at = places[p.userId];
+                    const off = sl.offsets ? sl.offsets[p.userId] : undefined;
+                    const sz = off && off.size ? off.size : sl.size;
+                    if (!at || noName(sz, SIZE_RANGES.member.def, gs * ts, sl.showName)) continue;
+                    const s = scaled(sz, SIZE_RANGES.member.def) * gs * ts;
+                    addLabel("member", memberId(sl.id, p.userId), p.userId, at.x, at.y, s, tokenFont(sz, SIZE_RANGES.member.def, gs * ts), p.character, nameRoom);
+                }
+                continue;
+            }
+            const p = sl.userId ? players.get(sl.userId) : undefined;
+            if (!p || noName(sl.size, SIZE_RANGES.slot.def, 1, sl.showName)) continue;
+            const s = scaled(sl.size, SIZE_RANGES.slot.def);
+            addLabel("slot", sl.id, p.userId, sl.x, sl.y, s, tokenFont(sl.size, SIZE_RANGES.slot.def), `${slotBoardLabel(sl)} ${p.character}`.trim(), s * (tilt ? 4.5 : 2.6));
+        }
+        for (const k of autoTanks) {
+            const p = k.state === "player" && k.userId ? players.get(k.userId) : undefined;
+            if (k.style.hidden || !p || noName(k.size, SIZE_RANGES.token.def, 1, k.style.showName)) continue;
+            const s = scaled(k.size, SIZE_RANGES.token.def);
+            addLabel("auto", k.key, p.userId, k.x, k.y, s, tokenFont(k.size, SIZE_RANGES.token.def), `${k.style.label || ""} ${p.character}`.trim(), s * (tilt ? 4.5 : 2.6));
+        }
+        // what a plate never covers: bosses and adds (their model, or the portrait on its stick), their plates, the zones' labels
+        const figureRects = (key: string, x: number, y: number, s: number, fig: Figure, label: string) => {
+            const X = sx(x);
+            const Y = sy(y);
+            if (fig.kind === "sprite") obstacles.push({ x: X - fig.fx + fig.w * 0.15, y: Y - fig.fy + fig.h * 0.08, w: fig.w * 0.7, h: fig.h * 0.92 });
+            else obstacles.push({ x: X - s / 2, y: Y - s / 2 - (tilt ? s * 0.85 : 0), w: s, h: s });
+            if (!label) return;
+            if (tilt) {
+                const w = plateWidth(label, plateFont, s * 4);
+                const bottom = Y - figTop(fig, s) - auraUp(key, s) - 4;
+                obstacles.push({ x: X - w / 2, y: bottom - plateFont * 1.2, w, h: plateFont * 1.2 });
+            } else {
+                const f = labelOf(plain(undefined, SIZE_RANGES.icon.def), SIZE_RANGES.icon.def).font;
+                const w = plateWidth(label, f, s * 2.6);
+                obstacles.push({ x: X - w / 2, y: Y + s * 0.58, w, h: f * 1.4 });
+            }
+        };
+        for (const i of icons) {
+            if (i.hidden) continue;
+            const s = scaled(i.size, SIZE_RANGES.icon.def);
+            const fig = canFace(i.iconKey) ? figure(i.iconKey, s, faceOf(i)) : figure("", s, 0);
+            figureRects(`icon:${i.id}`, i.x, i.y, s, fig, noName(i.size, SIZE_RANGES.icon.def, 1, i.showName) ? "" : iconBoardLabel(i));
+        }
+        for (const m of autoMobs) {
+            if (m.style.hidden) continue;
+            const s = scaled(m.size, SIZE_RANGES.icon.def);
+            const fig = canFace(m.iconKey) ? figure(m.iconKey, s, autoFaceOf(m)) : figure("", s, 0);
+            figureRects(`auto:${m.key}`, m.x, m.y, s, fig, m.style.showLabel && m.style.label && !noName(m.size, SIZE_RANGES.icon.def, 1, m.style.showName) ? m.style.label : "");
+        }
+        for (const z of zones) {
+            const label = z.hidden || z.type === "role" ? "" : zoneBoardLabel(z);
+            if (label) obstacles.push({ x: sx(z.x) + 6, y: sy(z.y) + 4, w: plateWidth(label, 11.5, Math.max(20, z.w * size.w - 12)) + 14, h: 17 });
+        }
+        Object.assign(nameSides, placeLabels(labels, obstacles));
+    }
+    /** a raider's name plate as classes: its side ("rp-nm-above" ...) or, not wanted / no free side, only on hover ("rp-nm-hover") */
+    const nameCls = (kind: ObjectKind, id: string) => {
+        if (size.w === 0 || !showNames) return "";
+        const key = `${kind}:${id}`;
+        const side = nameSides[key];
+        return nameWanted.has(key) && side && side !== "none" ? ` rp-nm-${side}` : " rp-nm-hover";
+    };
     const mobName = (key: string) => { const m = auto ? auto.mobs.find((x) => x.key === key) : undefined; return m ? (m.count > 1 ? `${m.name} ${m.inst}` : m.name) : ""; };
     // a tank: "who -> mob"; a raider of a task row put on the map: "who · Unterbrechen" (the task, no target, no arrow)
     const autoTip = (k: AutoTank, who: string) => `${who}${k.task ? ` · ${t(`raidBoard.assign.type.${k.type}`)}` : k.mobKey ? ` → ${mobName(k.mobKey)}` : ""} · ${t("raidBoard.auto.fromRow")}`;
 
     return (
         <div
-            className={`rp-board${mapUrl ? " has-map" : ""}${showNames ? "" : " is-nonames"}${showBadges ? "" : " is-nobadges"}${showRoleRings ? "" : " is-noroles"}${view.z !== 1 ? " is-zoomed" : ""}${showSelection ? "" : " is-nosel"}${tilt ? " is-tilt" : ""}${tilt && fewNames ? " is-fewnames" : ""}`} ref={attach} style={style} data-rp-board
+            className={`rp-board${mapUrl ? " has-map" : ""}${showNames ? "" : " is-nonames"}${showBadges ? "" : " is-nobadges"}${showRoleRings ? "" : " is-noroles"}${view.z !== 1 ? " is-zoomed" : ""}${showSelection ? "" : " is-nosel"}${tilt ? " is-tilt" : ""}${fewNames ? " is-fewnames" : ""}`} ref={attach} style={style} data-rp-board
             onContextMenu={onContext ? (e) => {
                 e.preventDefault();
                 const el = (e.target as HTMLElement).closest("[data-obj]");
@@ -823,7 +932,7 @@ export default function PlanBoard({
                                 const mineHere = isMe(p.userId);
                                 return (
                                     <div
-                                        key={id} data-obj={`member:${id}`} className={cls("rp-token rp-member is-stand", "member", id, `${mineHere ? "is-me" : ""}${ringShownFor(showRoleRings, s.ring) ? "" : " is-noring"}${noName(off && off.size ? off.size : s.size, SIZE_RANGES.member.def, gs * ts, s.showName)}`, s.lock)}
+                                        key={id} data-obj={`member:${id}`} className={cls("rp-token rp-member is-stand", "member", id, `${mineHere ? "is-me" : ""}${ringShownFor(showRoleRings, s.ring) ? "" : " is-noring"}${noName(off && off.size ? off.size : s.size, SIZE_RANGES.member.def, gs * ts, s.showName)}${nameCls("member", id)}`, s.lock)}
                                         style={{ "--rp-x": `${(s.x + dx) * 100}%`, "--rp-y": `${(s.y + dy) * 100}%`, "--rp-o": s.opacity, ...memberSize(off && off.size ? off.size : s.size), ...zst(zp(layers.groupBodies, s.id), s.y + dy) } as CSSProperties}
                                     >
                                         <button
@@ -844,7 +953,7 @@ export default function PlanBoard({
                     );
                 }
                 return (
-                    <div key={s.id} data-obj={`slot:${s.id}`} className={cls(`rp-token rp-slotobj rp-slot-${s.kind} is-stand`, "slot", s.id, `${mine ? "is-me" : ""}${player ? gf(player.group) : " is-open"}${ringShownFor(showRoleRings, s.ring) ? "" : " is-noring"}${noName(s.size, SIZE_RANGES.slot.def, 1, s.showName)}`, s.lock)} style={{ ...anchor, ...zst(zi("slot", s.id), s.y) } as CSSProperties} data-slot={s.id}>
+                    <div key={s.id} data-obj={`slot:${s.id}`} className={cls(`rp-token rp-slotobj rp-slot-${s.kind} is-stand`, "slot", s.id, `${mine ? "is-me" : ""}${player ? gf(player.group) : " is-open"}${ringShownFor(showRoleRings, s.ring) ? "" : " is-noring"}${noName(s.size, SIZE_RANGES.slot.def, 1, s.showName)}${player ? nameCls("slot", s.id) : ""}`, s.lock)} style={{ ...anchor, ...zst(zi("slot", s.id), s.y) } as CSSProperties} data-slot={s.id}>
                         <button
                             type="button" className="rp-token-btn" tabIndex={editable ? 0 : -1}
                             aria-label={player ? `${title}: ${playerLabel(player)}` : `${title} (${t("raidBoard.slot.open")})`}
@@ -886,7 +995,7 @@ export default function PlanBoard({
                 if (!p) return null;
                 const mine = isMe(tok.userId);
                 return (
-                    <div key={tok.userId} data-obj={`token:${tok.userId}`} className={cls("rp-token is-stand", "token", tok.userId, `${mine ? "is-me" : ""}${gf(p.group)}${ringShownFor(showRoleRings, tok.ring) ? "" : " is-noring"}${noName(tok.size, SIZE_RANGES.token.def, 1, tok.showName)}`, tok.lock)} style={{ "--rp-x": `${tok.x * 100}%`, "--rp-y": `${tok.y * 100}%`, "--rp-o": tok.opacity, ...sizeStyle(tok.size, SIZE_RANGES.token.def), ...zst(zi("token", tok.userId), tok.y) } as CSSProperties}>
+                    <div key={tok.userId} data-obj={`token:${tok.userId}`} className={cls("rp-token is-stand", "token", tok.userId, `${mine ? "is-me" : ""}${gf(p.group)}${ringShownFor(showRoleRings, tok.ring) ? "" : " is-noring"}${noName(tok.size, SIZE_RANGES.token.def, 1, tok.showName)}${nameCls("token", tok.userId)}`, tok.lock)} style={{ "--rp-x": `${tok.x * 100}%`, "--rp-y": `${tok.y * 100}%`, "--rp-o": tok.opacity, ...sizeStyle(tok.size, SIZE_RANGES.token.def), ...zst(zi("token", tok.userId), tok.y) } as CSSProperties}>
                         <button
                             type="button" className="rp-token-btn" tabIndex={editable ? 0 : -1}
                             aria-label={t("raidBoard.board.tokenLabel", { name: p.character, spec: [p.specLabel, p.className].filter(Boolean).join(" ") })}
@@ -918,7 +1027,7 @@ export default function PlanBoard({
                     // his group's badge when a marker of his group stands on the map (split or not): taken out of the chip, he still shows where he belongs
                     const badge = showBadges ? autoBadgeGroup(boardOwn, p) : 0;
                     return (
-                        <div key={`auto:${k.key}`} data-obj={`auto:${k.key}`} className={cls(`${base} is-auto`, "auto", k.key, `${ring}${gf(p.group)}${noName(k.size, SIZE_RANGES.token.def, 1, st.showName)}`, !!st.lock)} style={style}>
+                        <div key={`auto:${k.key}`} data-obj={`auto:${k.key}`} className={cls(`${base} is-auto`, "auto", k.key, `${ring}${gf(p.group)}${noName(k.size, SIZE_RANGES.token.def, 1, st.showName)}${nameCls("auto", k.key)}`, !!st.lock)} style={style}>
                             <button type="button" className="rp-token-btn" tabIndex={editable ? 0 : -1} aria-label={tip} data-tip={tip} {...handlers("auto", k.key)}>
                                 <TokenIcon player={p} />
                             </button>
