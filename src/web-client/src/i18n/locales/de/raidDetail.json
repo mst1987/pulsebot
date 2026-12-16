@@ -32,6 +32,8 @@
         "lootOriginCategory": "Wie die Kategorie ({category}).",
         "lootTip": "Lootsystem: {label}",
         "noTitle": "(ohne Titel)",
+        "continuationOf": "Fortsetzung von",
+        "continuationTip": "Gleiche Raid-ID wie {title}",
         "timeUnit": "Uhr",
         "cancelledTip": "Abgesagt",
         "cancelled": "abgesagt",

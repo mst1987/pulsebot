@@ -1,4 +1,4 @@
-import type { SetupActivity, SetupAttendance, SetupBalanceCheck, SetupPerson, SetupRaidIdTaken } from "../../../api";
+import type { SetupActivity, SetupAttendance, SetupBalanceCheck, SetupPerson, SetupRaidIdHome, SetupRaidIdTaken } from "../../../api";
 import { specLabel } from "../../../lib/wow/wowNames";
 import { t } from "../../../i18n";
 import { formatDayDate, formatWith } from "../../../lib/format";
@@ -235,13 +235,33 @@ export function raidIdText(taken: SetupRaidIdTaken | undefined): string {
 }
 
 /**
+ * The used ID that counts as a conflict: none for somebody who stood in the raid this event
+ * continues (`raidIdHome`) - their ID is meant to be here, so the two are never shown together.
+ */
+export function raidIdConflict(p: Pick<SetupPerson, "raidIdTaken" | "raidIdHome">): SetupRaidIdTaken | undefined {
+    return p.raidIdHome ? undefined : p.raidIdTaken;
+}
+
+/**
+ * ID continuation: "ID aus BT · Raid 1 (Mo 15.12.)" / "Lockout from BT …" - the raid this
+ * event continues, where the character already got the ID. Empty without it.
+ */
+export function raidIdHomeText(home: SetupRaidIdHome | undefined): string {
+    if (!home) return "";
+    const title = home.title || "?";
+    const base = home.raidNo ? t("setup.raidId.homeRaid", { title, n: home.raidNo }) : t("setup.raidId.home", { title });
+    const day = home.startTime ? formatDayDate(home.startTime * 1000) : "";
+    return day ? `${base} (${day})` : base;
+}
+
+/**
  * Why the proposal put a raider where they are, in the page's words: nothing that only repeats
  * a fact shown beside it - the raid ID has its own line, so the server's German reason for it goes -
  * and the loot reason (#1037, German from the server) in the page's language at its place.
  */
 export function reasonsOf(p: SetupPerson): string[] {
     const loot = p.lootReason;
-    const raidId = raidIdText(p.raidIdTaken);
+    const raidId = raidIdText(raidIdConflict(p));
     return [...new Set(tipReasons(p.reasons))]
         .filter((r) => !(raidId && r === "Schon in einem anderen Raid dieser ID"))
         .map((r) => (loot && r === loot.text ? t(`setup.loot.reason.${loot.kind}`, loot) : r));

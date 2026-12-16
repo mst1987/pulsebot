@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-    getRaidCreateContext, getChannelNameSuggestion, createRaid, updateRaid, saveRaidTemplate,
-    type ApiError, type ChannelNameSuggestion, type EventSource, type RaidCreateContext,
+    getRaidCreateContext, getChannelNameSuggestion, createRaid, updateRaid, saveRaidTemplate, getContinuationCandidates,
+    type ApiError, type ContinuationCandidate, type ChannelNameSuggestion, type EventSource, type RaidCreateContext,
 } from "../../api";
 import { useT } from "../../i18n";
 import { eventDay } from "../../lib/raids/raidTime";
@@ -44,13 +44,15 @@ export type RaidForm = {
     /** The Raid-Helper template; picked by hand, a category change no longer swaps in its default. */
     templateId: string;
     templateTouched: boolean;
+    /** "Fortsetzung von" (edit only): the raid of the same lockout this one continues; "" = none */
+    continuationOf: string;
 };
 
 const EMPTY_FORM = (): RaidForm => ({
     title: "", date: "", time: "", leaderId: "", leaderOther: false, description: "", categoryId: "",
     source: "raidhelper", announce: false, announceTouched: false, plan: emptyPlan(null), freeSize: false, planTouched: false,
     voiceChannelId: "", voiceTouched: false, voicePlan: null, channelMode: "new", channelId: "", channelName: "", channelTouched: false,
-    templateId: "", templateTouched: false,
+    templateId: "", templateTouched: false, continuationOf: "",
 });
 
 /** A category's voice channel per raid; an older server without it: its fixed channel or none. */
@@ -94,6 +96,10 @@ export function useRaidCreateForm({ open, sourceId, editEventId, onCreated }: {
     const [form, setForm] = useState<RaidForm>(EMPTY_FORM);
     /** Changes some fields of the form. */
     const patch = (next: Partial<RaidForm> | ((f: RaidForm) => Partial<RaidForm>)) => setForm((f) => ({ ...f, ...(typeof next === "function" ? next(f) : next) }));
+
+    // "Fortsetzung von" (edit only): the raids it can continue and the value it was loaded with.
+    const [continuationCandidates, setContinuationCandidates] = useState<ContinuationCandidate[]>([]);
+    const [continuationLoaded, setContinuationLoaded] = useState("");
 
     const [tplOpen, setTplOpen] = useState(false);
     const [tplMode, setTplMode] = useState<TemplateMode>("new");
@@ -208,6 +214,14 @@ export function useRaidCreateForm({ open, sourceId, editEventId, onCreated }: {
         setMoreOpen(false);
         setTplOpen(false);
         setLoadError(null);
+        setContinuationCandidates([]);
+        setContinuationLoaded("");
+        // The raids an edited event can continue; without them the field stays hidden.
+        if (editing) {
+            getContinuationCandidates(editEventId)
+                .then((r) => setContinuationCandidates(r.candidates || []))
+                .catch(() => setContinuationCandidates([]));
+        }
         // The raids to repeat are those of the menu's content version (#741).
         (contentVersion ? getRaidCreateContext(editEventId, contentVersion) : getRaidCreateContext(editEventId))
             .then((data) => {
@@ -237,7 +251,9 @@ export function useRaidCreateForm({ open, sourceId, editEventId, onCreated }: {
                         voiceChannelId: ev.voiceChannelId || "",
                         voiceTouched: true,
                         voicePlan: ev.voicePlan || null,
+                        continuationOf: ev.continuationOf || "",
                     });
+                    setContinuationLoaded(ev.continuationOf || "");
                     return;
                 }
                 // ?source=<id>: the list's "Wiederholen" — straight to the date.
@@ -341,9 +357,13 @@ export function useRaidCreateForm({ open, sourceId, editEventId, onCreated }: {
         setSaving(true);
         try {
             if (editing) {
-                const r = await updateRaid({ id: editEventId, title, date, time, leaderId, description, ...planBody(plan), voiceChannelId, voicePlan });
+                // "Fortsetzung von" goes along only when it changed.
+                const continuation = form.continuationOf !== continuationLoaded ? { continuationOf: form.continuationOf } : {};
+                const r = await updateRaid({ id: editEventId, title, date, time, leaderId, description, ...planBody(plan), voiceChannelId, voicePlan, ...continuation });
                 if (r.messageError) toast(t("raidCreate.toast.savedWithError", { error: r.messageError }), "err");
                 else toast(t("raidCreate.toast.saved"));
+                // saved, but with a caveat (the continuation link rests): a hint, not an error
+                if (r.notice) toast(r.notice, "warn");
             } else {
                 const where = channelMode === "clone" && sourceEvent
                     ? { sourceEventId: sourceEvent.id, channelName }
@@ -392,7 +412,7 @@ export function useRaidCreateForm({ open, sourceId, editEventId, onCreated }: {
         form, patch, changePlan, applyCategory, applyChoice,
         versions, version, raidTemplates, categories, sourceEvent, baseTemplate, steps, stepAt,
         schema, naming, options, rhTemplates, rhTemplate, categoryChannels, channel, categoryName, canClone, eh, problem,
-        startPreview, endPreview, chosenInstances, readyAt, submit, categoryVoice, voiceMode,
+        startPreview, endPreview, chosenInstances, readyAt, submit, categoryVoice, voiceMode, continuationCandidates,
         template: { open: tplOpen, setOpen: setTplOpen, mode: tplMode, setMode: setTplMode, name: tplName, setName: setTplName, saving: tplSaving, openSave: openSaveTemplate, save: saveTemplate },
     };
 }

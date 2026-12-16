@@ -42,6 +42,16 @@ describe("poolTile", () => {
         expect(texts(p, { text: "2. Char von Zibbo" })).toEqual([`Barrow Deeps · ${DAY}`, "Vielleicht", "2. Char von Zibbo"]);
     });
 
+    it("keeps a raider of the continued raid out of the ID section and names the raid as a good sign", () => {
+        const home = { title: "Barrow Deeps", startTime: START, raidNo: 0 };
+        const p = person("a", "Aal", { raidIdTaken: TAKEN, raidIdHome: home });
+        expect(poolBlock(p, NOTES)).toBe("");
+        expect(poolSection(p, NOTES)).toBe("");
+        const parts = poolParts(p, NOTES);
+        expect(parts.map((x) => x.text)).toEqual(["ID aus Barrow Deeps"]);
+        expect(parts[0]).toMatchObject({ className: "se-pp-why-home", tip: `ID aus Barrow Deeps (${DAY})` });
+    });
+
     it("gives the reasons of a shadowban, which wins over a used ID", () => {
         expect(texts(person("ban", "Dunkel"))).toEqual(["Verhalten"]);
         const both = person("ban", "Dunkel", { raidIdTaken: TAKEN });

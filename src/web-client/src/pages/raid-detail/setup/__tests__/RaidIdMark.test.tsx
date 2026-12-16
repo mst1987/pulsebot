@@ -7,14 +7,14 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as client from "../../../../api/client";
-import type { SetupEditorData, SetupRaidIdTaken } from "../../../../api";
+import type { SetupEditorData, SetupRaidIdHome, SetupRaidIdTaken } from "../../../../api";
 import { t } from "../../../../i18n";
 import { formatDayDate } from "../../../../lib/format";
 import { switchLang } from "../../../../test/i18n";
 import { renderPage } from "../../../../test/render";
 import { raiderAnswer, MAGE, PRIEST, ROGUE, TANK, editorData, person, setupCtx } from "../../../../test/fixtures/setupEditor";
 import RaidIdMark from "../RaidIdMark";
-import { raidIdText, raidIdWhere } from "../setupText";
+import { raidIdConflict, raidIdHomeText, raidIdText, raidIdWhere } from "../setupText";
 import SetupEditor from "../SetupEditor";
 
 vi.mock("../../../../api/client", async (orig) => ({ ...(await orig<typeof import("../../../../api/client")>()), get: vi.fn(), send: vi.fn() }));
@@ -22,6 +22,7 @@ vi.mock("../../../../api/client", async (orig) => ({ ...(await orig<typeof impor
 const START = Date.UTC(2026, 11, 9, 19, 0) / 1000;
 const LOCAL: SetupRaidIdTaken = { local: true, title: "Hyjal F", raidNo: 1, startTime: START };
 const OTHER: SetupRaidIdTaken = { other: true };
+const HOME: SetupRaidIdHome = { title: "BT", startTime: START, raidNo: 0 };
 
 afterAll(() => switchLang("de"));
 
@@ -90,6 +91,36 @@ describe("RaidIdMark", () => {
         expect(mark).toHaveAttribute("data-tip", raidIdText(LOCAL));
         expect(mark).toHaveAttribute("data-tip-sub", t("setup.raidId.sub"));
         expect(screen.getByRole("img", { name: raidIdText(LOCAL) })).toBeInTheDocument();
+    });
+
+    it("marks the raid this event continues in the good tone - never as a conflict", () => {
+        const { container } = renderPage(<RaidIdMark taken={LOCAL} home={HOME} />);
+        const mark = container.querySelector(".se-raidid")!;
+        expect(mark).toHaveClass("se-raidid-home");
+        expect(mark).toHaveAttribute("data-tip", raidIdHomeText(HOME));
+        expect(mark).toHaveAttribute("data-tip-sub", t("setup.raidId.homeSub"));
+        expect(container.querySelectorAll(".se-raidid")).toHaveLength(1);
+    });
+});
+
+describe("ID continuation (raidIdHome)", () => {
+    it("names the first raid with raid number and day", () => {
+        const day = formatDayDate(START * 1000);
+        expect(raidIdHomeText(HOME)).toBe(`ID aus BT (${day})`);
+        expect(raidIdHomeText({ ...HOME, raidNo: 2 })).toBe(`ID aus BT · Raid 2 (${day})`);
+        expect(raidIdHomeText({ title: "BT", startTime: 0, raidNo: 0 })).toBe("ID aus BT");
+        expect(raidIdHomeText(undefined)).toBe("");
+    });
+
+    it("drops the taken hint as a conflict once the ID is home", () => {
+        expect(raidIdConflict({ raidIdTaken: LOCAL })).toBe(LOCAL);
+        expect(raidIdConflict({ raidIdTaken: LOCAL, raidIdHome: HOME })).toBeUndefined();
+    });
+
+    it("speaks English on an English page", async () => {
+        await switchLang("en");
+        expect(raidIdHomeText({ title: "BT", startTime: 0, raidNo: 1 })).toBe("Lockout from BT · Raid 1");
+        await switchLang("de");
     });
 });
 

@@ -136,7 +136,24 @@ export type OwnEvent = {
     emojiStyle?: EmojiStyle;
     /** when the "Beim Anlegen ankündigen" ping went out, 0 = never */
     announcedAt?: number;
+    /** the raid of the same lockout this one continues ("Fortsetzung von"); "" or missing = none */
+    continuationOf?: string;
 };
+
+/** A raid this one can continue (same lockout, earlier night). */
+export type ContinuationCandidate = {
+    id: string;
+    title: string;
+    /** unix seconds */
+    startTime: number;
+    /** the raid's number in its raid group; 0 = no raid group */
+    raidNo: number;
+};
+
+/** The raids an own event can be the continuation of ("Fortsetzung von"). */
+export function getContinuationCandidates(eventId: string): Promise<{ candidates: ContinuationCandidate[] }> {
+    return get<{ candidates: ContinuationCandidate[] }>(`/api/raids/continuation-candidates?id=${encodeURIComponent(eventId)}`);
+}
 
 export type RaidCreateContext = {
     /** templateId: the Raid-Helper template of the default channel's category */
@@ -266,10 +283,18 @@ export type UpdateRaidInput = Partial<EventPlanInput> & {
     voiceChannelId?: string;
     /** the event's own voice plan; null = the category's */
     voicePlan?: VoicePlan | null;
+    /** "Fortsetzung von": the raid of the same lockout; "" removes it. Sent only when it changed. */
+    continuationOf?: string;
 };
 
+/**
+ * PATCH /api/raids' answer. `notice`: saved, but with a caveat for the orga — e.g. the
+ * "Fortsetzung von" link rests because the raid moved into another raid ID; null otherwise.
+ */
+export type UpdateRaidResult = { id: string; messageError?: string | null; notice?: string | null };
+
 /** Edit an own (EventHelper) event with the same dialog (#261). */
-export function updateRaid(input: UpdateRaidInput): Promise<{ id: string; messageError?: string | null }> {
+export function updateRaid(input: UpdateRaidInput): Promise<UpdateRaidResult> {
     return send("PATCH", "/api/raids", input);
 }
 

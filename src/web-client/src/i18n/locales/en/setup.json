@@ -87,6 +87,7 @@
         "raidId": "Raid ID",
         "raidIdFree": "free",
         "raidIdTaken": "used",
+        "raidIdHome": "from earlier raid",
         "place": "Place",
         "signoffs": "Sign-offs",
         "signoffsTip": "Signed off at short notice or after the setup, last 180 days",
@@ -581,7 +582,10 @@
         "log": "Lockout: per log already in {title}",
         "loot": "Lockout: per loot already in {title}",
         "other": "Already in another raid of this lockout",
-        "sub": "A character can enter each instance once per lockout. Only a hint – you can still place them."
+        "sub": "A character can enter each instance once per lockout. Only a hint – you can still place them.",
+        "home": "Lockout from {title}",
+        "homeRaid": "Lockout from {title} · Raid {n}",
+        "homeSub": "Same lockout, second night: was in the first raid, already holds the lockout and is preferred."
     },
     "leader": {
         "set": "Make leader",

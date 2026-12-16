@@ -6,7 +6,7 @@ import type { SetupPerson } from "../../../../api";
 import type { NoteLevel, VermerkShort, VermerkShortMap } from "../../../../api/roster/vermerke";
 import { reasonSummary } from "../../../../components/vermerke/markText";
 import { t } from "../../../../i18n";
-import { markedStatus, raidIdWhere, statusLabel, statusRank, type MarkedStatus } from "../setupText";
+import { markedStatus, raidIdConflict, raidIdHomeText, raidIdWhere, statusLabel, statusRank, type MarkedStatus } from "../setupText";
 
 /** Why somebody is not simply free: their ID is used up, or a shadowban (which wins - it counts for every raid). */
 export type PoolBlock = "raidId" | "shadowban";
@@ -19,7 +19,7 @@ const noteOf = (p: SetupPerson, vermerke: VermerkShortMap | undefined): VermerkS
 
 export function poolBlock(p: SetupPerson, vermerke?: VermerkShortMap): PoolBlock | "" {
     if (noteOf(p, vermerke)?.level === "shadowban") return "shadowban";
-    return p.raidIdTaken ? "raidId" : "";
+    return raidIdConflict(p) ? "raidId" : "";
 }
 
 export const poolSection = (p: SetupPerson, vermerke?: VermerkShortMap): PoolSection => poolBlock(p, vermerke) || markedStatus(p.status);
@@ -56,11 +56,14 @@ export function poolParts(p: SetupPerson, vermerke?: VermerkShortMap, note?: { t
         const text = block === "shadowban" ? reasons || word : [word, reasons].filter(Boolean).join(" · ");
         out.push({ key: "note", level: short.level, text, className: `se-pp-why-${short.level}` });
     }
-    if (p.raidIdTaken) {
-        const id: PoolPart = { key: "id", text: block === "raidId" ? raidIdWhere(p.raidIdTaken) : t("setup.poolPanel.idTaken"), className: "se-pp-why-id" };
+    const taken = raidIdConflict(p);
+    if (taken) {
+        const id: PoolPart = { key: "id", text: block === "raidId" ? raidIdWhere(taken) : t("setup.poolPanel.idTaken"), className: "se-pp-why-id" };
         if (block === "raidId") out.unshift(id);
         else out.push(id);
     }
+    // ID continuation: stood in the raid this event continues - a good sign, the tile stays plain
+    if (p.raidIdHome) out.push({ key: "home", text: t("setup.raidId.home", { title: p.raidIdHome.title || "?" }), tip: raidIdHomeText(p.raidIdHome), className: "se-pp-why-home" });
     // in a section of its own the signup's state is said here, else by the section
     const status = markedStatus(p.status);
     if (block && status) out.push({ key: "status", text: statusLabel(status), className: `se-pp-why-status se-sigv-${status}` });

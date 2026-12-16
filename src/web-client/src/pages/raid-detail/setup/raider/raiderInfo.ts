@@ -9,7 +9,7 @@ import { isOpenNotInLog, type OpenFields } from "../../../../lib/roster/attendan
 import { SLOT_LABELS } from "../../../../lib/roster/rosterView";
 import { qualityName } from "../../../../lib/wow/itemQuality";
 import { classLabel } from "../../../../lib/wow/wowNames";
-import { markedStatus, raidIdText, statusLabel } from "../setupText";
+import { markedStatus, raidIdConflict, raidIdText, statusLabel } from "../setupText";
 
 export type Tone = "bad" | "warn" | "good" | "";
 export type Point = { key: string; text: string; tone: Tone };
@@ -60,7 +60,8 @@ export function otherClassOf(gear: SetupGear | null, p: SetupPerson): string {
 export function pointsOf(p: SetupPerson, { confirmation, vermerk, gear, history }: { confirmation?: SetupConfirmation; vermerk?: VermerkShort; gear: SetupGear | null; history?: { canEdit?: boolean; nights: OpenFields[] } | null }): Point[] {
     const out: Point[] = [];
     if (confirmation === "declined") out.push({ key: "declined", text: t("setup.slot.declined"), tone: "bad" });
-    const raidId = raidIdText(p.raidIdTaken);
+    // ID continuation (raidIdHome): their ID belongs here - nothing to settle, so no point
+    const raidId = raidIdText(raidIdConflict(p));
     if (raidId) out.push({ key: "raidId", text: raidId, tone: "bad" });
     if (vermerk?.level === "shadowban" || vermerk?.level === "warning") out.push({ key: "vermerk", text: t(`vermerke.level.${vermerk.level}`), tone: "bad" });
     if (gear?.state === "not_found") out.push({ key: "armory", text: t("setup.panel.notInArmory"), tone: "warn" });

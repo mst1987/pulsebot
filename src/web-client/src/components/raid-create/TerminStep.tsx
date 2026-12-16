@@ -7,7 +7,7 @@ import { XIcon } from "../ui/icons/icons";
 import { Button } from "../ui/Button";
 import Expand from "../ui/layout/Expand";
 import WowIcon from "../ui/icons/WowIcon";
-import { EMPTY_ICON } from "./createHelpers";
+import { EMPTY_ICON, continuationLabel } from "./createHelpers";
 import { Label } from "./CreateParts";
 import type { RaidCreateForm } from "./useRaidCreateForm";
 
@@ -19,7 +19,7 @@ import type { RaidCreateForm } from "./useRaidCreateForm";
 export function TerminStep({ f, ctx, userId, summaryIcon }: { f: RaidCreateForm; ctx: RaidCreateContext; userId: string; summaryIcon: ReactNode }) {
     const t = useT();
     const examples = useVersionExamples(f.version);
-    const { form, patch, editing, choice, sourceEvent, baseTemplate, categories, eh, endPreview, moreOpen, setMoreOpen, setStep, changePlan, applyCategory } = f;
+    const { form, patch, editing, choice, sourceEvent, baseTemplate, categories, eh, endPreview, moreOpen, setMoreOpen, setStep, changePlan, applyCategory, continuationCandidates } = f;
     const { title, date, time, leaderId, leaderOther, description, categoryId, plan, channelMode } = form;
     const candidates = ctx ? ctx.leaderCandidates || [] : [];
     const leaderName = (candidates.find((c) => c.id === leaderId) || { name: "" }).name;
@@ -86,6 +86,20 @@ export function TerminStep({ f, ctx, userId, summaryIcon }: { f: RaidCreateForm;
                     }}>
                         <option value="">{t("raidCreate.termin.categoryPick")}</option>
                         {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                </div>
+            )}
+            {editing && (continuationCandidates.length > 0 || !!form.continuationOf) && (
+                <div className="field">
+                    <Label text={t("raidCreate.termin.continuation")} htmlFor="re-continuation" tip={t("raidCreate.termin.continuationTip")} />
+                    <select id="re-continuation" value={form.continuationOf} onChange={(e) => patch({ continuationOf: e.target.value })}>
+                        <option value="">{t("raidCreate.termin.continuationNone")}</option>
+                        {form.continuationOf && !continuationCandidates.some((c) => c.id === form.continuationOf) && (
+                            <option value={form.continuationOf}>{t("raidCreate.termin.continuationGone")}</option>
+                        )}
+                        {continuationCandidates.map((c) => (
+                            <option key={c.id} value={c.id}>{continuationLabel(c, (n) => t("raidCreate.termin.continuationRaid", { n }))}</option>
+                        ))}
                     </select>
                 </div>
             )}

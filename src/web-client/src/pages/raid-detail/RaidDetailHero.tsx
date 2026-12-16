@@ -18,7 +18,7 @@
 // steps sit in an OrgaZone, a raider gets the head with the date, the category and the links.
 import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router-dom";
-import type { RaidDetailData, RaidGroup, RaidPrimaryAction, RaidStep, SessionUser } from "../../api";
+import type { RaidContinuation, RaidDetailData, RaidGroup, RaidPrimaryAction, RaidStep, SessionUser } from "../../api";
 import { OrgaZone } from "../../components/ui/layout/OrgaZone";
 import { eventTimeParts, relativeDayLabel } from "../../lib/format";
 import { eventPostUrl, raidplanUrl } from "../../lib/discord/discordLinks";
@@ -68,6 +68,27 @@ function RaidGroupLinks({ group, current }: { group: RaidGroup; current: string 
             {group.raids.filter((r) => r.id !== current).map((r) => (
                 <Link key={r.id} className="rd-hero-grouplink" to={`/raids/detail?event=${encodeURIComponent(r.id)}`}>{r.title}</Link>
             ))}
+        </span>
+    );
+}
+
+/** "Fortsetzung von Barrow Deeps · Mi 10 Dez" — raid A of the same raid ID, one click away. */
+function ContinuationLink({ head }: { head: RaidContinuation }) {
+    const t = useT();
+    const when = eventTimeParts(head.startTime);
+    const day = when ? `${when.weekday} ${when.day} ${when.month}` : "";
+    const title = head.title || t("raidDetail.hero.noTitle");
+    return (
+        // two units that wrap as a whole - never a lone "·" at a line's end or start (390 px)
+        <span className="rd-hero-group" data-tip={t("raidDetail.hero.continuationTip", { title })}>
+            <span className="rd-hero-unit">
+                <span className="rd-dot" aria-hidden="true">·</span>
+                <span>{t("raidDetail.hero.continuationOf")}</span>
+            </span>
+            <span className="rd-hero-unit">
+                <Link className="rd-hero-grouplink" to={`/raids/detail?event=${encodeURIComponent(head.id)}`}>{title}</Link>
+                {day && <><span className="rd-dot" aria-hidden="true">·</span><span>{day}</span></>}
+            </span>
         </span>
     );
 }
@@ -134,11 +155,12 @@ export default function RaidDetailHero({ data, user, orga, canAct = orga, allows
         <header className="page-hero rd-hero">
             <div className="rd-hero-main">
                 <div className="hero-ident">
-                    {(data.categoryName || data.raidGroup) && (
+                    {(data.categoryName || data.raidGroup || data.continuation) && (
                         <p className="rd-hero-sup">
                             {data.categoryName && <span className="rd-hero-cat">{data.categoryName}<PugBadge open={data.openToAll} /></span>}
                             {/* a raid group (#811): which raid this is, the evening's other raids one click away */}
                             {data.raidGroup && <RaidGroupLinks group={data.raidGroup} current={ev.id} />}
+                            {data.continuation && <ContinuationLink head={data.continuation} />}
                         </p>
                     )}
                     <h1 className="hero-title">{ev.title || t("raidDetail.hero.noTitle")}</h1>
