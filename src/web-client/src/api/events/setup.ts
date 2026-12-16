@@ -291,6 +291,20 @@ export type RaidGroupRaid = {
     approved: boolean;
     posted: boolean;
     cancelled: boolean;
+    /** Raid detail only (#811): this raid's softres list (null = none yet) - the dialog works for any raid of the group. */
+    softres?: RaidGroupSoftres | null;
+    /** Raid detail only (#811): the instances a new list of this raid starts from. */
+    softresSuggested?: string[];
+};
+
+/**
+ * A group raid's softres list (#811). `postedChannelId`/`postedMessageId`/`postedMessage` = the group's one
+ * card (empty while there is none); `posted` = this list is on that card (false for a list made after the
+ * card's last post until a post or refresh puts it there).
+ */
+export type RaidGroupSoftres = {
+    url: string; editUrl: string; edition: string; instances: unknown[]; amount: number; hardReserveCount: number;
+    posted: boolean; postedChannelId: string; postedMessageId: string; postedMessage: string;
 };
 
 /** A raid group (#811): further raids at the same time that share the first raid's signup. */

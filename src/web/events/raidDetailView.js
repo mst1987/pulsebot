@@ -44,7 +44,7 @@ const { listSignups } = require("../../stores/events/signupStore");
 const { eventSignupList } = require("../signups/signupView");
 const { getEvent } = require("../../stores/events/eventStore");
 const { signupEventIdOf } = require("../../utils/raidGroup");
-const { groupSummary } = require("../../services/events/raidGroup");
+const { groupSummary, groupEvents } = require("../../services/events/raidGroup");
 const raidplanStore = require("../../stores/raidplan/raidplanStore");
 const { raidplanPostState } = require("../../services/raidplan/raidplanPost");
 const linkCheck = require("../../services/discord/linkCheck");
@@ -258,6 +258,62 @@ function softresPart(found, eventId, { attendanceSource, attendance }, edition =
     return { eventSoftres, suggestedInstances, signupTarget };
 }
 
+/** The instance codes a raid's softres list starts from: its planned raids, else the title guess (as softresPart). */
+function suggestedCodes(event, edition) {
+    if (!edition || !event) return [];
+    const own = softres.codesForRulesetInstances(event.instanceIds, edition);
+    return own.length ? own : softres.parseInstancesFromTitle(event.title, edition).map((i) => i.code);
+}
+
+/**
+ * Whether a list of a raid group is on the group's posted card. The card shows every list it read when it
+ * was last posted or refreshed; a list created or linked after that is not on it yet. A refresh of the card
+ * (status job, "Who is missing?") reads every list and stores its count, so a count read after the list was
+ * saved means the card shows it. A card without `postedAt` (older records) counts as showing every list.
+ */
+function onGroupCard(sr, card) {
+    if (!card) return false;
+    const created = Number(sr.createdAt) || 0;
+    const postedAt = Number(card.postedAt) || 0;
+    if (!postedAt || created <= postedAt) return true;
+    return Boolean(sr.status && Number(sr.status.checkedAt) >= created);
+}
+
+/**
+ * The event's raid group (#811) with each raid's softres state, for the softres dialog that works for any
+ * raid of the group: `softres` null without a list (a record holding only the group's card has no `url` and
+ * is no list), else its short form and links; `posted` whether this list is on the group's card
+ * (onGroupCard), `postedChannelId`/`postedMessageId`/`postedMessage` the card itself (its ids sit at one raid
+ * of the group, posting from any raid edits it); `softresSuggested` the raid's preselected instances.
+ * The raids of a group share server, category and version (raidGroup.addRaid): whoever may edit this raid's
+ * list may edit theirs, so they get the same fields as `eventSoftres` - never the admin token on its own.
+ */
+function raidGroupPart(stored, edition) {
+    const summary = stored ? groupSummary(stored) : null;
+    if (!summary) return null;
+    const events = new Map(groupEvents(stored).map((e) => [String(e.id), e]));
+    const records = summary.raids.map((r) => getEventSoftres(r.id));
+    const card = records.find((sr) => sr && sr.postedChannelId && sr.postedMessageId) || null;
+    return {
+        ...summary,
+        raids: summary.raids.map((r, i) => {
+            const sr = records[i];
+            return {
+                ...r,
+                softres: sr && sr.url ? {
+                    url: sr.url, editUrl: sr.editUrl || "", edition: sr.edition || "",
+                    instances: sr.instances || [], amount: Number(sr.amount) || 0, hardReserveCount: Number(sr.hardReserveCount) || 0,
+                    posted: onGroupCard(sr, card),
+                    postedChannelId: card ? card.postedChannelId : "",
+                    postedMessageId: card ? card.postedMessageId : "",
+                    postedMessage: card ? card.postedMessage || "" : "",
+                } : null,
+                softresSuggested: suggestedCodes(events.get(String(r.id)), edition),
+            };
+        }),
+    };
+}
+
 /**
  * Logs: already assigned to this event, plus the still-unassigned ones from
  * this guild (candidates for the "Log zuordnen" picker). Which analyses
@@ -381,6 +437,11 @@ function forRaider(payload, userId) {
         eventSoftres: softresForRaider(payload.eventSoftres),
         softresCatalogue: [],
         softresSuggested: [],
+        // the head keeps linking the group's raids; of their softres only what a raider's own list shows
+        raidGroup: payload.raidGroup ? {
+            ...payload.raidGroup,
+            raids: payload.raidGroup.raids.map((r) => ({ ...r, softres: softresForRaider(r.softres) || null, softresSuggested: [] })),
+        } : payload.raidGroup,
         ownSignups: payload.ownSignups
             ? payload.ownSignups.map((s) => (s.userId === uid ? s : { ...s, comment: "", canAlso: [] }))
             : payload.ownSignups,
@@ -486,7 +547,8 @@ async function buildRaidDetail({ guildId, eventId, planPost = true, viewer = nul
         ownSignups: own.ownSignups,
         ownSetup: own.ownSetup,
         // the raids of the event's raid group (#811): the head links them, null outside a group
-        raidGroup: stored ? groupSummary(stored) : null,
+        // with each raid's softres state: the softres dialog works for any raid of the group
+        raidGroup: raidGroupPart(stored, softresEdition),
         ownSetupPost: own.ownSetupPost,
         // only an own event: who of the orga is in its setup editor right now
         ownSetupEditors: own.ownSetupEditors,
@@ -554,6 +616,6 @@ module.exports = {
     // only for the tests: not part of the module's API
     _internal: {
         findEvent, setupPart, attendancePart, ownEventPart, softresPart, logsPart, eventMeta, playerSummariesPart,
-        manageState, raidplanSwitchedOn, setupPostState, forRaider, roleTargetsOf,
+        manageState, raidplanSwitchedOn, setupPostState, forRaider, roleTargetsOf, raidGroupPart, onGroupCard,
     },
 };

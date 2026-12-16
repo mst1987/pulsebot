@@ -204,6 +204,12 @@
         "editListSub": "Link with admin token",
         "messagePlaceholder": "e.g. Please enter them before the raid starts!",
         "groupHint": "Raid group: all raids share one softres card. Posting creates or updates it, with a link and \"Who is missing?\" per raid.",
+        "raidPick": "For which raid",
+        "raidPickTip": "The list applies only to the selected raid. Posting, creating and entering a link work for it.",
+        "raidOption": "Raid {index} · {title}",
+        "titleRaid": "Softres list · Raid {index}",
+        "createFor": "Create list for Raid {index}",
+        "notOnCard": "not on the card yet",
         "noEdition": "No softres edition is set up for this event's game version (Settings → Game version). An existing list can be linked under \"Enter link\".",
         "off": "Softres is switched off for this event's game version (Settings → Game version). An existing list can be linked under \"Enter link\"."
     }

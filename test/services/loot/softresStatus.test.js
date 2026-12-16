@@ -442,6 +442,15 @@ describe("services/loot/softresStatus", () => {
             expect(store.clearEventSoftresPosted).toHaveBeenCalledWith("eh-2");
         });
 
+        it("keeps the card's text when a further raid posts without a message", async () => {
+            lists["eh-1"] = { ...SR1, postedChannelId: "chan1", postedMessageId: "m1", postedMessage: "Bitte bis Mittwoch" };
+            const r = await s.postSoftresCard({ eventId: "eh-2", event: { id: "eh-2", title: "ZA 2", channelId: "chan1" }, message: undefined });
+            expect(r).toMatchObject({ edited: true, group: true });
+            expect(discord.postLink).not.toHaveBeenCalled();
+            expect(discord.editLink).toHaveBeenCalledWith("chan1", "m1", expect.objectContaining({ message: "Bitte bis Mittwoch" }));
+            expect(lists["eh-1"].postedMessage).toBe("Bitte bis Mittwoch");
+        });
+
         it("anchors the card at the first raid even when only a further raid has a list (the plain card)", async () => {
             delete lists["eh-1"];
             const r = await s.postSoftresCard({ eventId: "eh-2", event: { id: "eh-2", title: "ZA 2", channelId: "chan1" }, message: "Bitte" });
