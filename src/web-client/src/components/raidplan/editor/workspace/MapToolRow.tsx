@@ -19,7 +19,9 @@ type Toggle = { on: boolean; toggle: () => void };
  * sheet preview, the roster dialog - above the board's own view options), the switch "Karte" (this section's map on / off, right
  * beside the zoom; with the map off it is the row's only map control), the zoom, the map's size S / M / L, then undo / redo and "Eigenschaften" (properties, layers and background beside the board). Every icon of the old strip is here.
  */
-export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, bes, panel, preview, onRoster, board, edit, noMap, mapOff, onMapOff, bv, prefs, setPref, links, onLinks, mapSize, chooseMapSize }: {
+export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, bes, panel, preview, onRoster, board, edit, noMap, mapOff, onMapOff, bv, prefs, setPref, links, onLinks, mapSize, chooseMapSize, tiltSwitch }: {
+    /** the switch "Oben | Schräg" (TiltSwitch), right after the map switch */
+    tiltSwitch?: ReactNode;
     canWrite: boolean;
     history: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean };
     onInsert: (spec: InsertSpec) => void;
@@ -89,6 +91,7 @@ export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, b
                 tipHead={t("raidBoard.views.showMap")} tip={t("raidBoard.views.mapSwitchTip")}
                 label={<>{mapOff ? <ImageOff size={15} aria-hidden="true" /> : <ImageIcon size={15} aria-hidden="true" />}{t("raidBoard.views.mapSwitch")}</>}
             />
+            {!noMap && tiltSwitch}
             {!noMap && (
                 <>
                     <span className="rp-tool-sep" aria-hidden="true" />

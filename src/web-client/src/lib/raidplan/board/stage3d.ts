@@ -1,0 +1,106 @@
+// The oblique view of a board (epic #1188, stage 1): ONE fixed camera 35 degrees above the floor, the floor tilted by 55 degrees. Orthographic:
+// the floor is only squashed vertically (cos 55) and gets some headroom on top so the figures of the back row are not cut off. Zones, lines and
+// marks lie flat on the floor; players, bosses and adds stand on their floor point (billboards). Because the projection is a plain scale of the
+// canvas, the existing screen -> board mapping (fractions of the canvas' screen rect) stays the exact inverse — drag, draw, rubber band, context
+// menu and grips need no second code path. Written with function declarations and one-line signatures only.
+
+/** The tilt of the floor in degrees (the camera looks 35 degrees down onto it). */
+export const TILT_DEG = 55;
+
+/** The vertical squash of the floor: cos 55 degrees. */
+export const TILT_C = Math.cos((TILT_DEG * Math.PI) / 180);
+
+/** The headroom above the floor as a share of the board's reference height, so the back row's figures stay inside the frame. */
+export const HEADROOM = 0.12;
+
+/** The aspect (width / height) of the frame of a tilted board whose floor has the aspect `aspect`. */
+export function tiltAspect(aspect: number): number {
+    return (aspect > 0 ? aspect : 16 / 10) / (TILT_C + HEADROOM);
+}
+
+/** Where a floor point (fractions 0..1) lands in the frame of the tilted board (fractions 0..1 of the frame). */
+export function projectFloor(x: number, y: number): { x: number; y: number } {
+    return { x, y: (HEADROOM + y * TILT_C) / (HEADROOM + TILT_C) };
+}
+
+/** The floor point under a point of the frame (the inverse of projectFloor). */
+export function unprojectFloor(x: number, y: number): { x: number; y: number } {
+    return { x, y: (y * (HEADROOM + TILT_C) - HEADROOM) / TILT_C };
+}
+
+/** The screen point of a pointer turned into the floor's own (unsquashed) space around a centre, for angles: dy is stretched by 1/cos. */
+export function floorDelta(dx: number, dy: number): { x: number; y: number } {
+    return { x: dx, y: dy / TILT_C };
+}
+
+/** The sprite direction (0..7) a figure turned to `angle` (degrees, 0 = up/north, clockwise) shows: 0 faces the viewer, 2 screen left, 4 away, 6 right. */
+export function spriteDir(angle: number): number {
+    const a = ((((angle || 0) - 180) % 360) + 360) % 360;
+    return Math.round(a / 45) % 8;
+}
+
+/** One rendered model as the API lists it. */
+export interface ModelMeta { key?: string; v?: string | number; height?: number; dirs?: number; size?: { width: number; height: number }; foot?: { x: number; y: number }; pxPerYard?: number }
+
+/** The model key of a board icon key (`boss:3337` -> `boss-3337`, `mob:249823` -> `mob-249823`), else "". */
+export function modelKeyOf(iconKey: string): string {
+    const m = String(iconKey || "").match(/^(boss|mob):(\d{1,7})$/);
+    return m ? `${m[1]}-${m[2]}` : "";
+}
+
+/** The models of the API answer as a map by key; accepts an object by key and an array of entries with `key`. Entries without size are dropped. */
+export function normalizeModels(raw: unknown): Record<string, ModelMeta> {
+    const src = raw && typeof raw === "object" && "models" in (raw as object) ? (raw as { models: unknown }).models : raw;
+    const list: [string, ModelMeta][] = Array.isArray(src) ? src.map((m: ModelMeta) => [String(m?.key || ""), m]) : src && typeof src === "object" ? Object.entries(src as Record<string, ModelMeta>) : [];
+    return Object.fromEntries(list.filter(([k, m]) => k && m && m.size && m.size.width > 0 && m.size.height > 0));
+}
+
+/** Pixels of the sprite per yard: given by the model, else estimated from its height in yards (a small margin below the foot). */
+export function modelPxPerYard(m: ModelMeta): number {
+    if (m.pxPerYard && m.pxPerYard > 0) return m.pxPerYard;
+    return m.height && m.height > 0 && m.size ? Math.max(1, m.size.height - 4) / m.height : 1;
+}
+
+/** How a figure stands on the board: a sprite of the rendered model, or the portrait on a stand when there is none. */
+export type Figure = { kind: "sprite"; url: string; w: number; h: number; fx: number; fy: number } | { kind: "portrait" };
+
+/** The figure of an icon on a tilted board: `iconPx` is the icon's size in reference units (taken as two yards), `angle` its facing. */
+export function figureOf(iconKey: string, models: Record<string, ModelMeta>, iconPx: number, angle: number): Figure {
+    const key = modelKeyOf(iconKey);
+    const m = key ? models[key] : undefined;
+    if (!m || !m.size) return { kind: "portrait" };
+    const dirs = m.dirs && m.dirs > 0 ? m.dirs : 8;
+    const dir = dirs >= 8 ? spriteDir(angle) : 0;
+    const k = (iconPx * 0.5) / modelPxPerYard(m);
+    const foot = m.foot || { x: m.size.width / 2, y: m.size.height };
+    const v = m.v !== undefined && m.v !== null ? `?v=${encodeURIComponent(String(m.v))}` : "";
+    return { kind: "sprite", url: `/rp-model/${key}/${dir}.png${v}`, w: m.size.width * k, h: m.size.height * k, fx: foot.x * k, fy: foot.y * k };
+}
+
+/** The z-index of a standing object on a tilted board: further front (bigger y) always above further back; at the same depth the layer order decides. */
+export function standZ(y: number, layerZ: number): number {
+    const d = Math.round(Math.min(1, Math.max(0, Number.isFinite(y) ? y : 0)) * 399);
+    return Math.min(99999, 20000 + d * 200 + Math.min(199, Math.max(0, Math.round((layerZ || 0) / 8))));
+}
+
+/** The view a board is shown in: from above (the map as it is) or oblique. */
+export type BoardTilt = "top" | "tilt";
+
+/** The stored view of a board (localStorage), oblique by default; `fallback` decides when nothing is stored. */
+export function readTilt(storageKey: string, fallback: BoardTilt): BoardTilt {
+    try {
+        const v = globalThis.localStorage?.getItem(storageKey);
+        return v === "top" || v === "tilt" ? v : fallback;
+    } catch {
+        return fallback;
+    }
+}
+
+/** Stores the chosen view of a board. */
+export function writeTilt(storageKey: string, v: BoardTilt): void {
+    try {
+        globalThis.localStorage?.setItem(storageKey, v);
+    } catch {
+        /* private mode: the choice lasts this page only */
+    }
+}

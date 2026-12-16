@@ -94,6 +94,16 @@ describe("boardAt", () => {
         expect(half.texts[0]).toMatchObject({ opacity: 0.5, hidden: false });
         expect(half.icons[0].rotation).toBe(10);
     });
+    it("fades in an object hidden on the board (adds that spawn) and keeps a hidden one hidden that only moves", () => {
+        const b0 = board();
+        b0.icons = [{ ...b0.icons[0], hidden: true }];
+        b0.marks = [{ ...b0.marks[0], hidden: true }];
+        const s = scene({ frames: [{ id: "a", at: 1, caption: "", changes: [ch("icon:boss", { hidden: false }), ch("mark:m1", { x: 0.9, y: 0.9 })] }] });
+        expect(boardAt(b0, s, 0.5).board.icons[0].hidden).toBe(true);
+        expect(boardAt(b0, s, 1.5).board.icons[0]).toMatchObject({ hidden: false, opacity: 0.5 });
+        expect(boardAt(b0, s, 2).board.icons[0]).toMatchObject({ hidden: false, opacity: 1 });
+        expect(boardAt(b0, s, 2).board.marks[0].hidden).toBe(true);
+    });
     it("moves an object the tank rows put on the map from where they put it, and turns it off their facing", () => {
         const s = scene({ frames: [{ id: "a", at: 0, caption: "", changes: [ch("auto:t:r1:1", { x: 0.9, y: 0.9, rotation: 90 }), ch("auto:gone", { x: 0.1, y: 0.1 })] }] });
         const b = boardAt(board(), s, 0.5, { "t:r1:1": { x: 0.1, y: 0.1 } }).board;

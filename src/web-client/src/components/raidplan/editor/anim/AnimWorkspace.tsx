@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Clapperboard, Play, Plus, Square } from "lucide-react";
 import type { RaidplanAssignment, RaidplanBoard, RaidplanBoss, RaidplanPlayer } from "../../../../api";
 import PlanBoard, { type Handle } from "../../PlanBoard";
@@ -32,7 +32,10 @@ const toggle = (list: string[], ref: string) => (list.includes(ref) ? list.filte
  * only him, Shift + click adds; dragging moves everyone picked in this frame. Everything goes through `edit`, so undo, the unsaved
  * strip and saving work as for the rest of the board.
  */
-export default function AnimWorkspace({ boss, board, edit, players, roster, rows, isEvent, canWrite, me, mapPx, baseAuto }: {
+export default function AnimWorkspace({ boss, board, edit, players, roster, rows, isEvent, canWrite, me, mapPx, baseAuto, tilt = false, tiltSwitch }: {
+    /** the board is shown oblique (docs/raidplan/stage3d.md); the switch "Oben | Schräg" sits in the scene row */
+    tilt?: boolean;
+    tiltSwitch?: ReactNode;
     boss: RaidplanBoss;
     board: RaidplanBoard;
     edit: (fn: (b: RaidplanBoard) => RaidplanBoard, coalesce?: boolean) => void;
@@ -289,6 +292,7 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
                         <button type="button" className="rp-anim-scene rp-anim-add" onClick={create}><Plus size={14} aria-hidden="true" />{t("raidBoard.anim.create")}</button>
                     )}
                 </div>
+                {tiltSwitch}
                 <button type="button" className={buttonClass(preview ? "ghost" : "primary", "md", true, "rp-anim-preview")} aria-pressed={preview} onClick={() => setPreview((v) => !v)} disabled={scene.frames.length < 2 && scene.loops.length === 0}>
                     {preview ? <Square size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
                     {preview ? t("raidBoard.anim.stopPreview") : t("raidBoard.anim.preview")}
@@ -299,7 +303,7 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
                 <div className="rp-anim-boardcol">
                     <div className={`rp-board-wrap rp-anim-boardwrap${draw || picking ? " is-drawing" : ""}`} onPointerDownCapture={drawDown}>
                         <PlanBoard
-                            boardRef={boardRef} frameRef={(el) => { frameEl.current = el; bv.frame(el); }} view={bv.view} maxHeight={mapPx} onAspect={onAspect}
+                            boardRef={boardRef} frameRef={(el) => { frameEl.current = el; bv.frame(el); }} view={bv.view} tilt={tilt} maxHeight={mapPx} onAspect={onAspect}
                             bossName={boss.name} bossIcon={boss.iconUrl} mapUrl={boss.mapUrl} mapOpacity={board.mapOpacity}
                             tokens={drawn.tokens} slots={drawn.slots} marks={drawn.marks} icons={drawn.icons} objectScale={board.objectScale} zones={drawn.zones} lines={drawn.lines} texts={drawn.texts}
                             players={players} roster={roster} me={me} assignments={rows} auto={auto} showRings={board.showRings !== false}

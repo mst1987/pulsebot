@@ -17,7 +17,10 @@ export function refHeight(aspect: number): number {
 }
 
 /** The css of the canvas: laid out at the reference size, scaled to the board's width and (zoom / pan of the view) enlarged and moved. `--rp-k` = the scale on screen. */
-export function canvasStyle(width: number, height: number, aspect: number, z: number, ox: number, oy: number): object {
+export function canvasStyle(width: number, height: number, aspect: number, z: number, ox: number, oy: number, tilt?: { c: number; head: number }): object {
     const s = boardScale(width) * z;
-    return { width: REF_W, height: refHeight(aspect), transform: `translate(${ox * width}px, ${oy * height}px) scale(${s})`, "--rp-k": String(s) };
+    if (!tilt) return { width: REF_W, height: refHeight(aspect), transform: `translate(${ox * width}px, ${oy * height}px) scale(${s})`, "--rp-k": String(s) };
+    // Oblique (stage3d.ts): the floor squashed by cos(tilt), moved down by the headroom — still a plain scale, so screen -> board stays a share of the rect.
+    const head = tilt.head * refHeight(aspect) * s;
+    return { width: REF_W, height: refHeight(aspect), transform: `translate(${ox * width}px, ${oy * height + head}px) scale(${s}, ${s * tilt.c})`, "--rp-k": String(s) };
 }

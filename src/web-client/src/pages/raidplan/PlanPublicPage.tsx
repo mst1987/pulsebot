@@ -15,6 +15,8 @@ import { getRaidplanPublic, pollRaidplanPublic, type RaidplanBoard, type Raidpla
 import { useApi } from "../../hooks/useApi";
 import { autoPlaces, deriveAuto } from "../../lib/raidplan/assign/autoPlace";
 import PlanBoard from "../../components/raidplan/PlanBoard";
+import TiltSwitch from "../../components/raidplan/TiltSwitch";
+import { useTilt } from "../../hooks/useTilt";
 import ScenePlayerBar, { SceneCaption } from "../../components/raidplan/ScenePlayerBar";
 import { useScenePlayer } from "../../hooks/useScenePlayer";
 import { autoAtOf, boardAfter, boardAt, frameAt, playable } from "../../lib/raidplan/anim/scene";
@@ -75,6 +77,8 @@ function useStageSize(): [(el: HTMLDivElement | null) => void, { w: number; h: n
 const LIVE_POLL_MS = 20_000;
 /** How long the "Aktualisiert" note stays after a live update. */
 const UPDATED_NOTE_MS = 4_000;
+/** How long the last moment of a scene started from its step stays before the map goes back to the base formation. */
+const BACK_TO_BASE_MS = 1_500;
 
 export default function PlanPublicPage({ token }: { token: string }) {
     const t = useT();
@@ -155,6 +159,16 @@ export default function PlanPublicPage({ token }: { token: string }) {
     const scenes = useMemo(() => (animBoss && animBoss.showMap !== false && !animBoss.general ? playable(animBoss.scenes) : []), [animBoss]);
     const scene = scenes.find((s) => s.id === animId) || null;
     const player = useScenePlayer(scene, { autoplay: true });
+    // the oblique view is this page's start (docs/raidplan/stage3d.md); the visitor's choice stays in this browser
+    const [tiltView, setTiltView] = useTilt("eh-rp-tilt-read", "tilt");
+    // a scene started from its step (#1188) goes back to the base formation a moment after its end; one opened from the bar stays
+    const fromStep = useRef(false);
+    const sceneDone = !!scene && !scene.loop && !player.playing && scene.length > 0 && player.t >= scene.length;
+    useEffect(() => {
+        if (!sceneDone || !fromStep.current) return undefined;
+        const timer = window.setTimeout(() => { fromStep.current = false; setAnimId(""); }, BACK_TO_BASE_MS);
+        return () => window.clearTimeout(timer);
+    }, [sceneDone]);
     const [prefs, setPref] = useViewPrefs("eh.raidplan.sheetPrefs");
     const [stageRef, stage] = useStageSize();
     // a section opens with the view the organiser saved for it (the whole picture when there is none); a live update keeps the
@@ -245,6 +259,7 @@ export default function PlanPublicPage({ token }: { token: string }) {
 
     // a step's "Animation" (#713): plays that scene; a panel that lies over the map makes room for it
     const playFromStep = (id: string) => {
+        fromStep.current = true;
         setAnimId(id);
         if (panel && !pushed) togglePanel();
     };
@@ -297,10 +312,11 @@ export default function PlanPublicPage({ token }: { token: string }) {
                             tokens={drawn.tokens} slots={drawn.slots} marks={drawn.marks} zones={drawn.zones} icons={drawn.icons} objectScale={boss.objectScale} lines={drawn.lines} texts={drawn.texts} mapOpacity={boss.mapOpacity}
                             fx={anim ? anim.fx : undefined} trails={anim ? anim.trails : undefined}
                             players={players} roster={planned} me={data.meIds} links={prefs.links && !anim ? assignmentLinks({ ...boss, places: auto ? autoPlaces(auto) : {} } as never, data.meIds, auto || null) : []} auto={auto} assignments={boss.assignments} showRings={shownFor(boss.showRings, prefs.groupRings)} groupColors={boss.groupColors} groupMarks={boss.groupMarks} focusGroup={focusGroup}
-                            view={bv.view} frameRef={bv.frame} showNames={shownFor(boss.showNames, prefs.names)} showBadges={boss.showBadges !== false} showRoleRings={shownFor(boss.showRoleRings, prefs.roleRings)} highlightMe={prefs.highlight}
+                            view={bv.view} frameRef={bv.frame} tilt={tiltView === "tilt"} showNames={shownFor(boss.showNames, prefs.names)} showBadges={boss.showBadges !== false} showRoleRings={shownFor(boss.showRoleRings, prefs.roleRings)} highlightMe={prefs.highlight}
                         />
                     </div>
                     <div className="rp-zoomctl" role="group" aria-label={t("raidBoard.zoom.title")}>
+                        <TiltSwitch value={tiltView} onChange={setTiltView} />
                         <button type="button" aria-label={t("raidBoard.zoom.out")} data-tip={t("raidBoard.zoom.out")} onClick={bv.zoomOut}><ZoomOut size={16} /></button>
                         <button type="button" className="rp-zoomctl-pct" aria-label={t("raidBoard.zoom.fit")} data-tip={t("raidBoard.zoom.fitTip")} onClick={bv.fit}>{Math.round(bv.view.z * 100)} %</button>
                         <button type="button" aria-label={t("raidBoard.zoom.in")} data-tip={t("raidBoard.zoom.in")} onClick={bv.zoomIn}><ZoomIn size={16} /></button>
@@ -312,9 +328,9 @@ export default function PlanPublicPage({ token }: { token: string }) {
                     {prefs.minimap && bv.view.z > 1 && <MiniMap mapUrl={boss.mapUrl} view={bv.view} onCenter={bv.centerAt} label={t("raidBoard.zoom.minimap")} />}
                     {scene && <SceneCaption scene={scene} t={player.t} />}
                     {scene ? (
-                        <ScenePlayerBar className="rp-anim-stage" scenes={scenes} scene={scene} player={player} onPick={setAnimId} onClose={() => setAnimId("")} focusMine={focusMine} />
+                        <ScenePlayerBar className="rp-anim-stage" scenes={scenes} scene={scene} player={player} onPick={(id) => { fromStep.current = false; setAnimId(id); }} onClose={() => { fromStep.current = false; setAnimId(""); }} focusMine={focusMine} />
                     ) : scenes.length > 0 && (
-                        <button type="button" className="rp-anim-open" data-tip={t("raidBoard.anim.openTip")} onClick={() => setAnimId(scenes[0].id)}>
+                        <button type="button" className="rp-anim-open" data-tip={t("raidBoard.anim.openTip")} onClick={() => { fromStep.current = false; setAnimId(scenes[0].id); }}>
                             <Clapperboard size={18} aria-hidden="true" />
                             <span>{scenes.length > 1 ? t("raidBoard.anim.openN", { n: scenes.length }) : t("raidBoard.anim.open")}</span>
                         </button>

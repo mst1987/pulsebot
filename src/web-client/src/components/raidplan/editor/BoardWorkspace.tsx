@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Image as ImageIcon, ImageOff } from "lucide-react";
 import type { Catalog, RaidplanAssignment, RaidplanBoard, RaidplanBoss, RaidplanPlayer, Besetzung as BesetzungData } from "../../../api";
 import PlanBoard, { TokenIcon } from "../PlanBoard";
+import TiltSwitch from "../TiltSwitch";
+import { useTilt } from "../../../hooks/useTilt";
 import { MarkIcon } from "../MarkIcon";
 import { useBoardView } from "../../../hooks/useBoardView";
 import { viewFromSaved } from "../../../lib/raidplan/board/boardView";
@@ -251,13 +253,17 @@ export default function BoardWorkspace({
         }, 0);
     };
 
+    // ---- the view of the map: from above (the sheet 1:1, the default here) or oblique (docs/raidplan/stage3d.md) ----
+    const [tiltView, setTiltView] = useTilt("eh-rp-tilt-editor", "top");
+    const tilted = tiltView === "tilt";
+
     // ---- right click / long press, dragging, the rubber band, scaling, keys ---------------
     const { openMenu, onContext, menuItems, menuLabel, pickMenu, menuTitle } = useBoardMenu({
         menu, setMenu, canWrite, isEvent, board, auto, mobs, players, t, toBoard, boardPx, multi, setMulti, setSelected, chooseItems, edit, withAuto, noAuto,
         multiAction: edits.multiAction, doDuplicate: edits.doDuplicate, doDelete: edits.doDelete, focusProperties, tanks, onBlocked: blocked, onInserted: () => setTab("props"),
     });
     const { drag, startDrag, startPalette, startFrameDrag, cancelDrag } = useBoardDrag({
-        board, boardNow, edit, canWrite, multi, selectMode, currentSel, chooseItems, setSelected, setMulti, toBoard, boardPx, withAuto, noAuto, insert,
+        board, boardNow, edit, canWrite, multi, selectMode, currentSel, chooseItems, setSelected, setMulti, toBoard, boardPx, withAuto, noAuto, insert, tilt: tilted,
     });
     const { band, boardWrapDown, boardWrapMove, boardWrapEnd } = useRubberBand({
         canWrite, noMap: mapAway, selectMode, boardNow, toBoard, boardPx, withAuto, currentSel, chooseItems, openMenu, cancelDrag,
@@ -331,6 +337,7 @@ export default function BoardWorkspace({
                         onRoster={() => setRosterOpen(true)} board={board} edit={edit} noMap={noMap} mapOff={mapOff}
                         onMapOff={(off) => { edit((b) => ({ ...b, showMap: !off })); if (off) toast(t("raidBoard.map.hiddenKept")); }}
                         bv={bv} prefs={prefs} setPref={setPref} links={showLinks} onLinks={setShowLinks} mapSize={mapSize} chooseMapSize={chooseMapSize}
+                        tiltSwitch={<TiltSwitch value={tiltView} onChange={setTiltView} />}
                     />
                 ) : undefined}
             />
@@ -367,6 +374,7 @@ export default function BoardWorkspace({
             {onAnimView && !noMap && (
                 <AnimWorkspace
                     boss={boss} board={board} edit={edit} players={players} roster={roster} rows={filledRows} isEvent={isEvent} canWrite={canWrite} me={me} mapPx={mapPx} baseAuto={auto}
+                    tilt={tilted} tiltSwitch={<TiltSwitch value={tiltView} onChange={setTiltView} />}
                 />
             )}
             {onMapView && !noMap && (
@@ -377,7 +385,7 @@ export default function BoardWorkspace({
                     onPointerDown={boardWrapDown} onPointerMove={boardWrapMove} onPointerUp={boardWrapEnd} onPointerCancel={boardWrapEnd}
                 >
                     <PlanBoard
-                        boardRef={boardRef} frameRef={setFrame} view={bv.view}
+                        boardRef={boardRef} frameRef={setFrame} view={bv.view} tilt={tilted}
                         showNames={board.showNames !== false} showBadges={board.showBadges !== false} showRoleRings={board.showRoleRings !== false} highlightMe={prefs.highlight} showSelection={prefs.selection}
                         bossName={boss.name}
                         bossIcon={boss.iconUrl}

@@ -1636,5 +1636,16 @@
             "loseNote": "{who} loses the debuff from this step on.",
             "stopPulse": "Stop pulsing as well"
         }
+    },
+    "view3d": {
+        "label": "View of the map",
+        "top": "Top",
+        "tilt": "Oblique",
+        "topTip": "From above: the map flat, as in the sheet",
+        "tiltTip": "Oblique: the floor tilted, bosses and adds stand as figures",
+        "base": "Base formation",
+        "baseTip": "Back to the base formation",
+        "playing": "Showing: {name}",
+        "stepTip": "A click plays this ability's scene on the map"
     }
 }

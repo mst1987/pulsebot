@@ -1636,5 +1636,16 @@
             "loseNote": "{who} verliert den Debuff ab diesem Takt.",
             "stopPulse": "Pulsieren auch beenden"
         }
+    },
+    "view3d": {
+        "label": "Blick auf die Karte",
+        "top": "Oben",
+        "tilt": "Schräg",
+        "topTip": "Von oben: die Karte flach, wie im Sheet",
+        "tiltTip": "Schräg: der Boden gekippt, Bosse und Adds stehen als Figuren",
+        "base": "Grundaufstellung",
+        "baseTip": "Zurück zur Grundaufstellung",
+        "playing": "Zeigt: {name}",
+        "stepTip": "Klick spielt die Szene dieser Fähigkeit auf der Karte ab"
     }
 }

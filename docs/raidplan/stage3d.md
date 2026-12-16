@@ -1,0 +1,73 @@
+# Raid plan: the oblique view (#1188, stage 1)
+
+The board can be shown from above (as before) or **oblique**: the floor is tilted back by 55°, zones, lines and
+marks lie flat on it, and figures stand up from their floor point like billboards. It is one fixed view — no
+rotating, no free camera. The base formation of a section is the board; every tactic step can carry a scene that
+plays on it. The design follows variant A of the "Bühne" canvas.
+
+## Projection
+
+All maths lives in `src/web-client/src/lib/raidplan/board/stage3d.ts` (Vitest: `__tests__/stage3d.test.ts`).
+
+- **Tilt:** `TILT_DEG = 55`, `TILT_C = cos 55° ≈ 0.574`. The canvas (`.rp-canvas`, reference width `REF_W = 700`)
+  is scaled `scale(s, s * c)`: the floor keeps its width and is squashed in depth.
+- **Headroom:** `HEADROOM = 0.12` of the reference height is kept free above the floor, so a figure at the far
+  edge still fits. The frame of an oblique board has the aspect `tiltAspect(ar) = ar / (c + HEADROOM)`.
+- **Forward and back:** `projectFloor` maps a floor point to the screen, `unprojectFloor` back. Every input (drag,
+  click, rubber band, rotation handle) goes through `toBoardPoint`, which reads the canvas' bounding rect — so
+  the same code path serves both views. `floorDelta` stretches a screen `dy` by `1 / c` for rotations.
+- **Standing things:** a standing child is counter-scaled with `scale: 1 var(--rp-tk)` (`--rp-tk = 1 / c`), so
+  discs, sprites, names, path points and selection labels are upright and not squashed.
+
+## Depth
+
+A figure further back never draws over a front one: `standZ(y, layerZ)` sorts by the floor `y` first and by the
+layer order ("Ebenen") only within the same depth row (`20000 + round(y * 399) * 200 + min(199, layerZ / 8)`, at
+most `99999`). Flat things (zones, lines, marks) keep their layer order below every figure. A dragged figure
+(`100005`), the highlighted one (`100006`) and the overlays (path points, selection label, effects, `100007`)
+lie on top.
+
+## Figures
+
+`figureOf` decides per icon:
+
+- **Players** (class/spec icons) are discs lifted by half their size over a floor shadow, with a stick to the
+  floor point. Raid plan role = spec, no fallback.
+- **Bosses and adds** show the **model sprite** when one exists for their key (`boss-<encounterId>`,
+  `mob-<npcId>`, see [models.md](models.md)); the picture of the view direction `spriteDir(facing)` is drawn with
+  its foot on the floor point. Without a model they show their portrait on a stand.
+- **Size of a sprite (proposal):** the icon size counts as 2 yards; `modelPxPerYard` estimates the pixels per yard
+  from the sprite frame and the model height, so a boss towers over a player disc.
+
+Models come from `GET /api/raidplan/models` through `useRaidplanModels` (fetched once, cached).
+
+## Views and switch
+
+`TiltSwitch` ("Oben | Schräg") is a two-button group with tooltips; `useTilt(key, fallback)` keeps the choice in
+`localStorage`:
+
+| Where | Default | Key |
+|---|---|---|
+| Editor (map and "Animation") | top | `eh-rp-tilt-editor` |
+| Read view `/p/<token>` | oblique | `eh-rp-tilt-read` |
+
+The editor starts in the top view because placing is exacter there; everything (dragging, sizes, facing, the
+animation view with ways and loops) also works oblique. The template thumbnails stay top view.
+
+## Read view
+
+On `/p/<token>` the board shows the base formation oblique, the steps stay on the right. The play button of a
+step (`ReadSteps`) plays its scene; 1.5 seconds after the end (`BACK_TO_BASE_MS`) the board returns to the base
+formation. A scene picked in the player bar or opened with "Animation" stays open.
+
+## Unsaved strip
+
+"Ungespeicherte Änderungen" used to be a row above the map and pushed the map down by about 44 px — in the middle
+of a drag. It is now an overlay hanging under the sticky toolbar over the map's top right edge
+(`.rp-unsaved` in `tactic.css`); the map never moves.
+
+## Tests
+
+- Vitest: `lib/raidplan/board/__tests__/stage3d.test.ts` (projection and inverse, depth order, direction choice,
+  figure choice, aspect).
+- Jest conventions: `test/web-client/conventions/raidplan/` (namespace `rp-`/`is-`, the frame aspect).

@@ -6,6 +6,7 @@ import {
     angleTo, assignSlot, dropChip, isLocked, moveLine, moveLineEnd, moveObject, moveRect, patchAutoStyle, placeToken, removeToken, resizeRect, resizeTurned, setObjectSize,
     sizeOf, snapAngle, updateIcon, updateLine, updateZone, type InsertSpec, type ObjectKind, type Rect, type Selection, type ZoneGrip,
 } from "../../../../lib/raidplan";
+import { floorDelta } from "../../../../lib/raidplan/board/stage3d";
 import type { BoardPoint, Drag } from "./types";
 
 /**
@@ -15,7 +16,7 @@ import type { BoardPoint, Drag } from "./types";
  * them, and the whole selection by one of its objects or the shared frame.
  * Every step of one drag is the same undo step.
  */
-export function useBoardDrag({ board, boardNow, edit, canWrite, multi, selectMode, currentSel, chooseItems, setSelected, setMulti, toBoard, boardPx, withAuto, noAuto, insert }: {
+export function useBoardDrag({ board, boardNow, edit, canWrite, multi, selectMode, currentSel, chooseItems, setSelected, setMulti, toBoard, boardPx, withAuto, noAuto, insert, tilt = false }: {
     board: RaidplanBoard;
     boardNow: MutableRefObject<RaidplanBoard>;
     edit: (fn: (b: RaidplanBoard) => RaidplanBoard, coalesce?: boolean) => void;
@@ -32,9 +33,17 @@ export function useBoardDrag({ board, boardNow, edit, canWrite, multi, selectMod
     noAuto: (b: RaidplanBoard) => RaidplanBoard;
     /** puts a palette entry on the board (at a point, or where it goes by itself) */
     insert: (spec: InsertSpec, at: { x: number; y: number } | null) => void;
+    /** the board is shown oblique (stage3d.ts): turning grips measure their angle on the floor */
+    tilt?: boolean;
 }) {
     const [drag, setDrag] = useState<Drag | null>(null);
     const dragRef = useRef<Drag | null>(null);
+    // the angle of the pointer around a point of the floor: in the oblique view the screen's dy is the floor's dy squashed by cos 55
+    const floorAngle = (c: { x: number; y: number }, px: number, py: number) => {
+        if (!tilt) return angleTo(c.x, c.y, px, py);
+        const f = floorDelta(px - c.x, py - c.y);
+        return angleTo(0, 0, f.x, f.y);
+    };
 
     const dragging = drag !== null;
     useEffect(() => {
@@ -55,14 +64,14 @@ export function useBoardDrag({ board, boardNow, edit, canWrite, multi, selectMod
                 edit(() => noAuto(moveSelection(m.board0, m.sel, p.x - d.p0!.x, p.y - d.p0!.y, boardPx())), true);
             } else if (d.handle === "rot" && d.center && d.kind === "zone") {
                 // a role group turned by its grip (Shift = 15 degree steps)
-                const a = angleTo(d.center.x, d.center.y, e.clientX, e.clientY);
+                const a = floorAngle(d.center, e.clientX, e.clientY);
                 edit((b) => updateZone(b, d.id, { rotation: e.shiftKey ? snapAngle(a, 15) : a }), true);
             } else if (d.handle === "rot" && d.center && d.kind === "auto") {
                 // an auto mob turned by hand: its facing is its own from now on
-                const a = angleTo(d.center.x, d.center.y, e.clientX, e.clientY);
+                const a = floorAngle(d.center, e.clientX, e.clientY);
                 edit((b) => patchAutoStyle(b, d.id, { rotation: e.shiftKey ? snapAngle(a, 15) : a, autoFace: false }), true);
             } else if (d.handle === "rot" && d.center) {
-                const a = angleTo(d.center.x, d.center.y, e.clientX, e.clientY);
+                const a = floorAngle(d.center, e.clientX, e.clientY);
                 edit((b) => updateIcon(b, d.id, { rotation: e.shiftKey ? snapAngle(a, 15) : a, autoFace: false }), true);
             } else if (d.handle === "size" && d.size0 && d.center && d.d0) {
                 const dist = Math.hypot(e.clientX - d.center.x, e.clientY - d.center.y);
@@ -174,7 +183,9 @@ export function useBoardDrag({ board, boardNow, edit, canWrite, multi, selectMod
             const l = board.lines.find((k) => k.id === id);
             if (l) line0 = { id, x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2 };
         } else if (kind !== "tray") {
-            const r = target.getBoundingClientRect();
+            // a token is a zero-size anchor on its floor point: grab it by that point, not by its button - in the oblique view the
+            // button stands above the point and the token jumped up by that lift on the first move (stage3d.css)
+            const r = (target.closest(".rp-token") || target).getBoundingClientRect();
             ox = r.left + r.width / 2 - e.clientX;
             oy = r.top + r.height / 2 - e.clientY;
         }

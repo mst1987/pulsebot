@@ -56,7 +56,9 @@ loop   { id, obj, path: [[x, y]], closed, period, from, to, trail }
   ids, every `obj` follows its object to its new id, a moved auto tank follows its row, `stepId` follows its step, a
   token reference is not copied (templates hold no players).
 - **Sheet:** `publicView` sends `scenes` of a section with its map (none with "Karte aus"); a reference to an object the
-  sheet does not show (hidden, a raider outside the approved setup) simply moves nothing.
+  sheet does not show (hidden, a raider outside the approved setup) simply moves nothing. Exception: a hidden icon, mark,
+  zone, line or text that a frame fades in (`hidden: false`, e.g. adds that spawn) is sent along, still `hidden`: the
+  board leaves it out and only the scene shows it (`revealedByScenes`).
 
 ## Playing (`src/web-client/src/lib/raidplan/anim/scene.ts`)
 

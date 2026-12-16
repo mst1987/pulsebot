@@ -251,6 +251,17 @@ describe("the public view of the newer objects", () => {
         await call(route.putPlan, ORGA, { event: "eh-1", version: d.plan.version, bosses: { [BOSS]: { ...d.plan.bosses[BOSS], showMap: false } } });
         expect((await read()).scenes).toEqual([]);
     });
+
+    it("sends a hidden object a scene fades in, still hidden, and no other hidden one", async () => {
+        const scene = { id: "s1", title: "Adds", frames: [{ at: 0, changes: [] }, { at: 1, changes: [{ obj: "mark:add", hidden: false }] }] };
+        const marks = [{ id: "add", mark: "skull", x: 0.4, y: 0.4, hidden: true }, { id: "off", mark: "star", x: 0.6, y: 0.6, hidden: true }];
+        await call(route.putPlan, ORGA, { event: "eh-1", version: 0, bosses: { [BOSS]: { marks, scenes: [scene] } } });
+        const on = body(await call(route.postPublish, ORGA, { event: "eh-1", published: true }));
+        const r = mockRes();
+        await route.getPublic({ headers: {} }, r, new URL(`http://x/api/raidplan/public?token=${on.plan.publicPath.replace("/p/", "")}`));
+        const b = body(r).bosses[0];
+        expect(b.marks.map((m) => [m.id, m.hidden])).toEqual([["add", true]]);
+    });
 });
 
 describe("duplicating and deleting a template", () => {

@@ -1,0 +1,95 @@
+// The oblique view (lib/raidplan/board/stage3d.ts): projection and its inverse, sprite direction, figure choice, depth order.
+import { describe, expect, it } from "vitest";
+import * as s3 from "../stage3d";
+import * as bs from "../boardScale";
+
+describe("oblique board projection", () => {
+    it("squashes the floor by cos 55 degrees and keeps headroom on top", () => {
+        expect(s3.TILT_C).toBeCloseTo(0.5736, 4);
+        expect(s3.projectFloor(0.3, 0).y).toBeCloseTo(s3.HEADROOM / (s3.HEADROOM + s3.TILT_C), 6);
+        expect(s3.projectFloor(0.3, 1).y).toBeCloseTo(1, 6);
+        expect(s3.projectFloor(0.3, 0.5).x).toBe(0.3);
+        expect(s3.tiltAspect(1.6)).toBeCloseTo(1.6 / (s3.TILT_C + s3.HEADROOM), 6);
+    });
+    it("maps a screen point back to the same floor point (inverse)", () => {
+        for (const [x, y] of [[0, 0], [0.25, 0.4], [1, 1], [0.7, 0.93]]) {
+            const p = s3.projectFloor(x, y);
+            const q = s3.unprojectFloor(p.x, p.y);
+            expect(q.x).toBeCloseTo(x, 9);
+            expect(q.y).toBeCloseTo(y, 9);
+        }
+    });
+    it("the tilted canvas style is a plain scale, so the canvas' screen rect is the floor: fractions of it are board fractions", () => {
+        const ar = 1.6;
+        const frameW = 1000;
+        const frameH = frameW / s3.tiltAspect(ar);
+        const st = bs.canvasStyle(frameW, frameH, ar, 1, 0, 0, { c: s3.TILT_C, head: s3.HEADROOM }) as { transform: string; height: number };
+        const m = st.transform.match(/translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([-\d.]+), ([-\d.]+)\)/);
+        expect(m).not.toBeNull();
+        const [, tx, ty, sx, sy] = (m as RegExpMatchArray).map(Number);
+        expect(tx).toBe(0);
+        // A floor point at board fraction y lands where projectFloor says, in fractions of the frame.
+        for (const y of [0, 0.5, 1]) {
+            const screenY = ty + y * st.height * sy;
+            expect(screenY / frameH).toBeCloseTo(s3.projectFloor(0, y).y, 6);
+        }
+        expect(sx * bs.REF_W).toBeCloseTo(frameW, 6);
+    });
+    it("stretches pointer deltas back to the floor for angles", () => {
+        expect(s3.floorDelta(3, s3.TILT_C).y).toBeCloseTo(1, 9);
+    });
+});
+
+describe("sprite direction", () => {
+    it("0 faces the viewer, 2 screen left, 4 away, 6 screen right", () => {
+        expect(s3.spriteDir(180)).toBe(0);
+        expect(s3.spriteDir(270)).toBe(2);
+        expect(s3.spriteDir(0)).toBe(4);
+        expect(s3.spriteDir(90)).toBe(6);
+        expect(s3.spriteDir(-90)).toBe(2);
+        expect(s3.spriteDir(200)).toBe(0);
+        expect(s3.spriteDir(205)).toBe(1);
+        expect(s3.spriteDir(359)).toBe(4);
+    });
+});
+
+describe("figure choice", () => {
+    const models = s3.normalizeModels({ models: { "boss-3337": { v: 3, height: 4.12, dirs: 8, size: { width: 228, height: 256 }, foot: { x: 114, y: 214.5 }, pxPerYard: 58.5 } } });
+    it("reads the models as an object or an array, drops broken entries", () => {
+        expect(Object.keys(models)).toEqual(["boss-3337"]);
+        const arr = s3.normalizeModels([{ key: "mob-1", size: { width: 10, height: 20 } }, { key: "mob-2" }]);
+        expect(Object.keys(arr)).toEqual(["mob-1"]);
+        expect(s3.normalizeModels(null)).toEqual({});
+    });
+    it("maps icon keys to model keys", () => {
+        expect(s3.modelKeyOf("boss:3337")).toBe("boss-3337");
+        expect(s3.modelKeyOf("mob:249823")).toBe("mob-249823");
+        expect(s3.modelKeyOf("wow:spell_x")).toBe("");
+    });
+    it("takes the sprite in the facing's direction, scaled by yards, anchored at the foot", () => {
+        const f = s3.figureOf("boss:3337", models, 117, 90);
+        expect(f.kind).toBe("sprite");
+        if (f.kind !== "sprite") return;
+        expect(f.url).toBe("/rp-model/boss-3337/6.png?v=3");
+        const k = (117 * 0.5) / 58.5;
+        expect(f.w).toBeCloseTo(228 * k, 6);
+        expect(f.fy).toBeCloseTo(214.5 * k, 6);
+        expect(f.fx).toBeCloseTo(114 * k, 6);
+    });
+    it("falls back to the portrait on a stand without a model", () => {
+        expect(s3.figureOf("boss:1", models, 40, 0).kind).toBe("portrait");
+        expect(s3.figureOf("wow:abc", models, 40, 0).kind).toBe("portrait");
+    });
+    it("estimates pixels per yard from the height when the model has none", () => {
+        expect(s3.modelPxPerYard({ height: 2, size: { width: 10, height: 104 } })).toBe(50);
+    });
+});
+
+describe("depth order", () => {
+    it("a figure further front always draws over one further back, whatever its layer", () => {
+        expect(s3.standZ(0.6, 8)).toBeGreaterThan(s3.standZ(0.5, 800));
+        expect(s3.standZ(0.5, 16)).toBeGreaterThan(s3.standZ(0.5, 8));
+        expect(s3.standZ(2, 99999)).toBeLessThanOrEqual(99999);
+        expect(s3.standZ(0, 0)).toBeGreaterThan(10000);
+    });
+});

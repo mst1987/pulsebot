@@ -209,12 +209,13 @@ export function frameLength(scene: RaidplanScene, k: number): number {
 }
 
 /** The object's position and look the scene starts from (null: the board has no such object). */
-type Look = { pos: Pt; rotation: number; opacity: number; scale: number };
+type Look = { pos: Pt; rotation: number; opacity: number; scale: number; hidden?: boolean };
 function baseLook(board: SceneBoard, obj: string, autoAt: AutoAt, memberAt: MemberAt = {}): Look | null {
     const i = obj.indexOf(":");
     const kind = obj.slice(0, i);
     const id = obj.slice(i + 1);
-    const plain = (o: { x: number; y: number; opacity: number } | undefined, rotation = 0) => (o ? { pos: { x: o.x, y: o.y }, rotation, opacity: o.opacity, scale: 1 } : null);
+    // a hidden object starts invisible: a scene can fade it in (adds that spawn, docs/raidplan/animation.md)
+    const plain = (o: { x: number; y: number; opacity: number; hidden?: boolean } | undefined, rotation = 0) => (o ? { pos: { x: o.x, y: o.y }, rotation, opacity: o.opacity, scale: 1, hidden: !!o.hidden } : null);
     if (kind === "token") return plain(board.tokens.find((o) => o.userId === id));
     if (kind === "slot") return plain(board.slots.find((o) => o.id === id));
     if (kind === "mark") return plain(board.marks.find((o) => o.id === id));
@@ -223,7 +224,7 @@ function baseLook(board: SceneBoard, obj: string, autoAt: AutoAt, memberAt: Memb
     if (kind === "zone") { const o = board.zones.find((x) => x.id === id); return plain(o, o ? o.rotation || 0 : 0); }
     if (kind === "line") {
         const o = board.lines.find((x) => x.id === id);
-        return o ? { pos: { x: (o.x1 + o.x2) / 2, y: (o.y1 + o.y2) / 2 }, rotation: 0, opacity: o.opacity, scale: 1 } : null;
+        return o ? { pos: { x: (o.x1 + o.x2) / 2, y: (o.y1 + o.y2) / 2 }, rotation: 0, opacity: o.opacity, scale: 1, hidden: !!o.hidden } : null;
     }
     if (kind === "member") {
         const { slotId, userId } = memberParts(id);
@@ -234,7 +235,7 @@ function baseLook(board: SceneBoard, obj: string, autoAt: AutoAt, memberAt: Memb
     if (kind === "auto") {
         const st = (board.autoStyle || {})[id] || {};
         const at = (board.autoPos || {})[id] || autoAt[id];
-        return at ? { pos: { x: at.x, y: at.y }, rotation: st.rotation || 0, opacity: st.opacity === undefined ? 1 : st.opacity, scale: 1 } : null;
+        return at ? { pos: { x: at.x, y: at.y }, rotation: st.rotation || 0, opacity: st.opacity === undefined ? 1 : st.opacity, scale: 1, hidden: !!st.hidden } : null;
     }
     return null;
 }
@@ -248,7 +249,8 @@ function applyLook<B extends SceneBoard>(board: B, obj: string, look: Look & { v
     const id = obj.slice(i + 1);
     const opacity = clamp(look.opacity * look.vis, 0, 1);
     const hidden = look.vis <= 0.01;
-    const common = <T extends { opacity: number; hidden: boolean }>(o: T): T => ({ ...o, opacity: Math.max(0.05, opacity), hidden: o.hidden || hidden });
+    // `vis` already starts from the object's own hidden flag (baseLook), so a fade-in can show a hidden object
+    const common = <T extends { opacity: number; hidden: boolean }>(o: T): T => ({ ...o, opacity: Math.max(0.05, opacity), hidden });
     const pos = look.moved ? { x: r4(look.pos.x), y: r4(look.pos.y) } : {};
     const put = <K extends "tokens" | "slots" | "icons" | "marks" | "zones" | "lines" | "texts">(key: K, match: (o: B[K][number]) => boolean, fn: (o: B[K][number]) => B[K][number]) => {
         board[key] = (board[key] as B[K][number][]).map((o) => (match(o) ? fn(o) : o)) as B[K];
@@ -287,6 +289,7 @@ function applyLook<B extends SceneBoard>(board: B, obj: string, look: Look & { v
         if (look.moved) board.autoPos = { ...(board.autoPos || {}), [id]: { x: r4(look.pos.x), y: r4(look.pos.y) } };
         const st: RaidplanAutoStyle = { ...((board.autoStyle || {})[id] || {}), opacity: Math.max(0.05, opacity) };
         if (hidden) st.hidden = true;
+        else delete st.hidden;
         if (look.turned) { st.rotation = Math.round(look.rotation); st.autoFace = false; }
         board.autoStyle = { ...(board.autoStyle || {}), [id]: st };
     }
@@ -330,7 +333,7 @@ export function boardAt<B extends SceneBoard>(board: B, scene: RaidplanScene | n
             rotation: blended(list, base.rotation, (c) => c.rotation, t, true),
             opacity: blended(list, base.opacity, (c) => c.opacity, t),
             scale: blended(list, 1, (c) => c.scale, t),
-            vis: blended(list, 1, (c) => (c.hidden === undefined ? undefined : c.hidden ? 0 : 1), t),
+            vis: blended(list, base.hidden ? 0 : 1, (c) => (c.hidden === undefined ? undefined : c.hidden ? 0 : 1), t),
             moved: list.some((s) => s.c.x !== undefined && s.start <= t),
             turned: list.some((s) => s.c.rotation !== undefined && s.start <= t),
             sized: list.some((s) => s.c.scale !== undefined && s.start <= t),
