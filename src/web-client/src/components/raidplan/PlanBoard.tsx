@@ -5,7 +5,7 @@ import { ringShownFor, selectionDrawn } from "../../lib/raidplan/view/viewRules"
 import { groupColor, groupFocusCls, groupMark, inkOn } from "../../lib/raidplan/board/groupStyle";
 import { groupScales, rhNote } from "../../lib/raidplan";
 import { useCallback, useEffect, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type MutableRefObject, type PointerEvent, type ReactNode, type RefObject } from "react";
-import { AlertTriangle, Crosshair, Swords, Users } from "lucide-react";
+import { AlertTriangle, Crosshair, RotateCw, Swords, Users } from "lucide-react";
 import type { RaidplanAssignment, RaidplanAutoStyle, RaidplanBoard, RaidplanIcon, RaidplanLine, RaidplanMark, RaidplanPlayer, RaidplanSlot, RaidplanText, RaidplanToken, RaidplanZone } from "../../api";
 import { classColorProps } from "../character/ClassSpec";
 import Mentions from "./Mentions";
@@ -328,6 +328,10 @@ export default function PlanBoard({
     /** The grip that scales a selected object (drag it away from / towards the object). */
     const sizeHandle = (kind: ObjectKind, id: string, locked: boolean) => (editable && !locked && isSel(kind, id) ? (
         <span className="rp-handle rp-h-size" data-handle="size" onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, kind, id, "size"); }} />
+    ) : null);
+    // a model (#1188) turns by a grip at its selection frame's top-right corner: the floor dot in its facing lay under the picture or far below it
+    const turnHandle = (kind: ObjectKind, id: string, locked: boolean) => (editable && !locked && isSel(kind, id) ? (
+        <span className="rp-handle rp-h-turn" data-handle="rot" data-tip={t("raidBoard.tool.turnTip")} onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, kind, id, "rot"); }}><RotateCw aria-hidden="true" /></span>
     ) : null);
     // a raider the tank rows put on the map stands there on his own: his group ring closes up
     const boardOwn = { tokens, slots, assignments: assignments || [], autoUsers: auto ? auto.users : [] } as unknown as RaidplanBoard;
@@ -856,7 +860,7 @@ export default function PlanBoard({
                                 {face && (
                                     <span className="rp-facing" style={{ "--rp-face": `${faceOf(i)}deg`, ...arrowVars(i) } as CSSProperties} aria-hidden="true">
                                         {fig.kind === "sprite" ? null : wedge(i)}
-                                        {editable && !i.lock && isSel("icon", i.id) && (
+                                        {fig.kind !== "sprite" && editable && !i.lock && isSel("icon", i.id) && (
                                             <span className="rp-handle rp-h-rot" data-handle="rot" onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, "icon", i.id, "rot"); }} />
                                         )}
                                     </span>
@@ -865,6 +869,7 @@ export default function PlanBoard({
                         </button>
                         {iconBoardLabel(i) && <span className="rp-token-name">{iconBoardLabel(i)}</span>}
                         {sizeHandle("icon", i.id, i.lock)}
+                        {fig.kind === "sprite" && turnHandle("icon", i.id, i.lock)}
                     </div>
                 );
             })}
@@ -889,7 +894,7 @@ export default function PlanBoard({
                                 {face && (
                                     <span className="rp-facing" style={{ "--rp-face": `${a}deg`, ...arrowVars(st) } as CSSProperties} aria-hidden="true">
                                         {fig.kind === "sprite" ? null : wedge(st)}
-                                        {editable && !st.lock && isSel("auto", m.key) && (
+                                        {fig.kind !== "sprite" && editable && !st.lock && isSel("auto", m.key) && (
                                             <span className="rp-handle rp-h-rot" data-handle="rot" onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, "auto", m.key, "rot"); }} />
                                         )}
                                     </span>
@@ -898,6 +903,7 @@ export default function PlanBoard({
                         </button>
                         {label && <span className="rp-token-name">{label}</span>}
                         {sizeHandle("auto", m.key, !!st.lock)}
+                        {fig.kind === "sprite" && turnHandle("auto", m.key, !!st.lock)}
                     </div>
                 );
             })}

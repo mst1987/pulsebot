@@ -105,4 +105,14 @@ describe("the size of a mob", () => {
         expect(draw("map", false).obj.querySelector("[data-handle='size']")).not.toBeNull();
         expect(draw("read", true).obj.querySelector("[data-handle='size']")).toBeNull();
     });
+
+    it("a selected model turns by the round grip at its frame's corner, not by the floor dot; from above the dot stays", () => {
+        const tilted = draw("map", true).obj;
+        expect(tilted.querySelector(".rp-h-turn[data-handle='rot']")).not.toBeNull();
+        expect(tilted.querySelector(".rp-h-rot")).toBeNull();
+        const top = draw("map", false).obj;
+        expect(top.querySelector(".rp-h-turn")).toBeNull();
+        expect(top.querySelector(".rp-h-rot[data-handle='rot']")).not.toBeNull();
+        expect(draw("read", true).obj.querySelector("[data-handle='rot']")).toBeNull();
+    });
 });

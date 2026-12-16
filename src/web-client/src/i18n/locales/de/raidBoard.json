@@ -300,6 +300,7 @@
     },
     "tool": {
         "label": "Werkzeuge",
+        "turnTip": "Drehen: ziehen, das Modell schaut zum Mauszeiger (Umschalt: 15°-Schritte)",
         "undo": "Rückgängig",
         "redo": "Wiederholen",
         "text": "Text",

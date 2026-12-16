@@ -14,7 +14,7 @@
 /* a standing disc: lifted by half its size (its lower edge on the floor point), everything that hangs on it goes up with it */
 .rp-board.is-tilt .rp-token.is-stand { --rp-lift: calc(var(--rp-s, 38px) * .5); }
 .rp-board.is-tilt .rp-token.rp-iconobj.is-stand { --rp-lift: calc(var(--rp-s, 48px) * .85); }
-.rp-board.is-tilt .rp-token.is-stand > :is(.rp-token-btn, .rp-token-gbadge, .rp-token-me, .rp-h-size, .rp-token-name) { translate: 0 calc(var(--rp-lift, 0px) * -1); }
+.rp-board.is-tilt .rp-token.is-stand > :is(.rp-token-btn, .rp-token-gbadge, .rp-token-me, .rp-h-size, .rp-h-turn, .rp-token-name) { translate: 0 calc(var(--rp-lift, 0px) * -1); }
 
 /* its shadow on the floor: an ellipse with the floor's own squeeze */
 .rp-board.is-tilt .rp-token.is-stand::before {

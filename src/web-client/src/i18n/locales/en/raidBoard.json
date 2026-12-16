@@ -300,6 +300,7 @@
     },
     "tool": {
         "label": "Tools",
+        "turnTip": "Turn: drag, the model looks at the pointer (Shift: 15° steps)",
         "undo": "Undo",
         "redo": "Redo",
         "text": "Text",
