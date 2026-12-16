@@ -11,8 +11,11 @@ All maths lives in `src/web-client/src/lib/raidplan/board/stage3d.ts` (Vitest: `
 
 - **Tilt:** `TILT_DEG = 55`, `TILT_C = cos 55° ≈ 0.574`. The canvas (`.rp-canvas`, reference width `REF_W = 700`)
   is scaled `scale(s, s * c)`: the floor keeps its width and is squashed in depth.
-- **Headroom:** `HEADROOM = 0.12` of the reference height is kept free above the floor, so a figure at the far
-  edge still fits. The frame of an oblique board has the aspect `tiltAspect(ar) = ar / (c + HEADROOM)`.
+- **Headroom:** `HEADROOM = 0` — the frame is exactly the squashed floor (`tiltAspect(ar) = ar / c`), so there is
+  no dead strip above the far edge; a figure there may reach over the frame's top edge. The maths stays generic in
+  the headroom. So that this overhang stays visible, the unzoomed tilted board clips only its sides and bottom
+  (`.rp-board.is-tilt:not(.is-zoomed)`: `overflow: visible` + `clip-path: inset(-50% 0 0 0)`); a sprite figure renders
+  no portrait `<img>` underneath (mobs without a portrait file would 404).
 - **Forward and back:** `projectFloor` maps a floor point to the screen, `unprojectFloor` back. Every input (drag,
   click, rubber band, rotation handle) goes through `toBoardPoint`, which reads the canvas' bounding rect — so
   the same code path serves both views. `floorDelta` stretches a screen `dy` by `1 / c` for rotations.
@@ -38,6 +41,14 @@ lie on top.
   its foot on the floor point. Without a model they show their portrait on a stand.
 - **Size of a sprite (proposal):** the icon size counts as 2 yards; `modelPxPerYard` estimates the pixels per yard
   from the sprite frame and the model height, so a boss towers over a player disc.
+- **Oblique sizes (proposal):** `tiltSizeFactor` shrinks player discs to `TILT_DISC = 0.58` of their top-view size
+  and enlarges boss/add figures by `TILT_FIGURE = 1.15`; flat things keep their size. Names are measured on the
+  unscaled size, so they stay legible.
+- **Boss name plate:** in the oblique view the name of a boss/add sits as `.rp-figname` above the figure, outside
+  `.rp-stack` on its own layer — players never cover it.
+- **Few names:** oblique, player names only show on hover, for the selected token, for "me" in the read view and
+  for highlighted tokens (`is-fewnames`). The view option "Alle Namen zeigen" (`ViewPrefs.tiltNames`, default off)
+  shows them all again; "Namen anzeigen" off hides every name as before.
 
 Models come from `GET /api/raidplan/models` through `useRaidplanModels` (fetched once, cached).
 

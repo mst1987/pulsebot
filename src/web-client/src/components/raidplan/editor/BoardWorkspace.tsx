@@ -337,7 +337,7 @@ export default function BoardWorkspace({
                         onRoster={() => setRosterOpen(true)} board={board} edit={edit} noMap={noMap} mapOff={mapOff}
                         onMapOff={(off) => { edit((b) => ({ ...b, showMap: !off })); if (off) toast(t("raidBoard.map.hiddenKept")); }}
                         bv={bv} prefs={prefs} setPref={setPref} links={showLinks} onLinks={setShowLinks} mapSize={mapSize} chooseMapSize={chooseMapSize}
-                        tiltSwitch={<TiltSwitch value={tiltView} onChange={setTiltView} />}
+                        tiltSwitch={<TiltSwitch value={tiltView} onChange={setTiltView} />} tilt={tilted}
                     />
                 ) : undefined}
             />
@@ -374,7 +374,7 @@ export default function BoardWorkspace({
             {onAnimView && !noMap && (
                 <AnimWorkspace
                     boss={boss} board={board} edit={edit} players={players} roster={roster} rows={filledRows} isEvent={isEvent} canWrite={canWrite} me={me} mapPx={mapPx} baseAuto={auto}
-                    tilt={tilted} tiltSwitch={<TiltSwitch value={tiltView} onChange={setTiltView} />}
+                    tilt={tilted} fewNames={!prefs.tiltNames} tiltSwitch={<TiltSwitch value={tiltView} onChange={setTiltView} />}
                 />
             )}
             {onMapView && !noMap && (
@@ -385,7 +385,7 @@ export default function BoardWorkspace({
                     onPointerDown={boardWrapDown} onPointerMove={boardWrapMove} onPointerUp={boardWrapEnd} onPointerCancel={boardWrapEnd}
                 >
                     <PlanBoard
-                        boardRef={boardRef} frameRef={setFrame} view={bv.view} tilt={tilted}
+                        boardRef={boardRef} frameRef={setFrame} view={bv.view} tilt={tilted} fewNames={!prefs.tiltNames}
                         showNames={board.showNames !== false} showBadges={board.showBadges !== false} showRoleRings={board.showRoleRings !== false} highlightMe={prefs.highlight} showSelection={prefs.selection}
                         bossName={boss.name}
                         bossIcon={boss.iconUrl}

@@ -1,5 +1,5 @@
 // The oblique view of a board (epic #1188, stage 1): ONE fixed camera 35 degrees above the floor, the floor tilted by 55 degrees. Orthographic:
-// the floor is only squashed vertically (cos 55) and gets some headroom on top so the figures of the back row are not cut off. Zones, lines and
+// the floor is only squashed vertically (cos 55) and the frame is exactly as high as the squashed floor (no empty band on top). Zones, lines and
 // marks lie flat on the floor; players, bosses and adds stand on their floor point (billboards). Because the projection is a plain scale of the
 // canvas, the existing screen -> board mapping (fractions of the canvas' screen rect) stays the exact inverse — drag, draw, rubber band, context
 // menu and grips need no second code path. Written with function declarations and one-line signatures only.
@@ -10,8 +10,22 @@ export const TILT_DEG = 55;
 /** The vertical squash of the floor: cos 55 degrees. */
 export const TILT_C = Math.cos((TILT_DEG * Math.PI) / 180);
 
-/** The headroom above the floor as a share of the board's reference height, so the back row's figures stay inside the frame. */
-export const HEADROOM = 0.12;
+/**
+ * The headroom above the floor as a share of the board's reference height. 0: the frame is exactly the projected floor, so no dead band sits
+ * above the map; a figure on the very back edge may reach over the frame's top (the frame clips it, like a zoomed-in view does).
+ */
+export const HEADROOM = 0;
+
+/** Oblique, the player discs are drawn smaller than from above (a share of their size), so they read as small markers on the floor. */
+export const TILT_DISC = 0.58;
+
+/** Oblique, bosses and adds are drawn a bit larger than from above, so the boss is clearly the biggest figure on the floor. */
+export const TILT_FIGURE = 1.15;
+
+/** The size factor of an object on a tilted board: discs (players, groups) shrink, figures (bosses, adds) grow, flat things (marks) stay. */
+export function tiltSizeFactor(kind: "disc" | "figure" | "flat"): number {
+    return kind === "disc" ? TILT_DISC : kind === "figure" ? TILT_FIGURE : 1;
+}
 
 /** The aspect (width / height) of the frame of a tilted board whose floor has the aspect `aspect`. */
 export function tiltAspect(aspect: number): number {

@@ -32,9 +32,10 @@ const toggle = (list: string[], ref: string) => (list.includes(ref) ? list.filte
  * only him, Shift + click adds; dragging moves everyone picked in this frame. Everything goes through `edit`, so undo, the unsaved
  * strip and saving work as for the rest of the board.
  */
-export default function AnimWorkspace({ boss, board, edit, players, roster, rows, isEvent, canWrite, me, mapPx, baseAuto, tilt = false, tiltSwitch }: {
-    /** the board is shown oblique (docs/raidplan/stage3d.md); the switch "Oben | Schräg" sits in the scene row */
+export default function AnimWorkspace({ boss, board, edit, players, roster, rows, isEvent, canWrite, me, mapPx, baseAuto, tilt = false, fewNames = true, tiltSwitch }: {
+    /** the board is shown oblique (docs/raidplan/stage3d.md), with few names unless the viewer wants all; the switch "Oben | Schräg" sits in the scene row */
     tilt?: boolean;
+    fewNames?: boolean;
     tiltSwitch?: ReactNode;
     boss: RaidplanBoss;
     board: RaidplanBoard;
@@ -303,7 +304,7 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
                 <div className="rp-anim-boardcol">
                     <div className={`rp-board-wrap rp-anim-boardwrap${draw || picking ? " is-drawing" : ""}`} onPointerDownCapture={drawDown}>
                         <PlanBoard
-                            boardRef={boardRef} frameRef={(el) => { frameEl.current = el; bv.frame(el); }} view={bv.view} tilt={tilt} maxHeight={mapPx} onAspect={onAspect}
+                            boardRef={boardRef} frameRef={(el) => { frameEl.current = el; bv.frame(el); }} view={bv.view} tilt={tilt} fewNames={fewNames} maxHeight={mapPx} onAspect={onAspect}
                             bossName={boss.name} bossIcon={boss.iconUrl} mapUrl={boss.mapUrl} mapOpacity={board.mapOpacity}
                             tokens={drawn.tokens} slots={drawn.slots} marks={drawn.marks} icons={drawn.icons} objectScale={board.objectScale} zones={drawn.zones} lines={drawn.lines} texts={drawn.texts}
                             players={players} roster={roster} me={me} assignments={rows} auto={auto} showRings={board.showRings !== false}

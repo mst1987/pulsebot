@@ -969,6 +969,7 @@
         "reset": "Auf 100 % zurück",
         "iconSizeHint": "Tokens, Slots, Marker, Boss-Icons und die Namen dazu – auch im Sheet.",
         "names": "Namen zeigen",
+        "allNames": "Alle Namen zeigen",
         "badges": "Nummern-Badges zeigen",
         "roleRings": "Rollenringe",
         "menu": "Ansicht",

@@ -312,7 +312,7 @@ export default function PlanPublicPage({ token }: { token: string }) {
                             tokens={drawn.tokens} slots={drawn.slots} marks={drawn.marks} zones={drawn.zones} icons={drawn.icons} objectScale={boss.objectScale} lines={drawn.lines} texts={drawn.texts} mapOpacity={boss.mapOpacity}
                             fx={anim ? anim.fx : undefined} trails={anim ? anim.trails : undefined}
                             players={players} roster={planned} me={data.meIds} links={prefs.links && !anim ? assignmentLinks({ ...boss, places: auto ? autoPlaces(auto) : {} } as never, data.meIds, auto || null) : []} auto={auto} assignments={boss.assignments} showRings={shownFor(boss.showRings, prefs.groupRings)} groupColors={boss.groupColors} groupMarks={boss.groupMarks} focusGroup={focusGroup}
-                            view={bv.view} frameRef={bv.frame} tilt={tiltView === "tilt"} showNames={shownFor(boss.showNames, prefs.names)} showBadges={boss.showBadges !== false} showRoleRings={shownFor(boss.showRoleRings, prefs.roleRings)} highlightMe={prefs.highlight}
+                            view={bv.view} frameRef={bv.frame} tilt={tiltView === "tilt"} fewNames={!prefs.tiltNames} showNames={shownFor(boss.showNames, prefs.names)} showBadges={boss.showBadges !== false} showRoleRings={shownFor(boss.showRoleRings, prefs.roleRings)} highlightMe={prefs.highlight}
                         />
                     </div>
                     <div className="rp-zoomctl" role="group" aria-label={t("raidBoard.zoom.title")}>
@@ -323,7 +323,7 @@ export default function PlanPublicPage({ token }: { token: string }) {
                         {boss.view && (bv.view.z > 1
                             ? <button type="button" className="rp-zoomctl-pct" data-tip={t("raidBoard.zoom.wholeTip")} onClick={bv.fit}>{t("raidBoard.zoom.whole")}</button>
                             : <button type="button" className="rp-zoomctl-pct" data-tip={t("raidBoard.zoom.cutoutTip")} onClick={() => bv.set(viewFromSaved(boss.view))}>{t("raidBoard.zoom.cutout")}</button>)}
-                        <SheetViewMenu prefs={prefs} setPref={setPref} hasLinks />
+                        <SheetViewMenu prefs={prefs} setPref={setPref} hasLinks tilt={tiltView === "tilt"} />
                     </div>
                     {prefs.minimap && bv.view.z > 1 && <MiniMap mapUrl={boss.mapUrl} view={bv.view} onCenter={bv.centerAt} label={t("raidBoard.zoom.minimap")} />}
                     {scene && <SceneCaption scene={scene} t={player.t} />}

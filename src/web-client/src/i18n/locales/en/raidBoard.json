@@ -969,6 +969,7 @@
         "reset": "Back to 100 %",
         "iconSizeHint": "Tokens, slots, marks, boss icons and their names - also in the read view.",
         "names": "Show names",
+        "allNames": "Show all names",
         "badges": "Show number badges",
         "roleRings": "Role rings",
         "menu": "View",

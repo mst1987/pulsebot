@@ -2,11 +2,11 @@
 // viewer chose for himself. The plan says what everybody sees; a viewer can only hide more, never show what the plan hides.
 // Written with function declarations and one-line signatures only.
 
-export type ViewPrefs = { highlight: boolean; selection: boolean; links: boolean; names: boolean; roleRings: boolean; groupRings: boolean; minimap: boolean };
+export type ViewPrefs = { highlight: boolean; selection: boolean; links: boolean; names: boolean; roleRings: boolean; groupRings: boolean; minimap: boolean; tiltNames: boolean };
 
-export const DEFAULT_PREFS = { highlight: true, selection: true, links: true, names: true, roleRings: true, groupRings: true, minimap: true };
+export const DEFAULT_PREFS = { highlight: true, selection: true, links: true, names: true, roleRings: true, groupRings: true, minimap: true, tiltNames: false };
 
-/** The remembered preferences of a viewer from the stored text: every key that is not a real boolean falls back to on. */
+/** The remembered preferences of a viewer from the stored text: every key that is not a real boolean falls back to its default (on; tiltNames off). */
 export function parsePrefs(raw: string | null): ViewPrefs {
     let o: Record<string, unknown> | null = {};
     try { o = raw ? JSON.parse(raw) : {}; } catch { o = {}; }

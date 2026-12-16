@@ -19,9 +19,10 @@ type Toggle = { on: boolean; toggle: () => void };
  * sheet preview, the roster dialog - above the board's own view options), the switch "Karte" (this section's map on / off, right
  * beside the zoom; with the map off it is the row's only map control), the zoom, the map's size S / M / L, then undo / redo and "Eigenschaften" (properties, layers and background beside the board). Every icon of the old strip is here.
  */
-export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, bes, panel, preview, onRoster, board, edit, noMap, mapOff, onMapOff, bv, prefs, setPref, links, onLinks, mapSize, chooseMapSize, tiltSwitch }: {
-    /** the switch "Oben | Schräg" (TiltSwitch), right after the map switch */
+export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, bes, panel, preview, onRoster, board, edit, noMap, mapOff, onMapOff, bv, prefs, setPref, links, onLinks, mapSize, chooseMapSize, tiltSwitch, tilt = false }: {
+    /** the switch "Oben | Schräg" (TiltSwitch), right after the map switch, and whether the board is oblique (the view menu's "all names") */
     tiltSwitch?: ReactNode;
+    tilt?: boolean;
     canWrite: boolean;
     history: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean };
     onInsert: (spec: InsertSpec) => void;
@@ -84,7 +85,7 @@ export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, b
         <div className="rp-toolbar2 rp-maptools" role="toolbar" aria-label={t("raidBoard.tool.label")}>
             {!noMap && <ToolMenu label={t("raidBoard.views.draw")} icon={<MoveUpRight size={15} aria-hidden="true" />} items={draw} tip={t("raidBoard.views.draw")} tipSub={t("raidBoard.views.drawSub")} disabled={!canWrite} />}
             {!noMap && <ToolMenu label={t("raidBoard.views.shapes")} icon={<Shapes size={15} aria-hidden="true" />} items={shapes} tip={t("raidBoard.views.shapes")} tipSub={t("raidBoard.views.shapesSub")} disabled={!canWrite} />}
-            <ViewOptions board={board} canWrite={canWrite} edit={edit} prefs={prefs} setPref={setPref} links={links} onLinks={onLinks} label={t("raidBoard.view.menu")} extra={extra} />
+            <ViewOptions board={board} canWrite={canWrite} edit={edit} prefs={prefs} setPref={setPref} links={links} onLinks={onLinks} label={t("raidBoard.view.menu")} extra={extra} tilt={tilt} />
             <span className="rp-tool-sep" aria-hidden="true" />
             <Switch
                 className="rp-maptoggle" checked={!mapOff} disabled={!canWrite} onChange={(on) => onMapOff(!on)}

@@ -20,7 +20,7 @@ import { ANY } from "../../lib/raidplan/assign/classRefs";
 import { autoFacing, mobIconNo, type AutoPlan, type AutoTank } from "../../lib/raidplan/assign/autoPlace";
 import type { SceneFx, SceneTrail } from "../../lib/raidplan/anim/scene";
 import { layerKey, layerZIndex } from "../../lib/raidplan/board/layers";
-import { HEADROOM, TILT_C, figureOf, standZ, tiltAspect, type Figure } from "../../lib/raidplan/board/stage3d";
+import { HEADROOM, TILT_C, figureOf, standZ, tiltAspect, tiltSizeFactor, type Figure } from "../../lib/raidplan/board/stage3d";
 import { useRaidplanModels } from "./useRaidplanModels";
 import "../../styles/raidplan/index.css";
 
@@ -145,6 +145,11 @@ type BoardProps = {
     onAspect?: (aspect: number) => void;
     /** The oblique view (#1188, lib/raidplan/board/stage3d.ts): the floor tilted, players, bosses and adds standing on their floor point. */
     tilt?: boolean;
+    /**
+     * Few names (oblique view): a player's name shows only on hover, for the selection, the lit actors and the viewer himself, so the
+     * names do not pile up behind the boss. The names of bosses and adds always show (their own plate above the figure).
+     */
+    fewNames?: boolean;
 };
 
 /** The pixel size of an element, kept up to date (the lines are drawn in pixels so an arrow head never stretches). */
@@ -187,7 +192,7 @@ function arrowHead(x1: number, y1: number, x2: number, y2: number, width: number
  */
 export default function PlanBoard({
     boardRef, bossName, bossIcon, mapUrl, mapOpacity = 1, tokens, slots = [], marks = [], icons = [], objectScale = 1, zones = [], lines = [], texts = [], players, roster = [],
-    me = "", assignments, maxHeight, showRings = true, view = FIT, frameRef, showNames = true, showBadges = true, showRoleRings = true, highlightMe = true, showSelection = true, groupColors, groupMarks, focusGroup = 0, multi = [], multiBox = null, band = null, onMultiScale, onMultiMove, selected = null, dragKey = "", onObjectDown, onObjectKey, onObjectOpen, onContext, links, emptyText, auto, fx, trails, overlay, lit, onAspect, tilt = false,
+    me = "", assignments, maxHeight, showRings = true, view = FIT, frameRef, showNames = true, showBadges = true, showRoleRings = true, highlightMe = true, showSelection = true, groupColors, groupMarks, focusGroup = 0, multi = [], multiBox = null, band = null, onMultiScale, onMultiMove, selected = null, dragKey = "", onObjectDown, onObjectKey, onObjectOpen, onContext, links, emptyText, auto, fx, trails, overlay, lit, onAspect, tilt = false, fewNames = false,
 }: BoardProps) {
     const t = useT();
     const [aspect, setAspect] = useState(0);
@@ -238,8 +243,12 @@ export default function PlanBoard({
     const style = { "--rp-aspect": String(frameAr), "--rp-maxw": maxHeight ? `${Math.round(maxHeight * frameAr)}px` : `calc((100vh - 420px) * ${frameAr})`, ...(tilt ? { "--rp-tk": String(1 / TILT_C), "--rp-tiltc": String(TILT_C) } : {}) } as CSSProperties;
     const models = useRaidplanModels(tilt);
     const px = (v: number, of: number) => v * of;
+    /** oblique (#1188): player discs shrink, bosses and adds grow (stage3d.ts tiltSizeFactor); marks lie flat and keep their size */
+    const tiltOf = (def: number) => (!tilt ? 1 : tiltSizeFactor(def === SIZE_RANGES.icon.def ? "figure" : def === SIZE_RANGES.token.def ? "disc" : "flat"));
+    /** The size of a token-like object as from above (what its name label is measured on, so a shrunk disc keeps a legible name). */
+    const plain = (size: number | undefined, def: number) => Math.round((size || def) * objectScale);
     /** The size of a token-like object on screen, in px. */
-    const scaled = (size: number | undefined, def: number) => Math.round((size || def) * objectScale);
+    const scaled = (size: number | undefined, def: number) => Math.round((size || def) * objectScale * tiltOf(def));
     // the name label follows the icon (lib/raidplan/board/labelScale.ts): its font is set here in reference units, and it is hidden when legibility would blow it up
     const screenScale = boardScale(outer.w) * view.z;
     const factorOf = (def: number) => (def === SIZE_RANGES.icon.def ? ICON_NAME_FACTOR : NAME_FACTOR);
@@ -255,9 +264,9 @@ export default function PlanBoard({
         const c = groupColor(groupColors, n);
         return <span className="rp-token-gbadge" aria-hidden="true" style={{ "--gc": c, "--gi": inkOn(c), ...(look.scale !== 1 ? badgeVars(px, look.scale) : {}) } as CSSProperties}>{n}</span>;
     };
-    const sizeStyle = (size: number | undefined, def: number) => ({ "--rp-s": `${scaled(size, def)}px`, "--rp-nf": `${labelOf(scaled(size, def), def).font}px`, ...effectVars(scaled(size, def)) }) as CSSProperties;
+    const sizeStyle = (size: number | undefined, def: number) => ({ "--rp-s": `${scaled(size, def)}px`, "--rp-nf": `${labelOf(plain(size, def), def).font}px`, ...effectVars(scaled(size, def)) }) as CSSProperties;
     /** " is-noname" when the object's name is off or would not fit its icon */
-    const noName = (size: number | undefined, def: number, mult: number, show: boolean | undefined) => (show === false || !labelOf(scaled(size, def) * mult, def).show ? " is-noname" : "");
+    const noName = (size: number | undefined, def: number, mult: number, show: boolean | undefined) => (show === false || !labelOf(plain(size, def) * mult, def).show ? " is-noname" : "");
     /** The grip that scales a selected object (drag it away from / towards the object). */
     const sizeHandle = (kind: ObjectKind, id: string, locked: boolean) => (editable && !locked && isSel(kind, id) ? (
         <span className="rp-handle rp-h-size" data-handle="size" onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, kind, id, "size"); }} />
@@ -296,6 +305,10 @@ export default function PlanBoard({
     const zst = (base: { "--rp-zi": string }, y: number) => (tilt ? { "--rp-zi": String(standZ(y, Number(base["--rp-zi"]) || 0)) } : base);
     /** a boss or add oblique: the rendered model turned to its facing, else its portrait on a stand */
     const figure = (iconKey: string, ipx: number, angle: number): Figure => (tilt ? figureOf(iconKey, models, ipx, angle) : { kind: "portrait" });
+    /** oblique: a boss's or add's name plate standing `up` reference units over its floor point (above its sprite or its portrait on the stick) */
+    const figPlate = (key: string, x: number, y: number, text: string, up: number, sz: CSSProperties) => (
+        <div key={`plate:${key}`} className="rp-figname" aria-hidden="true" style={{ "--rp-x": `${x * 100}%`, "--rp-y": `${y * 100}%`, "--rp-up": `${Math.round(up)}px`, ...sz } as CSSProperties}><span>{text}</span></div>
+    );
     const sprite = (f: Figure) => (f.kind === "sprite" ? <img className="rp-sprite" src={f.url} alt="" draggable={false} style={{ "--rp-spx": `${f.fx}px`, "--rp-spy": `${f.fy}px`, "--rp-spw": `${f.w}px`, "--rp-sph": `${f.h}px` } as CSSProperties} /> : null);
     /** An icon's facing: the tank rows' tank of its mob when they know it (auto placement), else the older rule (lib/raidplan/assign/assign.ts facingOf). */
     const faceOf = (i: { id: string; x: number; y: number; rotation: number; autoFace?: boolean; mobId?: string; iconKey?: string }) => {
@@ -481,7 +494,7 @@ export default function PlanBoard({
 
     return (
         <div
-            className={`rp-board${mapUrl ? " has-map" : ""}${showNames ? "" : " is-nonames"}${showBadges ? "" : " is-nobadges"}${showRoleRings ? "" : " is-noroles"}${view.z !== 1 ? " is-zoomed" : ""}${showSelection ? "" : " is-nosel"}${tilt ? " is-tilt" : ""}`} ref={attach} style={style} data-rp-board
+            className={`rp-board${mapUrl ? " has-map" : ""}${showNames ? "" : " is-nonames"}${showBadges ? "" : " is-nobadges"}${showRoleRings ? "" : " is-noroles"}${view.z !== 1 ? " is-zoomed" : ""}${showSelection ? "" : " is-nosel"}${tilt ? " is-tilt" : ""}${tilt && fewNames ? " is-fewnames" : ""}`} ref={attach} style={style} data-rp-board
             onContextMenu={onContext ? (e) => {
                 e.preventDefault();
                 const el = (e.target as HTMLElement).closest("[data-obj]");
@@ -589,7 +602,8 @@ export default function PlanBoard({
                         <button type="button" className="rp-token-btn rp-icon-btn" tabIndex={editable ? 0 : -1} aria-label={name} data-tip={name} {...handlers("icon", i.id)}>
                             {sprite(fig)}
                             <span className={`rp-icon-face${face ? " is-round" : ""}`}>
-                                {src ? <img src={src} alt="" draggable={false} /> : (
+                                {/* a model sprite replaces the portrait: no request for a picture that is not shown (or not there) */}
+                                {fig.kind === "sprite" ? null : src ? <img src={src} alt="" draggable={false} /> : (
                                     <span className={`rp-icon-builtin rp-icon-${type}`} aria-hidden="true">
                                         {type === "bosspos" ? <Crosshair size={Math.round(px * 0.62)} /> : <Swords size={Math.round(px * 0.62)} />}
                                     </span>
@@ -626,7 +640,7 @@ export default function PlanBoard({
                         <button type="button" className="rp-token-btn rp-icon-btn" tabIndex={editable ? 0 : -1} aria-label={`${label || name} · ${t("raidBoard.auto.fromRow")}`} data-tip={`${label || name} · ${t("raidBoard.auto.fromRow")}`} {...handlers("auto", m.key)}>
                             {sprite(fig)}
                             <span className={`rp-icon-face${face ? " is-round" : ""}`}>
-                                {src ? <img src={src} alt="" draggable={false} /> : <span className="rp-icon-builtin rp-icon-enemy" aria-hidden="true"><Swords size={Math.round(ipx * 0.62)} /></span>}
+                                {fig.kind === "sprite" ? null : src ? <img src={src} alt="" draggable={false} /> : <span className="rp-icon-builtin rp-icon-enemy" aria-hidden="true"><Swords size={Math.round(ipx * 0.62)} /></span>}
                                 {face && (
                                     <span className="rp-facing" style={{ "--rp-face": `${a >= 0 ? a : st.rotation || 0}deg`, ...arrowVars(st) } as CSSProperties} aria-hidden="true">
                                         {wedge(st)}
@@ -665,7 +679,7 @@ export default function PlanBoard({
                     const spread = gs * sp;
                     // a name under a ring member is never wider than the room to its neighbour (lib/raidplan/board/labels.ts ringNameWidth): a long one ends in "…"
                     const nameRoom = ringNameWidth(Math.max(around.length, 1), spacePx, memberPx);
-                    const memberSize = (sz: number | undefined) => ({ "--rp-s": `${Math.round(scaled(sz, SIZE_RANGES.member.def) * gs * ts)}px`, "--rp-nf": `${labelOf(scaled(sz, SIZE_RANGES.member.def) * gs * ts, SIZE_RANGES.member.def).font}px`, "--rp-nw": `${Math.round(nameRoom)}px`, ...effectVars(Math.round(scaled(sz, SIZE_RANGES.member.def) * gs * ts), s.badgeScale) }) as CSSProperties;
+                    const memberSize = (sz: number | undefined) => ({ "--rp-s": `${Math.round(scaled(sz, SIZE_RANGES.member.def) * gs * ts)}px`, "--rp-nf": `${labelOf(plain(sz, SIZE_RANGES.member.def) * gs * ts, SIZE_RANGES.member.def).font}px`, "--rp-nw": `${Math.round(nameRoom)}px`, ...effectVars(Math.round(scaled(sz, SIZE_RANGES.member.def) * gs * ts), s.badgeScale) }) as CSSProperties;
                     // the group's own badge switch (#528); the board's "Badges" hides all of them by its class
                     const ownBadge = badgeShown(true, s);
                     const gcol = groupColor(groupColors, s.n);
@@ -872,6 +886,17 @@ export default function PlanBoard({
                     ))}
                 </div>
             ))}
+            {/* oblique: the name plates of bosses and adds over their figures, outside .rp-stack, so no raider in front ever covers them */}
+            {tilt && icons.filter((i) => !i.hidden && iconBoardLabel(i) && !noName(i.size, SIZE_RANGES.icon.def, 1, i.showName)).map((i) => {
+                const px = scaled(i.size, SIZE_RANGES.icon.def);
+                const fig = canFace(i.iconKey) ? figure(i.iconKey, px, faceOf(i)) : figure("", px, 0);
+                return figPlate(`icon:${i.id}`, i.x, i.y, iconBoardLabel(i), fig.kind === "sprite" ? fig.fy : px * 1.35, sizeStyle(i.size, SIZE_RANGES.icon.def));
+            })}
+            {tilt && autoMobs.filter((m) => !m.style.hidden && m.style.showLabel && m.style.label && !noName(m.size, SIZE_RANGES.icon.def, 1, m.style.showName)).map((m) => {
+                const px = scaled(m.size, SIZE_RANGES.icon.def);
+                const fig = canFace(m.iconKey) ? figure(m.iconKey, px, m.style.rotation || 0) : figure("", px, 0);
+                return figPlate(`auto:${m.key}`, m.x, m.y, m.style.label || "", fig.kind === "sprite" ? fig.fy : px * 1.35, sizeStyle(m.size, SIZE_RANGES.icon.def));
+            })}
             {fx && Object.entries(fx).flatMap(([key, f]) => fxAnchors(key).map((a, i) => (
                 <div key={`fx:${key}:${i}`} className={`rp-fx${f.pulse ? " is-pulse" : ""}`} aria-hidden="true" style={{ "--rp-x": `${a.x * 100}%`, "--rp-y": `${a.y * 100}%`, "--rp-s": `${a.px}px` } as CSSProperties}>
                     {f.pulse && <span className="rp-fx-pulse" />}

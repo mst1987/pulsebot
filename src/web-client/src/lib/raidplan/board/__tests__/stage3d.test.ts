@@ -4,7 +4,18 @@ import * as s3 from "../stage3d";
 import * as bs from "../boardScale";
 
 describe("oblique board projection", () => {
-    it("squashes the floor by cos 55 degrees and keeps headroom on top", () => {
+    it("the frame is exactly the squashed floor: no empty band above the back edge", () => {
+        expect(s3.HEADROOM).toBe(0);
+        expect(s3.projectFloor(0.5, 0).y).toBe(0);
+        expect(s3.tiltAspect(1)).toBeCloseTo(1 / s3.TILT_C, 6);
+    });
+    it("draws the discs smaller and the boss and add figures larger than in the top view", () => {
+        expect(s3.tiltSizeFactor("disc")).toBeLessThan(0.65);
+        expect(s3.tiltSizeFactor("disc")).toBeGreaterThan(0.5);
+        expect(s3.tiltSizeFactor("figure")).toBeGreaterThan(1);
+        expect(s3.tiltSizeFactor("flat")).toBe(1);
+    });
+    it("squashes the floor by cos 55 degrees (generic in the headroom)", () => {
         expect(s3.TILT_C).toBeCloseTo(0.5736, 4);
         expect(s3.projectFloor(0.3, 0).y).toBeCloseTo(s3.HEADROOM / (s3.HEADROOM + s3.TILT_C), 6);
         expect(s3.projectFloor(0.3, 1).y).toBeCloseTo(1, 6);
