@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { CatalogAbility, RaidplanBoard } from "../../../../api";
 import { inLang } from "../../../../test/i18n";
 import * as raidplan from "../..";
+import { TILT_C, groundPx } from "../stage3d";
 
 const ab = (over: Partial<CatalogAbility> = {}): CatalogAbility => ({
     id: "d:f-heavens-wrath", name: "Heaven's Wrath", spells: [1], shape: "circle-target", radius: 10, length: null, angle: null, duration: null,
@@ -66,8 +67,42 @@ describe("an ability inserted from the palette", () => {
         expect(line.shape).toBe("rect");
         expect(line.w).toBeCloseTo(0.4);
         expect(line.h).toBeCloseTo(0.096);
-        expect(raidplan.abilityDefaults({ shape: "cone", radius: null, length: null, angle: null })).toEqual({ radius: true, angle: true });
-        expect(raidplan.abilityDefaults({ shape: "circle-target", radius: 10, length: null, angle: null })).toEqual({ radius: false, angle: false });
+        // Deep Breath: a line of 30 yd, its width estimated
+        const breath = raidplan.abilityZone(ab({ shape: "line", radius: null, length: 30 }), "l", { x: 0.5, y: 0.5 }, A)!;
+        expect(breath.w).toBeCloseTo(0.3);
+    });
+    it("names what is estimated and what is capped", () => {
+        expect(raidplan.abilitySize({ shape: "cone", radius: null, length: null, angle: null })).toEqual({ estimated: ["length", "angle"], capped: null });
+        expect(raidplan.abilitySize({ shape: "circle-target", radius: 10, length: null, angle: null })).toEqual({ estimated: [], capped: null });
+        expect(raidplan.abilitySize({ shape: "circle-boss", radius: null, length: null, angle: null }).estimated).toEqual(["radius"]);
+        expect(raidplan.abilitySize({ shape: "line", radius: null, length: 30, angle: null })).toEqual({ estimated: ["width"], capped: null });
+        // Boiling Scream: 60 yd round the boss, the board holds 31
+        expect(raidplan.abilitySize({ shape: "circle-boss", radius: 60, length: null, angle: null }, A)).toEqual({ estimated: [], capped: 60 });
+        expect(raidplan.abilitySize({ shape: "cone", radius: null, length: 40, angle: 60 }, A).capped).toBe(40);
+        expect(raidplan.abilitySize({ shape: "other", radius: null, length: null, angle: null })).toEqual({ estimated: [], capped: null });
+        expect(raidplan.abilityNotes({ shape: "circle-boss", radius: 60, length: null, angle: null }, A)).toEqual(["auf 31 yd gekappt, Katalog 60 yd"]);
+        expect(raidplan.abilityNotes({ shape: "cone", radius: null, length: null, angle: null }, A)).toEqual(["Größe geschätzt: Länge, Öffnung"]);
+        expect(raidplan.abilityNotes(ab(), A)).toEqual([]);
+    });
+    it("draws an \"other\" ability with a radius as a circle round the boss", () => {
+        expect(raidplan.abilityForm({ shape: "other", radius: 20 })).toBe("ellipse");
+        expect(raidplan.abilityForm({ shape: "aura-player", radius: 5 })).toBe("ellipse");
+        expect(raidplan.abilityForm({ shape: "other", radius: null })).toBe("icon");
+        const b = { ...board(), autoAt: { "m:b:x": { x: 0.3, y: 0.6 } } } as RaidplanBoard;
+        const z = raidplan.insertObject(b, { type: "ability", ability: ab({ shape: "other", radius: 20 }) }, null, A).board.zones[0];
+        expect(z.x + z.w / 2).toBeCloseTo(0.3);
+        expect(z.y + z.h / 2).toBeCloseTo(0.6);
+    });
+    it("puts a boss area on the boss the board draws by itself (autoAt), a tool where a click puts anything", () => {
+        const b = { ...board(), autoAt: { "m:b:x": { x: 0.7, y: 0.45 } } } as RaidplanBoard;
+        const cone = raidplan.insertObject(b, { type: "ability", ability: ab({ shape: "cone", radius: null, length: 20, angle: 60 }) }, null, A).board.zones[0];
+        expect(cone.x + cone.w / 2).toBeCloseTo(0.7);
+        expect(cone.y + cone.h / 2).toBeCloseTo(0.45);
+        const trap = raidplan.insertObject(b, { type: "ability", ability: ab({ shape: "circle-target", tool: true, radius: 5 }) }, null, A).board.zones[0];
+        const plain = raidplan.insertObject(board(), { type: "ability", ability: ab({ shape: "circle-target", tool: true, radius: 5 }) }, null, A).board.zones[0];
+        expect(trap.x + trap.w / 2).toBeCloseTo(plain.x + plain.w / 2);
+        expect(trap.y + trap.h / 2).toBeCloseTo(plain.y + plain.h / 2);
+        expect(trap.x + trap.w / 2).not.toBeCloseTo(0.7);
     });
     it("keeps a big circle on the board", () => {
         const z = raidplan.abilityZone(ab({ radius: 100 }), "z", { x: 0.95, y: 0.95 }, A)!;
@@ -101,6 +136,25 @@ describe("sizing a round ability", () => {
         expect(raidplan.isRoundAbility({ ability: "d:x", shape: "rect" })).toBe(false);
         expect(raidplan.isRoundAbility({ shape: "ellipse" })).toBe(false);
     });
+    it("measures in ground pixels on the oblique view, so a circle stays round in yards", () => {
+        // oblique: the map is drawn squashed (h * TILT_C); groundPx undoes that before the yards are measured
+        const shown = { w: 1000, h: 625 * TILT_C };
+        const ground = groundPx(shown, true);
+        expect(ground.w).toBe(1000);
+        expect(ground.h).toBeCloseTo(625);
+        expect(groundPx(shown, false)).toEqual(shown);
+        const start = raidplan.circleRect(0.5, 0.5, 10, A);
+        // the pointer 20 yd below the middle on the ground
+        const r = raidplan.resizeRound(start, "s", { x: 0.5, y: 0.5 + 0.32 }, ground);
+        expect(raidplan.zoneRadius({ w: r.w })).toBe(20);
+        expect(r.h / r.w).toBeCloseTo(A);
+        // the same drag measured on the squashed pixels (the old code) would read a shorter radius
+        const squashed = raidplan.resizeRound(start, "s", { x: 0.5, y: 0.5 + 0.32 }, shown);
+        expect(raidplan.zoneRadius({ w: squashed.w })).not.toBe(20);
+        // the inspector's aspect from ground pixels keeps withRadius round in yards
+        const w = raidplan.withRadius(start, 15, ground.h > 0 ? ground.w / ground.h : A);
+        expect(w.h / w.w).toBeCloseTo(A);
+    });
 });
 
 describe("the size in yards", () => {
@@ -111,6 +165,9 @@ describe("the size in yards", () => {
         expect(raidplan.zoneYardText({ shape: "rect", w: 0.4, h: 0.096 }, A)).toBe("40 × 6 yd");
         expect(raidplan.abilitySizeText(ab())).toBe("Radius 10 yd");
         expect(raidplan.abilitySizeText(ab({ shape: "other", radius: null }))).toBe("");
+        expect(raidplan.abilitySizeText(ab({ shape: "other", radius: 20 }))).toBe("Radius 20 yd");
+        expect(raidplan.abilitySizeText(ab({ shape: "circle-boss", radius: 60 }))).toBe("Radius 31 yd (auf 31 yd gekappt, Katalog 60 yd)");
+        expect(raidplan.abilitySizeText(ab({ shape: "line", radius: null, length: 30 }))).toBe("30 × 6 yd (Größe geschätzt: Breite)");
     });
     it("in English too", async () => {
         expect(await inLang("en", () => raidplan.zoneYardText({ shape: "cone", ...circle, arcSpan: 90 }, A))).toBe("Cone 10 yd, 90°");

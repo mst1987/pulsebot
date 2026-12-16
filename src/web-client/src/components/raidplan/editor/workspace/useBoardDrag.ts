@@ -6,7 +6,7 @@ import {
     assignSlot, dropChip, isLocked, isRoundAbility, moveLine, moveLineEnd, moveObject, moveRect, patchAutoStyle, placeToken, removeToken, resizeRect, resizeRound, resizeTurned, setObjectSize,
     sizeOf, snapAngle, updateIcon, updateLine, updateZone, type InsertSpec, type ObjectKind, type Rect, type Selection, type ZoneGrip,
 } from "../../../../lib/raidplan";
-import { floorAngle as floorAngleOf, floorDistance } from "../../../../lib/raidplan/board/stage3d";
+import { floorAngle as floorAngleOf, floorDistance, groundPx } from "../../../../lib/raidplan/board/stage3d";
 import type { BoardPoint, Drag } from "./types";
 
 /**
@@ -84,7 +84,8 @@ export function useBoardDrag({ board, boardNow, edit, canWrite, multi, selectMod
                 // a turned role group: its grips work along its own axes, the opposite side stays where it is (lib/raidplan/board/roleGroups.ts resizeTurned)
                 const zone = board.zones.find((z) => z.id === d.id);
                 const turned = d.handle && zone && zone.type === "role" ? zone.rotation || 0 : 0;
-                const bp = boardPx();
+                // sized on the floor: oblique, the canvas rect is squashed (stage3d.ts groundPx), yards and turned axes need the floor
+                const bp = groundPx(boardPx(), tilt);
                 // a boss ability's circle or cone stays round and keeps its middle (lib/raidplan/board/abilities.ts resizeRound)
                 const round = !!d.handle && !!zone && isRoundAbility(zone);
                 const r = round ? resizeRound(d.rect0, d.handle as ZoneGrip, p, bp) : d.handle ? (turned ? resizeTurned(d.rect0, d.handle as ZoneGrip, dx * bp.w, dy * bp.h, turned, bp.w, bp.h) : resizeRect(d.rect0, d.handle as ZoneGrip, dx, dy)) : moveRect(d.rect0, dx, dy);

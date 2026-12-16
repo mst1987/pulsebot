@@ -11,21 +11,31 @@ user: "Treant und Frostfallen platzieren und in der Größe verändern — gener
   `src/config/generated/raidplanAbilities.json` — never by hand.
 - Fields: `id` (`d:f-<slug>` for Forever, `d:<slug>` for TBC), `name`, `spells`, `shape` (`circle-boss` round the boss,
   `circle-target` round a player or a point, `aura-player`, `puddle`, `cone`, `line`, `other` = no area), `radius`,
-  `length`, `angle` (null = unknown), `duration`, `action` (`spread`, `stack`, `move`, ...), `icon`, `areaIcon` (the
+  `length`, `angle` (null = unknown), `duration`, `action` (`tank`, `dispel`, `run-out`, `dodge`, `spread`, `stack`,
+  `interrupt`, `other`), `icon`, `areaIcon` (the
   picture of the area, if it differs), `bossKey` (the board's `boss.key`, e.g. `forever-hyjal/the-wild-king`), `tool`
   (on every boss of the version), `versions`.
+- Only entries with `confirmed: true` ship, and the generator refuses one with fewer than two confirming https links
+  (`confirmedBy`). An entry whose size is doubtful stays `confirmed: false` with a note (Onyxia's "Breath (neu)").
 - Forever and TBC stay apart (docs/game-versions.md): the catalog view of a plan (`raidplanCatalogStore.catalogView`,
-  `abilitiesOf(versionId)`) carries only the abilities of its version, under `catalog.abilities`.
+  `abilitiesOf(versionId)`) carries only the abilities of its version, under `catalog.abilities`. With the catalog
+  switched off for a version (`raidplanCatalog` in `versionSettings.<v>.disabled`) `catalogFor`
+  (`src/web/raidplan/raidplan.js`) empties `abilities` along with mobs and spells: the palette offers none.
 - **Defaults only.** The admin cannot add or override an ability yet (the catalog page shows mobs and spells); that is
-  a follow-up. The audit test (`test/services/raidplan/raidplanCatalogAudit.test.js`) checks every boss key against
-  the templates and every shape against its sizes.
+  a follow-up. The audit test (`test/services/raidplan/raidplanCatalogAudit.test.js`) checks unique ids, two https
+  sources each, the versions apart (a Forever `d:f-` entry only `["forever"]`), a tool without a boss, every other boss
+  key a Forever boss of the catalog's mobs or on its explicit list `NO_MOB_YET` (bosses whose mobs are still missing),
+  and sizes null or positive. It does not check a size against the game.
 
 ## Scale
 
 The board is `BOARD_YARDS = 100` yards wide (a proposal: a raid room is about that wide); its height in yards follows
 from the map's aspect (width / height). A circle of radius `r` is a zone `2r / 100` wide and that times the aspect high,
 so it stays round on every map. The largest radius is half the shorter side (`maxRadius`, 31 yd on a 16:10 map).
-Unknown sizes take a default the inspector marks as such: radius 10, cone 20 yd at 90°, line 40 yd long and 6 yd wide.
+Unknown sizes take a default (`ABILITY_DEFAULTS`): radius 10, cone 20 yd at 90°, line 40 yd long and 6 yd wide; a line
+with only its length (Deep Breath, 30 yd) takes the default width. A size over `maxRadius` (Boiling Scream, 60 yd) is
+capped. `abilitySize` says what was estimated and whether it was capped; the palette tooltip, the size badge and the
+inspector add "Größe geschätzt: Breite" or "auf 31 yd gekappt, Katalog 60 yd" (`abilityNotes`).
 All of it lives in `src/web-client/src/lib/raidplan/board/abilities.ts`.
 
 ## Palette and insert
@@ -35,12 +45,14 @@ the catalog has none) and **"Werkzeuge"** (the tools). Each button shows the ico
 and says its size in the tooltip ("Heaven's Wrath: Radius 10 yd"). The insert spec is `{ type: "ability", ability }`
 (`insertObject(board, spec, at, aspect)`):
 
-- `circle-*`, `puddle` and an `aura-player` with a radius → an `ellipse` zone; `cone` → a `cone` zone (its box is the
+- `circle-*`, `puddle`, and an `aura-player` or `other` with a radius → an `ellipse` zone; `cone` → a `cone` zone (its box is the
   circle round the tip, `rotation` 0 = up, clockwise, `arcSpan` the opening); `line` → a `rect` band.
 - Zone type: `stack` → healthy (green), a tool → neutral, everything else → danger.
-- A click (no drop point) puts an area round the boss (`circle-boss`, `aura-player`, `cone`) on the boss
-  (`bossPoint`: a boss icon placed by hand, else where the tank rows put it); everything else goes where it was dropped.
-- `other` (Force of Nature, ...) has no area: it goes on as its icon with its name shown.
+- A click (no drop point) puts an area round the boss (`circle-boss`, `aura-player`, `cone`, `other` with a radius) on
+  the boss (`bossPoint`: a boss icon placed by hand, else the boss token the tank rows draw, `autoAt` keys `m:b:`).
+  `autoAt` is transient, so `BoardWorkspace` inserts on `withAuto(board)` and strips it again (`noAuto`). A tool and
+  everything else go where they were dropped, or on the usual click point.
+- `other` without a radius (Force of Nature, ...) has no area: it goes on as its icon with its name shown.
 - The zone keeps `ability` (the catalog id) and `icon` (shown in its label).
 
 ## Sizing
@@ -50,8 +62,13 @@ and says its size in the tooltip ("Heaven's Wrath: Radius 10 yd"). The insert sp
 - While a zone is selected a badge under it says its size: "Radius 10 yd", "Kegel 20 yd, 90°" or "40 × 6 yd"
   (`zoneYardText`, class `rp-zone-yd`). It keeps its screen size and stands upright in the oblique view
   (docs/raidplan/stage3d.md).
+- In the oblique view yards are measured on the ground, not on the squashed plate: the grips and the inspector use
+  `groundPx(px, tilt)` (`stage3d.ts`, height / `TILT_C`), so a radius of 20 stays 20 in either view.
+- A cone takes the pointer only on its wedge (the box round its tip stays click-through); `ring: false` hides its outline.
+- A zone label that does not fit inside its zone goes outside it (`lib/raidplan/board/zoneLabels.ts`: above, below,
+  right, left, the first side free of other labels), upright and counter-scaled in the oblique view, never cut.
 - The inspector shows a round ability's radius in yards with −/+ (1 .. `maxRadius`), a cone's opening (15° .. 360° in
-  steps of 15) and direction (steps of 15°), and "Standard" where the catalog gives no size
+  steps of 15) and direction (steps of 15°), and the marks "Größe geschätzt" / "gekappt" with the catalog value in the tooltip
   (`editor/inspector/AbilityFields.tsx`); shape and width/height fields are hidden for it.
 
 ## Server
@@ -66,7 +83,10 @@ An ability zone is a zone: a scene shows and hides it, moves it, grows it round 
 
 ## Tests
 
-- Jest: `test/scripts/buildRaidplanAbilities.test.js` (generator), `test/config/generated.test.js`,
-  `test/services/raidplan/raidplanCatalogAudit.test.js`, `test/services/raidplan/raidplanBoard.test.js` (cleaning).
+- Jest: `test/scripts/buildRaidplanAbilities.test.js` (generator, two sources), `test/config/generated.test.js`,
+  `test/services/raidplan/raidplanCatalogAudit.test.js`, `test/services/raidplan/raidplanBoard.test.js` (cleaning),
+  `test/services/raidplan/raidplanAssign.catalogOff.test.js` (catalog off, no abilities).
 - Vitest: `lib/raidplan/board/__tests__/abilities.test.ts` (yards, insert, boss point, resize, badge text, cone
-  wedge, palette list), `anim/__tests__/abilityActor.test.ts`, `editor/__tests__/Palette.test.tsx`.
+  wedge, palette list, estimated / capped, ground px), `lib/raidplan/board/__tests__/zoneLabels.test.ts`,
+  `anim/__tests__/abilityActor.test.ts`, `editor/__tests__/Palette.test.tsx`, `editor/__tests__/BoardWorkspace.test.tsx`
+  (a palette ability on the boss token).

@@ -166,6 +166,14 @@ export function floorDistance(c: { x: number; y: number }, px: number, py: numbe
     return Math.hypot(f.x, f.y);
 }
 
+/**
+ * The board's size on the floor from its canvas' screen size: oblique, the canvas is squashed by TILT_C, so its floor is h / TILT_C high.
+ * Everything measured in yards or turned on the floor (an ability's radius, a turned role group's grips) takes this, not the squashed rect.
+ */
+export function groundPx(px: { w: number; h: number }, tilt: boolean): { w: number; h: number } {
+    return tilt ? { w: px.w, h: px.h / TILT_C } : px;
+}
+
 /** The sprite direction (0..7) a figure turned to `angle` (degrees, 0 = up/north, clockwise) shows: 0 faces the viewer, 2 screen left, 4 away, 6 right. */
 export function spriteDir(angle: number): number {
     const a = ((((angle || 0) - 180) % 360) + 360) % 360;

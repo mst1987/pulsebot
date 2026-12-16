@@ -30,11 +30,35 @@ export function maxRadius(aspect: number): number {
     return Math.floor(Math.min(BOARD_YARDS, BOARD_YARDS / a) / 2);
 }
 
-/** Which of an ability's sizes come from the default, not from the catalog. */
-export function abilityDefaults(a: Pick<CatalogAbility, "shape" | "radius" | "length" | "angle">): { radius: boolean; angle: boolean } {
-    if (a.shape === "cone") return { radius: a.length == null && a.radius == null, angle: a.angle == null };
-    if (a.shape === "line") return { radius: a.length == null && a.radius == null, angle: false };
-    return { radius: a.radius == null, angle: false };
+/** A size of an ability that the catalog may not know (then ABILITY_DEFAULTS stands in, the size is estimated). */
+export type AbilityPart = "radius" | "length" | "angle" | "width";
+
+/**
+ * Which of an ability's sizes are estimated (no catalog value; a band's width always is, the sources give one number) and, when the
+ * catalog's size is larger than the board allows (maxRadius round, BOARD_YARDS for a band), that catalog size in yards (else null).
+ */
+export function abilitySize(a: Pick<CatalogAbility, "shape" | "radius" | "length" | "angle">, aspect?: number): { estimated: AbilityPart[]; capped: number | null } {
+    const form = abilityForm(a);
+    if (form === "icon") return { estimated: [], capped: null };
+    const max = maxRadius(aspectOf(aspect));
+    if (form === "ellipse") return { estimated: a.radius == null ? ["radius"] : [], capped: a.radius != null && a.radius > max ? a.radius : null };
+    const reach = a.length ?? a.radius;
+    const estimated: AbilityPart[] = reach == null ? ["length"] : [];
+    if (form === "cone") {
+        if (a.angle == null) estimated.push("angle");
+        return { estimated, capped: reach != null && reach > max ? reach : null };
+    }
+    estimated.push("width");
+    return { estimated, capped: reach != null && reach > BOARD_YARDS ? reach : null };
+}
+
+/** An ability's notes for the palette and the inspector: "Größe geschätzt: Öffnung", "auf 31 yd gekappt, Katalog 50 yd". */
+export function abilityNotes(a: Pick<CatalogAbility, "shape" | "radius" | "length" | "angle">, aspect?: number): string[] {
+    const { estimated, capped } = abilitySize(a, aspect);
+    const notes: string[] = [];
+    if (estimated.length > 0) notes.push(t("raidBoard.ability.estimatedTip", { parts: estimated.map((p) => t(`raidBoard.ability.part.${p}`)).join(", ") }));
+    if (capped != null) notes.push(t("raidBoard.ability.cappedTip", { max: abilityForm(a) === "rect" ? BOARD_YARDS : maxRadius(aspectOf(aspect)), n: capped }));
+    return notes;
 }
 
 /** The zone type of an ability: stack in it = safe, a tool = neutral, everything else = danger. */
@@ -44,11 +68,12 @@ export function abilityZoneType(a: Pick<CatalogAbility, "action" | "tool">): Rai
 }
 
 /** How an ability goes on the board: an area (round, a cone or a band) or, without a size, an icon with its name. */
-export function abilityForm(a: CatalogAbility): "ellipse" | "cone" | "rect" | "icon" {
+export function abilityForm(a: Pick<CatalogAbility, "shape" | "radius">): "ellipse" | "cone" | "rect" | "icon" {
     if (a.shape === "cone") return "cone";
     if (a.shape === "line") return "rect";
     if (a.shape === "circle-boss" || a.shape === "circle-target" || a.shape === "puddle") return "ellipse";
-    if (a.shape === "aura-player" && a.radius != null) return "ellipse";
+    // an aura on a player, or an "other" ability whose source gives a radius (Malady 100 yd round the boss): a circle as well
+    if ((a.shape === "aura-player" || a.shape === "other") && a.radius != null) return "ellipse";
     return "icon";
 }
 
@@ -132,13 +157,17 @@ export function zoneYardText(z: Pick<RaidplanZone, "shape" | "w" | "h" | "arcSpa
     return t("raidBoard.ability.yardsBox", { w: wy, h: hy });
 }
 
-/** An ability's size as the catalog gives it (defaults filled in), for the palette's tooltip; "" for an ability that goes on as an icon. */
+/** An ability's size as it goes on the board (defaults filled in, capped to the board) with its notes, for the palette's tooltip; "" = an icon. */
 export function abilitySizeText(a: CatalogAbility): string {
     const form = abilityForm(a);
     if (form === "icon") return "";
-    if (form === "cone") return t("raidBoard.ability.yardsCone", { n: a.length ?? a.radius ?? ABILITY_DEFAULTS.cone, a: a.angle ?? ABILITY_DEFAULTS.angle });
-    if (form === "rect") return t("raidBoard.ability.yardsBox", { w: a.length ?? a.radius ?? ABILITY_DEFAULTS.lineLength, h: ABILITY_DEFAULTS.lineWidth });
-    return t("raidBoard.ability.yardsRadius", { n: a.radius ?? ABILITY_DEFAULTS.radius });
+    const max = maxRadius(DEFAULT_ASPECT);
+    let base: string;
+    if (form === "cone") base = t("raidBoard.ability.yardsCone", { n: Math.min(max, a.length ?? a.radius ?? ABILITY_DEFAULTS.cone), a: a.angle ?? ABILITY_DEFAULTS.angle });
+    else if (form === "rect") base = t("raidBoard.ability.yardsBox", { w: Math.min(BOARD_YARDS, a.length ?? a.radius ?? ABILITY_DEFAULTS.lineLength), h: ABILITY_DEFAULTS.lineWidth });
+    else base = t("raidBoard.ability.yardsRadius", { n: Math.min(max, a.radius ?? ABILITY_DEFAULTS.radius) });
+    const notes = abilityNotes(a);
+    return notes.length > 0 ? `${base} (${notes.join("; ")})` : base;
 }
 
 /** The wedge of a cone in a 100 x 100 box: the tip in the middle, `span` degrees wide, pointing `rotation` degrees (0 = up, clockwise). */

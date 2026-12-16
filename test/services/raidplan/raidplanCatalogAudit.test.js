@@ -120,12 +120,18 @@ describe("catalog defaults", () => {
         const ids = abilities.map((a) => a.id);
         expect(new Set(ids).size).toBe(ids.length);
         const bossKeys = new Set(defaults.MOBS.filter(isForever).map((m) => m.bossKey).filter(Boolean));
+        // the bosses whose abilities ship although the catalog has no mob of their encounter yet: named one by one, so a typo in a key fails
+        const NO_MOB_YET = [
+            "forever-hyjal/anara-chillwind", "forever-hyjal/tracker-stillwind", "forever-hyjal/ancient-of-decay", "forever-hyjal/gharalis-the-abyssal",
+            "forever-hyjal/nythus-the-dreambound", "forever-barrow/chillhowl", "forever-barrow/dellynar-songwood", "forever-barrow/sonya-darkhollow",
+        ];
+        for (const k of NO_MOB_YET) expect({ k, stillWithoutMob: !bossKeys.has(k) }).toEqual({ k, stillWithoutMob: true });
         for (const a of abilities) {
-            expect({ id: a.id, sources: a.sources.length >= 1 && a.sources.every((u) => /^https:\/\//.test(u)) }).toEqual({ id: a.id, sources: true });
+            expect({ id: a.id, sources: a.sources.length >= 2 && a.sources.every((u) => /^https:\/\//.test(u)) }).toEqual({ id: a.id, sources: true });
             if (a.versions.includes("forever")) expect({ id: a.id, versions: a.versions, forever: isForever(a) }).toEqual({ id: a.id, versions: ["forever"], forever: true });
             else expect({ id: a.id, versions: a.versions, forever: isForever(a) }).toEqual({ id: a.id, versions: ["tbc"], forever: false });
             if (a.tool) expect(a.bossKey).toBe("");
-            else expect({ id: a.id, known: bossKeys.has(a.bossKey) || /^forever-(hyjal|barrow|ony)\//.test(a.bossKey) }).toEqual({ id: a.id, known: true });
+            else expect({ id: a.id, known: bossKeys.has(a.bossKey) || NO_MOB_YET.includes(a.bossKey) }).toEqual({ id: a.id, known: true });
             for (const k of ["radius", "length", "angle", "duration"]) expect(a[k] === null || a[k] > 0).toBe(true);
         }
         // the Frost Trap is a tool of both versions, as two entries with the same values (10 yd, 30 s)

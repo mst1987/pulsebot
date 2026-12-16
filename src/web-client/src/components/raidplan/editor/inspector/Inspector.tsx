@@ -15,7 +15,8 @@ import type { SelItem } from "../../../../lib/raidplan/board/multiSelect";
 import GroupInspector from "./GroupInspector";
 import InspectorTabs from "./InspectorTabs";
 import AbilityFields from "./AbilityFields";
-import { DEFAULT_ASPECT, isRoundAbility } from "../../../../lib/raidplan/board/abilities";
+import { DEFAULT_ASPECT, abilityNotes, isRoundAbility } from "../../../../lib/raidplan/board/abilities";
+import { groundPx } from "../../../../lib/raidplan/board/stage3d";
 import { REF_W } from "../../../../lib/raidplan/board/boardScale";
 import { ICON_NAME_FACTOR, NAME_FACTOR, labelMetrics } from "../../../../lib/raidplan/board/labelScale";
 
@@ -79,7 +80,7 @@ export function SizeField({ label, value, min, max, step = 1, unit = "px", onCha
  * and player), opacity for every kind, and the actions — lock, duplicate, front /
  * back, delete — as icon buttons. Nothing selected: a hint.
  */
-export default function Inspector({ board, selection, multi = [], boardPx, players, roster, isEvent, canWrite, edit, editAll, rows, onSelect, focusGroup = 0, onFocusGroup, abilities = [] }: {
+export default function Inspector({ board, selection, multi = [], boardPx, players, roster, isEvent, canWrite, edit, editAll, rows, onSelect, focusGroup = 0, onFocusGroup, abilities = [], tilt = false }: {
     board: RaidplanBoard;
     selection: Selection;
     /** several objects selected: only what they share is shown */
@@ -99,6 +100,8 @@ export default function Inspector({ board, selection, multi = [], boardPx, playe
     onFocusGroup?: (n: number) => void;
     /** the catalog's boss abilities: an ability zone marks a size the catalog does not give */
     abilities?: CatalogAbility[];
+    /** the board is oblique: its canvas is squashed, a yard size is measured on the floor */
+    tilt?: boolean;
 }) {
     const t = useT();
     const [pick, setPick] = useState<HTMLElement | null>(null);
@@ -165,8 +168,12 @@ export default function Inspector({ board, selection, multi = [], boardPx, playe
 
     // a zone's size steps (its label on a line of its own, the steps wrap) and the ring / border switch
     const round = !!zone && isRoundAbility(zone);
-    const px = boardPx ? boardPx() : null;
+    // the floor's aspect: oblique, the canvas rect is squashed (stage3d.ts groundPx)
+    const px = boardPx ? groundPx(boardPx(), tilt) : null;
     const aspect = px && px.w > 0 && px.h > 0 ? px.w / px.h : zone && zone.w > 0 ? zone.h / zone.w : DEFAULT_ASPECT;
+    // a line from the catalog: say which of its sizes are estimated or capped
+    const zoneAbility = zone?.ability ? abilities.find((a) => a.id === zone.ability) : undefined;
+    const zoneNotes = !round && zoneAbility ? abilityNotes(zoneAbility, aspect) : [];
     const zoneSteps = round && zone ? (
         <AbilityFields zone={zone} ability={abilities.find((a) => a.id === zone.ability)} aspect={aspect} dis={dis} edit={edit} />
     ) : kind === "zone" && (
@@ -175,6 +182,7 @@ export default function Inspector({ board, selection, multi = [], boardPx, playe
             <span className="rp-insp-steps">
                 {SIZE_STEPS.filter((x) => x !== 100).map((x) => <button key={x} type="button" className="rp-fchip" disabled={dis} onClick={() => edit((b) => scaleObject(b, "zone", id, x / 100))}>{x} %</button>)}
             </span>
+            {zoneNotes.map((n) => <span key={n} className="rp-muted rp-ab-note" data-ability-note>{n}</span>)}
         </div>
     );
     const ringCheck = (kind === "token" || kind === "slot" || kind === "icon" || kind === "zone") && (

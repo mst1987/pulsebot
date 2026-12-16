@@ -42,7 +42,8 @@ function entryOf(a, extra) {
     check(SHAPES.includes(a.shape), `${a.name}: unknown shape "${a.shape}"`);
     check(ACTIONS.includes(a.action), `${a.name}: unknown action "${a.action}"`);
     const sources = (a.confirmedBy || []).filter((u) => typeof u === "string" && /^https:\/\//.test(u));
-    check(sources.length > 0, `${a.name}: confirmed without a confirming source`);
+    // two confirming https sources, like every piece of game data (projektprofil "Spieldaten")
+    check(sources.length >= 2, `${a.name}: confirmed with fewer than two confirming sources`);
     return {
         name: a.name.trim(),
         spells: (a.spells || []).filter((s) => Number.isInteger(s) && s > 0),

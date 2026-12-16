@@ -20,7 +20,7 @@ export type DockTab = "props" | "layers" | "bg";
  * drop target for taking one off the map) and the dock with the properties of
  * the selection, the layer list and the background.
  */
-export function WorkspaceSide({ isEvent, showPanel, onClosePanel, roster, missing, overTray, canWrite, onTrayDown, panelRef, tab, setTab, board, edit, editAll, withAuto, noAuto, boardPx, players, selected, setSelected, multi, auto, rows, focusGroup, setFocusGroup, onLayerSelect, tanks, mapRows, onMapsChanged, abilities }: {
+export function WorkspaceSide({ isEvent, showPanel, onClosePanel, roster, missing, overTray, canWrite, onTrayDown, panelRef, tab, setTab, board, edit, editAll, withAuto, noAuto, boardPx, players, selected, setSelected, multi, auto, rows, focusGroup, setFocusGroup, onLayerSelect, tanks, mapRows, onMapsChanged, abilities, tilt = false }: {
     isEvent: boolean;
     /** the properties / layers / background (behind the tool row's "Eigenschaften") */
     showPanel: boolean;
@@ -56,6 +56,8 @@ export function WorkspaceSide({ isEvent, showPanel, onClosePanel, roster, missin
     onMapsChanged: () => void;
     /** the catalog's boss abilities (the inspector marks sizes the catalog does not give) */
     abilities?: CatalogAbility[];
+    /** the board is oblique (the inspector measures yards on the floor) */
+    tilt?: boolean;
 }) {
     const t = useT();
     // the list folds to a slim strip (still a drop target for taking a player off the map); remembered in this browser
@@ -107,7 +109,7 @@ export function WorkspaceSide({ isEvent, showPanel, onClosePanel, roster, missin
                         {onClosePanel && <button type="button" className="ibtn sm rp-dock-close" aria-label={t("raidBoard.views.propsClose")} data-tip={t("raidBoard.views.propsClose")} onClick={onClosePanel}><X size={15} /></button>}
                     </div>
                     {tab === "props" && autoSel && <AutoInfo plan={auto} id={selected!.id} board={board} players={players} canWrite={canWrite} edit={(fn, m) => edit((b) => noAuto(fn(withAuto(b))), m)} onRow={(k, mobKey) => (k ? tanks.openRowFromMap(k.rowId) : tanks.pickTankFor(mobKey, null))} />}
-                    {tab === "props" && !autoSel && <Inspector board={withAuto(board)} selection={selected} multi={multi} boardPx={boardPx} players={players} roster={roster} isEvent={isEvent} canWrite={canWrite} edit={(fn, m) => edit((b) => noAuto(fn(withAuto(b))), m)} editAll={editAll} rows={rows} onSelect={setSelected} focusGroup={focusGroup} onFocusGroup={setFocusGroup} abilities={abilities} />}
+                    {tab === "props" && !autoSel && <Inspector board={withAuto(board)} selection={selected} multi={multi} boardPx={boardPx} players={players} roster={roster} isEvent={isEvent} canWrite={canWrite} edit={(fn, m) => edit((b) => noAuto(fn(withAuto(b))), m)} editAll={editAll} rows={rows} onSelect={setSelected} focusGroup={focusGroup} onFocusGroup={setFocusGroup} abilities={abilities} tilt={tilt} />}
                     {tab === "layers" && <LayerList board={board} players={players} selection={selected} multi={multi} canWrite={canWrite} edit={(fn) => edit((b) => noAuto(fn(withAuto(b))))} onSelect={onLayerSelect} autoRows={[...auto.mobs.filter((m) => !m.iconId).map((m) => m.key), ...auto.tanks.filter((k) => !k.existing).map((k) => k.key)].map((key) => ({ id: key, name: tanks.autoName(key), moved: !!(board.autoPos || {})[key], hidden: !!autoStyleOf(board, key).hidden, lock: !!autoStyleOf(board, key).lock }))} />}
                     {tab === "bg" && (
                         <div className="rp-bg">

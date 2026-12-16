@@ -2071,25 +2071,6 @@
       "versions": ["forever"]
     },
     {
-      "id": "d:f-breath-neu",
-      "name": "Breath (neu)",
-      "spells": [1297517],
-      "shape": "other",
-      "radius": null,
-      "length": null,
-      "angle": null,
-      "duration": null,
-      "action": "dodge",
-      "icon": "spell_fire_fire",
-      "sources": [
-        "https://nether.wowhead.com/forever-ptr/tooltip/spell/1297517",
-        "https://www.foreverdb.net/data/spells/45.json",
-        "https://www.method.gg/wow-forever/raids/onyxias-lair/onyxia"
-      ],
-      "bossKey": "forever-ony/onyxia",
-      "versions": ["forever"]
-    },
-    {
       "id": "d:f-bellowing-roar",
       "name": "Bellowing Roar",
       "spells": [445498],

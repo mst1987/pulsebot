@@ -341,12 +341,16 @@
         "more": "Größer",
         "narrower": "Schmaler",
         "wider": "Breiter",
-        "default": "Standardwert: im Katalog steht keine Größe",
         "catalog": "Größe aus dem Katalog",
         "tip": "{name}: {size}. Klicken oder aufs Board ziehen.",
         "tipIcon": "{name}: ohne Fläche, kommt als Icon. Klicken oder aufs Board ziehen.",
         "cone": "Kegel",
-        "spells": "Zauber-IDs"
+        "spells": "Zauber-IDs",
+        "estimated": "Größe geschätzt: im Katalog steht kein Wert",
+        "estimatedTip": "Größe geschätzt: {parts}",
+        "capped": "Auf {max} yd gekappt, im Katalog stehen {n} yd",
+        "cappedTip": "auf {max} yd gekappt, Katalog {n} yd",
+        "part": { "radius": "Radius", "length": "Länge", "angle": "Öffnung", "width": "Breite" }
     },
     "line": {
         "arrow": "Pfeil",

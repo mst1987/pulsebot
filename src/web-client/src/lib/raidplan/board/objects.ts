@@ -32,7 +32,8 @@ export function insertObject(board: RaidplanBoard, spec: InsertSpec, at: { x: nu
     const id = newRowId();
     if (spec.type === "ability") {
         const a = spec.ability;
-        const round = a.shape === "circle-boss" || a.shape === "aura-player" || a.shape === "cone";
+        // round the boss: his circles, auras, cones and an "other" ability with a radius (Malady); a tool (Frost Trap) stays where it is put
+        const round = !a.tool && (a.shape === "circle-boss" || a.shape === "aura-player" || a.shape === "cone" || (a.shape === "other" && a.radius != null));
         const boss = !at && round ? bossPoint(board) : null;
         const zone = abilityZone(a, id, boss || p, aspect);
         if (zone) return { board: { ...board, zones: [...board.zones, zone] }, sel: { kind: "zone", id } };

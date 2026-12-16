@@ -3905,7 +3905,7 @@
         "duration": null,
         "action": "dodge",
         "icon": "spell_fire_fire",
-        "note": "Forever-Id, nicht erlaeutert.",
+        "note": "Forever-Id, nicht erlaeutert. Arbeitsname, wird nicht ausgeliefert, bis Name und Form belegt sind.",
         "sources": [
           "https://warcrafttavern.com/forever/guides/onyxias-lair/",
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1297517",
@@ -3913,7 +3913,7 @@
           "https://www.foreverdb.net/data/spells/45.json",
           "https://www.method.gg/wow-forever/raids/onyxias-lair/onyxia"
         ],
-        "confirmed": true,
+        "confirmed": false,
         "confirmedBy": [
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1297517",
           "https://www.foreverdb.net/data/spells/45.json",

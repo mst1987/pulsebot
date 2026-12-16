@@ -76,10 +76,10 @@ describe("a model mob on the map, in the animation editor and in the read view",
         expect(tilt).toMatch(/\.rp-canvas \.rp-anim-sellabel \{ scale: calc\(1 \/ var\(--rp-k, 1\)\) calc\(var\(--rp-tk, 1\) \/ var\(--rp-k, 1\)\);/);
     });
 
-    it("an area's upright label keeps its screen size too and stays capped to the area's width on screen", () => {
+    it("an area's upright label keeps its screen size too and is never cut", () => {
         const tilt = readFileSync(join(__dirname, "../../../styles/raidplan/stage3d.css"), "utf8");
         expect(tilt).toMatch(/\.rp-zoneplate \{[^}]*scale: calc\(1 \/ var\(--rp-k, 1\)\) calc\(var\(--rp-tk, 1\) \/ var\(--rp-k, 1\)\);/);
-        expect(tilt).toMatch(/\.rp-zoneplate > \.rp-zone-label \{ max-width: max\(60px, calc\(var\(--rp-mw, 120px\) \* var\(--rp-k, 1\) \* var\(--rp-k, 1\)\)\); \}/);
+        expect(tilt).toMatch(/\.rp-zoneplate > \.rp-zone-label \{ max-width: none; overflow: visible; \}/);
     });
 });
 

@@ -43,6 +43,8 @@ describe("scripts/build-raidplan-abilities", () => {
         expect(() => buildAbilities(boss(ability({ shape: "donut" })))).toThrow(/unknown shape/);
         expect(() => buildAbilities(boss(ability({ action: "dance" })))).toThrow(/unknown action/);
         expect(() => buildAbilities(boss(ability({ confirmedBy: [] })))).toThrow(/confirming source/);
+        // one link is a claim, two are a confirmation
+        expect(() => buildAbilities(boss(ability({ confirmedBy: ["https://a.example/1"] })))).toThrow(/fewer than two/);
         expect(() => buildAbilities({ "bt/illidan": { abilities: [ability()] } })).toThrow(/forever-/);
         expect(() => buildAbilities({ playerTools: [ability({ versions: ["wotlk"] })] })).toThrow(/unknown version/);
     });

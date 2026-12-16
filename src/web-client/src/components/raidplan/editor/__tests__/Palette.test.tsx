@@ -60,6 +60,11 @@ describe("Palette abilities and tools", () => {
         ]);
         expect(abs[1]).toEqual(["Frost Trap: Radius 10 yd. Klicken oder aufs Board ziehen."]);
     });
+    it("names an estimated or a capped size in the tooltip", () => {
+        renderWith([ability("d:f-breath", "Deep Breath", { shape: "line", radius: null, length: 30 }), ability("d:f-scream", "Boiling Scream", { shape: "circle-boss", radius: 60 })]);
+        expect(screen.getByRole("button", { name: /^Deep Breath/ }).getAttribute("aria-label")).toBe("Deep Breath: 30 × 6 yd (Größe geschätzt: Breite). Klicken oder aufs Board ziehen.");
+        expect(screen.getByRole("button", { name: /^Boiling Scream/ }).getAttribute("aria-label")).toBe("Boiling Scream: Radius 31 yd (auf 31 yd gekappt, Katalog 60 yd). Klicken oder aufs Board ziehen.");
+    });
     it("inserts an ability as itself", () => {
         const onInsert = vi.fn();
         renderWith([trap], onInsert);

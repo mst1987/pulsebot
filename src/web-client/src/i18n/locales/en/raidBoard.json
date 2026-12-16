@@ -341,12 +341,16 @@
         "more": "Larger",
         "narrower": "Narrower",
         "wider": "Wider",
-        "default": "Default value: the catalog has no size",
         "catalog": "Size from the catalog",
         "tip": "{name}: {size}. Click or drag onto the board.",
         "tipIcon": "{name}: no area, goes on as an icon. Click or drag onto the board.",
         "cone": "Cone",
-        "spells": "Spell IDs"
+        "spells": "Spell IDs",
+        "estimated": "Size estimated: the catalog has no value",
+        "estimatedTip": "size estimated: {parts}",
+        "capped": "Capped to {max} yd, the catalog says {n} yd",
+        "cappedTip": "capped to {max} yd, catalog {n} yd",
+        "part": { "radius": "radius", "length": "length", "angle": "opening", "width": "width" }
     },
     "line": {
         "arrow": "Arrow",

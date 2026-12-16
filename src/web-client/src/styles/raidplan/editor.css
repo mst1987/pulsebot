@@ -219,4 +219,4 @@ img.rp-portrait-crop { object-fit: cover; object-position: 50% 18%; }
 /* a boss ability's size in the inspector (components/raidplan/editor/inspector/AbilityFields.tsx) */
 .rp-ab-fields { display: grid; gap: 8px; }
 .rp-ab-fields .rp-field { gap: 4px; }
-.rp-ab-default { font-size: .8em; }
+.rp-ab-note { font-size: .8em; }
