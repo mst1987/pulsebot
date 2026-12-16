@@ -128,6 +128,73 @@ function card({
     };
 }
 
+/** Discord: at most 40 components in one Components V2 message, nested ones counted (tried on the dev server). */
+const MAX_COMPONENTS = 40;
+
+/** How many components a V2 component tree holds: every container, section, accessory, text, row and button counts once. */
+function countComponents(list) {
+    let n = 0;
+    for (const c of Array.isArray(list) ? list : []) {
+        if (!c) continue;
+        n += 1;
+        if (Array.isArray(c.components)) n += countComponents(c.components);
+        if (c.accessory) n += countComponents([c.accessory]);
+    }
+    return n;
+}
+
+/** One block of a stacked card: its own container with its accent bar, head, text and facts in ONE text display. */
+function blockContainer(block, take, withPicture) {
+    const b = block || {};
+    const c = new ContainerBuilder().setAccentColor(Number.isInteger(b.color) ? b.color : KIND_COLORS.raid);
+    const body = take([
+        str(b.kicker).trim() ? `-# ${str(b.kicker).trim()}` : "",
+        str(b.title).trim() ? `## ${str(b.title).trim()}` : "",
+        str(Array.isArray(b.text) ? b.text.join("\n") : b.text).trim(),
+        factsLine(b.facts),
+    ].filter(Boolean).join("\n")) || "​";
+    const pic = withPicture ? str(b.thumbnail).trim() : "";
+    if (pic) {
+        c.addSectionComponents(new SectionBuilder()
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(body))
+            .setThumbnailAccessory(new ThumbnailBuilder().setURL(pic)));
+    } else c.addTextDisplayComponents(new TextDisplayBuilder().setContent(body));
+    return c;
+}
+
+/**
+ * Several cards in ONE message, one container per block (each with its own accent colour), for things that come in parts —
+ * the softres card of a raid group, one block per raid. What all blocks share stays outside them, once: `text` and `facts`
+ * above, the `buttons` (five to a row) and the grey `note` below.
+ *
+ *   cardStack({ text, facts, blocks: [{ color, kicker, title, text, facts, thumbnail }], buttons, note, allowedMentions, ephemeral })
+ *
+ * Past Discord's 40 components the pictures go, all of them (never some blocks with and some without).
+ */
+function cardStack({ text, facts, blocks, buttons, note, allowedMentions, ephemeral = false } = {}) {
+    const build = (withPictures) => {
+        let budget = CARD_TEXT_LIMIT;
+        const take = (s) => { const out = cut(s, budget); budget -= out.length; return out; };
+        const out = [];
+        const top = take([str(Array.isArray(text) ? text.join("\n") : text).trim(), factsLine(facts)].filter(Boolean).join("\n"));
+        if (top.trim()) out.push(new TextDisplayBuilder().setContent(top));
+        for (const b of Array.isArray(blocks) ? blocks : []) out.push(blockContainer(b, take, withPictures));
+        out.push(...buttonRows(buttons));
+        const foot = str(note).trim() ? take(`-# ${str(note).trim()}`) : "";
+        if (foot.trim()) out.push(new TextDisplayBuilder().setContent(foot));
+        return out.map((c) => c.toJSON());
+    };
+    let components = build(true);
+    if (countComponents(components) > MAX_COMPONENTS) components = build(false);
+    return {
+        flags: MessageFlags.IsComponentsV2 | (ephemeral ? MessageFlags.Ephemeral : 0),
+        components,
+        content: "",
+        embeds: [],
+        allowedMentions: allowedMentions || { parse: [] },
+    };
+}
+
 /**
  * An embed spec (reply.js' buildEmbed input: title, description, fields, color, footer, author) as a card — what the reply
  * helpers send now. `footer` (a text or `{ text }`) becomes the note, `author` the line above the heading.
@@ -153,4 +220,6 @@ function cardFromEmbed(embed = {}, opts = {}) {
  */
 const asEphemeral = (payload) => ({ ...(payload || {}), flags: (Number(payload && payload.flags) || 0) | MessageFlags.Ephemeral });
 
-module.exports = { card, cardFromEmbed, asEphemeral, factsLine, KIND_COLORS, CARD_TEXT_LIMIT };
+module.exports = {
+    card, cardStack, countComponents, cardFromEmbed, asEphemeral, factsLine, KIND_COLORS, CARD_TEXT_LIMIT, MAX_COMPONENTS,
+};

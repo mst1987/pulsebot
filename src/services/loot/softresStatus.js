@@ -22,8 +22,10 @@
 // nobody placed yet and only one list in the group, every active signup counts.
 //
 // A raid group shares ONE card: every raid keeps its own list (eventSoftresStore,
-// by event id), and the card shows them all — a line, a link button and a
-// "Who is missing? (Raid n)" per raid (one list: the plain card). The message ids
+// by event id), and the card shows them all — one block per raid ("Raid 2 of 3",
+// its own accent colour, the icon of its first instance, its instances and counts),
+// a link button and a "Who is missing? (Raid n)" per raid; one list in a group gets
+// its block too, so the card always says which raid it is for. The message ids
 // always sit on the record of the group's first raid (the anchor), a record with
 // just the card when that raid has no list itself — the first raid cannot be
 // dissolved, a further one can. A card still anchored at a further raid (posted
@@ -55,6 +57,8 @@ const discord = require("../discord/discord");
 const linkCheck = require("../discord/linkCheck");
 const { eventLang } = require("../discord/botLanguage");
 const { tr } = require("../../utils/i18n/botText");
+const { wowIconUrl } = require("../../config/menu");
+const { RAID_GROUP_COLORS } = require("../../config/constants");
 const logger = require("../../logger").child("softresStatus");
 
 const SOFTRES_ICON = "https://softres.it/apple-touch-icon.png";
@@ -276,35 +280,55 @@ function softresCardOpts(event, sr, status, { message = "", lang } = {}) {
     };
 }
 
-/** A raid's line on the group card: "**Raid 2** · [Zul'Aman 2](url) · Zul'Aman · Entered 8 / 10". */
-function groupLine(entry, l) {
-    const title = String(entry.title || "Softres").replace(/[[\]]/g, "").trim() || "Softres";
+/** The accent bar of raid `n` of a group: raid 1 the event's colour, the others RAID_GROUP_COLORS (config/constants.js). */
+function raidColor(n, eventColor) {
+    if (n <= 1) return eventColor;
+    return RAID_GROUP_COLORS[(n - 2) % RAID_GROUP_COLORS.length];
+}
+
+/** The picture of a raid's block: the icon of its first instance, else the softres icon. */
+function raidThumbnail(sr, status) {
+    const codes = (status && status.instances && status.instances.length) ? status.instances : ((sr && sr.instances) || []);
+    const icon = codes.length ? softres.iconOf(codes[0]) : "";
+    return icon ? wowIconUrl(icon) : SOFTRES_ICON;
+}
+
+/** A raid's block on the group card: "Raid 2 of 3 · Zul'Aman 2", "Softres · Raid 2" linked to its list, instances, facts. */
+function groupBlock(entry, total, eventColor, l) {
+    const raidTitle = String(entry.title || "").trim();
+    const heading = tr(l, "Softres · Raid {n}", { n: entry.index }).replace(/[[\]]/g, "");
     const url = linkCheck.externalLink(entry.sr.url);
-    const parts = [`**${tr(l, "Raid {n}", { n: entry.index })}**`, url ? `[${title}](${url})` : title];
-    const instances = instancesLine(entry.sr, entry.shown);
-    if (instances) parts.push(instances);
-    if (entry.shown && entry.shown.ok) parts.push(`${tr(l, "Entered")} ${entry.shown.filled} / ${entry.shown.expected}`);
-    return parts.join(" · ");
+    const amount = Number((entry.shown && entry.shown.reserveLimit) || entry.sr.amount || 0);
+    const facts = [];
+    if (amount) facts.push([tr(l, "SR per player"), String(amount)]);
+    if (entry.shown && entry.shown.ok) facts.push([tr(l, "Entered"), `${entry.shown.filled} / ${entry.shown.expected}`]);
+    return {
+        kicker: [tr(l, "Raid {n} of {m}", { n: entry.index, m: total }), raidTitle].filter(Boolean).join(" · "),
+        title: url ? `[${heading}](${url})` : heading,
+        text: instancesLine(entry.sr, entry.shown),
+        facts,
+        thumbnail: raidThumbnail(entry.sr, entry.shown),
+        color: raidColor(entry.index, eventColor),
+    };
 }
 
 /**
  * The options of discord.postLink/editLink for the ONE card of a raid group (#811):
- * `entries` [{ eventId, index, title, sr, shown }] — the raids with a list, by index
- * (at most 8, so at most two rows of link buttons and two of "Who is missing?").
- * `event` is the group's first raid (kicker, start, colour, language).
+ * a block per raid with a list (its own colour, number, instances, facts and picture),
+ * what they share once (the orga's message, the start, "Last changed"). `entries`
+ * [{ eventId, index, title, sr, shown }] by index (at most 8, so at most two rows of
+ * link buttons and two of "Who is missing?"), `total` the raids of the group.
+ * `event` is the group's first raid (start, colour of raid 1, language).
  */
-function groupCardOpts(event, entries, { message = "", lang } = {}) {
+function groupCardOpts(event, entries, { message = "", lang, total } = {}) {
     const l = lang || eventLang(event);
     const start = Number(event && event.startTime) || 0;
     const facts = [];
     if (start) facts.push([tr(l, "Start"), `<t:${start}:d> <t:${start}:t> · <t:${start}:R>`]);
-    const amounts = new Set(entries.map((e) => Number((e.shown && e.shown.reserveLimit) || e.sr.amount || 0)));
-    const [amount] = [...amounts];
-    if (amounts.size === 1 && amount) facts.push([tr(l, "SR per player"), String(amount)]);
     let color;
     try { color = embedColor(event); } catch { color = undefined; }
-    const [first, ...rest] = entries;
-    const links = rest.map((e) => new ButtonBuilder()
+    const m = Math.max(Number(total) || 0, ...entries.map((e) => e.index));
+    const links = entries.map((e) => new ButtonBuilder()
         .setLabel(tr(l, "Softres Raid {n}", { n: e.index })).setStyle(ButtonStyle.Link).setURL(e.sr.url));
     const missing = entries.filter((e) => e.shown && e.shown.ok).map((e) => new ButtonBuilder()
         .setCustomId(`${SOFTRES_MISSING_PREFIX}:${e.eventId}`)
@@ -315,15 +339,10 @@ function groupCardOpts(event, entries, { message = "", lang } = {}) {
     for (let i = 0; i < missing.length; i += 5) rows.push(new ActionRowBuilder().addComponents(missing.slice(i, i + 5)));
     const checkedAt = Math.max(0, ...entries.map((e) => Number(e.shown && e.shown.checkedAt) || 0));
     return {
-        url: first.sr.url,
-        kicker: String((event && event.title) || "").trim(),
-        title: "Softres",
-        thumbnail: SOFTRES_ICON,
-        lines: entries.map((e) => groupLine(e, l)),
+        url: entries[0].sr.url,
+        blocks: entries.map((e) => groupBlock(e, m, color, l)),
         message,
         facts,
-        color,
-        label: tr(l, "Softres Raid {n}", { n: first.index }),
         buttons: [...links, ...rows],
         note: checkedAt ? tr(l, "Last changed {time}", { time: `<t:${checkedAt}:R>` }) : "",
     };
@@ -373,14 +392,12 @@ function moveAnchor({ primaryId, groupIds }, { channelId, messageId, message }) 
 }
 
 /**
- * The card of a group: the group card for two or more lists, the plain card of the
- * one raid otherwise. `ev` — the route's event (its fields win for its own raid).
+ * The card of a group: always the block card, one list too (its block says which raid
+ * it belongs to). `ev` — the route's event (its fields win for its own raid).
  */
-function groupOpts(primaryId, entries, message, ev) {
-    if (entries.length > 1) return groupCardOpts(cardEvent(primaryId, ev || { id: primaryId }), entries, { message });
-    const [only] = entries;
-    const own = ev && String(ev.id) === only.eventId ? ev : undefined;
-    return softresCardOpts(cardEvent(only.eventId, own || { id: only.eventId }, own), only.sr, only.shown, { message });
+function groupOpts({ primaryId, groupIds }, entries, message, ev) {
+    const own = ev && String(ev.id) === String(primaryId) ? ev : undefined;
+    return groupCardOpts(cardEvent(primaryId, ev || { id: primaryId }, own), entries, { message, total: groupIds.length });
 }
 
 /**
@@ -468,7 +485,7 @@ async function postGroupCard(eventId, ev, group, message) {
     // no message given: the shared card keeps its text
     if (message === undefined) message = (anchor && anchor.sr.postedMessage) || "";
     const entries = await readEntries(lists, { override: { [eventId]: ev } });
-    const opts = groupOpts(group.primaryId, entries, message, ev);
+    const opts = groupOpts(group, entries, message, ev);
     let posted;
     if (anchor) {
         try {
@@ -482,7 +499,7 @@ async function postGroupCard(eventId, ev, group, message) {
     moveAnchor(group, { channelId: posted.channelId, messageId: posted.messageId, message });
     rememberEntries(entries);
     const own = entries.find((e) => e.eventId === eventId);
-    return { posted, edited: Boolean(anchor), status: own ? own.status : null, group: lists.length > 1 };
+    return { posted, edited: Boolean(anchor), status: own ? own.status : null, group: true };
 }
 
 /**
@@ -503,7 +520,7 @@ async function refreshGroup(group, given = {}) {
     const dirty = entries.some((e) => e.status.reason !== "fetch_failed" && changed(e.sr.status, e.status));
     if (!dirty) return { edited: false, statuses };
     try {
-        await discord.editLink(anchor.sr.postedChannelId, anchor.sr.postedMessageId, groupOpts(primaryId, entries, message));
+        await discord.editLink(anchor.sr.postedChannelId, anchor.sr.postedMessageId, groupOpts(group, entries, message));
         rememberEntries(entries);
         return { edited: true, statuses };
     } catch (e) {

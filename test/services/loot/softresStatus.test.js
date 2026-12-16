@@ -3,7 +3,7 @@
 // are mocked — nothing here leaves the process.
 jest.mock("../../../src/utils/loot/softres", () => {
     const actual = jest.requireActual("../../../src/utils/loot/softres");
-    return { normalizeTitle: actual.normalizeTitle, nameOf: actual.nameOf, fetchRaid: jest.fn() };
+    return { normalizeTitle: actual.normalizeTitle, nameOf: actual.nameOf, iconOf: actual.iconOf, fetchRaid: jest.fn() };
 });
 jest.mock("../../../src/stores/events/eventSoftresStore", () => ({
     getEventSoftres: jest.fn(() => null),
@@ -44,6 +44,10 @@ const { eventLang } = require("../../../src/services/discord/botLanguage");
 const discord = require("../../../src/services/discord/discord");
 const { groupEvents } = require("../../../src/services/events/raidGroup");
 const s = require("../../../src/services/loot/softresStatus");
+const { ComponentType } = require("discord.js");
+const { cardStack, countComponents, MAX_COMPONENTS } = require("../../../src/utils/discord/card");
+const { wowIconUrl } = require("../../../src/config/menu");
+const { RAID_GROUP_COLORS } = require("../../../src/config/constants");
 
 const signup = (userId, name, extra = {}) => ({ userId, name, ...extra });
 const reserve = (name, discordId = "") => ({ name, discordId, items: [] });
@@ -388,44 +392,96 @@ describe("services/loot/softresStatus", () => {
             expect(s.cardLists("eh-1").lists).toHaveLength(8);
         });
 
-        it("builds one card: a line per raid, a link per further raid, a 'Who is missing?' per raid", () => {
+        it("builds one card: a block per raid with its number, colour, picture and facts, a link and a 'Who is missing?' per raid", () => {
             const entries = [
                 { eventId: "eh-1", index: 1, title: "ZA", sr: SR1, shown: { ok: true, filled: 1, expected: 2, reserveLimit: 2, checkedAt: 10 } },
-                { eventId: "eh-2", index: 2, title: "ZA 2", sr: SR2, shown: { ok: true, filled: 1, expected: 1, reserveLimit: 2, checkedAt: 20 } },
+                { eventId: "eh-2", index: 2, title: "ZA 2", sr: { ...SR2, instances: ["gruul"] }, shown: { ok: true, filled: 1, expected: 1, reserveLimit: 1, checkedAt: 20 } },
             ];
-            const o = s.groupCardOpts({ id: "eh-1", title: "ZA", startTime: start }, entries);
-            expect(o).toMatchObject({ url: SR1.url, label: "Softres Raid 1", kicker: "ZA", title: "Softres" });
-            expect(o.lines).toEqual([
-                `**Raid 1** · [ZA](${SR1.url}) · ${softres.nameOf("kara")} · Eingetragen 1 / 2`,
-                `**Raid 2** · [ZA 2](${SR2.url}) · ${softres.nameOf("kara")} · Eingetragen 1 / 1`,
+            const o = s.groupCardOpts({ id: "eh-1", title: "ZA", startTime: start }, entries, { total: 3 });
+            expect(o.url).toBe(SR1.url);
+            // what the raids share stays outside the blocks, once
+            expect(o.facts).toEqual([["Start", expect.stringContaining(`<t:${start}:d>`)]]);
+            expect(o.note).toBe("Zuletzt geändert <t:20:R>");
+            expect(o.blocks).toEqual([
+                {
+                    kicker: "Raid 1 von 3 · ZA",
+                    title: `[Softres · Raid 1](${SR1.url})`,
+                    text: softres.nameOf("kara"),
+                    facts: [["SR je Spieler", "2"], ["Eingetragen", "1 / 2"]],
+                    thumbnail: wowIconUrl(softres.iconOf("kara")),
+                    color: 0x123456,
+                },
+                {
+                    kicker: "Raid 2 von 3 · ZA 2",
+                    title: `[Softres · Raid 2](${SR2.url})`,
+                    text: softres.nameOf("gruul"),
+                    facts: [["SR je Spieler", "1"], ["Eingetragen", "1 / 1"]],
+                    thumbnail: wowIconUrl(softres.iconOf("gruul")),
+                    color: RAID_GROUP_COLORS[0],
+                },
             ]);
-            expect(o.facts).toContainEqual(["SR je Spieler", "2"]);
-            const [link, row] = o.buttons;
-            expect(link.toJSON()).toMatchObject({ label: "Softres Raid 2", url: SR2.url });
+            expect(softres.iconOf("kara")).toBeTruthy();
+            const [link1, link2, row] = o.buttons;
+            expect(link1.toJSON()).toMatchObject({ label: "Softres Raid 1", url: SR1.url });
+            expect(link2.toJSON()).toMatchObject({ label: "Softres Raid 2", url: SR2.url });
             expect(row.toJSON().components).toEqual([
                 expect.objectContaining({ custom_id: "softres-missing:eh-1", label: "Wer fehlt? (Raid 1)" }),
                 expect.objectContaining({ custom_id: "softres-missing:eh-2", label: "Wer fehlt? (Raid 2)" }),
             ]);
-            expect(o.note).toBe("Zuletzt geändert <t:20:R>");
         });
 
-        it("leaves out the count and the button of a raid without one, and SR per player when they differ", () => {
+        it("gives the same raid number the same colour, whichever raids have a list", () => {
+            const entry = (n) => ({ eventId: `eh-${n}`, index: n, title: `R${n}`, sr: { ...SR1, url: `https://softres.it/raid/r${n}` }, shown: { ok: false } });
+            const a = s.groupCardOpts({ id: "eh-1" }, [entry(1), entry(3)], { total: 3 });
+            const b = s.groupCardOpts({ id: "eh-1" }, [entry(3)], { total: 3 });
+            expect(a.blocks[1].color).toBe(RAID_GROUP_COLORS[1]);
+            expect(b.blocks[0].color).toBe(RAID_GROUP_COLORS[1]);
+            expect(b.blocks[0].kicker).toBe("Raid 3 von 3 · R3");
+            // raid 9 and on wrap around the palette
+            expect(s.groupCardOpts({ id: "eh-1" }, [entry(9)]).blocks[0].color).toBe(RAID_GROUP_COLORS[0]);
+        });
+
+        it("leaves out the count and the button of a raid without one, the softres icon without instances", () => {
             const entries = [
-                { eventId: "eh-1", index: 1, title: "ZA", sr: { ...SR1, amount: 1 }, shown: { ok: false, reason: "hidden" } },
+                { eventId: "eh-1", index: 1, title: "ZA", sr: { ...SR1, amount: 0, instances: [] }, shown: { ok: false, reason: "hidden" } },
                 { eventId: "eh-2", index: 2, title: "ZA 2", sr: SR2, shown: { ok: true, filled: 0, expected: 1, reserveLimit: 2, checkedAt: 0 } },
             ];
             const o = s.groupCardOpts({ id: "eh-1", title: "ZA" }, entries);
-            expect(o.lines[0]).not.toMatch(/Eingetragen/);
+            expect(o.blocks[0]).toMatchObject({ facts: [], text: "", thumbnail: s.SOFTRES_ICON, kicker: "Raid 1 von 2 · ZA" });
             expect(o.facts).toEqual([]);
-            expect(o.buttons[1].toJSON().components.map((c) => c.custom_id)).toEqual(["softres-missing:eh-2"]);
+            expect(o.buttons[2].toJSON().components.map((c) => c.custom_id)).toEqual(["softres-missing:eh-2"]);
             expect(o.note).toBe("");
+        });
+
+        it("keeps eight raids in one message: a block each, at most five rows, within Discord's 40 components", () => {
+            const entries = Array.from({ length: 8 }, (_, i) => ({
+                eventId: `eh-${i + 1}`, index: i + 1, title: `Raid ${i + 1}`,
+                sr: { ...SR1, url: `https://softres.it/raid/r${i + 1}` },
+                shown: { ok: true, filled: 1, expected: 2, reserveLimit: 1, checkedAt: 5 },
+            }));
+            const o = s.groupCardOpts({ id: "eh-1", title: "ZA", startTime: start }, entries, { total: 8 });
+            expect(o.blocks).toHaveLength(8);
+            expect(new Set(o.blocks.map((b) => b.color)).size).toBe(8);
+            const msg = cardStack({ ...o, text: "Bitte" });
+            const containers = msg.components.filter((c) => c.type === ComponentType.Container);
+            const rows = msg.components.filter((c) => c.type === ComponentType.ActionRow);
+            expect(containers).toHaveLength(8);
+            expect(rows.length).toBeLessThanOrEqual(5);
+            expect(rows.every((r) => r.components.length <= 5)).toBe(true);
+            expect(countComponents(msg.components)).toBeLessThanOrEqual(MAX_COMPONENTS);
+            // two lists still carry their pictures
+            const two = cardStack(s.groupCardOpts({ id: "eh-1" }, entries.slice(0, 2), { total: 8 }));
+            expect(two.components.filter((c) => c.type === ComponentType.Container)
+                .every((c) => c.components[0].type === ComponentType.Section)).toBe(true);
         });
 
         it("posts the one card from any raid, keeps it on the first and forgets the others' cards", async () => {
             const r = await s.postSoftresCard({ eventId: "eh-2", event: { id: "eh-2", title: "ZA 2", channelId: "chan1" }, message: "Bitte" });
             expect(r).toMatchObject({ edited: false, group: true, status: expect.objectContaining({ ok: true, filled: 1, expected: 1 }) });
             expect(discord.postLink).toHaveBeenCalledTimes(1);
-            expect(discord.postLink).toHaveBeenCalledWith("chan1", expect.objectContaining({ kicker: "ZA", message: "Bitte", label: "Softres Raid 1" }));
+            const [, posted] = discord.postLink.mock.calls[0];
+            expect(posted).toMatchObject({ message: "Bitte", url: SR1.url });
+            expect(posted.blocks.map((b) => b.kicker)).toEqual(["Raid 1 von 2 · ZA", "Raid 2 von 2 · ZA 2"]);
             expect(store.markEventSoftresPosted).toHaveBeenCalledWith("eh-1", { channelId: "chan1", messageId: "m-new", message: "Bitte", create: true });
             expect(store.clearEventSoftresPosted).toHaveBeenCalledWith("eh-2");
             expect(store.setEventSoftresStatus).toHaveBeenCalledWith("eh-1", expect.objectContaining({ filled: 1, expected: 2, missingKey: "u2" }));
@@ -451,11 +507,16 @@ describe("services/loot/softresStatus", () => {
             expect(lists["eh-1"].postedMessage).toBe("Bitte bis Mittwoch");
         });
 
-        it("anchors the card at the first raid even when only a further raid has a list (the plain card)", async () => {
+        it("anchors the card at the first raid even when only a further raid has a list (its one block says which raid)", async () => {
             delete lists["eh-1"];
             const r = await s.postSoftresCard({ eventId: "eh-2", event: { id: "eh-2", title: "ZA 2", channelId: "chan1" }, message: "Bitte" });
-            expect(r).toMatchObject({ edited: false, group: false, status: expect.objectContaining({ ok: true, expected: 1 }) });
-            expect(discord.postLink).toHaveBeenCalledWith("chan1", expect.objectContaining({ kicker: "ZA 2", label: "Softres öffnen", url: SR2.url }));
+            expect(r).toMatchObject({ edited: false, group: true, status: expect.objectContaining({ ok: true, expected: 1 }) });
+            const [, posted] = discord.postLink.mock.calls[0];
+            expect(posted).toMatchObject({ url: SR2.url, message: "Bitte" });
+            expect(posted.blocks).toEqual([expect.objectContaining({
+                kicker: "Raid 2 von 2 · ZA 2", title: `[Softres · Raid 2](${SR2.url})`, color: RAID_GROUP_COLORS[0],
+            })]);
+            expect(posted.buttons[0].toJSON()).toMatchObject({ label: "Softres Raid 2", url: SR2.url });
             expect(store.markEventSoftresPosted).toHaveBeenCalledWith("eh-1", { channelId: "chan1", messageId: "m-new", message: "Bitte", create: true });
             // a record with just the card: the job finds it, the refresh edits the card there
             expect(lists["eh-1"]).toMatchObject({ url: "", postedMessageId: "m-new" });
@@ -472,7 +533,7 @@ describe("services/loot/softresStatus", () => {
             // raid 1 gets a list: the group card replaces raid 2's card in place, the ids move to raid 1
             lists["eh-1"] = SR1;
             await s.postSoftresCard({ eventId: "eh-1", event: { id: "eh-1", channelId: "chan1" } });
-            expect(discord.editLink).toHaveBeenLastCalledWith("chan1", "m2", expect.objectContaining({ label: "Softres Raid 1" }));
+            expect(discord.editLink).toHaveBeenLastCalledWith("chan1", "m2", expect.objectContaining({ blocks: [expect.anything(), expect.anything()] }));
             expect(lists["eh-1"]).toMatchObject({ postedMessageId: "m2", url: SR1.url });
             expect(lists["eh-2"].postedMessageId).toBe("");
             // raid 2 is dissolved: raid 1 keeps the card and edits it, nothing is posted twice
@@ -511,7 +572,9 @@ describe("services/loot/softresStatus", () => {
             lists["eh-2"] = { ...SR2, status: { ...known2, filled: 0, missingKey: "u3" } };
             await s.refreshSoftresCard("eh-2");
             expect(discord.editLink).toHaveBeenCalledTimes(1);
-            expect(discord.editLink).toHaveBeenCalledWith("chan1", "m1", expect.objectContaining({ message: "Text", kicker: "ZA" }));
+            expect(discord.editLink).toHaveBeenCalledWith("chan1", "m1", expect.objectContaining({ message: "Text" }));
+            // the edit carries every block again: it replaces the card, it does not add to it
+            expect(discord.editLink.mock.calls[0][2].blocks.map((b) => b.kicker)).toEqual(["Raid 1 von 2 · ZA", "Raid 2 von 2 · ZA 2"]);
         });
 
         it("takes the status a click read already, and does nothing without a posted card", async () => {
