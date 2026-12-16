@@ -93,9 +93,9 @@ export function fillZoom(ky: number, fill: number): number {
 }
 
 /** What is stored of a view: null for the whole picture (zoom 100 % or less), else the zoom and the centre, rounded. */
-export function savedView(v: BoardView): SavedView | null {
+export function savedView(v: BoardView, ky = 1): SavedView | null {
     if (!(v.z > 1.001)) return null;
-    const c = centerOf(clampView(v));
+    const c = centerOf(clampView(v, ky), ky);
     return { zoom: Math.round(clampZoom(v.z) * 100) / 100, cx: Math.round(c.cx * 10000) / 10000, cy: Math.round(c.cy * 10000) / 10000 };
 }
 
@@ -103,6 +103,17 @@ export function savedView(v: BoardView): SavedView | null {
 export function viewFromSaved(s: SavedView | null | undefined, ky = 1): BoardView {
     if (!s || !(s.zoom > 1.001) || !isFinite(s.cx) || !isFinite(s.cy)) return clampView(FIT, ky);
     return centerOn(s.zoom, Math.max(0, Math.min(1, s.cx)), Math.max(0, Math.min(1, s.cy)), ky);
+}
+
+/**
+ * The view a board opens with, the same in the editor and the read view (WYSIWYG): the saved one; on a frame the oblique picture fills
+ * (`ky` < 1) at least `fill` of the frame's height tall, on the saved centre or else on `at`.
+ */
+export function openView(s: SavedView | null | undefined, ky: number, fill: number | null, at: { cx: number; cy: number } = { cx: 0.5, cy: 0.5 }): BoardView {
+    if (fill === null || !(ky < 1)) return viewFromSaved(s, ky);
+    const saved = viewFromSaved(s, ky);
+    const c = saved.z > 1 ? centerOf(saved, ky) : at;
+    return centerOn(Math.max(saved.z, fillZoom(ky, fill)), c.cx, c.cy, ky);
 }
 
 /** Whether two views show the same picture (zoom and offset equal to a hair): the editor tells "as in the sheet" from a working zoom. */

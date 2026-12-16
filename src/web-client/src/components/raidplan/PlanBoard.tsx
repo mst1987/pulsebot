@@ -20,7 +20,7 @@ import { ANY } from "../../lib/raidplan/assign/classRefs";
 import { autoFacing, mobIconNo, type AutoPlan, type AutoTank } from "../../lib/raidplan/assign/autoPlace";
 import type { SceneFx, SceneTrail } from "../../lib/raidplan/anim/scene";
 import { layerKey, layerZIndex } from "../../lib/raidplan/board/layers";
-import { HEADROOM, TILT_C, auraSize, figureOf, objectThroughFigure, screenAngle, standZ, tiltAspect, tiltPlateFont, tiltSizeFactor, type Figure } from "../../lib/raidplan/board/stage3d";
+import { HEADROOM, TILT_C, auraSize, boardMaxW, figureOf, objectThroughFigure, screenAngle, standZ, tiltAspect, tiltPlateFont, tiltSizeFactor, type Figure } from "../../lib/raidplan/board/stage3d";
 import { useRaidplanModels } from "./useRaidplanModels";
 import "../../styles/raidplan/index.css";
 
@@ -285,7 +285,7 @@ export default function PlanBoard({
     const cs = canvasStyle(outer.w, outer.h, ar, view.z, view.ox, view.oy, tilt ? { c: TILT_C, head: HEADROOM } : undefined) as { width: number; height: number; transform: string; "--rp-k": string };
     const canvas = { "--rp-canvas-w": `${cs.width}px`, "--rp-canvas-h": `${cs.height}px`, "--rp-canvas-tf": cs.transform, "--rp-k": cs["--rp-k"] } as CSSProperties;
     const frameAr = frameAspect && frameAspect > 0 ? frameAspect : tilt ? tiltAspect(ar) : ar;
-    const style = { "--rp-aspect": String(frameAr), "--rp-maxw": maxHeight ? `${Math.round(maxHeight * frameAr)}px` : `calc((100vh - 420px) * ${frameAr})`, ...(tilt ? { "--rp-tk": String(1 / TILT_C), "--rp-tiltc": String(TILT_C) } : {}) } as CSSProperties;
+    const style = { "--rp-aspect": String(frameAr), "--rp-maxw": boardMaxW(maxHeight, frameAr, tilt), ...(tilt ? { "--rp-tk": String(1 / TILT_C), "--rp-tiltc": String(TILT_C) } : {}) } as CSSProperties;
     const models = useRaidplanModels(tilt);
     const px = (v: number, of: number) => v * of;
     /** oblique (#1188): player discs shrink, bosses and adds grow (stage3d.ts tiltSizeFactor); marks lie flat and keep their size */

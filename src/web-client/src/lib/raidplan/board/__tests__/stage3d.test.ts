@@ -161,10 +161,19 @@ describe("oblique read view: room cut to the picture", () => {
         expect(l && l.kind).toBe("fill");
         expect(s3.tiltLayout(0, 700, 1.6, room)).toBe(null);
     });
-    it("caps the figure size on very wide pictures", () => {
-        expect(s3.tiltCap(1000)).toBe(1);
-        expect(s3.tiltCap(s3.TILT_CAP_W)).toBe(1);
-        expect(s3.tiltCap(2480)).toBeCloseTo(0.5, 9);
+    it("never makes the picture wider than TILT_MAX_W, so a wide window adds air, not bigger figures", () => {
+        const l = s3.tiltLayout(2400, 1200, 1.6, room);
+        expect(l && l.kind).toBe("cut");
+        const fitH = s3.TILT_MAX_W / s3.tiltAspect(1.6);
+        if (l && l.kind === "cut") expect(l.picH).toBeLessThanOrEqual(Math.round(fitH) + 1);
+    });
+    it("fills only narrow or low stages, the same rule for editor and read view", () => {
+        expect(s3.tiltFill(1500, 900, 1.6)).toBe(null);
+        expect(s3.tiltFill(2400, 900, 1.6)).toBe(null);
+        expect(s3.tiltFill(0, 900, 1.6)).toBe(null);
+        const f = s3.tiltFill(366, 700, 1.6);
+        expect(f).not.toBe(null);
+        expect(f!.ky).toBeLessThan(s3.TILT_FILL_MIN);
     });
 });
 

@@ -4,7 +4,7 @@ import type { RaidplanBoard } from "../../../../api";
 import { IconButton, Switch } from "../../../ui";
 import RoleGlyph from "../../RoleGlyph";
 import { useT } from "../../../../i18n";
-import { savedView, viewFromSaved } from "../../../../lib/raidplan/board/boardView";
+import { openView, savedView } from "../../../../lib/raidplan/board/boardView";
 import type { useBoardView } from "../../../../hooks/useBoardView";
 import type { useViewPrefs } from "../../../../hooks/useViewPrefs";
 import type { InsertSpec, MapSize } from "../../../../lib/raidplan";
@@ -19,10 +19,13 @@ type Toggle = { on: boolean; toggle: () => void };
  * sheet preview, the roster dialog - above the board's own view options), the switch "Karte" (this section's map on / off, right
  * beside the zoom; with the map off it is the row's only map control), the zoom, the map's size S / M / L, then undo / redo and "Eigenschaften" (properties, layers and background beside the board). Every icon of the old strip is here.
  */
-export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, bes, panel, preview, onRoster, board, edit, noMap, mapOff, onMapOff, bv, prefs, setPref, links, onLinks, mapSize, chooseMapSize, tiltSwitch, tilt = false }: {
+export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, bes, panel, preview, onRoster, board, edit, noMap, mapOff, onMapOff, bv, prefs, setPref, links, onLinks, mapSize, chooseMapSize, tiltSwitch, tilt = false, ky = 1, fill = null }: {
     /** the switch "Oben | Schräg" (TiltSwitch), right after the map switch, and whether the board is oblique (the view menu's "all names") */
     tiltSwitch?: ReactNode;
     tilt?: boolean;
+    /** the oblique fill (useTiltFill): the picture share of the frame and the start zoom, so saving and "as in the sheet" match the read view */
+    ky?: number;
+    fill?: number | null;
     canWrite: boolean;
     history: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean };
     onInsert: (spec: InsertSpec) => void;
@@ -60,8 +63,8 @@ export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, b
         item("ranged", { type: "zone", zoneType: "role", shape: "ellipse", role: "ranged" }, t("raidBoard.roleGroup.ranged"), <RoleGlyph role="ranged" size={18} />),
     ];
     // the saved cutout the sheet opens this section with (behind "Ansicht ▾", with their names)
-    const saveView = () => edit((b) => ({ ...b, view: savedView(bv.view) }));
-    const clearView = () => { edit((b) => ({ ...b, view: null })); bv.fit(); };
+    const saveView = () => edit((b) => ({ ...b, view: savedView(bv.view, ky) }));
+    const clearView = () => { edit((b) => ({ ...b, view: null })); bv.set(openView(null, ky, fill)); };
     const check = (label: string, on: boolean, flip: () => void, icon: ReactNode, disabled = false) => (
         <Switch className="rp-check rp-view-row" checked={on} disabled={disabled} onChange={flip} label={<>{icon}{label}</>} />
     );
@@ -97,7 +100,7 @@ export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, b
                 <>
                     <span className="rp-tool-sep" aria-hidden="true" />
                     <span className="rp-tool-kicker" aria-hidden="true">{t("raidBoard.zoom.title")}</span>
-                    <ZoomControls view={bv.view} zoomIn={bv.zoomIn} zoomOut={bv.zoomOut} fit={bv.fit} actual={bv.actual} hand={bv.hand} setHand={bv.setHand} canWrite={canWrite} hasSaved={!!board.view} onSaveView={saveView} onClearView={clearView} sheetView={viewFromSaved(board.view)} onSheetView={() => bv.set(viewFromSaved(board.view))} bookmarks={false} />
+                    <ZoomControls view={bv.view} zoomIn={bv.zoomIn} zoomOut={bv.zoomOut} fit={bv.fit} actual={bv.actual} hand={bv.hand} setHand={bv.setHand} canWrite={canWrite} hasSaved={!!board.view} onSaveView={saveView} onClearView={clearView} sheetView={openView(board.view, ky, fill)} onSheetView={() => bv.set(openView(board.view, ky, fill))} bookmarks={false} />
                     <span className="rp-tool-sep" aria-hidden="true" />
                     <span className="rp-tool-kicker" aria-hidden="true">{t("raidBoard.views.size")}</span>
                     <div className="rp-tool-group rp-mapsize" role="group" aria-label={t("raidBoard.split.size")}>

@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Clapperboard, Play, Plus, Square } from "lucide-react";
 import type { RaidplanAssignment, RaidplanBoard, RaidplanBoss, RaidplanPlayer } from "../../../../api";
 import PlanBoard, { type Handle } from "../../PlanBoard";
 import ScenePlayerBar, { SceneCaption } from "../../ScenePlayerBar";
 import { useBoardView } from "../../../../hooks/useBoardView";
 import { useScenePlayer } from "../../../../hooks/useScenePlayer";
-import { viewFromSaved } from "../../../../lib/raidplan/board/boardView";
+import { openView } from "../../../../lib/raidplan/board/boardView";
+import { TILT_FILL } from "../../../../lib/raidplan/board/stage3d";
+import { useTiltFill } from "../../../../hooks/useTiltFill";
 import { deriveAuto, type AutoPlan } from "../../../../lib/raidplan/assign/autoPlace";
 import { autoAtOf, boardAfter, boardAt, clock, frameLength, loopHint, moveHints, positionOf } from "../../../../lib/raidplan/anim/scene";
 import { addFrame, addScene, changeOf, insertIndex, insertPoint, loopInsertIndex, loopsOf, moveIn, movePoint, newScene, pathOf, removePoint, sceneRef, setPath, updateLoop, withScene, SCENE_LIMITS } from "../../../../lib/raidplan/anim/sceneEdit";
@@ -75,13 +77,14 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
     }, [draw, wiz]);
     const [preview, setPreview] = useState(false);
     const player = useScenePlayer(preview ? scene : null, { autoplay: true });
-    const [aspect, setAspect] = useState(16 / 10);
-    const onAspect = useCallback((a: number) => setAspect(a), []);
+    // on a narrow place the oblique board fills it zoomed in, by the read view's rule (WYSIWYG); the map's aspect comes along
+    const tf = useTiltFill(tilt, mapPx);
+    const aspect = tf.aspect;
     const boardRef = useRef<HTMLDivElement>(null);
     const frameEl = useRef<HTMLDivElement | null>(null);
-    const bv = useBoardView({ touchPan: false });
+    const bv = useBoardView({ touchPan: false, ky: tf.ky });
     const savedKey = board.view ? `${board.view.zoom}:${board.view.cx}:${board.view.cy}` : "";
-    useEffect(() => { bv.set(viewFromSaved(board.view)); }, [boss.key, savedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => { bv.set(openView(board.view, tf.ky, tf.fill ? TILT_FILL : null)); }, [boss.key, savedKey, !!tf.fill]); // eslint-disable-line react-hooks/exhaustive-deps
     // a new section starts at its first scene and frame, nothing picked
     useEffect(() => { setSceneId(""); setK(0); setSel([]); setPreview(false); setWiz(null); }, [boss.key]);
 
@@ -302,9 +305,9 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
 
             <div className="rp-anim-stagegrid">
                 <div className="rp-anim-boardcol">
-                    <div className={`rp-board-wrap rp-anim-boardwrap${draw || picking ? " is-drawing" : ""}`} onPointerDownCapture={drawDown}>
+                    <div ref={tf.wrapRef} className={`rp-board-wrap rp-anim-boardwrap${draw || picking ? " is-drawing" : ""}`} onPointerDownCapture={drawDown}>
                         <PlanBoard
-                            boardRef={boardRef} frameRef={(el) => { frameEl.current = el; bv.frame(el); }} view={bv.view} tilt={tilt} fewNames={fewNames} maxHeight={mapPx} onAspect={onAspect}
+                            boardRef={boardRef} frameRef={(el) => { frameEl.current = el; bv.frame(el); }} view={bv.view} tilt={tilt} fewNames={fewNames} maxHeight={mapPx} frameAspect={tf.fill ? tf.fill.aspect : undefined} onAspect={tf.onAspect}
                             bossName={boss.name} bossIcon={boss.iconUrl} mapUrl={boss.mapUrl} mapOpacity={board.mapOpacity}
                             tokens={drawn.tokens} slots={drawn.slots} marks={drawn.marks} icons={drawn.icons} objectScale={board.objectScale} zones={drawn.zones} lines={drawn.lines} texts={drawn.texts}
                             players={players} roster={roster} me={me} assignments={rows} auto={auto} showRings={board.showRings !== false}

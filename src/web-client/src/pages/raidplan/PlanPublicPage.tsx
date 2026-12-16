@@ -5,8 +5,8 @@ import { hasSectionDeepLink, sectionFromUrl, showSectionInUrl } from "../../lib/
 import { useBoardView } from "../../hooks/useBoardView";
 import { useSheetLayout } from "../../hooks/useSheetLayout";
 import type { MinePos, StripMode } from "../../lib/raidplan/view/sheetLayout";
-import { centerOf, centerOn, fillZoom, viewFromSaved } from "../../lib/raidplan/board/boardView";
-import { TILT_FILL, tiltAspect, tiltCap, tiltLayout } from "../../lib/raidplan/board/stage3d";
+import { openView, viewFromSaved } from "../../lib/raidplan/board/boardView";
+import { TILT_FILL, tiltLayout } from "../../lib/raidplan/board/stage3d";
 import MiniMap from "../../components/raidplan/MiniMap";
 import { useViewPrefs } from "../../hooks/useViewPrefs";
 import { useRaidProgress } from "../../hooks/useRaidProgress";
@@ -204,10 +204,7 @@ export default function PlanPublicPage({ token }: { token: string }) {
     const bossAt = useRef({ cx: 0.5, cy: 0.5 });
     const filling = !!tiltFill;
     useEffect(() => {
-        if (!filling) { bv.set(viewFromSaved(savedView)); return; }
-        const saved = viewFromSaved(savedView, ky);
-        const c = saved.z > 1 ? centerOf(saved, ky) : bossAt.current;
-        bv.set(centerOn(Math.max(saved.z, fillZoom(ky, TILT_FILL)), c.cx, c.cy, ky));
+        bv.set(openView(savedView, ky, filling ? TILT_FILL : null, bossAt.current));
     }, [selected, savedViewKey, filling]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // "Gruppen im Plan" (#529): a raider outside the plan comes only when a row names him - named there as he is, but never part of a
@@ -263,8 +260,8 @@ export default function PlanPublicPage({ token }: { token: string }) {
     const elsewhere = boss ? data.bosses.filter((b) => b.key !== boss.key && mineKeys.has(b.key)) : [];
     // the map fits the stage as a whole, with some air round it; before the stage is measured, what the window leaves under the bar
     const boardHeight = tiltCut ? tiltCut.picH : Math.max(240, (stage.h || window.innerHeight - 140) - 24);
-    // oblique and cut, the objects stop growing with a wide frame (stage3d.ts tiltCap): a disc at 2000 px looks as at 1500 px
-    const objectScale = (boss && boss.objectScale ? boss.objectScale : 1) * (tiltCut ? tiltCap(Math.min(stage.w, tiltCut.picH * tiltAspect(aspect))) : 1);
+    // the same objectScale as the editor: discs and models keep one share of the floor at any width (the board is capped at TILT_MAX_W instead)
+    const objectScale = boss && boss.objectScale ? boss.objectScale : 1;
 
     if (!boss || !ctx) {
         return (

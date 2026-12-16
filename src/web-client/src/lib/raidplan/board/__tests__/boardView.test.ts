@@ -130,3 +130,28 @@ describe("frame taller than the picture (ky < 1, oblique read view)", () => {
         expect(bv.fillZoom(0.05, 0.7)).toBe(4);
     });
 });
+
+describe("start view shared by editor and read view (openView)", () => {
+    it("no fill: the saved view as it is", () => {
+        expect(bv.openView(null, 1, null)).toEqual(bv.FIT);
+        expect(bv.openView({ zoom: 2, cx: 0.3, cy: 0.6 }, 1, 0.7)).toEqual(bv.viewFromSaved({ zoom: 2, cx: 0.3, cy: 0.6 }));
+    });
+    it("a narrow frame zooms in to the fill share around the given point", () => {
+        const v = bv.openView(null, 0.35, 0.7, { cx: 0.4, cy: 0.5 });
+        close(v.z, 2);
+        const c = bv.centerOf(v, 0.35);
+        close(c.cx, 0.4);
+    });
+    it("a saved zoom above the fill keeps its own centre", () => {
+        const v = bv.openView({ zoom: 3, cx: 0.6, cy: 0.5 }, 0.35, 0.7);
+        close(v.z, 3);
+        close(bv.centerOf(v, 0.35).cx, 0.6);
+    });
+    it("savedView stores the centre of a ky frame so it opens the same way", () => {
+        const v = bv.centerOn(2.5, 0.3, 0.6, 0.5);
+        const back = bv.viewFromSaved(bv.savedView(v, 0.5), 0.5);
+        close(back.z, v.z);
+        close(back.ox, v.ox);
+        close(back.oy, v.oy);
+    });
+});

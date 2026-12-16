@@ -82,12 +82,28 @@ export const TILT_CUT_MIN_W = 720;
 /** The room over the picture's back edge for the figures standing there: this share of the picture's height (the caption's room when it is more). */
 export const TILT_TOP_SHARE = 0.16;
 
-/** Objects in the oblique read view stop growing with the frame from this width (px) on: a disc at 2000 px is not bigger than at 1500 px. */
-export const TILT_CAP_W = 1240;
+/**
+ * The oblique board is never wider than this (px), in the editor and in the read view alike (PlanBoard caps `--rp-maxw`): on a wide window the
+ * picture stops growing instead of the objects shrinking against the floor - a disc, a model, a name keep the same share of the floor in both
+ * views at any size (WYSIWYG, docs/raidplan/stage3d.md).
+ */
+export const TILT_MAX_W = 1600;
 
-/** The factor that holds the objects of a frame `frameW` px wide at their size at TILT_CAP_W (1 in a narrower frame). */
-export function tiltCap(frameW: number): number {
-    return frameW > TILT_CAP_W ? TILT_CAP_W / frameW : 1;
+/** The board's CSS max width (`--rp-maxw`): what the given height allows at the frame's aspect, oblique never over TILT_MAX_W. */
+export function boardMaxW(maxHeight: number | undefined, frameAspect: number, tilt: boolean): string {
+    if (maxHeight) return `${Math.round(tilt ? Math.min(maxHeight * frameAspect, TILT_MAX_W) : maxHeight * frameAspect)}px`;
+    const byWindow = `calc((100vh - 420px) * ${frameAspect})`;
+    return tilt ? `min(${byWindow}, ${TILT_MAX_W}px)` : byWindow;
+}
+
+/**
+ * On a stage of w x h px, whether the oblique picture fills it zoomed in (a phone, a small window: narrower than TILT_CUT_MIN_W or a fitted
+ * picture lower than TILT_CUT_MIN_H, and that picture under TILT_FILL_MIN of the height) - the editor and the read view decide it alike.
+ */
+export function tiltFill(w: number, h: number, aspect: number): { aspect: number; ky: number } | null {
+    if (!(w > 0) || !(h > 0)) return null;
+    const fitH = Math.min(w, TILT_MAX_W) / tiltAspect(aspect);
+    return w < TILT_CUT_MIN_W || fitH < TILT_CUT_MIN_H ? tiltFrame(w, h, aspect) : null;
 }
 
 export type TiltLayout = { kind: "cut"; top: number; picH: number; cutH: number } | { kind: "fill"; aspect: number; ky: number };
@@ -100,11 +116,9 @@ export type TiltLayout = { kind: "cut"; top: number; picH: number; cutH: number 
  */
 export function tiltLayout(w: number, h: number, aspect: number, room: { top: number; under: number }): TiltLayout | null {
     if (!(w > 0) || !(h > 0)) return null;
-    const fitH = w / tiltAspect(aspect);
-    if (w < TILT_CUT_MIN_W || fitH < TILT_CUT_MIN_H) {
-        const fill = tiltFrame(w, h, aspect);
-        if (fill) return { kind: "fill", ...fill };
-    }
+    const fill = tiltFill(w, h, aspect);
+    if (fill) return { kind: "fill", ...fill };
+    const fitH = Math.min(w, TILT_MAX_W) / tiltAspect(aspect);
     const top = Math.round(Math.max(room.top, fitH * TILT_TOP_SHARE));
     const picH = Math.round(Math.max(120, Math.min(fitH, h - top - room.under)));
     return { kind: "cut", top, picH, cutH: top + picH + room.under };
