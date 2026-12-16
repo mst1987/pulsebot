@@ -4,8 +4,9 @@
 //
 // A scene is a timeline: every change of a frame starts at `frame.at + delay` and ends `dur` seconds later. A change that starts
 // while the one before it still runs takes over from where the object is at that moment, so frames ("Takte") and a later free
-// timeline read the same data. Positions, turning, opacity, size and fading are blended; a badge and a pulse switch when their
-// change starts. A loop of the scene moves an object along its path on its own and wins over the frames while it runs.
+// timeline read the same data. Positions, turning, opacity, size and fading are blended; a badge, auras and a pulse switch when their
+// change starts; a movement marked `warn` first blinks arrows for WARN_S, then walks. A loop of the
+// scene moves an object along its path on its own and wins over the frames while it runs.
 //
 // A single raider of a split group is an actor of his own: "member:<slotId>~<userId>". Until a change of his starts he stands
 // in his group's ring and goes where the group goes; a change sends him to a place of the board (absolute) and he stays there
@@ -27,11 +28,19 @@ export type SceneBoard = {
     autoPos?: Record<string, Pt>;
     autoStyle?: Record<string, RaidplanAutoStyle>;
 };
-/** The effects on one object at a moment: a WoW icon on it, a pulse. */
-export type SceneFx = { badge?: string; pulse?: boolean };
+/**
+ * The effects on one object at a moment: `auras` = the WoW icons on it (buffs / debuffs, its badge first, drawn small in a row above
+ * its top left), a pulse, and `warn` = the way (dx, dy on the board, 0..1 each) arrows blink along before it walks off.
+ */
+export type SceneFx = { badge?: string; auras?: string[]; pulse?: boolean; warn?: [number, number] };
+/** How long the arrows of a "show the direction first" movement blink before it starts (seconds of the scene). */
+export const WARN_S = 1;
+/** At most this many auras are drawn on one object. */
+export const MAX_AURAS = 4;
 /** A loop's trail: where its object was a moment ago (newest last); `hint` = the editor's dotted way of a movement, not a trail. */
 export type SceneTrail = { obj: string; points: Pt[]; hint?: boolean };
-export type SceneState<B> = { board: B; fx: Record<string, SceneFx>; trails: SceneTrail[]; frame: number; caption: string };
+/** `focus` = the actors of the frame that is on ("<kind>:<id>", see actorsOf): the board rings them and dims the rest. */
+export type SceneState<B> = { board: B; fx: Record<string, SceneFx>; trails: SceneTrail[]; frame: number; caption: string; focus: string[] };
 /** Where the objects of the tank rows stand without the scene (their key -> point), so a scene can move them from there. */
 export type AutoAt = Record<string, Pt>;
 /** Where the ring puts each raider of a split group, relative to its marker ("<slotId>~<userId>" -> offset in board fractions). */
@@ -121,7 +130,8 @@ export function loopPoint(loop: RaidplanLoop, t: number): Pt | null {
     return along(line, loop.closed ? share : share < 0.5 ? share * 2 : 2 - share * 2);
 }
 
-type Seg = { start: number; end: number; c: RaidplanChange };
+/** `warnAt`: a "show the direction first" change, its arrows blink from warnAt to start (its start already moved by WARN_S). */
+type Seg = { start: number; end: number; c: RaidplanChange; warnAt?: number };
 type Num = (c: RaidplanChange) => number | undefined;
 
 /** The value of one blended property at t: each change takes over from where the one before it had brought it at its start. */
@@ -164,26 +174,45 @@ function moved(segs: Seg[], base: Pt | ((t: number) => Pt), t: number): Pt {
 function switched<T>(segs: Seg[], pick: (c: RaidplanChange) => T | undefined, t: number): T | undefined {
     let v: T | undefined;
     for (const s of segs) {
-        if (s.start > t) break;
+        // a "show the direction first" change switches when its arrows start, not when it walks
+        if ((s.warnAt === undefined ? s.start : s.warnAt) > t) continue;
         const x = pick(s.c);
         if (x !== undefined) v = x;
     }
     return v;
 }
 
+/** Whether a change blinks its direction first: only a movement can. */
+const warns = (c: RaidplanChange) => !!c.warn && c.x !== undefined && c.y !== undefined;
+
 /** The changes of a scene per object, in time order (equal starts: the later frame wins). */
 function segmentsOf(scene: RaidplanScene): Map<string, Seg[]> {
     const out = new Map<string, Seg[]>();
     for (const f of scene.frames) {
         for (const c of f.changes) {
-            const start = f.at + (c.delay || 0);
+            const at = f.at + (c.delay || 0);
+            // "show the direction first": the arrows blink for WARN_S, then the movement starts
+            const warn = warns(c);
+            const start = warn ? at + WARN_S : at;
             const list = out.get(c.obj) || [];
-            list.push({ start, end: start + Math.max(0, c.dur || 0), c });
+            list.push({ start, end: start + Math.max(0, c.dur || 0), c, ...(warn ? { warnAt: at } : {}) });
             out.set(c.obj, list);
         }
     }
     for (const list of out.values()) list.sort((a, b) => a.start - b.start);
     return out;
+}
+
+/**
+ * The start of a frame (not the first) that the time passes when it runs from `from` to `to` (from < at <= to), or null: there the
+ * player holds a moment, so the next step's heading shows before anything of it moves.
+ */
+export function stepCrossed(scene: RaidplanScene, from: number, to: number): number | null {
+    for (let i = 1; i < scene.frames.length; i++) {
+        const at = scene.frames[i].at;
+        if (from < at && at <= to) return at;
+    }
+    return null;
 }
 
 /** The index of the frame that is on at t (the last one that has started; 0 before the first). */
@@ -193,11 +222,22 @@ export function frameAt(scene: RaidplanScene, t: number): number {
     return k;
 }
 
+/**
+ * The actors of frame k: what moves, appears, gets an aura (or badge) or pulses in it, in the order of its changes. The first frame is
+ * the starting picture and has none; a change that only fades, turns or hides something does not make an actor.
+ */
+export function actorsOf(scene: RaidplanScene, k: number): string[] {
+    const f = scene.frames[k];
+    if (!f || k === 0) return [];
+    const acts = (c: RaidplanChange) => (c.x !== undefined && c.y !== undefined) || c.hidden === false || !!c.badge || !!(c.auras && c.auras.length) || !!c.pulse;
+    return [...new Set(f.changes.filter(acts).map((c) => c.obj))];
+}
+
 /** When everything of frame k has arrived (its start, or the end of its longest change). */
 export function frameRest(scene: RaidplanScene, k: number): number {
     const f = scene.frames[k];
     if (!f) return 0;
-    return f.changes.reduce((m, c) => Math.max(m, f.at + (c.delay || 0) + (c.dur || 0)), f.at);
+    return f.changes.reduce((m, c) => Math.max(m, f.at + (c.delay || 0) + (warns(c) ? WARN_S : 0) + (c.dur || 0)), f.at);
 }
 
 /** How long frame k lasts: up to the next frame, the last one up to the end of the scene. */
@@ -305,7 +345,7 @@ const TRAIL_SHARE = 0.35;
  * moved from there. Objects the scene does not name stay exactly as they are; nothing of the board is changed in place.
  */
 export function boardAt<B extends SceneBoard>(board: B, scene: RaidplanScene | null, t: number, autoAt: AutoAt = {}, memberAt: MemberAt = {}): SceneState<B> {
-    if (!scene) return { board, fx: {}, trails: [], frame: 0, caption: "" };
+    if (!scene) return { board, fx: {}, trails: [], frame: 0, caption: "", focus: [] };
     const out = { ...board } as B;
     const fx: Record<string, SceneFx> = {};
     const segs = segmentsOf(scene);
@@ -343,8 +383,19 @@ export function boardAt<B extends SceneBoard>(board: B, scene: RaidplanScene | n
         };
         applyLook(out, obj, look);
         const badge = switched(list, (c) => c.badge, t);
+        const auras = [...new Set([...(badge ? [badge] : []), ...(switched(list, (c) => c.auras, t) || [])])].slice(0, MAX_AURAS);
         const pulse = switched(list, (c) => c.pulse, t);
-        if (badge || pulse) fx[obj] = { ...(badge ? { badge } : {}), ...(pulse ? { pulse: true } : {}) };
+        // the arrows of a "show the direction first" movement: from where it stands towards the first point of its way
+        const warnSeg = list.find((s) => s.warnAt !== undefined && s.warnAt <= t && t < s.start);
+        let warn: [number, number] | undefined;
+        if (warnSeg) {
+            const from = moved(list, where, warnSeg.warnAt!);
+            const to = warnSeg.c.path && warnSeg.c.path.length ? { x: warnSeg.c.path[0][0], y: warnSeg.c.path[0][1] } : { x: warnSeg.c.x!, y: warnSeg.c.y! };
+            if (Math.hypot(to.x - from.x, to.y - from.y) > 0.001) warn = [Math.round((to.x - from.x) * 1e4) / 1e4, Math.round((to.y - from.y) * 1e4) / 1e4];
+        }
+        if (badge || auras.length || pulse || warn !== undefined) {
+            fx[obj] = { ...(badge ? { badge } : {}), ...(auras.length ? { auras } : {}), ...(pulse ? { pulse: true } : {}), ...(warn !== undefined ? { warn } : {}) };
+        }
     }
     const trails: SceneTrail[] = [];
     const loops = [...(scene.loops || [])].sort((a, b) => Number(a.obj.startsWith("member:")) - Number(b.obj.startsWith("member:")));
@@ -365,14 +416,14 @@ export function boardAt<B extends SceneBoard>(board: B, scene: RaidplanScene | n
         }
     }
     const frame = frameAt(scene, t);
-    return { board: out, fx, trails, frame, caption: scene.frames[frame] ? scene.frames[frame].caption : "" };
+    return { board: out, fx, trails, frame, caption: scene.frames[frame] ? scene.frames[frame].caption : "", focus: actorsOf(scene, frame) };
 }
 
 /** The board after frame k with everything of frames 0..k arrived and no loops: what the editor shows and edits for that frame. */
 export function boardAfter<B extends SceneBoard>(board: B, scene: RaidplanScene, k: number, autoAt: AutoAt = {}, memberAt: MemberAt = {}): SceneState<B> {
     const part = { ...scene, frames: scene.frames.slice(0, k + 1), loops: [] };
     const s = boardAt(board, part, Number.MAX_SAFE_INTEGER, autoAt, memberAt);
-    return { ...s, frame: k, caption: scene.frames[k] ? scene.frames[k].caption : "" };
+    return { ...s, frame: k, caption: scene.frames[k] ? scene.frames[k].caption : "", focus: actorsOf(scene, k) };
 }
 
 /** The scenes of a section that can be played: at least two frames, or a loop. */

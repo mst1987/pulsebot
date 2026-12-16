@@ -123,6 +123,11 @@ describe("one action for several actors", () => {
         expect(changeOf(s, 1, "slot:g3")).toMatchObject({ x: 0.4, y: 0.3 });
         expect(changeOf(s, 1, "member:g3~u2")).toMatchObject({ x: 0.6, y: 0.3 });
         expect(changeOf(s, 1, "nobody")).toBeUndefined();
+        expect(changeOf(s, 1, "slot:g3")!.warn).toBeUndefined();
+        const warned = moveAllTo(s, 1, ["slot:g3"], posOf, { x: 0.4, y: 0.5 }, true);
+        expect(changeOf(warned, 1, "slot:g3")).toMatchObject({ y: 0.5, warn: true });
+        expect(changeOf(moveAllTo(warned, 1, ["slot:g3"], posOf, { x: 0.4, y: 0.5 }), 1, "slot:g3")!.warn).toBeUndefined();
+        expect(changeOf(removePart(warned, 1, "slot:g3", "move"), 1, "slot:g3")).toBeUndefined();
     });
     it("gives all of them the same badge, and each a loop along the way, shifted by his place", () => {
         const s = patchAll(scene(), 1, ["slot:g3", "mark:m1"], { badge: "spell_fire_felfire", pulse: true });

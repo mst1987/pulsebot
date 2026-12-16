@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from "react";
 import { Pencil, Route, Trash2 } from "lucide-react";
 import type { RaidplanEase, RaidplanLoop, RaidplanScene } from "../../../../api";
 import { buttonClass } from "../../../ui/Button";
+import Switch from "../../../ui/form/Switch";
 import { EASES, PATH_LIMITS, patchChange, removeLoop, setPath, updateLoop, valueAfter, BADGE_PRESETS } from "../../../../lib/raidplan/anim/sceneEdit";
 import { removePart, type ActionPart, type Actor } from "../../../../lib/raidplan/anim/sceneActions";
 import { BadgePicker, LoopEditor, Row, Stepper } from "./AnimParts";
@@ -121,6 +122,9 @@ export default function ActionList({ scene, frame, parts, loops, index, canWrite
                                             {p.points > 0 && <button type="button" className={buttonClass("ghost", "sm")} disabled={off} onClick={() => upd((s) => setPath(s, frame, p.obj, []))}>{t("raidBoard.anim.straight")}</button>}
                                         </span>
                                     </Row>
+                                )}
+                                {p.part === "move" && frame > 0 && (
+                                    <Switch checked={!!c.warn} disabled={off} onChange={(v) => upd((s) => patchChange(s, frame, p.obj, { warn: v || undefined }))} label={t("raidBoard.anim.warn")} tip={t("raidBoard.anim.warnTip")} />
                                 )}
                                 {drawing && <p className="rp-anim-drawnote" role="status">{t("raidBoard.anim.drawNote")}</p>}
                                 {p.part === "badge" && p.value !== "" && <BadgePicker value={String(p.value || "")} disabled={off} onPick={(icon) => upd((s) => patchChange(s, frame, p.obj, { badge: icon }))} />}

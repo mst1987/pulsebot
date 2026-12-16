@@ -3,7 +3,7 @@
 //
 //   { id, title, loop, length, stepId, frames: [frame], loops: [loop] }
 //   frame  { id, at, caption, changes: [change] }       a "Takt": its START TIME in seconds (the first one at 0) and what changes
-//   change { obj, x?, y?, rotation?, opacity?, scale?, hidden?, badge?, pulse?, delay, dur, ease, path? }
+//   change { obj, x?, y?, rotation?, opacity?, scale?, hidden?, badge?, auras?, pulse?, warn?, delay, dur, ease, path? }
 //   loop   { id, obj, path: [[x, y]], closed, period, from, to, trail }   a movement of its own, independent of the frames (kiting)
 //
 //   obj       the board object it moves: "token:<userId>", "slot:<id>", "icon:<id>", "mark:<id>", "zone:<id>", "line:<id>", "text:<id>"
@@ -11,6 +11,8 @@
 //             group marker: only a group of this board, only a player of the lineup - a template has none); a line's x / y is its middle
 //   x, y      where it goes (0..1, like every board point); rotation 0..359; opacity 0.1..1; scale 0.25..4 (of its own size)
 //   hidden    true = it fades out, false = it fades in; badge = a WoW icon name shown on it ("" takes it off); pulse = it pulses
+//   auras     up to 3 further icon names beside the badge (buffs / debuffs, [] takes them off)
+//   warn      true on a movement: arrows blink in its direction for a second (client WARN_S) before it walks
 //   delay     seconds after the frame's start the change begins; dur = how long it takes; ease = inout | linear | in | out
 //   path      the points a movement passes on its way (a curve through them) instead of the straight line
 //
@@ -21,7 +23,7 @@
 const { str } = require("../../utils/text");
 const { newId } = require("../../utils/ids");
 
-const LIMITS = { scenes: 8, frames: 24, changes: 60, loops: 12, path: 16, loopPath: 24, title: 60, caption: 120, seconds: 600, step: 60 };
+const LIMITS = { scenes: 8, frames: 24, changes: 60, loops: 12, path: 16, loopPath: 24, title: 60, caption: 120, seconds: 600, step: 60, auras: 3 };
 const EASES = ["inout", "linear", "in", "out"];
 const OBJ_KINDS = ["token", "slot", "icon", "mark", "zone", "line", "text"];
 const OBJ_REF = /^(token|slot|icon|mark|zone|line|text):([\w-]{1,40})$/;
@@ -82,7 +84,13 @@ function cleanChange(raw, refs) {
         const badge = str(o.badge).toLowerCase();
         if (badge === "" || ICON_NAME.test(badge)) out.badge = badge;
     }
+    if (Array.isArray(o.auras)) {
+        // further buffs / debuffs beside the badge; [] takes them off
+        out.auras = [...new Set(o.auras.map((a) => str(a).toLowerCase()).filter((a) => ICON_NAME.test(a)))].slice(0, LIMITS.auras);
+    }
     if (Object.keys(out).length === 1) return null;
+    // "show the direction first": only a movement can blink its arrows before it starts
+    if (o.warn === true && out.x !== undefined) out.warn = true;
     out.delay = secs(o.delay, 0, LIMITS.step, 0);
     out.dur = secs(o.dur, 0, LIMITS.step, 1);
     out.ease = EASES.includes(str(o.ease)) ? str(o.ease) : "inout";

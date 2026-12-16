@@ -60,7 +60,7 @@ describe("animations in the sheet", () => {
 
         await userEvent.click(screen.getByRole("button", { name: "Nächster Takt" }));
         expect(screen.getByText("Gruppe 1 hat Bloodboil", { selector: "strong" })).toBeInTheDocument();
-        expect(document.querySelector(".rp-fx-badge")).not.toBeNull();
+        expect(document.querySelector(".rp-fx-aura")).not.toBeNull();
         expect(y("g1")).toBe("80%");
 
         // half way through the swap, then at its end
@@ -73,7 +73,7 @@ describe("animations in the sheet", () => {
 
         await userEvent.click(screen.getByRole("button", { name: /Animation schließen/ }));
         expect(y("g1")).toBe("80%");
-        expect(document.querySelector(".rp-fx-badge")).toBeNull();
+        expect(document.querySelector(".rp-fx-aura")).toBeNull();
         expect(screen.getByRole("button", { name: /Animationen \(2\)/ })).toBeInTheDocument();
     });
 
@@ -82,8 +82,9 @@ describe("animations in the sheet", () => {
         await userEvent.click(screen.getByRole("button", { name: /Animationen/ }));
         await userEvent.click(screen.getByRole("tab", { name: "Zweite" }));
         expect(screen.getByRole("tab", { name: "Zweite" })).toHaveAttribute("aria-selected", "true");
-        await userEvent.click(screen.getByRole("button", { name: "Tempo 1-fach" }));
-        expect(screen.getByRole("button", { name: "Tempo 2-fach" })).toBeInTheDocument();
+        // it starts calm (0,75×), the next speed is 1×
+        await userEvent.click(screen.getByRole("button", { name: "Tempo 0.75-fach" }));
+        expect(screen.getByRole("button", { name: "Tempo 1-fach" })).toBeInTheDocument();
         const loop = screen.getByRole("button", { name: "Wiederholen" });
         expect(loop).toHaveAttribute("aria-pressed", "false");
         await userEvent.click(loop);

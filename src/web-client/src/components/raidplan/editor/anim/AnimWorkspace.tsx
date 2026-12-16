@@ -171,7 +171,7 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
         e.stopPropagation();
         if (picking && wiz) {
             if (wiz.what === "move") {
-                upd((s) => moveAllTo(s, frame, live, posOf, { x: p.x, y: p.y }));
+                upd((s) => moveAllTo(s, frame, live, posOf, { x: p.x, y: p.y }, wiz.warn));
                 setWiz(null);
             } else setWiz({ ...wiz, points: [...wiz.points, { x: p.x, y: p.y }] });
             return;
@@ -311,7 +311,7 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
                             showNames={board.showNames !== false} showBadges={board.showBadges !== false} showRoleRings={board.showRoleRings !== false}
                             groupColors={board.groupColors} groupMarks={board.groupMarks} showSelection={false}
                             lit={preview ? [] : live} onObjectDown={preview ? undefined : startDrag}
-                            fx={state ? state.fx : undefined} trails={[...(state ? state.trails : []), ...hints, ...selLoops.map(loopHint), ...wizWay]} overlay={overlay}
+                            fx={state ? state.fx : undefined} focus={preview && state ? state.focus : undefined} trails={[...(state ? state.trails : []), ...hints, ...selLoops.map(loopHint), ...wizWay]} overlay={overlay}
                         />
                         {preview && <SceneCaption scene={scene} t={player.t} />}
                         {picking && (

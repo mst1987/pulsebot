@@ -254,9 +254,10 @@ export type RaidplanEase = "inout" | "linear" | "in" | "out";
 /**
  * What one frame changes about one object (src/services/raidplan/raidplanScenes.js): `obj` = "<kind>:<id>" ("token:<userId>",
  * "auto:<key>" ...); only the fields it sets change. It starts `delay` s after its frame and takes `dur` s; `path` = the points a
- * movement passes on its way; `hidden` fades out (true) or in (false); `badge` = a WoW icon name on it ("" takes it off).
+ * movement passes on its way; `hidden` fades out (true) or in (false); `badge` = a WoW icon name on it ("" takes it off); `auras` =
+ * further icons beside it ([] takes them off); `warn` = arrows blink in the walking direction for a moment before the movement starts.
  */
-export type RaidplanChange = { obj: string; x?: number; y?: number; path?: [number, number][]; rotation?: number; opacity?: number; scale?: number; hidden?: boolean; badge?: string; pulse?: boolean; delay: number; dur: number; ease: RaidplanEase };
+export type RaidplanChange = { obj: string; x?: number; y?: number; path?: [number, number][]; rotation?: number; opacity?: number; scale?: number; hidden?: boolean; badge?: string; auras?: string[]; pulse?: boolean; warn?: boolean; delay: number; dur: number; ease: RaidplanEase };
 /** A "Takt": its start time in seconds (the first one at 0), a caption and what changes. */
 export type RaidplanFrame = { id: string; at: number; caption: string; changes: RaidplanChange[] };
 /** A movement of its own along a path, independent of the frames (kiting): one round takes `period` s; `to` 0 = until the end. */

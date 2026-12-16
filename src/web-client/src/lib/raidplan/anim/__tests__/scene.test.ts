@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RaidplanChange, RaidplanScene } from "../../../../api";
-import { boardAfter, boardAt, clock, ease, frameAt, frameLength, frameRest, lerpAngle, loopPoint, moveHints, pathPoint, playable, positionOf, type SceneBoard } from "../scene";
+import { actorsOf, boardAfter, boardAt, clock, ease, frameAt, frameLength, frameRest, lerpAngle, loopPoint, MAX_AURAS, moveHints, pathPoint, playable, positionOf, stepCrossed, WARN_S, type SceneBoard } from "../scene";
 
 const look = { opacity: 1, hidden: false };
 const board = (): SceneBoard => ({
@@ -54,9 +54,48 @@ describe("boardAt", () => {
         expect(b.slots[0].y).toBe(0.8);
     });
     it("switches the badge and the pulse when their frame starts and keeps them", () => {
-        expect(boardAt(board(), bloodboil, 2).fx).toEqual({ "slot:g1": { badge: "spell_shadow_bloodboil", pulse: true } });
+        expect(boardAt(board(), bloodboil, 2).fx).toEqual({ "slot:g1": { badge: "spell_shadow_bloodboil", auras: ["spell_shadow_bloodboil"], pulse: true } });
         expect(boardAt(board(), bloodboil, 5.9).fx["slot:g1"].badge).toBe("spell_shadow_bloodboil");
         expect(boardAt(board(), bloodboil, 2).caption).toBe("Gruppe 1 hat Bloodboil");
+    });
+    it("binds the auras to their object as one row, the badge first, without doubles, at most MAX_AURAS; [] takes them off", () => {
+        const sc = scene({
+            frames: [
+                { id: "a", at: 0, caption: "", changes: [] },
+                { id: "b", at: 1, caption: "", changes: [ch("token:u1", { badge: "spell_a", auras: ["spell_b", "spell_a", "spell_c", "spell_d", "spell_e"], dur: 0 })] },
+                { id: "c", at: 3, caption: "", changes: [ch("token:u1", { auras: [], dur: 0 })] },
+            ],
+        });
+        expect(boardAt(board(), sc, 0.5).fx).toEqual({});
+        expect(boardAt(board(), sc, 2).fx["token:u1"].auras).toEqual(["spell_a", "spell_b", "spell_c", "spell_d"]);
+        expect(MAX_AURAS).toBe(4);
+        expect(boardAt(board(), sc, 3.5).fx["token:u1"]).toEqual({ badge: "spell_a", auras: ["spell_a"] });
+    });
+    it("a movement with warn blinks its direction for WARN_S first and only then walks", () => {
+        const sc = scene({
+            frames: [
+                { id: "a", at: 0, caption: "", changes: [] },
+                { id: "b", at: 1, caption: "", changes: [ch("token:u1", { x: 0.1, y: 0.5, warn: true, dur: 1 })] },
+            ],
+        });
+        const during = boardAt(board(), sc, 1.5);
+        expect(during.fx["token:u1"]).toEqual({ warn: [0, 0.4] });
+        expect(during.board.tokens[0].y).toBeCloseTo(0.1);
+        const walking = boardAt(board(), sc, 1 + WARN_S + 0.5);
+        expect(walking.fx["token:u1"]).toBeUndefined();
+        expect(walking.board.tokens[0].y).toBeCloseTo(0.3);
+        expect(frameRest(sc, 1)).toBe(1 + WARN_S + 1);
+        // without x / y there is nothing to point at, the change runs at once
+        const still = scene({ frames: [{ id: "a", at: 0, caption: "", changes: [ch("token:u1", { opacity: 0.5, warn: true })] }] });
+        expect(boardAt(board(), still, 0.5).fx).toEqual({});
+        expect(frameRest(still, 0)).toBe(1);
+    });
+    it("stepCrossed names the start of a later frame the time runs over, not the first one and not on a jump back", () => {
+        expect(stepCrossed(bloodboil, 1.9, 2.05)).toBe(2);
+        expect(stepCrossed(bloodboil, 1.95, 2)).toBe(2);
+        expect(stepCrossed(bloodboil, 2, 2.5)).toBeNull();
+        expect(stepCrossed(bloodboil, -0.1, 0.1)).toBeNull();
+        expect(stepCrossed(bloodboil, 5.9, 0.1)).toBeNull();
     });
     it("moves the groups over their time, the second one half a second later", () => {
         const mid = boardAt(board(), bloodboil, 4).board;
@@ -210,7 +249,7 @@ describe("a single raider of a split group (member)", () => {
         const loop = { id: "k", obj: "member:g1~heil", path: [[0.3, 0.3], [0.7, 0.3]] as [number, number][], closed: false, period: 4, from: 0, to: 0, trail: false };
         const sc = scene({ frames: [{ id: "a", at: 0, caption: "", changes: [] }, { id: "b", at: 1, caption: "", changes: [ch("member:g1~heil", { badge: "spell_shadow_bloodboil", x: 0.25, y: 0.2, dur: 0 })] }], loops: [loop] });
         const st = boardAt(withGroup(), sc, 2, {}, ring);
-        expect(st.fx["member:g1~heil"]).toEqual({ badge: "spell_shadow_bloodboil" });
+        expect(st.fx["member:g1~heil"]).toEqual({ badge: "spell_shadow_bloodboil", auras: ["spell_shadow_bloodboil"] });
         const s0 = st.board.slots[0];
         expect(s0.x + s0.offsets!.heil.dx * 2).toBeCloseTo(0.7);
         expect(off(boardAfter(withGroup(), sc, 1, {}, ring).board, "heil").dy).toBeCloseTo(-0.3);
@@ -239,5 +278,28 @@ describe("frames", () => {
         expect(playable([bloodboil, scene({ frames: [{ id: "a", at: 0, caption: "", changes: [] }] })])).toEqual([bloodboil]);
         expect(playable(undefined)).toEqual([]);
         expect(clock(67.4)).toBe("1:07");
+    });
+});
+
+describe("actorsOf: who a step puts in focus", () => {
+    it("takes what moves, appears, gets an aura or pulses, never the start picture", () => {
+        const s = scene({
+            frames: [
+                { id: "f0", at: 0, caption: "", changes: [ch("token:u1", { x: 0.3, y: 0.3 })] },
+                {
+                    id: "f1", at: 1, caption: "", changes: [
+                        ch("token:u1", { x: 0.3, y: 0.3 }), ch("token:u1", { x: 0.4, y: 0.4 }), ch("icon:boss", { hidden: false }),
+                        ch("slot:g1", { auras: ["spell_frost_frostnova"] }), ch("mark:m1", { pulse: true }),
+                        ch("zone:z1", { opacity: 0.5 }), ch("text:t1", { hidden: true }), ch("slot:g2", { rotation: 90 }),
+                    ],
+                },
+            ],
+        });
+        expect(actorsOf(s, 0)).toEqual([]);
+        expect(actorsOf(s, 1)).toEqual(["token:u1", "icon:boss", "slot:g1", "mark:m1"]);
+        expect(actorsOf(s, 5)).toEqual([]);
+        expect(boardAfter(board(), s, 1).focus).toEqual(actorsOf(s, 1));
+        expect(boardAt(board(), s, 1.5).focus).toEqual(actorsOf(s, 1));
+        expect(boardAt(board(), null, 0).focus).toEqual([]);
     });
 });

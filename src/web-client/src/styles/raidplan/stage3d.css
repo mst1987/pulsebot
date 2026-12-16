@@ -41,7 +41,13 @@
     left: calc(var(--rp-s, 48px) / 2 - var(--rp-spx)); top: calc(var(--rp-s, 48px) / 2 - var(--rp-spy));
     width: var(--rp-spw); height: var(--rp-sph);
 }
-.rp-board.is-tilt .rp-token.is-sprite.is-selected .rp-sprite { filter: drop-shadow(0 0 var(--rp-sel, 4px) var(--accent)); }
+/* a model stands out from a light floor: a thin dark contour round its outline and a wider, darker ground shadow (no coloured glow) */
+.rp-board.is-tilt .rp-token.is-sprite .rp-sprite { filter: drop-shadow(0 0 1px var(--rp-sprite-edge)) drop-shadow(0 0 1px var(--rp-sprite-edge)); }
+.rp-board.is-tilt .rp-token.is-sprite::before {
+    left: calc(var(--rp-s, 48px) * -.55); top: calc(var(--rp-s, 48px) * -.55 * var(--rp-tiltc, 1));
+    width: calc(var(--rp-s, 48px) * 1.1); height: calc(var(--rp-s, 48px) * 1.1 * var(--rp-tiltc, 1)); background: var(--rp-sprite-shadow);
+}
+.rp-board.is-tilt .rp-token.is-sprite.is-selected .rp-sprite { filter: drop-shadow(0 0 1px var(--rp-sprite-edge)) drop-shadow(0 0 var(--rp-sel, 4px) var(--accent)); }
 
 /* grips outside the tokens (zone corners, line ends, the box of a multi-selection) stay round: undo the floor's squeeze too */
 .rp-board.is-tilt .rp-canvas .rp-handle:not(.rp-token *) { transform: scale(calc(1 / var(--rp-k, 1)), calc(1 / (var(--rp-k, 1) * var(--rp-tiltc, 1)))); }
@@ -59,13 +65,20 @@
 .rp-figname > span {
     position: absolute; left: 0; top: 0; translate: -50% calc(-100% - var(--rp-up, 0px) - 4px);
     max-width: calc(var(--rp-s, 48px) * 4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    padding: 1px 6px; border-radius: 6px; background: var(--rp-label-bg); color: var(--rp-zone-ink);
-    font-size: var(--rp-nf, 12px); font-weight: 700;
+    padding: 0 calc(var(--rp-pf, 11px) * .4); border-radius: calc(var(--rp-pf, 11px) * .35); line-height: 1.2; background: var(--rp-label-bg); color: var(--rp-zone-ink);
+    font-size: var(--rp-pf, 11px); font-weight: 700;
 }
 .rp-board.is-nonames .rp-figname { display: none; }
 
-/* the small discs keep a readable name: wider than the disc */
-.rp-board.is-tilt .rp-canvas .rp-token:not(.rp-iconobj) .rp-token-name { max-width: var(--rp-nw, calc(var(--rp-s, 38px) * 4.5)); }
+/* a raider's name: a compact plate over the disc like an in-game nameplate (hover, selection, own player and "all names" alike), above the
+   row of auras on the disc when there is one (--rp-aura-up, anim.css); it never takes a press */
+.rp-board.is-tilt .rp-canvas .rp-token:not(.rp-iconobj) .rp-token-name {
+    top: auto; bottom: calc(var(--rp-s, 38px) * .5 + var(--rp-aura-up, 0px) + 1px);
+    max-width: var(--rp-nw, calc(var(--rp-s, 38px) * 4.5)); z-index: 3; pointer-events: none;
+    font-size: calc(var(--rp-nf, 11px) * .82); line-height: 1.15; padding: 0 calc(var(--rp-s, 38px) * .1); border-radius: calc(var(--rp-s, 38px) * .1);
+}
+/* an animation puts auras on the raider: the plate moves above their row (auraSize: a third of the disc, at least 10px, plus the gap) */
+.rp-board.is-tilt .rp-canvas .rp-token.is-auras { --rp-aura-up: calc(max(10px, var(--rp-s, 38px) / 4) + 3px); }
 /* few names: a raider's name only on hover, for the selection, the lit actors and the viewer himself */
 .rp-board.is-tilt.is-fewnames .rp-token:not(.rp-iconobj):not(:hover):not(.is-selected):not(.is-me):not(.rp-lit) .rp-token-name { display: none; }
 .rp-board.is-tilt.is-fewnames .rp-token:not(.rp-iconobj):is(:hover, .is-selected, .is-me, .rp-lit) { z-index: 100006; }
@@ -79,3 +92,15 @@
 .rp-zoomctl .rp-tiltseg { border-radius: 7px; margin-right: 4px; }
 .rp-zoomctl .rp-tiltseg button { height: 100%; padding: 0 10px; border-radius: 0; }
 .rp-zoomctl .rp-tiltseg button.is-on:hover { background: var(--accent); }
+
+/* the read view cut to the oblique picture (PlanPublicPage.tsx, stage3d.ts tiltLayout): the picture --rp-cut-top under the stage's top, the
+   zoom and the animation bar right under it, the blurred copy only behind that block - below it the plain page, no empty band */
+.rp-sheet-stage.is-cut { background: transparent; }
+.rp-sheet-stage.is-cut .rp-sheet-backdrop { clip-path: inset(0 0 calc(100% - var(--rp-cut-h) - 60px) 0); }
+.rp-sheet-stage.is-cut .rp-sheet-board { top: var(--rp-cut-top); bottom: auto; height: var(--rp-pic-h); align-items: flex-start; }
+.rp-sheet-stage.is-cut .rp-zoomctl, .rp-sheet-stage.is-cut.is-anim.is-oneline .rp-zoomctl { top: auto; bottom: calc(100% - var(--rp-cut-h) + 16px); }
+.rp-sheet-stage.is-cut .rp-minimap { bottom: calc(100% - var(--rp-cut-h) + 70px); }
+.rp-sheet-stage.is-cut .rp-anim-stage { bottom: calc(100% - var(--rp-cut-h) + 16px); }
+.rp-sheet-stage.is-cut.is-anim:not(.is-oneline) .rp-zoomctl { bottom: calc(100% - var(--rp-cut-h) + var(--rp-anim-h, 90px) + 24px); }
+.rp-sheet-stage.is-cut.is-anim:not(.is-oneline) .rp-minimap { bottom: calc(100% - var(--rp-cut-h) + var(--rp-anim-h, 90px) + 78px); }
+.rp-sheet-stage.is-cut.is-anim.is-oneline .rp-minimap { bottom: calc(100% - var(--rp-cut-h) + var(--rp-anim-h, 90px) + 24px); }

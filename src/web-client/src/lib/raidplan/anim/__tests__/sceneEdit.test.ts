@@ -76,6 +76,7 @@ describe("changes of an object in a frame", () => {
         expect(changeOf(patchChange(scene(), 0, "token:u1", { dur: 3, opacity: 0.5 }), 0, "token:u1")!.dur).toBe(0);
     });
     it("a change left with nothing to change goes; removeChange takes it off", () => {
+        expect(changeOf(patchChange(scene(), 1, "token:u9", { auras: ["spell_frost_frostnova"] }), 1, "token:u9")).toMatchObject({ auras: ["spell_frost_frostnova"] });
         let s = patchChange(scene(), 1, "slot:g1", { badge: undefined });
         expect(changeOf(s, 1, "slot:g1")).toBeUndefined();
         s = removeChange(scene(), 2, "slot:g1");

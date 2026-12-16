@@ -29,7 +29,7 @@ sheet (`/p/<token>`).
 ```
 scene  { id, title, loop, length, stepId, frames: [frame], loops: [loop] }
 frame  { id, at, caption, changes: [change] }
-change { obj, x?, y?, path?, rotation?, opacity?, scale?, hidden?, badge?, pulse?, delay, dur, ease }
+change { obj, x?, y?, path?, rotation?, opacity?, scale?, hidden?, badge?, auras?, pulse?, warn?, delay, dur, ease }
 loop   { id, obj, path: [[x, y]], closed, period, from, to, trail }
 ```
 
@@ -42,7 +42,9 @@ loop   { id, obj, path: [[x, y]], closed, period, from, to, trail }
 - `x`/`y` 0..1 like every board point (a zone's is its top-left corner, a line's its middle); `rotation` 0..359;
   `opacity` 0.1..1; `scale` 0.25..4 of the object's own size (a zone grows round its middle, a group marker also scales
   its ring); `hidden` true fades out / false fades in; `badge` a WoW icon name shown on the object (`""` takes it off);
-  `pulse` a pulsing ring. `path` = points a movement passes (a Catmull-Rom curve through them, by its length).
+  `auras` up to 3 further icon names (buffs / debuffs) beside the badge, `[]` takes them off; `pulse` a pulsing ring;
+  `warn` (only on a movement) = "Vorher Richtung zeigen": arrows blink one second (`WARN_S`) in the walking direction,
+  then it walks. `path` = points a movement passes (a Catmull-Rom curve through them, by its length).
 - `delay`/`dur` 0..60 s in tenths (defaults 0 / 1), `ease` `inout` (default) | `linear` | `in` | `out`.
 - Frames are kept in time order; the first starts at 0, each later one at least 0.1 s after the one before. `length`
   is at least 0.1 s after the last frame (default: 2 s after it), at most 600 s.
@@ -82,11 +84,22 @@ loop   { id, obj, path: [[x, y]], closed, period, from, to, trail }
   move, carry a badge, pulse and run a loop; they do not fade, turn or scale.
 - `boardAfter(board, scene, k)` - frame k with everything of frames 0..k arrived and no loops: what the editor edits.
 - `frameAt`, `frameRest`, `frameLength`, `playable` (at least two frames or a loop), `clock`.
-- `useScenePlayer` (hooks) runs the time with `requestAnimationFrame`: play / pause, seek, to frame k, speed 0.5x / 1x /
-  2x, loop (default: the scene's own). With `prefers-reduced-motion` the sheet shows frame by frame (`boardAfter`) and
-  the badge / pulse animations are off.
-- `PlanBoard` draws the effects (`fx`, `trails` props): the badge at the upper left of an object, the pulse as a ring;
-  on a **split group** both sit on each of its raiders (a group gets Bloodboil: every member shows it).
+- `useScenePlayer` (hooks) runs the time with `requestAnimationFrame`: play / pause, seek, to frame k, speed 0.5x /
+  0.75x (default, calm enough to follow every step) / 1x / 2x, loop (default: the scene's own). At the start of every
+  frame after the first it **holds one second** (`STEP_HOLD_S`), so the step's caption and focus show before anything
+  moves. With `prefers-reduced-motion` the sheet shows frame by frame (`boardAfter`) and the badge / pulse animations
+  are off.
+- **Warn:** a movement with `warn` starts `WARN_S` later; meanwhile `fx.warn` carries its direction and `PlanBoard`
+  blinks small arrows that way. The badge / auras of that change already switch when the arrows start.
+- **Focus (`actorsOf`):** the actors of the current frame - what moves, fades in, gets a badge or auras or pulses in it;
+  frame 0 has none, a change that only fades out, turns or hides does not count. `boardAt` / `boardAfter` return them
+  as `focus`; `PlanBoard` (`focus` prop, read view and editor preview) lays a selection ring flat on the floor under
+  each of them (pulses in at the step's start, stays while it runs; red for foes, yellow for a player with an aura,
+  light for the rest, tokens `--rp-focus-*`) and dims everything else to `--rp-focus-dim` (0.6). "Meine Gruppe
+  hervorheben" (`lit`) wins over it.
+- `PlanBoard` draws the effects (`fx`, `trails` props): badge and auras as one small row over the object's upper left
+  (a quarter of the disc each, at least 10 px, `auraSize`; the name plate moves above the row), the pulse as a ring;
+  on a **split group** they sit on each of its raiders (a group gets Bloodboil: every member shows it).
 
 ## In the sheet (`/p/<token>`)
 

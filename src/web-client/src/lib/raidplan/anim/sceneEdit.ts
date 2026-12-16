@@ -120,10 +120,10 @@ export function patchChange(scene: RaidplanScene, k: number, obj: string, patch:
     return { ...scene, frames: scene.frames.map((x, i) => (i === k ? { ...x, changes: list } : x)) };
 }
 
-/** Whether a change changes anything (a place, a turn, a look, a fade, a badge or a pulse). */
+/** Whether a change changes anything (a place, a turn, a look, a fade, a badge, auras or a pulse). */
 export function changes(c: RaidplanChange): boolean {
     return (c.x !== undefined && c.y !== undefined) || c.rotation !== undefined || c.opacity !== undefined || c.scale !== undefined
-        || c.hidden !== undefined || c.badge !== undefined || c.pulse !== undefined;
+        || c.hidden !== undefined || c.badge !== undefined || c.pulse !== undefined || !!(c.auras && c.auras.length);
 }
 
 /** The scene without the object's change in frame k. */

@@ -152,7 +152,7 @@ export function frameParts(scene: RaidplanScene, k: number, fromOf: (ref: string
 }
 
 /** The fields a part of a change stands for (taking the part off takes these off). */
-const PART_FIELDS: Record<PartKind, (keyof RaidplanChange)[]> = { move: ["x", "y", "path"], badge: ["badge"], pulse: ["pulse"], hidden: ["hidden"], rotation: ["rotation"], opacity: ["opacity"], scale: ["scale"] };
+const PART_FIELDS: Record<PartKind, (keyof RaidplanChange)[]> = { move: ["x", "y", "path", "warn"], badge: ["badge"], pulse: ["pulse"], hidden: ["hidden"], rotation: ["rotation"], opacity: ["opacity"], scale: ["scale"] };
 /** The scene without one part of an actor's change in frame k (a change left with nothing goes). */
 export function removePart(scene: RaidplanScene, k: number, obj: string, part: PartKind): RaidplanScene {
     const patch: Partial<RaidplanChange> = {};
@@ -175,11 +175,14 @@ export function centroid(pts: Pt[]): Pt {
     return { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, y: pts.reduce((a, p) => a + p.y, 0) / pts.length };
 }
 
-/** The actors walk in frame k so that their middle ends at `target` (each keeps his place in the arrangement); actors without a place are left out. */
-export function moveAllTo(scene: RaidplanScene, k: number, refs: string[], posOf: (ref: string) => Pt | null, target: Pt): RaidplanScene {
+/**
+ * The actors walk in frame k so that their middle ends at `target` (each keeps his place in the arrangement); actors without a place are
+ * left out. `warn`: arrows first blink the way they go, then they walk ("show the direction first").
+ */
+export function moveAllTo(scene: RaidplanScene, k: number, refs: string[], posOf: (ref: string) => Pt | null, target: Pt, warn = false): RaidplanScene {
     const known = refs.map((r) => ({ r, p: posOf(r) })).filter((x): x is { r: string; p: Pt } => !!x.p);
     const mid = centroid(known.map((x) => x.p));
-    return known.reduce((s, x) => moveIn(s, k, x.r, x.p.x + target.x - mid.x, x.p.y + target.y - mid.y), scene);
+    return known.reduce((s, x) => patchChange(moveIn(s, k, x.r, x.p.x + target.x - mid.x, x.p.y + target.y - mid.y), k, x.r, { warn: warn || undefined }), scene);
 }
 
 /** The same fields on every actor's change in frame k (a badge for a whole group, a pulse for three players …). */

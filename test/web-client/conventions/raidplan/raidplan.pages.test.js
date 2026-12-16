@@ -278,7 +278,7 @@ describe("the new pages", () => {
     it("draws icons, split groups and the new roles on the shared board and in the read view", () => {
         for (const needle of ["icons.filter", "splitMembers", "ringOffsets", "rp-member", "hideMembers", "rp-icon-face", "sizeHandle(", "objectScale"]) expect(board2).toContain(needle);
         expect(pub).toContain("icons={drawn.icons}");
-        expect(pub).toContain("objectScale={boss.objectScale}");
+        expect(pub).toContain("objectScale={objectScale}");
         expect(css).toMatch(/\.rp-role-melee \{/);
     });
 });

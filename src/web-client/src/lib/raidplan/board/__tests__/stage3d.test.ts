@@ -9,10 +9,12 @@ describe("oblique board projection", () => {
         expect(s3.projectFloor(0.5, 0).y).toBe(0);
         expect(s3.tiltAspect(1)).toBeCloseTo(1 / s3.TILT_C, 6);
     });
-    it("draws the discs smaller and the boss and add figures larger than in the top view", () => {
-        expect(s3.tiltSizeFactor("disc")).toBeLessThan(0.65);
-        expect(s3.tiltSizeFactor("disc")).toBeGreaterThan(0.5);
-        expect(s3.tiltSizeFactor("figure")).toBeGreaterThan(1);
+    it("draws the discs smaller and the boss and add figures about as in the top view, never smaller than a raider", () => {
+        expect(s3.tiltSizeFactor("disc")).toBeLessThan(0.7);
+        expect(s3.tiltSizeFactor("disc")).toBeGreaterThan(0.6);
+        expect(s3.tiltSizeFactor("figure")).toBeGreaterThanOrEqual(1.1);
+        expect(s3.tiltSizeFactor("figure")).toBeLessThanOrEqual(1.25);
+        expect(s3.tiltSizeFactor("figure")).toBeGreaterThan(s3.tiltSizeFactor("disc") * 1.5);
         expect(s3.tiltSizeFactor("flat")).toBe(1);
     });
     it("squashes the floor by cos 55 degrees (generic in the headroom)", () => {
@@ -136,6 +138,36 @@ describe("oblique read view on a narrow stage", () => {
     });
 });
 
+describe("oblique read view: room cut to the picture", () => {
+    const room = { top: 68, under: 140 };
+    it("a wide stage cuts the room to the whole picture plus the rows for caption and controls", () => {
+        const l = s3.tiltLayout(1500, 1000, 1.6, room);
+        expect(l && l.kind).toBe("cut");
+        if (!l || l.kind !== "cut") return;
+        const fitH = 1500 / s3.tiltAspect(1.6);
+        expect(l.picH).toBe(Math.round(fitH));
+        expect(l.top).toBeGreaterThanOrEqual(room.top);
+        expect(l.cutH).toBe(l.top + l.picH + room.under);
+        expect(l.cutH).toBeLessThanOrEqual(1000 + room.top);
+    });
+    it("a low stage shrinks the picture instead of cutting the controls", () => {
+        const l = s3.tiltLayout(2000, 700, 1.6, room);
+        expect(l && l.kind).toBe("cut");
+        if (!l || l.kind !== "cut") return;
+        expect(l.top + l.picH + room.under).toBeLessThanOrEqual(700);
+    });
+    it("a narrow stage fills and starts zoomed instead of cutting", () => {
+        const l = s3.tiltLayout(366, 700, 1.6, room);
+        expect(l && l.kind).toBe("fill");
+        expect(s3.tiltLayout(0, 700, 1.6, room)).toBe(null);
+    });
+    it("caps the figure size on very wide pictures", () => {
+        expect(s3.tiltCap(1000)).toBe(1);
+        expect(s3.tiltCap(s3.TILT_CAP_W)).toBe(1);
+        expect(s3.tiltCap(2480)).toBeCloseTo(0.5, 9);
+    });
+});
+
 describe("press through the see-through part of a model", () => {
     const objectEl = (ref: string, cls = "") => {
         const wrap = document.createElement("div");
@@ -167,5 +199,35 @@ describe("press through the see-through part of a model", () => {
             expect(s3.objectThroughFigure([bare, el])).toBe(el);
         }
         expect(s3.objectThroughFigure([bare, objectEl("broken")])).toBeNull();
+    });
+});
+
+describe("name plates in the oblique view", () => {
+    it("a boss plate is only a little larger than a raider plate and does not grow with the boss", () => {
+        const raider = 11.4 * s3.TILT_NAME;
+        const boss = s3.tiltPlateFont(11.4);
+        expect(boss).toBeGreaterThan(raider);
+        expect(boss).toBeLessThanOrEqual(raider * 1.25);
+        expect(s3.TILT_NAME).toBeLessThan(1);
+    });
+});
+
+describe("animation effects on the board", () => {
+    it("screenAngle: the board's aspect stretches x, the oblique view squeezes y", () => {
+        expect(s3.screenAngle(1, 0, 2)).toBe(0);
+        expect(s3.screenAngle(0, 1, 2)).toBe(90);
+        expect(s3.screenAngle(-1, 0, 2)).toBe(180);
+        expect(s3.screenAngle(0, -1, 2)).toBe(270);
+        // the same way on a wide board is flatter than on a square one
+        expect(s3.screenAngle(0.1, 0.1, 1)).toBe(45);
+        expect(s3.screenAngle(0.1, 0.1, 2)).toBe(27);
+        // oblique: steeper ways lie flatter on the squeezed floor
+        expect(s3.screenAngle(0.1, 0.1, 1, s3.TILT_C)).toBe(30);
+        expect(s3.screenAngle(0, 1, 1.6, s3.TILT_C)).toBe(90);
+    });
+    it("auraSize: a quarter of the object, never under 10", () => {
+        expect(s3.auraSize(60)).toBe(15);
+        expect(s3.auraSize(38)).toBe(10);
+        expect(s3.auraSize(12)).toBe(10);
     });
 });

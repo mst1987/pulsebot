@@ -20,13 +20,17 @@ import { ANY } from "../../lib/raidplan/assign/classRefs";
 import { autoFacing, mobIconNo, type AutoPlan, type AutoTank } from "../../lib/raidplan/assign/autoPlace";
 import type { SceneFx, SceneTrail } from "../../lib/raidplan/anim/scene";
 import { layerKey, layerZIndex } from "../../lib/raidplan/board/layers";
-import { HEADROOM, TILT_C, figureOf, objectThroughFigure, standZ, tiltAspect, tiltSizeFactor, type Figure } from "../../lib/raidplan/board/stage3d";
+import { HEADROOM, TILT_C, auraSize, figureOf, objectThroughFigure, screenAngle, standZ, tiltAspect, tiltPlateFont, tiltSizeFactor, type Figure } from "../../lib/raidplan/board/stage3d";
 import { useRaidplanModels } from "./useRaidplanModels";
 import "../../styles/raidplan/index.css";
 
 
 /** The type of a zone as a glyph, so it reads without its colour (danger, healthy, neutral, own). */
 const PLACEHOLDER_ROLES = ["tank", "healer", "dps", "dps", "dps"];
+/** The objects that stand on the floor and get a focus ring (areas, lines, marks and texts only stay undimmed). */
+const FOCUS_KINDS = new Set(["token", "slot", "member", "icon", "auto"]);
+/** Oblique: a focus ring lies just under every standing figure (stage3d.ts standZ starts at 20000). */
+const FOCUS_TILT_Z = 19999;
 export const ZONE_GLYPHS: Record<string, string> = { danger: "⚠", healthy: "✚", neutral: "○", custom: "◆" };
 
 /**
@@ -143,6 +147,11 @@ type BoardProps = {
      * group lights all its raiders, a picked raider only himself). Empty or missing = nothing is lit or dimmed.
      */
     lit?: string[];
+    /**
+     * The actors of the step an animation plays ("<kind>:<id>", scene.ts actorsOf): a selection circle on the floor under each figure
+     * (foes red, raiders with an aura yellow), everything else steps back a little. Ignored while `lit` picks actors.
+     */
+    focus?: string[];
     /** Hears the board's width / height once its map is known (16:10 without one): where a group's ring puts its raiders depends on it. */
     onAspect?: (aspect: number) => void;
     /** The oblique view (#1188, lib/raidplan/board/stage3d.ts): the floor tilted, players, bosses and adds standing on their floor point. */
@@ -194,7 +203,7 @@ function arrowHead(x1: number, y1: number, x2: number, y2: number, width: number
  */
 export default function PlanBoard({
     boardRef, bossName, bossIcon, mapUrl, mapOpacity = 1, tokens, slots = [], marks = [], icons = [], objectScale = 1, zones = [], lines = [], texts = [], players, roster = [],
-    me = "", assignments, maxHeight, frameAspect, showRings = true, view = FIT, frameRef, showNames = true, showBadges = true, showRoleRings = true, highlightMe = true, showSelection = true, groupColors, groupMarks, focusGroup = 0, multi = [], multiBox = null, band = null, onMultiScale, onMultiMove, selected = null, dragKey = "", onObjectDown, onObjectKey, onObjectOpen, onContext, links, emptyText, auto, fx, trails, overlay, lit, onAspect, tilt = false, fewNames = false,
+    me = "", assignments, maxHeight, frameAspect, showRings = true, view = FIT, frameRef, showNames = true, showBadges = true, showRoleRings = true, highlightMe = true, showSelection = true, groupColors, groupMarks, focusGroup = 0, multi = [], multiBox = null, band = null, onMultiScale, onMultiMove, selected = null, dragKey = "", onObjectDown, onObjectKey, onObjectOpen, onContext, links, emptyText, auto, fx, trails, overlay, lit, focus, onAspect, tilt = false, fewNames = false,
 }: BoardProps) {
     const t = useT();
     const [aspect, setAspect] = useState(0);
@@ -217,6 +226,12 @@ export default function PlanBoard({
         const on = litSet.has(`${kind}:${id}`) || (kind === "member" && litSet.has(`slot:${id.slice(0, Math.max(0, id.indexOf("~")))}`));
         return on ? " rp-lit" : " rp-unlit";
     };
+    // the actors of the step an animation plays (focus): a group counts through any of its raiders, a raider through his group
+    const focusSet = new Set(litSet.size > 0 ? [] : focus || []);
+    const inFocus = (kind: string, id: string) => focusSet.has(`${kind}:${id}`)
+        || (kind === "member" && focusSet.has(`slot:${id.slice(0, Math.max(0, id.indexOf("~")))}`))
+        || (kind === "slot" && [...focusSet].some((k) => k.startsWith(`member:${id}~`)));
+    const focusCls = (kind: string, id: string) => (focusSet.size > 0 && !inFocus(kind, id) ? "rp-unfocus" : "");
 
     const mineIds = !highlightMe ? [] : Array.isArray(me) ? me : me ? [me] : [];
     const isMe = (id: string) => mineIds.indexOf(id) >= 0;
@@ -225,7 +240,7 @@ export default function PlanBoard({
     const mineNames = mineIds.map((id) => (players.get(id) || { character: "" }).character).filter((n) => n.length > 1);
     const isSel = (kind: ObjectKind, id: string) => !!selected && selected.kind === kind && selected.id === id;
     const picked = (kind: ObjectKind, id: string) => multi.some((m) => m.kind === kind && m.id === id);
-    const cls = (base: string, kind: ObjectKind, id: string, extra = "", locked = false) => [base + litCls(kind, id), editable ? "is-editable" : "", selectionDrawn(editable, isSel(kind, id) || picked(kind, id), showSelection) ? "is-selected" : "", picked(kind, id) ? "is-multi" : "", dragKey === `${kind}:${id}` ? "is-drag" : "", locked ? "is-locked" : "", extra].filter(Boolean).join(" ");
+    const cls = (base: string, kind: ObjectKind, id: string, extra = "", locked = false) => [base + litCls(kind, id), editable ? "is-editable" : "", selectionDrawn(editable, isSel(kind, id) || picked(kind, id), showSelection) ? "is-selected" : "", picked(kind, id) ? "is-multi" : "", dragKey === `${kind}:${id}` ? "is-drag" : "", locked ? "is-locked" : "", hasAura(kind, id) ? "is-auras" : "", focusCls(kind, id), extra].filter(Boolean).join(" ");
     // a highlighted group (the "Groups" bar, #512): the raiders of the other groups dim, a mark / boss / open slot never ("rp-gdim" in objects.css)
     const gf = (group: number | null | undefined) => { const c = groupFocusCls(focusGroup, group); return c ? ` ${c}` : ""; };
     const handlers = (kind: ObjectKind, id: string) => (editable ? {
@@ -335,9 +350,13 @@ export default function PlanBoard({
     const zst = (base: { "--rp-zi": string }, y: number) => (tilt ? { "--rp-zi": String(standZ(y, Number(base["--rp-zi"]) || 0)) } : base);
     /** a boss or add oblique: the rendered model turned to its facing, else its portrait on a stand */
     const figure = (iconKey: string, ipx: number, angle: number): Figure => (tilt ? figureOf(iconKey, models, ipx, angle) : { kind: "portrait" });
+    /** oblique: how high a boss or add reaches over its floor point (reference px): its sprite's foot height, else the portrait on the stick */
+    const figTop = (f: Figure, px: number) => (f.kind === "sprite" ? f.fy : px * 1.35);
     /** oblique: a boss's or add's name plate standing `up` reference units over its floor point (above its sprite or its portrait on the stick) */
+    // the plate font follows a default raider name (stage3d.ts tiltPlateFont), so a big boss does not get a big plate
+    const plateFont = tiltPlateFont(labelOf(plain(undefined, SIZE_RANGES.token.def), SIZE_RANGES.token.def).font);
     const figPlate = (key: string, x: number, y: number, text: string, up: number, sz: CSSProperties) => (
-        <div key={`plate:${key}`} className="rp-figname" aria-hidden="true" style={{ "--rp-x": `${x * 100}%`, "--rp-y": `${y * 100}%`, "--rp-up": `${Math.round(up)}px`, ...sz } as CSSProperties}><span>{text}</span></div>
+        <div key={`plate:${key}`} className="rp-figname" aria-hidden="true" style={{ "--rp-x": `${x * 100}%`, "--rp-y": `${y * 100}%`, "--rp-up": `${Math.round(up)}px`, ...sz, "--rp-pf": `${plateFont}px` } as CSSProperties}><span>{text}</span></div>
     );
     const sprite = (f: Figure) => (f.kind === "sprite" ? <img className="rp-sprite" src={f.url} alt="" draggable={false} style={{ "--rp-spx": `${f.fx}px`, "--rp-spy": `${f.fy}px`, "--rp-spw": `${f.w}px`, "--rp-sph": `${f.h}px` } as CSSProperties} /> : null);
     /** An icon's facing: the tank rows' tank of its mob when they know it (auto placement), else the older rule (lib/raidplan/assign/assign.ts facingOf). */
@@ -361,7 +380,9 @@ export default function PlanBoard({
      * Where an animation's effect sits on an object (its middle, and its size in reference px): a split group's effect sits on each of
      * its raiders (a group gets Bloodboil: every member shows it), an auto object where the tank rows put it, a zone / line in its middle.
      */
-    const fxAnchors = (key: string): { x: number; y: number; px: number }[] => {
+    const fxAnchors = (key: string): { x: number; y: number; px: number; top: number }[] => fxSpots(key).map((a) => ({ ...a, top: a.top ?? (tilt ? a.px : a.px / 2) }));
+    /** fxAnchors without the default `top` (reference px over the anchor where an aura row sits: a standing disc's top, a figure's head) */
+    const fxSpots = (key: string): { x: number; y: number; px: number; top?: number }[] => {
         const i = key.indexOf(":");
         const kind = key.slice(0, i);
         const id = key.slice(i + 1);
@@ -379,19 +400,54 @@ export default function PlanBoard({
             const place = places[id.slice(at + 1)];
             return o && place ? [{ ...place, px: scaled(o.size, SIZE_RANGES.member.def) * groupScales(o).gs * groupScales(o).ts }] : [];
         }
-        if (kind === "icon") { const o = icons.find((x) => x.id === id); return o && !o.hidden ? [{ x: o.x, y: o.y, px: scaled(o.size, SIZE_RANGES.icon.def) }] : []; }
-        if (kind === "mark") { const o = marks.find((x) => x.id === id); return o && !o.hidden ? [{ x: o.x, y: o.y, px: scaled(o.size, SIZE_RANGES.mark.def) }] : []; }
-        if (kind === "text") { const o = texts.find((x) => x.id === id); return o && !o.hidden ? [{ x: o.x, y: o.y, px: 30 }] : []; }
-        if (kind === "zone") { const o = zones.find((x) => x.id === id); return o && !o.hidden ? [{ x: o.x + o.w / 2, y: o.y + o.h / 2, px: Math.min(o.w * size.w, o.h * size.h) }] : []; }
-        if (kind === "line") { const o = lines.find((x) => x.id === id); return o && !o.hidden ? [{ x: (o.x1 + o.x2) / 2, y: (o.y1 + o.y2) / 2, px: 24 }] : []; }
+        if (kind === "icon") {
+            const o = icons.find((x) => x.id === id);
+            if (!o || o.hidden) return [];
+            const px = scaled(o.size, SIZE_RANGES.icon.def);
+            return [{ x: o.x, y: o.y, px, top: tilt ? figTop(canFace(o.iconKey) ? figure(o.iconKey, px, faceOf(o)) : figure("", px, 0), px) : undefined }];
+        }
+        if (kind === "mark") { const o = marks.find((x) => x.id === id); return o && !o.hidden ? [{ x: o.x, y: o.y, px: scaled(o.size, SIZE_RANGES.mark.def), top: scaled(o.size, SIZE_RANGES.mark.def) / 2 }] : []; }
+        if (kind === "text") { const o = texts.find((x) => x.id === id); return o && !o.hidden ? [{ x: o.x, y: o.y, px: 30, top: 15 }] : []; }
+        if (kind === "zone") { const o = zones.find((x) => x.id === id); return o && !o.hidden ? [{ x: o.x + o.w / 2, y: o.y + o.h / 2, px: Math.min(o.w * size.w, o.h * size.h), top: Math.min(o.w * size.w, o.h * size.h) / 2 }] : []; }
+        if (kind === "line") { const o = lines.find((x) => x.id === id); return o && !o.hidden ? [{ x: (o.x1 + o.x2) / 2, y: (o.y1 + o.y2) / 2, px: 24, top: 12 }] : []; }
         if (kind === "auto" && auto) {
             const k = auto.tanks.find((x) => x.key === id && !x.existing);
             if (k) return k.style.hidden ? [] : [{ x: k.x, y: k.y, px: scaled(k.size, SIZE_RANGES.token.def) }];
             const m = auto.mobs.find((x) => x.key === id);
-            if (m && !m.iconId) return m.style.hidden ? [] : [{ x: m.x, y: m.y, px: scaled(m.size, SIZE_RANGES.icon.def) }];
+            if (m && !m.iconId) {
+                if (m.style.hidden) return [];
+                const px = scaled(m.size, SIZE_RANGES.icon.def);
+                return [{ x: m.x, y: m.y, px, top: tilt ? figTop(canFace(m.iconKey) ? figure(m.iconKey, px, autoFaceOf(m)) : figure("", px, 0), px) : undefined }];
+            }
         }
         return [];
     };
+    /** Whether an animation shows auras on this object right now (a group member also through its group), so its name moves above the row. */
+    const hasAura = (kind: string, id: string): boolean => {
+        const on = (key: string) => !!fx?.[key]?.auras?.length;
+        return on(`${kind}:${id}`) || (kind === "member" && on(`slot:${id.slice(0, id.indexOf("~"))}`));
+    };
+    /** The extra lift of an icon's name plate over its aura row (0 without auras). */
+    const auraUp = (key: string, px: number) => (fx?.[key]?.auras?.length ? auraSize(px) + 3 : 0);
+    /** A focus ring's colour: a foe (boss, add, a mob of the tank rows) red, a raider with an aura yellow, else neutral. */
+    const focusTone = (key: string): "foe" | "aura" | "ally" => {
+        const i = key.indexOf(":");
+        const kind = key.slice(0, i);
+        const id = key.slice(i + 1);
+        if (kind === "icon" || (kind === "auto" && autoMobs.some((m) => m.key === id))) return "foe";
+        return hasAura(kind, id) ? "aura" : "ally";
+    };
+    /** Top view: the layer of the figure a focus ring lies under (a group's raiders draw on their group's body layer). */
+    const focusZ = (key: string): number => {
+        const i = key.indexOf(":");
+        const kind = key.slice(0, i);
+        const id = key.slice(i + 1);
+        if (kind === "member") return layers.groupBodies.get(id.slice(0, id.indexOf("~"))) || 0;
+        if (kind === "slot") { const o = slots.find((x) => x.id === id); if (o && o.kind === "group" && o.split && !o.hideMembers) return layers.groupBodies.get(id) || 0; }
+        return layers.of.get(layerKey(kind, id)) || 0;
+    };
+    /** changes with the step, so the rings of a new step mount again and pulse once */
+    const focusStep = [...focusSet].join("|");
     /** The facing wedge of an icon: its own size factor (--rp-ar), hidden, colour and opacity ("Pfeilgröße", "Pfeil ausblenden"). */
     const arrowVars = (o: { arrowScale?: number }) => ({ "--rp-ar": String(o.arrowScale || 1) }) as CSSProperties;
     const wedge = (o: { arrowHidden?: boolean; arrowColor?: string; arrowOpacity?: number }) => (o.arrowHidden ? null : (
@@ -646,7 +702,7 @@ export default function PlanBoard({
                                 )}
                                 {face && (
                                     <span className="rp-facing" style={{ "--rp-face": `${faceOf(i)}deg`, ...arrowVars(i) } as CSSProperties} aria-hidden="true">
-                                        {wedge(i)}
+                                        {fig.kind === "sprite" ? null : wedge(i)}
                                         {editable && !i.lock && isSel("icon", i.id) && (
                                             <span className="rp-handle rp-h-rot" data-handle="rot" onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, "icon", i.id, "rot"); }} />
                                         )}
@@ -679,7 +735,7 @@ export default function PlanBoard({
                                 {fig.kind === "sprite" ? null : src ? <img src={src} alt="" draggable={false} /> : <span className="rp-icon-builtin rp-icon-enemy" aria-hidden="true"><Swords size={Math.round(ipx * 0.62)} /></span>}
                                 {face && (
                                     <span className="rp-facing" style={{ "--rp-face": `${a}deg`, ...arrowVars(st) } as CSSProperties} aria-hidden="true">
-                                        {wedge(st)}
+                                        {fig.kind === "sprite" ? null : wedge(st)}
                                         {editable && !st.lock && isSel("auto", m.key) && (
                                             <span className="rp-handle rp-h-rot" data-handle="rot" onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, "auto", m.key, "rot"); }} />
                                         )}
@@ -898,6 +954,11 @@ export default function PlanBoard({
             {trails && trails.map((tr) => tr.points.map((p, i) => (
                 <span key={`trail:${tr.obj}:${i}`} className={`rp-trail${tr.hint ? " is-hint" : ""}`} aria-hidden="true" style={{ "--rp-x": `${p.x * 100}%`, "--rp-y": `${p.y * 100}%`, "--rp-to": String((i + 1) / (tr.points.length + 1)), "--rp-zi": String(layers.trails) } as CSSProperties} />
             )))}
+            {/* the actors of the step an animation plays: a selection circle on the floor under each figure (flat on the tilted floor),
+                just under the figure itself; it pulses once when the step starts (a new key per step) */}
+            {[...focusSet].filter((key) => FOCUS_KINDS.has(key.slice(0, key.indexOf(":")))).flatMap((key) => fxAnchors(key).map((a, i) => (
+                <span key={`focus:${key}:${i}:${focusStep}`} data-focus={key} className={`rp-focusring is-${focusTone(key)}`} aria-hidden="true" style={{ "--rp-x": `${a.x * 100}%`, "--rp-y": `${a.y * 100}%`, "--rp-s": `${Math.round(a.px * 1.3)}px`, "--rp-zi": String(tilt ? FOCUS_TILT_Z : Math.max(0, focusZ(key) - 1)) } as CSSProperties} />
+            )))}
             </div>
             {/* the grips of a selected line's ends: above every object, so a line sent to the back stays editable */}
             {editable && lines.filter((l) => !l.hidden && !l.lock && isSel("line", l.id)).map((l) => (
@@ -926,18 +987,27 @@ export default function PlanBoard({
             {tilt && icons.filter((i) => !i.hidden && iconBoardLabel(i) && !noName(i.size, SIZE_RANGES.icon.def, 1, i.showName)).map((i) => {
                 const px = scaled(i.size, SIZE_RANGES.icon.def);
                 const fig = canFace(i.iconKey) ? figure(i.iconKey, px, faceOf(i)) : figure("", px, 0);
-                return figPlate(`icon:${i.id}`, i.x, i.y, iconBoardLabel(i), fig.kind === "sprite" ? fig.fy : px * 1.35, sizeStyle(i.size, SIZE_RANGES.icon.def));
+                return figPlate(`icon:${i.id}`, i.x, i.y, iconBoardLabel(i), figTop(fig, px) + auraUp(`icon:${i.id}`, px), sizeStyle(i.size, SIZE_RANGES.icon.def));
             })}
             {tilt && autoMobs.filter((m) => !m.style.hidden && m.style.showLabel && m.style.label && !noName(m.size, SIZE_RANGES.icon.def, 1, m.style.showName)).map((m) => {
                 const px = scaled(m.size, SIZE_RANGES.icon.def);
                 // the same facing as the body above (autoFaceOf), so the plate sits over the sprite's actual direction frame
                 const fig = canFace(m.iconKey) ? figure(m.iconKey, px, autoFaceOf(m)) : figure("", px, 0);
-                return figPlate(`auto:${m.key}`, m.x, m.y, m.style.label || "", fig.kind === "sprite" ? fig.fy : px * 1.35, sizeStyle(m.size, SIZE_RANGES.icon.def));
+                return figPlate(`auto:${m.key}`, m.x, m.y, m.style.label || "", figTop(fig, px) + auraUp(`auto:${m.key}`, px), sizeStyle(m.size, SIZE_RANGES.icon.def));
             })}
+            {/* an animation's effects on an object: its auras as a small row over its top left (they move with it), a pulse ring, and the
+                arrows of a "show the direction first" movement lying on the floor towards where it walks */}
             {fx && Object.entries(fx).flatMap(([key, f]) => fxAnchors(key).map((a, i) => (
-                <div key={`fx:${key}:${i}`} className={`rp-fx${f.pulse ? " is-pulse" : ""}`} aria-hidden="true" style={{ "--rp-x": `${a.x * 100}%`, "--rp-y": `${a.y * 100}%`, "--rp-s": `${a.px}px` } as CSSProperties}>
+                <div key={`fx:${key}:${i}`} data-fx={key} className={`rp-fx${f.pulse ? " is-pulse" : ""}`} aria-hidden="true" style={{ "--rp-x": `${a.x * 100}%`, "--rp-y": `${a.y * 100}%`, "--rp-s": `${a.px}px`, "--rp-ft": `${Math.round(a.top)}px`, "--rp-as": `${auraSize(a.px)}px` } as CSSProperties}>
                     {f.pulse && <span className="rp-fx-pulse" />}
-                    {f.badge && <span className="rp-fx-badge"><WowIcon name={f.badge} size={Math.max(14, Math.round(a.px * 0.5))} /></span>}
+                    {f.warn && (
+                        <span className="rp-fx-warn" style={{ "--rp-wa": `${screenAngle(f.warn[0], f.warn[1], ar)}deg` } as CSSProperties}>
+                            {[0, 1, 2].map((n) => <svg key={n} viewBox="0 0 12 12"><path d="M3.5 1.5 L9 6 L3.5 10.5" /></svg>)}
+                        </span>
+                    )}
+                    {f.auras && f.auras.length > 0 && (
+                        <span className="rp-fx-auras">{f.auras.map((name) => <span key={name} className="rp-fx-aura"><WowIcon name={name} size={auraSize(a.px)} /></span>)}</span>
+                    )}
                 </div>
             )))}
 

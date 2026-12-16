@@ -6,7 +6,7 @@ import { useBoardView } from "../../hooks/useBoardView";
 import { useSheetLayout } from "../../hooks/useSheetLayout";
 import type { MinePos, StripMode } from "../../lib/raidplan/view/sheetLayout";
 import { centerOf, centerOn, fillZoom, viewFromSaved } from "../../lib/raidplan/board/boardView";
-import { TILT_FILL, tiltFrame } from "../../lib/raidplan/board/stage3d";
+import { TILT_FILL, tiltAspect, tiltCap, tiltLayout } from "../../lib/raidplan/board/stage3d";
 import MiniMap from "../../components/raidplan/MiniMap";
 import { useViewPrefs } from "../../hooks/useViewPrefs";
 import { useRaidProgress } from "../../hooks/useRaidProgress";
@@ -163,17 +163,28 @@ export default function PlanPublicPage({ token }: { token: string }) {
     const pushable = stage.w >= PUSH_MIN_W;
     const pushed = panel && layout.push && pushable;
     const side = pushed ? Math.min(PANEL_W, stage.w) + 16 : 64;
-    // oblique on a narrow stage (a phone held upright) the fitted picture would be a thin strip: the frame then takes the whole stage and the
-    // view starts zoomed in (stage3d.ts tiltFrame, boardView.ts `ky`); the room is .rp-sheet-board's (12 px round it, the panel's side when pushed)
-    const tiltFill = tiltView === "tilt" ? tiltFrame(stage.w - 12 - (pushed ? side - 4 : 12), stage.h - 24, aspect) : null;
-    const ky = tiltFill ? tiltFill.ky : 1;
-    const bv = useBoardView({ touchPan: true, ky });
     // the animation that is open ("" = the plan as it is): it closes with its section
     const [animId, setAnimId] = useState("");
     useEffect(() => { setAnimId(""); }, [selected]);
     const animBoss = data ? data.bosses.find((x) => x.key === selected) || null : null;
     const scenes = useMemo(() => (animBoss && animBoss.showMap !== false && !animBoss.general ? playable(animBoss.scenes) : []), [animBoss]);
     const scene = scenes.find((s) => s.id === animId) || null;
+    // the zoom group's own size: whether it fits beside the animation bar (one row under the picture) or stands above it
+    const [zoomRef, zoomBox] = useElementSize();
+    // oblique (stage3d.ts tiltLayout, docs/raidplan/stage3d.md): on a wide stage the stage is cut to the picture - the room the figures on
+    // the back edge and the caption need over it, the zoom and the animation bar under it, no empty band; on a narrow one the frame takes
+    // the whole stage and the view starts zoomed in (boardView.ts `ky`). The room is .rp-sheet-board's (12 px round it, the panel's side when pushed)
+    const zoomH = zoomBox.h || 46;
+    const barW = Math.min(760, stage.w - side - 32);
+    const zoomRight = panel ? Math.min(PANEL_W, stage.w) + 16 : 64;
+    const sameRow = !!scene && stage.w / 2 - side / 2 + 32 + barW / 2 + 12 <= stage.w - zoomRight - (zoomBox.w || 320);
+    const barH = bar.h || 90;
+    const under = 28 + (!scene ? zoomH : sameRow ? Math.max(barH, zoomH) : barH + 8 + zoomH);
+    const tiltLay = tiltView === "tilt" ? tiltLayout(stage.w - 12 - (pushed ? side - 4 : 12), stage.h, aspect, { top: scenes.length > 0 ? 68 : 12, under }) : null;
+    const tiltFill = tiltLay && tiltLay.kind === "fill" ? tiltLay : null;
+    const tiltCut = tiltLay && tiltLay.kind === "cut" ? tiltLay : null;
+    const ky = tiltFill ? tiltFill.ky : 1;
+    const bv = useBoardView({ touchPan: true, ky });
     const player = useScenePlayer(scene, { autoplay: true });
     // a scene started from its step (#1188) goes back to the base formation a moment after its end; one opened from the bar stays
     const fromStep = useRef(false);
@@ -251,7 +262,9 @@ export default function PlanPublicPage({ token }: { token: string }) {
     const loginHref = `/auth/login?next=/p/${token}`;
     const elsewhere = boss ? data.bosses.filter((b) => b.key !== boss.key && mineKeys.has(b.key)) : [];
     // the map fits the stage as a whole, with some air round it; before the stage is measured, what the window leaves under the bar
-    const boardHeight = Math.max(240, (stage.h || window.innerHeight - 140) - 24);
+    const boardHeight = tiltCut ? tiltCut.picH : Math.max(240, (stage.h || window.innerHeight - 140) - 24);
+    // oblique and cut, the objects stop growing with a wide frame (stage3d.ts tiltCap): a disc at 2000 px looks as at 1500 px
+    const objectScale = (boss && boss.objectScale ? boss.objectScale : 1) * (tiltCut ? tiltCap(Math.min(stage.w, tiltCut.picH * tiltAspect(aspect))) : 1);
 
     if (!boss || !ctx) {
         return (
@@ -321,18 +334,18 @@ export default function PlanPublicPage({ token }: { token: string }) {
             <div className="rp-sheet-main">
             {layout.strip === "left" && strip("left")}
             {hasMap ? (
-                <div ref={stageRef} className={`rp-sheet-stage${panel ? " is-panel" : ""}${pushed ? " is-push" : ""}${scene ? " is-anim" : ""}`} style={{ "--rp-side": `${side}px`, ...(scene && bar.h > 0 ? { "--rp-anim-h": `${bar.h}px` } : {}) } as CSSProperties}>
+                <div ref={stageRef} className={`rp-sheet-stage${panel ? " is-panel" : ""}${pushed ? " is-push" : ""}${scene ? " is-anim" : ""}${tiltCut ? " is-cut" : ""}${tiltCut && sameRow ? " is-oneline" : ""}`} style={{ "--rp-side": `${side}px`, ...(scene && bar.h > 0 ? { "--rp-anim-h": `${bar.h}px` } : {}), ...(tiltCut ? { "--rp-cut-top": `${tiltCut.top}px`, "--rp-pic-h": `${tiltCut.picH}px`, "--rp-cut-h": `${tiltCut.cutH}px` } : {}) } as CSSProperties}>
                     {boss.mapUrl && <img className="rp-sheet-backdrop" src={boss.mapUrl} alt="" aria-hidden="true" />}
                     <div className="rp-sheet-board">
                         <PlanBoard
                             bossName={boss.name} bossIcon={boss.iconUrl} mapUrl={boss.mapUrl} maxHeight={boardHeight} frameAspect={tiltFill ? tiltFill.aspect : undefined} onAspect={onAspect}
-                            tokens={drawn.tokens} slots={drawn.slots} marks={drawn.marks} zones={drawn.zones} icons={drawn.icons} objectScale={boss.objectScale} lines={drawn.lines} texts={drawn.texts} mapOpacity={boss.mapOpacity}
-                            fx={anim ? anim.fx : undefined} trails={anim ? anim.trails : undefined}
+                            tokens={drawn.tokens} slots={drawn.slots} marks={drawn.marks} zones={drawn.zones} icons={drawn.icons} objectScale={objectScale} lines={drawn.lines} texts={drawn.texts} mapOpacity={boss.mapOpacity}
+                            fx={anim ? anim.fx : undefined} focus={anim ? anim.focus : undefined} trails={anim ? anim.trails : undefined}
                             players={players} roster={planned} me={data.meIds} links={prefs.links && !anim ? assignmentLinks({ ...boss, places: auto ? autoPlaces(auto) : {} } as never, data.meIds, auto || null) : []} auto={auto} assignments={boss.assignments} showRings={shownFor(boss.showRings, prefs.groupRings)} groupColors={boss.groupColors} groupMarks={boss.groupMarks} focusGroup={focusGroup}
                             view={bv.view} frameRef={bv.frame} tilt={tiltView === "tilt"} fewNames={!prefs.tiltNames} showNames={shownFor(boss.showNames, prefs.names)} showBadges={boss.showBadges !== false} showRoleRings={shownFor(boss.showRoleRings, prefs.roleRings)} highlightMe={prefs.highlight}
                         />
                     </div>
-                    <div className="rp-zoomctl" role="group" aria-label={t("raidBoard.zoom.title")}>
+                    <div ref={zoomRef} className="rp-zoomctl" role="group" aria-label={t("raidBoard.zoom.title")}>
                         <TiltSwitch value={tiltView} onChange={setTiltView} />
                         <button type="button" aria-label={t("raidBoard.zoom.out")} data-tip={t("raidBoard.zoom.out")} onClick={bv.zoomOut}><ZoomOut size={16} /></button>
                         <button type="button" className="rp-zoomctl-pct" aria-label={t("raidBoard.zoom.fit")} data-tip={t("raidBoard.zoom.fitTip")} onClick={bv.fit}>{Math.round(bv.view.z * 100)} %</button>

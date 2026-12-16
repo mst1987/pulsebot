@@ -41,9 +41,13 @@ lie on top.
   its foot on the floor point. Without a model they show their portrait on a stand.
 - **Size of a sprite (proposal):** the icon size counts as 2 yards; `modelPxPerYard` estimates the pixels per yard
   from the sprite frame and the model height, so a boss towers over a player disc.
-- **Oblique sizes (proposal):** `tiltSizeFactor` shrinks player discs to `TILT_DISC = 0.58` of their top-view size
-  and enlarges boss/add figures by `TILT_FIGURE = 1.15`; flat things keep their size. Names are measured on the
+- **Oblique sizes (proposal):** `tiltSizeFactor` shrinks player discs to `TILT_DISC = 0.66` of their top-view size
+  and enlarges boss/add figures by `TILT_FIGURE = 1.16`; flat things keep their size. Names are measured on the
   unscaled size, so they stay legible.
+- **Contrast of sprites:** a model sprite gets a thin dark contour (`--rp-sprite-edge`) and a dark ground shadow
+  (`--rp-sprite-shadow`), so small adds (treants) stand out from a green floor; no coloured glow.
+- **Focus ring:** the animation's focus ring (animation.md, "Focus") lies flat on the floor (only the zoom is undone,
+  not the tilt), just under the standing figures.
 - **Boss name plate:** in the oblique view the name of a boss/add sits as `.rp-figname` above the figure, outside
   `.rp-stack` on its own layer — players never cover it.
 - **Few names:** oblique, player names only show on hover, for the selected token, for "me" in the read view and

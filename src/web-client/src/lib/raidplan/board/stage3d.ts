@@ -19,14 +19,38 @@ export const TILT_C = Math.cos((TILT_DEG * Math.PI) / 180);
 export const HEADROOM = 0;
 
 /** Oblique, the player discs are drawn smaller than from above (a share of their size), so they read as small markers on the floor. */
-export const TILT_DISC = 0.58;
+export const TILT_DISC = 0.66;
 
-/** Oblique, bosses and adds are drawn a bit larger than from above, so the boss is clearly the biggest figure on the floor. */
-export const TILT_FIGURE = 1.15;
+/** Oblique, bosses and adds stand a bit larger than from above: with the discs shrunk, the boss stays the biggest figure on the floor. */
+export const TILT_FIGURE = 1.16;
 
 /** The size factor of an object on a tilted board: discs (players, groups) shrink, figures (bosses, adds) grow, flat things (marks) stay. */
 export function tiltSizeFactor(kind: "disc" | "figure" | "flat"): number {
     return kind === "disc" ? TILT_DISC : kind === "figure" ? TILT_FIGURE : 1;
+}
+
+/** Oblique, a raider's name plate over the disc uses this share of the name font from above (stage3d.css keeps the same .82). */
+export const TILT_NAME = 0.82;
+/** A boss's or add's plate is only a little larger than a raider's, whatever the boss's own size. */
+export const TILT_PLATE = 1.15;
+
+/** The font (reference units) of a boss's or add's name plate: from the name font of a default raider disc, not from the boss's size. */
+export function tiltPlateFont(raiderNameFont: number): number {
+    return raiderNameFont * TILT_NAME * TILT_PLATE;
+}
+
+/**
+ * The angle (degrees, 0 = right, clockwise) a way of (dx, dy) on the board (0..1 of its width and height) has on the screen: the board's
+ * aspect stretches x, the oblique view squeezes y (c = TILT_C, 1 in the top view). The warn arrows of an animation point along it.
+ */
+export function screenAngle(dx: number, dy: number, aspect: number, c = 1): number {
+    const a = (Math.atan2(dy * c, dx * (aspect > 0 ? aspect : 16 / 10)) * 180) / Math.PI;
+    return Math.round(((a % 360) + 360) % 360);
+}
+
+/** The edge (reference px) of one aura icon on an object of size px: a quarter of it, never under 10. */
+export function auraSize(px: number): number {
+    return Math.max(10, Math.round(px / 4));
 }
 
 /** The aspect (width / height) of the frame of a tilted board whose floor has the aspect `aspect`. */
@@ -49,6 +73,41 @@ export function tiltFrame(w: number, h: number, aspect: number): { aspect: numbe
     if (!(w > 0) || !(h > 0)) return null;
     const ky = w / tiltAspect(aspect) / h;
     return ky < TILT_FILL_MIN ? { aspect: w / h, ky } : null;
+}
+
+/** From this height of the fitted oblique picture (px) and this width of the stage on, the read view cuts the stage to the picture; below it fills. */
+export const TILT_CUT_MIN_H = 300;
+export const TILT_CUT_MIN_W = 720;
+
+/** The room over the picture's back edge for the figures standing there: this share of the picture's height (the caption's room when it is more). */
+export const TILT_TOP_SHARE = 0.16;
+
+/** Objects in the oblique read view stop growing with the frame from this width (px) on: a disc at 2000 px is not bigger than at 1500 px. */
+export const TILT_CAP_W = 1240;
+
+/** The factor that holds the objects of a frame `frameW` px wide at their size at TILT_CAP_W (1 in a narrower frame). */
+export function tiltCap(frameW: number): number {
+    return frameW > TILT_CAP_W ? TILT_CAP_W / frameW : 1;
+}
+
+export type TiltLayout = { kind: "cut"; top: number; picH: number; cutH: number } | { kind: "fill"; aspect: number; ky: number };
+
+/**
+ * The oblique read view on a stage of w x h px (docs/raidplan/stage3d.md). A narrow stage (a phone, a small window) where the fitted picture would
+ * be a thin strip: "fill" - the frame takes the whole stage and the view starts zoomed in (tiltFrame). Else "cut": the picture as a whole,
+ * `top` px under the stage's top (room for the figures on the back edge and the caption, at least `room.top`), `picH` px high, and `room.under` px
+ * under it for the zoom and the animation bar; `cutH` is where the stage ends - no empty band above or below the picture.
+ */
+export function tiltLayout(w: number, h: number, aspect: number, room: { top: number; under: number }): TiltLayout | null {
+    if (!(w > 0) || !(h > 0)) return null;
+    const fitH = w / tiltAspect(aspect);
+    if (w < TILT_CUT_MIN_W || fitH < TILT_CUT_MIN_H) {
+        const fill = tiltFrame(w, h, aspect);
+        if (fill) return { kind: "fill", ...fill };
+    }
+    const top = Math.round(Math.max(room.top, fitH * TILT_TOP_SHARE));
+    const picH = Math.round(Math.max(120, Math.min(fitH, h - top - room.under)));
+    return { kind: "cut", top, picH, cutH: top + picH + room.under };
 }
 
 /** Where a floor point (fractions 0..1) lands in the frame of the tilted board (fractions 0..1 of the frame). */

@@ -120,6 +120,9 @@ export default function ActionWizard({ wiz, set, who, names, count, canFade, can
                     <span>{wiz.what === "loop" ? t("raidBoard.anim.wiz.whereLoop", { n: wiz.points.length }) : t("raidBoard.anim.wiz.whereMove", { who })}</span>
                 </div>
             )}
+            {wiz.step === "where" && wiz.what === "move" && (
+                <Switch checked={wiz.warn} onChange={(v) => set({ ...wiz, warn: v })} label={t("raidBoard.anim.warn")} tip={t("raidBoard.anim.warnTip")} />
+            )}
             {wiz.step === "where" && wiz.what === "loop" && (
                 <Switch checked={wiz.closed} onChange={(v) => set({ ...wiz, closed: v })} label={t("raidBoard.anim.closed")} tip={t("raidBoard.anim.closedTip")} />
             )}
