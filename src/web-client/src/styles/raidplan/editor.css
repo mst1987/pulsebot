@@ -171,6 +171,8 @@
 .rp-thumb { position: relative; height: 150px; overflow: hidden; background: var(--rp-board-bg); border-bottom: 1px solid var(--line); pointer-events: none; }
 .rp-thumb-inner { transform-origin: 0 0; width: var(--rp-thumb-w); transform: scale(var(--rp-thumb-k)); }
 .rp-thumb-icon { position: absolute; inset: 0; margin: auto; width: 72px; height: 72px; border-radius: 14px; opacity: .55; }
+/* a template without a filled board: its raid's picture, dimmed like the empty board it stands in for */
+.rp-thumb-art { width: 100%; height: 100%; object-fit: cover; opacity: .7; }
 .rp-tcard-info { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 14px; }
 .rp-tcard-title { display: flex; align-items: center; gap: 10px; padding-right: 92px; }
 .rp-tcard-title .wi { border-radius: 8px; flex: 0 0 auto; }

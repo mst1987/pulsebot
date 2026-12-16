@@ -125,12 +125,19 @@ function instanceIcon(version: GameVersion | null, id: string): string {
 
 const THUMB_W = 900;
 
+/** The icon of a template's first real boss (Standard, "Allgemein" and "Trash" are no boss), else of its first entry, else "". */
+function firstBossIcon(tpl: RaidplanTemplate): string {
+    const b = tpl.bossList.find((x) => !x.general && !x.trash && !x.defaults) || tpl.bossList[0];
+    return b ? b.iconUrl : "";
+}
+
 /**
  * A small preview of a template: the first boss that has a board, drawn by the
  * board itself (the same PlanBoard as the editor, read-only) at 900 px and scaled
- * down to the card. A template without a filled boss shows its first boss' icon.
+ * down to the card. A template without a filled boss shows its raid's picture,
+ * without one the icon of its first boss.
  */
-function TemplateThumb({ tpl }: { tpl: RaidplanTemplate }) {
+export function TemplateThumb({ tpl }: { tpl: RaidplanTemplate }) {
     const ref = useRef<HTMLDivElement>(null);
     const [k, setK] = useState(0.3);
     useEffect(() => {
@@ -154,8 +161,10 @@ function TemplateThumb({ tpl }: { tpl: RaidplanTemplate }) {
                         players={new Map()} roster={[]}
                     />
                 </div>
+            ) : tpl.art ? (
+                <img className="rp-thumb-art" src={tpl.art} alt="" />
             ) : (
-                <img className="rp-thumb-icon" src={tpl.bossList[0] ? tpl.bossList[0].iconUrl : ""} alt="" />
+                <img className="rp-thumb-icon" src={firstBossIcon(tpl)} alt="" />
             )}
         </div>
     );
