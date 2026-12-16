@@ -106,11 +106,14 @@ describe("raid detail layout", () => {
     });
 
     it("lists the instances of a softres list with WoW icons", () => {
+        // Rule-set icons come with the catalogue (utils/loot/softres.js iconOf); the
+        // client list only covers codes no rule set knows (world bosses).
         const meta = read("pages", "raid-detail", "meta.ts");
-        for (const code of ["kara", "gruul", "magtheridon", "za", "ssc", "tempestkeep", "blacktemple", "hyjal", "sunwellplateau"]) {
+        for (const code of ["doomlordkazzak", "doomwalker"]) {
             expect(meta).toMatch(new RegExp(`\\b${code}: "[a-z0-9_'-]+"`));
         }
-        expect(read("pages", "raid-detail", "modals", "SoftresModal.tsx")).toContain("INSTANCE_ICONS[i.code]");
+        expect(meta).not.toMatch(/\bkara: "/);
+        expect(read("pages", "raid-detail", "modals", "SoftresModal.tsx")).toContain("i.icon || INSTANCE_ICONS[i.code]");
     });
 
     it("keeps the phone tab row one line with a fade at the right edge as a scroll hint", () => {

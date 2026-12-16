@@ -15,6 +15,7 @@
 const axios = require("axios");
 const httpsAgent = require("../httpAgent");
 const { INSTANCES } = require("../../config/data/softresInstances");
+const gameVersions = require("../../config/gameVersions");
 const logger = require("../../logger.js").child("softres");
 
 const SOFTRES_BASE = "https://softres.it";
@@ -65,11 +66,18 @@ function parseInstancesFromTitle(title, preferEdition = "") {
     return matches.filter((m) => m.edition === edition);
 }
 
-/** All instances for an edition, as { code, name, slots }, catalogue order. */
+/**
+ * All instances for an edition, as { code, name, slots, icon? }, catalogue order.
+ * `icon` comes from the rule set (iconOf) and is left out when no rule set
+ * knows the instance (WotLK, world bosses).
+ */
 function instancesForEdition(edition) {
     return Object.entries(INSTANCES)
         .filter(([, inst]) => inst.edition === edition)
-        .map(([code, inst]) => ({ code, name: inst.name, slots: inst.slots }));
+        .map(([code, inst]) => {
+            const icon = iconOf(code);
+            return icon ? { code, name: inst.name, slots: inst.slots, icon } : { code, name: inst.name, slots: inst.slots };
+        });
 }
 
 /** The edition of an instance code, or "" if the code is unknown. */
@@ -116,6 +124,19 @@ const RULESET_TO_SOFTRES = {
     ony: "onyxia", mc: "mc", bwl: "bwl", zg: "zg", aq20: "aq20", aq40: "aq40", naxx: "naxxramas",
     "forever-barrow": "barrowdeeps", "forever-hyjal": "hyjalsummit", "forever-ony": "onyxia-forever",
 };
+
+// The reverse of RULESET_TO_SOFTRES: softres.it code -> rule-set instance id.
+const SOFTRES_TO_RULESET = Object.fromEntries(Object.entries(RULESET_TO_SOFTRES).map(([id, code]) => [code, id]));
+
+/**
+ * The WoW icon name of a softres.it instance code: the icon of its rule-set
+ * instance (config/gameVersions, one source for the web dialog and the bot
+ * card), or "" when no rule set knows the instance.
+ */
+function iconOf(code) {
+    const id = SOFTRES_TO_RULESET[String(code || "").trim()];
+    return id ? gameVersions.iconOf(id) : "";
+}
 
 /**
  * softres.it codes for the rule-set instance ids of an own event, in the given
@@ -443,7 +464,7 @@ async function createRaid(opts = {}) {
 module.exports = {
     SOFTRES_BASE, VALID_FACTIONS,
     normalizeTitle, titleHasKeyword, parseInstancesFromTitle,
-    instancesForEdition, listEditions, editionOf, nameOf, catalogue, targetSizeForInstances, codesForRulesetInstances, RULESET_TO_SOFTRES,
+    instancesForEdition, listEditions, editionOf, nameOf, iconOf, catalogue, targetSizeForInstances, codesForRulesetInstances, RULESET_TO_SOFTRES,
     instanceIdsForCodes, buildItemNotes, hardReserveIds, buildCreatePayload,
     parseCreatedLocation, raidUrls, createRaid, decodeEntities, parseRaidPage, fetchRaid,
 };

@@ -84,17 +84,11 @@ export const LOG_ANALYSES: { key: LogSection; label: string; tip: string }[] = [
     { key: "rpb", label: "RPB", get tip() { return t("raidDetail.analysis.rpbTip"); } },
 ];
 
-/** WoW icons for the softres.it instance codes (config/data/softresInstances.js). */
+/**
+ * WoW icons for softres.it instance codes no rule set knows (world bosses). All
+ * other icons come with the catalogue from the server (src/utils/loot/softres.js iconOf).
+ */
 export const INSTANCE_ICONS: Record<string, string> = {
-    kara: "achievement_boss_princemalchezaar_02",
-    gruul: "achievement_boss_gruulthedragonkiller",
-    magtheridon: "achievement_boss_magtheridon",
-    za: "inv_misc_rune_01",
-    ssc: "achievement_boss_ladyvashj",
-    tempestkeep: "achievement_boss_kael'thassunstrider_01",
-    blacktemple: "achievement_boss_illidan",
-    hyjal: "inv_misc_head_dragon_01",
-    sunwellplateau: "inv_weapon_shortblade_71",
     doomlordkazzak: "warlock_summon_doomguard",
     doomwalker: "spell_shadow_summonfelguard",
 };

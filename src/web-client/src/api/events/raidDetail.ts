@@ -161,8 +161,9 @@ export type TankCandidate = { name: string; specName: string; className?: string
 
 // A single softres.it raid instance, and its edition-grouped catalogue — mirrors
 // src/utils/softres.js's instancesForEdition()/catalogue() (an instance's `slots`
-// exists server-side too but isn't needed by this UI).
-export type SoftresInstance = { code: string; name: string; slots?: number };
+// exists server-side too but isn't needed by this UI). `icon` is the rule set's
+// instance icon (src/utils/loot/softres.js iconOf), missing where no rule set knows it.
+export type SoftresInstance = { code: string; name: string; slots?: number; icon?: string };
 export type SoftresCatalogueGroup = { edition: string; label: string; instances: SoftresInstance[] };
 
 /** src/services/raidplan/raidplanPost.js' raidplanPostState(): is there a plan to post, is it out, where. */
