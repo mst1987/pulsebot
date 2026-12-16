@@ -26,6 +26,7 @@ const { versionColor } = require("../../services/versions/versionSettings");
 const { serverOfEntry } = require("../../services/events/eventServer");
 const { firstServerId } = require("../../services/discord/servers/serverOf");
 const { getConfig } = require("../../stores/settings/configStore");
+const { webRaidArt } = require("../../services/events/embedLook");
 
 /**
  * The server whose raid plan library (templates, tactic profiles) a plan uses (#945): the raid's own server, else the
@@ -195,7 +196,7 @@ function planKeys(event) {
     return withStandard(bossList(event)).map((b) => b.key);
 }
 
-/** A template with its boards and the bosses of its instances (each with the map it would show). */
+/** A template with its boards, the bosses of its instances (each with the map it would show) and the raid's picture (`art`, "" without one). */
 function templateView(t) {
     const bosses = store.bossesForInstances(t.instanceIds).map((b) => {
         const map = store.mapForBoss(b, { templateId: t.id });
@@ -208,7 +209,7 @@ function templateView(t) {
             instanceMap: !!store.mapVersion(b.instanceId),
         };
     });
-    return { ...t, bossList: withStandard(bosses), catalog: catalogFor(t.versionId), besetzung: besetzungOf.effectiveBesetzung(t.instanceIds, t.size, t.counts) };
+    return { ...t, art: webRaidArt(t.instanceIds), bossList: withStandard(bosses), catalog: catalogFor(t.versionId), besetzung: besetzungOf.effectiveBesetzung(t.instanceIds, t.size, t.counts) };
 }
 
 /** What a template picker needs of a template (no boards). */

@@ -242,6 +242,8 @@ export type RaidplanTemplate = {
     size: number; counts: BesetzungCounts | null;
     /** what the type comes to: size, counts and number of groups */
     besetzung: Besetzung;
+    /** the raid's picture (an uploaded one, else Blizzard's zone art), "" without one */
+    art?: string;
 };
 /** A named, categorised set of target rows (bossKey: "" = every boss, an instance id, or one boss). */
 /** One step of a tactic (docs/raidplan.md, "Taktik"). */
