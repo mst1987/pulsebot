@@ -1,0 +1,205 @@
+// One boss section as a file (docs/raidplan/export.md): the "Export" / "Import" entries of the editor's
+// "More" menu. Export downloads the section's SAVED board, animations and tactic without players; import
+// sends a file to the server, which checks it against the open section, then (after a confirmation that
+// lists what is lost) puts the answer into the editor as one undoable step. Nothing is stored before
+// "Save"; only an embedded map is uploaded at once (the confirmation says so).
+import { useRef, type ReactNode } from "react";
+import { Download, Upload } from "lucide-react";
+import { useConfirm } from "../../ui";
+import { useToast } from "../../shell/Jobs";
+import { useT } from "../../../i18n";
+import {
+    exportRaidplanSection, importRaidplanSection, uploadRaidplanMap,
+    type ApiError, type RaidplanBoard, type RaidplanSectionImport,
+} from "../../../api";
+import { versionLabel } from "../../../lib/raidplan/versions";
+import { prepareMapFile } from "./mapUpload";
+import type { ToolItem } from "./ToolMenu";
+
+/** The largest file the client sends (the server's import limit). */
+export const MAX_IMPORT_BYTES = 8 * 1024 * 1024;
+
+export type SectionTransferOptions = {
+    /** a plan (event id) or a template (id) */
+    target: { event: string } | { template: string };
+    /** the open section */
+    bossKey: string;
+    bossName: string;
+    /** the open section has unsaved changes (the export holds the saved state only) */
+    dirty: boolean;
+    canWrite: boolean;
+    /** where the section's own map is uploaded; null = the section has none (Standard) */
+    mapKey: string | null;
+    /** puts the checked board into the section it was checked for (one undo step) */
+    apply: (bossKey: string, board: RaidplanBoard) => void;
+    /** an embedded map was uploaded: reload the map list */
+    onMapChanged?: () => void;
+};
+
+/** The file name: `raidplan-<boss>-<yyyy-mm-dd>.json`. */
+export function exportFileName(bossKey: string, now = new Date()): string {
+    const safe = bossKey.replace(/[^a-z0-9_-]+/gi, "-").replace(/^-+|-+$/g, "") || "section";
+    return `raidplan-${safe}-${now.toISOString().slice(0, 10)}.json`;
+}
+
+/** A `data:` URL as a File (the embedded map of an import). */
+export function dataUrlToFile(dataUrl: string, name: string): File | null {
+    const m = /^data:([^;,]+);base64,(.*)$/s.exec(dataUrl);
+    if (!m) return null;
+    const bin = atob(m[2]);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new File([bytes], name, { type: m[1] });
+}
+
+function download(name: string, content: string) {
+    const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+/** The embedded map's data URL in the picked file (the server answers only its size). */
+function embeddedDataUrl(text: string): string | null {
+    try {
+        const map = (JSON.parse(text) as { map?: { kind?: string; dataUrl?: unknown } }).map;
+        return map && map.kind === "embedded" && typeof map.dataUrl === "string" ? map.dataUrl : null;
+    } catch {
+        return null;
+    }
+}
+
+export function useSectionTransfer(opts: SectionTransferOptions): { items: ToolItem[]; input: ReactNode } {
+    const t = useT();
+    const ask = useConfirm();
+    const toast = useToast();
+    const fileRef = useRef<HTMLInputElement>(null);
+    const optsRef = useRef(opts);
+    optsRef.current = opts;
+
+    const runExport = async () => {
+        const o = optsRef.current;
+        try {
+            const res = await exportRaidplanSection(o.target, o.bossKey);
+            download(exportFileName(o.bossKey), JSON.stringify(res.file, null, 2));
+            const notes = [t("raidBoard.transfer.exported", { name: o.bossName })];
+            if (res.players.converted) notes.push(t("raidBoard.transfer.players", { count: res.players.converted }));
+            if (res.players.dropped) notes.push(t("raidBoard.transfer.playersDropped", { count: res.players.dropped }));
+            if (res.mapSkipped) notes.push(t("raidBoard.transfer.mapSkipped"));
+            toast(notes.join(" "), res.mapSkipped ? "warn" : "ok");
+        } catch (err) {
+            toast(t("raidBoard.transfer.exportFailed", { error: (err as Error).message }), "err");
+        }
+    };
+
+    const confirmText = (res: RaidplanSectionImport, name: string): ReactNode => {
+        const danger: string[] = [];
+        for (const w of res.warnings) {
+            if (w.code === "version") danger.push(t("raidBoard.transfer.warnVersion", { from: versionLabel([], w.from || t("raidBoard.transfer.unknownVersion")), to: versionLabel([], w.to) }));
+            if (w.code === "boss") danger.push(t("raidBoard.transfer.warnBoss", { from: res.source.bossName || w.from }));
+        }
+        const mapNote = res.warnings.some((w) => w.code === "map_too_large") ? t("raidBoard.transfer.mapTooLarge")
+            : res.warnings.some((w) => w.code === "map_invalid") ? t("raidBoard.transfer.mapInvalid")
+                : res.map && res.map.kind === "embedded" ? t("raidBoard.transfer.mapEmbedded")
+                    : res.map && res.map.kind === "reference" ? t("raidBoard.transfer.mapReference") : "";
+        const date = res.source.exportedAt ? new Date(res.source.exportedAt).toLocaleDateString() : "–";
+        return (
+            <div className="rp-transfer-confirm">
+                <p>{t("raidBoard.transfer.confirmText", { name })}</p>
+                <p className="rp-transfer-note">{t("raidBoard.transfer.fromFile", { boss: res.source.bossName || res.source.bossKey, version: versionLabel([], res.source.gameVersion || t("raidBoard.transfer.unknownVersion")), date })}</p>
+                {danger.map((d) => <p key={d} className="rp-transfer-warn" role="alert">{d}</p>)}
+                {res.droppedRefs.length > 0 && (
+                    <>
+                        <p>{t("raidBoard.transfer.dropped", { count: res.droppedRefs.length })}</p>
+                        <ul className="rp-transfer-dropped">{res.droppedRefs.map((r) => <li key={r.ref}>{r.name || r.ref}</li>)}</ul>
+                    </>
+                )}
+                {mapNote && <p className="rp-transfer-note">{mapNote}</p>}
+            </div>
+        );
+    };
+
+    const runImport = async (file: File) => {
+        const o = optsRef.current;
+        if (file.size > MAX_IMPORT_BYTES) {
+            toast(t("raidBoard.transfer.tooLarge"), "err");
+            return;
+        }
+        let res: RaidplanSectionImport;
+        let text: string;
+        try {
+            text = await file.text();
+            res = await importRaidplanSection(o.target, o.bossKey, new Blob([text], { type: "application/json" }));
+        } catch (err) {
+            toast(t("raidBoard.transfer.readFailed", { error: (err as ApiError).message }), "err");
+            return;
+        }
+        const foreign = res.warnings.some((w) => w.code === "version" || w.code === "boss");
+        const ok = await ask({
+            title: t("raidBoard.transfer.confirmTitle", { name: o.bossName }),
+            text: confirmText(res, o.bossName),
+            action: t("raidBoard.transfer.confirmAction"),
+            tone: foreign ? "danger" : "primary",
+            icon: "raidplan",
+            actionIcon: <Upload size={14} aria-hidden />,
+        });
+        if (!ok) return;
+        const now = o;
+        now.apply(now.bossKey, res.board);
+        let mapFailed = "";
+        const dataUrl = res.map && res.map.kind === "embedded" && now.mapKey ? embeddedDataUrl(text) : null;
+        if (dataUrl && now.mapKey) {
+            try {
+                const raw = dataUrlToFile(dataUrl, `${now.bossKey}-map`);
+                if (!raw) throw new Error(t("raidBoard.transfer.mapInvalid"));
+                const prepared = await prepareMapFile(raw);
+                await uploadRaidplanMap(now.mapKey, prepared.file);
+                now.onMapChanged?.();
+            } catch (err) {
+                mapFailed = (err as Error).message;
+            }
+        }
+        if (mapFailed) toast(t("raidBoard.transfer.mapFailed", { error: mapFailed }), "warn");
+        else toast(t("raidBoard.transfer.imported", { name: now.bossName }), res.droppedRefs.length || foreign ? "warn" : "ok");
+    };
+
+    const items: ToolItem[] = [
+        {
+            id: "export",
+            label: t("raidBoard.transfer.export"),
+            icon: <Download size={14} aria-hidden />,
+            sub: opts.dirty ? t("raidBoard.transfer.exportUnsaved") : t("raidBoard.transfer.exportSub"),
+            onSelect: () => { void runExport(); },
+        },
+    ];
+    if (opts.canWrite) {
+        items.push({
+            id: "import",
+            label: t("raidBoard.transfer.import"),
+            icon: <Upload size={14} aria-hidden />,
+            sub: t("raidBoard.transfer.importSub"),
+            onSelect: () => fileRef.current?.click(),
+        });
+    }
+
+    const input = opts.canWrite ? (
+        <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            data-testid="section-import-input"
+            onChange={(e) => {
+                const file = e.target.files && e.target.files[0];
+                e.target.value = "";
+                if (file) void runImport(file);
+            }}
+        />
+    ) : null;
+
+    return { items, input };
+}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Copy, RotateCw, Search, Settings2, Trash2 } from "lucide-react";
+import { Copy, MoreHorizontal, RotateCw, Search, Settings2, Trash2 } from "lucide-react";
 import { Link, useOutletContext } from "react-router-dom";
 import {
     canAccess, createRaidplanTemplate, deleteRaidplanTemplate, duplicateRaidplanTemplate, getGameVersions, getRaidplanProfiles, getRaidplanTemplates, getSession,
@@ -37,6 +37,8 @@ import { useT } from "../../i18n";
 import BoardWorkspace from "../../components/raidplan/editor/BoardWorkspace";
 import { LibraryModal, ProfilesModal } from "../../components/raidplan/editor/ProfileModals";
 import { SaveButton, UnsavedBar, useUnsavedGuard, type SaveStateKind } from "../../components/raidplan/editor/SaveState";
+import ToolMenu from "../../components/raidplan/editor/ToolMenu";
+import { useSectionTransfer } from "../../components/raidplan/editor/SectionTransfer";
 import { applyTactic, stepsOf } from "../../lib/raidplan/steps";
 import SectionStrip from "../../components/raidplan/editor/SectionStrip";
 import type { MapRow } from "../../components/raidplan/editor/MapPanel";
@@ -565,6 +567,19 @@ function TemplateEditor({ template, canWrite, version, guilds, profiles, onProfi
         const fresh = r.templates.find((x) => x.id === tpl.id);
         if (fresh) setTpl((cur) => ({ ...cur, bossList: fresh.bossList }));
     };
+    // "Exportieren" / "Importieren" of the open section (docs/raidplan/export.md): the import lands in the draft as one undo step
+    const transfer = useSectionTransfer({
+        target: { template: tpl.id }, bossKey: selected, bossName: boss ? boss.name : selected, dirty: unsavedKeys.includes(selected), canWrite,
+        mapKey: boss && !boss.defaults ? `t/${tpl.id}/${boss.key}` : null,
+        apply: (key, b) => histEdit(key, () => b),
+        onMapChanged: () => { void reloadMaps(); },
+    });
+    const more = (
+        <ToolMenu
+            label={t("raidBoard.views.more")} icon={<MoreHorizontal size={16} aria-hidden="true" />} iconOnly align="end"
+            tip={t("raidBoard.views.more")} tipSub={t("raidBoard.transfer.exportSub")} items={transfer.items}
+        />
+    );
 
     const remove = async () => {
         if (!(await ask({ title: t("planTemplates.deleteTitle", { name: tpl.name }), text: t("planTemplates.deleteText"), action: t("raidBoard.profile.delete"), tone: "danger" }))) return;
@@ -622,8 +637,10 @@ function TemplateEditor({ template, canWrite, version, guilds, profiles, onProfi
                             <IconButton size="sm" icon={<Settings2 size={17} />} tip={t("planTemplates.details")} onClick={() => setModal("fields")} />
                             <IconButton size="sm" tone="danger" icon={<Trash2 size={17} />} tip={t("raidBoard.profile.delete")} onClick={remove} />
                             <SaveButton state={saveState} busy={saving} flash={savedFlash} onSave={save} />
+                            {more}
+                            {transfer.input}
                         </>
-                    ) : undefined}
+                    ) : more}
                 />
                 </RaidplanBoundary>
             )}
