@@ -180,14 +180,18 @@ function downsample(img, factor) {
 
 /**
  * The common frame of all directions: `height` px high (padding included), width even and just wide enough,
- * the model origin (feet) on the vertical centre line. Returns `{ width, height, scale, footX, footY, pad }`.
+ * the model origin (feet) on the vertical centre line. The origin is always inside the frame, also for models that
+ * float above it (wisps) or hang below it: the foot point has to lie in the picture (meta.json contract).
+ * Returns `{ width, height, scale, footX, footY, pad }`.
  */
 function frameFor(bounds, height, pad = 2) {
-    const span = bounds.top - bounds.bottom;
+    const top = Math.max(bounds.top, 0);
+    const bottom = Math.min(bounds.bottom, 0);
+    const span = top - bottom;
     if (!(span > 0)) throw new Error("Raster: Modell ohne sichtbare Hoehe.");
     const scale = (height - 2 * pad) / span;
     const half = Math.ceil(bounds.halfWidth * scale) + pad;
-    return { width: 2 * half, height, scale, footX: half, footY: pad + bounds.top * scale, pad };
+    return { width: 2 * half, height, scale, footX: half, footY: pad + top * scale, pad };
 }
 
 /** Renders all directions with `supersample`-fold antialiasing: `{ frame, images: [img x 8] }` at output size. */

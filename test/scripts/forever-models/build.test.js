@@ -5,6 +5,8 @@ const path = require("path");
 const build = require("../../../scripts/forever-models/build");
 const { ENCOUNTERS, NPCS } = require("../../../scripts/forever-models/creatures");
 const png = require("../../../scripts/lib/png");
+const { renderAll } = require("../../../scripts/forever-models/raster");
+const { parseMeta } = require("../../../src/stores/raidplan/raidplanModelStore");
 const { tempStoreFile } = require("../../helpers/tempStore");
 
 const { parseArgs, resolveTarget, rowsById, modelOf, textureFdid, buildMesh, meshHeight, metaFor, writeSprites, SKIN_TYPES } = build;
@@ -16,6 +18,20 @@ describe("parseArgs", () => {
         expect(() => parseArgs([])).toThrow("fehlt");
         expect(() => parseArgs(["--npc", "abc"])).toThrow("erwartet eine Zahl");
         expect(() => parseArgs(["--encounter", "1", "--npc", "2"])).toThrow("schließen sich aus");
+    });
+
+    it("writes to the cache folder, never to the live folder", () => {
+        expect(parseArgs(["--display", "1"]).out).toBe(build.OUT_DIR);
+        expect(path.relative(path.resolve(__dirname, "../../.."), build.OUT_DIR).split(path.sep)).toEqual(["data", "cache", "forever-models", "out"]);
+    });
+
+    it("keeps --height between 32 and 4096 px", () => {
+        expect(build.HEIGHT_RANGE).toEqual([32, 4096]);
+        expect(parseArgs(["--display", "1", "--height", "32"]).height).toBe("32");
+        expect(parseArgs(["--display", "1", "--height", "4096"]).height).toBe("4096");
+        expect(() => parseArgs(["--display", "1", "--height", "31"])).toThrow("32 bis 4096");
+        expect(() => parseArgs(["--display", "1", "--height", "4097"])).toThrow("32 bis 4096");
+        expect(() => parseArgs(["--display", "1", "--height", "0"])).toThrow("32 bis 4096");
     });
 
     it.each([[["--foo", "1"]], [["--npc"]], [["npc", "1"]], [["--toString", "1"]]])("rejects %j", (argv) => {
@@ -156,5 +172,48 @@ describe("metaFor and writeSprites", () => {
         expect(fs.readdirSync(dir).sort()).toEqual(["0.png", "1.png", "2.png", "3.png", "4.png", "5.png", "6.png", "7.png", "meta.json"]);
         expect(png.decode(fs.readFileSync(path.join(dir, "7.png")))).toMatchObject({ width: 2, height: 2 });
         expect(JSON.parse(fs.readFileSync(path.join(dir, "meta.json"), "utf8"))).toEqual(meta);
+    });
+
+    it("writes nothing when the upload would refuse the meta", () => {
+        const out = path.dirname(tempStoreFile("x"));
+        const bad = { ...meta, key: "mob-1", foot: { x: 102, y: 381 } };
+        expect(() => writeSprites(out, bad, [])).toThrow("meta.json von mob-1 würde beim Upload abgelehnt");
+        expect(fs.existsSync(path.join(out, "mob-1"))).toBe(false);
+    });
+});
+
+/** A cube 1 x 1 x 1 centred over the origin, its bottom `lift` above the feet. */
+function cube(lift) {
+    const corners = [];
+    for (const x of [-0.5, 0.5]) for (const y of [-0.5, 0.5]) for (const z of [0, 1]) corners.push([x, y, z + lift]);
+    const faces = [];
+    for (const axis of [0, 1, 2]) {
+        for (const v of axis === 2 ? [lift, lift + 1] : [-0.5, 0.5]) {
+            const quad = corners.map((c, i) => (c[axis] === v ? i : -1)).filter((i) => i >= 0);
+            faces.push(quad[0], quad[1], quad[3], quad[0], quad[3], quad[2]);
+        }
+    }
+    return {
+        position: new Float32Array(corners.flat()),
+        normal: new Float32Array(corners.flatMap(([x, y, z]) => [x, y, z - lift - 0.5])),
+        uv: new Float32Array(corners.length * 2),
+        draws: [{ triangles: Uint32Array.from(faces), texture: null, alphaTest: false }],
+    };
+}
+
+describe("meta.json contract with the store", () => {
+    const target = { key: "mob-1", name: null, npc: 1, encounter: null, display: 2, displaySource: "--display", standIn: true };
+    const model = { modelId: 3, fdid: 4, displayScale: 1, modelScale: 1 };
+
+    it.each([
+        ["standing on the ground", 0],
+        ["floating above the feet (wisp)", 3],
+    ])("a cube %s renders to a meta the upload accepts", (label, lift) => {
+        const mesh = cube(lift);
+        const rendered = renderAll(mesh, { height: 64, supersample: 1 });
+        const meta = metaFor({ target, model, rendered, mesh, textures: [], skipped: 0, build: "1.0.0.1" });
+        expect(parseMeta(JSON.stringify(meta))).not.toBeNull();
+        expect(meta.foot.y).toBeLessThanOrEqual(meta.size.height);
+        expect(meta.height).toBe(lift + 1);
     });
 });

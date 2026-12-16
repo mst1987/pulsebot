@@ -121,9 +121,10 @@ function parseM2(buf) {
 /**
  * Parses a .skin profile. Returns `{ triangles: Uint32Array (global vertex indices, 3 per triangle),
  * sections: [{ id, indexStart, indexCount }], batches: [{ section, material, textureCount, textureCombo }] }`.
- * `indexStart`/`indexCount` count entries of `triangles`.
+ * `indexStart`/`indexCount` count entries of `triangles`. `vertexCount` (the model's vertex count, optional) checks
+ * that every lookup entry names a real vertex — a broken file stops here instead of drawing garbage.
  */
-function parseSkin(buf) {
+function parseSkin(buf, vertexCount = Infinity) {
     if (buf.toString("latin1", 0, 4) !== "SKIN") throw new Error("Skin: Kennung SKIN fehlt.");
     checkRange(buf, 0, 44, "Skin-Kopf");
     const lookup = array(buf, 0, 4);
@@ -139,22 +140,29 @@ function parseSkin(buf) {
     for (let i = 0; i < indices.count; i++) {
         const local = buf.readUInt16LE(indices.offset + i * 2);
         if (local >= lookup.count) throw new Error(`Skin: Index ${local} ausserhalb der Vertexliste.`);
-        triangles[i] = buf.readUInt16LE(lookup.offset + local * 2);
+        const vertex = buf.readUInt16LE(lookup.offset + local * 2);
+        if (vertex >= vertexCount) throw new Error(`Skin: Vertex ${vertex} gibt es im Modell nicht (nur ${vertexCount}) - Datei kaputt oder falsches Modell.`);
+        triangles[i] = vertex;
     }
 
     const sectionList = [];
     for (let i = 0; i < sections.count; i++) {
         const p = sections.offset + i * SECTION_SIZE;
         const level = buf.readUInt16LE(p + 2);
-        // indexStart overflows 16 bits on big models: `level` holds the high part
-        sectionList.push({ id: buf.readUInt16LE(p), indexStart: buf.readUInt16LE(p + 8) + (level << 16), indexCount: buf.readUInt16LE(p + 10) });
+        // indexStart overflows 16 bits on big models: `level` holds the high part (multiplied, so no sign flip)
+        const indexStart = buf.readUInt16LE(p + 8) + level * 65536;
+        const indexCount = buf.readUInt16LE(p + 10);
+        if (indexStart + indexCount > indices.count) throw new Error(`Skin: Abschnitt ${i} (Index ${indexStart} + ${indexCount}) ragt über die Indexliste (${indices.count}) hinaus.`);
+        sectionList.push({ id: buf.readUInt16LE(p), indexStart, indexCount });
     }
 
     const batchList = [];
     for (let i = 0; i < batches.count; i++) {
         const p = batches.offset + i * BATCH_SIZE;
+        const section = buf.readUInt16LE(p + 4);
+        if (section >= sections.count) throw new Error(`Skin: Batch ${i} nennt Abschnitt ${section}, es gibt nur ${sections.count}.`);
         batchList.push({
-            section: buf.readUInt16LE(p + 4),
+            section,
             material: buf.readUInt16LE(p + 10),
             textureCount: buf.readUInt16LE(p + 14),
             textureCombo: buf.readUInt16LE(p + 16),

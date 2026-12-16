@@ -91,17 +91,20 @@ describe("readChunks", () => {
     });
 });
 
-/** A skin with a vertex lookup [5, 7, 9], indices [0, 1, 2, 2, 1, 0], two sections and one batch. */
-function skin({ badIndex = false } = {}) {
+/**
+ * A skin with a vertex lookup [5, 7, 9], indices [0, 1, 2, 2, 1, 0], two sections and one batch. `level` is the high
+ * part of the second section's start; the index list then grows to reach it (the extra indices are 0).
+ */
+function skin({ badIndex = false, level = 0, indexCount = 6 + level * 65536, batchSection = 1 } = {}) {
     const lookup = 44;
     const indices = lookup + 3 * 2;
-    const sections = indices + 6 * 2;
+    const sections = indices + indexCount * 2;
     const batches = sections + 2 * SECTION_SIZE;
     const buf = Buffer.alloc(batches + BATCH_SIZE);
     buf.write("SKIN", 0, "latin1");
     buf.writeUInt32LE(3, 4);
     buf.writeUInt32LE(lookup, 8);
-    buf.writeUInt32LE(6, 12);
+    buf.writeUInt32LE(indexCount, 12);
     buf.writeUInt32LE(indices, 16);
     buf.writeUInt32LE(2, 28);
     buf.writeUInt32LE(sections, 32);
@@ -114,10 +117,10 @@ function skin({ badIndex = false } = {}) {
     buf.writeUInt16LE(3, sections + 10);
     const second = sections + SECTION_SIZE;
     buf.writeUInt16LE(401, second);
-    buf.writeUInt16LE(1, second + 2); // high part of indexStart
+    buf.writeUInt16LE(level, second + 2); // high part of indexStart
     buf.writeUInt16LE(3, second + 8);
     buf.writeUInt16LE(3, second + 10);
-    buf.writeUInt16LE(1, batches + 4);
+    buf.writeUInt16LE(batchSection, batches + 4);
     buf.writeUInt16LE(2, batches + 10);
     buf.writeUInt16LE(1, batches + 14);
     buf.writeUInt16LE(4, batches + 16);
@@ -126,18 +129,38 @@ function skin({ badIndex = false } = {}) {
 
 describe("parseSkin", () => {
     it("maps local indices to model vertices and reads sections and batches", () => {
-        const s = parseSkin(skin());
+        const s = parseSkin(skin(), 10);
         expect([...s.triangles]).toEqual([5, 7, 9, 9, 7, 5]);
         expect(s.sections).toEqual([
             { id: 0, indexStart: 0, indexCount: 3 },
-            { id: 401, indexStart: 3 + 65536, indexCount: 3 },
+            { id: 401, indexStart: 3, indexCount: 3 },
         ]);
         expect(s.batches).toEqual([{ section: 1, material: 2, textureCount: 1, textureCombo: 4 }]);
+    });
+
+    it("adds the level as the high part of a section start on big models", () => {
+        const s = parseSkin(skin({ level: 1 }));
+        expect(s.triangles).toHaveLength(6 + 65536);
+        expect(s.sections[1]).toEqual({ id: 401, indexStart: 3 + 65536, indexCount: 3 });
     });
 
     it("rejects a wrong magic and an index outside the lookup", () => {
         expect(() => parseSkin(Buffer.alloc(44))).toThrow("SKIN fehlt");
         expect(() => parseSkin(skin({ badIndex: true }))).toThrow("ausserhalb der Vertexliste");
+    });
+
+    it("rejects lookup entries the model does not have", () => {
+        expect(() => parseSkin(skin(), 9)).toThrow("Vertex 9 gibt es im Modell nicht (nur 9)");
+    });
+
+    it("rejects sections beyond the index list, also with a high level that would flip the sign of a shift", () => {
+        expect(() => parseSkin(skin({ level: 1, indexCount: 6 }))).toThrow("Abschnitt 1 (Index 65539 + 3)");
+        // 0x8000 << 16 is negative in JavaScript; the start must stay positive and out of range
+        expect(() => parseSkin(skin({ level: 0x8000, indexCount: 6 }))).toThrow(`Index ${3 + 0x8000 * 65536} + 3`);
+    });
+
+    it("rejects a batch naming a section that does not exist", () => {
+        expect(() => parseSkin(skin({ batchSection: 2 }))).toThrow("Batch 0 nennt Abschnitt 2, es gibt nur 2");
     });
 });
 

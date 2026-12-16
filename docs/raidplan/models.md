@@ -31,6 +31,9 @@ Ids are positive integers of up to nine digits (`/^(?:boss|mob|display)-[1-9]\d{
   the top left corner. `foot.x` is always `size.width / 2`. **`foot.y` is not the bottom edge:** at 35° the part
   of the ground footprint in front of the origin projects below it, so the stage anchors a sprite at `foot`, not
   at its bottom centre (Bandalar: 228×256, foot 114 / 214.5; treant: 204×256, foot 102 / 195.6).
+- **Floating and hanging models:** the frame always contains the origin. A model drawn wholly above its origin (a
+  wisp) gets empty space down to the foot point, one wholly below it empty space up to it, so `foot` never lies
+  outside the picture.
 - **Size:** `height` in yards (model units × display scale × model scale) and `pxPerYard` let the stage scale
   sprites against each other and against the room map.
 
@@ -43,7 +46,9 @@ size { width, height }, foot { x, y }, pxPerYard, build`.
 `npm run forever:models -- (--encounter <id> | --npc <id> | --display <id>) [--display <id>] [--out <folder>]
 [--client <WoW folder>] [--product wowf] [--flavor _forever_] [--build <version>] [--height 256]`
 (`scripts/forever-models/build.js`). Output: `<out>/<key>/0.png … 7.png` and `meta.json`, by default under
-`data/raidplan-models/`.
+`data/cache/forever-models/out/`. The script never writes into the live folder `data/raidplan-models/`; sets get
+there only through the upload (below). `--height` takes 32–4096 px. Before writing, the script checks `meta.json`
+with the store's `parseMeta` and stops with the values if the server would refuse it — nothing is written then.
 
 The chain: encounter → NPC (`scripts/forever-models/creatures.js`) → display id (from `creatures.js` or
 `--display`) → wago.tools `CreatureDisplayInfo.csv` (ModelID, scale, skin textures) → `CreatureModelData.csv`
@@ -51,13 +56,33 @@ The chain: encounter → NPC (`scripts/forever-models/creatures.js`) → display
 run) → software rasterizer (`raster.js`). The CSVs are cached in `data/cache/forever-models/`.
 
 - `m2.js` reads vertices, textures, materials and texture combos of the `.m2` (chunked `MD21` or bare `MD20`) and
-  triangles, submeshes and batches of the `.skin`. Of every geoset group only its lowest variant is drawn.
+  triangles, submeshes and batches of the `.skin`. Of every geoset group only its lowest variant is drawn. A
+  `.skin` that names a vertex the `.m2` does not have, a submesh beyond the index list (the start index carries a
+  `level` × 65536 above 16 bits) or a batch with an unknown submesh stops the script with a message.
 - Texture types 11–13 take their file from the display's `TextureVariationFileDataID_0..2`.
 - Materials with blend mode above 2 (additive glows, modulated shadows) are left out (`skippedBatches`); alpha
   key and alpha blend are drawn with an alpha test at 0.5.
 - The NPC → display link is server data. The client knows it only for NPCs it has met (`creaturecache.wdb`), so
   a display nobody could prove stays `null` in `creatures.js` and the script asks for `--display`. A display given
   next to `--npc`/`--encounter` keeps the key and sets `standIn: true`.
+
+## Upload to an instance
+
+`npm run forever:models:upload -- --url <base> [--key <key>] [--dir <folder>] [--cookie <sid value>]`
+(`scripts/forever-models/upload.js`). It takes one set (`--key boss-3337`) or every model folder under `--dir`
+(default `data/cache/forever-models/out/`), checks all of them first (all PNGs `0..dirs-1` there, sizes, `meta.json`
+by `parseMeta`) and sends nothing if one is broken. Per set the PNGs go first and `meta.json` last, so the list
+names a set only once it is complete.
+
+- **Local dev instance:** start it with `DEV_AUTO_LOGIN=1` (docs/worktrees.md), then
+  `npm run forever:models:upload -- --url http://localhost:3010`. The script reads the dev session and its CSRF
+  token from `GET /api/session`; no cookie is needed.
+- **Any other instance (prod):** sign in as a Super-Admin in the browser, copy the value of the `sid` cookie
+  (developer tools → Application → Cookies) and pass it as `--cookie <value>` (`sid=<value>` works too). The
+  script sends it only to `--url` and never prints or stores it. Never commit it, never paste it into an issue or
+  a chat; sign out afterwards if it went anywhere else.
+- The account must be a full admin (`user.isAdmin`), else the script stops before the first upload. Server errors
+  come back as `<key>/<file>: <status> <code>: <message>`.
 
 ## Store and routes
 
@@ -99,6 +124,8 @@ The treant is not in the catalog; the stage adds it once it lists adds.
 
 - `test/scripts/forever-models/`: the parser against hand-built `MD20`/`MD21` and `.skin` buffers, the
   rasterizer with a unit cube (directions, frame, foot point, alpha test, downsampling), the build steps without
-  client or network.
+  client or network, the `meta.json` contract with the store (cube on the ground and floating through
+  `renderAll` → `metaFor` → `parseMeta`), and `upload.test.js` with a mocked `fetch` (login, headers, order,
+  error texts, cookie and CSRF token never in the output).
 - `test/stores/raidplan/raidplanModelStore.test.js`, `test/web/apiRoutes/raidplan/raidplanModels.test.js`, the
   `rp-model` cases of `pageRoutes.test.js` and `serverRoutes.test.js`.

@@ -1,6 +1,7 @@
 // Renders boss and add models of WoW Forever from the locally installed client into sprites for the raid plan
-// stage: 8 view directions as PNG plus meta.json under <out>/<key>/ (default data/raidplan-models/, git-ignored:
-// the pictures are made from Blizzard's files and never go into the repo). The client is only read.
+// stage: 8 view directions as PNG plus meta.json under <out>/<key>/ (default data/cache/forever-models/out/, git-ignored:
+// the pictures are made from Blizzard's files and never go into the repo). The client is only read. upload.js brings a
+// finished folder to an instance through the admin API; this script never writes the live folder data/raidplan-models/.
 //
 // Chain: NPC -> display id (scripts/forever-models/creatures.js, or --display) -> wago.tools CreatureDisplayInfo.csv
 // (ModelID, scale, skin textures) -> CreatureModelData.csv (M2 FileDataID, ModelScale) -> .m2 + .skin + BLP textures
@@ -20,10 +21,14 @@ const png = require("../lib/png");
 const { parseM2, parseSkin, pickGeosets, BLEND } = require("./m2");
 const { renderAll, DIRECTIONS, ELEVATION } = require("./raster");
 const { ENCOUNTERS, NPCS } = require("./creatures");
+const { parseMeta } = require("../../src/stores/raidplan/raidplanModelStore");
 
 const ROOT = path.resolve(__dirname, "../..");
 const CACHE_DIR = path.join(ROOT, "data", "cache", "forever-models");
+const OUT_DIR = path.join(CACHE_DIR, "out");
 const HEIGHT = 256;
+/** Sprite height in px: below 32 nothing is left to see, above 4096 the store refuses the size. */
+const HEIGHT_RANGE = [32, 4096];
 
 // M2Texture types that take their file from CreatureDisplayInfo (wowdev "M2#Textures": 11-13 = monster skin 1-3).
 const SKIN_TYPES = { 11: 0, 12: 1, 13: 2 };
@@ -32,14 +37,14 @@ const DEFAULTS = {
     npc: "",
     display: "",
     encounter: "",
-    out: path.join(ROOT, "data", "raidplan-models"),
+    out: OUT_DIR,
     client: "D:/Spiele/World of Warcraft",
     product: "wowf",
     flavor: "_forever_",
     build: "", // wago build of the CSVs; empty = the client's build, looked up in the wago build list
     height: String(HEIGHT),
 };
-const USAGE = "Aufruf: node scripts/forever-models/build.js (--encounter <WCL-Encounter> | --npc <NPC-ID> | --display <Display-ID>) [--display <Display-ID>] [--out <ordner>] [--client <WoW-Ordner>] [--product wowf] [--flavor _forever_] [--build <version>] [--height 256]";
+const USAGE = "Aufruf: node scripts/forever-models/build.js (--encounter <WCL-Encounter> | --npc <NPC-ID> | --display <Display-ID>) [--display <Display-ID>] [--out <ordner>] [--client <WoW-Ordner>] [--product wowf] [--flavor _forever_] [--build <version>] [--height <32-4096, Standard 256>]";
 
 function parseArgs(argv) {
     const opts = { ...DEFAULTS };
@@ -51,6 +56,8 @@ function parseArgs(argv) {
     for (const k of ["npc", "display", "encounter", "height"]) {
         if (opts[k] !== "" && !/^\d{1,9}$/.test(opts[k])) throw new Error(`--${k} erwartet eine Zahl, nicht "${opts[k]}".`);
     }
+    const height = Number(opts.height);
+    if (height < HEIGHT_RANGE[0] || height > HEIGHT_RANGE[1]) throw new Error(`--height erwartet ${HEIGHT_RANGE[0]} bis ${HEIGHT_RANGE[1]} px, nicht ${opts.height}.`);
     if (opts.encounter && opts.npc) throw new Error(`--encounter und --npc schließen sich aus.\n${USAGE}`);
     if (!opts.encounter && !opts.npc && !opts.display) throw new Error(`Eines von --encounter, --npc oder --display fehlt.\n${USAGE}`);
     return opts;
@@ -177,8 +184,16 @@ function metaFor({ target, model, rendered, mesh, textures, skipped, build }) {
     };
 }
 
-/** Writes `<out>/<key>/<dir>.png` and `meta.json`; returns the folder. */
+/**
+ * Writes `<out>/<key>/<dir>.png` and `meta.json`; returns the folder. The meta is checked first with the store's own
+ * check, so a set the upload would refuse (foot point outside the picture, size, height) is never written.
+ */
 function writeSprites(out, meta, images) {
+    if (!parseMeta(JSON.stringify(meta))) {
+        const size = meta.size || {};
+        const foot = meta.foot || {};
+        throw new Error(`meta.json von ${meta.key} würde beim Upload abgelehnt (Höhe ${meta.height} yd, Bild ${size.width}x${size.height} px, Fußpunkt ${foot.x}/${foot.y}) - nichts geschrieben.`);
+    }
     const dir = path.join(out, meta.key);
     fs.mkdirSync(dir, { recursive: true });
     images.forEach((img, i) => fs.writeFileSync(path.join(dir, `${i}.png`), png.encode(img)));
@@ -225,7 +240,7 @@ async function main(argv = process.argv.slice(2), { log = console.log, fetchImpl
         const keys = loadKeys(casc, opts, log);
         const m2 = parseM2(readOrThrow(casc, model.fdid, keys, "Modell"));
         if (!m2.skinFdids.length) throw new Error(`Modell ${model.fdid} nennt keine .skin-Datei.`);
-        const skin = parseSkin(readOrThrow(casc, m2.skinFdids[0], keys, "Skin"));
+        const skin = parseSkin(readOrThrow(casc, m2.skinFdids[0], keys, "Skin"), m2.vertices.count);
         const cache = new Map();
         const loadTexture = (fdid) => {
             if (!cache.has(fdid)) {
@@ -253,4 +268,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { parseArgs, resolveTarget, rowsById, modelOf, textureFdid, buildMesh, meshHeight, metaFor, writeSprites, main, SKIN_TYPES };
+module.exports = { OUT_DIR, HEIGHT_RANGE, parseArgs, resolveTarget, rowsById, modelOf, textureFdid, buildMesh, meshHeight, metaFor, writeSprites, main, SKIN_TYPES };

@@ -71,6 +71,20 @@ describe("screenBounds and frameFor", () => {
         expect(f.width).toBe(2 * (Math.ceil(0.5 * f.scale) + 2));
     });
 
+    it("keeps the feet in the picture for a model floating above them", () => {
+        // a wisp: every part 3..5 above the origin
+        const f = frameFor({ halfWidth: 0.5, top: 5, bottom: 3 }, 256);
+        expect(f.scale).toBeCloseTo(252 / 5, 6);
+        expect(f.footY).toBeCloseTo(254, 6);
+        expect(f.footY).toBeLessThanOrEqual(f.height);
+    });
+
+    it("keeps the feet in the picture for a model hanging below them", () => {
+        const f = frameFor({ halfWidth: 0.5, top: -1, bottom: -3 }, 256);
+        expect(f.scale).toBeCloseTo(252 / 3, 6);
+        expect(f.footY).toBe(2);
+    });
+
     it("rejects a flat model", () => {
         expect(() => frameFor({ halfWidth: 1, top: 0, bottom: 0 }, 256)).toThrow("ohne sichtbare");
     });
