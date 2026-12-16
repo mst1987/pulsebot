@@ -266,10 +266,25 @@ function suggestedCodes(event, edition) {
 }
 
 /**
+ * Whether a list of a raid group is on the group's posted card. The card shows every list it read when it
+ * was last posted or refreshed; a list created or linked after that is not on it yet. A refresh of the card
+ * (status job, "Who is missing?") reads every list and stores its count, so a count read after the list was
+ * saved means the card shows it. A card without `postedAt` (older records) counts as showing every list.
+ */
+function onGroupCard(sr, card) {
+    if (!card) return false;
+    const created = Number(sr.createdAt) || 0;
+    const postedAt = Number(card.postedAt) || 0;
+    if (!postedAt || created <= postedAt) return true;
+    return Boolean(sr.status && Number(sr.status.checkedAt) >= created);
+}
+
+/**
  * The event's raid group (#811) with each raid's softres state, for the softres dialog that works for any
  * raid of the group: `softres` null without a list (a record holding only the group's card has no `url` and
- * is no list), else its short form, links and whether the group's card is posted (the card's ids sit at one
- * raid of the group, every list of it is on that card); `softresSuggested` the raid's preselected instances.
+ * is no list), else its short form and links; `posted` whether this list is on the group's card
+ * (onGroupCard), `postedChannelId`/`postedMessageId`/`postedMessage` the card itself (its ids sit at one raid
+ * of the group, posting from any raid edits it); `softresSuggested` the raid's preselected instances.
  * The raids of a group share server, category and version (raidGroup.addRaid): whoever may edit this raid's
  * list may edit theirs, so they get the same fields as `eventSoftres` - never the admin token on its own.
  */
@@ -288,7 +303,7 @@ function raidGroupPart(stored, edition) {
                 softres: sr && sr.url ? {
                     url: sr.url, editUrl: sr.editUrl || "", edition: sr.edition || "",
                     instances: sr.instances || [], amount: Number(sr.amount) || 0, hardReserveCount: Number(sr.hardReserveCount) || 0,
-                    posted: !!card,
+                    posted: onGroupCard(sr, card),
                     postedChannelId: card ? card.postedChannelId : "",
                     postedMessageId: card ? card.postedMessageId : "",
                     postedMessage: card ? card.postedMessage || "" : "",
@@ -601,6 +616,6 @@ module.exports = {
     // only for the tests: not part of the module's API
     _internal: {
         findEvent, setupPart, attendancePart, ownEventPart, softresPart, logsPart, eventMeta, playerSummariesPart,
-        manageState, raidplanSwitchedOn, setupPostState, forRaider, roleTargetsOf, raidGroupPart,
+        manageState, raidplanSwitchedOn, setupPostState, forRaider, roleTargetsOf, raidGroupPart, onGroupCard,
     },
 };

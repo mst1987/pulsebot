@@ -36,11 +36,15 @@ type SoftresDraft = {
     protection: boolean;
 };
 
-// The list as the post tab shows it - the raid's own `eventSoftres` or a group raid's entry.
+// The list as the post tab shows it - the raid's own `eventSoftres` or a group raid's entry
+// (`posted`: the list is on the group's card).
 type ListState = {
     url: string; editUrl: string; instances: unknown[]; amount: number; hardReserveCount: number;
-    postedChannelId?: string; postedMessageId?: string; postedMessage?: string;
+    postedChannelId?: string; postedMessageId?: string; postedMessage?: string; posted?: boolean;
 } | null;
+
+// A raid title longer than this is cut in the switch; its option then names it in full as tooltip.
+const LONG_TITLE = 14;
 
 // A softres list is single-edition: checking an instance of another edition
 // drops the others.
@@ -189,11 +193,19 @@ export default function SoftresModal({ ctx, open, onClose }: { ctx: RaidCtx; ope
         const raids = data.raidGroup?.raids || [];
         return raids.length > 1 ? raids : [];
     }, [data.raidGroup]);
+    // A raid's list. In a group always the group's entry, the page's own raid too: it carries the
+    // group card's ids and text and whether the list is on it. Outside a group the raid's own record.
+    const listOf = (id: string): ListState => {
+        const r = groupRaids.find((x) => x.id === id);
+        return r ? (r.softres || null) : (id === eventId ? data.eventSoftres : null);
+    };
+
     const [raidId, setRaidId] = useState(eventId);
-    const groupRaid = groupRaids.find((r) => r.id === raidId) || null;
-    const own = raidId === eventId;
-    const so: ListState = own ? data.eventSoftres : (groupRaid?.softres || null);
-    const suggested = own ? (data.softresSuggested || []) : (groupRaid?.softresSuggested || []);
+    // A raid picked before the group changed under the open dialog is no target any more.
+    const effectiveId = raidId === eventId || groupRaids.some((r) => r.id === raidId) ? raidId : eventId;
+    const groupRaid = groupRaids.find((r) => r.id === effectiveId) || null;
+    const so = listOf(effectiveId);
+    const suggested = groupRaid ? (groupRaid.softresSuggested || []) : (data.softresSuggested || []);
     const raidTitle = groupRaid?.title || ev.title;
 
     const [mode, setMode] = useState<Mode>(so?.url ? "post" : "create");
@@ -205,17 +217,27 @@ export default function SoftresModal({ ctx, open, onClose }: { ctx: RaidCtx; ope
     const [softresEditUrl, setSoftresEditUrl] = useState(so?.editUrl || "");
     const [message, setMessage] = useState(so?.postedMessage || "");
 
-    // Another raid: its own list, its own tab to start on, its own links.
-    const pickRaid = (id: string) => {
-        if (id === raidId) return;
-        const r = groupRaids.find((x) => x.id === id);
-        const next: ListState = id === eventId ? data.eventSoftres : (r?.softres || null);
+    // A raid: its own list, its own tab to start on, its own links.
+    const startOn = (id: string) => {
+        const next = listOf(id);
         setRaidId(id);
         setMode(next?.url ? "post" : "create");
         setSoftresUrl(next?.url || "");
         setSoftresEditUrl(next?.editUrl || "");
         setMessage(next?.postedMessage || "");
     };
+    const pickRaid = (id: string) => { if (id !== effectiveId) startOn(id); };
+
+    // The dialog stays mounted while the page moves to another raid: every opening, every other
+    // page raid and a picked raid that left the group start over on the page's raid.
+    const openKey = open ? eventId : "";
+    const [seenKey, setSeenKey] = useState(openKey);
+    if (seenKey !== openKey) {
+        setSeenKey(openKey);
+        if (openKey) startOn(openKey);
+    } else if (effectiveId !== raidId) {
+        startOn(eventId);
+    }
 
     const run: Run = async (fn, after) => {
         setBusy(true);
@@ -232,14 +254,18 @@ export default function SoftresModal({ ctx, open, onClose }: { ctx: RaidCtx; ope
 
     const saveLink = (e: React.FormEvent) => {
         e.preventDefault();
-        run(() => linkSoftres({ event: raidId, softresUrl, softresEditUrl }), () => setMode("post"));
+        run(() => linkSoftres({ event: effectiveId, softresUrl, softresEditUrl }), () => setMode("post"));
     };
     const post = (e: React.FormEvent) => {
         e.preventDefault();
-        run(() => postRaidSoftres({ event: raidId, message }));
+        // An untouched text goes as "no message": the server keeps the card's own (a group's shared one).
+        const changed = message !== (so?.postedMessage || "");
+        run(() => postRaidSoftres({ event: effectiveId, message: changed ? message : undefined }));
     };
 
+    // The card in the channel (a group's: the shared one); `onCard` = this list is on it.
     const posted = !!(so?.postedChannelId && so?.postedMessageId);
+    const onCard = posted && so?.posted !== false;
     const channel = ev.channelName || ev.channelId;
     const modes = [
         ...(so?.url ? [{ value: "post" as Mode, label: t("raidModals.softres.modePost") }] : []),
@@ -273,13 +299,17 @@ export default function SoftresModal({ ctx, open, onClose }: { ctx: RaidCtx; ope
         >
             <div className="rd-dlg-stack">
                 {groupRaids.length > 0 && (
-                    <div className="field">
+                    <div className="field rd-raid-pick">
                         <label className="tipped" data-tip={t("raidModals.softres.raidPick")} data-tip-sub={t("raidModals.softres.raidPickTip")}>
                             {t("raidModals.softres.raidPick")}
                         </label>
+                        {/* one tile per raid, wrapping into even rows: no raid is ever cut off */}
                         <Segment<string>
-                            ariaLabel={t("raidModals.softres.raidPick")} value={raidId} onChange={pickRaid}
-                            options={groupRaids.map((r) => ({ value: r.id, label: t("raidModals.softres.raidOption", { index: r.index, title: r.title }) }))}
+                            ariaLabel={t("raidModals.softres.raidPick")} value={effectiveId} onChange={pickRaid}
+                            options={groupRaids.map((r) => {
+                                const label = t("raidModals.softres.raidOption", { index: r.index, title: r.title });
+                                return { value: r.id, label, tip: r.title.length > LONG_TITLE ? label : undefined };
+                            })}
                         />
                     </div>
                 )}
@@ -291,7 +321,7 @@ export default function SoftresModal({ ctx, open, onClose }: { ctx: RaidCtx; ope
                 )}
                 {mode === "create" && !noEdition && (
                     <CreateForm
-                        key={raidId} raidId={raidId} suggested={suggested} catalogue={softresCatalogue} edition={softresEdition}
+                        key={effectiveId} raidId={effectiveId} suggested={suggested} catalogue={softresCatalogue} edition={softresEdition}
                         run={run} onReady={setCanCreate} onCreated={() => setMode("post")}
                     />
                 )}
@@ -317,7 +347,9 @@ export default function SoftresModal({ ctx, open, onClose }: { ctx: RaidCtx; ope
                                 <b>{t("raidModals.softres.instances", { count: (so.instances || []).length })} · {t("raidModals.softres.perPlayer", { count: so.amount || 1 })}</b>
                                 <span className="rd-muted">{so.hardReserveCount ? t("raidModals.softres.hardCount", { count: so.hardReserveCount }) : t("raidModals.softres.noHard")}</span>
                             </span>
-                            {posted ? <Badge tone="ok">{t("raidModals.shared.posted")}</Badge> : <Badge tone="mid">{t("raidModals.shared.notPosted")}</Badge>}
+                            {onCard
+                                ? <Badge tone="ok">{t("raidModals.shared.posted")}</Badge>
+                                : <Badge tone="mid">{t(posted ? "raidModals.softres.notOnCard" : "raidModals.shared.notPosted")}</Badge>}
                             <a className="ibtn sm" href={so.url} target="_blank" rel="noopener noreferrer" data-tip={t("raidModals.softres.viewList")} aria-label={t("raidModals.softres.viewList")}><ExternalIcon /></a>
                             {so.editUrl && <a className="ibtn sm" href={so.editUrl} target="_blank" rel="noopener noreferrer" data-tip={t("raidModals.softres.editList")} data-tip-sub={t("raidModals.softres.editListSub")} aria-label={t("raidModals.softres.editList")}><WowIcon name="tasks" size={20} /></a>}
                         </div>

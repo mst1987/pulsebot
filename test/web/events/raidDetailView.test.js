@@ -412,6 +412,26 @@ describe("web/events/raidDetailView parts", () => {
             expect(part.raids[1].softres).toMatchObject({ posted: false, postedChannelId: "", postedMessageId: "" });
         });
 
+        it("onGroupCard: a list made after the card's last post is not on it until a refresh read it", () => {
+            const card = { postedChannelId: "c1", postedMessageId: "m1", postedAt: 1000 };
+            expect(_internal.onGroupCard({ createdAt: 500 }, null)).toBe(false);
+            expect(_internal.onGroupCard({ createdAt: 500 }, card)).toBe(true);
+            expect(_internal.onGroupCard({ createdAt: 2000 }, card)).toBe(false);
+            expect(_internal.onGroupCard({ createdAt: 2000, status: { checkedAt: 1500 } }, card)).toBe(false);
+            expect(_internal.onGroupCard({ createdAt: 2000, status: { checkedAt: 2500 } }, card)).toBe(true);
+            // older cards without postedAt: trust the card
+            expect(_internal.onGroupCard({ createdAt: 2000 }, { postedChannelId: "c1", postedMessageId: "m1" })).toBe(true);
+        });
+
+        it("marks a fresh list of the group as not on the card yet", () => {
+            getEventSoftres.mockImplementation((id) => (id === "eh-p"
+                ? { url: "https://softres.it/raid/a", createdAt: 100, postedChannelId: "c1", postedMessageId: "m1", postedAt: 1000 }
+                : { url: "https://softres.it/raid/b", createdAt: 2000 }));
+            const part = _internal.raidGroupPart(primary, "tbc");
+            expect(part.raids[0].softres.posted).toBe(true);
+            expect(part.raids[1].softres).toMatchObject({ posted: false, postedChannelId: "c1", postedMessageId: "m1" });
+        });
+
         it("leaves a raider of each raid's list only the link and its short form", () => {
             const payload = {
                 event: {}, ownSignups: null,

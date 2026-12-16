@@ -1,6 +1,7 @@
 // "Softres" (SoftresModal) in a raid group (#811): a switch on top picks the
 // raid the dialog works for, head and create button name it, and every call
 // goes out with that raid's id. A single raid keeps the old dialog.
+import { useState } from "react";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -43,6 +44,25 @@ function ctx(over: Partial<RaidDetailData> = {}): RaidCtx {
         ...over,
     } as unknown as RaidDetailData;
     return { data, eventId: "e1", onChanged: vi.fn(), openModal: vi.fn(), openPlayer: vi.fn() };
+}
+
+const LIST = {
+    url: "https://softres.it/raid/r2", editUrl: "https://softres.it/raid/r2?adminToken=x", edition: "tbc",
+    instances: ["gruul"], amount: 2, hardReserveCount: 0,
+    posted: true, postedChannelId: "c1", postedMessageId: "m1", postedMessage: "",
+};
+
+/** Holds the dialog like the page does: the ctx can change and the dialog can close and open again. */
+function Harness({ first, next }: { first: RaidCtx; next: RaidCtx }) {
+    const [c, setC] = useState(first);
+    const [open, setOpen] = useState(true);
+    return (
+        <>
+            <button type="button" onClick={() => setC(next)}>swap</button>
+            <button type="button" onClick={() => setOpen(o => !o)}>toggle</button>
+            <SoftresModal ctx={c} open={open} onClose={vi.fn()} />
+        </>
+    );
 }
 
 const raidSwitch = () => screen.getByRole("radiogroup", { name: t("raidModals.softres.raidPick") });
@@ -110,7 +130,74 @@ describe("SoftresModal in a raid group (#811)", () => {
         expect(screen.getByText(t("raidModals.shared.posted"))).toBeInTheDocument();
 
         await user.click(screen.getByRole("button", { name: t("raidModals.shared.updateMessage") }));
-        await waitFor(() => expect(api.postRaidSoftres).toHaveBeenCalledWith({ event: "e2", message: "" }));
+        // an unchanged text goes out as no message: the card keeps its own text
+        await waitFor(() => expect(api.postRaidSoftres).toHaveBeenCalledTimes(1));
+        const sentBody = vi.mocked(api.postRaidSoftres).mock.calls[0][0] as { event: string; message?: string };
+        expect(sentBody.event).toBe("e2");
+        expect(sentBody.message).toBeUndefined();
+    });
+
+    it("sends a changed text along", async () => {
+        const user = userEvent.setup();
+        const second = { softres: { ...LIST, postedMessage: "Bitte bis Mittwoch" } };
+        renderPage(<SoftresModal ctx={ctx({ raidGroup: group(second) })} open onClose={vi.fn()} />);
+        await user.click(screen.getByRole("radio", { name: "Raid 2 · Mittwoch-Kara 2" }));
+        const box = screen.getByDisplayValue("Bitte bis Mittwoch");
+        await user.clear(box);
+        await user.type(box, "Neu");
+        await user.click(screen.getByRole("button", { name: t("raidModals.shared.updateMessage") }));
+        await waitFor(() => expect(api.postRaidSoftres).toHaveBeenCalledWith({ event: "e2", message: "Neu" }));
+    });
+
+    it("marks a list that is not on the group card yet", async () => {
+        const user = userEvent.setup();
+        const second = { softres: { ...LIST, posted: false } };
+        renderPage(<SoftresModal ctx={ctx({ raidGroup: group(second) })} open onClose={vi.fn()} />);
+        await user.click(screen.getByRole("radio", { name: "Raid 2 · Mittwoch-Kara 2" }));
+        expect(screen.getByText(t("raidModals.softres.notOnCard"))).toBeInTheDocument();
+        expect(screen.queryByText(t("raidModals.shared.posted"))).not.toBeInTheDocument();
+    });
+
+    it("the page's own raid reads its list from the group, not from the single-raid field", () => {
+        const first = raid({ softresSuggested: ["kara"], softres: { ...LIST, url: "https://softres.it/raid/r1" } });
+        const g: RaidGroup = { ...group(), raids: [first, group().raids[1]] };
+        renderPage(<SoftresModal ctx={ctx({ raidGroup: g, eventSoftres: null })} open onClose={vi.fn()} />);
+        expect(screen.getByRole("link", { name: t("raidModals.softres.viewList") })).toHaveAttribute("href", "https://softres.it/raid/r1");
+    });
+
+    it("falls back to the page's raid when the chosen raid leaves the group", async () => {
+        const user = userEvent.setup();
+        const c = ctx();
+        const alone: RaidGroup = { ...group(), count: 1, raids: [group().raids[0], raid({ id: "e3", title: "Andere", index: 2 })] };
+        renderPage(<Harness first={c} next={{ ...c, data: { ...c.data, raidGroup: alone } as RaidDetailData }} />);
+        await user.click(screen.getByRole("radio", { name: "Raid 2 · Mittwoch-Kara 2" }));
+        await user.click(screen.getByRole("button", { name: "swap" }));
+
+        expect(screen.getByRole("radio", { name: "Raid 1 · Mittwoch-Kara" })).toHaveAttribute("aria-checked", "true");
+        await user.click(screen.getByRole("button", { name: t("raidModals.softres.createFor", { index: 1 }) }));
+        await waitFor(() => expect(api.createSoftres).toHaveBeenCalledWith(expect.objectContaining({ event: "e1" })));
+    });
+
+    it("opens again on the page's raid after it was closed on raid 2", async () => {
+        const user = userEvent.setup();
+        const c = ctx();
+        renderPage(<Harness first={c} next={c} />);
+        await user.click(screen.getByRole("radio", { name: "Raid 2 · Mittwoch-Kara 2" }));
+        await user.click(screen.getByRole("button", { name: "toggle" }));
+        await user.click(screen.getByRole("button", { name: "toggle" }));
+        expect(screen.getByRole("radio", { name: "Raid 1 · Mittwoch-Kara" })).toHaveAttribute("aria-checked", "true");
+        expect(screen.getByText(t("raidModals.softres.titleRaid", { index: 1 }))).toBeInTheDocument();
+    });
+
+    it("five raids with long titles: every raid is reachable and the long title sits in a tooltip", () => {
+        const long = "Donnerstag-Schlangenschrein-und-Festung";
+        const raids = [1, 2, 3, 4, 5].map(i => raid({ id: `e${i}`, index: i, title: i === 1 ? "Mittwoch-Kara" : `${long} ${i}` }));
+        const g: RaidGroup = { id: "g1", primaryId: "e1", count: 5, places: 50, raids };
+        const { container } = renderPage(<SoftresModal ctx={ctx({ raidGroup: g })} open onClose={vi.fn()} />);
+        expect(screen.getAllByRole("radio", { name: /^Raid \d · / })).toHaveLength(5);
+        expect(raidSwitch().closest(".rd-raid-pick") ?? container.querySelector(".rd-raid-pick .seg")).not.toBeNull();
+        expect(screen.getByRole("radio", { name: `Raid 5 · ${long} 5` })).toHaveAttribute("data-tip", `Raid 5 · ${long} 5`);
+        expect(screen.getByRole("radio", { name: "Raid 1 · Mittwoch-Kara" })).not.toHaveAttribute("data-tip");
     });
 
     it("a single raid has no raid switch and the plain head", () => {

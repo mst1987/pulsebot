@@ -244,6 +244,21 @@ a.rd-item-name:hover { text-decoration: underline; }
 
 /* ---- dialog bodies ---- */
 .rd-dlg-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+/* The raid switch of a raid group (#811): a tile per raid that wraps into even rows instead of
+   running out of the dialog; a long title is cut (the option names it in full as tooltip). The
+   stack's gap is the only space to the tabs below. */
+.rd-raid-pick { margin: 0; min-width: 0; }
+.rd-raid-pick .seg {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px;
+    border: 0; border-radius: 0; overflow: visible; background: none;
+}
+.rd-raid-pick .seg-opt {
+    display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: center;
+    line-height: calc(var(--ctl-h-sm) - 2px);
+    border: 1px solid var(--line); border-radius: var(--ctl-radius); background: var(--panel2);
+}
+.rd-raid-pick .seg-opt + .seg-opt { border-left: 1px solid var(--line); }
+.rd-raid-pick .seg-opt.active { border-color: var(--accent); background: var(--accent-soft); }
 .rd-dlg-sec { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
 .rd-sec-kicker { margin-bottom: 8px; }
 .rd-form { display: flex; flex-direction: column; gap: 14px; min-width: 0; }

@@ -209,6 +209,7 @@
         "raidOption": "Raid {index} · {title}",
         "titleRaid": "Softres-Liste · Raid {index}",
         "createFor": "Liste für Raid {index} anlegen",
+        "notOnCard": "noch nicht auf der Karte",
         "noEdition": "Für die Spielversion dieses Events ist keine Softres-Edition eingerichtet (Einstellungen → Spielversion). Eine vorhandene Liste lässt sich unter „Link eintragen“ verknüpfen.",
         "off": "Softres ist für die Spielversion dieses Events ausgeschaltet (Einstellungen → Spielversion). Eine vorhandene Liste lässt sich unter „Link eintragen“ verknüpfen."
     }

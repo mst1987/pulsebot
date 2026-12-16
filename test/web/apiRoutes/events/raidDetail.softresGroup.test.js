@@ -48,6 +48,15 @@ jest.mock("../../../../src/stores/events/eventSoftresStore", () => ({
     ...jest.requireActual("../../../../src/stores/events/eventSoftresStore"),
     saveEventSoftres: jest.fn(() => ({})),
     setEventSoftresLink: jest.fn(() => ({})),
+    getEventSoftres: jest.fn(() => null),
+}));
+jest.mock("../../../../src/services/events/raidEventGroups", () => ({
+    ...jest.requireActual("../../../../src/services/events/raidEventGroups"),
+    loadEventGroups: jest.fn(async () => ({ groups: [{ categoryId: "catB", events: [{ id: "eh-p", title: "Karazhan", channelId: "chB" }, { id: "eh-s", title: "Karazhan 2", channelId: "chB" }] }] })),
+}));
+jest.mock("../../../../src/services/loot/softresStatus", () => ({
+    ...jest.requireActual("../../../../src/services/loot/softresStatus"),
+    postSoftresCard: jest.fn(async () => ({ edited: true, group: true })),
 }));
 jest.mock("../../../../src/utils/loot/softres", () => ({
     ...jest.requireActual("../../../../src/utils/loot/softres"),
@@ -57,6 +66,7 @@ jest.mock("../../../../src/utils/loot/softres", () => ({
 
 const softres = require("../../../../src/utils/loot/softres");
 const softresStore = require("../../../../src/stores/events/eventSoftresStore");
+const { postSoftresCard } = require("../../../../src/services/loot/softresStatus");
 const { emptyAccess } = require("../../../../src/config/permissions");
 
 const { post } = routerClient(require("../../../../src/web/apiRoutes/events/raidDetail"));
@@ -100,6 +110,30 @@ describe("POST /api/raids/softres for a raid of a group (#811)", () => {
         expect(["not_found", "other_server"]).toContain(sent(res).error.code);
         expect(softres.createRaid).not.toHaveBeenCalled();
         expect(softresStore.saveEventSoftres).not.toHaveBeenCalled();
+    });
+});
+
+describe("POST /api/raids/post-softres from a further raid of a group (#811)", () => {
+    beforeEach(() => {
+        softresStore.getEventSoftres.mockImplementation((id) => (id === "eh-s" ? { url: "https://softres.it/raid/b" } : null));
+    });
+
+    it("leaves the shared card's text alone when the dialog sends no message", async () => {
+        const res = await post("/api/raids/post-softres", { event: "eh-s" });
+        expect(status(res)).toBe(200);
+        expect(sent(res).data).toMatchObject({ group: true });
+        expect(postSoftresCard).toHaveBeenCalledWith(expect.objectContaining({ eventId: "eh-s", message: undefined }));
+    });
+
+    it("passes a changed text on", async () => {
+        await post("/api/raids/post-softres", { event: "eh-s", message: "Neu" });
+        expect(postSoftresCard).toHaveBeenCalledWith(expect.objectContaining({ eventId: "eh-s", message: "Neu" }));
+    });
+
+    it("refuses a raid of another server before the card is touched", async () => {
+        const res = await post("/api/raids/post-softres", { event: "eh-a" });
+        expect([403, 404]).toContain(status(res));
+        expect(postSoftresCard).not.toHaveBeenCalled();
     });
 });
 

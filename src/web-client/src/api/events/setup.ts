@@ -297,7 +297,11 @@ export type RaidGroupRaid = {
     softresSuggested?: string[];
 };
 
-/** A group raid's softres list (#811); `posted` = the group's one card is in the channel. */
+/**
+ * A group raid's softres list (#811). `postedChannelId`/`postedMessageId`/`postedMessage` = the group's one
+ * card (empty while there is none); `posted` = this list is on that card (false for a list made after the
+ * card's last post until a post or refresh puts it there).
+ */
 export type RaidGroupSoftres = {
     url: string; editUrl: string; edition: string; instances: unknown[]; amount: number; hardReserveCount: number;
     posted: boolean; postedChannelId: string; postedMessageId: string; postedMessage: string;
