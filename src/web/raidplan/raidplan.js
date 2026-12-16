@@ -276,7 +276,9 @@ function editorView(event, { canWrite, canWriteLibrary = false, me = "" }) {
         rosterSource: event.rosterSource || null,
         // the server whose library (profiles, templates) the editor shows: its writes name it (#945)
         libraryGuildId: planServer(event),
-        profiles: visibleRows(profileStore.listProfiles(planServer(event)), (p) => p.versionId),
+        // the shipped boss guides only for their own version: a TBC plan does not list the Forever ones
+        profiles: visibleRows(profileStore.listProfiles(planServer(event)), (p) => p.versionId)
+            .filter((p) => !p.builtin || p.versionId === planVersion(event)),
         templates: templatesFor(event, { allVersions: true }).map(templateSummary),
         catalog: catalogFor(planVersion(event)),
         limits: { ...store.LIMITS, profileName: profileStore.LIMITS.name, profileCategory: profileStore.LIMITS.category },

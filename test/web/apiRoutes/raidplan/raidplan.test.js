@@ -380,9 +380,9 @@ describe("tactic profiles", () => {
     it("creates, lists, renames and deletes", async () => {
         const created = body(await call(route.postProfile, ORGA, { name: "Tanks", category: "Tank", targets: [{ title: "MT" }] }));
         expect(created.profile).toMatchObject({ name: "Tanks", category: "Tank" });
-        expect(created.categories).toEqual(["Tank"]);
+        expect(created.categories).toEqual(expect.arrayContaining(["Tank"]));
         const list = body(await call(route.getProfiles, READER));
-        expect(list.profiles).toHaveLength(1);
+        expect(list.profiles.filter((p) => !p.builtin)).toHaveLength(1);
         const renamed = body(await call(route.patchProfile, ORGA, { id: created.profile.id, name: "Tanks P2" }));
         expect(renamed.profile.name).toBe("Tanks P2");
         expect(status(await call(route.deleteProfile, ORGA, { id: created.profile.id }))).toBe(200);
@@ -393,7 +393,7 @@ describe("tactic profiles", () => {
     it("answers 400 for a bad profile and refuses a reader", async () => {
         expect(status(await call(route.postProfile, ORGA, { name: "" }))).toBe(400);
         expect(status(await call(route.postProfile, READER, { name: "x" }))).toBe(403);
-        expect(profiles.listProfiles("500000")).toEqual([]);
+        expect(profiles.listProfiles("500000").filter((p) => !p.builtin)).toEqual([]);
     });
 
     it("also arrives in the editor payload", async () => {

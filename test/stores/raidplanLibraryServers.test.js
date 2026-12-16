@@ -72,8 +72,8 @@ describe("templates per server", () => {
 describe("tactic profiles per server", () => {
     it("lists, reads, changes and deletes a profile only on its own server", () => {
         const p = profiles.createProfile(A, { name: "Tanks", category: "Tank" }).profile;
-        expect(profiles.listProfiles(A).map((x) => x.id)).toEqual([p.id]);
-        expect(profiles.listProfiles(B)).toEqual([]);
+        expect(profiles.listProfiles(A).filter((x) => !x.builtin).map((x) => x.id)).toEqual([p.id]);
+        expect(profiles.listProfiles(B).filter((x) => !x.builtin)).toEqual([]);
         expect(profiles.getProfile(B, p.id)).toBeNull();
         expect(profiles.updateProfile(B, p.id, { name: "Fremd" }).code).toBe("not_found");
         expect(profiles.deleteProfile(B, p.id)).toBe(false);
@@ -199,7 +199,7 @@ describe("migrateToServers (tactic profiles)", () => {
         const lines = profiles.migrateToServers([A, B]);
         expect(lines).toEqual([expect.stringContaining("2 Taktik-Profil(e) je Server übernommen (#945) - 4 Kopie(n) auf 2 Server")]);
         for (const server of [A, B]) {
-            expect(profiles.listProfiles(server).map((p) => p.id).sort()).toEqual(["p1", "p2"]);
+            expect(profiles.listProfiles(server).filter((p) => !p.builtin).map((p) => p.id).sort()).toEqual(["p1", "p2"]);
             expect(profiles.getProfile(server, "p1").targets).toEqual([expect.objectContaining({ title: "MT" })]);
         }
         expect(stored(profileFile).profiles).toHaveLength(4);

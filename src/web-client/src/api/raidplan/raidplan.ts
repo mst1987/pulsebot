@@ -261,8 +261,12 @@ export type RaidplanFrame = { id: string; at: number; caption: string; changes: 
 export type RaidplanLoop = { id: string; obj: string; path: [number, number][]; closed: boolean; period: number; from: number; to: number; trail: boolean };
 /** An animation of a section: frames in time order, its length in seconds, played once or in a loop, maybe at a tactic step. */
 export type RaidplanScene = { id: string; title: string; loop: boolean; length: number; stepId: string; frames: RaidplanFrame[]; loops: RaidplanLoop[] };
-export type RaidplanStep = { id: string; action: string; participants: string[]; sentence: string; targets: RaidplanStepTarget[]; timing: RaidplanTiming };
-export type RaidplanProfile = { id: string; name: string; category: string; /** the game version (#544) */ versionId: string; bossKey: string; steps: RaidplanStep[]; targets: { title: string }[]; notes: string; updatedAt: number };
+export type RaidplanStep = { id: string; action: string; participants: string[]; sentence: string; targets: RaidplanStepTarget[]; timing: RaidplanTiming; /** a shipped tactic's English sentence (raidplanProfileDefaults.js) */ sentenceEn?: string };
+export type RaidplanProfile = {
+    id: string; name: string; category: string; /** the game version (#544) */ versionId: string; bossKey: string; steps: RaidplanStep[]; targets: { title: string }[]; notes: string; updatedAt: number;
+    /** shipped with the bot (Forever boss guides, raidplanProfileDefaults.js): read-only, English texts beside the German ones */
+    builtin?: boolean; nameEn?: string; categoryEn?: string; notesEn?: string;
+};
 export type RaidplanProfileInput = { name?: string; category?: string; versionId?: string; bossKey?: string; steps?: RaidplanStep[]; targets?: { title: string }[]; notes?: string };
 /** `guildId`: the server whose library this is (#945) */
 export type RaidplanProfiles = { guildId?: string; profiles: RaidplanProfile[]; categories: string[]; profile?: RaidplanProfile };

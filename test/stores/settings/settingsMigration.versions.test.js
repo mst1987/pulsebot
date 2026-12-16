@@ -79,8 +79,8 @@ describe("stores/settings/settingsMigration: raid plan game versions (#544)", ()
         // before #544 a TBC plan got every default but Tricks of the Trade plus the stored entries; it still does
         const defaults = require("../../../src/services/raidplan/raidplanCatalogDefaults");
         const tbc = catalog.catalogView("tbc");
-        expect(tbc.mobs.map((m) => m.id)).toEqual([...defaults.MOBS.map((m) => m.id), "c:aaaaaaaaaa"]);
-        expect(tbc.spells.map((s) => s.id)).toEqual(defaults.SPELLS.map((s) => s.id).filter((id) => id !== "d:tricks-of-the-trade"));
+        expect(tbc.mobs.map((m) => m.id)).toEqual([...defaults.MOBS.filter((m) => m.versions.includes("tbc")).map((m) => m.id), "c:aaaaaaaaaa"]);
+        expect(tbc.spells.map((s) => s.id)).toEqual(defaults.SPELLS.filter((s) => s.versions.includes("tbc")).map((s) => s.id));
     });
 
     it("a fresh install has nothing to migrate and writes no file", () => {
@@ -92,11 +92,13 @@ describe("stores/settings/settingsMigration: raid plan game versions (#544)", ()
 
     it("after the migration the stored TBC entries are TBC-only in the catalog views", () => {
         fs.__store.set(CATALOG_FILE, JSON.stringify(OLD_CATALOG));
+        // the catalog ships its own Forever entries (d:f-*); only the stored ones are the migration's business
+        const stored = (list) => list.map((e) => e.id).filter((id) => !id.startsWith("d:f-"));
         // before: a stored entry without versions (the override too) shows in every version
-        expect(catalog.catalogView("forever").mobs.map((m) => m.id)).toEqual(["d:gathios", "c:aaaaaaaaaa"]);
+        expect(stored(catalog.catalogView("forever").mobs)).toEqual(["d:gathios", "c:aaaaaaaaaa"]);
         migrateRaidplanVersions();
-        expect(catalog.catalogView("forever").mobs).toEqual([]);
-        expect(catalog.catalogView("forever").spells).toEqual([]);
+        expect(stored(catalog.catalogView("forever").mobs)).toEqual([]);
+        expect(stored(catalog.catalogView("forever").spells)).toEqual([]);
         expect(catalog.catalogView("tbc").mobs.map((m) => m.id)).toEqual(expect.arrayContaining(["d:gathios", "c:aaaaaaaaaa"]));
     });
 

@@ -22,11 +22,18 @@ Every entry names the game versions that have it (`versions`, at least one): the
 dialog's spell lists, the suggestions, the section's mobs and the read view only ever see the entries of **one** version
 - the plan's (`catalogView(versionId)`, server and client the same; `lib/raidplan/versions.ts` mirrors `inVersion`).
 
-- **Defaults** carry `versions: ["tbc"]` in code (`raidplanCatalogDefaults.js`); Tricks of the Trade keeps `["wotlk"]`.
-  Nothing is marked Classic or Forever: the spells are the TBC ranks and talents checked against Wowhead TBC, whether
-  the other versions have the same spell under the same name is not verified (Classic's mage has "Remove Lesser
-  Curse"; Bloodlust, Heroism and Misdirection are new in TBC) - the admin adds a version by the chips of an override.
-  `test/services/raidplan/raidplanCatalogAudit.test.js` fails on a default without a version.
+- **Defaults** of TBC carry `versions: ["tbc"]` in code (`raidplanCatalogDefaults.js`); Tricks of the Trade keeps
+  `["wotlk"]`. No TBC default is marked Classic or Forever: the spells are the TBC ranks and talents checked against
+  Wowhead TBC, whether the other versions have the same spell under the same name is not verified (Classic's mage
+  has "Remove Lesser Curse"; Bloodlust, Heroism and Misdirection are new in TBC) - the admin adds a version by the
+  chips of an override. `test/services/raidplan/raidplanCatalogAudit.test.js` fails on a default without a version.
+- **Forever defaults** are separate entries, never a TBC entry with a second version: id `d:f-<slug>`,
+  `versions: ["forever"]` only, the game id as a line comment, Forever icon names. Spells only when the Forever
+  client has them and two sources agree (`inForever && checkedTwice` in the research data, as of 2026-12-11); mobs of
+  Barrow Deeps, Hyjal and Onyxia only when two sources give name and NPC id (Wowhead Forever tooltips plus a guide;
+  added 2026-12-15: Foglurker, Blackthorne Sentinel, Druid of the Talon/Claw of Minderel, Raging Rumbler, Crushing
+  Waters, Onyxian Lair Guard), with an empty `icon` (generic enemy icon) until real portraits exist. Not in yet (one
+  source or the id unclear): the Battalion troops, the Force of Nature treants, Tangleclaw's totems, Kathris as ghost. Tests: `raidplanCatalogAudit`, `raidplanGeneralTypes`, `raidplanMobPortraits`.
 - **Stored entries** (own ones and overrides) without `versions` became `versions: ["tbc"]` once at start
   (`raidplanCatalogStore.migrateVersions`, run by `settingsMigration.js`, idempotent, one log line). A save without
   a version is refused ("Wähle mindestens eine Spielversion."). `inVersion` still reads an entry without `versions`
@@ -205,8 +212,23 @@ A named, categorised set of target rows the orga picks for a boss instead of typ
 
 - `category` is free text (the editor offers the ones in use and lets a new one be typed); `bossKey` is `""`
   (every boss), an instance id, or one boss.
-- **Nothing is shipped** and no boss mechanics are invented; a profile holds only what the orga wrote. Titles
-  only: **who stands on a row is decided per plan**. A token layout is not part of a profile (follow-up).
+- No boss mechanics are invented: an own profile holds only what the orga wrote. Titles only: **who stands on a
+  row is decided per plan**. A token layout is not part of a profile (follow-up).
+- **Shipped boss guides (Forever only):** `src/services/raidplan/raidplanProfileDefaults.js` ships one profile
+  per Forever boss (19, as of 2026-12-15), id `def:<bossKey>`, category "Bosskunde", `versionId: "forever"`, no
+  `serverId`, `builtin: true`. Notes (at most 1000 characters) and step sentences (at most 160) in German with an
+  English twin (`notesEn`, `sentenceEn`; the client shows the language of the UI), ability names in English, targets
+  only catalog mobs of Forever, timing only by phase or boss health from the sources. Since 2026-12-15 every boss
+  has steps: Hyjal from wowfguides.com and Mobalytics (two independent teams), Barrow Deeps and Onyxia from
+  wowfguides.com checked against method.gg and conquestcapped.com (talentsforever copies wowfguides and does not
+  count); where they disagree a step keeps only the shared part (e.g. Tangleclaw: Fire first, Earth last). Left out (no reliable
+  mechanics): Ravus & Darlissa, Del'lynar Songwood, Sonya. The store lists them after a server's own profiles
+  (`listProfiles(server)`; without a server nothing, fail-closed as #945), `getProfile` finds them, so a plan's
+  `profileId` stays resolvable; update and delete refuse them ("Mitgelieferte Taktiken lassen sich nicht ändern.",
+  400 invalid). The editor payload only carries shipped guides of the plan's version; the client marks them
+  "Mitgeliefert" without edit/delete buttons, "Anwenden" works as for own profiles. Tests:
+  `raidplanProfileDefaults.test.js`, `raidplanProfileStore.test.js`, `raidplan.categoryOrga.test.js` (real router),
+  `builtinProfiles.test.tsx`.
 - API (area `raidplan`, GET reads, the rest writes, CSRF): `GET/POST/PATCH/DELETE /api/raidplan/profiles`. The
   editor payload carries the list too.
 - In the board: "Taktik wählen" opens the picker (the profiles that fit the boss, grouped by category, with a

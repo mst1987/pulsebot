@@ -320,7 +320,7 @@ export const RANK_POINTS = { role: 100, spell: 50, tank: -40, healer: -20, load:
 /** Kinds of task a tank does himself: no tank penalty (thunder clap and demoralizing shout are a warrior tank's; a protection paladin blesses and has an aura). */
 const TANK_OK_TYPES = [...TANK_TYPES, "heal", "thunderclap", "demoshout", "blessing", "aura"];
 /** Spells a tank keeps up himself (#536): no tank penalty on a debuff row with one of them (Sunder Armor, the Faerie Fire of a bear). */
-const TANK_OK_SPELLS = ["d:sunder-armor", "d:faerie-fire"];
+const TANK_OK_SPELLS = ["d:sunder-armor", "d:faerie-fire", "d:f-sunder-armor", "d:f-faerie-fire"];
 /** Damage dealers' utility: a healer is only suggested for it when no damage dealer can. */
 const DPS_UTILITY_TYPES = ["kick", "cc", "curse", "md", "debuff"];
 

@@ -163,7 +163,7 @@ describe("a full admin reaches every server", () => {
         expect(status(await call(route.postProfile, ADMIN, { libraryGuildId: B, name: "Tanks B", category: "Tank" }))).toBe(200);
         expect(templates.listTemplates(A).map((t) => t.name)).toEqual(["Auf A"]);
         expect(templates.listTemplates(B).map((t) => t.name)).toEqual(["Auf B"]);
-        expect(profiles.listProfiles(B).map((p) => p.name)).toEqual(["Tanks B"]);
+        expect(profiles.listProfiles(B).filter((p) => !p.builtin).map((p) => p.name)).toEqual(["Tanks B"]);
         const d = body(await call(route.getTemplates, ADMIN, null, `guildId=${B}`));
         expect(d.guildId).toBe(B);
         expect(d.templates.map((t) => t.name)).toEqual(["Auf B"]);

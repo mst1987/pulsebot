@@ -16,7 +16,8 @@
 // re-derives the mapping.
 const fs = require("fs");
 const path = require("path");
-const { MOBS } = require("../src/services/raidplan/raidplanCatalogDefaults");
+// TBC mobs only: the portraits are Wowhead renders of the TBC NPCs; the Forever block (d:f-<slug>) keeps no icon
+const MOBS = require("../src/services/raidplan/raidplanCatalogDefaults").MOBS.filter((m) => !m.versions.includes("forever"));
 const { KIND_ICONS, MOB_KINDS, ICON_CHOICES } = require("./data/raidplanMobIconRules");
 const { MOB_NPCS } = require("./data/raidplanMobNpcs");
 const png = require("./lib/png");

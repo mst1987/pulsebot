@@ -48,7 +48,8 @@ describe("services/versions/versionCapabilities — the matrix", () => {
             // its own code: Forever needs no realm, so the page names only region and namespace
             armory: "nicht möglich (armory_not_configured_realmless)",
             wowheadLinks: "an",
-            raidplanCatalog: "nicht möglich (no_catalog_entries)",
+            // the catalog ships Forever mobs and spells (d:f-*), so the feature is possible and on
+            raidplanCatalog: "an",
         });
         const logcheck = caps.featureState("forever", "logcheck", { config: config() });
         expect(logcheck.message).toBe("Für WoW Forever ist keine Warcraft-Logs-Seite eingetragen.");
