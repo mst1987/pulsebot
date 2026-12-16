@@ -12,6 +12,8 @@ the admin's changes in `data/settings/raidplan-catalog.json` (`mobs`, `spells`: 
 **overrides** it, a new one gets a `c:` id; `hiddenMobs` / `hiddenSpells`). Deleting a default hides it,
 "reset" removes the override / the hiding — no migration is ever needed.
 
+**Boss abilities** (`catalogView.abilities`, defaults only, per version: `abilitiesOf`) are generated data, not admin entries: docs/raidplan/abilities.md.
+
 ### Per game version (#544)
 
 **Catalog per version (#761).** Whether a plan of a version uses the catalog at all is the feature `raidplanCatalog` (docs/game-versions.md, "Funktionen je Version"): possible when an entry of the catalog names the version, switched off a plan of that version gets no mobs and no spells (`web/raidplan/raidplan.js catalogFor`, `raidplanAssign` picks classes by its built-in rules alone); the catalog page keeps every entry.

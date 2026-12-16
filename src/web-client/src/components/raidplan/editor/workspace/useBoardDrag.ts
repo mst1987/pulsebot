@@ -3,7 +3,7 @@ import type { RaidplanBoard } from "../../../../api";
 import type { Handle } from "../../PlanBoard";
 import { hasItem, moveSelection, toggleItem, type SelItem } from "../../../../lib/raidplan/board/multiSelect";
 import {
-    assignSlot, dropChip, isLocked, moveLine, moveLineEnd, moveObject, moveRect, patchAutoStyle, placeToken, removeToken, resizeRect, resizeTurned, setObjectSize,
+    assignSlot, dropChip, isLocked, isRoundAbility, moveLine, moveLineEnd, moveObject, moveRect, patchAutoStyle, placeToken, removeToken, resizeRect, resizeRound, resizeTurned, setObjectSize,
     sizeOf, snapAngle, updateIcon, updateLine, updateZone, type InsertSpec, type ObjectKind, type Rect, type Selection, type ZoneGrip,
 } from "../../../../lib/raidplan";
 import { floorAngle as floorAngleOf, floorDistance } from "../../../../lib/raidplan/board/stage3d";
@@ -59,7 +59,7 @@ export function useBoardDrag({ board, boardNow, edit, canWrite, multi, selectMod
                 const m = d.multi;
                 edit(() => noAuto(moveSelection(m.board0, m.sel, p.x - d.p0!.x, p.y - d.p0!.y, boardPx())), true);
             } else if (d.handle === "rot" && d.center && d.kind === "zone") {
-                // a role group turned by its grip (Shift = 15 degree steps)
+                // a role group or a boss ability's cone turned by its grip (Shift = 15 degree steps)
                 const a = floorAngle(d.center, e.clientX, e.clientY);
                 edit((b) => updateZone(b, d.id, { rotation: e.shiftKey ? snapAngle(a, 15) : a }), true);
             } else if (d.handle === "rot" && d.center && d.kind === "auto") {
@@ -82,9 +82,12 @@ export function useBoardDrag({ board, boardNow, edit, canWrite, multi, selectMod
                     dy = (d.handle === "nw" || d.handle === "se" ? 1 : -1) * dx * ratio;
                 }
                 // a turned role group: its grips work along its own axes, the opposite side stays where it is (lib/raidplan/board/roleGroups.ts resizeTurned)
-                const turned = d.handle ? (board.zones.find((z) => z.id === d.id) || { rotation: 0 }).rotation || 0 : 0;
+                const zone = board.zones.find((z) => z.id === d.id);
+                const turned = d.handle && zone && zone.type === "role" ? zone.rotation || 0 : 0;
                 const bp = boardPx();
-                const r = d.handle ? (turned ? resizeTurned(d.rect0, d.handle as ZoneGrip, dx * bp.w, dy * bp.h, turned, bp.w, bp.h) : resizeRect(d.rect0, d.handle as ZoneGrip, dx, dy)) : moveRect(d.rect0, dx, dy);
+                // a boss ability's circle or cone stays round and keeps its middle (lib/raidplan/board/abilities.ts resizeRound)
+                const round = !!d.handle && !!zone && isRoundAbility(zone);
+                const r = round ? resizeRound(d.rect0, d.handle as ZoneGrip, p, bp) : d.handle ? (turned ? resizeTurned(d.rect0, d.handle as ZoneGrip, dx * bp.w, dy * bp.h, turned, bp.w, bp.h) : resizeRect(d.rect0, d.handle as ZoneGrip, dx, dy)) : moveRect(d.rect0, dx, dy);
                 edit((b) => updateZone(b, d.id, r), true);
             } else if (d.kind === "line" && d.line0 && d.p0) {
                 if (d.handle === "end1" || d.handle === "end2") edit((b) => moveLineEnd(b, d.id, d.handle === "end1" ? 1 : 2, p.x, p.y), true);

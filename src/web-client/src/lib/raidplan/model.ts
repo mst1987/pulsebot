@@ -1,4 +1,4 @@
-import type { RaidplanBoard, RaidplanLook, RaidplanSlotKind, RaidplanAssignType } from "../../api";
+import type { CatalogAbility, RaidplanBoard, RaidplanLook, RaidplanSlotKind, RaidplanAssignType } from "../../api";
 
 export const RAID_MARKS = ["skull", "cross", "square", "moon", "triangle", "diamond", "circle", "star"];
 
@@ -74,8 +74,9 @@ export type InsertSpec =
     | { type: "zone"; zoneType: string; shape: string; role?: string }
     | { type: "line"; kind: string }
     | { type: "text"; text: string }
-    | { type: "icon"; iconKey: string; label: string; mobId?: string }
-    | { type: "place"; slotId: string };
+    | { type: "icon"; iconKey: string; label: string; mobId?: string; showLabel?: boolean }
+    | { type: "place"; slotId: string }
+    | { type: "ability"; ability: CatalogAbility };
 
 export type MenuItem = { id: string; section: string; disabled: boolean; danger: boolean };
 

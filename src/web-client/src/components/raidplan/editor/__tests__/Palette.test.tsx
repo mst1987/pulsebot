@@ -41,3 +41,37 @@ describe("Palette encounter group", () => {
         expect(onInsert).toHaveBeenLastCalledWith({ type: "icon", iconKey: "enemy", label: "Wisp", mobId: "d:wisp" });
     });
 });
+
+describe("Palette abilities and tools", () => {
+    const ability = (id: string, name: string, extra: Record<string, unknown> = {}) => ({ id, name, spells: [1], shape: "circle-target", radius: 10, length: null, angle: null, duration: null, action: "spread", icon: "spell_holy_holybolt", bossKey: "h/bandalar", ...extra });
+    const withAbilities = (list: unknown[]) => ({ ...catalog, abilities: list }) as unknown as Catalog;
+    const renderWith = (list: unknown[], onInsert = vi.fn()) => render(<Palette onStart={vi.fn()} onInsert={onInsert} bosses={BOSSES} currentBoss="h/bandalar" tally={[]} mobs={MOBS} catalog={withAbilities(list)} />);
+    const trap = ability("d:f-frost-trap", "Frost Trap", { tool: true, bossKey: "", icon: "spell_frost_freezingbreath" });
+
+    it("lists this boss's abilities by name with their size, then the tools", () => {
+        renderWith([ability("d:f-wrath", "Wrath"), ability("d:f-cleave", "Cleave", { shape: "cone", radius: null, length: 8, angle: 120 }), ability("d:f-x", "Elsewhere", { bossKey: "h/nythus" }), ability("d:f-nature", "Force of Nature", { shape: "other", radius: null }), trap]);
+        const heads = Array.from(document.querySelectorAll(".rp-pal-sub")).map((h) => h.textContent);
+        expect(heads).toEqual(["Fähigkeiten", "Werkzeuge"]);
+        const abs = Array.from(document.querySelectorAll(".rp-pal-sub + .rp-pal-grid")).map((g) => Array.from(g.querySelectorAll("button")).map((b) => b.getAttribute("aria-label")));
+        expect(abs[0]).toEqual([
+            "Cleave: Kegel 8 yd, 120°. Klicken oder aufs Board ziehen.",
+            "Force of Nature: ohne Fläche, kommt als Icon. Klicken oder aufs Board ziehen.",
+            "Wrath: Radius 10 yd. Klicken oder aufs Board ziehen.",
+        ]);
+        expect(abs[1]).toEqual(["Frost Trap: Radius 10 yd. Klicken oder aufs Board ziehen."]);
+    });
+    it("inserts an ability as itself", () => {
+        const onInsert = vi.fn();
+        renderWith([trap], onInsert);
+        fireEvent.keyDown(screen.getByRole("button", { name: /^Frost Trap/ }), { key: "Enter" });
+        expect(onInsert).toHaveBeenCalledWith({ type: "ability", ability: expect.objectContaining({ id: "d:f-frost-trap" }) });
+    });
+    it("says so when the boss has none yet", () => {
+        renderWith([trap]);
+        expect(screen.getByText("Für diesen Boss sind noch keine Fähigkeiten im Katalog.")).toBeInTheDocument();
+    });
+    it("shows no subgroup for a catalog without abilities", () => {
+        renderPalette();
+        expect(document.querySelector(".rp-pal-sub")).toBeNull();
+    });
+});

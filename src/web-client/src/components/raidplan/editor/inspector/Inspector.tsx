@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { NumberField, SliderField } from "../../NumberField";
 import { BringToFront, Copy, Lock, LockOpen, SendToBack, Trash2, UserMinus } from "lucide-react";
-import type { RaidplanAssignment, RaidplanBoard, RaidplanIcon, RaidplanLine, RaidplanPlayer, RaidplanText, RaidplanZone, RaidplanZoneType } from "../../../../api";
+import type { CatalogAbility, RaidplanAssignment, RaidplanBoard, RaidplanIcon, RaidplanLine, RaidplanPlayer, RaidplanText, RaidplanZone, RaidplanZoneType } from "../../../../api";
 import { IconButton, Switch } from "../../../ui";
 import {
     AREA_STYLES, areaStyleOf, arcSpanOf, arcWidthOf, ARROW_COLOR, ARROW_MAX, ARROW_MIN, ROLE_GROUPS, ROLE_GROUP_COLORS, arrowOf, patchArrow, COMPASS, COMPASS_NAMES, SCALE_MAX, SCALE_MIN, ZONE_COLORS, ZONE_TYPES, assignSlot, canFace, clampOpacity, iconKeyType, duplicateObject, lookOf, normAngle, objectName, patchLook, removeObject, reorderObject, setMapOpacity,
@@ -14,6 +14,8 @@ import MultiInspector from "./MultiInspector";
 import type { SelItem } from "../../../../lib/raidplan/board/multiSelect";
 import GroupInspector from "./GroupInspector";
 import InspectorTabs from "./InspectorTabs";
+import AbilityFields from "./AbilityFields";
+import { DEFAULT_ASPECT, isRoundAbility } from "../../../../lib/raidplan/board/abilities";
 import { REF_W } from "../../../../lib/raidplan/board/boardScale";
 import { ICON_NAME_FACTOR, NAME_FACTOR, labelMetrics } from "../../../../lib/raidplan/board/labelScale";
 
@@ -77,7 +79,7 @@ export function SizeField({ label, value, min, max, step = 1, unit = "px", onCha
  * and player), opacity for every kind, and the actions — lock, duplicate, front /
  * back, delete — as icon buttons. Nothing selected: a hint.
  */
-export default function Inspector({ board, selection, multi = [], boardPx, players, roster, isEvent, canWrite, edit, editAll, rows, onSelect, focusGroup = 0, onFocusGroup }: {
+export default function Inspector({ board, selection, multi = [], boardPx, players, roster, isEvent, canWrite, edit, editAll, rows, onSelect, focusGroup = 0, onFocusGroup, abilities = [] }: {
     board: RaidplanBoard;
     selection: Selection;
     /** several objects selected: only what they share is shown */
@@ -95,6 +97,8 @@ export default function Inspector({ board, selection, multi = [], boardPx, playe
     /** the group the map highlights (0 = none) and the switch for it */
     focusGroup?: number;
     onFocusGroup?: (n: number) => void;
+    /** the catalog's boss abilities: an ability zone marks a size the catalog does not give */
+    abilities?: CatalogAbility[];
 }) {
     const t = useT();
     const [pick, setPick] = useState<HTMLElement | null>(null);
@@ -160,7 +164,12 @@ export default function Inspector({ board, selection, multi = [], boardPx, playe
     }
 
     // a zone's size steps (its label on a line of its own, the steps wrap) and the ring / border switch
-    const zoneSteps = kind === "zone" && (
+    const round = !!zone && isRoundAbility(zone);
+    const px = boardPx ? boardPx() : null;
+    const aspect = px && px.w > 0 && px.h > 0 ? px.w / px.h : zone && zone.w > 0 ? zone.h / zone.w : DEFAULT_ASPECT;
+    const zoneSteps = round && zone ? (
+        <AbilityFields zone={zone} ability={abilities.find((a) => a.id === zone.ability)} aspect={aspect} dis={dis} edit={edit} />
+    ) : kind === "zone" && (
         <div className="rp-field" role="group" aria-label={t("raidBoard.insp.zoneScale")}>
             <span className="rp-kicker">{t("raidBoard.insp.zoneScale")}</span>
             <span className="rp-insp-steps">
@@ -343,13 +352,13 @@ export default function Inspector({ board, selection, multi = [], boardPx, playe
                                 {ZONE_TYPES.map((z) => <option key={z} value={z}>{ZONE_GLYPHS[z]} {t(`raidBoard.zone.${z}`)}</option>)}
                             </select>
                         </label>
-                        <label className="rp-field">
+                        {!round && <label className="rp-field">
                             <span className="rp-kicker">{t("raidBoard.zone.shape")}</span>
                             <select value={zone.shape} disabled={dis} onChange={(e) => edit((b) => updateZone(b, id, { shape: e.target.value as "rect" | "ellipse" }))}>
                                 <option value="rect">{t("raidBoard.zone.rect")}</option>
                                 <option value="ellipse">{t("raidBoard.zone.ellipse")}</option>
                             </select>
-                        </label>
+                        </label>}
                     </div>
                     <div className="rp-field-row">
                         <label className="rp-field">
@@ -358,7 +367,7 @@ export default function Inspector({ board, selection, multi = [], boardPx, playe
                         </label>
                         <button type="button" className="rp-link" disabled={dis} onClick={() => edit((b) => updateZone(b, id, { color: ZONE_COLORS[zone.type] }))}>{t("raidBoard.zone.presetColor")}</button>
                     </div>
-                    <div className="rp-field-row">
+                    {!round && <div className="rp-field-row">
                         <label className="rp-field">
                             <span className="rp-kicker">{t("raidBoard.insp.width")}</span>
                             <NumberField label={t("raidBoard.insp.width")} value={Math.round(zone.w * 100)} min={3} max={100} unit="%" disabled={dis} onChange={(v) => edit((b) => updateZone(b, id, { w: Math.max(0.03, Math.min(1 - zone.x, v / 100)) }), true)} />
@@ -367,7 +376,7 @@ export default function Inspector({ board, selection, multi = [], boardPx, playe
                             <span className="rp-kicker">{t("raidBoard.insp.height")}</span>
                             <NumberField label={t("raidBoard.insp.height")} value={Math.round(zone.h * 100)} min={3} max={100} unit="%" disabled={dis} onChange={(v) => edit((b) => updateZone(b, id, { h: Math.max(0.03, Math.min(1 - zone.y, v / 100)) }), true)} />
                         </label>
-                    </div>
+                    </div>}
                 </>
             )}
 

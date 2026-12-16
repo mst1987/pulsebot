@@ -3,9 +3,9 @@ import { Crosshair, Minus, MoveUpRight, Swords, Type } from "lucide-react";
 import RoleGlyph from "../RoleGlyph";
 import { MarkIcon } from "../MarkIcon";
 import { ZONE_GLYPHS } from "../PlanBoard";
-import { RAID_MARKS, ZONE_COLORS, ZONE_TYPES, iconKeyForBoss, type InsertSpec } from "../../../lib/raidplan";
+import { RAID_MARKS, ZONE_COLORS, ZONE_TYPES, abilitiesFor, abilitySizeText, abilityZoneType, iconKeyForBoss, type InsertSpec } from "../../../lib/raidplan";
 import { wowIconUrl } from "../../../lib/wow/wowIcon";
-import type { Catalog, RaidplanBoss, RaidplanMarkName, RaidplanMobRef, RaidplanZoneType } from "../../../api";
+import type { Catalog, CatalogAbility, RaidplanBoss, RaidplanMarkName, RaidplanMobRef, RaidplanZoneType } from "../../../api";
 import { mobInsertSpec } from "../../../lib/raidplan/assign/assign";
 import FigurePortrait from "../FigurePortrait";
 import { useRaidplanModels } from "../useRaidplanModels";
@@ -87,6 +87,18 @@ export default function Palette({ onStart, onInsert, bosses, currentBoss, tally,
         const fallback = m.icon && m.icon.indexOf(":") < 0 ? <img className="rp-pal-boss" src={wowIconUrl(m.icon, 56)} alt="" width={28} height={28} draggable={false} /> : <Swords size={22} />;
         return entry(`mob-${m.id}`, spec, m.name, <FigurePortrait iconKey={spec.iconKey} models={models} size={28} className="rp-pal-boss" fallback={fallback} />);
     };
+    // the boss's abilities in their true size (docs/raidplan/abilities.md), then the tools every boss of the version has (Frost Trap)
+    const abilities = abilitiesFor(catalog?.abilities, currentBoss);
+    const abilityEntry = (a: CatalogAbility) => {
+        const size = abilitySizeText(a);
+        const tip = size ? t("raidBoard.ability.tip", { name: a.name, size }) : t("raidBoard.ability.tipIcon", { name: a.name });
+        const swatch = { "--rp-sw": ZONE_COLORS[abilityZoneType(a)] } as CSSProperties;
+        return entry(`ab-${a.id}`, { type: "ability", ability: a }, tip, (
+            <span className={`rp-pal-ab${size ? "" : " is-icon"}`} style={swatch}>
+                <img className="rp-pal-boss" src={wowIconUrl(a.icon, 56)} alt="" width={28} height={28} draggable={false} />
+            </span>
+        ));
+    };
     return (
         <aside className="rp-palette" aria-label={t("raidBoard.palette.title")}>
             <div className="rp-palette-group">
@@ -110,6 +122,20 @@ export default function Palette({ onStart, onInsert, bosses, currentBoss, tally,
                     {entry("enemy", { type: "icon", iconKey: "enemy", label: "" }, t("raidBoard.icon.enemy"), <Swords size={22} />)}
                     {entry("bosspos", { type: "icon", iconKey: "bosspos", label: "" }, t("raidBoard.icon.bosspos"), <Crosshair size={22} />)}
                 </div>
+                {abilities.boss.length + abilities.tools.length > 0 && (
+                    <>
+                        <h4 className="rp-kicker rp-pal-sub">{t("raidBoard.ability.abilities")}</h4>
+                        {abilities.boss.length > 0
+                            ? <div className="rp-pal-grid">{abilities.boss.map(abilityEntry)}</div>
+                            : <p className="rp-muted rp-pal-hint">{t("raidBoard.ability.none")}</p>}
+                        {abilities.tools.length > 0 && (
+                            <>
+                                <h4 className="rp-kicker rp-pal-sub">{t("raidBoard.ability.tools")}</h4>
+                                <div className="rp-pal-grid">{abilities.tools.map(abilityEntry)}</div>
+                            </>
+                        )}
+                    </>
+                )}
                 {others.length > 0 && (
                     <details className="rp-pal-more">
                         <summary className="rp-muted">{t("raidBoard.palette.otherBosses", { count: others.length })}</summary>

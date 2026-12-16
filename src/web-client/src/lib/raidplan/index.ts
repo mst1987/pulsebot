@@ -19,6 +19,7 @@
 //   besetzung   the role slots of a raid and their counts
 //   profiles    tactic profiles, sheets, section labels
 //   roleGroups  role group placeholders: their size, names and turning
+//   abilities   boss abilities in yards: their zone, the board's yard scale, the badge at the grips
 //   planGroups  "Gruppen im Plan" (#529): which setup groups (and the bench) the plan picks its raiders from
 // The other raid plan libs next to these (assign.ts, autoPlace.ts, steps.ts …)
 // are imported by their own path.
@@ -34,4 +35,5 @@ export * from "./menu";
 export * from "./assign/besetzung";
 export * from "./profiles";
 export * from "./board/roleGroups";
+export * from "./board/abilities";
 export * from "./assign/planGroups";

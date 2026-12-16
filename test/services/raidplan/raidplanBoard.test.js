@@ -76,6 +76,27 @@ describe("zones", () => {
         expect(r.board.zones[2]).toMatchObject({ w: 1, h: 1, x: 0, y: 0 });
     });
 
+    it("keeps a boss ability's catalog id, icon and a cone's direction and opening (docs/raidplan/abilities.md)", () => {
+        const r = clean({ zones: [
+            { type: "danger", shape: "ellipse", ability: "d:f-heavens-wrath", icon: "spell_holy_searinglight", w: 0.2, h: 0.32 },
+            { type: "danger", shape: "cone", ability: "d:f-breath", icon: "spell_fire_fire", rotation: 450, arcSpan: 5 },
+            { type: "danger", shape: "cone", arcSpan: "x" },
+            { type: "neutral", shape: "ellipse", ability: "x:bad id", icon: "<img>" },
+        ] });
+        const [circle, cone, bare, junk] = r.board.zones;
+        expect(circle).toMatchObject({ shape: "ellipse", ability: "d:f-heavens-wrath", icon: "spell_holy_searinglight", w: 0.2, h: 0.32 });
+        expect(circle.rotation).toBeUndefined();
+        expect(cone).toMatchObject({ shape: "cone", ability: "d:f-breath", rotation: 90, arcSpan: 15 });
+        expect(bare).toMatchObject({ shape: "cone", rotation: 0, arcSpan: 90 });
+        expect(junk.ability).toBeUndefined();
+        expect(junk.icon).toBeUndefined();
+    });
+
+    it("never makes a role group a cone", () => {
+        expect(clean({ zones: [{ type: "role", role: "melee", shape: "cone", ability: "d:f-x" }] }).board.zones[0]).toMatchObject({ shape: "ellipse" });
+        expect(clean({ zones: [{ type: "role", role: "melee", ability: "d:f-x" }] }).board.zones[0].ability).toBeUndefined();
+    });
+
     it("cuts the label and refuses more than 30", () => {
         expect(clean({ zones: [{ label: "z".repeat(99) }] }).board.zones[0].label).toHaveLength(board.LIMITS.label);
         expect(clean({ zones: Array.from({ length: 31 }, () => ({})) }).code).toBe("invalid");
