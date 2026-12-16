@@ -116,6 +116,30 @@ describe("the view 'Animation'", () => {
         expect(screen.queryByRole("region", { name: "Neue Aktion" })).toBeNull();
     });
 
+    it("'Ein-/Ausblenden' starts at 'Erscheinen' for somebody hidden, at 'Verschwinden' for somebody shown", () => {
+        setup({ marks: [{ ...MARK, hidden: true }] });
+        sceneWithFrame();
+        fireEvent.click(screen.getByRole("button", { name: /^Aktion$/ }));
+        fireEvent.click(within(who()).getByRole("button", { name: /Totenkopf/ }));
+        fireEvent.click(screen.getByRole("button", { name: "Weiter: Was?" }));
+        fireEvent.click(screen.getByRole("radio", { name: /^Ein-\/Ausblenden/ }));
+        expect(screen.getByRole("radio", { name: "Erscheinen" })).toHaveAttribute("aria-checked", "true");
+        fireEvent.click(screen.getByRole("button", { name: "Hinzufügen" }));
+        expect(changes()[0]).toMatchObject({ obj: "mark:m1", hidden: false });
+    });
+
+    it("'Ein-/Ausblenden' of somebody shown starts at 'Verschwinden'", () => {
+        setup();
+        sceneWithFrame();
+        fireEvent.click(screen.getByRole("button", { name: /^Aktion$/ }));
+        fireEvent.click(within(who()).getByRole("button", { name: /Totenkopf/ }));
+        fireEvent.click(screen.getByRole("button", { name: "Weiter: Was?" }));
+        fireEvent.click(screen.getByRole("radio", { name: /^Ein-\/Ausblenden/ }));
+        expect(screen.getByRole("radio", { name: "Verschwinden" })).toHaveAttribute("aria-checked", "true");
+        fireEvent.click(screen.getByRole("button", { name: "Hinzufügen" }));
+        expect(changes()[0]).toMatchObject({ obj: "mark:m1", hidden: true });
+    });
+
     it("a debuff is taken off again in a later frame, its pulse with it", () => {
         setup();
         sceneWithFrame();

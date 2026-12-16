@@ -1611,7 +1611,7 @@
             "what": {
                 "move": "Laufen",
                 "badge": "Debuff",
-                "fade": "Ausblenden",
+                "fade": "Ein-/Ausblenden",
                 "turn": "Drehen",
                 "loop": "Rundweg",
                 "pulse": "Pulsieren"

@@ -283,6 +283,12 @@ function baseLook(board: SceneBoard, obj: string, autoAt: AutoAt, memberAt: Memb
     return null;
 }
 
+/** Whether the object is hidden on this board (a board after some frames: what a fade there starts from). */
+export function hiddenOn(board: SceneBoard, obj: string, autoAt: AutoAt = {}, memberAt: MemberAt = {}): boolean {
+    const look = baseLook(board, obj, autoAt, memberAt);
+    return !!(look && look.hidden);
+}
+
 const r4 = (n: number) => Math.round(n * 10000) / 10000;
 
 /** Writes an object's look at t into a copy of the board (only the lists it touches are copied). */

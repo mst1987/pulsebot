@@ -9,7 +9,7 @@ import { openView } from "../../../../lib/raidplan/board/boardView";
 import { TILT_FILL } from "../../../../lib/raidplan/board/stage3d";
 import { useTiltFill } from "../../../../hooks/useTiltFill";
 import { deriveAuto, type AutoPlan } from "../../../../lib/raidplan/assign/autoPlace";
-import { autoAtOf, boardAfter, boardAt, clock, frameLength, loopHint, moveHints, positionOf, sceneEnded } from "../../../../lib/raidplan/anim/scene";
+import { autoAtOf, boardAfter, boardAt, clock, frameLength, hiddenOn, loopHint, moveHints, positionOf, sceneEnded } from "../../../../lib/raidplan/anim/scene";
 import { addFrame, addScene, changeOf, insertIndex, insertPoint, loopInsertIndex, loopsOf, moveIn, movePoint, newScene, pathOf, removePoint, sceneRef, setPath, updateLoop, withScene, SCENE_LIMITS } from "../../../../lib/raidplan/anim/sceneEdit";
 import { actorIndex, actsIn, centroid, frameParts, loopAll, loopsInFrame, moveAllTo, patchAll, sceneActors, selectionSummary } from "../../../../lib/raidplan/anim/sceneActions";
 import { memberOffsets } from "../../../../lib/raidplan/board/members";
@@ -102,6 +102,8 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
     const actors = useMemo(() => sceneActors({ ...board, autoUsers: baseAuto.users }, roster, players, baseAuto), [board, roster, players, baseAuto]);
     const index = useMemo(() => actorIndex(actors), [actors]);
     const live = sel.filter((r) => index.has(r));
+    // a fade of somebody hidden before this frame can only make him appear: the assistant offers that first
+    const hiddenNow = live.length > 0 && live.every((r) => hiddenOn(before, r, autoAt, memberAt));
     const summary = selectionSummary(live, index);
     const parts = scene ? frameParts(scene, frame, fromOf) : [];
     const frameLoops = scene ? loopsInFrame(scene, frame) : [];
@@ -360,7 +362,7 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
                     parts={parts} loops={frameLoops} index={index} sel={live} onPick={(ref) => pick(ref)} draw={draw} onDraw={setDraw}
                     wiz={wiz} setWiz={setWiz} onOpenWizard={() => setWiz(newWizard(live.length > 0))}
                     who={summary.title} names={summary.names}
-                    canFade={live.every((r) => index.get(r)!.canFade)} canTurn={live.length > 0 && live.every((r) => index.get(r)!.canTurn)}
+                    canFade={live.every((r) => index.get(r)!.canFade)} hiddenNow={hiddenNow} canTurn={live.length > 0 && live.every((r) => index.get(r)!.canTurn)}
                     onAdd={addAction} onLoopDone={loopDone}
                 />
             </div>
