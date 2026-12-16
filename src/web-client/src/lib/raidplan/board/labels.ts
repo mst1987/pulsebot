@@ -3,6 +3,7 @@ import { t } from "../../../i18n";
 import type { LayerRow, ObjectKind } from "../model";
 import { iconKeyType } from "./facing";
 import { parseMemberId } from "./players";
+import { layerKey, layerOrder } from "./layers";
 
 /** How far apart two neighbours of a group ring stand at least, in token sizes: room for a name under each of them, side by side. */
 export const RING_CHORD = 2.2;
@@ -197,21 +198,22 @@ export function objectName(board: RaidplanBoard, kind: ObjectKind, id: string, p
     return x ? x.text : "";
 }
 
-/** Every object of the board, front to back — the layer list. Within a kind the last one added is in front. */
+/**
+ * Every object of the board, front to back — the layer list, in the one layer order over all kinds (layers.ts). The
+ * objects of the tank rows are not in it (the editor adds them with their own names, see LayerList).
+ */
 export function layerList(board: RaidplanBoard, players: Map<string, RaidplanPlayer>): LayerRow[] {
-    const rows: LayerRow[] = [];
-    const add = <T extends { lock?: boolean; hidden?: boolean }>(kind: ObjectKind, list: T[], idOf: (o: T) => string) => {
-        for (let i = list.length - 1; i >= 0; i--) {
-            const o = list[i];
-            rows.push({ kind, id: idOf(o), name: objectName(board, kind, idOf(o), players), lock: !!o.lock, hidden: !!o.hidden });
-        }
-    };
-    add("token", board.tokens, (o) => o.userId);
-    add("text", board.texts, (o) => o.id);
-    add("slot", board.slots.filter((o) => o.placed !== false), (o) => o.id);
-    add("mark", board.marks, (o) => o.id);
-    add("icon", board.icons, (o) => o.id);
-    add("line", board.lines, (o) => o.id);
-    add("zone", board.zones, (o) => o.id);
-    return rows;
+    const looks = new Map<string, { lock?: boolean; hidden?: boolean }>();
+    const keep = <T extends { lock?: boolean; hidden?: boolean }>(kind: ObjectKind, list: T[], idOf: (o: T) => string) => list.forEach((o) => looks.set(layerKey(kind, idOf(o)), o));
+    keep("token", board.tokens, (o) => o.userId);
+    keep("text", board.texts, (o) => o.id);
+    keep("slot", board.slots, (o) => o.id);
+    keep("mark", board.marks, (o) => o.id);
+    keep("icon", board.icons, (o) => o.id);
+    keep("line", board.lines, (o) => o.id);
+    keep("zone", board.zones, (o) => o.id);
+    return layerOrder(board, []).reverse().map((e) => {
+        const o = looks.get(layerKey(e.kind, e.id)) || {};
+        return { kind: e.kind, id: e.id, name: objectName(board, e.kind, e.id, players), lock: !!o.lock, hidden: !!o.hidden };
+    });
 }

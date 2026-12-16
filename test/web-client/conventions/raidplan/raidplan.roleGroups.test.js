@@ -39,7 +39,7 @@ describe("role groups and group chips scale with themselves (feature/raidplan-15
 });
 
 describe("role groups turned, their names inside (feature/raidplan-16)", () => {
-    it("the board: content upright over the outline, the zone's grip turns (not moves), a selected zone lies above the tokens", () => {
+    it("the board: content upright over the outline, the zone's grip turns (not moves), a selected zone keeps its layer", () => {
         const fs = require("fs");
         const p = require("path");
         const board = fs.readFileSync(p.join(__dirname, "../../../../src/web-client/src/components/raidplan/PlanBoard.tsx"), "utf8");
@@ -49,7 +49,15 @@ describe("role groups turned, their names inside (feature/raidplan-16)", () => {
         expect(ws).toContain("if (cr && (cur || handle === \"rot\")) {");
         expect(ws).toContain("resizeTurned(d.rect0, d.handle as ZoneGrip, dx * bp.w, dy * bp.h, turned, bp.w, bp.h)");
         const css = require("../../clientSource").read("styles/raidplan/index.css");
-        expect(css).toContain(".rp-canvas .rp-zone.is-selected.is-editable { z-index: 6; }");
+        // one layer order over all kinds (docs/raidplan/board.md, "Layer order"): selecting never lifts a zone
+        expect(css).not.toContain(".rp-zone.is-selected.is-editable { z-index");
+        expect(css).toContain(".rp-zone { position: absolute; z-index: var(--rp-zi, 0);");
+        expect(css).toContain(".rp-stack { position: absolute; inset: 0; z-index: 0; isolation: isolate; }");
         expect(css).toContain(".rp-rg-label.is-left {");
+        // the grips of a selected zone lie outside .rp-stack above every object; only the grips take the pointer
+        expect(css).toContain(".rp-zone-grips { position: absolute; z-index: 8;");
+        expect(css).toContain(".rp-zone-grips .rp-handle { pointer-events: auto; }");
+        // the own token jumps to the front only where nobody edits (read view); in the editor the layer order counts
+        expect(css).toContain(".rp-token.is-me:not(.is-editable) { z-index: 100003; }");
     });
 });

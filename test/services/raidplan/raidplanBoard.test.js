@@ -185,6 +185,20 @@ describe("opacity, lock and hidden on every object", () => {
         expect(r.marks.map((m) => [m.lock, m.hidden])).toEqual([[true, true], [false, false]]);
     });
 
+    it("keeps the layer z of every kind as a whole number within +-100000, only when it is not 0", () => {
+        const r = clean({
+            marks: [{ mark: "star", z: 3.6 }, { mark: "star", z: 0 }, { mark: "star", z: "x" }, { mark: "star", z: 9e9 }, { mark: "star", z: -9e9 }],
+            zones: [{ type: "danger", shape: "rect", z: -401 }],
+            texts: [{ text: "Hi", z: 7 }],
+            autoStyle: { "t:r1:1": { z: 250000 }, "m:d:flame#1": { z: -12 } },
+        }).board;
+        expect(r.marks.map((m) => m.z)).toEqual([4, undefined, undefined, 100000, -100000]);
+        expect("z" in r.marks[1]).toBe(false);
+        expect(r.zones[0].z).toBe(-401);
+        expect(r.texts[0].z).toBe(7);
+        expect(r.autoStyle).toEqual({ "t:r1:1": { z: 100000 }, "m:d:flame#1": { z: -12 } });
+    });
+
     it("clamps the map's opacity and counts a dimmed map as content", () => {
         expect(clean({ mapOpacity: 0.4 }).board.mapOpacity).toBe(0.4);
         expect(clean({ mapOpacity: 5 }).board.mapOpacity).toBe(1);

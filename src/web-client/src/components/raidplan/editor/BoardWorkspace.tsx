@@ -253,7 +253,7 @@ export default function BoardWorkspace({
 
     // ---- right click / long press, dragging, the rubber band, scaling, keys ---------------
     const { openMenu, onContext, menuItems, menuLabel, pickMenu, menuTitle } = useBoardMenu({
-        menu, setMenu, canWrite, isEvent, board, auto, mobs, players, t, toBoard, boardPx, multi, setMulti, setSelected, chooseItems, edit,
+        menu, setMenu, canWrite, isEvent, board, auto, mobs, players, t, toBoard, boardPx, multi, setMulti, setSelected, chooseItems, edit, withAuto, noAuto,
         multiAction: edits.multiAction, doDuplicate: edits.doDuplicate, doDelete: edits.doDelete, focusProperties, tanks, onBlocked: blocked, onInserted: () => setTab("props"),
     });
     const { drag, startDrag, startPalette, startFrameDrag, cancelDrag } = useBoardDrag({
