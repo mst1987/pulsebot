@@ -67,8 +67,9 @@ for (const zone of ZONES) {
 }
 
 // bosses the rule set names differently than Warcraft Logs does (the boss key stays the rule set's, only the picture is looked up by
-// the WCL name): "Reliquary of the Lost" is WCL's encounter 606 "Reliquary of Souls" (docs/raidplan.md, "Section bar and boss icons")
-const ICON_NAME_ALIASES = { "reliquary-of-the-lost": "reliquary-of-souls" };
+// the WCL name): "Reliquary of the Lost" is WCL's encounter 606 "Reliquary of Souls" (docs/raidplan.md, "Section bar and boss icons");
+// WoW Forever's Barrow Deeps ends with "Sonya Darkhollow" in the rule set, forever.warcraftlogs.com writes "Sonya Darkhallow" (3490)
+const ICON_NAME_ALIASES = { "reliquary-of-the-lost": "reliquary-of-souls", "sonya-darkhollow": "sonya-darkhallow" };
 
 /** The boss picture of a name (`/bosses/<id>.jpg`), "" when WCL does not know the encounter. */
 function bossIconByName(name) {

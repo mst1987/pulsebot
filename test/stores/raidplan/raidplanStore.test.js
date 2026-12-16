@@ -30,6 +30,19 @@ describe("bosses of an event", () => {
         expect(store.bossesForInstances(["kara"]).find((b) => b.key === "kara/chess-event").iconUrl).toMatch(/^https:\/\/wow\.zamimg\.com/);
     });
 
+    it("gives every WoW Forever boss its own Warcraft Logs picture, and the file is there", () => {
+        const PUBLIC = path.join(__dirname, "..", "..", "..", "src", "web-client", "public");
+        const bosses = store.bossesForInstances(["forever-barrow", "forever-hyjal", "forever-ony"]).filter((b) => !b.general && !b.trash);
+        expect(bosses).toHaveLength(8 + 13 + 1);
+        for (const b of bosses) {
+            expect([b.name, b.iconUrl]).toEqual([b.name, expect.stringMatching(/^\/bosses\/\d+\.jpg$/)]);
+            expect(fs.existsSync(path.join(PUBLIC, b.iconUrl))).toBe(true);
+        }
+        // the rule set's "Sonya Darkhollow" is WCL's "Sonya Darkhallow" (3490)
+        expect(bosses.find((b) => b.name === "Sonya Darkhollow").iconUrl).toBe("/bosses/3490.jpg");
+        expect(bosses.find((b) => b.name === "Onyxia").iconUrl).toBe("/bosses/251084.jpg");
+    });
+
     it("knows nothing for unknown or missing instances and never repeats a boss", () => {
         expect(store.bossesForInstances(["nope"])).toEqual([]);
         expect(store.bossesForInstances(undefined)).toEqual([]);
