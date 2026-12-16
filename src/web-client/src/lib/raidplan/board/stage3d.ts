@@ -167,6 +167,28 @@ export function modelKeyOf(iconKey: string): string {
     return m ? `${m[1]}-${m[2]}` : "";
 }
 
+/** One picture a figure's portrait may show: the portrait file, or direction 0 of the model sprite cut to its upper part (`crop`). */
+export type PortraitSource = { url: string; crop: boolean };
+
+/**
+ * The pictures a `boss:` / `mob:` icon key may show as its portrait (palette, top view), in the order they are tried when one fails to load:
+ * the portrait file (/bosses/<id>.jpg, /mobs/<id>.png), then direction 0 of its model sprite as a crop when one is rendered. Empty for any
+ * other key; after the last the caller shows its fallback icon (most Forever mobs have no portrait file, only a model).
+ */
+export function portraitSources(iconKey: string, models: Record<string, ModelMeta>): PortraitSource[] {
+    const out: PortraitSource[] = [];
+    const m = String(iconKey || "").match(/^(boss|mob):(\d{1,7})$/);
+    if (!m) return out;
+    if (m[2].length <= 6) out.push({ url: m[1] === "boss" ? `/bosses/${m[2]}.jpg` : `/mobs/${m[2]}.png`, crop: false });
+    const key = `${m[1]}-${m[2]}`;
+    const meta = models[key];
+    if (meta && meta.size) {
+        const v = meta.v !== undefined && meta.v !== null ? `?v=${encodeURIComponent(String(meta.v))}` : "";
+        out.push({ url: `/rp-model/${key}/0.png${v}`, crop: true });
+    }
+    return out;
+}
+
 /** The models of the API answer as a map by key; accepts an object by key and an array of entries with `key`. Entries without size are dropped. */
 export function normalizeModels(raw: unknown): Record<string, ModelMeta> {
     const src = raw && typeof raw === "object" && "models" in (raw as object) ? (raw as { models: unknown }).models : raw;

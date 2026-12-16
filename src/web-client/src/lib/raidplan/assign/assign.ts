@@ -236,6 +236,21 @@ export function mobIconKey(icon: string): string {
     return icon.indexOf("boss:") === 0 || icon.indexOf("mob:") === 0 ? icon : icon ? `wow:${icon}` : "enemy";
 }
 
+/**
+ * The icon key a mob of the section is put on the map with: `mob:<npc>` when its catalog entry has an NPC id with a rendered model (the oblique view
+ * stands it as that model, the top view shows its portrait or a crop of the model), else its own icon (mobIconKey) - a mob without a model keeps the
+ * spell icon it shows today. `hasModel` is asked with the model key (`mob-<npc>`).
+ */
+export function mobObjectKey(m: RaidplanMobRef, catalog: Catalog | null | undefined, hasModel: (key: string) => boolean): string {
+    const c = catalog ? catalog.mobs.find((x) => x.id === m.id) : undefined;
+    return c && c.npc && hasModel(`mob-${c.npc}`) ? `mob:${c.npc}` : mobIconKey(m.icon);
+}
+
+/** The icon object a mob of the section makes (MobsBar's crosshair and the palette insert the same): it stands for the mob (mobId), named after it. */
+export function mobInsertSpec(m: RaidplanMobRef, catalog: Catalog | null | undefined, hasModel: (key: string) => boolean): { type: "icon"; iconKey: string; label: string; mobId: string } {
+    return { type: "icon", iconKey: mobObjectKey(m, catalog, hasModel), label: m.name, mobId: m.id };
+}
+
 /** Adds mobs to the section (each once) and takes one away again. */
 export function addMobs(board: RaidplanBoard, mobs: RaidplanMobRef[]): RaidplanBoard {
     return { ...board, mobs: [...board.mobs, ...mobs.filter((m) => board.mobs.every((x) => x.id !== m.id))] };

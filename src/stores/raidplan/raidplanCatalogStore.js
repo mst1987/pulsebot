@@ -56,8 +56,14 @@ function cleanMob(raw, id) {
     const bossKey = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9-]+$/.test(str(r.bossKey)) && str(r.bossKey).startsWith(`${instanceId}/`) ? str(r.bossKey) : "";
     return {
         id, name: str(r.name).slice(0, LIMITS.name), kind: KINDS.includes(r.kind) ? r.kind : "add",
-        instanceId, bossKey, icon: cleanIcon(r.icon), note: str(r.note).slice(0, LIMITS.note), ...versionsOf(r),
+        instanceId, bossKey, icon: cleanIcon(r.icon), note: str(r.note).slice(0, LIMITS.note), ...versionsOf(r), ...npcOf(r),
     };
+}
+
+/** The optional NPC id of a mob (a whole number), by which the client finds its model sprite and portrait. */
+function npcOf(r) {
+    const n = Number(r && r.npc);
+    return Number.isInteger(n) && n > 0 && n < 1e8 ? { npc: n } : {};
 }
 
 function cleanSpell(raw, id) {
@@ -88,7 +94,8 @@ function merged(defaultList, stored, hidden, clean) {
     for (const d of defaultList) {
         if (hidden.includes(d.id)) continue;
         const o = stored[d.id];
-        out.push(o ? { ...clean(o, d.id), source: "override" } : { ...d, source: "default" });
+        // an override keeps the default's NPC id (the admin form does not edit it)
+        out.push(o ? { ...clean(d.npc ? { npc: d.npc, ...o } : o, d.id), source: "override" } : { ...d, source: "default" });
     }
     for (const [id, o] of Object.entries(stored)) {
         if (defaultList.some((d) => d.id === id)) continue;

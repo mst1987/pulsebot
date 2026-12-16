@@ -23,6 +23,7 @@ import { layerKey, layerZIndex } from "../../lib/raidplan/board/layers";
 import { HEADROOM, TILT_C, auraSize, boardMaxW, figureOf, objectThroughFigure, screenAngle, standZ, tiltAspect, tiltPlateFont, tiltSizeFactor, type Figure } from "../../lib/raidplan/board/stage3d";
 import { NAME_PRIO, placeLabels, plateWidth, type NameLabel, type NameSide, type Rect } from "../../lib/raidplan/board/nameLabels";
 import { useRaidplanModels } from "./useRaidplanModels";
+import FigurePortrait from "./FigurePortrait";
 import "../../styles/raidplan/index.css";
 
 
@@ -291,7 +292,8 @@ export default function PlanBoard({
     const canvas = { "--rp-canvas-w": `${cs.width}px`, "--rp-canvas-h": `${cs.height}px`, "--rp-canvas-tf": cs.transform, "--rp-k": cs["--rp-k"] } as CSSProperties;
     const frameAr = frameAspect && frameAspect > 0 ? frameAspect : tilt ? tiltAspect(ar) : ar;
     const style = { "--rp-aspect": String(frameAr), "--rp-maxw": boardMaxW(maxHeight, frameAr, tilt), ...(tilt ? { "--rp-tk": String(1 / TILT_C), "--rp-tiltc": String(TILT_C) } : {}) } as CSSProperties;
-    const models = useRaidplanModels(tilt);
+    // the top view needs them too: a mob without a portrait file shows a crop of its model (FigurePortrait)
+    const models = useRaidplanModels();
     const px = (v: number, of: number) => v * of;
     /** oblique (#1188): player discs shrink, bosses and adds grow (stage3d.ts tiltSizeFactor); marks lie flat and keep their size */
     const tiltOf = (def: number) => (!tilt ? 1 : tiltSizeFactor(def === SIZE_RANGES.icon.def ? "figure" : def === SIZE_RANGES.token.def ? "disc" : "flat"));
@@ -804,10 +806,13 @@ export default function PlanBoard({
                             {sprite(fig)}
                             <span className={`rp-icon-face${face ? " is-round" : ""}`}>
                                 {/* a model sprite replaces the portrait: no request for a picture that is not shown (or not there) */}
-                                {fig.kind === "sprite" ? null : src ? <img src={src} alt="" draggable={false} /> : (
-                                    <span className={`rp-icon-builtin rp-icon-${type}`} aria-hidden="true">
-                                        {type === "bosspos" ? <Crosshair size={Math.round(px * 0.62)} /> : <Swords size={Math.round(px * 0.62)} />}
-                                    </span>
+                                {/* a boss / mob: its portrait, else a crop of its model, else the enemy symbol (FigurePortrait) */}
+                                {fig.kind === "sprite" ? null : type === "wow" && src ? <img src={src} alt="" draggable={false} /> : (
+                                    <FigurePortrait iconKey={type === "boss" ? i.iconKey : ""} models={models} fallback={(
+                                        <span className={`rp-icon-builtin rp-icon-${type}`} aria-hidden="true">
+                                            {type === "bosspos" ? <Crosshair size={Math.round(px * 0.62)} /> : <Swords size={Math.round(px * 0.62)} />}
+                                        </span>
+                                    )} />
                                 )}
                                 {face && (
                                     <span className="rp-facing" style={{ "--rp-face": `${faceOf(i)}deg`, ...arrowVars(i) } as CSSProperties} aria-hidden="true">
@@ -841,7 +846,7 @@ export default function PlanBoard({
                         <button type="button" className="rp-token-btn rp-icon-btn" tabIndex={editable ? 0 : -1} aria-label={`${label || name} · ${t("raidBoard.auto.fromRow")}`} data-tip={`${label || name} · ${t("raidBoard.auto.fromRow")}`} {...handlers("auto", m.key)}>
                             {sprite(fig)}
                             <span className={`rp-icon-face${face ? " is-round" : ""}`}>
-                                {fig.kind === "sprite" ? null : src ? <img src={src} alt="" draggable={false} /> : <span className="rp-icon-builtin rp-icon-enemy" aria-hidden="true"><Swords size={Math.round(ipx * 0.62)} /></span>}
+                                {fig.kind === "sprite" ? null : type === "wow" && src ? <img src={src} alt="" draggable={false} /> : <FigurePortrait iconKey={type === "boss" ? m.iconKey : ""} models={models} fallback={<span className="rp-icon-builtin rp-icon-enemy" aria-hidden="true"><Swords size={Math.round(ipx * 0.62)} /></span>} />}
                                 {face && (
                                     <span className="rp-facing" style={{ "--rp-face": `${a}deg`, ...arrowVars(st) } as CSSProperties} aria-hidden="true">
                                         {fig.kind === "sprite" ? null : wedge(st)}

@@ -286,3 +286,19 @@ describe("shownHeight (giant models damped on the board)", () => {
         expect(yd(treant)).toBeCloseTo(3.29, 3);
     });
 });
+
+describe("portrait sources of a figure (palette, top view)", () => {
+    const meta = { key: "mob-249823", size: { width: 200, height: 240 }, height: 3, dirs: 8, v: 2 } as unknown as s3.ModelMeta;
+    it("tries the portrait file first, then the crop of the model's front sprite", () => {
+        expect(s3.portraitSources("mob:249823", { "mob-249823": meta })).toEqual([
+            { url: "/mobs/249823.png", crop: false },
+            { url: "/rp-model/mob-249823/0.png?v=2", crop: true },
+        ]);
+        expect(s3.portraitSources("boss:609", {})).toEqual([{ url: "/bosses/609.jpg", crop: false }]);
+    });
+    it("has no picture for other keys, and no portrait file for ids longer than six digits", () => {
+        expect(s3.portraitSources("enemy", {})).toEqual([]);
+        expect(s3.portraitSources("wow:spell_fire_fireball", {})).toEqual([]);
+        expect(s3.portraitSources("mob:1234567", {})).toEqual([]);
+    });
+});

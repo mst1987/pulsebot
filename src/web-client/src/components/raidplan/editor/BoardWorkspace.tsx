@@ -364,7 +364,7 @@ export default function BoardWorkspace({
             {onMapView && ((showPalette && canWrite && !noMap) || showBes) && (
                 <div className="rp-bands">
                     {showPalette && canWrite && !noMap && (
-                        <Palette onStart={startPalette} onInsert={(spec) => insert(spec, null)} bosses={allBosses} currentBoss={boss.key} tally={slotTally(board)} />
+                        <Palette onStart={startPalette} onInsert={(spec) => insert(spec, null)} bosses={allBosses} currentBoss={boss.key} tally={slotTally(board)} mobs={mobs} catalog={catalog} />
                     )}
                     {showBes && besetzungBlock}
                 </div>

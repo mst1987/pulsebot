@@ -151,6 +151,10 @@
 .rp-icon-bosspos { background: var(--rp-bosspos); }
 .rp-groupwrap { display: contents; }
 .rp-pal-boss { border-radius: 6px; }
+/* a mob without a portrait file shows its model sprite (direction 0) cut to the upper part: head and shoulders */
+img.rp-portrait-crop { object-fit: cover; object-position: 50% 18%; }
+.rp-pal-more { margin-top: 4px; }
+.rp-pal-more > summary { cursor: pointer; font-size: var(--fs-label); padding: 2px 0 4px; }
 .rp-pal-name { display: flex; align-items: center; gap: 4px; }
 .rp-palette .rp-pal-name input { min-width: 0; flex: 1; padding: 4px 6px; background-color: var(--panel2); border: 1px solid var(--line); border-radius: 6px; color: var(--text); font: inherit; font-size: var(--fs-label); }
 .rp-pal-preview { flex: 0 0 34px; width: 34px; aspect-ratio: 1; }

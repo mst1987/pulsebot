@@ -209,45 +209,46 @@ const SINCE = {
 // warcrafttavern.com/forever/guides/onyxias-lair/, playhub.com/blog/wow-forever/onyxias-lair-raid-guide-608243.
 //
 // Rule: an entry is only here when two sources agree (spell: in the game AND checked twice, with an assignment type that fits; mob: name
-// AND NPC id in two sources). The comment per line is the Forever spell id / NPC id. Names are the Forever names (Bane of Doom, Bane of
+// AND NPC id in two sources). The comment of a spell line is the Forever spell id, a mob's NPC id is its `npc`. Names are the Forever names (Bane of Doom, Bane of
 // Agony; Remove Curse is the druid's, the mage has Remove Lesser Curse). A Greater Blessing is the same assignment as its Blessing.
 // Left out on purpose (docs/raidplan/catalog.md): Bloodlust, Heroism, Misdirection, Tricks of the Trade, Commanding Shout, Tree of Life,
 // Blessing of Salvation / Light / Sanctuary, Wrath of Air, Tranquil Air, Totem of Wrath, Misery (not in Forever or not checked twice),
 // Improved Scorch and Shadow Weaving (passive talents), Blessing of Protection / Freedom / Sacrifice, Voice of Truth, Chastise, Bane of
 // Havoc, Tranquilizing Shot, Distracting Shot (no assignment type fits). The mobs have no icon yet: the generated icon table
 // (scripts/fetch-mob-icons.js) is built from Wowhead TBC renders, so they show the generic enemy icon until the admin sets one.
-const fmob = (slug, name, kind, instanceId, bossKey = "") => ({ id: `d:f-${slug}`, name, kind, instanceId, bossKey, icon: "", similar: false, note: "", versions: ["forever"] });
+// `npc` = the NPC id (for the Forever spells the comment of the line is the spell id): the client finds the model sprite (mob-<npc>) and portrait (/mobs/<npc>.png) by it
+const fmob = (slug, name, kind, instanceId, bossKey, npc) => ({ id: `d:f-${slug}`, name, kind, instanceId, bossKey, icon: "", similar: false, note: "", versions: ["forever"], npc });
 const fspell = (slug, name, icon, type, classes) => ({ id: `d:f-${slug}`, name, nameEn: "", icon, type, classes, note: "", versions: ["forever"] });
 
 const FOREVER_MOBS = [
     // The Barrow Deeps
-    fmob("broodweaver-arrax", "Broodweaver Arrax", "add", "forever-barrow", "forever-barrow/khalith-the-dreadspinner"), // 271308
-    fmob("corrupted-tear", "Corrupted Tear", "add", "forever-barrow", "forever-barrow/well-of-sorrow"), // 264891
-    fmob("raging-rumbler", "Raging Rumbler", "add", "forever-barrow", "forever-barrow/elder-tangleclaw"), // 267629
-    fmob("crushing-waters", "Crushing Waters", "add", "forever-barrow", "forever-barrow/elder-tangleclaw"), // 268428
+    fmob("broodweaver-arrax", "Broodweaver Arrax", "add", "forever-barrow", "forever-barrow/khalith-the-dreadspinner", 271308),
+    fmob("corrupted-tear", "Corrupted Tear", "add", "forever-barrow", "forever-barrow/well-of-sorrow", 264891),
+    fmob("raging-rumbler", "Raging Rumbler", "add", "forever-barrow", "forever-barrow/elder-tangleclaw", 267629),
+    fmob("crushing-waters", "Crushing Waters", "add", "forever-barrow", "forever-barrow/elder-tangleclaw", 268428),
     // Hyjal Summit (Forever)
-    fmob("mist-forgotten-horror", "Mist-Forgotten Horror", "add", "forever-hyjal", "forever-hyjal/old-gloomlurker"), // 257495
-    fmob("foglurker", "Foglurker", "add", "forever-hyjal", "forever-hyjal/old-gloomlurker"), // 265113
-    fmob("vaelorian", "Vaelorian", "add", "forever-hyjal", "forever-hyjal/time-lost-battalion"), // 250081
-    fmob("basaltus", "Basaltus", "add", "forever-hyjal", "forever-hyjal/time-lost-battalion"), // 250080
-    fmob("astraea", "Astraea", "add", "forever-hyjal", "forever-hyjal/time-lost-battalion"), // 261790
-    fmob("stormwraith", "Stormwraith", "add", "forever-hyjal", "forever-hyjal/sylvestris-dusksong"), // 250071
-    fmob("alaro", "Ala'ro", "add", "forever-hyjal", "forever-hyjal/elder-minderel"), // 250073
-    fmob("huntress-aelandra", "Huntress Aelandra", "add", "forever-hyjal", "forever-hyjal/elder-minderel"), // 254160
-    fmob("huntress-sylandris", "Huntress Sylandris", "add", "forever-hyjal", "forever-hyjal/elder-minderel"), // 254161
-    fmob("blackthorne-sentinel", "Blackthorne Sentinel", "add", "forever-hyjal", "forever-hyjal/elder-minderel"), // 256481
-    fmob("druid-of-the-talon", "Druid of the Talon", "add", "forever-hyjal", "forever-hyjal/elder-minderel"), // 256477
-    fmob("druid-of-the-claw", "Druid of the Claw", "add", "forever-hyjal", "forever-hyjal/elder-minderel"), // 256478
-    fmob("fragmented-soul", "Fragmented Soul", "add", "forever-hyjal", "forever-hyjal/kathris-the-haunted"), // 256819
-    fmob("elder-sendariel", "Elder Sendariel", "add", "forever-hyjal", "forever-hyjal/council-of-thorns"), // 250082
-    fmob("lady-starsong", "Lady Starsong", "add", "forever-hyjal", "forever-hyjal/council-of-thorns"), // 250083
-    fmob("baelin-ashleaf", "Baelin Ashleaf", "add", "forever-hyjal", "forever-hyjal/council-of-thorns"), // 250084
-    fmob("mave-whisperwind", "Mave Whisperwind", "add", "forever-hyjal", "forever-hyjal/council-of-thorns"), // 250085
-    fmob("wild-spirit", "Wild Spirit", "add", "forever-hyjal", "forever-hyjal/the-wild-king"), // 256654
+    fmob("mist-forgotten-horror", "Mist-Forgotten Horror", "add", "forever-hyjal", "forever-hyjal/old-gloomlurker", 257495),
+    fmob("foglurker", "Foglurker", "add", "forever-hyjal", "forever-hyjal/old-gloomlurker", 265113),
+    fmob("vaelorian", "Vaelorian", "add", "forever-hyjal", "forever-hyjal/time-lost-battalion", 250081),
+    fmob("basaltus", "Basaltus", "add", "forever-hyjal", "forever-hyjal/time-lost-battalion", 250080),
+    fmob("astraea", "Astraea", "add", "forever-hyjal", "forever-hyjal/time-lost-battalion", 261790),
+    fmob("stormwraith", "Stormwraith", "add", "forever-hyjal", "forever-hyjal/sylvestris-dusksong", 250071),
+    fmob("alaro", "Ala'ro", "add", "forever-hyjal", "forever-hyjal/elder-minderel", 250073),
+    fmob("huntress-aelandra", "Huntress Aelandra", "add", "forever-hyjal", "forever-hyjal/elder-minderel", 254160),
+    fmob("huntress-sylandris", "Huntress Sylandris", "add", "forever-hyjal", "forever-hyjal/elder-minderel", 254161),
+    fmob("blackthorne-sentinel", "Blackthorne Sentinel", "add", "forever-hyjal", "forever-hyjal/elder-minderel", 256481),
+    fmob("druid-of-the-talon", "Druid of the Talon", "add", "forever-hyjal", "forever-hyjal/elder-minderel", 256477),
+    fmob("druid-of-the-claw", "Druid of the Claw", "add", "forever-hyjal", "forever-hyjal/elder-minderel", 256478),
+    fmob("fragmented-soul", "Fragmented Soul", "add", "forever-hyjal", "forever-hyjal/kathris-the-haunted", 256819),
+    fmob("elder-sendariel", "Elder Sendariel", "add", "forever-hyjal", "forever-hyjal/council-of-thorns", 250082),
+    fmob("lady-starsong", "Lady Starsong", "add", "forever-hyjal", "forever-hyjal/council-of-thorns", 250083),
+    fmob("baelin-ashleaf", "Baelin Ashleaf", "add", "forever-hyjal", "forever-hyjal/council-of-thorns", 250084),
+    fmob("mave-whisperwind", "Mave Whisperwind", "add", "forever-hyjal", "forever-hyjal/council-of-thorns", 250085),
+    fmob("wild-spirit", "Wild Spirit", "add", "forever-hyjal", "forever-hyjal/the-wild-king", 256654),
     // Onyxia's Lair (Forever)
-    fmob("onyxian-whelp", "Onyxian Whelp", "add", "forever-ony", "forever-ony/onyxia"), // 11262
-    fmob("onyxian-lair-guard", "Onyxian Lair Guard", "add", "forever-ony", "forever-ony/onyxia"), // 267197
-    fmob("onyxian-warder", "Onyxian Warder", "trash", "forever-ony"), // 12129
+    fmob("onyxian-whelp", "Onyxian Whelp", "add", "forever-ony", "forever-ony/onyxia", 11262),
+    fmob("onyxian-lair-guard", "Onyxian Lair Guard", "add", "forever-ony", "forever-ony/onyxia", 267197),
+    fmob("onyxian-warder", "Onyxian Warder", "trash", "forever-ony", "", 12129),
 ];
 
 const FOREVER_SPELLS = [

@@ -5,7 +5,10 @@ import { MarkIcon } from "../MarkIcon";
 import { ZONE_GLYPHS } from "../PlanBoard";
 import { RAID_MARKS, ZONE_COLORS, ZONE_TYPES, iconKeyForBoss, type InsertSpec } from "../../../lib/raidplan";
 import { wowIconUrl } from "../../../lib/wow/wowIcon";
-import type { RaidplanBoss, RaidplanMarkName, RaidplanZoneType } from "../../../api";
+import type { Catalog, RaidplanBoss, RaidplanMarkName, RaidplanMobRef, RaidplanZoneType } from "../../../api";
+import { mobInsertSpec, mobObjectKey } from "../../../lib/raidplan/assign/assign";
+import FigurePortrait from "../FigurePortrait";
+import { useRaidplanModels } from "../useRaidplanModels";
 import { useT } from "../../../i18n";
 
 // the role placeholders of the palette (a slot of the Besetzung), drawn by RoleGlyph
@@ -26,17 +29,23 @@ function cleanIconName(raw: string): string {
  * inserts is an InsertSpec (lib/raidplan/), the same thing the tool bar and the
  * context menu insert.
  *
- * "Encounter": the icons of the plan's bosses (this boss first; a boss the
- * encounter list has no picture for shows its instance's icon), an enemy / add
- * and a boss-position symbol. "Icon-Name": any spell or ability icon of the icon
+ * "Encounter": this boss (a boss the encounter list has no picture for shows
+ * its instance's icon), then the mobs of the section (the catalog's adds of this
+ * boss, on a trash section the instance's trash, and the mobs added by hand -
+ * the same list and the same object as MobsBar's crosshair), then an enemy / add
+ * and a boss-position symbol; the other bosses of the plan fold away below. "Icon-Name": any spell or ability icon of the icon
  * CDN the client already uses for its WoW icons, by its name (there is no search
  * over the names; the preview shows whether the name exists).
  */
-export default function Palette({ onStart, onInsert, bosses, currentBoss, tally }: {
+export default function Palette({ onStart, onInsert, bosses, currentBoss, tally, mobs = [], catalog = null }: {
     onStart: (e: PointerEvent<HTMLElement>, spec: InsertSpec) => void;
     onInsert: (spec: InsertSpec) => void;
     bosses: RaidplanBoss[];
     currentBoss: string;
+    /** the mobs of the section (sectionMobs): the boss entries (`b:`) among them are left out, the boss stands first on its own */
+    mobs?: RaidplanMobRef[];
+    /** the catalog: a mob's NPC id (npc) names its model and portrait */
+    catalog?: Catalog | null;
     /** per role kind: how many of the Besetzung's slots are on the map — a kind with all of them placed is greyed out */
     tally: { kind: string; placed: number; total: number }[];
 }) {
@@ -66,8 +75,21 @@ export default function Palette({ onStart, onInsert, bosses, currentBoss, tally 
             </>
         ), off);
     };
+    const models = useRaidplanModels();
+    const hasModel = (key: string) => !!models[key];
     const real = bosses.filter((b) => !b.trash && !b.general);
-    const ordered = [...real.filter((b) => b.key === currentBoss), ...real.filter((b) => b.key !== currentBoss)];
+    const bossEntry = (b: RaidplanBoss) => entry(`boss-${b.key}`, { type: "icon", iconKey: iconKeyForBoss(b.iconUrl), label: b.name, mobId: `b:${b.key}` }, b.name, <img className="rp-pal-boss" src={b.iconUrl} alt="" width={28} height={28} draggable={false} />);
+    const own = real.filter((b) => b.key === currentBoss);
+    const others = real.filter((b) => b.key !== currentBoss);
+    const mobEntry = (m: RaidplanMobRef) => {
+        const spec = mobInsertSpec(m, catalog, hasModel);
+        // a spell icon of the catalog, else the enemy symbol, when neither a portrait nor a model is there
+        const fallback = m.icon && m.icon.indexOf(":") < 0 ? <img className="rp-pal-boss" src={wowIconUrl(m.icon, 56)} alt="" width={28} height={28} draggable={false} /> : <Swords size={22} />;
+        const npc = catalog ? catalog.mobs.find((x) => x.id === m.id)?.npc : undefined;
+        // the palette shows the model's crop for a mob that has one, even when it goes on the map as its spell icon (no model: mobObjectKey)
+        const face = npc ? `mob:${npc}` : mobObjectKey(m, catalog, hasModel);
+        return entry(`mob-${m.id}`, spec, m.name, <FigurePortrait iconKey={face} models={models} size={28} className="rp-pal-boss" fallback={fallback} />);
+    };
     return (
         <aside className="rp-palette" aria-label={t("raidBoard.palette.title")}>
             <div className="rp-palette-group">
@@ -86,10 +108,17 @@ export default function Palette({ onStart, onInsert, bosses, currentBoss, tally 
             <div className="rp-palette-group">
                 <h3 className="rp-kicker">{t("raidBoard.palette.encounter")}</h3>
                 <div className="rp-pal-grid">
-                    {ordered.map((b) => entry(`boss-${b.key}`, { type: "icon", iconKey: iconKeyForBoss(b.iconUrl), label: b.name, mobId: `b:${b.key}` }, b.name, <img className="rp-pal-boss" src={b.iconUrl} alt="" width={28} height={28} draggable={false} />))}
+                    {own.map(bossEntry)}
+                    {mobs.filter((m) => m.id.indexOf("b:") !== 0).map(mobEntry)}
                     {entry("enemy", { type: "icon", iconKey: "enemy", label: "" }, t("raidBoard.icon.enemy"), <Swords size={22} />)}
                     {entry("bosspos", { type: "icon", iconKey: "bosspos", label: "" }, t("raidBoard.icon.bosspos"), <Crosshair size={22} />)}
                 </div>
+                {others.length > 0 && (
+                    <details className="rp-pal-more">
+                        <summary className="rp-muted">{t("raidBoard.palette.otherBosses", { count: others.length })}</summary>
+                        <div className="rp-pal-grid">{others.map(bossEntry)}</div>
+                    </details>
+                )}
             </div>
             <div className="rp-palette-group">
                 <h3 className="rp-kicker">{t("raidBoard.palette.iconByName")}</h3>

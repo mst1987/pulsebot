@@ -322,7 +322,8 @@
         "iconInsert": "Icon einfügen",
         "iconUnknown": "Diesen Icon-Namen gibt es nicht.",
         "allPlaced": "alle platziert",
-        "roleGroups": "Rollen-Gruppen"
+        "roleGroups": "Rollen-Gruppen",
+        "otherBosses": { "one": "{count} anderer Boss", "other": "{count} andere Bosse" }
     },
     "line": {
         "arrow": "Pfeil",

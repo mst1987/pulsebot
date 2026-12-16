@@ -322,7 +322,8 @@
         "iconInsert": "Insert icon",
         "iconUnknown": "There is no icon with this name.",
         "allPlaced": "all placed",
-        "roleGroups": "Role groups"
+        "roleGroups": "Role groups",
+        "otherBosses": { "one": "{count} other boss", "other": "{count} other bosses" }
     },
     "line": {
         "arrow": "Arrow",

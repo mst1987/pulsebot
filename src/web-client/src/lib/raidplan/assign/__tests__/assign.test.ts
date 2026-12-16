@@ -315,3 +315,18 @@ describe("mobs and spells of the catalog", () => {
         expect(lib.iconForTask(row)).toBe("spell_shadow_auraofdarkness");
     });
 });
+
+describe("the object a mob puts on the board", () => {
+    const catalog = { mobs: [{ id: "d:treant", name: "Treant", kind: "add", instanceId: "forever-hyjal", bossKey: "x", icon: "ability_druid_forceofnature", note: "", source: "default", npc: 249823 }], spells: [] } as never;
+    const ref = { id: "d:treant", name: "Treant", icon: "ability_druid_forceofnature" };
+    it("names the model by its NPC id when there is one, else keeps the spell icon", () => {
+        expect(lib.mobObjectKey(ref, catalog, (k) => k === "mob-249823")).toBe("mob:249823");
+        expect(lib.mobObjectKey(ref, catalog, () => false)).toBe("wow:ability_druid_forceofnature");
+        expect(lib.mobObjectKey({ id: "d:hand", name: "Hand", icon: "" }, catalog, () => true)).toBe("enemy");
+        expect(lib.mobObjectKey(ref, null, () => true)).toBe("wow:ability_druid_forceofnature");
+    });
+    it("inserts the same object as the crosshair: icon, name, mob id; the boss keeps its boss key", () => {
+        expect(lib.mobInsertSpec(ref, catalog, () => true)).toEqual({ type: "icon", iconKey: "mob:249823", label: "Treant", mobId: "d:treant" });
+        expect(lib.mobInsertSpec({ id: "b:hyjal/x", name: "X", icon: "boss:609" }, catalog, () => false).iconKey).toBe("boss:609");
+    });
+});
