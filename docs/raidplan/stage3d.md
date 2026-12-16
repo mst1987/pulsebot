@@ -54,6 +54,9 @@ lie on top.
   give the sprite a thin accent contour; no ring round its invisible icon box, and oblique a picked object keeps its
   depth (`--rp-zi`) instead of jumping over the frame. The editor's label over the picked actors
   (`.rp-anim-sellabel`) keeps its screen size at any zoom (`1 / --rp-k`, oblique also the squeeze).
+- **Area labels keep their screen size:** the upright label of an area (`.rp-zoneplate`, e.g. "Frostfalle") undoes
+  the zoom like the grips, so a high zoom no longer blows it up; its width cap is the area's width on screen, at
+  least 60px. Names of figures and free texts still scale with the map (their size is the plan's).
 - **Size of a boss/add:** the size grip, the inspector's percent and the context menu's steps work oblique too
   (`setObjectSize` for icons and the tank rows' mobs, saved as `size` / `autoStyle.size`); oblique the size scales
   the sprite times the damped height, from above the portrait. An object hidden on the base board (a treant that
