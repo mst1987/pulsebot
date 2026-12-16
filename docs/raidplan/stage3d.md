@@ -50,7 +50,8 @@ lie on top.
   for highlighted tokens (`is-fewnames`). The view option "Alle Namen zeigen" (`ViewPrefs.tiltNames`, default off)
   shows them all again; "Namen anzeigen" off hides every name as before.
 
-Models come from `GET /api/raidplan/models` through `useRaidplanModels` (fetched once, cached).
+Models come from `GET /api/raidplan/models` through `useRaidplanModels` (fetched once, cached); a failed fetch is
+tried again every 30 seconds while a board is shown (`RETRY_MS`), the board draws discs meanwhile.
 
 ## Views and switch
 
@@ -70,6 +71,15 @@ animation view with ways and loops) also works oblique. The template thumbnails 
 On `/p/<token>` the board shows the base formation oblique, the steps stay on the right. The play button of a
 step (`ReadSteps`) plays its scene; 1.5 seconds after the end (`BACK_TO_BASE_MS`) the board returns to the base
 formation. A scene picked in the player bar or opened with "Animation" stays open.
+
+**Narrow stage (phone):** the oblique picture is very flat, on a phone it would take a thin band of the stage with
+discs of about 8 px. When the fitted picture is lower than 45 % of the stage (`tiltFrame`, `TILT_FILL_MIN`), the
+board frame takes the whole stage (`PlanBoard` prop `frameAspect`) and the view knows the picture's height share
+`ky` (`useBoardView({ ky })`; `clampView`, `centerOn`, `centerOf`, `visibleRect` and the mini map take it): the picture
+can never be pushed out of its band, and zoomed far enough it fills the frame. The section then opens zoomed so the
+picture is 70 % of the stage high (`fillZoom(ky, TILT_FILL)`, at most 400 %), centred on the saved view's centre, else
+on the boss of the tank rows, else the middle; a saved view with more zoom keeps its zoom. Pan, zoom and "Einpassen"
+work as usual; a resize only re-clamps the view. Top view and editor are unchanged. The thresholds are proposals.
 
 ## Unsaved strip
 

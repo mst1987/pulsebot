@@ -69,6 +69,9 @@ loop   { id, obj, path: [[x, y]], closed, period, from, to, trail }
   is never changed. `autoAt` = where the tank rows put their objects without the scene (`autoAtOf(deriveAuto(...))`),
   so an auto tank can be moved from there; the result's `autoPos` / `autoStyle` then carry it (a turned one loses its
   automatic facing).
+- **Hidden stays hidden where it cannot be faded:** a hidden token or role slot is never faded in by a scene (`hidden`
+  changes on them are ignored, only icons, marks, areas, lines, texts and row mobs fade), and a loop does not move a
+  hidden object either.
 - **A single raider** (`member:`, #722) stands in his group's ring and goes where the group goes until a change of his
   starts; then he walks from where he is to an **absolute** place and stays there even when his group moves on. The
   board keeps a raider's place as an offset to the marker, so the result is written into the slot's `offsets` relative
@@ -93,7 +96,9 @@ middle (the bottom belongs to "Deine Aufgaben" and the zoom). It opens the playe
 a dot per frame (a click jumps there), the time, the speed, **"Meine Gruppe hervorheben"** (only for a visitor who stands
 in the plan: his group stays bright, the others dim - the same `focusGroup` as the bar's group chips), the loop and
 "Schließen" back to the plan. The caption ("Takt 2 von 6" + the frame's sentence) takes the button's place at the top.
-While it plays, the assignment lines are hidden, "Deine Aufgaben" makes room for the bar and the zoom stands above it;
+While it plays, the assignment lines are hidden, "Deine Aufgaben" makes room for the bar and the zoom stands above it (the bar's height is
+measured and set as `--rp-anim-h` on the stage, so a bar with several scene tabs pushes the zoom further up; at most
+720 px wide the zoom moves to the top anyway);
 switching the section closes the animation. Phone: the bar takes the width at the bottom.
 
 **At tactic steps (#713):** a scene with a `stepId` puts **"Animation"** into its step's line in "Alle Aufgaben"
@@ -131,6 +136,8 @@ to is always visible, a frame reads as sentences, and a new action is built Wer 
   group opens its raiders as chips "Einzeln:", each pickable alone; a group that lists its names below the marker has
   none and says how to split it), players and places (free tokens, role slots on the map, the rows' tanks), enemies
   (icons with their mob's name, the rows' mobs), marks and areas. A dot marks who already acts in this frame.
+  A hidden icon, mark, area, line, text or row mob stays pickable (it can be faded in by a frame) and is marked
+  "versteckt" (`Actor.hidden`, chip `is-hidden`); hidden tokens and role slots are not offered.
 - **Frame strip:** a card per frame (number, start time, length, caption, **who acts** as coloured chips), "+ Takt".
 - **Panel:** the frame ("Takt n von m", caption, length with −/+ - later frames move with it -, earlier / later = swap
   with the neighbour, "+ Takt danach", delete - asks when something changes there); **"Was passiert in diesem Takt"**

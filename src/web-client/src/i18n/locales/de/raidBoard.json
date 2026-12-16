@@ -1529,6 +1529,7 @@
         "sumGroups": "{g} Gruppen · {n} Spieler",
         "sumMany": "{n} ausgewählt",
         "actsHere": "macht in diesem Takt etwas",
+        "hiddenActor": "Versteckt – erscheint erst, wenn ein Takt es einblendet",
         "who": "Wer?",
         "whoHint": "auswählen hier oder direkt auf der Karte",
         "clearPick": "Auswahl aufheben",

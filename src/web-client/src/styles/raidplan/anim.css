@@ -39,8 +39,9 @@
     .rp-anim-caption-text { font-size: 15px; }
 }
 
-/* while an animation plays, the zoom stands above its bar ("Deine Aufgaben" is not shown meanwhile) */
-.rp-sheet-stage.is-anim .rp-zoomctl { bottom: 96px; }
+/* while an animation plays, the zoom stands above its bar ("Deine Aufgaben" is not shown meanwhile): 16 px under the bar, its measured height
+   (--rp-anim-h, PlanPublicPage.tsx; one row more with several scenes), 8 px air */
+.rp-sheet-stage.is-anim .rp-zoomctl { bottom: calc(var(--rp-anim-h, 90px) + 24px); }
 @media (max-width: 720px) { .rp-sheet-stage.is-anim .rp-zoomctl { bottom: auto; } }
 
 /* ---- the editor's view "Animation" (components/raidplan/editor/anim/AnimWorkspace.tsx, AnimPanel.tsx) ---- */
@@ -151,6 +152,9 @@
 .rp-actor.is-on { border: 2px solid var(--accent); background: var(--accent-soft); color: var(--accent); }
 .rp-actor.is-small { font-size: 12px; }
 .rp-actor-dot { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: var(--rp-ac, var(--muted)); color: var(--rp-icon-outline); font-size: var(--fs-label); font-weight: 800; }
+.rp-actor.is-hidden { border-style: dashed; }
+.rp-actor.is-hidden .rp-actor-name { color: var(--muted); }
+.rp-actor-off { flex: none; color: var(--muted); }
 .rp-actor-acts { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .rp-actor-raiders { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 8px; }
 .rp-actors-note { font-size: 12px; line-height: 1.4; }

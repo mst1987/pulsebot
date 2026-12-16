@@ -163,7 +163,7 @@ describe("the pages", () => {
     it("fits any map: the board takes the map's aspect ratio", () => {
         expect(board2).toContain("naturalWidth / i.naturalHeight");
         expect(board2).toContain("\"--rp-aspect\": String(frameAr)");
-        expect(board2).toContain("const frameAr = tilt ? tiltAspect(ar) : ar;");
+        expect(board2).toContain("const frameAr = frameAspect && frameAspect > 0 ? frameAspect : tilt ? tiltAspect(ar) : ar;");
         expect(board2).toContain("100vh - 420px");
     });
 

@@ -25,7 +25,10 @@ describe("the editor opens a board as the sheet does", () => {
         expect(ws).toContain("useEffect(() => { bv.set(viewFromSaved(board.view)); }, [boss.key, savedKey]);");
         expect(ws).toContain("sheetView={viewFromSaved(board.view)} onSheetView={() => bv.set(viewFromSaved(board.view))}");
         // the sheet: on open and when the saved view changes - not on every live update (#555)
-        expect(read("pages/raidplan/PlanPublicPage.tsx")).toContain("useEffect(() => { bv.set(viewFromSaved(savedView)); }, [selected, savedViewKey]);");
+        // (a narrow oblique stage that fills - docs/raidplan/stage3d.md - starts from the same saved view, zoomed in further)
+        const sheet = read("pages/raidplan/PlanPublicPage.tsx");
+        expect(sheet).toContain("if (!filling) { bv.set(viewFromSaved(savedView)); return; }");
+        expect(sheet).toContain("}, [selected, savedViewKey, filling]);");
         expect(read("components/raidplan/editor/ViewControls.tsx")).toContain("{offSheet && <button");
     });
 });

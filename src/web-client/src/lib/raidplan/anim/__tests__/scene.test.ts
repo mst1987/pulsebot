@@ -104,6 +104,33 @@ describe("boardAt", () => {
         expect(boardAt(b0, s, 2).board.icons[0]).toMatchObject({ hidden: false, opacity: 1 });
         expect(boardAt(b0, s, 2).board.marks[0].hidden).toBe(true);
     });
+    it("never fades in a raider or a place switched off (the sheet does not send them either)", () => {
+        const b0 = board();
+        b0.tokens = [{ ...b0.tokens[0], hidden: true }];
+        b0.slots = [{ ...b0.slots[0], hidden: true }, b0.slots[1]];
+        const s = scene({ frames: [{ id: "a", at: 0, caption: "", changes: [ch("token:u1", { hidden: false, x: 0.5, y: 0.5 }), ch("slot:g1", { hidden: false })] }] });
+        const out = boardAt(b0, s, 2).board;
+        expect(out.tokens[0]).toMatchObject({ hidden: true, x: 0.1 });
+        expect(slot(out, "g1").hidden).toBe(true);
+    });
+    it("a loop keeps a hidden add hidden until its frame fades it in", () => {
+        const b0 = board();
+        b0.icons = [{ ...b0.icons[0], hidden: true }];
+        const loop = { id: "k", obj: "icon:boss", path: [[0.2, 0.2], [0.8, 0.2]] as [number, number][], closed: false, period: 4, from: 0, to: 0, trail: true };
+        const s = scene({ length: 12, frames: [{ id: "a", at: 8, caption: "", changes: [ch("icon:boss", { hidden: false, dur: 0 })] }], loops: [loop] });
+        const early = boardAt(b0, s, 3);
+        expect(early.board.icons[0].hidden).toBe(true);
+        expect(early.trails).toEqual([]);
+        const late = boardAt(b0, s, 9);
+        expect(late.board.icons[0].hidden).toBe(false);
+        expect(late.trails).toHaveLength(1);
+    });
+    it("a loop does not bring back an object a frame faded out", () => {
+        const loop = { id: "k", obj: "icon:boss", path: [[0.2, 0.2], [0.8, 0.2]] as [number, number][], closed: false, period: 4, from: 0, to: 0, trail: false };
+        const s = scene({ length: 12, frames: [{ id: "a", at: 2, caption: "", changes: [ch("icon:boss", { hidden: true, dur: 0 })] }], loops: [loop] });
+        expect(boardAt(board(), s, 1).board.icons[0].hidden).toBe(false);
+        expect(boardAt(board(), s, 5).board.icons[0].hidden).toBe(true);
+    });
     it("moves an object the tank rows put on the map from where they put it, and turns it off their facing", () => {
         const s = scene({ frames: [{ id: "a", at: 0, caption: "", changes: [ch("auto:t:r1:1", { x: 0.9, y: 0.9, rotation: 90 }), ch("auto:gone", { x: 0.1, y: 0.1 })] }] });
         const b = boardAt(board(), s, 0.5, { "t:r1:1": { x: 0.1, y: 0.1 } }).board;

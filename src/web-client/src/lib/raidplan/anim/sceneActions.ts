@@ -26,6 +26,8 @@ export type Actor = {
     /** it can fade out / in, turn (a raider of a group can only move and carry a badge or a pulse) */
     canFade: boolean;
     canTurn: boolean;
+    /** switched off on the board: shows only where a frame fades it in (adds that spawn) */
+    hidden?: boolean;
 };
 export type ActorBoard = RaidplanBoard & { autoUsers?: string[] };
 
@@ -52,6 +54,9 @@ function iconLabel(board: RaidplanBoard, id: string, players: Map<string, Raidpl
 export function sceneActors(board: ActorBoard, roster: RaidplanPlayer[], players: Map<string, RaidplanPlayer>, auto: AutoPlan | null): Actor[] {
     const out: Actor[] = [];
     const shown = <T extends { hidden?: boolean; placed?: boolean }>(o: T) => !o.hidden && o.placed !== false;
+    // what a frame can fade in may stand switched off (the sheet sends it along, revealedByScenes): the picker marks it as hidden
+    const fadable = <T extends { hidden?: boolean; placed?: boolean }>(o: T) => o.placed !== false;
+    const off = (o: { hidden?: boolean }) => (o.hidden ? { hidden: true } : {});
     const raiderBoard = { ...board, autoUsers: board.autoUsers || (auto ? auto.users : []) };
     for (const s of board.slots.filter((x) => x.kind === "group" && shown(x))) {
         const raiders = groupRaiders(raiderBoard, s.id, roster).map((p): Actor => ({
@@ -74,17 +79,17 @@ export function sceneActors(board: ActorBoard, roster: RaidplanPlayer[], players
         const p = k.userId ? players.get(k.userId) : undefined;
         out.push({ ref: `auto:${k.key}`, section: "players", label: p ? p.character : t("raidBoard.anim.autoTank"), sub: t("raidBoard.anim.autoTankSub"), color: p && p.classColor ? p.classColor : ROLE_COLORS.tank, ini: p ? ini(p.character) : "T", raiders: [], canFade: true, canTurn: true });
     }
-    for (const i of board.icons.filter(shown)) {
+    for (const i of board.icons.filter(fadable)) {
         const label = iconLabel(board, i.id, players);
-        out.push({ ref: `icon:${i.id}`, section: "enemies", label, sub: t(`raidBoard.anim.iconKind.${i.iconKey.startsWith("wow:") ? "spell" : "enemy"}`), color: "#a78bfa", ini: ini(label), raiders: [], canFade: true, canTurn: true });
+        out.push({ ref: `icon:${i.id}`, section: "enemies", label, sub: t(`raidBoard.anim.iconKind.${i.iconKey.startsWith("wow:") ? "spell" : "enemy"}`), color: "#a78bfa", ini: ini(label), raiders: [], canFade: true, canTurn: true, ...off(i) });
     }
-    for (const m of auto ? auto.mobs.filter((x) => !x.iconId && !x.style.hidden) : []) {
-        out.push({ ref: `auto:${m.key}`, section: "enemies", label: m.name, sub: t("raidBoard.anim.autoMob"), color: "#a78bfa", ini: ini(m.name), raiders: [], canFade: true, canTurn: true });
+    for (const m of auto ? auto.mobs.filter((x) => !x.iconId) : []) {
+        out.push({ ref: `auto:${m.key}`, section: "enemies", label: m.name, sub: t("raidBoard.anim.autoMob"), color: "#a78bfa", ini: ini(m.name), raiders: [], canFade: true, canTurn: true, ...off(m.style) });
     }
-    for (const m of board.marks.filter(shown)) out.push({ ref: `mark:${m.id}`, section: "marks", label: objectName(board, "mark", m.id, players), sub: t("raidBoard.anim.kindMark"), color: "#f8fafc", ini: "✦", raiders: [], canFade: true, canTurn: false });
-    for (const z of board.zones.filter(shown)) out.push({ ref: `zone:${z.id}`, section: "marks", label: objectName(board, "zone", z.id, players), sub: t("raidBoard.anim.kindZone"), color: z.color || "#60a5fa", ini: "▢", raiders: [], canFade: true, canTurn: true });
-    for (const x of board.texts.filter(shown)) out.push({ ref: `text:${x.id}`, section: "marks", label: x.text, sub: t("raidBoard.anim.kindText"), color: "#f8fafc", ini: "T", raiders: [], canFade: true, canTurn: false });
-    for (const l of board.lines.filter(shown)) out.push({ ref: `line:${l.id}`, section: "marks", label: objectName(board, "line", l.id, players), sub: t("raidBoard.anim.kindLine"), color: l.color || "#f8fafc", ini: "↗", raiders: [], canFade: true, canTurn: false });
+    for (const m of board.marks.filter(fadable)) out.push({ ref: `mark:${m.id}`, section: "marks", label: objectName(board, "mark", m.id, players), sub: t("raidBoard.anim.kindMark"), color: "#f8fafc", ini: "✦", raiders: [], canFade: true, canTurn: false, ...off(m) });
+    for (const z of board.zones.filter(fadable)) out.push({ ref: `zone:${z.id}`, section: "marks", label: objectName(board, "zone", z.id, players), sub: t("raidBoard.anim.kindZone"), color: z.color || "#60a5fa", ini: "▢", raiders: [], canFade: true, canTurn: true, ...off(z) });
+    for (const x of board.texts.filter(fadable)) out.push({ ref: `text:${x.id}`, section: "marks", label: x.text, sub: t("raidBoard.anim.kindText"), color: "#f8fafc", ini: "T", raiders: [], canFade: true, canTurn: false, ...off(x) });
+    for (const l of board.lines.filter(fadable)) out.push({ ref: `line:${l.id}`, section: "marks", label: objectName(board, "line", l.id, players), sub: t("raidBoard.anim.kindLine"), color: l.color || "#f8fafc", ini: "↗", raiders: [], canFade: true, canTurn: false, ...off(l) });
     return out;
 }
 

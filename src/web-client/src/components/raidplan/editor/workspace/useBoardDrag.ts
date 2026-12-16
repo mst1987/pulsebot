@@ -3,10 +3,10 @@ import type { RaidplanBoard } from "../../../../api";
 import type { Handle } from "../../PlanBoard";
 import { hasItem, moveSelection, toggleItem, type SelItem } from "../../../../lib/raidplan/board/multiSelect";
 import {
-    angleTo, assignSlot, dropChip, isLocked, moveLine, moveLineEnd, moveObject, moveRect, patchAutoStyle, placeToken, removeToken, resizeRect, resizeTurned, setObjectSize,
+    assignSlot, dropChip, isLocked, moveLine, moveLineEnd, moveObject, moveRect, patchAutoStyle, placeToken, removeToken, resizeRect, resizeTurned, setObjectSize,
     sizeOf, snapAngle, updateIcon, updateLine, updateZone, type InsertSpec, type ObjectKind, type Rect, type Selection, type ZoneGrip,
 } from "../../../../lib/raidplan";
-import { floorDelta } from "../../../../lib/raidplan/board/stage3d";
+import { floorAngle as floorAngleOf, floorDistance } from "../../../../lib/raidplan/board/stage3d";
 import type { BoardPoint, Drag } from "./types";
 
 /**
@@ -38,12 +38,8 @@ export function useBoardDrag({ board, boardNow, edit, canWrite, multi, selectMod
 }) {
     const [drag, setDrag] = useState<Drag | null>(null);
     const dragRef = useRef<Drag | null>(null);
-    // the angle of the pointer around a point of the floor: in the oblique view the screen's dy is the floor's dy squashed by cos 55
-    const floorAngle = (c: { x: number; y: number }, px: number, py: number) => {
-        if (!tilt) return angleTo(c.x, c.y, px, py);
-        const f = floorDelta(px - c.x, py - c.y);
-        return angleTo(0, 0, f.x, f.y);
-    };
+    // turning and sizing grips measure on the floor: in the oblique view the screen's dy is the floor's dy squashed by cos 55 (stage3d.ts)
+    const floorAngle = (c: { x: number; y: number }, px: number, py: number) => floorAngleOf(c, px, py, tilt);
 
     const dragging = drag !== null;
     useEffect(() => {
@@ -74,7 +70,7 @@ export function useBoardDrag({ board, boardNow, edit, canWrite, multi, selectMod
                 const a = floorAngle(d.center, e.clientX, e.clientY);
                 edit((b) => updateIcon(b, d.id, { rotation: e.shiftKey ? snapAngle(a, 15) : a, autoFace: false }), true);
             } else if (d.handle === "size" && d.size0 && d.center && d.d0) {
-                const dist = Math.hypot(e.clientX - d.center.x, e.clientY - d.center.y);
+                const dist = floorDistance(d.center, e.clientX, e.clientY, tilt);
                 const next2 = d.size0 * (dist / d.d0);
                 edit((b) => setObjectSize(b, d.kind as ObjectKind, d.id, next2), true);
             } else if (d.kind === "zone" && d.rect0 && d.p0) {
@@ -201,7 +197,7 @@ export function useBoardDrag({ board, boardNow, edit, canWrite, multi, selectMod
             if (cr && (cur || handle === "rot")) {
                 size0 = cur || undefined;
                 center = { x: cr.left + cr.width / 2, y: cr.top + cr.height / 2 };
-                d0 = Math.max(8, Math.hypot(e.clientX - center.x, e.clientY - center.y));
+                d0 = Math.max(8, floorDistance(center, e.clientX, e.clientY, tilt));
             }
         }
         const origin = kind === "slot" ? { x: (board.slots.find((s) => s.id === id) || { x: 0 }).x, y: (board.slots.find((s) => s.id === id) || { y: 0 }).y } : undefined;

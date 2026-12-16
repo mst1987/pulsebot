@@ -1529,6 +1529,7 @@
         "sumGroups": "{g} groups · {n} players",
         "sumMany": "{n} picked",
         "actsHere": "does something in this step",
+        "hiddenActor": "Hidden – shows only once a step fades it in",
         "who": "Who?",
         "whoHint": "pick here or right on the map",
         "clearPick": "Clear selection",

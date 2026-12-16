@@ -49,6 +49,23 @@ describe("oblique board projection", () => {
     it("stretches pointer deltas back to the floor for angles", () => {
         expect(s3.floorDelta(3, s3.TILT_C).y).toBeCloseTo(1, 9);
     });
+    it("measures a grip's angle on the floor in the oblique view, on the screen in the top view", () => {
+        const c = { x: 100, y: 100 };
+        // a pointer 45 degrees down-right on the floor sits only cos 55 as far down on the screen
+        const down = 50 * s3.TILT_C;
+        const flat = s3.floorAngle(c, 150, 100 + down, false);
+        const tilted = s3.floorAngle(c, 150, 100 + down, true);
+        expect(tilted).not.toBeCloseTo(flat, 3);
+        expect(s3.floorAngle(c, 150, 150, false)).toBeCloseTo(s3.floorAngle(c, 150, 100 + down, true), 9);
+        // straight right is the same angle in both views
+        expect(s3.floorAngle(c, 160, 100, true)).toBeCloseTo(s3.floorAngle(c, 160, 100, false), 9);
+    });
+    it("measures a size grip's distance on the floor in the oblique view", () => {
+        const c = { x: 0, y: 0 };
+        expect(s3.floorDistance(c, 0, 10 * s3.TILT_C, true)).toBeCloseTo(10, 9);
+        expect(s3.floorDistance(c, 0, 10, false)).toBeCloseTo(10, 9);
+        expect(s3.floorDistance(c, 6, 0, true)).toBeCloseTo(6, 9);
+    });
 });
 
 describe("sprite direction", () => {
@@ -102,5 +119,19 @@ describe("depth order", () => {
         expect(s3.standZ(0.5, 16)).toBeGreaterThan(s3.standZ(0.5, 8));
         expect(s3.standZ(2, 99999)).toBeLessThanOrEqual(99999);
         expect(s3.standZ(0, 0)).toBeGreaterThan(10000);
+    });
+});
+
+describe("oblique read view on a narrow stage", () => {
+    it("a wide stage keeps the normal frame", () => {
+        expect(s3.tiltFrame(1400, 800, 1.6)).toBe(null);
+        expect(s3.tiltFrame(0, 800, 1.6)).toBe(null);
+    });
+    it("a phone stage gets the full stage as frame and the picture's height share", () => {
+        const f = s3.tiltFrame(366, 700, 1.6);
+        expect(f).not.toBe(null);
+        expect(f!.aspect).toBeCloseTo(366 / 700, 9);
+        expect(f!.ky).toBeCloseTo(366 / s3.tiltAspect(1.6) / 700, 9);
+        expect(f!.ky).toBeLessThan(s3.TILT_FILL_MIN);
     });
 });

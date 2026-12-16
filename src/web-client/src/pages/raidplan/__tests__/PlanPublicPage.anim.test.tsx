@@ -1,6 +1,6 @@
 // The read view /p/<token> plays a section's animations (docs/raidplan/animation.md): a button opens the player, the caption shows
 // the frame that is on, the frame buttons and the time line move the objects, closing goes back to the plan as it is.
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../../api";
@@ -103,6 +103,27 @@ describe("animations in the sheet", () => {
         expect(screen.getByRole("tab", { name: "Bloodboil-Rotation" })).toHaveAttribute("aria-selected", "true");
         expect(screen.queryByRole("complementary", { name: "Alle Aufgaben" })).toBeNull();
         expect(screen.queryByRole("button", { name: "Animation ansehen: Zweite" })).toBeNull();
+    });
+
+    it("a scene started from its step goes back to the base formation shortly after its end; one opened from the bar stays (#1188)", async () => {
+        const step: RaidplanStep = { id: "st1", action: "kite", participants: ["group:3"], sentence: "laufen nach vorne", targets: [], timing: { kind: "", from: null, to: null, text: "" } };
+        await open(section({ steps: [step], scenes: [{ ...rotation, stepId: "st1" }] }));
+        const toEnd = async () => {
+            await userEvent.click(screen.getByRole("button", { name: "Anhalten" }));
+            fireEvent.change(screen.getByRole("slider", { name: "Zeit in der Animation" }), { target: { value: "6" } });
+            expect(y("g1")).toBe("20%");
+        };
+        await userEvent.click(screen.getByRole("button", { name: /Alle Aufgaben/ }));
+        await userEvent.click(screen.getByRole("button", { name: "Animation ansehen: Bloodboil-Rotation" }));
+        await toEnd();
+        await waitFor(() => expect(screen.queryByRole("button", { name: /Animation schließen/ })).toBeNull(), { timeout: 3_000 });
+        expect(y("g1")).toBe("80%");
+
+        await userEvent.click(document.querySelector(".rp-anim-open") as HTMLElement);
+        await toEnd();
+        await new Promise((r) => setTimeout(r, 1_800));
+        expect(screen.getByRole("button", { name: /Animation schließen/ })).toBeInTheDocument();
+        expect(y("g1")).toBe("20%");
     });
 
     it("lets a visitor in the plan highlight his group while it plays", async () => {

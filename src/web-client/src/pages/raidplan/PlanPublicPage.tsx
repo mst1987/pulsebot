@@ -5,7 +5,8 @@ import { hasSectionDeepLink, sectionFromUrl, showSectionInUrl } from "../../lib/
 import { useBoardView } from "../../hooks/useBoardView";
 import { useSheetLayout } from "../../hooks/useSheetLayout";
 import type { MinePos, StripMode } from "../../lib/raidplan/view/sheetLayout";
-import { viewFromSaved } from "../../lib/raidplan/board/boardView";
+import { centerOf, centerOn, fillZoom, viewFromSaved } from "../../lib/raidplan/board/boardView";
+import { TILT_FILL, tiltFrame } from "../../lib/raidplan/board/stage3d";
 import MiniMap from "../../components/raidplan/MiniMap";
 import { useViewPrefs } from "../../hooks/useViewPrefs";
 import { useRaidProgress } from "../../hooks/useRaidProgress";
@@ -45,8 +46,8 @@ const PANEL_W = 480;
 /** below this stage width the panel always lies over the map: beside it the map would be too narrow */
 const PUSH_MIN_W = 900;
 
-/** The stage's own size, read through a ResizeObserver: the map fits it as a whole (0 x 0 until measured). */
-function useStageSize(): [(el: HTMLDivElement | null) => void, { w: number; h: number }] {
+/** An element's own size, read through a ResizeObserver (0 x 0 until measured): the stage the map fits as a whole, the animation bar the zoom buttons stand above. */
+function useElementSize(): [(el: HTMLDivElement | null) => void, { w: number; h: number }] {
     const [el, setEl] = useState<HTMLDivElement | null>(null);
     const [size, setSize] = useState({ w: 0, h: 0 });
     useEffect(() => {
@@ -148,19 +149,32 @@ export default function PlanPublicPage({ token }: { token: string }) {
     const togglePush = useCallback(() => setLayout({ push: !layout.push }), [setLayout, layout.push]);
     // "Deine Aufgaben" starts folded on a phone, where it would cover half the map
     const [mineFolded, setMineFolded] = useState(() => window.innerWidth < 720);
-    const bv = useBoardView({ touchPan: true });
-    // the animation that is open ("" = the plan as it is): it closes with its section
-    const [animId, setAnimId] = useState("");
+    const [stageRef, stage] = useElementSize();
+    // the open animation bar: the zoom buttons stand above it (anim.css --rp-anim-h), however many rows it has
+    const [barRef, bar] = useElementSize();
     // the map's width / height: where a group's ring puts its raiders (a single raider of an animation moves from there)
     const [aspect, setAspect] = useState(16 / 10);
     const onAspect = useCallback((a: number) => setAspect(a), []);
+    // the oblique view is this page's start (docs/raidplan/stage3d.md); the visitor's choice stays in this browser
+    const [tiltView, setTiltView] = useTilt("eh-rp-tilt-read", "tilt");
+    // "Karte daneben": the open "Alle Aufgaben" makes the map narrower instead of lying over it - only where the window has room for
+    // both (a phone's panel is the whole width). --rp-side is the room the stage keeps free on the right (the tab, or the panel), which
+    // the map, "Deine Aufgaben" and its drag (MineCard.tsx) leave alone
+    const pushable = stage.w >= PUSH_MIN_W;
+    const pushed = panel && layout.push && pushable;
+    const side = pushed ? Math.min(PANEL_W, stage.w) + 16 : 64;
+    // oblique on a narrow stage (a phone held upright) the fitted picture would be a thin strip: the frame then takes the whole stage and the
+    // view starts zoomed in (stage3d.ts tiltFrame, boardView.ts `ky`); the room is .rp-sheet-board's (12 px round it, the panel's side when pushed)
+    const tiltFill = tiltView === "tilt" ? tiltFrame(stage.w - 12 - (pushed ? side - 4 : 12), stage.h - 24, aspect) : null;
+    const ky = tiltFill ? tiltFill.ky : 1;
+    const bv = useBoardView({ touchPan: true, ky });
+    // the animation that is open ("" = the plan as it is): it closes with its section
+    const [animId, setAnimId] = useState("");
     useEffect(() => { setAnimId(""); }, [selected]);
     const animBoss = data ? data.bosses.find((x) => x.key === selected) || null : null;
     const scenes = useMemo(() => (animBoss && animBoss.showMap !== false && !animBoss.general ? playable(animBoss.scenes) : []), [animBoss]);
     const scene = scenes.find((s) => s.id === animId) || null;
     const player = useScenePlayer(scene, { autoplay: true });
-    // the oblique view is this page's start (docs/raidplan/stage3d.md); the visitor's choice stays in this browser
-    const [tiltView, setTiltView] = useTilt("eh-rp-tilt-read", "tilt");
     // a scene started from its step (#1188) goes back to the base formation a moment after its end; one opened from the bar stays
     const fromStep = useRef(false);
     const sceneDone = !!scene && !scene.loop && !player.playing && scene.length > 0 && player.t >= scene.length;
@@ -170,13 +184,20 @@ export default function PlanPublicPage({ token }: { token: string }) {
         return () => window.clearTimeout(timer);
     }, [sceneDone]);
     const [prefs, setPref] = useViewPrefs("eh.raidplan.sheetPrefs");
-    const [stageRef, stage] = useStageSize();
     // a section opens with the view the organiser saved for it (the whole picture when there is none); a live update keeps the
-    // visitor's zoom unless the organiser changed that section's saved view
+    // visitor's zoom unless the organiser changed that section's saved view. On a stage the oblique picture fills (tiltFill) it starts at least
+    // TILT_FILL of the height tall, on the saved centre or else the boss (bossAt, set while drawing) - a resize only keeps it in its limits
     const openBoss = data ? data.bosses.find((x) => x.key === selected) || data.bosses[0] : null;
     const savedView = openBoss ? openBoss.view : null;
     const savedViewKey = JSON.stringify(savedView || null);
-    useEffect(() => { bv.set(viewFromSaved(savedView)); }, [selected, savedViewKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    const bossAt = useRef({ cx: 0.5, cy: 0.5 });
+    const filling = !!tiltFill;
+    useEffect(() => {
+        if (!filling) { bv.set(viewFromSaved(savedView)); return; }
+        const saved = viewFromSaved(savedView, ky);
+        const c = saved.z > 1 ? centerOf(saved, ky) : bossAt.current;
+        bv.set(centerOn(Math.max(saved.z, fillZoom(ky, TILT_FILL)), c.cx, c.cy, ky));
+    }, [selected, savedViewKey, filling]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // "Gruppen im Plan" (#529): a raider outside the plan comes only when a row names him - named there as he is, but never part of a
     // group ring or an auto token (the server resolved everything else without him)
@@ -212,14 +233,10 @@ export default function PlanPublicPage({ token }: { token: string }) {
     const names = cleanNames(data.meIds.map((id) => (players.get(id) || { character: "" }).character));
     const ctx = boss ? { slots: boss.slots, players, catalog: data.catalog, groupColors: boss.groupColors, groupMarks: boss.groupMarks, roles: boss.roles || {}, icons: boss.icons } : null;
     const hasMap = !!boss && !boss.general && boss.showMap !== false;
-    // "Karte daneben": the open "Alle Aufgaben" makes the map narrower instead of lying over it - only where the window has room for
-    // both (a phone's panel is the whole width). --rp-side is the room the stage keeps free on the right (the tab, or the panel), which
-    // the map, "Deine Aufgaben" and its drag (MineCard.tsx) leave alone
-    const pushable = stage.w >= PUSH_MIN_W;
-    const pushed = panel && layout.push && pushable;
-    const side = pushed ? Math.min(PANEL_W, stage.w) + 16 : 64;
     // what the tank rows put on the map, exactly as the editor derives it (the rows arrive resolved from the approved setup)
     const baseAuto = boss && hasMap ? deriveAuto(boss.assignments, boss as unknown as RaidplanBoard, { template: false, roster: planned }) : undefined;
+    const bossMob = baseAuto ? baseAuto.mobs.find((m) => m.boss) : undefined;
+    bossAt.current = bossMob ? { cx: bossMob.x, cy: bossMob.y } : { cx: 0.5, cy: 0.5 };
     /** the groups of this section, for the bar's chips that highlight one (the others dim on the map) */
     const groupNs = boss ? Array.from(new Set(boss.slots.filter((sl) => sl.kind === "group").map((sl) => sl.n))).sort((a, b) => a - b) : [];
     // "Only for me": the sections that concern the visitor (he does something, or something acts on him); the open one always stays
@@ -304,11 +321,11 @@ export default function PlanPublicPage({ token }: { token: string }) {
             <div className="rp-sheet-main">
             {layout.strip === "left" && strip("left")}
             {hasMap ? (
-                <div ref={stageRef} className={`rp-sheet-stage${panel ? " is-panel" : ""}${pushed ? " is-push" : ""}${scene ? " is-anim" : ""}`} style={{ "--rp-side": `${side}px` } as CSSProperties}>
+                <div ref={stageRef} className={`rp-sheet-stage${panel ? " is-panel" : ""}${pushed ? " is-push" : ""}${scene ? " is-anim" : ""}`} style={{ "--rp-side": `${side}px`, ...(scene && bar.h > 0 ? { "--rp-anim-h": `${bar.h}px` } : {}) } as CSSProperties}>
                     {boss.mapUrl && <img className="rp-sheet-backdrop" src={boss.mapUrl} alt="" aria-hidden="true" />}
                     <div className="rp-sheet-board">
                         <PlanBoard
-                            bossName={boss.name} bossIcon={boss.iconUrl} mapUrl={boss.mapUrl} maxHeight={boardHeight} onAspect={onAspect}
+                            bossName={boss.name} bossIcon={boss.iconUrl} mapUrl={boss.mapUrl} maxHeight={boardHeight} frameAspect={tiltFill ? tiltFill.aspect : undefined} onAspect={onAspect}
                             tokens={drawn.tokens} slots={drawn.slots} marks={drawn.marks} zones={drawn.zones} icons={drawn.icons} objectScale={boss.objectScale} lines={drawn.lines} texts={drawn.texts} mapOpacity={boss.mapOpacity}
                             fx={anim ? anim.fx : undefined} trails={anim ? anim.trails : undefined}
                             players={players} roster={planned} me={data.meIds} links={prefs.links && !anim ? assignmentLinks({ ...boss, places: auto ? autoPlaces(auto) : {} } as never, data.meIds, auto || null) : []} auto={auto} assignments={boss.assignments} showRings={shownFor(boss.showRings, prefs.groupRings)} groupColors={boss.groupColors} groupMarks={boss.groupMarks} focusGroup={focusGroup}
@@ -322,13 +339,13 @@ export default function PlanPublicPage({ token }: { token: string }) {
                         <button type="button" aria-label={t("raidBoard.zoom.in")} data-tip={t("raidBoard.zoom.in")} onClick={bv.zoomIn}><ZoomIn size={16} /></button>
                         {boss.view && (bv.view.z > 1
                             ? <button type="button" className="rp-zoomctl-pct" data-tip={t("raidBoard.zoom.wholeTip")} onClick={bv.fit}>{t("raidBoard.zoom.whole")}</button>
-                            : <button type="button" className="rp-zoomctl-pct" data-tip={t("raidBoard.zoom.cutoutTip")} onClick={() => bv.set(viewFromSaved(boss.view))}>{t("raidBoard.zoom.cutout")}</button>)}
+                            : <button type="button" className="rp-zoomctl-pct" data-tip={t("raidBoard.zoom.cutoutTip")} onClick={() => bv.set(viewFromSaved(boss.view, ky))}>{t("raidBoard.zoom.cutout")}</button>)}
                         <SheetViewMenu prefs={prefs} setPref={setPref} hasLinks tilt={tiltView === "tilt"} />
                     </div>
-                    {prefs.minimap && bv.view.z > 1 && <MiniMap mapUrl={boss.mapUrl} view={bv.view} onCenter={bv.centerAt} label={t("raidBoard.zoom.minimap")} />}
+                    {prefs.minimap && bv.view.z > 1 && <MiniMap mapUrl={boss.mapUrl} view={bv.view} ky={ky} onCenter={bv.centerAt} label={t("raidBoard.zoom.minimap")} />}
                     {scene && <SceneCaption scene={scene} t={player.t} />}
                     {scene ? (
-                        <ScenePlayerBar className="rp-anim-stage" scenes={scenes} scene={scene} player={player} onPick={(id) => { fromStep.current = false; setAnimId(id); }} onClose={() => { fromStep.current = false; setAnimId(""); }} focusMine={focusMine} />
+                        <ScenePlayerBar className="rp-anim-stage" barRef={barRef} scenes={scenes} scene={scene} player={player} onPick={(id) => { fromStep.current = false; setAnimId(id); }} onClose={() => { fromStep.current = false; setAnimId(""); }} focusMine={focusMine} />
                     ) : scenes.length > 0 && (
                         <button type="button" className="rp-anim-open" data-tip={t("raidBoard.anim.openTip")} onClick={() => { fromStep.current = false; setAnimId(scenes[0].id); }}>
                             <Clapperboard size={18} aria-hidden="true" />

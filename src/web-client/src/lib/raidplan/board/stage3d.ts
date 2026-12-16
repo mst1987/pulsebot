@@ -4,6 +4,8 @@
 // canvas, the existing screen -> board mapping (fractions of the canvas' screen rect) stays the exact inverse — drag, draw, rubber band, context
 // menu and grips need no second code path. Written with function declarations and one-line signatures only.
 
+import { angleTo } from "./facing";
+
 /** The tilt of the floor in degrees (the camera looks 35 degrees down onto it). */
 export const TILT_DEG = 55;
 
@@ -32,6 +34,23 @@ export function tiltAspect(aspect: number): number {
     return (aspect > 0 ? aspect : 16 / 10) / (TILT_C + HEADROOM);
 }
 
+/** Below this share of the stage's height the fitted oblique picture counts as too low (a phone held upright): the read view fills the stage. */
+export const TILT_FILL_MIN = 0.45;
+
+/** How much of the stage's height the zoomed-in oblique picture then starts with (boardView.ts fillZoom; at most 400 %). */
+export const TILT_FILL = 0.7;
+
+/**
+ * The oblique read view on a stage of w x h px (docs/raidplan/stage3d.md): null while the fitted picture is at least TILT_FILL_MIN of the height
+ * (the frame then takes the picture's shape), else a frame of the whole stage (`aspect`) and the picture's height share of it at zoom 1 (`ky`,
+ * boardView.ts) — the view then starts zoomed in instead of showing a thin strip.
+ */
+export function tiltFrame(w: number, h: number, aspect: number): { aspect: number; ky: number } | null {
+    if (!(w > 0) || !(h > 0)) return null;
+    const ky = w / tiltAspect(aspect) / h;
+    return ky < TILT_FILL_MIN ? { aspect: w / h, ky } : null;
+}
+
 /** Where a floor point (fractions 0..1) lands in the frame of the tilted board (fractions 0..1 of the frame). */
 export function projectFloor(x: number, y: number): { x: number; y: number } {
     return { x, y: (HEADROOM + y * TILT_C) / (HEADROOM + TILT_C) };
@@ -45,6 +64,19 @@ export function unprojectFloor(x: number, y: number): { x: number; y: number } {
 /** The screen point of a pointer turned into the floor's own (unsquashed) space around a centre, for angles: dy is stretched by 1/cos. */
 export function floorDelta(dx: number, dy: number): { x: number; y: number } {
     return { x: dx, y: dy / TILT_C };
+}
+
+/** The angle (degrees, 0 = up, clockwise) of a screen point around a screen centre, measured on the floor when the board is oblique. */
+export function floorAngle(c: { x: number; y: number }, px: number, py: number, tilt: boolean): number {
+    if (!tilt) return angleTo(c.x, c.y, px, py);
+    const f = floorDelta(px - c.x, py - c.y);
+    return angleTo(0, 0, f.x, f.y);
+}
+
+/** The distance of a screen point from a screen centre, measured on the floor when the board is oblique (the size grips scale by it). */
+export function floorDistance(c: { x: number; y: number }, px: number, py: number, tilt: boolean): number {
+    const f = tilt ? floorDelta(px - c.x, py - c.y) : { x: px - c.x, y: py - c.y };
+    return Math.hypot(f.x, f.y);
 }
 
 /** The sprite direction (0..7) a figure turned to `angle` (degrees, 0 = up/north, clockwise) shows: 0 faces the viewer, 2 screen left, 4 away, 6 right. */

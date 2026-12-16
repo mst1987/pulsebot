@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FIT, MAX_Z, centerOn, centerOf, panBy, pinchView, stepZoom, wheelZoom, zoomAt, type BoardView } from "../lib/raidplan/board/boardView";
+import { FIT, MAX_Z, centerOn, centerOf, clampView, panBy, pinchView, stepZoom, wheelZoom, zoomAt, type BoardView } from "../lib/raidplan/board/boardView";
 import { REF_W } from "../lib/raidplan/board/boardScale";
+
+/** The picture height share of the frame (boardView.ts `ky`) the hook was last given. */
+function kyOf(opts: { current: { ky?: number } }): number {
+    return opts.current.ky ?? 1;
+}
 
 /** What counts as an object of the board: a press on one of these never pans. */
 const OBJECTS = ".rp-token, .rp-zone, .rp-text, .rp-line-hit, .rp-handle, .rp-multibox, .rp-multi-edge";
@@ -13,7 +18,7 @@ const OBJECTS = ".rp-token, .rp-zone, .rp-text, .rp-line-hit, .rp-handle, .rp-mu
  * one finger on empty ground when `touchPan`. The listeners are native, in the capture phase: a pan never starts a drag of an object underneath.
  * The maths is lib/raidplan/board/boardView.ts (tested).
  */
-export function useBoardView(opts: { touchPan?: boolean; arrows?: boolean; onEmptyClick?: () => void } = {}): {
+export function useBoardView(opts: { touchPan?: boolean; arrows?: boolean; onEmptyClick?: () => void; ky?: number } = {}): {
     view: BoardView;
     zoomIn: () => void;
     zoomOut: () => void;
@@ -39,17 +44,20 @@ export function useBoardView(opts: { touchPan?: boolean; arrows?: boolean; onEmp
     const space = useRef(false);
 
     const frame = useCallback((node: HTMLDivElement | null) => setEl(node), []);
-    const fit = useCallback(() => setView(FIT), []);
+    const fit = useCallback(() => setView(clampView(FIT, kyOf(optsRef))), []);
     const set = useCallback((v: BoardView) => setView(v), []);
-    const zoomIn = useCallback(() => setView((v) => zoomAt(v, stepZoom(v.z, 1), 0.5, 0.5)), []);
-    const zoomOut = useCallback(() => setView((v) => zoomAt(v, stepZoom(v.z, -1), 0.5, 0.5)), []);
+    const zoomIn = useCallback(() => setView((v) => zoomAt(v, stepZoom(v.z, 1), 0.5, 0.5, kyOf(optsRef))), []);
+    const zoomOut = useCallback(() => setView((v) => zoomAt(v, stepZoom(v.z, -1), 0.5, 0.5, kyOf(optsRef))), []);
     // "100 %": one board unit = one screen pixel (the picture at its reference size), about the middle of what is shown
     const actual = useCallback(() => {
         if (!el) return;
         const z = Math.min(MAX_Z, Math.max(0.5, REF_W / Math.max(1, el.clientWidth)));
-        setView((v) => { const c = centerOf(v); return centerOn(z, c.cx, c.cy); });
+        setView((v) => { const c = centerOf(v, kyOf(optsRef)); return centerOn(z, c.cx, c.cy, kyOf(optsRef)); });
     }, [el]);
-    const centerAt = useCallback((cx: number, cy: number) => setView((v) => centerOn(v.z, cx, cy)), []);
+    const centerAt = useCallback((cx: number, cy: number) => setView((v) => centerOn(v.z, cx, cy, kyOf(optsRef))), []);
+    // a new picture share (the frame changed its shape) keeps the view inside its new limits
+    const kyNow = opts.ky ?? 1;
+    useEffect(() => { setView((v) => { const n = clampView(v, kyNow); return n.z === v.z && n.ox === v.ox && n.oy === v.oy ? v : n; }); }, [kyNow]);
 
     // space = the hand while it is held; the arrow keys move a zoomed picture (only over the board, only when nothing is selected)
     useEffect(() => {
@@ -61,7 +69,7 @@ export function useBoardView(opts: { touchPan?: boolean; arrows?: boolean; onEmp
             const d = e.key === "ArrowLeft" ? [step, 0] : e.key === "ArrowRight" ? [-step, 0] : e.key === "ArrowUp" ? [0, step] : e.key === "ArrowDown" ? [0, -step] : null;
             if (d && optsRef.current.arrows && viewRef.current.z > 1 && !e.ctrlKey && !e.metaKey) {
                 e.preventDefault();
-                setView((v) => panBy(v, d[0], d[1]));
+                setView((v) => panBy(v, d[0], d[1], kyOf(optsRef)));
             }
         };
         const up = (e: KeyboardEvent) => { if (e.code === "Space") space.current = false; };
@@ -77,14 +85,14 @@ export function useBoardView(opts: { touchPan?: boolean; arrows?: boolean; onEmp
             const r = rect();
             if (e.ctrlKey || e.metaKey) {
                 e.preventDefault();
-                setView((v) => zoomAt(v, wheelZoom(v.z, e.deltaY), (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height));
+                setView((v) => zoomAt(v, wheelZoom(v.z, e.deltaY), (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, kyOf(optsRef)));
                 return;
             }
             // zoomed in, a plain wheel / a two-finger scroll moves the picture while it can still move that way; at the edge the page scrolls again
             const v = viewRef.current;
             if (v.z <= 1) return;
             const scale = e.deltaMode === 1 ? 16 : 1;
-            const next = panBy(v, (-e.deltaX * scale) / r.width, (-e.deltaY * scale) / r.height);
+            const next = panBy(v, (-e.deltaX * scale) / r.width, (-e.deltaY * scale) / r.height, kyOf(optsRef));
             if (next.ox !== v.ox || next.oy !== v.oy) {
                 e.preventDefault();
                 setView(next);
@@ -106,14 +114,14 @@ export function useBoardView(opts: { touchPan?: boolean; arrows?: boolean; onEmp
                 const now = centre();
                 const from = pinch;
                 pinch = now;
-                setView((v) => pinchView(v, from.d, from.cx, from.cy, now.d, now.cx, now.cy));
+                setView((v) => pinchView(v, from.d, from.cx, from.cy, now.d, now.cx, now.cy, kyOf(optsRef)));
             } else if (drag && !pinch) {
                 const r = rect();
                 const dx = (e.clientX - drag.x) / r.width;
                 const dy = (e.clientY - drag.y) / r.height;
                 travel += Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y);
                 drag = { x: e.clientX, y: e.clientY };
-                setView((v) => panBy(v, dx, dy));
+                setView((v) => panBy(v, dx, dy, kyOf(optsRef)));
             }
         };
         const end = (e: PointerEvent) => {

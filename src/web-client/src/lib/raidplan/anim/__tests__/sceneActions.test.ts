@@ -44,6 +44,19 @@ describe("the actors of a board", () => {
         expect(index.get("member:g3~u2")).toMatchObject({ canFade: false, canTurn: false });
         expect(index.get("icon:boss")).toMatchObject({ canFade: true, canTurn: true });
     });
+    it("offers a hidden add (a frame can fade it in) marked as hidden, but never a hidden raider or place", () => {
+        const b = board();
+        b.icons = [...b.icons, { ...b.icons[0], id: "add", mobId: "", label: "Treant", hidden: true }];
+        b.marks = [{ ...b.marks[0], hidden: true }];
+        b.tokens = [{ ...b.tokens[0], hidden: true }];
+        b.slots = b.slots.map((s) => (s.id === "t1" ? { ...s, hidden: true } : s));
+        const list = actorIndex(sceneActors(b, ROSTER, rosterMap(ROSTER), null));
+        expect(list.get("icon:add")).toMatchObject({ label: "Treant", hidden: true, canFade: true });
+        expect(list.get("mark:m1")!.hidden).toBe(true);
+        expect(list.get("icon:boss")!.hidden).toBeUndefined();
+        expect(list.has("token:u5")).toBe(false);
+        expect(list.has("slot:t1")).toBe(false);
+    });
     it("says in a line what is picked", () => {
         expect(selectionSummary(["slot:g3"], index)).toEqual({ title: "Gruppe 3 · 2 Spieler", names: ["Scharfsch", "Richter"] });
         expect(selectionSummary(["member:g3~u3"], index)).toEqual({ title: "Richter", names: ["aus Gruppe 3"] });

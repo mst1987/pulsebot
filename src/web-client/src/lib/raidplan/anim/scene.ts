@@ -320,6 +320,9 @@ export function boardAt<B extends SceneBoard>(board: B, scene: RaidplanScene | n
         const list = segs.get(obj)!;
         const base = baseLook(board, obj, autoAt, memberAt);
         if (!base) continue;
+        // a raider or place switched off stays off: the sheet never sends him (outside the setup), so the editor's preview keeps him
+        // out as well (docs/raidplan/animation.md); only icons, marks, areas, lines, texts and the rows' mobs can be faded in
+        if (base.hidden && (obj.startsWith("token:") || obj.startsWith("slot:"))) continue;
         let where: Pt | ((tt: number) => Pt) = base.pos;
         if (obj.startsWith("member:")) {
             // until his own change starts a raider goes where his group goes
@@ -349,8 +352,9 @@ export function boardAt<B extends SceneBoard>(board: B, scene: RaidplanScene | n
         const at = loopPoint(loop, t);
         const base = at ? baseLook(out, loop.obj, autoAt, memberAt) : null;
         if (!at || !base) continue;
-        applyLook(out, loop.obj, { ...base, pos: at, vis: 1, moved: true, turned: false, sized: false });
-        if (loop.trail) {
+        // a loop only moves: whether the object shows is up to its frames (hidden until a frame fades it in, gone after one fades it out)
+        applyLook(out, loop.obj, { ...base, pos: at, vis: base.hidden ? 0 : 1, moved: true, turned: false, sized: false });
+        if (loop.trail && !base.hidden) {
             const points: Pt[] = [];
             const span = loop.period * TRAIL_SHARE;
             for (let k = 12; k >= 1; k--) {

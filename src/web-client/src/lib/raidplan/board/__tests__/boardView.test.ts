@@ -100,3 +100,33 @@ describe("saved default view", () => {
         expect(bv.viewFromSaved({ zoom: 99, cx: 5, cy: -1 }).z).toBe(4);
     });
 });
+
+describe("frame taller than the picture (ky < 1, oblique read view)", () => {
+    it("the fitted picture may not be pushed off its band and a zoomed one fills the frame", () => {
+        // ky 0.25: the picture is a quarter of the frame high at zoom 1, so it stays centred there
+        expect(bv.clampView({ z: 1, ox: 0, oy: 0.3 }, 0.25)).toEqual({ z: 1, ox: 0, oy: 0.375 });
+        // at zoom 4 it fills the frame exactly: no room up or down
+        const v = bv.clampView({ z: 4, ox: -1, oy: 0.4 }, 0.25);
+        close(v.oy, 0);
+    });
+    it("centre and visible part use the band, round trip included", () => {
+        const v = bv.centerOn(4, 0.4, 0.6, 0.5);
+        const c = bv.centerOf(v, 0.5);
+        close(c.cx, 0.4);
+        close(c.cy, 0.6);
+        const r = bv.visibleRect(v, 0.5);
+        close(r.y + r.h / 2, 0.6);
+        close(r.h, 0.5);
+        // still lower than the frame: the band stays centred whatever centre was asked
+        close(bv.centerOf(bv.centerOn(3, 0.4, 0.6, 0.3), 0.3).cy, 0.5);
+    });
+    it("the whole picture without a saved view is centred in the band", () => {
+        expect(bv.viewFromSaved(null, 0.5)).toEqual({ z: 1, ox: 0, oy: 0.25 });
+        expect(bv.viewFromSaved(null)).toEqual(bv.FIT);
+    });
+    it("fillZoom lets the picture fill the share of the frame, never below the whole picture", () => {
+        close(bv.fillZoom(0.35, 0.7), 2);
+        expect(bv.fillZoom(0.9, 0.7)).toBe(1);
+        expect(bv.fillZoom(0.05, 0.7)).toBe(4);
+    });
+});

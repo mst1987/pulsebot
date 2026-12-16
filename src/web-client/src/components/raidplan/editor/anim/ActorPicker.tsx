@@ -1,5 +1,5 @@
 import type { CSSProperties, MouseEvent } from "react";
-import { X } from "lucide-react";
+import { EyeOff, X } from "lucide-react";
 import type { Actor, ActorSection } from "../../../../lib/raidplan/anim/sceneActions";
 import { useT } from "../../../../i18n";
 
@@ -10,11 +10,13 @@ function ActorChip({ a, on, acts, small = false, onClick }: { a: Actor; on: bool
     const t = useT();
     return (
         <button
-            type="button" className={`rp-actor${on ? " is-on" : ""}${small ? " is-small" : ""}`} aria-pressed={on} onClick={onClick}
-            data-tip={a.sub || undefined} style={{ "--rp-ac": a.color } as CSSProperties}
+            type="button" className={`rp-actor${on ? " is-on" : ""}${small ? " is-small" : ""}${a.hidden ? " is-hidden" : ""}`} aria-pressed={on} onClick={onClick}
+            data-tip={a.hidden ? t("raidBoard.anim.hiddenActor") : a.sub || undefined} data-tip-sub={a.hidden ? a.sub || undefined : undefined}
+            style={{ "--rp-ac": a.color } as CSSProperties}
         >
             <span className="rp-actor-dot" aria-hidden="true">{a.ini}</span>
             <span className="rp-actor-name">{a.label}</span>
+            {a.hidden && <EyeOff size={13} className="rp-actor-off" aria-label={t("raidBoard.anim.hiddenActor")} />}
             {acts && <span className="rp-actor-acts" aria-label={t("raidBoard.anim.actsHere")} data-tip={t("raidBoard.anim.actsHere")} />}
         </button>
     );

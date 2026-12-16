@@ -2,6 +2,9 @@
 // factor (1 = fit = what the read view shows) and where the canvas starts, as fractions of the visible frame. Board points stay where they are:
 // converting a screen point to a board fraction is (px - rect.left) / rect.width on the canvas' own (transformed) rectangle, at any zoom.
 // Pure and tested (src/web-client/src/lib/boardView.test.ts); written with function declarations and one-line signatures only.
+// `ky` (default 1) is the picture's height on the frame at zoom 1 as a share of the frame's height: 1 when the frame has the picture's shape, less when
+// the frame is taller than the picture (the oblique read view on a narrow screen, docs/raidplan/stage3d.md) - the picture then sits in the middle
+// until it is zoomed taller than the frame.
 
 export const MIN_Z = 0.5;
 export const MAX_Z = 4;
@@ -19,22 +22,22 @@ function clampAxis(o: number, z: number): number {
 }
 
 /** A view kept inside its limits. */
-export function clampView(v: BoardView): BoardView {
+export function clampView(v: BoardView, ky = 1): BoardView {
     const z = clampZoom(v.z);
-    return { z, ox: clampAxis(v.ox, z), oy: clampAxis(v.oy, z) };
+    return { z, ox: clampAxis(v.ox, z), oy: clampAxis(v.oy, z * ky) };
 }
 
 /** Zooms to `z` about a point of the frame (fractions of the frame, e.g. the pointer): the board point under it stays under it. */
-export function zoomAt(v: BoardView, z: number, px: number, py: number): BoardView {
+export function zoomAt(v: BoardView, z: number, px: number, py: number, ky = 1): BoardView {
     const nz = clampZoom(z);
     const bx = (px - v.ox) / v.z;
     const by = (py - v.oy) / v.z;
-    return clampView({ z: nz, ox: px - bx * nz, oy: py - by * nz });
+    return clampView({ z: nz, ox: px - bx * nz, oy: py - by * nz }, ky);
 }
 
 /** Moves the picture by a distance given in fractions of the frame. */
-export function panBy(v: BoardView, dx: number, dy: number): BoardView {
-    return clampView({ z: v.z, ox: v.ox + dx, oy: v.oy + dy });
+export function panBy(v: BoardView, dx: number, dy: number, ky = 1): BoardView {
+    return clampView({ z: v.z, ox: v.ox + dx, oy: v.oy + dy }, ky);
 }
 
 /** The zoom after a mouse wheel (ctrl + wheel): a smooth exponential step. */
@@ -49,10 +52,10 @@ export function stepZoom(z: number, dir: number): number {
 }
 
 /** A pinch: the view after the two touches went from a distance/centre to another (frame fractions): zoom by the ratio about the centre, then follow the centre's move. */
-export function pinchView(v: BoardView, fromDist: number, fromCx: number, fromCy: number, toDist: number, toCx: number, toCy: number): BoardView {
+export function pinchView(v: BoardView, fromDist: number, fromCx: number, fromCy: number, toDist: number, toCx: number, toCy: number, ky = 1): BoardView {
     if (!(fromDist > 0) || !(toDist > 0)) return v;
-    const zoomed = zoomAt(v, v.z * (toDist / fromDist), fromCx, fromCy);
-    return panBy(zoomed, toCx - fromCx, toCy - fromCy);
+    const zoomed = zoomAt(v, v.z * (toDist / fromDist), fromCx, fromCy, ky);
+    return panBy(zoomed, toCx - fromCx, toCy - fromCy, ky);
 }
 
 /** The screen point (client px) of a board point (fractions 0..1) for a frame at (left, top) of the size (w, h): what the canvas' transformed rectangle gives. */
@@ -64,20 +67,29 @@ export function boardToScreen(v: BoardView, bx: number, by: number, left: number
 export type SavedView = { zoom: number; cx: number; cy: number };
 
 /** The view that has a board point in its middle at a zoom (kept inside the limits). */
-export function centerOn(z: number, cx: number, cy: number): BoardView {
+export function centerOn(z: number, cx: number, cy: number, ky = 1): BoardView {
     const zz = clampZoom(z);
-    return clampView({ z: zz, ox: 0.5 - cx * zz, oy: 0.5 - cy * zz });
+    return clampView({ z: zz, ox: 0.5 - cx * zz, oy: 0.5 - cy * zz * ky }, ky);
 }
 
 /** The board point in the middle of the frame. */
-export function centerOf(v: BoardView): { cx: number; cy: number } {
-    return { cx: (0.5 - v.ox) / v.z, cy: (0.5 - v.oy) / v.z };
+export function centerOf(v: BoardView, ky = 1): { cx: number; cy: number } {
+    return { cx: (0.5 - v.ox) / v.z, cy: (0.5 - v.oy) / (v.z * ky) };
 }
 
 /** The part of the board the frame shows, as fractions of the board (zoomed out it is the whole board). */
-export function visibleRect(v: BoardView): { x: number; y: number; w: number; h: number } {
+export function visibleRect(v: BoardView, ky = 1): { x: number; y: number; w: number; h: number } {
     const w = Math.min(1, 1 / v.z);
-    return { x: v.z >= 1 ? 0 - v.ox / v.z : 0, y: v.z >= 1 ? 0 - v.oy / v.z : 0, w, h: w };
+    const zy = v.z * ky;
+    return { x: v.z >= 1 ? 0 - v.ox / v.z : 0, y: zy >= 1 ? 0 - v.oy / zy : 0, w, h: Math.min(1, 1 / zy) };
+}
+
+/**
+ * The zoom a frame taller than its picture starts with (the oblique read view, docs/raidplan/stage3d.md): the picture `fill` of the frame's height
+ * tall, never less than the whole picture (1) and never more than MAX_Z.
+ */
+export function fillZoom(ky: number, fill: number): number {
+    return ky > 0 ? clampZoom(Math.max(1, fill / ky)) : 1;
 }
 
 /** What is stored of a view: null for the whole picture (zoom 100 % or less), else the zoom and the centre, rounded. */
@@ -88,9 +100,9 @@ export function savedView(v: BoardView): SavedView | null {
 }
 
 /** The view a saved one opens with (the whole picture when there is none or it is not usable). */
-export function viewFromSaved(s: SavedView | null | undefined): BoardView {
-    if (!s || !(s.zoom > 1.001) || !isFinite(s.cx) || !isFinite(s.cy)) return FIT;
-    return centerOn(s.zoom, Math.max(0, Math.min(1, s.cx)), Math.max(0, Math.min(1, s.cy)));
+export function viewFromSaved(s: SavedView | null | undefined, ky = 1): BoardView {
+    if (!s || !(s.zoom > 1.001) || !isFinite(s.cx) || !isFinite(s.cy)) return clampView(FIT, ky);
+    return centerOn(s.zoom, Math.max(0, Math.min(1, s.cx)), Math.max(0, Math.min(1, s.cy)), ky);
 }
 
 /** Whether two views show the same picture (zoom and offset equal to a hair): the editor tells "as in the sheet" from a working zoom. */

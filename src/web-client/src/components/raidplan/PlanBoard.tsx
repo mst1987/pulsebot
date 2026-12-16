@@ -127,6 +127,8 @@ type BoardProps = {
     onMultiMove?: (e: PointerEvent<HTMLElement>) => void;
     /** The map's height in px (the board is as wide as its aspect ratio makes it); without it: what fits the window. */
     maxHeight?: number;
+    /** The frame's width / height when it should not take the picture's shape (the oblique read view on a narrow screen: a taller frame, the picture zoomed into it; boardView.ts `ky`). */
+    frameAspect?: number;
     /** Shown on the grid when there is no map. */
     emptyText?: string;
     /** what the tank rows put on the map (lib/raidplan/assign/autoPlace.ts): the mobs and tanks nobody placed by hand */
@@ -192,7 +194,7 @@ function arrowHead(x1: number, y1: number, x2: number, y2: number, width: number
  */
 export default function PlanBoard({
     boardRef, bossName, bossIcon, mapUrl, mapOpacity = 1, tokens, slots = [], marks = [], icons = [], objectScale = 1, zones = [], lines = [], texts = [], players, roster = [],
-    me = "", assignments, maxHeight, showRings = true, view = FIT, frameRef, showNames = true, showBadges = true, showRoleRings = true, highlightMe = true, showSelection = true, groupColors, groupMarks, focusGroup = 0, multi = [], multiBox = null, band = null, onMultiScale, onMultiMove, selected = null, dragKey = "", onObjectDown, onObjectKey, onObjectOpen, onContext, links, emptyText, auto, fx, trails, overlay, lit, onAspect, tilt = false, fewNames = false,
+    me = "", assignments, maxHeight, frameAspect, showRings = true, view = FIT, frameRef, showNames = true, showBadges = true, showRoleRings = true, highlightMe = true, showSelection = true, groupColors, groupMarks, focusGroup = 0, multi = [], multiBox = null, band = null, onMultiScale, onMultiMove, selected = null, dragKey = "", onObjectDown, onObjectKey, onObjectOpen, onContext, links, emptyText, auto, fx, trails, overlay, lit, onAspect, tilt = false, fewNames = false,
 }: BoardProps) {
     const t = useT();
     const [aspect, setAspect] = useState(0);
@@ -231,6 +233,24 @@ export default function PlanBoard({
         onKeyDown: onObjectKey ? (e: KeyboardEvent<HTMLElement>) => onObjectKey(e, kind, id) : undefined,
         onDoubleClick: onObjectOpen ? () => onObjectOpen(kind, id) : undefined,
     } : {});
+    /**
+     * A Ctrl / Cmd / Shift click on the selection frame's edges or corners means the object under them (adding it to the selection or taking it
+     * out), not the frame: oblique, standing figures reach into the frame's edges. Hands the press to that object; false when there is none.
+     */
+    const toObjectBelow = (e: PointerEvent<HTMLElement>): boolean => {
+        if (!(e.shiftKey || e.ctrlKey || e.metaKey) || !onObjectDown || typeof document.elementsFromPoint !== "function") return false;
+        for (const el of document.elementsFromPoint(e.clientX, e.clientY)) {
+            if (el.closest(".rp-multibox")) continue;
+            const ref = el.closest("[data-obj]")?.getAttribute("data-obj") || "";
+            const at = ref.indexOf(":");
+            if (at < 1) continue;
+            const kind = ref.slice(0, at) as ObjectKind;
+            if (kind === "member") return false;
+            onObjectDown(e, kind, ref.slice(at + 1));
+            return true;
+        }
+        return false;
+    };
     const ar = aspect || 16 / 10;
     // ONE coordinate space for everything on the board: the content is laid out at a fixed reference width and the whole canvas is scaled to the
     // board's real width, so editor, template preview and read view look the same at any size (see lib/raidplan/board/boardScale.ts)
@@ -239,7 +259,7 @@ export default function PlanBoard({
     // oblique (#1188): the floor is squashed by cos 55 below some headroom, a plain scale, so the screen -> board mapping stays exact
     const cs = canvasStyle(outer.w, outer.h, ar, view.z, view.ox, view.oy, tilt ? { c: TILT_C, head: HEADROOM } : undefined) as { width: number; height: number; transform: string; "--rp-k": string };
     const canvas = { "--rp-canvas-w": `${cs.width}px`, "--rp-canvas-h": `${cs.height}px`, "--rp-canvas-tf": cs.transform, "--rp-k": cs["--rp-k"] } as CSSProperties;
-    const frameAr = tilt ? tiltAspect(ar) : ar;
+    const frameAr = frameAspect && frameAspect > 0 ? frameAspect : tilt ? tiltAspect(ar) : ar;
     const style = { "--rp-aspect": String(frameAr), "--rp-maxw": maxHeight ? `${Math.round(maxHeight * frameAr)}px` : `calc((100vh - 420px) * ${frameAr})`, ...(tilt ? { "--rp-tk": String(1 / TILT_C), "--rp-tiltc": String(TILT_C) } : {}) } as CSSProperties;
     const models = useRaidplanModels(tilt);
     const px = (v: number, of: number) => v * of;
@@ -318,6 +338,12 @@ export default function PlanBoard({
             if (a === -2) return i.rotation || 0;
         }
         return facingOf(boardLike, i, ar);
+    };
+    /** A mob of the tank rows' facing: its tank's direction unless turned by hand (one rule for its body, its facing wedge and its name plate). */
+    const autoFaceOf = (m: AutoPlan["mobs"][number]) => {
+        const st = m.style;
+        const a = st.autoFace === false ? st.rotation || 0 : autoFacing(auto!, `auto:${m.key}`, m, boardLike, places, ar);
+        return a >= 0 ? a : st.rotation || 0;
     };
     /** What a tank of the rows is called: the class place ("Tank (Paladin)", "Magier-Tank", "Tank") or the slot. */
     const ruleName = (k: AutoTank) => (k.classId ? (k.classId === ANY ? t(`raidBoard.class.roles.${k.role || "tank"}`) : classPlaceNameFor(k.classId, k.role, k.type)) : k.slotKind ? t(`raidBoard.slot.${k.slotKind}`, { n: k.slotN }) : "");
@@ -632,9 +658,9 @@ export default function PlanBoard({
                 const face = canFace(m.iconKey);
                 const src = type === "boss" ? portraitUrl(m.iconKey) : type === "wow" ? wowIconUrl(m.iconKey.slice(4), ipx) : "";
                 const name = m.count > 1 ? `${m.name} ${m.inst}` : m.name;
-                const a = st.autoFace === false ? st.rotation || 0 : autoFacing(auto!, `auto:${m.key}`, m, boardLike, places, ar);
+                const a = autoFaceOf(m);
                 const label = st.showLabel && st.label ? st.label : "";
-                const fig = face ? figure(m.iconKey, ipx, a >= 0 ? a : st.rotation || 0) : figure("", ipx, 0);
+                const fig = face ? figure(m.iconKey, ipx, a) : figure("", ipx, 0);
                 return (
                     <div key={`auto:${m.key}`} data-obj={`auto:${m.key}`} className={cls(`rp-token rp-iconobj is-auto is-stand${fig.kind === "sprite" ? " is-sprite" : ""}`, "auto", m.key, `${ringShownFor(showRoleRings, st.ring) ? "" : "is-noring"}${label ? noName(m.size, SIZE_RANGES.icon.def, 1, st.showName) : " is-noname"}`, !!st.lock)} style={{ "--rp-x": `${m.x * 100}%`, "--rp-y": `${m.y * 100}%`, "--rp-o": st.opacity === undefined ? 1 : st.opacity, ...sizeStyle(m.size, SIZE_RANGES.icon.def), ...zst(zi("auto", m.key), m.y) } as CSSProperties}>
                         <button type="button" className="rp-token-btn rp-icon-btn" tabIndex={editable ? 0 : -1} aria-label={`${label || name} · ${t("raidBoard.auto.fromRow")}`} data-tip={`${label || name} · ${t("raidBoard.auto.fromRow")}`} {...handlers("auto", m.key)}>
@@ -642,7 +668,7 @@ export default function PlanBoard({
                             <span className={`rp-icon-face${face ? " is-round" : ""}`}>
                                 {fig.kind === "sprite" ? null : src ? <img src={src} alt="" draggable={false} /> : <span className="rp-icon-builtin rp-icon-enemy" aria-hidden="true"><Swords size={Math.round(ipx * 0.62)} /></span>}
                                 {face && (
-                                    <span className="rp-facing" style={{ "--rp-face": `${a >= 0 ? a : st.rotation || 0}deg`, ...arrowVars(st) } as CSSProperties} aria-hidden="true">
+                                    <span className="rp-facing" style={{ "--rp-face": `${a}deg`, ...arrowVars(st) } as CSSProperties} aria-hidden="true">
                                         {wedge(st)}
                                         {editable && !st.lock && isSel("auto", m.key) && (
                                             <span className="rp-handle rp-h-rot" data-handle="rot" onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, "auto", m.key, "rot"); }} />
@@ -894,7 +920,8 @@ export default function PlanBoard({
             })}
             {tilt && autoMobs.filter((m) => !m.style.hidden && m.style.showLabel && m.style.label && !noName(m.size, SIZE_RANGES.icon.def, 1, m.style.showName)).map((m) => {
                 const px = scaled(m.size, SIZE_RANGES.icon.def);
-                const fig = canFace(m.iconKey) ? figure(m.iconKey, px, m.style.rotation || 0) : figure("", px, 0);
+                // the same facing as the body above (autoFaceOf), so the plate sits over the sprite's actual direction frame
+                const fig = canFace(m.iconKey) ? figure(m.iconKey, px, autoFaceOf(m)) : figure("", px, 0);
                 return figPlate(`auto:${m.key}`, m.x, m.y, m.style.label || "", fig.kind === "sprite" ? fig.fy : px * 1.35, sizeStyle(m.size, SIZE_RANGES.icon.def));
             })}
             {fx && Object.entries(fx).flatMap(([key, f]) => fxAnchors(key).map((a, i) => (
@@ -912,9 +939,9 @@ export default function PlanBoard({
             {multiBox && multi.length > 1 && (
                 <div className="rp-multibox" style={{ "--rp-x": `${multiBox.x0 * 100}%`, "--rp-y": `${multiBox.y0 * 100}%`, "--rp-w": `${(multiBox.x1 - multiBox.x0) * 100}%`, "--rp-h": `${(multiBox.y1 - multiBox.y0) * 100}%` } as CSSProperties}>
                     <span className="rp-multi-count">{t("raidBoard.multi.count", { n: multi.length })}</span>
-                    {editable && onMultiMove && ["n", "s", "w", "e"].map((s) => <span key={s} className={`rp-multi-edge rp-me-${s}`} onPointerDown={(e) => { e.stopPropagation(); onMultiMove(e); }} />)}
+                    {editable && onMultiMove && ["n", "s", "w", "e"].map((s) => <span key={s} className={`rp-multi-edge rp-me-${s}`} onPointerDown={(e) => { e.stopPropagation(); if (!toObjectBelow(e)) onMultiMove(e); }} />)}
                     {editable && onMultiScale && (["nw", "ne", "sw", "se"] as Corner[]).map((c) => (
-                        <span key={c} className={`rp-handle rp-h-${c}`} data-handle={c} onPointerDown={(e) => { e.stopPropagation(); onMultiScale(e, c); }} />
+                        <span key={c} className={`rp-handle rp-h-${c}`} data-handle={c} onPointerDown={(e) => { e.stopPropagation(); if (!toObjectBelow(e)) onMultiScale(e, c); }} />
                     ))}
                 </div>
             )}
