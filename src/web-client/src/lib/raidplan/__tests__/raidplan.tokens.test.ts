@@ -96,7 +96,7 @@ describe("icons", () => {
         const copy = lib.duplicateObject(b, "icon", id);
         expect(copy.board.icons).toHaveLength(2);
         expect(copy.board.icons[1].rotation).toBe(90);
-        expect(lib.reorderObject(copy.board, "icon", id, "front").icons[1].id).toBe(id);
+        expect(lib.layerOrder(lib.reorderObject(copy.board, "icon", id, "front")).at(-1).id).toBe(id);
         const players = lib.rosterMap([]);
         expect(lib.objectName(b, "icon", id, players)).toBe("Illidan");
         expect(lib.objectName(lib.updateIcon(b, id, { label: "", iconKey: "enemy" }), "icon", id, players)).toBe("Gegner / Add");

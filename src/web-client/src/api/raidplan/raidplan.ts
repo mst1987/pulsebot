@@ -40,7 +40,7 @@ const isTemplateMapKey = (key: string) => key.startsWith("t/");
 /** What every board object shares: opacity 0.1..1 (zones start at 0.3), locked = cannot be moved, hidden = not drawn. */
 /** What the orga changed about an object the tank rows put on the map (lib/raidplan/assign/autoPlace.ts); missing = the default. */
 export type RaidplanAutoStyle = { arrowScale?: number; arrowHidden?: boolean; arrowColor?: string; arrowOpacity?: number; size?: number; opacity?: number; ring?: boolean; showName?: boolean; label?: string; showLabel?: boolean; rotation?: number; autoFace?: boolean; hidden?: boolean; lock?: boolean; z?: number };
-export type RaidplanLook = { opacity: number; lock: boolean; hidden: boolean; /** false = no ring / border round it (missing = shown) */ ring?: boolean; /** false = no name label at this object (missing = shown) */ showName?: boolean };
+export type RaidplanLook = { opacity: number; lock: boolean; hidden: boolean; /** false = no ring / border round it (missing = shown) */ ring?: boolean; /** false = no name label at this object (missing = shown) */ showName?: boolean; /** the place in the layer order over all kinds, on top of its kind's base (lib/raidplan/board/layers.ts; missing = 0) */ z?: number };
 export type RaidplanToken = { userId: string; x: number; y: number; size: number } & RaidplanLook;
 export type RaidplanTarget = { id: string; title: string; userIds: string[] };
 export type RaidplanSlotKind = "tank" | "healer" | "melee" | "ranged" | "dps" | "group" | "label";

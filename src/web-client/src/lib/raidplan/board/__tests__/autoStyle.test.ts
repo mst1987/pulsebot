@@ -40,12 +40,17 @@ describe("the look of one auto object", () => {
     });
 
     it("a locked one keeps size and place; front / back order them; Alles zurücksetzen takes place and look away; it is never deleted on its own", () => {
-        let b = raidplan.patchLook(board({ autoPos: { "t:r1:1": { x: 0.2, y: 0.2 } } }), "auto", "t:r1:1", { lock: true });
+        const b = raidplan.patchLook(board({ autoPos: { "t:r1:1": { x: 0.2, y: 0.2 } } }), "auto", "t:r1:1", { lock: true });
         expect(raidplan.setObjectPercent(b, "auto", "t:r1:1", 200)).toBe(b);
         expect(raidplan.moveObject(b, "auto", "t:r1:1", 0.9, 0.9)).toBe(b);
-        b = raidplan.reorderObject(b, "auto", "t:r2:1", "front");
-        b = raidplan.reorderObject(b, "auto", "t:r3:1", "back");
-        expect([b.autoStyle["t:r2:1"].z, b.autoStyle["t:r3:1"].z]).toEqual([1, -1]);
+        // in the one layer order of the board: front = above the texts, back = below the areas
+        const at = { "t:r1:1": { x: 0.2, y: 0.2 }, "t:r2:1": { x: 0.3, y: 0.3 }, "t:r3:1": { x: 0.4, y: 0.4 } };
+        const z = (x) => [x.autoStyle["t:r2:1"]?.z, x.autoStyle["t:r3:1"]?.z];
+        let o = { ...b, autoAt: at, zones: [{ id: "z1", type: "danger", shape: "rect", x: 0, y: 0, w: 0.1, h: 0.1 }], texts: [{ id: "x1", x: 0.5, y: 0.5, text: "Hi" }] };
+        o = raidplan.reorderObject(o, "auto", "t:r2:1", "front");
+        o = raidplan.reorderObject(o, "auto", "t:r3:1", "back");
+        expect(z(o)).toEqual([101, -701]);
+        expect(raidplan.layerOrder(o).map((e) => e.id)).toEqual(["t:r3:1", "z1", "t:r1:1", "x1", "t:r2:1"]);
         const r = raidplan.resetAutoAll(b, "t:r1:1");
         expect(r.autoPos["t:r1:1"]).toBeUndefined();
         expect(r.autoStyle["t:r1:1"]).toBeUndefined();

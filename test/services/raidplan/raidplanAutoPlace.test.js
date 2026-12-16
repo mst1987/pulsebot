@@ -45,13 +45,13 @@ describe("validation", () => {
 
     it("autoStyle keeps known keys and sane values only (size in the range of a token / an icon, opacity, flags, label, facing, order), autoScale 0.4..2", () => {
         const r = clean({ autoScale: 3, autoStyle: {
-            "t:r1:1": { size: 999, opacity: 0.05, ring: false, showName: false, label: "x".repeat(60), hidden: true, lock: true, z: 5000, junk: 1 },
+            "t:r1:1": { size: 999, opacity: 0.05, ring: false, showName: false, label: "x".repeat(60), hidden: true, lock: true, z: 500000, junk: 1 },
             "m:d:flame#1": { size: 1, rotation: 370, autoFace: false, showLabel: true, ring: true, opacity: "a" },
             "m:b:bt/illidan#1": { ring: true, showName: true },
             bad: { size: 40 },
         } }).board;
         expect(r.autoScale).toBe(2);
-        expect(r.autoStyle["t:r1:1"]).toEqual({ size: 152, opacity: 0.1, ring: false, showName: false, label: "x".repeat(40), hidden: true, lock: true, z: 999 });
+        expect(r.autoStyle["t:r1:1"]).toEqual({ size: 152, opacity: 0.1, ring: false, showName: false, label: "x".repeat(40), hidden: true, lock: true, z: 100000 });
         expect(r.autoStyle["m:d:flame#1"]).toEqual({ size: 12, rotation: 10, autoFace: false, showLabel: true });
         // nothing that differs from the default = no entry
         expect(r.autoStyle["m:b:bt/illidan#1"]).toBeUndefined();

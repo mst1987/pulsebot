@@ -11,6 +11,8 @@ import { isRoleKind, unplaceSlot } from "../assign/besetzung.ts";
 import { moveObject, objectPoint, objectPercent, scaleObject, setObjectPercent, setObjectSize, sizeOf } from "./geometry.ts";
 import type { ObjectKind } from "../model.ts";
 import { badgeScaleOf } from "./labelScale.ts";
+import { layerOrder } from "./layers.ts";
+import { parseMemberId } from "./players.ts";
 
 export type SelItem = { kind: ObjectKind; id: string };
 /** A rectangle by its corners, in board fractions (0..1). */
@@ -359,12 +361,28 @@ export function setBadgeSelection(board: RaidplanBoard, sel: SelItem[], patch: {
     return { ...board, slots: board.slots.map((s) => (s.kind === "group" && ids.indexOf(s.id) >= 0 ? { ...s, ...p } : s)) };
 }
 
-/** Puts the selection in front of or behind the rest of its layer; the order among them stays. */
+/** Puts the selection in front of or behind everything else (or one step); the order among them stays (layers.ts). */
 export function reorderSelection(board: RaidplanBoard, sel: SelItem[], dir: string): RaidplanBoard {
+    // a member moves with its group: once per group, in the order the board draws them now
+    const items = new Map<string, SelItem>();
+    for (const it of sel) {
+        const item = it.kind === "member" ? { kind: "slot" as ObjectKind, id: parseMemberId(it.id).slotId } : it;
+        items.set(item.kind + ":" + item.id, item);
+    }
+    const order = layerOrder(board, autoKeysWith(board, sel));
+    const pos = (it: SelItem) => order.findIndex((e) => e.kind === it.kind && e.id === it.id);
+    const sorted = Array.from(items.values()).sort((a, b) => pos(a) - pos(b));
+    // front: the backmost first, so the frontmost ends on top; down the same way; back and up the other way round
+    const list = dir === "front" || dir === "down" ? sorted : sorted.reverse();
     let out = board;
-    const order = dir === "front" ? sel : sel.slice().reverse();
-    for (const it of order) out = reorderObject(out, it.kind, it.id, dir);
+    for (const it of list) out = reorderObject(out, it.kind, it.id, dir);
     return out;
+}
+
+function autoKeysWith(board: RaidplanBoard, sel: SelItem[]): string[] {
+    const keys = Object.keys(board.autoAt || board.autoStyle || {});
+    for (const it of sel) if (it.kind === "auto" && keys.indexOf(it.id) < 0) keys.push(it.id);
+    return keys;
 }
 
 /** What the selection has in common: a value, or null where it differs ("gemischt"). */

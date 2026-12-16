@@ -182,7 +182,7 @@ export function useBoardDrag({ board, boardNow, edit, canWrite, multi, selectMod
         let center: { x: number; y: number } | undefined;
         let d0: number | undefined;
         if (handle === "size" || handle === "rot") {
-            const wrap = target.closest(".rp-token, .rp-text, .rp-zone");
+            const wrap = target.closest(".rp-token, .rp-text, .rp-zone, .rp-zone-grips");
             const cr = wrap ? wrap.getBoundingClientRect() : null;
             const cur = sizeOf(board, kind as ObjectKind, id);
             // turning needs only the middle: a zone has no size of its own (sizeOf is null), and without a middle the grip MOVED the

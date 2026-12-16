@@ -256,8 +256,14 @@ describe("look, order, summary", () => {
         expect(ms.lookSummary(b, [])).toEqual({ opacity: null, lock: null, hidden: null });
     });
     it("brings them to the front in their own order, or sends them behind", () => {
-        expect(ms.reorderSelection(b, sel, "front").marks.map((m) => m.id)).toEqual(["c", "a", "b"]);
-        expect(ms.reorderSelection(b, [item("mark", "b"), item("mark", "c")], "back").marks.map((m) => m.id)).toEqual(["b", "c", "a"]);
+        const order = (x) => raidplan.layerOrder(x).map((e) => e.id);
+        expect(order(ms.reorderSelection(b, sel, "front"))).toEqual(["c", "a", "b"]);
+        expect(order(ms.reorderSelection(b, [item("mark", "b"), item("mark", "c")], "back"))).toEqual(["b", "c", "a"]);
+        // across kinds: a zone sent to the front lies above a mark, the lists keep their order
+        const mixed = { ...b, zones: [{ id: "z", type: "danger", shape: "rect", x: 0, y: 0, w: 0.1, h: 0.1 }] };
+        const up = ms.reorderSelection(mixed, [item("zone", "z")], "front");
+        expect(order(up)).toEqual(["a", "b", "c", "z"]);
+        expect(up.marks.map((m) => m.id)).toEqual(["a", "b", "c"]);
     });
     it("items that are gone are dropped from a selection", () => {
         expect(ms.liveItems(b, [item("mark", "a"), item("mark", "zzz")])).toEqual([item("mark", "a")]);
