@@ -30,7 +30,7 @@ Ids are positive integers of up to nine digits (`/^(?:boss|mob|display)-[1-9]\d{
 - **Foot point:** the model origin (between the feet, on the ground) lies at `foot.x`, `foot.y` in pixels from
   the top left corner. `foot.x` is always `size.width / 2`. **`foot.y` is not the bottom edge:** at 35° the part
   of the ground footprint in front of the origin projects below it, so the stage anchors a sprite at `foot`, not
-  at its bottom centre (Bandalar: 228×256, foot 114 / 214.5; treant: 204×256, foot 102 / 195.6).
+  at its bottom centre (Bandalar: 224×256, foot 112 / 217.1; treant: 204×256, foot 102 / 195.6).
 - **Floating and hanging models:** the frame always contains the origin. A model drawn wholly above its origin (a
   wisp) gets empty space down to the foot point, one wholly below it empty space up to it, so `foot` never lies
   outside the picture.
@@ -103,22 +103,42 @@ names a set only once it is complete.
 - **Mapping:** a boss board uses `boss-<encounterId>`, a catalog mob `mob-<npcId>`. The catalog keeps NPC ids
   only in comments so far; the stage needs them as data before it can look up mobs.
 
-## Bandalar and the treant
+## Encounter creatures of WoW Forever
 
-| What | Id | Source |
-|---|---|---|
-| Bandalar, Summit Guardian (Hyjal Summit, Forever) | encounter 3337, NPC 249790 | Warcraft Logs zone of Hyjal Summit (Forever); Wowhead Forever search and tooltip |
-| Bandalar's display | unbelegt | no `creaturecache.wdb` entry, no open source |
-| Treant of "Force of Nature" | NPC 249823 | `SpellEffect.csv` of spell 1250350 (Effect 28 SUMMON, MiscValue 249823), wago.tools build 1.60.1.71427; cast through spell 1250320 |
-| The treant's display | unbelegt | no `creaturecache.wdb` entry |
-| Suffused Treant (Hyjal trash) | NPC 247016, display 130229 | local enUS `creaturecache.wdb` of the Forever client |
+`creatures.js` lists the bosses and adds of the three Forever raids (Onyxia, Hyjal Summit, Barrow Deeps) as of
+2026-12-16: 21 encounters and 48 NPCs.
 
-The rendered sets are stand-ins until the real displays are proven:
+- **Displays:** they come from the model viewer of Wowhead's `forever-ptr` NPC pages (`/forever/` answers 403).
+  That is the only source for displays: the client caches do not hold the raid NPCs, and foreverdb has no NPC
+  data.
+- **`checked: true`:** NPC id and name agree with a second source (guide, `SpellEffect` summon or the zone
+  list). Examples:
+  - Bandalar 249790 → display 136071;
+  - the treant of "Force of Nature" 249823 (`SpellEffect` of spell 1250350) → display 136080.
+- **Left out:** Raging Rumbler (267629, display 171), Ravus (259905, 105317) and Darlissa (259906, 2834). Their
+  displays look like placeholders.
+- **Without a display:** Umbrinoth, the totems of Elder Tangleclaw, the ice elementals of Chillhowl and the
+  Time-Lost Battalion soldiers.
+- **Primary model:** an encounter with several bosses shows one of them under `boss-<encounter>`, the others as
+  `mob-<npc>`:
 
-- `boss-3337`: display 150 → model 25 → M2 124670 (`keeperofthegrove.m2`), a keeper of the grove like the boss.
-- `mob-249823`: display 130229 of the Suffused Treant → model 141 → M2 123756 (`ent.m2`), scale 0.65.
+  | Encounter | Primary boss |
+  |---|---|
+  | Time-Lost Battalion | Vaelorian |
+  | Council of Thorns | Elder Sendariel |
+  | The Wild King | 256466 |
+  | Khalith | Khalith |
 
-The treant is not in the catalog; the stage adds it once it lists adds.
+Known limits of the renderer:
+
+- **Humanoid NPCs:** NPCs built from the character models (night elf bodies with customisation and gear,
+  `CreatureDisplayInfoExtra`) render as a grey body without gear. Don't upload them; they keep their portrait.
+  Concerned: Vaelorian, Sylvestris, Anara, Minderel, Tracker Stillwind, Sendariel, Del'lynar and their humanoid
+  adds.
+- **Three NPCs fail:** Wild Spirit 256654 and Crushing Waters 268428 have no visible height, and the Boulder
+  263934 has height 0.
+- **Very large heights:** some models report very large heights (Nythus 71.6 yd, Onyxia 35.7 yd). The stage
+  caps the shown height (`stage3d.ts`).
 
 ## Tests
 

@@ -64,6 +64,20 @@ describe("resolveTarget", () => {
     it("knows Bandalar and his treant with sources", () => {
         expect(ENCOUNTERS[3337].npc).toBe(249790);
         for (const npc of Object.values(NPCS)) expect(npc.source).toEqual(expect.any(String));
+    });
+
+    it("every encounter names a boss with a display, every NPC carries a whole display id", () => {
+        for (const [id, enc] of Object.entries(ENCOUNTERS)) {
+            expect(NPCS[enc.npc]).toBeDefined();
+            expect(Number.isInteger(NPCS[enc.npc].display)).toBe(true);
+            expect(() => resolveTarget({ encounter: id })).not.toThrow();
+        }
+        for (const npc of Object.values(NPCS)) expect(Number.isInteger(npc.display) && npc.display > 0).toBe(true);
+        // the treant of Bandalar's Force of Nature and the Hyjal boss Bandalar have their own displays now
+        expect(resolveTarget({ npc: "249823" })).toMatchObject({ key: "mob-249823", display: 136080, standIn: false });
+        expect(resolveTarget({ encounter: "3337" })).toMatchObject({ key: "boss-3337", display: 136071, standIn: false });
+        // displays that look like placeholders stay out
+        for (const doubtful of [267629, 259905, 259906]) expect(NPCS[doubtful]).toBeUndefined();
         expect(resolveTarget({ encounter: "3337", display: "150" })).toMatchObject({ key: "boss-3337", npc: 249790, standIn: true });
     });
 });
