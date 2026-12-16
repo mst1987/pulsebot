@@ -90,6 +90,17 @@ export function sceneActors(board: ActorBoard, roster: RaidplanPlayer[], players
     for (const z of board.zones.filter(fadable)) out.push({ ref: `zone:${z.id}`, section: "marks", label: objectName(board, "zone", z.id, players), sub: t("raidBoard.anim.kindZone"), color: z.color || "#60a5fa", ini: "▢", raiders: [], canFade: true, canTurn: true, ...off(z) });
     for (const x of board.texts.filter(fadable)) out.push({ ref: `text:${x.id}`, section: "marks", label: x.text, sub: t("raidBoard.anim.kindText"), color: "#f8fafc", ini: "T", raiders: [], canFade: true, canTurn: false, ...off(x) });
     for (const l of board.lines.filter(fadable)) out.push({ ref: `line:${l.id}`, section: "marks", label: objectName(board, "line", l.id, players), sub: t("raidBoard.anim.kindLine"), color: l.color || "#f8fafc", ini: "↗", raiders: [], canFade: true, canTurn: false, ...off(l) });
+    // several of one kind (the treants of Force of Nature) read alike: they are numbered in board order, "Treant 1", "Treant 2" ...
+    const seen = new Map<string, number>();
+    for (const x of out) seen.set(`${x.section}|${x.label}`, (seen.get(`${x.section}|${x.label}`) || 0) + 1);
+    const nth = new Map<string, number>();
+    for (const x of out) {
+        const k = `${x.section}|${x.label}`;
+        if ((seen.get(k) || 0) < 2 || !x.label) continue;
+        const n = (nth.get(k) || 0) + 1;
+        nth.set(k, n);
+        x.label = `${x.label} ${n}`;
+    }
     return out;
 }
 

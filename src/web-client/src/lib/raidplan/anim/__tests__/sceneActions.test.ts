@@ -57,6 +57,14 @@ describe("the actors of a board", () => {
         expect(list.has("token:u5")).toBe(false);
         expect(list.has("slot:t1")).toBe(false);
     });
+    it("numbers several adds of one name in board order, a single one keeps its name", () => {
+        const b = board();
+        const add = (id: string) => ({ ...b.icons[0], id, mobId: "", label: "Treant", hidden: true });
+        b.icons = [...b.icons, add("tr1"), add("tr2"), add("tr3")];
+        const list = actorIndex(sceneActors(b, ROSTER, rosterMap(ROSTER), null));
+        expect(["icon:tr1", "icon:tr2", "icon:tr3"].map((r) => list.get(r)!.label)).toEqual(["Treant 1", "Treant 2", "Treant 3"]);
+        expect(list.get("icon:boss")!.label).toBe("Gurtogg");
+    });
     it("says in a line what is picked", () => {
         expect(selectionSummary(["slot:g3"], index)).toEqual({ title: "Gruppe 3 · 2 Spieler", names: ["Scharfsch", "Richter"] });
         expect(selectionSummary(["member:g3~u3"], index)).toEqual({ title: "Richter", names: ["aus Gruppe 3"] });

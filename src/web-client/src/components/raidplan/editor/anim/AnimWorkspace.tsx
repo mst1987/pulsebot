@@ -63,6 +63,12 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
     const frame = scene ? Math.min(k, scene.frames.length - 1) : 0;
     const [sel, setSel] = useState<string[]>([]);
     const [wiz, setWiz] = useState<Wizard | null>(null);
+    // the pick an action was just added for: the next "+ Aktion" in this frame asks "Wer?" again instead of reusing it unasked
+    // (a new pick or another frame clears it: there the same actor going on is the usual next step)
+    const [usedPick, setUsedPick] = useState(false);
+    useEffect(() => { setUsedPick(false); }, [sel, frame, sceneId]);
+    /** an action is in: the assistant closes and the next one starts at "Wer?" */
+    const done = () => { setWiz(null); setUsedPick(true); };
     /** drawing a way (#712): the movement of the picked object in this frame, or one of its loops - a click on the map adds a point */
     const [draw, setDraw] = useState<Draw>(null);
     const selKey = sel.join("|");
@@ -179,7 +185,7 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
         if (picking && wiz) {
             if (wiz.what === "move") {
                 upd((s) => moveAllTo(s, frame, live, posOf, { x: p.x, y: p.y }, wiz.warn));
-                setWiz(null);
+                done();
             } else setWiz({ ...wiz, points: [...wiz.points, { x: p.x, y: p.y }] });
             return;
         }
@@ -232,7 +238,7 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
                 : wiz.what === "turn" ? { rotation: wiz.deg }
                     : { pulse: wiz.pulseOn };
         upd((s) => patchAll(s, frame, live, patch));
-        setWiz(null);
+        done();
     };
     /** The assistant's loop: one for everyone picked, along the clicked way, from this frame's start. */
     const loopDone = () => {
@@ -241,7 +247,7 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
             const r = loopAll(s, live, posOf, wiz.points, scene.frames[frame].at);
             return { ...r.scene, loops: r.scene.loops.map((l) => (r.ids.includes(l.id) ? { ...l, closed: wiz.closed } : l)) };
         });
-        setWiz(null);
+        done();
     };
 
     const grip = (key: string, x: number, y: number, way: { kind: "move"; obj: string } | { kind: "loop"; id: string }, i: number, first = false) => (
@@ -360,7 +366,7 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
                     board={board} scene={scene} frame={frame} canWrite={canWrite && !preview} edit={edit}
                     onFrame={setK} onSceneGone={() => { setSceneId(""); setK(0); setSel([]); }}
                     parts={parts} loops={frameLoops} index={index} sel={live} onPick={(ref) => pick(ref)} draw={draw} onDraw={setDraw}
-                    wiz={wiz} setWiz={setWiz} onOpenWizard={() => setWiz(newWizard(live.length > 0))}
+                    wiz={wiz} setWiz={setWiz} onOpenWizard={() => setWiz(newWizard(live.length > 0 && !usedPick))}
                     who={summary.title} names={summary.names}
                     canFade={live.every((r) => index.get(r)!.canFade)} hiddenNow={hiddenNow} canTurn={live.length > 0 && live.every((r) => index.get(r)!.canTurn)}
                     onAdd={addAction} onLoopDone={loopDone}

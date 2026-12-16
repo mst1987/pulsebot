@@ -128,6 +128,19 @@ describe("the view 'Animation'", () => {
         expect(changes()[0]).toMatchObject({ obj: "mark:m1", hidden: false });
     });
 
+    it("after an action the next '+ Aktion' asks 'Wer?' again, the last pick still offered", () => {
+        setup();
+        sceneWithFrame();
+        fireEvent.click(screen.getByRole("button", { name: /^Aktion$/ }));
+        fireEvent.click(within(who()).getByRole("button", { name: /Totenkopf/ }));
+        fireEvent.click(screen.getByRole("button", { name: "Weiter: Was?" }));
+        fireEvent.click(screen.getByRole("radio", { name: /^Pulsieren/ }));
+        fireEvent.click(screen.getByRole("button", { name: "Hinzufügen" }));
+        fireEvent.click(screen.getByRole("button", { name: /^Aktion$/ }));
+        expect(screen.getByRole("button", { name: "Weiter: Was?" })).toBeEnabled();
+        expect(screen.queryByRole("radio", { name: /^Pulsieren/ })).toBeNull();
+    });
+
     it("'Ein-/Ausblenden' of somebody shown starts at 'Verschwinden'", () => {
         setup();
         sceneWithFrame();
