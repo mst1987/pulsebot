@@ -49,6 +49,11 @@ lie on top.
 - **Few names:** oblique, player names only show on hover, for the selected token, for "me" in the read view and
   for highlighted tokens (`is-fewnames`). The view option "Alle Namen zeigen" (`ViewPrefs.tiltNames`, default off)
   shows them all again; "Namen anzeigen" off hides every name as before.
+- **Clicks through a model:** a sprite's box is mostly see-through. In the editor a press on `.rp-sprite` looks
+  under the pointer (`objectThroughFigure` over `document.elementsFromPoint`); if a slot, token, mark, icon, auto
+  mob or text lies below, the press is sent to it again as a fresh `pointerdown`, so its own handler selects,
+  focuses and grabs it (Shift/Ctrl multi-select works behind a boss). Zones and lines never take the press, and
+  of two overlapping models the front one keeps it.
 
 Models come from `GET /api/raidplan/models` through `useRaidplanModels` (fetched once, cached); a failed fetch is
 tried again every 30 seconds while a board is shown (`RETRY_MS`), the board draws discs meanwhile.

@@ -135,3 +135,37 @@ describe("oblique read view on a narrow stage", () => {
         expect(f!.ky).toBeLessThan(s3.TILT_FILL_MIN);
     });
 });
+
+describe("press through the see-through part of a model", () => {
+    const objectEl = (ref: string, cls = "") => {
+        const wrap = document.createElement("div");
+        wrap.setAttribute("data-obj", ref);
+        if (cls) wrap.className = cls;
+        const inner = document.createElement("button");
+        wrap.appendChild(inner);
+        return inner;
+    };
+
+    it("hands the press to the raider behind the model", () => {
+        const boss = objectEl("icon:boss", "is-sprite");
+        const raider = objectEl("slot:ot");
+        expect(s3.objectThroughFigure([boss, raider])).toBe(raider);
+    });
+
+    it("lets the front model win over a model behind it and skips zones and lines", () => {
+        const front = objectEl("icon:a", "is-sprite");
+        const back = objectEl("icon:b", "is-sprite");
+        const zone = objectEl("zone:z");
+        const line = objectEl("line:l");
+        expect(s3.objectThroughFigure([front, back, zone, line])).toBeNull();
+    });
+
+    it("finds tokens, marks, icons, auto mobs and texts but not elements without an object", () => {
+        const bare = document.createElement("div");
+        for (const kind of ["token", "mark", "icon", "auto", "text"]) {
+            const el = objectEl(`${kind}:x`);
+            expect(s3.objectThroughFigure([bare, el])).toBe(el);
+        }
+        expect(s3.objectThroughFigure([bare, objectEl("broken")])).toBeNull();
+    });
+});

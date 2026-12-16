@@ -20,7 +20,7 @@ import { ANY } from "../../lib/raidplan/assign/classRefs";
 import { autoFacing, mobIconNo, type AutoPlan, type AutoTank } from "../../lib/raidplan/assign/autoPlace";
 import type { SceneFx, SceneTrail } from "../../lib/raidplan/anim/scene";
 import { layerKey, layerZIndex } from "../../lib/raidplan/board/layers";
-import { HEADROOM, TILT_C, figureOf, standZ, tiltAspect, tiltSizeFactor, type Figure } from "../../lib/raidplan/board/stage3d";
+import { HEADROOM, TILT_C, figureOf, objectThroughFigure, standZ, tiltAspect, tiltSizeFactor, type Figure } from "../../lib/raidplan/board/stage3d";
 import { useRaidplanModels } from "./useRaidplanModels";
 import "../../styles/raidplan/index.css";
 
@@ -229,7 +229,17 @@ export default function PlanBoard({
     // a highlighted group (the "Groups" bar, #512): the raiders of the other groups dim, a mark / boss / open slot never ("rp-gdim" in objects.css)
     const gf = (group: number | null | undefined) => { const c = groupFocusCls(focusGroup, group); return c ? ` ${c}` : ""; };
     const handlers = (kind: ObjectKind, id: string) => (editable ? {
-        onPointerDown: (e: PointerEvent<HTMLElement>) => onObjectDown!(e, kind, id),
+        onPointerDown: (e: PointerEvent<HTMLElement>) => {
+            // oblique (#1188): the see-through part of a model picture does not hide the raider standing behind it - the press goes to him
+            // again, so his own handler selects, focuses and grabs him (Delete then means him, not the boss)
+            const below = e.target instanceof Element && e.target.classList.contains("rp-sprite") && typeof document.elementsFromPoint === "function"
+                ? objectThroughFigure(document.elementsFromPoint(e.clientX, e.clientY)) : null;
+            if (!below) { onObjectDown!(e, kind, id); return; }
+            e.preventDefault();
+            e.stopPropagation();
+            const Ev = typeof PointerEvent === "function" ? PointerEvent : MouseEvent;
+            below.dispatchEvent(new Ev("pointerdown", { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: e.button, buttons: e.buttons, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey }));
+        },
         onKeyDown: onObjectKey ? (e: KeyboardEvent<HTMLElement>) => onObjectKey(e, kind, id) : undefined,
         onDoubleClick: onObjectOpen ? () => onObjectOpen(kind, id) : undefined,
     } : {});

@@ -123,6 +123,26 @@ export function figureOf(iconKey: string, models: Record<string, ModelMeta>, ico
     return { kind: "sprite", url: `/rp-model/${key}/${dir}.png${v}`, w: m.size.width * k, h: m.size.height * k, fx: foot.x * k, fy: foot.y * k };
 }
 
+/** The objects a press on a model picture may mean instead of the model: small standing things, never an area or a line under the boss. */
+const THROUGH_KINDS = new Set(["slot", "token", "mark", "icon", "auto", "text"]);
+
+/**
+ * A model picture is a large box, mostly see-through: a press on it that also lies on another small object (a raider right behind the boss)
+ * means that object; the model itself is taken everywhere else, and of two overlapping models the front one. `hits` is
+ * document.elementsFromPoint at the press, top first. Returns the element of the object below that was hit (the press is sent there again,
+ * so its own handler grabs it by its own point), or null when the press stays with the model.
+ */
+export function objectThroughFigure(hits: Element[]): Element | null {
+    for (const el of hits) {
+        const obj = el.closest("[data-obj]");
+        if (!obj || obj.classList.contains("is-sprite")) continue;
+        const ref = obj.getAttribute("data-obj") || "";
+        const at = ref.indexOf(":");
+        if (at > 0 && THROUGH_KINDS.has(ref.slice(0, at))) return el;
+    }
+    return null;
+}
+
 /** The z-index of a standing object on a tilted board: further front (bigger y) always above further back; at the same depth the layer order decides. */
 export function standZ(y: number, layerZ: number): number {
     const d = Math.round(Math.min(1, Math.max(0, Number.isFinite(y) ? y : 0)) * 399);

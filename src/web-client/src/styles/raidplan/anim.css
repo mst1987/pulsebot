@@ -42,7 +42,13 @@
 /* while an animation plays, the zoom stands above its bar ("Deine Aufgaben" is not shown meanwhile): 16 px under the bar, its measured height
    (--rp-anim-h, PlanPublicPage.tsx; one row more with several scenes), 8 px air */
 .rp-sheet-stage.is-anim .rp-zoomctl { bottom: calc(var(--rp-anim-h, 90px) + 24px); }
-@media (max-width: 720px) { .rp-sheet-stage.is-anim .rp-zoomctl { bottom: auto; } }
+/* the mini map keeps its place above the zoom (stage.css: zoom 16 px + 54 px), so it moves up with it */
+.rp-sheet-stage.is-anim .rp-minimap { bottom: calc(var(--rp-anim-h, 90px) + 78px); }
+@media (max-width: 720px) {
+    .rp-sheet-stage.is-anim .rp-zoomctl { bottom: auto; }
+    /* on a phone the zoom sits at the top, so the mini map stands right above the bar */
+    .rp-sheet-stage.is-anim .rp-minimap { bottom: calc(var(--rp-anim-h, 90px) + 24px); }
+}
 
 /* ---- the editor's view "Animation" (components/raidplan/editor/anim/AnimWorkspace.tsx, AnimPanel.tsx) ---- */
 .rp-anim-work { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
