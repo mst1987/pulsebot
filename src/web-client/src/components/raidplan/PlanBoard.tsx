@@ -283,6 +283,8 @@ export default function PlanBoard({
     const layers = layerZIndex({ zones, lines, marks, icons, slots, tokens, texts, autoStyle: autoLooks } as unknown as RaidplanBoard, Object.keys(autoLooks));
     /** an object's place in that order as the CSS variable the stylesheets read (plus = a part of it drawn just above it) */
     const zi = (kind: string, id: string, plus = 0) => ({ "--rp-zi": String((layers.of.get(layerKey(kind, id)) || 0) + plus) });
+    /** a pseudo layer's place (the upright content of a role area, a group's ring or raiders) */
+    const zp = (at: Map<string, number>, id: string) => ({ "--rp-zi": String(at.get(id) || 0) });
     /** An icon's facing: the tank rows' tank of its mob when they know it (auto placement), else the older rule (lib/raidplan/assign/assign.ts facingOf). */
     const faceOf = (i: { id: string; x: number; y: number; rotation: number; autoFace?: boolean; mobId?: string; iconKey?: string }) => {
         if (auto && i.autoFace !== false) {
@@ -381,7 +383,7 @@ export default function PlanBoard({
             const shown = names.length > 0 && !tooSmall(lay.font);
             const rest = members.slice(lay.shown);
             return (
-                <div key={`up-${z.id}`} className="rp-rg-up is-arc" style={{ ...vars, ...zi("zone", z.id, 1), "--rp-zn": `${lay.font}px` } as CSSProperties} aria-hidden="true">
+                <div key={`up-${z.id}`} className="rp-rg-up is-arc" style={{ ...vars, ...zp(layers.roleUps, z.id), "--rp-zn": `${lay.font}px` } as CSSProperties} aria-hidden="true">
                     {shown && members.slice(0, lay.shown).map((p, k) => <span key={p.userId} className="rp-rg-at" style={at(lay.spots[k])}><PlayerName player={p} className={isMe(p.userId) ? "is-me" : ""} /></span>)}
                     {shown && rest.length > 0 && <span className="rp-rg-at rp-rg-more" style={at(lay.spots[lay.shown])} data-tip={rest.map((p) => p.character).join(", ")}>{lay.shown > 0 ? `+${rest.length}` : rest.length}</span>}
                     {badge(lay.badge)}
@@ -398,7 +400,7 @@ export default function PlanBoard({
         const noRoom = !!lay && lay.shown === 0 && !tooSmall(lay.font);
         const rest = lay && namesShown ? members.slice(lay.shown) : [];
         return (
-            <div key={`up-${z.id}`} className="rp-rg-up is-calm" style={{ ...vars, ...zi("zone", z.id, 1), "--rp-iw": `${Math.round(inner.w)}px`, "--rp-ih": `${Math.round(innerH)}px`, "--rp-bh": `${under ? Math.round(bm.height / 2) : 0}px`, "--rp-zn": `${lay ? lay.font : 11}px` } as CSSProperties} aria-hidden="true">
+            <div key={`up-${z.id}`} className="rp-rg-up is-calm" style={{ ...vars, ...zp(layers.roleUps, z.id), "--rp-iw": `${Math.round(inner.w)}px`, "--rp-ih": `${Math.round(innerH)}px`, "--rp-bh": `${under ? Math.round(bm.height / 2) : 0}px`, "--rp-zn": `${lay ? lay.font : 11}px` } as CSSProperties} aria-hidden="true">
                 <div className="rp-rg-inner">
                     {noRoom && <span className="rp-rg-names"><span className="rp-rg-more" data-tip={names.join(", ")}>{members.length}</span></span>}
                     {namesShown && lay && (
@@ -439,7 +441,7 @@ export default function PlanBoard({
         const style = {
             "--rp-x": `${(z.x + z.w / 2) * 100}%`, "--rp-y": `${(z.y + z.h / 2) * 100}%`, "--rp-w": `${(box.w / (size.w || 1)) * 100}%`, "--rp-h": `${(box.h / (size.h || 1)) * 100}%`,
             "--zc": z.color, "--rp-iw": `${Math.round(inner.w)}px`, "--rp-ih": `${Math.round(inner.h)}px`, "--rp-rg": `${Math.round(cluster ? m.icon * iconScale : icon)}px`,
-            "--rp-zl": `${m.label}px`, "--rp-zk": `${m.badge}px`, "--rp-zn": `${lay ? lay.font : m.names}px`, ...zi("zone", z.id, 1),
+            "--rp-zl": `${m.label}px`, "--rp-zk": `${m.badge}px`, "--rp-zn": `${lay ? lay.font : m.names}px`, ...zp(layers.roleUps, z.id),
         } as CSSProperties;
         return (
             <div key={`up-${z.id}`} className="rp-rg-up" style={style} aria-hidden="true">
@@ -512,10 +514,6 @@ export default function PlanBoard({
                     >
                         {area === "arc" && zw > 0 && <svg className="rp-arc" viewBox={`0 0 ${zw} ${zh}`} aria-hidden="true"><path className="rp-arc-band" d={arcPath(zw, zh, arcSpanOf(z), arcWidthOf(z))} /></svg>}
                         {z.type === "role" ? null : <span className={`rp-zone-label${zoneLabel ? "" : " is-glyph"}`}><span aria-hidden="true">{ZONE_GLYPHS[z.type]}</span>{zoneLabel ? ` ${zoneLabel}` : ""}</span>}
-                        {editable && !z.lock && isSel("zone", z.id) && z.type === "role" && <span className="rp-handle rp-h-zrot" data-handle="rot" onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, "zone", z.id, "rot"); }} />}
-                        {editable && !z.lock && isSel("zone", z.id) && (["nw", "ne", "sw", "se", "n", "e", "s", "w"] as Handle[]).map((c) => (
-                            <span key={c} className={`rp-handle rp-h-${c}`} data-handle={c} onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, "zone", z.id, c); }} />
-                        ))}
                     </div>
                 );
             })}
@@ -667,9 +665,9 @@ export default function PlanBoard({
                     return (
                         <div key={s.id} className={`rp-groupwrap${gf(s.n)}`} style={{ "--gc": gcol, "--gi": inkOn(gcol), "--rp-gs": String(gs * objectScale) } as CSSProperties}>
                             {tag.ring && ringShown(showRings, s) && shownOffsets.length > 0 && (
-                                <div className={`rp-groupring${everyone.some((p) => isMe(p.userId)) ? " is-yours" : ""}${s.ringColor ? " is-colored" : ""}${litSet.size > 0 && !litSet.has(`slot:${s.id}`) && !everyone.some((p) => litSet.has(`member:${memberId(s.id, p.userId)}`)) ? " rp-unlit" : ""}`} aria-hidden="true" style={{ "--rp-x": `${s.x * 100}%`, "--rp-y": `${s.y * 100}%`, "--rp-w": `${cover.rx * 200}%`, "--rp-h": `${cover.ry * 200}%`, "--rp-o": s.opacity * (s.ringOpacity === undefined ? 0.55 : s.ringOpacity) / 0.55, ...(s.ringColor ? { "--rp-ringc": s.ringColor } : {}), ...zi("slot", s.id) } as CSSProperties} />
+                                <div className={`rp-groupring${everyone.some((p) => isMe(p.userId)) ? " is-yours" : ""}${s.ringColor ? " is-colored" : ""}${litSet.size > 0 && !litSet.has(`slot:${s.id}`) && !everyone.some((p) => litSet.has(`member:${memberId(s.id, p.userId)}`)) ? " rp-unlit" : ""}`} aria-hidden="true" style={{ "--rp-x": `${s.x * 100}%`, "--rp-y": `${s.y * 100}%`, "--rp-w": `${cover.rx * 200}%`, "--rp-h": `${cover.ry * 200}%`, "--rp-o": s.opacity * (s.ringOpacity === undefined ? 0.55 : s.ringOpacity) / 0.55, ...(s.ringColor ? { "--rp-ringc": s.ringColor } : {}), ...zp(layers.groupRings, s.id) } as CSSProperties} />
                             )}
-                            <div data-obj={`slot:${s.id}`} className={cls("rp-token rp-slotobj", "slot", s.id, `${members.some((p) => isMe(p.userId)) ? "is-me" : ""}${ringShownFor(showRoleRings, s.ring) ? "" : " is-noring"}${noName(s.size, SIZE_RANGES.slot.def, 1, s.showName)}`, s.lock)} style={{ ...anchor, ...zi("slot", s.id, 2) } as CSSProperties} data-slot={s.id}>
+                            <div data-obj={`slot:${s.id}`} className={cls("rp-token rp-slotobj", "slot", s.id, `${members.some((p) => isMe(p.userId)) ? "is-me" : ""}${ringShownFor(showRoleRings, s.ring) ? "" : " is-noring"}${noName(s.size, SIZE_RANGES.slot.def, 1, s.showName)}`, s.lock)} style={{ ...anchor, ...(chipMode === "chip" ? zi("slot", s.id) : zp(layers.groupBodies, s.id)) } as CSSProperties} data-slot={s.id}>
                                 {chipMode === "text" && <span className="rp-grouptext">{gmark && <MarkIcon mark={gmark as never} size={16} />}{boardLabel}</span>}
                                 {chipMode === "chip" && (
                                 <button type="button" className={`rp-token-btn rp-groupchip${tag.dim ? " is-gempty" : ""}${chipWidthOf(s) ? " is-sized" : ""}`} tabIndex={editable ? 0 : -1} aria-label={title} style={chipWidthOf(s) ? ({ "--rp-cw": `${chipWidthOf(s)}px` } as CSSProperties) : undefined} {...handlers("slot", s.id)}>
@@ -688,7 +686,7 @@ export default function PlanBoard({
                                 )}
                             </div>
                             {holders.map((h, i) => (
-                                <div key={`ph-${i}`} className="rp-token rp-member rp-member-ph" aria-hidden="true" style={{ "--rp-x": `${(s.x + h.dx) * 100}%`, "--rp-y": `${(s.y + h.dy) * 100}%`, "--rp-o": s.opacity, ...memberSize(s.size), ...zi("slot", s.id, 1) } as CSSProperties}>
+                                <div key={`ph-${i}`} className="rp-token rp-member rp-member-ph" aria-hidden="true" style={{ "--rp-x": `${(s.x + h.dx) * 100}%`, "--rp-y": `${(s.y + h.dy) * 100}%`, "--rp-o": s.opacity, ...memberSize(s.size), ...zp(layers.groupBodies, s.id) } as CSSProperties}>
                                     <span className="rp-token-btn"><span className={`rp-ico rp-ico-open rp-role-${PLACEHOLDER_ROLES[i % GROUP_PLACEHOLDERS]}`}>
                                         <RoleGlyph bare role={PLACEHOLDER_ROLES[i % GROUP_PLACEHOLDERS]} size={Math.max(12, Math.round(memberPx * 0.58))} />
                                     </span></span>{ownBadge && <span className="rp-token-gbadge">{tag.number}</span>}
@@ -704,7 +702,7 @@ export default function PlanBoard({
                                 return (
                                     <div
                                         key={id} data-obj={`member:${id}`} className={cls("rp-token rp-member", "member", id, `${mineHere ? "is-me" : ""}${ringShownFor(showRoleRings, s.ring) ? "" : " is-noring"}${noName(off && off.size ? off.size : s.size, SIZE_RANGES.member.def, gs * ts, s.showName)}`, s.lock)}
-                                        style={{ "--rp-x": `${(s.x + dx) * 100}%`, "--rp-y": `${(s.y + dy) * 100}%`, "--rp-o": s.opacity, ...memberSize(off && off.size ? off.size : s.size), ...zi("slot", s.id, 1) } as CSSProperties}
+                                        style={{ "--rp-x": `${(s.x + dx) * 100}%`, "--rp-y": `${(s.y + dy) * 100}%`, "--rp-o": s.opacity, ...memberSize(off && off.size ? off.size : s.size), ...zp(layers.groupBodies, s.id) } as CSSProperties}
                                     >
                                         <button
                                             type="button" className="rp-token-btn" tabIndex={editable ? 0 : -1}
@@ -844,6 +842,19 @@ export default function PlanBoard({
                         onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, "line", l.id, end as Handle); }}
                     />
                 ))
+            ))}
+            {/* the grips of a selected area: a frame over it outside .rp-stack (same place, same turn), so an icon or a token
+                lying on a corner never takes the grip (#raidplan-16) */}
+            {editable && zones.filter((z) => !z.hidden && !z.lock && isSel("zone", z.id)).map((z) => (
+                <div
+                    key={`grips-${z.id}`} className="rp-zone-grips" data-obj={`zone:${z.id}`}
+                    style={{ "--rp-x": `${z.x * 100}%`, "--rp-y": `${z.y * 100}%`, "--rp-w": `${z.w * 100}%`, "--rp-h": `${z.h * 100}%`, ...(z.type === "role" && z.rotation ? { transform: `rotate(${z.rotation}deg)` } : {}) } as CSSProperties}
+                >
+                    {z.type === "role" && <span className="rp-handle rp-h-zrot" data-handle="rot" onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, "zone", z.id, "rot"); }} />}
+                    {(["nw", "ne", "sw", "se", "n", "e", "s", "w"] as Handle[]).map((c) => (
+                        <span key={c} className={`rp-handle rp-h-${c}`} data-handle={c} onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, "zone", z.id, c); }} />
+                    ))}
+                </div>
             ))}
             {fx && Object.entries(fx).flatMap(([key, f]) => fxAnchors(key).map((a, i) => (
                 <div key={`fx:${key}:${i}`} className={`rp-fx${f.pulse ? " is-pulse" : ""}`} aria-hidden="true" style={{ "--rp-x": `${a.x * 100}%`, "--rp-y": `${a.y * 100}%`, "--rp-s": `${a.px}px` } as CSSProperties}>

@@ -518,22 +518,36 @@ drawing program: front = above everything, back = below everything (still above 
 - **Model** (`lib/raidplan/board/layers.ts`): every object may carry an optional integer `z` (marks, zones,
   lines, texts, icons, slots, tokens; auto tanks and mobs in `autoStyle[key].z`). Its level is
   `base(kind) + z`; the bases keep the old drawing order: zone 100, line 200, mark 300, icon 400, auto mob 500,
-  slot 600, token 700, auto tank 800, text 900. A board without any `z` draws exactly as before. Equal levels
-  sort by the base, then by the array index.
+  slot 600, token 700, auto tank 800, text 900, **group 950** (a slot of kind `group` is ordered by its chip,
+  which always lay above texts; its `z` counts from 950). A board without any `z` draws exactly as before.
+  Equal levels sort by the base, then by the array index. `clampZ` reads a number in a string (`"5"`) like the
+  server does.
+- **Pseudo layers** (`PSEUDO_LAYERS`): parts the orga does not order themselves keep the place they had in the
+  old DOM order: the upright content of a role zone `.rp-rg-up` (level 149 - above **every** zone, or just above
+  its own zone when that one was moved further up), the assignment links (150, above the zones), the animation
+  trails (250, above the lines), the dashed ring of a group (250 + the group's z, above the trails, below
+  every mark, icon and token) and the raiders / placeholders of a group in ring mode (600 + z, among the slots,
+  below the tokens).
 - **Reorder** (`reorderLayer`, used by `reorderObject`, `reorderSelection`, the context menu, the inspector
   buttons and the layer list's up / down): takes the object out of the sorted order, puts it at the top / bottom
   / one step up or down and writes `z` back **only for the objects whose level had to change**. The arrays keep
   their order, so ids, the sheet and older clients stay valid. A no-op returns the same board.
 - **Drawing** (`PlanBoard`): all objects sit in one stacking context (`.rp-stack`, `isolation: isolate`), each
-  with `--rp-zi` = `layerZIndex` (step 4 per object; the upright content of a role zone `.rp-rg-up` and other
-  parts of one object use +1 / +2). Connection lines of the rows and animation trails are pseudo layers just
-  above the zones / lines. **Every line has its own `<svg>`** so a line can lie between two other objects;
-  the grips at the line ends stay above the stack. The editor, the read view `/p/<token>`, the template
-  preview and the animations use the same `PlanBoard`, so they show the same order.
+  with `--rp-zi` = `layerZIndex` (step 8 per object; parts of one object use +1 / +2, the pseudo layers +3 ... +7
+  in their own order when several fall into the same gap). **Every line has its own `<svg>`** so a line can
+  lie between two other objects. The editor, the read view `/p/<token>`, the template preview and the
+  animations use the same `PlanBoard`, so they show the same order.
+- **Grips above the stack**: the grips at the line ends (`.rp-h-end`) and the grips of a selected zone lie
+  outside `.rp-stack`. The zone grips sit in a frame `.rp-zone-grips` (same place, same turn as the zone,
+  `data-obj="zone:<id>"` so the context menu and the drag still mean the zone; only the handles take the
+  pointer), so an icon or a token lying on a corner never takes the grip.
+- **Own token** (`.rp-token.is-me`): lifted to the front only in the read view (`:not(.is-editable)`); in the
+  editor the layer order counts for it like for every other token.
 - **Layer list** ("Ebenen") shows `layerOrder` top first, so texts now stand above tokens like they are drawn.
 - **Server** (`raidplanBoard.js`, `cleanZ`): `z` is rounded and kept within -100000..100000, stored only when it
   is not 0 (also in `autoStyle`, which used to be -999..999).
 - Tests: `src/web-client/src/lib/raidplan/board/__tests__/layers.test.ts` (bases, zone vs. boss icon vs. auto
-  mob, front / back / up / down, no-ops, only changed objects get a `z`, z-index steps),
-  `src/web-client/src/components/raidplan/__tests__/PlanBoard.layers.test.tsx` (rendered `--rp-zi`),
+  mob, front / back / up / down, no-ops, only changed objects get a `z`, z-index steps, groups, pseudo layers),
+  `src/web-client/src/components/raidplan/__tests__/PlanBoard.layers.test.tsx` (rendered `--rp-zi`, two
+  overlapping role zones, group chip / ring / raiders, zone grips outside the stack, `is-me` editor vs. read view),
   `test/services/raidplan/raidplanBoard.test.js` ("keeps the layer z of every kind").

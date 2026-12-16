@@ -29,7 +29,11 @@ describe("the layer order", () => {
         expect(clampZ(3.6)).toBe(4);
         expect(clampZ(-9e9)).toBe(-Z_LIMIT);
         expect(clampZ(Number.NaN)).toBe(0);
-        expect(clampZ("5")).toBe(0);
+        // a number in a string counts, as on the server; anything else in a string does not
+        expect(clampZ("5")).toBe(5);
+        expect(clampZ(" -7.4 ")).toBe(-7);
+        expect(clampZ("")).toBe(0);
+        expect(clampZ("vorne")).toBe(0);
         expect(clampZ(-0)).toBe(0);
     });
 });
@@ -83,15 +87,76 @@ describe("front and back across the kinds (the melee area and the boss)", () => 
 });
 
 describe("the z-index the board draws with", () => {
-    it("gives each object its own step of 4 in one stacking context, the links above the areas and the trails above the lines", () => {
+    it("gives each object its own step of 8 in one stacking context, the links above the areas and the trails above the lines", () => {
         const b = board({ zones: [zone("z")], lines: [line("l")], marks: [mark("m")] });
         const zi = layerZIndex(b);
-        expect([zi.of.get(layerKey("zone", "z")), zi.of.get(layerKey("line", "l")), zi.of.get(layerKey("mark", "m"))]).toEqual([4, 8, 12]);
-        expect(zi.links).toBe(7);
-        expect(zi.trails).toBe(11);
+        expect([zi.of.get(layerKey("zone", "z")), zi.of.get(layerKey("line", "l")), zi.of.get(layerKey("mark", "m"))]).toEqual([8, 16, 24]);
+        // in the gap above the area: first the upright content of the area, then the links - each its own z-index
+        expect(zi.roleUps.get("z")).toBe(11);
+        expect(zi.links).toBe(12);
+        expect(zi.trails).toBe(19);
         // the area sent to the front draws above the mark, the links follow the order
         const front = layerZIndex(reorderLayer(b, "zone", "z", "front"));
-        expect(front.of.get(layerKey("zone", "z"))).toBe(12);
+        expect(front.of.get(layerKey("zone", "z"))).toBe(24);
         expect(front.links).toBe(3);
+    });
+
+    it("pseudo layers that fall into one gap keep their own order (trails below the group rings)", () => {
+        const g = { id: "g", kind: "group", n: 1, label: "", x: 0.5, y: 0.5, userId: "", size: 38, hideMembers: false, split: true, offsets: {}, placed: true, ...look };
+        const zi = layerZIndex(board({ lines: [line("l")], marks: [mark("m")], slots: [g] }));
+        expect(zi.trails).toBeGreaterThan(zi.of.get(layerKey("line", "l")));
+        expect(zi.groupRings.get("g")).toBeGreaterThan(zi.trails);
+        expect(zi.groupRings.get("g")).toBeLessThan(zi.of.get(layerKey("mark", "m")));
+    });
+
+    it("the upright content of two overlapping role areas lies above both areas, of an area brought to the front just above it", () => {
+        const b = board({ zones: [zone("a", { type: "role" }), zone("b", { type: "role" })], marks: [mark("m")] });
+        const zi = layerZIndex(b);
+        const area = (id) => zi.of.get(layerKey("zone", id));
+        for (const id of ["a", "b"]) {
+            expect(zi.roleUps.get(id)).toBeGreaterThan(Math.max(area("a"), area("b")));
+            expect(zi.roleUps.get(id)).toBeLessThan(zi.of.get(layerKey("mark", "m")));
+        }
+        const front = layerZIndex(reorderLayer(b, "zone", "a", "front"));
+        expect(front.roleUps.get("a")).toBeGreaterThan(front.of.get(layerKey("zone", "a")));
+        expect(front.roleUps.get("a")).toBeGreaterThan(front.of.get(layerKey("mark", "m")));
+        // the other area stays where it was, its content still above it and below the mark
+        expect(front.roleUps.get("b")).toBeGreaterThan(front.of.get(layerKey("zone", "b")));
+        expect(front.roleUps.get("b")).toBeLessThan(front.of.get(layerKey("mark", "m")));
+    });
+});
+
+describe("a group keeps the three places it always had", () => {
+    const group = (id, extra = {}) => ({ id, kind: "group", n: 1, label: "", x: 0.5, y: 0.5, userId: "", size: 38, hideMembers: false, split: true, offsets: {}, placed: true, ...look, ...extra });
+    const b = board({ zones: [zone("z")], lines: [line("l")], marks: [mark("m")], icons: [icon("i")], slots: [group("g")], tokens: [token("u")], texts: [text("t")] });
+
+    it("its chip lies above the tokens and the texts", () => {
+        expect(ids(b).at(-1)).toBe("g");
+        const zi = layerZIndex(b);
+        expect(zi.of.get(layerKey("slot", "g"))).toBeGreaterThan(zi.of.get(layerKey("text", "t")));
+        expect(zi.of.get(layerKey("slot", "g"))).toBeGreaterThan(zi.of.get(layerKey("token", "u")));
+    });
+
+    it("its ring lies above lines and trails but below every mark and icon, its raiders below the tokens", () => {
+        const zi = layerZIndex(b);
+        const ring = zi.groupRings.get("g");
+        expect(ring).toBeGreaterThan(zi.of.get(layerKey("line", "l")));
+        expect(ring).toBeGreaterThan(zi.trails);
+        expect(ring).toBeLessThan(zi.of.get(layerKey("mark", "m")));
+        expect(ring).toBeLessThan(zi.of.get(layerKey("icon", "i")));
+        const body = zi.groupBodies.get("g");
+        expect(body).toBeGreaterThan(zi.of.get(layerKey("icon", "i")));
+        expect(body).toBeLessThan(zi.of.get(layerKey("token", "u")));
+    });
+
+    it("sent to the back, the chip, the ring and the raiders all move down; its z counts from the chip", () => {
+        const back = reorderLayer(b, "slot", "g", "back");
+        expect(ids(back)[0]).toBe("g");
+        expect(back.slots[0].z).toBe(99 - 950);
+        const zi = layerZIndex(back);
+        expect(zi.groupRings.get("g")).toBeLessThan(zi.of.get(layerKey("zone", "z")));
+        expect(zi.groupBodies.get("g")).toBeLessThan(zi.of.get(layerKey("zone", "z")));
+        // a single step down only passes the text
+        expect(ids(reorderLayer(b, "slot", "g", "down")).slice(-2)).toEqual(["g", "t"]);
     });
 });

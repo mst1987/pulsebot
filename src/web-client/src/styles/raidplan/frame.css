@@ -78,6 +78,10 @@
 .rp-zone.is-selected { outline: 2px solid var(--accent); outline-offset: 1px; }
 .rp-zone:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .rp-zone.is-drag { opacity: .85; }
+/* the grips of a selected zone: a see-through frame over it outside .rp-stack, so no object lying on a corner takes the grip
+   (the 2px border keeps the grips where they sat inside the zone's border) */
+.rp-zone-grips { position: absolute; z-index: 8; box-sizing: border-box; border: 2px solid transparent; pointer-events: none; }
+.rp-zone-grips .rp-handle { pointer-events: auto; }
 .rp-handle { position: absolute; width: 14px; height: 14px; border-radius: 4px; background: var(--accent); border: 2px solid var(--rp-handle-edge); touch-action: none; }
 .rp-h-nw { left: -8px; top: -8px; cursor: nwse-resize; }
 .rp-h-ne { right: -8px; top: -8px; cursor: nesw-resize; }
