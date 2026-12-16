@@ -312,5 +312,57 @@
         "badFile": "Nur JPEG- oder PNG-Bilder.",
         "tooLarge": "Das Bild ist größer als {mb} MB.",
         "empty": "Diese Spielversion hat keine Raids."
+    },
+    "models": {
+        "title": "Modell-Figuren",
+        "tip": "Figuren der Raidplan-Bühne aus dem Forever-Client",
+        "tipSub": "Lade die Ausgabe von npm run forever:models hoch: einen Modell-Ordner (boss-, mob- oder display-Zahl mit 0.png bis 7.png und meta.json) oder den Ordner darüber mit vielen. Jeder Ordner wird vorher geprüft, ein fehlerhafter wird übersprungen.",
+        "count": {
+            "one": "{count} Modell auf dem Server",
+            "other": "{count} Modelle auf dem Server"
+        },
+        "upload": "Ordner hochladen",
+        "uploadTip": "Modell-Ordner wählen",
+        "uploadSub": "Ein Ordner mit 0.png bis 7.png und meta.json oder der Ordner darüber mit vielen davon",
+        "colModel": "Modell",
+        "colHeight": "Höhe",
+        "colHeightTip": "Größe der Figur auf der Bühne",
+        "colDirs": "Richtungen",
+        "colDirsTip": "Blickrichtungen, aus denen die Figur gezeichnet ist",
+        "kind": {
+            "boss": "Boss",
+            "mob": "Gegner",
+            "display": "Modell-ID"
+        },
+        "height": "{n} Yards",
+        "dirs": {
+            "one": "{count} Richtung",
+            "other": "{count} Richtungen"
+        },
+        "previewAlt": "Figur {key}",
+        "remove": "Modell löschen",
+        "removeTitle": "Modell {key} löschen?",
+        "removeText": "Danach steht die Figur wieder als Porträt auf einem Sockel. Erneutes Hochladen bringt sie zurück.",
+        "removed": "Modell {key} gelöscht.",
+        "checking": "Prüfe die Ordner …",
+        "progress": "{key}: {done} von {total} Dateien",
+        "none": "Im gewählten Ordner liegt kein Modell-Ordner (boss-, mob- oder display-Zahl mit meta.json und PNGs).",
+        "summary": "{ok} von {total} Ordnern hochgeladen.",
+        "resultOk": "hochgeladen",
+        "resultSkipped": "übersprungen: {reason}",
+        "resultFailed": "fehlgeschlagen: {reason}",
+        "problem": {
+            "badKey": "Ordnername ist kein Modell-Schlüssel",
+            "noMeta": "meta.json fehlt",
+            "badMeta": "meta.json würde abgelehnt (Höhe, Richtungen, Größe oder Fußpunkt), neu bauen",
+            "metaTooLarge": "meta.json ist größer als 16 KB",
+            "missing": "{file} fehlt",
+            "pngTooLarge": "{file} ist größer als 512 KB",
+            "invalid": "vom Server abgelehnt",
+            "tooLarge": "Datei zu groß für den Server"
+        },
+        "failed": "Fehlgeschlagen: {error}",
+        "loadFailed": "Modelle nicht abrufbar: {error}",
+        "empty": "Noch keine Modelle hochgeladen."
     }
 }
