@@ -4,7 +4,7 @@ import type { RaidplanBoard } from "../../../../api";
 import { IconButton, Switch } from "../../../ui";
 import RoleGlyph from "../../RoleGlyph";
 import { useT } from "../../../../i18n";
-import { openView, savedView } from "../../../../lib/raidplan/board/boardView";
+import { baseZoom, canSaveView, openView, savedView } from "../../../../lib/raidplan/board/boardView";
 import type { useBoardView } from "../../../../hooks/useBoardView";
 import type { useViewPrefs } from "../../../../hooks/useViewPrefs";
 import type { InsertSpec, MapSize } from "../../../../lib/raidplan";
@@ -63,7 +63,10 @@ export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, b
         item("ranged", { type: "zone", zoneType: "role", shape: "ellipse", role: "ranged" }, t("raidBoard.roleGroup.ranged"), <RoleGlyph role="ranged" size={18} />),
     ];
     // the saved cutout the sheet opens this section with (behind "Ansicht ▾", with their names)
-    const saveView = () => edit((b) => ({ ...b, view: savedView(bv.view, ky) }));
+    // only the zoom beyond this view's own fill is stored: the fill of a narrow editor never ends up in the plan (each view adds its own)
+    const base = baseZoom(ky, fill);
+    const canSave = canSaveView(bv.view, base);
+    const saveView = () => edit((b) => ({ ...b, view: savedView(bv.view, ky, base) }));
     const clearView = () => { edit((b) => ({ ...b, view: null })); bv.set(openView(null, ky, fill)); };
     const check = (label: string, on: boolean, flip: () => void, icon: ReactNode, disabled = false) => (
         <Switch className="rp-check rp-view-row" checked={on} disabled={disabled} onChange={flip} label={<>{icon}{label}</>} />
@@ -78,7 +81,7 @@ export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, b
             <button type="button" className="rp-link rp-view-row" onClick={onRoster}><ListChecks size={15} aria-hidden="true" />{t("raidBoard.roster.title")}</button>
             {!noMap && (
                 <>
-                    <button type="button" className="rp-link rp-view-row" disabled={!canWrite || !(bv.view.z > 1)} data-tip={t("raidBoard.views.saveViewHint")} onClick={saveView}><Bookmark size={15} aria-hidden="true" />{t("raidBoard.zoom.saveView")}</button>
+                    <button type="button" className="rp-link rp-view-row" disabled={!canWrite || !canSave} data-tip={t("raidBoard.views.saveViewHint")} onClick={saveView}><Bookmark size={15} aria-hidden="true" />{t("raidBoard.zoom.saveView")}</button>
                     <button type="button" className="rp-link rp-view-row" disabled={!canWrite || !board.view} onClick={clearView}><BookmarkX size={15} aria-hidden="true" />{t("raidBoard.zoom.clearView")}</button>
                 </>
             )}
@@ -100,7 +103,7 @@ export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, b
                 <>
                     <span className="rp-tool-sep" aria-hidden="true" />
                     <span className="rp-tool-kicker" aria-hidden="true">{t("raidBoard.zoom.title")}</span>
-                    <ZoomControls view={bv.view} zoomIn={bv.zoomIn} zoomOut={bv.zoomOut} fit={bv.fit} actual={bv.actual} hand={bv.hand} setHand={bv.setHand} canWrite={canWrite} hasSaved={!!board.view} onSaveView={saveView} onClearView={clearView} sheetView={openView(board.view, ky, fill)} onSheetView={() => bv.set(openView(board.view, ky, fill))} bookmarks={false} />
+                    <ZoomControls view={bv.view} zoomIn={bv.zoomIn} zoomOut={bv.zoomOut} fit={bv.fit} actual={bv.actual} hand={bv.hand} setHand={bv.setHand} canWrite={canWrite} hasSaved={!!board.view} canSave={canSave} onSaveView={saveView} onClearView={clearView} sheetView={openView(board.view, ky, fill)} onSheetView={() => bv.set(openView(board.view, ky, fill))} bookmarks={false} />
                     <span className="rp-tool-sep" aria-hidden="true" />
                     <span className="rp-tool-kicker" aria-hidden="true">{t("raidBoard.views.size")}</span>
                     <div className="rp-tool-group rp-mapsize" role="group" aria-label={t("raidBoard.split.size")}>

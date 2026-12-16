@@ -237,18 +237,18 @@ export function mobIconKey(icon: string): string {
 }
 
 /**
- * The icon key a mob of the section is put on the map with: `mob:<npc>` when its catalog entry has an NPC id with a rendered model (the oblique view
- * stands it as that model, the top view shows its portrait or a crop of the model), else its own icon (mobIconKey) - a mob without a model keeps the
- * spell icon it shows today. `hasModel` is asked with the model key (`mob-<npc>`).
+ * The icon key a mob of the section is put on the map with: `mob:<npc>` whenever its catalog entry has an NPC id (the oblique view stands it as its
+ * model, the top view shows its portrait, a crop of the model or the fallback icon - whichever loads), else its own icon (mobIconKey). It does not ask
+ * whether a model is rendered: the model list loads later, and a mob put down before that would keep its spell icon for good.
  */
-export function mobObjectKey(m: RaidplanMobRef, catalog: Catalog | null | undefined, hasModel: (key: string) => boolean): string {
+export function mobObjectKey(m: RaidplanMobRef, catalog: Catalog | null | undefined): string {
     const c = catalog ? catalog.mobs.find((x) => x.id === m.id) : undefined;
-    return c && c.npc && hasModel(`mob-${c.npc}`) ? `mob:${c.npc}` : mobIconKey(m.icon);
+    return c && c.npc ? `mob:${c.npc}` : mobIconKey(m.icon);
 }
 
 /** The icon object a mob of the section makes (MobsBar's crosshair and the palette insert the same): it stands for the mob (mobId), named after it. */
-export function mobInsertSpec(m: RaidplanMobRef, catalog: Catalog | null | undefined, hasModel: (key: string) => boolean): { type: "icon"; iconKey: string; label: string; mobId: string } {
-    return { type: "icon", iconKey: mobObjectKey(m, catalog, hasModel), label: m.name, mobId: m.id };
+export function mobInsertSpec(m: RaidplanMobRef, catalog: Catalog | null | undefined): { type: "icon"; iconKey: string; label: string; mobId: string } {
+    return { type: "icon", iconKey: mobObjectKey(m, catalog), label: m.name, mobId: m.id };
 }
 
 /** Adds mobs to the section (each once) and takes one away again. */

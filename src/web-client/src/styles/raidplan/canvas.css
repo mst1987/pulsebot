@@ -134,7 +134,8 @@
 /* the viewer's own plate is marked by an accent ring instead of the "you" pill that would sit where the plate is */
 .rp-canvas .rp-token.is-me:is(.rp-nm-above, .rp-nm-below, .rp-nm-right, .rp-nm-left) > .rp-token-me { display: none; }
 .rp-canvas .rp-token.is-me:is(.rp-nm-above, .rp-nm-below, .rp-nm-right, .rp-nm-left) > .rp-token-name { box-shadow: 0 0 0 1.5px var(--accent); }
-/* the group badge sits at the icon's upper right: the name hangs below the icon, so the two never meet */
+/* the group badge sits at the icon's upper right; the name plate starts above the icon, and placeLabels (nameLabels.ts badgeRect) counts the
+   badge as an obstacle, so the plate moves to another side instead of touching it */
 /* the group badge (#511): ONE placement for every token kind - a child of the zero-size anchor, centred near the icon's upper right corner; its size, digit and rim come from lib/raidplan/board/labelScale.ts badgeMetrics (a share of the icon with floor and ceiling) */
 .rp-canvas .rp-token > .rp-token-gbadge { left: calc(var(--rp-s, 38px) * .42 - var(--rp-badge, 19px) / 2); top: calc(var(--rp-s, 38px) * -.42 - var(--rp-badge, 19px) / 2); right: auto; bottom: auto; min-width: var(--rp-badge, 19px); height: var(--rp-badge, 19px); padding: 0 calc(var(--rp-badge, 19px) * .18); border-radius: calc(var(--rp-badge, 19px) / 2); border-width: var(--rp-bb, 1px); border-color: var(--rp-icon-outline); box-shadow: 0 0 calc(var(--rp-badge, 19px) * .2) var(--rp-text-halo); font-size: var(--rp-bf, 11px); line-height: calc(var(--rp-badge, 19px) - 2 * var(--rp-bb, 1px)); }
 /* the facing wedge grows with its own factor (--rp-ar, "Pfeilgröße", 0.25..3): its width, height and the air to the icon's edge together */

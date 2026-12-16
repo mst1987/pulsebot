@@ -4,7 +4,7 @@
 // canvas, the existing screen -> board mapping (fractions of the canvas' screen rect) stays the exact inverse — drag, draw, rubber band, context
 // menu and grips need no second code path. Written with function declarations and one-line signatures only.
 
-import { angleTo } from "./facing";
+import { angleTo, NPC_KEY, portraitUrl } from "./facing";
 
 /** The tilt of the floor in degrees (the camera looks 35 degrees down onto it). */
 export const TILT_DEG = 55;
@@ -61,8 +61,11 @@ export function tiltAspect(aspect: number): number {
 /** Below this share of the stage's height the fitted oblique picture counts as too low (a phone held upright): the read view fills the stage. */
 export const TILT_FILL_MIN = 0.45;
 
-/** How much of the stage's height the zoomed-in oblique picture then starts with (boardView.ts fillZoom; at most 400 %). */
-export const TILT_FILL = 0.7;
+/**
+ * The zoom the oblique picture then starts with: its width this many times the frame's width (boardView.ts fillZoom; at most 400 %). From the
+ * width, not the height, so editor and read view match on the same phone (2.5 = map 975 px wide on 390 px; a proposal).
+ */
+export const TILT_FILL = 2.5;
 
 /**
  * The oblique read view on a stage of w x h px (docs/raidplan/stage3d.md): null while the fitted picture is at least TILT_FILL_MIN of the height
@@ -79,7 +82,7 @@ export function tiltFrame(w: number, h: number, aspect: number): { aspect: numbe
 export const TILT_CUT_MIN_H = 300;
 export const TILT_CUT_MIN_W = 720;
 
-/** The room over the picture's back edge for the figures standing there: this share of the picture's height (the caption's room when it is more). */
+/** The room over the picture's back edge for the figures standing there: this share of the picture's height (a caption's row comes on top of it). */
 export const TILT_TOP_SHARE = 0.16;
 
 /**
@@ -106,20 +109,31 @@ export function tiltFill(w: number, h: number, aspect: number): { aspect: number
     return w < TILT_CUT_MIN_W || fitH < TILT_CUT_MIN_H ? tiltFrame(w, h, aspect) : null;
 }
 
+/** The beat caption's height (anim.css .rp-anim-caption: the count "Takt 2 von 4" and one line of text, its padding and border). */
+export const CAPTION_H = 52;
+
+/**
+ * The row the read view keeps free over the picture for the beat caption and the "Animation" button (anim.css: 14 px under the stage's top,
+ * 52 px on a phone where the zoom sits at the top): the caption stands in its own row and never covers a figure, a name or the map.
+ */
+export function captionRow(phone: boolean): number {
+    return (phone ? 52 : 14) + CAPTION_H + 6;
+}
+
 export type TiltLayout = { kind: "cut"; top: number; picH: number; cutH: number } | { kind: "fill"; aspect: number; ky: number };
 
 /**
  * The oblique read view on a stage of w x h px (docs/raidplan/stage3d.md). A narrow stage (a phone, a small window) where the fitted picture would
  * be a thin strip: "fill" - the frame takes the whole stage and the view starts zoomed in (tiltFrame). Else "cut": the picture as a whole,
- * `top` px under the stage's top (room for the figures on the back edge and the caption, at least `room.top`), `picH` px high, and `room.under` px
- * under it for the zoom and the animation bar; `cutH` is where the stage ends - no empty band above or below the picture.
+ * `top` px under the stage's top (`room.top` for the beat caption's own row, then the room for the figures on the back edge - the caption never
+ * covers a figure or a name there), `picH` px high, and `room.under` px under it for the zoom and the animation bar; `cutH` is where the stage ends - no empty band above or below the picture.
  */
 export function tiltLayout(w: number, h: number, aspect: number, room: { top: number; under: number }): TiltLayout | null {
     if (!(w > 0) || !(h > 0)) return null;
-    const fill = tiltFill(w, h, aspect);
+    const fill = tiltFill(w, h - room.top, aspect);
     if (fill) return { kind: "fill", ...fill };
     const fitH = Math.min(w, TILT_MAX_W) / tiltAspect(aspect);
-    const top = Math.round(Math.max(room.top, fitH * TILT_TOP_SHARE));
+    const top = Math.round(room.top + fitH * TILT_TOP_SHARE);
     const picH = Math.round(Math.max(120, Math.min(fitH, h - top - room.under)));
     return { kind: "cut", top, picH, cutH: top + picH + room.under };
 }
@@ -163,7 +177,7 @@ export interface ModelMeta { key?: string; v?: string | number; height?: number;
 
 /** The model key of a board icon key (`boss:3337` -> `boss-3337`, `mob:249823` -> `mob-249823`), else "". */
 export function modelKeyOf(iconKey: string): string {
-    const m = String(iconKey || "").match(/^(boss|mob):(\d{1,7})$/);
+    const m = String(iconKey || "").match(NPC_KEY);
     return m ? `${m[1]}-${m[2]}` : "";
 }
 
@@ -172,14 +186,16 @@ export type PortraitSource = { url: string; crop: boolean };
 
 /**
  * The pictures a `boss:` / `mob:` icon key may show as its portrait (palette, top view), in the order they are tried when one fails to load:
- * the portrait file (/bosses/<id>.jpg, /mobs/<id>.png), then direction 0 of its model sprite as a crop when one is rendered. Empty for any
- * other key; after the last the caller shows its fallback icon (most Forever mobs have no portrait file, only a model).
+ * the portrait file (/bosses/<id>.jpg, /mobs/<id>.png) when the client ships one (portraitFiles.ts), then direction 0 of its model sprite as
+ * a crop when one is rendered. Empty for any other key; after the last the caller shows its fallback icon (most Forever mobs have no
+ * portrait file, only a model; asking for one anyway would put a 404 in the console).
  */
 export function portraitSources(iconKey: string, models: Record<string, ModelMeta>): PortraitSource[] {
     const out: PortraitSource[] = [];
-    const m = String(iconKey || "").match(/^(boss|mob):(\d{1,7})$/);
+    const m = String(iconKey || "").match(NPC_KEY);
     if (!m) return out;
-    if (m[2].length <= 6) out.push({ url: m[1] === "boss" ? `/bosses/${m[2]}.jpg` : `/mobs/${m[2]}.png`, crop: false });
+    const file = portraitUrl(iconKey);
+    if (file) out.push({ url: file, crop: false });
     const key = `${m[1]}-${m[2]}`;
     const meta = models[key];
     if (meta && meta.size) {

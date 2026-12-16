@@ -6,7 +6,7 @@ import { ZONE_GLYPHS } from "../PlanBoard";
 import { RAID_MARKS, ZONE_COLORS, ZONE_TYPES, iconKeyForBoss, type InsertSpec } from "../../../lib/raidplan";
 import { wowIconUrl } from "../../../lib/wow/wowIcon";
 import type { Catalog, RaidplanBoss, RaidplanMarkName, RaidplanMobRef, RaidplanZoneType } from "../../../api";
-import { mobInsertSpec, mobObjectKey } from "../../../lib/raidplan/assign/assign";
+import { mobInsertSpec } from "../../../lib/raidplan/assign/assign";
 import FigurePortrait from "../FigurePortrait";
 import { useRaidplanModels } from "../useRaidplanModels";
 import { useT } from "../../../i18n";
@@ -76,19 +76,16 @@ export default function Palette({ onStart, onInsert, bosses, currentBoss, tally,
         ), off);
     };
     const models = useRaidplanModels();
-    const hasModel = (key: string) => !!models[key];
     const real = bosses.filter((b) => !b.trash && !b.general);
     const bossEntry = (b: RaidplanBoss) => entry(`boss-${b.key}`, { type: "icon", iconKey: iconKeyForBoss(b.iconUrl), label: b.name, mobId: `b:${b.key}` }, b.name, <img className="rp-pal-boss" src={b.iconUrl} alt="" width={28} height={28} draggable={false} />);
     const own = real.filter((b) => b.key === currentBoss);
     const others = real.filter((b) => b.key !== currentBoss);
     const mobEntry = (m: RaidplanMobRef) => {
-        const spec = mobInsertSpec(m, catalog, hasModel);
+        // a mob with an NPC id goes on the map as mob:<npc> (mobObjectKey) and shows the same face here: portrait, model crop or the fallback
+        const spec = mobInsertSpec(m, catalog);
         // a spell icon of the catalog, else the enemy symbol, when neither a portrait nor a model is there
         const fallback = m.icon && m.icon.indexOf(":") < 0 ? <img className="rp-pal-boss" src={wowIconUrl(m.icon, 56)} alt="" width={28} height={28} draggable={false} /> : <Swords size={22} />;
-        const npc = catalog ? catalog.mobs.find((x) => x.id === m.id)?.npc : undefined;
-        // the palette shows the model's crop for a mob that has one, even when it goes on the map as its spell icon (no model: mobObjectKey)
-        const face = npc ? `mob:${npc}` : mobObjectKey(m, catalog, hasModel);
-        return entry(`mob-${m.id}`, spec, m.name, <FigurePortrait iconKey={face} models={models} size={28} className="rp-pal-boss" fallback={fallback} />);
+        return entry(`mob-${m.id}`, spec, m.name, <FigurePortrait iconKey={spec.iconKey} models={models} size={28} className="rp-pal-boss" fallback={fallback} />);
     };
     return (
         <aside className="rp-palette" aria-label={t("raidBoard.palette.title")}>

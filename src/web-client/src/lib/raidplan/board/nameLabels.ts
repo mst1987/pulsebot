@@ -1,9 +1,10 @@
 // Placement of player name plates on the map (top and oblique view alike).
 //
 // A plate tries the sides of its disc in a fixed order: above (default), below, right, left. The first side whose
-// rectangle hits neither an obstacle (boss, add, model figure, zone label) nor an already placed plate wins. When no
-// side is free the plate is dropped ("none") and only shows on hover. Plates are placed by priority, so the own
-// player and the hovered one claim their spot before raiders that are only linked by a task.
+// rectangle hits neither an obstacle (boss, add, model figure, zone label, group badge) nor an already placed plate
+// wins. When no side is free the plate is dropped ("none") and only shows on hover. Plates are placed by priority, so
+// the own player and the selection claim their spot before raiders that are only linked by a task. Hovering is pure
+// CSS and takes no part here: a hovered name may briefly lie over a boss.
 
 export type NameSide = "above" | "below" | "right" | "left" | "none";
 
@@ -26,8 +27,8 @@ export interface NameLabel {
     prio: number;
 }
 
-/** Priority order: own player, hover, selection, focus, linked by a task, the rest. */
-export const NAME_PRIO = { me: 0, hover: 1, selected: 2, focus: 3, linked: 4, rest: 5 } as const;
+/** Priority order: own player, selection, focus, linked by a task, the rest. */
+export const NAME_PRIO = { me: 0, selected: 1, focus: 2, linked: 3, rest: 4 } as const;
 
 export const NAME_SIDES: readonly Exclude<NameSide, "none">[] = ["above", "below", "right", "left"];
 
@@ -39,6 +40,15 @@ export function nameRect(l: NameLabel, side: Exclude<NameSide, "none">, gap = 2)
         case "right": return { x: l.x + l.r + gap, y: l.y - l.h / 2, w: l.w, h: l.h };
         case "left": return { x: l.x - l.r - gap - l.w, y: l.y - l.h / 2, w: l.w, h: l.h };
     }
+}
+
+/**
+ * Rectangle of a raider's group badge: it sits on the upper right of his disc (centre at 0.42 × the disc size right of and above the
+ * disc centre, canvas.css `.rp-token > .rp-token-gbadge`), `badge` wide and high. Handed to placeLabels as an obstacle, so a plate
+ * never covers or touches a badge, his own included.
+ */
+export function badgeRect(x: number, y: number, size: number, badge: number): Rect {
+    return { x: x + size * 0.42 - badge / 2, y: y - size * 0.42 - badge / 2, w: badge, h: badge };
 }
 
 /** True when two rectangles overlap with positive area (touching edges do not count). */

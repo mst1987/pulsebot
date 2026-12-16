@@ -18,14 +18,14 @@ const { createJsonStore } = require("../jsonStore");
 const crypto = require("crypto");
 const defaults = require("../../services/raidplan/raidplanCatalogDefaults");
 const { instanceById } = require("../../config/gameVersions");
-const { ASSIGN_TYPES, CLASS_IDS, typesOfVersion, classIdsOf } = require("../../services/raidplan/raidplanConstants");
+const { ASSIGN_TYPES, CLASS_IDS, typesOfVersion, classIdsOf, NPC_MAX, ROW_ICON } = require("../../services/raidplan/raidplanConstants");
 const { str } = require("../../utils/text");
 
 const DEFAULT_FILE = settingsPath("raidplan-catalog.json");
 const LIMITS = { mobs: 400, spells: 300, name: 60, note: 200 };
 const KINDS = ["boss", "add", "trash", "other"];
 // a Wowhead icon name (spell_fire_fireball) or a boss icon (boss:<encounter id>) or a mob's portrait (mob:<NPC id>), "" = the generic enemy icon
-const ICON = /^([a-z0-9_'-]{2,64}|(?:boss|mob):\d{1,6})$/;
+const ICON = ROW_ICON;
 
 
 const store = createJsonStore({
@@ -60,10 +60,10 @@ function cleanMob(raw, id) {
     };
 }
 
-/** The optional NPC id of a mob (a whole number), by which the client finds its model sprite and portrait. */
+/** The optional NPC id of a mob (a whole number of at most NPC_DIGITS digits, like a board's `mob:<id>`), by which the client finds its model sprite and portrait. */
 function npcOf(r) {
     const n = Number(r && r.npc);
-    return Number.isInteger(n) && n > 0 && n < 1e8 ? { npc: n } : {};
+    return Number.isInteger(n) && n > 0 && n <= NPC_MAX ? { npc: n } : {};
 }
 
 function cleanSpell(raw, id) {

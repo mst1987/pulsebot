@@ -91,6 +91,9 @@ export function setCaption(scene: RaidplanScene, k: number, caption: string): Ra
     return { ...scene, frames: scene.frames.map((f, i) => (i === k ? { ...f, caption: caption.slice(0, SCENE_LIMITS.caption) } : f)) };
 }
 
+/** The fields of a change that set its timing; only an edit of these lengthens its frame (patchChange). */
+const TIMING = ["delay", "dur", "warn"] as const;
+
 /** What a new change of an object in frame k starts as: in the first frame it takes no time, later one second (at most the frame). */
 function freshChange(scene: RaidplanScene, k: number, obj: string): RaidplanChange {
     const dur = k === 0 ? 0 : r1(Math.min(NEW_CHANGE_S, Math.max(0.1, frameLength(scene, k))));
@@ -118,9 +121,11 @@ export function patchChange(scene: RaidplanScene, k: number, obj: string, patch:
     const keep = changes(next);
     const list = old ? f.changes.map((c) => (c.obj === obj ? next : c)).filter((c) => c.obj !== obj || keep) : keep ? [...f.changes, next] : f.changes;
     const out = { ...scene, frames: scene.frames.map((x, i) => (i === k ? { ...x, changes: list } : x)) };
-    // a change that now runs past the end of its frame (a later start, a longer time, the warning's arrows first) lengthens the frame,
-    // so the next step does not start while it still walks; a frame shortened on purpose later keeps its length (ActionList hints)
-    const need = keep && k > 0 ? changeEnd(next) : 0;
+    // a change whose timing was just set (a later start, a longer time, the warning's arrows first) and now runs past the end of its frame
+    // lengthens the frame, so the next step does not start while it still walks; any other edit (a place, a look) leaves the length alone,
+    // so a frame shortened on purpose keeps its length (ActionList hints)
+    const timed = TIMING.some((key) => key in patch && next[key] !== (old ? old[key] : undefined));
+    const need = keep && timed && k > 0 ? changeEnd(next) : 0;
     return need > frameLength(out, k) ? setFrameLength(out, k, Math.ceil(need * 10) / 10) : out;
 }
 

@@ -103,6 +103,9 @@ describe("catalog defaults", () => {
         // a custom mob only keeps a whole positive number
         expect(store.save("mobs", { name: "Eigen", npc: "12.5", versions: ["forever"] }).entry.npc).toBeUndefined();
         expect(store.save("mobs", { name: "Eigen 2", npc: 4242, versions: ["forever"] }).entry.npc).toBe(4242);
+        // the same limit as the board's mob:<id> keys: up to eight digits
+        expect(store.save("mobs", { name: "Eigen 3", npc: 99999999, versions: ["forever"] }).entry.npc).toBe(99999999);
+        expect(store.save("mobs", { name: "Eigen 4", npc: 100000000, versions: ["forever"] }).entry.npc).toBeUndefined();
         expect(defaults.MOBS.filter((m) => !isForever(m)).some((m) => "npc" in m)).toBe(false);
     });
     it("Forever kicks and Fear Ward per the doubly checked Forever spell list", () => {

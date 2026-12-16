@@ -1,7 +1,6 @@
 import { Crosshair, X } from "lucide-react";
 import type { Catalog, RaidplanBoard, RaidplanMobRef } from "../../../../api";
 import { addMobs, mobInsertSpec, mobRef, removeMob } from "../../../../lib/raidplan/assign/assign";
-import { useRaidplanModels } from "../../useRaidplanModels";
 import { insertObject } from "../../../../lib/raidplan";
 import { useT } from "../../../../i18n";
 import CollapseToggle from "../../CollapseToggle";
@@ -25,9 +24,6 @@ export default function MobsBar({ mobs, board, catalog, bossKey, instanceId, can
 }) {
     const t = useT();
     const [collapsed, toggleCollapsed] = useCollapse("eh.raidplan.collapse.mobs");
-    // a mob with a rendered model goes on the map as that model (mob:<npc>), the same object the palette inserts
-    const models = useRaidplanModels();
-    const hasModel = (key: string) => !!models[key];
     const added = new Set(board.mobs.map((m) => m.id));
     const options: Option[] = [];
     const chipOf = (m: RaidplanMobRef) => <span className="rp-achip"><MobIcon icon={m.icon} size={18} /><span>{m.name}</span></span>;
@@ -48,7 +44,7 @@ export default function MobsBar({ mobs, board, catalog, bossKey, instanceId, can
                     <span key={m.id} className={`rp-mobchip${added.has(m.id) ? " is-added" : ""}`}>
                         <span className="rp-achip"><MobIcon icon={m.icon} size={20} /><span>{m.name}</span></span>
                         {canWrite && (
-                            <button type="button" className="rp-mobchip-btn" aria-label={t("raidBoard.mobs.onMap", { name: m.name })} data-tip={t("raidBoard.mobs.onMap", { name: m.name })} onClick={() => edit((b) => insertObject(b, mobInsertSpec(m, catalog, hasModel), null).board)}>
+                            <button type="button" className="rp-mobchip-btn" aria-label={t("raidBoard.mobs.onMap", { name: m.name })} data-tip={t("raidBoard.mobs.onMap", { name: m.name })} onClick={() => edit((b) => insertObject(b, mobInsertSpec(m, catalog), null).board)}>
                                 <Crosshair size={13} />
                             </button>
                         )}

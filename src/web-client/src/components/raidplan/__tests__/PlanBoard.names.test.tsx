@@ -70,6 +70,43 @@ describe("name plates", () => {
     });
 });
 
+describe("name plate layer", () => {
+    it("a shown name is its own element over all discs; the disc itself keeps no name, a hover name stays in the disc", () => {
+        const { container, unmount } = render(
+            <PlanBoard bossName="Boss" bossIcon="" mapUrl="" tokens={tokens} zones={[]} icons={[boss]} players={players} roster={[]} me="me" fewNames namedIds={["mate"]} tilt />,
+        );
+        const stack = container.querySelector(".rp-stack") as HTMLElement;
+        const plate = stack.querySelector("[data-plate='token:mate']") as HTMLElement;
+        expect(plate).not.toBeNull();
+        expect(plate.className).toMatch(/rp-rplate.*rp-nm-above/);
+        expect(plate.textContent).toContain("Partner");
+        // drawn after every disc in the same stack, so no disc can cover it
+        expect(plate.parentElement).toBe(stack);
+        expect(container.querySelector("[data-obj='token:mate'] .rp-token-name")).toBeNull();
+        expect(container.querySelector("[data-obj='token:far'] .rp-token-name")).not.toBeNull();
+        expect(stack.querySelector("[data-plate='token:far']")).toBeNull();
+        unmount();
+    });
+
+    it("the multi-selection grips are obstacles: a plate never lies under a corner grip", () => {
+        // a lone raider right under the top right grip of the box: his plate cannot go above
+        const lone = [tok("me", 0.6, 0.3)];
+        const multi = [{ kind: "token", id: "me" }, { kind: "icon", id: "boss" }];
+        const side = (grips: boolean) => {
+            const { container, unmount } = render(
+                <PlanBoard bossName="Boss" bossIcon="" mapUrl="" tokens={lone} zones={[]} icons={[boss]} players={players} roster={[]} me="me" onObjectDown={() => {}}
+                    multi={multi} multiBox={{ x0: 0.4, y0: 0.25, x1: 0.6, y1: 0.6 }} onMultiScale={grips ? () => {} : undefined} />,
+            );
+            const cls = (container.querySelector("[data-obj='token:me']") as HTMLElement).className;
+            unmount();
+            return cls;
+        };
+        expect(side(false)).toContain("rp-nm-above");
+        expect(side(true)).not.toContain("rp-nm-above");
+        expect(side(true)).toMatch(/rp-nm-(below|right|left)/);
+    });
+});
+
 describe("area labels in the oblique view", () => {
     const zone = { id: "z1", type: "danger", shape: "rect", label: "Frostfalle", x: 0.1, y: 0.1, w: 0.3, h: 0.2, color: "#000", opacity: 0.3, rotation: 0, lock: false, hidden: false };
     const plates = (tilt: boolean) => {

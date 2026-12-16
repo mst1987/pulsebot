@@ -50,18 +50,33 @@ lie on top.
   unscaled size, so they stay legible.
 - **Contrast of sprites:** a model sprite gets a thin dark contour (`--rp-sprite-edge`) and a dark ground shadow
   (`--rp-sprite-shadow`), so small adds (treants) stand out from a green floor; no coloured glow.
+- **Selected and picked sprites look alike:** the map's selection and the animation editor's pick (`.rp-lit`) both
+  give the sprite a thin accent contour; no ring round its invisible icon box, and oblique a picked object keeps its
+  depth (`--rp-zi`) instead of jumping over the frame. The editor's label over the picked actors
+  (`.rp-anim-sellabel`) keeps its screen size at any zoom (`1 / --rp-k`, oblique also the squeeze).
+- **Size of a boss/add:** the size grip, the inspector's percent and the context menu's steps work oblique too
+  (`setObjectSize` for icons and the tank rows' mobs, saved as `size` / `autoStyle.size`); oblique the size scales
+  the sprite times the damped height, from above the portrait. An object hidden on the base board (a treant that
+  only appears in an animation) is not on the map; it is sized in the animation (`scale`) or shown first.
 - **Focus ring:** the animation's focus ring (animation.md, "Focus") lies flat on the floor (only the zoom is undone,
   not the tilt), just under the standing figures.
 - **Boss name plate:** in the oblique view the name of a boss/add sits as `.rp-figname` above the figure, outside
   `.rp-stack` on its own layer — players never cover it.
-- **Name rule:** oblique, a player name shows only for the own player ("ich"), for the players linked to the
-  focused task (`linkedUsers`), on hover, for a single selected token and for the animation's focus
-  (`is-fewnames`). A multi-selection shows names only on hover. The view option "Alle Namen zeigen"
+- **Name rule (top and oblique view alike, user wish):** a player name shows only for the own player ("ich"), for
+  the players linked to the focused task (`linkedUsers`), on hover, for a single selected token and for the
+  animation's focus (`is-fewnames`). A multi-selection shows names only on hover. The view option "Alle Namen zeigen"
   (`ViewPrefs.tiltNames`, default off) shows them all again, in the editor and the read view alike; "Namen anzeigen"
   off hides every name as before.
-- **Names make way:** `placeLabels` (`lib/raidplan/board/nameLabels.ts`) tries above, below, right and left of the
-  disc and takes the first side that hits neither a boss/add figure, another figure, a zone plate nor an earlier
-  name; with no free side the name shows only on hover. In the top view the side is always "above".
+- **Names make way (both views):** `placeLabels` (`lib/raidplan/board/nameLabels.ts`) starts every plate above its
+  disc and else tries below, right and left; it takes the first side that hits neither a boss/add figure, another
+  figure, a zone plate, a group badge (`badgeRect`, the raider's own included) nor an earlier name. With no free
+  side the name shows only on hover. Order: own player, single selection, focus, linked by a task, the rest. Hover
+  is pure CSS and not part of the placement, so a hovered name may briefly lie over a boss. In the editor the
+  corner grips of a multi-selection are obstacles too.
+- **Name layer:** a placed name is not part of its disc but its own element (`.rp-rplate`, `data-plate`) at the
+  end of `.rp-stack` with z-index 100004 — above every disc (the own one 100003), below only a dragged (100005) or
+  hovered (100006) disc and the controls outside the stack. In a dense pack no disc covers a name. A hover-only
+  name stays inside its disc.
 - **Upright labels:** zone names ("Frostfalle") stand upright as `.rp-zoneplate` at the zone's corner, above the
   figures; "n ausgewählt" stands upright under the selection box.
 - **Clicks through a model:** a sprite's box is mostly see-through. In the editor a press on `.rp-sprite` looks
@@ -117,12 +132,18 @@ On `/p/<token>` the board shows the base formation oblique, the steps stay on th
 step (`ReadSteps`) plays its scene; 1.5 seconds after the end (`BACK_TO_BASE_MS`) the board returns to the base
 formation. A scene picked in the player bar or opened with "Animation" stays open.
 
+**Beat caption:** a section with animations shows the beat caption ("Takt 2 von 4" and its text) and the
+"Animation" button over the stage's top. Their row (`captionRow`, `CAPTION_H`) is kept free: `tiltLayout` adds the
+room for the figures on the back edge (`TILT_TOP_SHARE`) below it, and a filled stage (`is-capped`) starts its frame
+under it. The picture is a little smaller for that; sections without animations keep the whole stage.
+
 **Narrow stage (phone):** the oblique picture is very flat, on a phone it would take a thin band of the stage with
 discs of about 8 px. When the fitted picture is lower than 45 % of the stage (`tiltFrame`, `TILT_FILL_MIN`), the
 board frame takes the whole stage (`PlanBoard` prop `frameAspect`) and the view knows the picture's height share
 `ky` (`useBoardView({ ky })`; `clampView`, `centerOn`, `centerOf`, `visibleRect` and the mini map take it): the picture
 can never be pushed out of its band, and zoomed far enough it fills the frame. The section then opens zoomed so the
-picture is 70 % of the stage high (`fillZoom(ky, TILT_FILL)`, at most 400 %), centred on the saved view's centre, else
+picture is 2.5 times the frame's width wide (`fillZoom(TILT_FILL)`, at most 400 %; from the width alone, so the editor with
+its splitter height and the read view start alike on the same phone), centred on the saved view's centre, else
 on the boss of the tank rows, else the middle; a saved view with more zoom keeps its zoom. Pan, zoom and "Einpassen"
 work as usual; a resize only re-clamps the view. The editor and the animation editor do the same (WYSIWYG above); the
 top view is unchanged. The thresholds are proposals.

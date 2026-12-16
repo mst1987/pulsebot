@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NAME_PRIO, nameRect, overlaps, placeLabels, plateWidth, type NameLabel, type Rect } from "../nameLabels";
+import { NAME_PRIO, badgeRect, nameRect, overlaps, placeLabels, plateWidth, type NameLabel, type Rect } from "../nameLabels";
 
 const lbl = (key: string, x: number, y: number, prio: number = NAME_PRIO.rest): NameLabel => ({ key, x, y, r: 10, w: 40, h: 12, prio });
 
@@ -34,8 +34,30 @@ describe("name plates (placeLabels)", () => {
         const sides = placeLabels([linked, me], []);
         expect(sides.me).toBe("above");
         expect(sides.linked).toBe("below");
-        const hover = lbl("hover", 100, 100, NAME_PRIO.hover);
-        expect(placeLabels([linked, hover, me], []).hover).toBe("below");
+        const sel = lbl("sel", 100, 100, NAME_PRIO.selected);
+        expect(placeLabels([linked, sel, me], []).sel).toBe("below");
+    });
+
+    it("has no hover priority: hovering is pure CSS and takes no part in the placement", () => {
+        expect(Object.keys(NAME_PRIO)).toEqual(["me", "selected", "focus", "linked", "rest"]);
+    });
+
+    it("a group badge is an obstacle: the plate never touches it, the raider's own badge included", () => {
+        // disc of 38 px at (100, 100), badge of 19 px at its upper right
+        const a: NameLabel = { key: "a", x: 100, y: 100, r: 20, w: 50, h: 14, prio: NAME_PRIO.rest };
+        const own = badgeRect(100, 100, 38, 19);
+        expect(own.x + own.w / 2).toBeCloseTo(100 + 38 * 0.42);
+        expect(own.y + own.h / 2).toBeCloseTo(100 - 38 * 0.42);
+        expect(placeLabels([a], [])).toEqual({ a: "above" });
+        const sides = placeLabels([a], [own]);
+        expect(sides.a).toBe("below");
+        expect(overlaps(nameRect(a, "below"), own)).toBe(false);
+        // a neighbour's badge right under the disc pushes the plate on to the next free side
+        const neighbour = badgeRect(100, 140, 38, 19);
+        const side = placeLabels([a], [own, neighbour]).a;
+        expect(side).not.toBe("above");
+        expect(side).not.toBe("none");
+        for (const b of [own, neighbour]) expect(overlaps(nameRect(a, side as "below"), b)).toBe(false);
     });
 
     it("equal priorities keep input order", () => {

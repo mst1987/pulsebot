@@ -23,6 +23,8 @@
     width: calc(var(--rp-s, 38px) * .8); height: calc(var(--rp-s, 38px) * .8 * var(--rp-tiltc, 1));
     border-radius: 50%; background: var(--shade-45);
 }
+/* a raider's name plate in its own layer (frame.css "rp-rplate") stands at the disc's place but casts no shadow of its own */
+.rp-board.is-tilt .rp-token.rp-rplate::before { content: none; }
 /* a boss or add portrait stands on a stick from the floor point up to its disc */
 .rp-board.is-tilt .rp-token.rp-iconobj.is-stand:not(.is-sprite)::after {
     content: ""; position: absolute; pointer-events: none; left: -1px; top: calc(var(--rp-lift) * -1 + var(--rp-s, 48px) * .5);
@@ -47,14 +49,19 @@
     left: calc(var(--rp-s, 48px) * -.55); top: calc(var(--rp-s, 48px) * -.55 * var(--rp-tiltc, 1));
     width: calc(var(--rp-s, 48px) * 1.1); height: calc(var(--rp-s, 48px) * 1.1 * var(--rp-tiltc, 1)); background: var(--rp-sprite-shadow);
 }
-.rp-board.is-tilt .rp-token.is-sprite.is-selected .rp-sprite { filter: drop-shadow(0 0 1px var(--rp-sprite-edge)) drop-shadow(0 0 var(--rp-sel, 4px) var(--accent)); }
+.rp-board.is-tilt .rp-token.is-sprite:is(.is-selected, .rp-lit) .rp-sprite { filter: drop-shadow(0 0 1px var(--rp-sprite-edge)) drop-shadow(0 0 var(--rp-sel, 4px) var(--accent)); }
+/* the animation editor's picked actors look like the map's selection: a model keeps its floor shadow and gets the thin accent
+   contour, no ring round its (invisible) icon box; oblique every lit object keeps its depth instead of jumping over the frame */
+.rp-board.is-tilt .rp-token.is-sprite.rp-lit > .rp-token-btn { border-radius: 0; box-shadow: none; }
+.rp-board.is-tilt .rp-token.rp-lit { z-index: var(--rp-zi, 1); }
 
 /* grips outside the tokens (zone corners, line ends, the box of a multi-selection) stay round: undo the floor's squeeze too */
 .rp-board.is-tilt .rp-canvas .rp-handle:not(.rp-token *) { transform: scale(calc(1 / var(--rp-k, 1)), calc(1 / (var(--rp-k, 1) * var(--rp-tiltc, 1)))); }
 
 /* what the animation editor and the playback lay over the board (way points, the label of the chosen icon, effect badges) stands
    upright too and is drawn over every standing figure */
-.rp-board.is-tilt .rp-canvas :is(.rp-path-pt, .rp-anim-sellabel, .rp-fx) { scale: 1 var(--rp-tk, 1); z-index: 100007; }
+.rp-board.is-tilt .rp-canvas :is(.rp-path-pt, .rp-fx) { scale: 1 var(--rp-tk, 1); z-index: 100007; }
+.rp-board.is-tilt .rp-canvas .rp-anim-sellabel { scale: calc(1 / var(--rp-k, 1)) calc(var(--rp-tk, 1) / var(--rp-k, 1)); z-index: 100007; }
 .rp-board.is-tilt .rp-canvas :is(.rp-anim-sellabel, .rp-fx) { transform-origin: 0 0; }
 
 /* a boss's or add's name: its own plate over the figure, outside the stacking context of the standing objects (no raider in front

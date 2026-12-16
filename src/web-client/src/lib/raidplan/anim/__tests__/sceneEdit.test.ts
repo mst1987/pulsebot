@@ -109,6 +109,20 @@ describe("changes of an object in a frame", () => {
         expect(overruns(s, 2)).toBe(true);
         expect(overruns(s, 1)).toBe(false);
     });
+    it("only a new start, time or warning lengthens the frame: a shortened frame keeps its length when a place or a look changes", () => {
+        // frame b (2..3) gets a change of 2 s, then is shortened on purpose to half a second
+        const long = patchChange(scene(), 1, "token:u1", { x: 0.5, y: 0.5, dur: 2 });
+        const short = setFrameLength(long, 1, 0.5);
+        expect(ats(short)).toEqual([0, 2, 2.5]);
+        // another place, a fade or the same time again: the frame stays short
+        expect(ats(patchChange(short, 1, "token:u1", { x: 0.7, y: 0.2 }))).toEqual([0, 2, 2.5]);
+        expect(ats(patchChange(short, 1, "token:u1", { opacity: 0.5 }))).toEqual([0, 2, 2.5]);
+        expect(ats(patchChange(short, 1, "token:u1", { dur: 2 }))).toEqual([0, 2, 2.5]);
+        // a new time, a new start, the warning: it lengthens again
+        expect(ats(patchChange(short, 1, "token:u1", { dur: 1.5 }))).toEqual([0, 2, 3.5]);
+        expect(ats(patchChange(short, 1, "token:u1", { delay: 0.5 }))).toEqual([0, 2, 4.5]);
+        expect(ats(patchChange(short, 1, "token:u1", { warn: true }))).toEqual([0, 2, 5]);
+    });
     it("a new change in a short frame takes at most the frame", () => {
         const s = setFrameLength(scene(), 1, 0.5);
         expect(changeOf(moveIn(s, 1, "mark:m", 0.1, 0.1), 1, "mark:m")!.dur).toBe(0.5);

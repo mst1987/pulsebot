@@ -5,8 +5,8 @@ import { hasSectionDeepLink, sectionFromUrl, showSectionInUrl } from "../../lib/
 import { useBoardView } from "../../hooks/useBoardView";
 import { useSheetLayout } from "../../hooks/useSheetLayout";
 import type { MinePos, StripMode } from "../../lib/raidplan/view/sheetLayout";
-import { openView, viewFromSaved } from "../../lib/raidplan/board/boardView";
-import { TILT_FILL, tiltLayout } from "../../lib/raidplan/board/stage3d";
+import { openView } from "../../lib/raidplan/board/boardView";
+import { TILT_FILL, captionRow, tiltLayout } from "../../lib/raidplan/board/stage3d";
 import MiniMap from "../../components/raidplan/MiniMap";
 import { useViewPrefs } from "../../hooks/useViewPrefs";
 import { useRaidProgress } from "../../hooks/useRaidProgress";
@@ -179,8 +179,10 @@ export default function PlanPublicPage({ token }: { token: string }) {
     const zoomRight = panel ? Math.min(PANEL_W, stage.w) + 16 : 64;
     const sameRow = !!scene && stage.w / 2 - side / 2 + 32 + barW / 2 + 12 <= stage.w - zoomRight - (zoomBox.w || 320);
     const barH = bar.h || 90;
+    // a section with animations keeps a row over the picture for the beat caption (and the button that opens them): never over the map
+    const capRoom = scenes.length > 0 ? captionRow(window.innerWidth <= 720) : 0;
     const under = 28 + (!scene ? zoomH : sameRow ? Math.max(barH, zoomH) : barH + 8 + zoomH);
-    const tiltLay = tiltView === "tilt" ? tiltLayout(stage.w - 12 - (pushed ? side - 4 : 12), stage.h, aspect, { top: scenes.length > 0 ? 68 : 12, under }) : null;
+    const tiltLay = tiltView === "tilt" ? tiltLayout(stage.w - 12 - (pushed ? side - 4 : 12), stage.h, aspect, { top: capRoom, under }) : null;
     const tiltFill = tiltLay && tiltLay.kind === "fill" ? tiltLay : null;
     const tiltCut = tiltLay && tiltLay.kind === "cut" ? tiltLay : null;
     const ky = tiltFill ? tiltFill.ky : 1;
@@ -259,7 +261,7 @@ export default function PlanPublicPage({ token }: { token: string }) {
     const loginHref = `/auth/login?next=/p/${token}`;
     const elsewhere = boss ? data.bosses.filter((b) => b.key !== boss.key && mineKeys.has(b.key)) : [];
     // the map fits the stage as a whole, with some air round it; before the stage is measured, what the window leaves under the bar
-    const boardHeight = tiltCut ? tiltCut.picH : Math.max(240, (stage.h || window.innerHeight - 140) - 24);
+    const boardHeight = tiltCut ? tiltCut.picH : Math.max(240, (stage.h || window.innerHeight - 140) - 24 - (capRoom > 0 ? capRoom - 12 : 0));
     // the same objectScale as the editor: discs and models keep one share of the floor at any width (the board is capped at TILT_MAX_W instead)
     const objectScale = boss && boss.objectScale ? boss.objectScale : 1;
 
@@ -331,7 +333,7 @@ export default function PlanPublicPage({ token }: { token: string }) {
             <div className="rp-sheet-main">
             {layout.strip === "left" && strip("left")}
             {hasMap ? (
-                <div ref={stageRef} className={`rp-sheet-stage${panel ? " is-panel" : ""}${pushed ? " is-push" : ""}${scene ? " is-anim" : ""}${tiltCut ? " is-cut" : ""}${tiltCut && sameRow ? " is-oneline" : ""}`} style={{ "--rp-side": `${side}px`, ...(scene && bar.h > 0 ? { "--rp-anim-h": `${bar.h}px` } : {}), ...(tiltCut ? { "--rp-cut-top": `${tiltCut.top}px`, "--rp-pic-h": `${tiltCut.picH}px`, "--rp-cut-h": `${tiltCut.cutH}px` } : {}) } as CSSProperties}>
+                <div ref={stageRef} className={`rp-sheet-stage${panel ? " is-panel" : ""}${pushed ? " is-push" : ""}${scene ? " is-anim" : ""}${tiltCut ? " is-cut" : ""}${tiltCut && sameRow ? " is-oneline" : ""}${capRoom > 0 && !tiltCut ? " is-capped" : ""}`} style={{ "--rp-side": `${side}px`, ...(capRoom > 0 ? { "--rp-cap-room": `${capRoom}px` } : {}), ...(scene && bar.h > 0 ? { "--rp-anim-h": `${bar.h}px` } : {}), ...(tiltCut ? { "--rp-cut-top": `${tiltCut.top}px`, "--rp-pic-h": `${tiltCut.picH}px`, "--rp-cut-h": `${tiltCut.cutH}px` } : {}) } as CSSProperties}>
                     {boss.mapUrl && <img className="rp-sheet-backdrop" src={boss.mapUrl} alt="" aria-hidden="true" />}
                     <div className="rp-sheet-board">
                         <PlanBoard
@@ -349,7 +351,7 @@ export default function PlanPublicPage({ token }: { token: string }) {
                         <button type="button" aria-label={t("raidBoard.zoom.in")} data-tip={t("raidBoard.zoom.in")} onClick={bv.zoomIn}><ZoomIn size={16} /></button>
                         {boss.view && (bv.view.z > 1
                             ? <button type="button" className="rp-zoomctl-pct" data-tip={t("raidBoard.zoom.wholeTip")} onClick={bv.fit}>{t("raidBoard.zoom.whole")}</button>
-                            : <button type="button" className="rp-zoomctl-pct" data-tip={t("raidBoard.zoom.cutoutTip")} onClick={() => bv.set(viewFromSaved(boss.view, ky))}>{t("raidBoard.zoom.cutout")}</button>)}
+                            : <button type="button" className="rp-zoomctl-pct" data-tip={t("raidBoard.zoom.cutoutTip")} onClick={() => bv.set(openView(boss.view, ky, filling ? TILT_FILL : null, bossAt.current))}>{t("raidBoard.zoom.cutout")}</button>)}
                         <SheetViewMenu prefs={prefs} setPref={setPref} hasLinks tilt={tiltView === "tilt"} />
                     </div>
                     {prefs.minimap && bv.view.z > 1 && <MiniMap mapUrl={boss.mapUrl} view={bv.view} ky={ky} onCenter={bv.centerAt} label={t("raidBoard.zoom.minimap")} />}

@@ -14,7 +14,7 @@ import { useDismiss } from "../../../hooks/useDismiss";
  * `sheetView`: what the sheet opens this section with (its saved cutout, else the whole picture). The editor opens with it too; zoomed
  * away from it only to work, ONE button says so and goes back ("Wie im Sheet").
  */
-export function ZoomControls({ view, zoomIn, zoomOut, fit, actual, hand, setHand, canWrite, hasSaved, onSaveView, onClearView, sheetView, onSheetView, bookmarks = true }: { view: BoardView; zoomIn: () => void; zoomOut: () => void; fit: () => void; actual: () => void; hand: boolean; setHand: (on: boolean) => void; canWrite: boolean; hasSaved: boolean; onSaveView: () => void; onClearView: () => void; sheetView?: BoardView; onSheetView?: () => void; bookmarks?: boolean }) {
+export function ZoomControls({ view, zoomIn, zoomOut, fit, actual, hand, setHand, canWrite, hasSaved, canSave, onSaveView, onClearView, sheetView, onSheetView, bookmarks = true }: { view: BoardView; zoomIn: () => void; zoomOut: () => void; fit: () => void; actual: () => void; hand: boolean; setHand: (on: boolean) => void; canWrite: boolean; hasSaved: boolean; canSave?: boolean; onSaveView: () => void; onClearView: () => void; sheetView?: BoardView; onSheetView?: () => void; bookmarks?: boolean }) {
     const t = useT();
     const offSheet = !!sheetView && !!onSheetView && !sameView(view, sheetView);
     return (
@@ -26,7 +26,7 @@ export function ZoomControls({ view, zoomIn, zoomOut, fit, actual, hand, setHand
             <button type="button" className="rp-zoom-pct" data-tip={t("raidBoard.zoom.actualTip")} aria-label={t("raidBoard.zoom.actual")} onClick={actual}>{t("raidBoard.zoom.actual")}</button>
             <IconButton size="sm" icon={<Hand size={17} />} tip={t("raidBoard.zoom.hand")} aria-pressed={hand} className={hand ? "is-on" : ""} onClick={() => setHand(!hand)} />
             {/* the tool row of the view "Karte" has them, with their names, in "Ansicht ▾" (`bookmarks={false}`, workspace/MapToolRow.tsx) */}
-            {bookmarks && <IconButton size="sm" icon={<Bookmark size={17} />} tip={t("raidBoard.zoom.saveView")} disabled={!canWrite || !(view.z > 1)} onClick={onSaveView} />}
+            {bookmarks && <IconButton size="sm" icon={<Bookmark size={17} />} tip={t("raidBoard.zoom.saveView")} disabled={!canWrite || !(canSave ?? view.z > 1)} onClick={onSaveView} />}
             {bookmarks && <IconButton size="sm" icon={<BookmarkX size={17} />} tip={t("raidBoard.zoom.clearView")} disabled={!canWrite || !hasSaved} onClick={onClearView} />}
             {offSheet && <button type="button" className="rp-zoom-pct rp-zoom-sheet" data-tip={hasSaved ? t("raidBoard.zoom.asSheetTip") : t("raidBoard.zoom.asSheetWholeTip")} onClick={onSheetView}>{t("raidBoard.zoom.asSheet")}</button>}
         </div>

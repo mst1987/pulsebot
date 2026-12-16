@@ -95,6 +95,8 @@ describe("figure choice", () => {
         expect(s3.modelKeyOf("boss:3337")).toBe("boss-3337");
         expect(s3.modelKeyOf("mob:249823")).toBe("mob-249823");
         expect(s3.modelKeyOf("wow:spell_x")).toBe("");
+        expect(s3.modelKeyOf("mob:12345678")).toBe("mob-12345678");
+        expect(s3.modelKeyOf("mob:123456789")).toBe("");
     });
     it("takes the sprite in the facing's direction, scaled by yards, anchored at the foot", () => {
         const f = s3.figureOf("boss:3337", models, 117, 90);
@@ -149,6 +151,15 @@ describe("oblique read view: room cut to the picture", () => {
         expect(l.top).toBeGreaterThanOrEqual(room.top);
         expect(l.cutH).toBe(l.top + l.picH + room.under);
         expect(l.cutH).toBeLessThanOrEqual(1000 + room.top);
+    });
+    it("keeps the caption's row over the room of the figures on the back edge (the caption never covers a figure)", () => {
+        const fitH = 1500 / s3.tiltAspect(1.6);
+        const bare = s3.tiltLayout(1500, 1000, 1.6, { top: 0, under: 140 });
+        const capped = s3.tiltLayout(1500, 1000, 1.6, { top: s3.captionRow(false), under: 140 });
+        if (!bare || bare.kind !== "cut" || !capped || capped.kind !== "cut") throw new Error("cut expected");
+        expect(bare.top).toBe(Math.round(fitH * s3.TILT_TOP_SHARE));
+        expect(capped.top - bare.top).toBe(s3.captionRow(false));
+        expect(s3.captionRow(true)).toBeGreaterThan(s3.captionRow(false));
     });
     it("a low stage shrinks the picture instead of cutting the controls", () => {
         const l = s3.tiltLayout(2000, 700, 1.6, room);
@@ -288,17 +299,24 @@ describe("shownHeight (giant models damped on the board)", () => {
 });
 
 describe("portrait sources of a figure (palette, top view)", () => {
-    const meta = { key: "mob-249823", size: { width: 200, height: 240 }, height: 3, dirs: 8, v: 2 } as unknown as s3.ModelMeta;
+    const meta = { key: "mob-22855", size: { width: 200, height: 240 }, height: 3, dirs: 8, v: 2 } as unknown as s3.ModelMeta;
     it("tries the portrait file first, then the crop of the model's front sprite", () => {
-        expect(s3.portraitSources("mob:249823", { "mob-249823": meta })).toEqual([
-            { url: "/mobs/249823.png", crop: false },
-            { url: "/rp-model/mob-249823/0.png?v=2", crop: true },
+        expect(s3.portraitSources("mob:22855", { "mob-22855": meta })).toEqual([
+            { url: "/mobs/22855.png", crop: false },
+            { url: "/rp-model/mob-22855/0.png?v=2", crop: true },
         ]);
         expect(s3.portraitSources("boss:609", {})).toEqual([{ url: "/bosses/609.jpg", crop: false }]);
     });
-    it("has no picture for other keys, and no portrait file for ids longer than six digits", () => {
+    it("skips a portrait file the client does not ship: a Forever mob goes straight to its model (no 404)", () => {
+        expect(s3.portraitSources("mob:249823", { "mob-249823": { ...meta, key: "mob-249823" } as s3.ModelMeta })).toEqual([
+            { url: "/rp-model/mob-249823/0.png?v=2", crop: true },
+        ]);
+        expect(s3.portraitSources("mob:249823", {})).toEqual([]);
+    });
+    it("has no picture for other keys, nor for ids longer than eight digits", () => {
         expect(s3.portraitSources("enemy", {})).toEqual([]);
         expect(s3.portraitSources("wow:spell_fire_fireball", {})).toEqual([]);
-        expect(s3.portraitSources("mob:1234567", {})).toEqual([]);
+        expect(s3.portraitSources("mob:12345678", { "mob-12345678": { ...meta, key: "mob-12345678" } as s3.ModelMeta })).toEqual([{ url: "/rp-model/mob-12345678/0.png?v=2", crop: true }]);
+        expect(s3.portraitSources("mob:123456789", {})).toEqual([]);
     });
 });
