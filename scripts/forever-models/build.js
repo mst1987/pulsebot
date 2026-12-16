@@ -18,7 +18,8 @@ const { readAdb } = require("../forever-items/adb");
 const { toObjs } = require("../forever-items/csv");
 const sources = require("../forever-items/sources");
 const png = require("../lib/png");
-const { parseM2, parseSkin, pickGeosets, BLEND } = require("./m2");
+const { parseM2, parseSkin, readChunks, pickGeosets, BLEND } = require("./m2");
+const pose = require("./pose");
 const { renderAll, DIRECTIONS, ELEVATION } = require("./raster");
 const { ENCOUNTERS, NPCS } = require("./creatures");
 const humanoid = require("./humanoid");
@@ -44,8 +45,9 @@ const DEFAULTS = {
     flavor: "_forever_",
     build: "", // wago build of the CSVs; empty = the client's build, looked up in the wago build list
     height: String(HEIGHT),
+    pose: "stand", // stand = first frame of the Stand animation, bind = the bind pose the model is stored in
 };
-const USAGE = "Aufruf: node scripts/forever-models/build.js (--encounter <WCL-Encounter> | --npc <NPC-ID> | --display <Display-ID>) [--display <Display-ID>] [--out <ordner>] [--client <WoW-Ordner>] [--product wowf] [--flavor _forever_] [--build <version>] [--height <32-4096, Standard 256>]";
+const USAGE = "Aufruf: node scripts/forever-models/build.js (--encounter <WCL-Encounter> | --npc <NPC-ID> | --display <Display-ID>) [--display <Display-ID>] [--out <ordner>] [--client <WoW-Ordner>] [--product wowf] [--flavor _forever_] [--build <version>] [--height <32-4096, Standard 256>] [--pose stand|bind]";
 
 function parseArgs(argv) {
     const opts = { ...DEFAULTS };
@@ -57,6 +59,7 @@ function parseArgs(argv) {
     for (const k of ["npc", "display", "encounter", "height"]) {
         if (opts[k] !== "" && !/^\d{1,9}$/.test(opts[k])) throw new Error(`--${k} erwartet eine Zahl, nicht "${opts[k]}".`);
     }
+    if (!["stand", "bind"].includes(opts.pose)) throw new Error(`--pose erwartet stand oder bind, nicht "${opts.pose}".`);
     const height = Number(opts.height);
     if (height < HEIGHT_RANGE[0] || height > HEIGHT_RANGE[1]) throw new Error(`--height erwartet ${HEIGHT_RANGE[0]} bis ${HEIGHT_RANGE[1]} px, nicht ${opts.height}.`);
     if (opts.encounter && opts.npc) throw new Error(`--encounter und --npc schließen sich aus.\n${USAGE}`);
@@ -165,7 +168,7 @@ function meshHeight(mesh) {
 const round = (n, digits = 3) => Math.round(n * 10 ** digits) / 10 ** digits;
 
 /** meta.json of a rendered sprite set. */
-function metaFor({ target, model, rendered, mesh, textures, skipped, build }) {
+function metaFor({ target, model, rendered, mesh, textures, skipped, build, pose: posed = "bind" }) {
     const scale = model.displayScale * model.modelScale;
     const { frame } = rendered;
     return {
@@ -179,6 +182,7 @@ function metaFor({ target, model, rendered, mesh, textures, skipped, build }) {
         model: { id: model.modelId, fdid: model.fdid },
         textures,
         skippedBatches: skipped,
+        pose: posed, // "bind" or "stand <AnimationData id>.<sub id>"
         scale: round(scale, 4),
         height: round(meshHeight(mesh) * scale, 2), // yards: model units (= yards) x display scale x model scale
         dirs: DIRECTIONS,
@@ -232,6 +236,54 @@ function readOrThrow(casc, fdid, keys, what) {
     return file.data;
 }
 
+// Stand-like animations (AnimationData ids) to pose from when a model has no "Stand" (0): ReadyUnarmed, Ready1H,
+// Ready2H, Ready2HL. Death, spell or walk cycles would show the figure mid-movement, so they are never used.
+const STAND_FALLBACK = [25, 26, 27, 28];
+
+// Models (by M2 FileDataID) that keep the bind pose although they have a stand animation. The rule from #1191: a
+// model is only posed when the before/after contact sheet shows it at least as good as in the bind pose; a model that
+// gets worse stays here, with the reason. Checked 2026-12-17 against all 44 sets.
+const BIND_POSE_MODELS = new Map([
+    // Old Gloomlurker, Foglurker and Mist-Forgotten Horror share this M2. In "Stand" the loose seaweed tufts drop
+    // flat onto the ground around the feet as large separate patches, so the sprite reads as debris instead of one
+    // creature. The bind pose keeps them on the body.
+    [586057, "Gloomlurker-Modell: Seetang liegt in der Steh-Animation lose am Boden (Vergleich vorher/nachher)"],
+]);
+
+/** Keyframe bytes of an external .anim: the AFM2 chunk of a chunked file (Legion+), otherwise the whole file. */
+function animData(buf) {
+    const magic = buf.toString("latin1", 0, 4);
+    if (magic === "AFM2" || magic === "AFSA" || magic === "AFSB") return readChunks(buf).AFM2 || null;
+    return buf;
+}
+
+/**
+ * The model's vertices in its stand pose: `{ position, normal, sequence, source }`, or `{ reason }` when the bind pose
+ * has to stay (listed in BIND_POSE_MODELS, no stand sequence, keyframes in a .skel or a missing .anim).
+ * `readFile(fdid)` returns a Buffer or null; `modelFdid` is the M2's FileDataID.
+ */
+function standPose(m2, readFile, modelFdid) {
+    if (BIND_POSE_MODELS.has(modelFdid)) return { reason: BIND_POSE_MODELS.get(modelFdid) };
+    if (m2.skeletonFdid) return { reason: `Skelett in eigener .skel-Datei (${m2.skeletonFdid}) - wird nicht gelesen` };
+    const sequences = pose.readSequences(m2.md20);
+    const seq = pose.pickStand(sequences, STAND_FALLBACK);
+    if (seq < 0) return { reason: "keine Steh-Animation" };
+    const { id, sub, flags } = sequences[seq];
+    let anim = null;
+    let source = "m2";
+    if (!(flags & pose.SEQ_INLINE)) {
+        const file = m2.animFiles.find((a) => a.id === id && a.sub === sub);
+        const buf = file && readFile(file.fdid);
+        anim = buf && animData(buf);
+        if (!anim) return { reason: `Keyframes von Animation ${id}.${sub} fehlen (.anim ${file ? file.fdid : "nicht genannt"})` };
+        source = `anim ${file.fdid}`;
+    }
+    const matrices = pose.boneMatrices(pose.readBones(m2.md20, seq, anim));
+    const v = m2.vertices;
+    const skinned = pose.skinVertices(v, v.boneIndices, v.boneWeights, matrices);
+    return { ...skinned, sequence: `${id}.${sub}`, source };
+}
+
 async function main(argv = process.argv.slice(2), { log = console.log, fetchImpl = fetch, cacheDir = CACHE_DIR } = {}) {
     const opts = parseArgs(argv);
     const target = resolveTarget(opts);
@@ -248,6 +300,20 @@ async function main(argv = process.argv.slice(2), { log = console.log, fetchImpl
         const m2 = parseM2(readOrThrow(casc, model.fdid, keys, "Modell"));
         if (!m2.skinFdids.length) throw new Error(`Modell ${model.fdid} nennt keine .skin-Datei.`);
         const skin = parseSkin(readOrThrow(casc, m2.skinFdids[0], keys, "Skin"), m2.vertices.count);
+        let poseName = "bind";
+        if (opts.pose === "stand") {
+            const posed = standPose(m2, (fdid) => {
+                const file = casc.readFile(fdid, { keys });
+                return file ? file.data : null;
+            }, model.fdid);
+            if (posed.reason) log(`Bind-Pose: ${posed.reason}`);
+            else {
+                m2.vertices.position = posed.position;
+                m2.vertices.normal = posed.normal;
+                poseName = `stand ${posed.sequence}`;
+                log(`Stand-Pose: Animation ${posed.sequence} aus ${posed.source}`);
+            }
+        }
         const cache = new Map();
         const loadTexture = (fdid) => {
             if (!cache.has(fdid)) {
@@ -268,7 +334,7 @@ async function main(argv = process.argv.slice(2), { log = console.log, fetchImpl
         }
         const { mesh, textures, skipped } = buildMesh(m2, skin, model.skins, loadTexture, look);
         const rendered = renderAll(mesh, { height: Number(opts.height) });
-        const meta = metaFor({ target, model, rendered, mesh, textures, skipped, build });
+        const meta = metaFor({ target, model, rendered, mesh, textures, skipped, build, pose: poseName });
         const dir = writeSprites(opts.out, meta, rendered.images);
         log(`${DIRECTIONS} Bilder ${meta.size.width}x${meta.size.height} px, Fußpunkt (${meta.foot.x}, ${meta.foot.y}), Höhe ${meta.height} yd -> ${dir}`);
         return meta;
@@ -284,4 +350,5 @@ if (require.main === module) {
     });
 }
 
-module.exports = { OUT_DIR, HEIGHT_RANGE, parseArgs, resolveTarget, rowsById, modelOf, textureFdid, buildMesh, meshHeight, metaFor, writeSprites, main, SKIN_TYPES };
+module.exports = { OUT_DIR, HEIGHT_RANGE, parseArgs, resolveTarget, rowsById, modelOf, textureFdid, buildMesh, meshHeight, metaFor, writeSprites, main, SKIN_TYPES,
+    STAND_FALLBACK, BIND_POSE_MODELS, animData, standPose };

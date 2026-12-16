@@ -38,13 +38,13 @@ Ids are positive integers of up to nine digits (`/^(?:boss|mob|display)-[1-9]\d{
   sprites against each other and against the room map.
 
 `meta.json` carries all of it, plus where the sprite comes from: `key, name, npc, encounter, display,
-displaySource, standIn, model { id, fdid }, textures, skippedBatches, scale, height, dirs, elevation, projection,
+displaySource, standIn, model { id, fdid }, textures, skippedBatches, pose, scale, height, dirs, elevation, projection,
 size { width, height }, foot { x, y }, pxPerYard, build`.
 
 ## The script
 
 `npm run forever:models -- (--encounter <id> | --npc <id> | --display <id>) [--display <id>] [--out <folder>]
-[--client <WoW folder>] [--product wowf] [--flavor _forever_] [--build <version>] [--height 256]`
+[--client <WoW folder>] [--product wowf] [--flavor _forever_] [--build <version>] [--height 256] [--pose stand|bind]`
 (`scripts/forever-models/build.js`). Output: `<out>/<key>/0.png … 7.png` and `meta.json`, by default under
 `data/cache/forever-models/out/`. The script never writes into the live folder `data/raidplan-models/`; sets get
 there only through the upload (below). `--height` takes 32–4096 px. Before writing, the script checks `meta.json`
@@ -65,6 +65,32 @@ run) → software rasterizer (`raster.js`). The CSVs are cached in `data/cache/f
 - The NPC → display link is server data. The client knows it only for NPCs it has met (`creaturecache.wdb`), so
   a display nobody could prove stays `null` in `creatures.js` and the script asks for `--display`. A display given
   next to `--npc`/`--encounter` keeps the key and sets `standIn: true`.
+
+## Stand pose
+
+The vertices of an `.m2` are stored in the bind pose: T-pose bodies, wings spread, some creatures lying flat. Before
+rendering, `build.js` (default `--pose stand`) puts the skeleton into the first frame of the stand animation and
+skins the vertices (`pose.js`). This is the first step towards animations (#1191): the same bone chain, evaluated
+at later timestamps, moves the model.
+
+- **Sequence:** `AnimationData` id 0 ("Stand") with the lowest variant; without it the first of ReadyUnarmed,
+  Ready1H, Ready2H, Ready2HL (25–28, `STAND_FALLBACK`). Walk, death or spell cycles are never used.
+- **Keyframes:** a sequence with flag `0x20` keeps them in the `.m2` (all 44 sets so far, also the HD night elf
+  body 921844). Otherwise they sit in an external `.anim` (`AFID` chunk: id, variant, FileDataID; Legion+ files
+  wrap them in an `AFM2` chunk) at the same offsets. Global loops always come from the `.m2`.
+- **Bones:** `parent × T(pivot) × T(translation) × R(rotation) × S(scale) × T(−pivot)`, parents first. Rotations
+  are packed quaternions (int16, `v < 0 ? v + 32768 : v − 32767`, ÷ 32767). A track without keyframes for the
+  sequence keeps the bind value.
+- **Skinning:** up to four bones per vertex, weights in 1/255; positions and normals are blended, normals
+  renormalised. A vertex without any weight stays in the bind pose.
+- **Bind pose stays** (logged, `meta.pose: "bind"`) when the model has no stand sequence, its skeleton sits in a
+  `.skel` file (`SKID`, not read yet), the `.anim` is missing, or the M2 is listed in `BIND_POSE_MODELS`.
+- **Rule `BIND_POSE_MODELS`:** a model is only posed when the before/after contact sheet shows it at least as good
+  as in the bind pose; a model that gets worse is listed there with its reason. Checked 2026-12-17 against all 44
+  sets: only M2 586057 (Old Gloomlurker, Foglurker, Mist-Forgotten Horror) stays, because its seaweed tufts lie
+  flat on the ground in "Stand" (the client probably hides them with animated transparency, which the renderer
+  does not evaluate).
+- `meta.pose` names the result: `"bind"` or `"stand <id>.<variant>"`.
 
 ## Upload to an instance
 
@@ -158,8 +184,7 @@ Limits:
 
 - **No attached models:** helmets, shoulders, weapons and belt buckles are separate M2 files on attachment
   points. They are not drawn (Tracker Stillwind's helmet is missing, so his hair shows).
-- **Bind pose:** the renderer draws no bones. The male HD body stands with arms down, the female HD body in a
-  T-pose with arms out, and long braids stick out backwards. A real stand pose comes with the animations (#1191).
+- **Pose:** since the stand pose (above) the female HD bodies no longer stand in a T-pose; arms hang down.
 - **Fragmented Soul** (256819) uses the old night elf model without an extra row and without texture variants:
   it stays white.
 
@@ -167,8 +192,8 @@ Known limits of the renderer:
 
 - **Three NPCs fail:** Wild Spirit 256654 and Crushing Waters 268428 have no visible height, and the Boulder
   263934 has height 0.
-- **Very large heights:** some models report very large heights (Nythus 71.6 yd, Onyxia 35.7 yd). The stage
-  caps the shown height (`stage3d.ts`).
+- **Very large heights:** some models report very large heights (Nythus 36.4 yd, Onyxia 24.3 yd in the stand
+  pose; 71.6 and 35.7 yd in the bind pose with spread wings). The stage caps the shown height (`stage3d.ts`).
 
 ## Tests
 
@@ -178,5 +203,8 @@ Known limits of the renderer:
   `renderAll` → `metaFor` → `parseMeta`), and `upload.test.js` with a mocked `fetch` (login, headers, order,
   error texts, cookie and CSRF token never in the output). `humanoid.test.js` runs the humanoid chain on
   hand-built table rows (chosen elements, geoset variants, gear order, texture targets, HD bake first).
+  `pose.test.js` covers the pure math of the stand pose: unpacking quaternions, the bone matrix chain (pivot,
+  parent, scale), skinning a vertex with several weights, picking the stand sequence and reading keyframes inline
+  and from an `.anim`; `build.test.js` checks `standPose` (inline, `.anim`, the bind-pose reasons) and `meta.pose`.
 - `test/stores/raidplan/raidplanModelStore.test.js`, `test/web/apiRoutes/raidplan/raidplanModels.test.js`, the
   `rp-model` cases of `pageRoutes.test.js` and `serverRoutes.test.js`.

@@ -5,6 +5,7 @@ const path = require("path");
 const build = require("../../../scripts/forever-models/build");
 const { ENCOUNTERS, NPCS } = require("../../../scripts/forever-models/creatures");
 const png = require("../../../scripts/lib/png");
+const pose = require("../../../scripts/forever-models/pose");
 const { renderAll } = require("../../../scripts/forever-models/raster");
 const { parseMeta } = require("../../../src/stores/raidplan/raidplanModelStore");
 const { tempStoreFile } = require("../../helpers/tempStore");
@@ -32,6 +33,12 @@ describe("parseArgs", () => {
         expect(() => parseArgs(["--display", "1", "--height", "31"])).toThrow("32 bis 4096");
         expect(() => parseArgs(["--display", "1", "--height", "4097"])).toThrow("32 bis 4096");
         expect(() => parseArgs(["--display", "1", "--height", "0"])).toThrow("32 bis 4096");
+    });
+
+    it("poses in the stand animation unless --pose bind is given", () => {
+        expect(parseArgs(["--display", "1"]).pose).toBe("stand");
+        expect(parseArgs(["--display", "1", "--pose", "bind"]).pose).toBe("bind");
+        expect(() => parseArgs(["--display", "1", "--pose", "walk"])).toThrow("--pose erwartet stand oder bind");
     });
 
     it.each([[["--foo", "1"]], [["--npc"]], [["npc", "1"]], [["--toString", "1"]]])("rejects %j", (argv) => {
@@ -199,6 +206,13 @@ describe("metaFor and writeSprites", () => {
         });
     });
 
+    it("names the pose, bind when none is given", () => {
+        expect(meta.pose).toBe("bind");
+        const posed = metaFor({ target, model: { modelId: 141, fdid: 123756, displayScale: 0.65, modelScale: 1 }, rendered, mesh, textures: [], skipped: 0, build: "1", pose: "stand 0.0" });
+        expect(posed.pose).toBe("stand 0.0");
+        expect(parseMeta(JSON.stringify(posed))).not.toBeNull();
+    });
+
     it("writes eight PNGs and meta.json under the key", () => {
         const out = path.dirname(tempStoreFile("x"));
         const img = { width: 2, height: 2, data: Buffer.alloc(16, 255) };
@@ -250,5 +264,88 @@ describe("meta.json contract with the store", () => {
         expect(parseMeta(JSON.stringify(meta))).not.toBeNull();
         expect(meta.foot.y).toBeLessThanOrEqual(meta.size.height);
         expect(meta.height).toBe(lift + 1);
+    });
+});
+
+/**
+ * An M2 with one Stand sequence (inline or in an external .anim) and one bone whose translation lifts it by 2 along z;
+ * one vertex at (1, 0, 0) fully weighted to that bone.
+ */
+function standModel({ external = false, skeletonFdid = 0, sequenceId = 0 } = {}) {
+    const sequences = 216;
+    const bones = sequences + pose.SEQUENCE_SIZE;
+    const data = bones + pose.BONE_SIZE;
+    const md20 = Buffer.alloc(data + 64);
+    md20.write("MD20", 0, "latin1");
+    md20.writeUInt32LE(1, 28);
+    md20.writeUInt32LE(sequences, 32);
+    md20.writeUInt32LE(1, 44);
+    md20.writeUInt32LE(bones, 48);
+    md20.writeUInt16LE(sequenceId, sequences);
+    md20.writeUInt32LE(1000, sequences + 4);
+    md20.writeUInt32LE(external ? 0 : pose.SEQ_INLINE, sequences + 12);
+    md20.writeInt16LE(-1, bones + 8); // parent
+    const tr = bones + 16; // translation: one sub array with one vec3
+    md20.writeInt16LE(-1, tr + 2);
+    md20.writeUInt32LE(1, tr + 12);
+    md20.writeUInt32LE(data, tr + 16);
+    md20.writeUInt32LE(1, data);
+    md20.writeUInt32LE(data + 8, data + 4);
+    const keyframes = external ? Buffer.alloc(md20.length) : md20;
+    [0, 0, 2].forEach((f, k) => keyframes.writeFloatLE(f, data + 8 + k * 4));
+    md20.writeInt16LE(-1, bones + 36 + 2); // rotation: no keyframes
+    md20.writeInt16LE(-1, bones + 56 + 2); // scale: no keyframes
+    return {
+        m2: {
+            md20,
+            skeletonFdid,
+            animFiles: external ? [{ id: 0, sub: 0, fdid: 777 }] : [],
+            vertices: {
+                position: new Float32Array([1, 0, 0]),
+                normal: new Float32Array([0, 0, 1]),
+                boneWeights: Uint8Array.from([255, 0, 0, 0]),
+                boneIndices: Uint8Array.from([0, 0, 0, 0]),
+            },
+        },
+        anim: keyframes,
+    };
+}
+
+describe("animData", () => {
+    it("takes the AFM2 chunk of a chunked .anim and a pre-Legion .anim as a whole", () => {
+        const body = Buffer.from([1, 2, 3]);
+        const head = Buffer.alloc(8);
+        head.write("AFM2", 0, "latin1");
+        head.writeUInt32LE(body.length, 4);
+        expect([...build.animData(Buffer.concat([head, body]))]).toEqual([1, 2, 3]);
+        const raw = Buffer.from([9, 9, 9, 9, 9]);
+        expect(build.animData(raw)).toBe(raw);
+    });
+});
+
+describe("standPose", () => {
+    const none = () => null;
+
+    it("skins the vertices with the first frame of an inline Stand", () => {
+        const posed = build.standPose(standModel().m2, none, 1);
+        expect(posed).toMatchObject({ sequence: "0.0", source: "m2" });
+        expect([...posed.position]).toEqual([1, 0, 2]);
+        expect([...posed.normal]).toEqual([0, 0, 1]);
+    });
+
+    it("reads the keyframes of an external Stand from its .anim", () => {
+        const { m2, anim } = standModel({ external: true });
+        const posed = build.standPose(m2, (fdid) => (fdid === 777 ? anim : null), 1);
+        expect(posed).toMatchObject({ sequence: "0.0", source: "anim 777" });
+        expect([...posed.position]).toEqual([1, 0, 2]);
+        expect(build.standPose(m2, none, 1).reason).toContain(".anim 777");
+    });
+
+    it("keeps the bind pose for listed models, .skel skeletons and models without a stand animation", () => {
+        const [fdid, reason] = [...build.BIND_POSE_MODELS][0];
+        expect(build.standPose(standModel().m2, none, fdid)).toEqual({ reason });
+        expect(build.standPose(standModel({ skeletonFdid: 9001 }).m2, none, 1).reason).toContain("9001");
+        expect(build.standPose(standModel({ sequenceId: 4 }).m2, none, 1)).toEqual({ reason: "keine Steh-Animation" });
+        expect(build.standPose(standModel({ sequenceId: 25 }).m2, none, 1).sequence).toBe("25.0");
     });
 });

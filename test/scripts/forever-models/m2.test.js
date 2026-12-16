@@ -73,6 +73,33 @@ describe("parseM2", () => {
         expect(m2.skinFdids).toEqual([1001, 1002]);
     });
 
+    it("reads bone weights and indices per vertex and keeps the MD20 for the bone tables", () => {
+        const buf = md20();
+        const p = HEADER + VERTEX_SIZE; // second vertex
+        [153, 102, 0, 0].forEach((w, k) => buf.writeUInt8(w, p + 12 + k));
+        [4, 7, 0, 0].forEach((b, k) => buf.writeUInt8(b, p + 16 + k));
+        const m2 = parseM2(buf);
+        expect([...m2.vertices.boneWeights]).toEqual([0, 0, 0, 0, 153, 102, 0, 0]);
+        expect([...m2.vertices.boneIndices]).toEqual([0, 0, 0, 0, 4, 7, 0, 0]);
+        expect(m2.md20).toBe(buf);
+        expect(m2.animFiles).toEqual([]);
+        expect(m2.skeletonFdid).toBe(0);
+    });
+
+    it("lists external .anim files (AFID) and the .skel (SKID)", () => {
+        const afid = Buffer.alloc(16);
+        afid.writeUInt16LE(0, 0);
+        afid.writeUInt16LE(0, 2);
+        afid.writeUInt32LE(5001, 4);
+        afid.writeUInt16LE(4, 8);
+        afid.writeUInt16LE(1, 10);
+        afid.writeUInt32LE(5002, 12);
+        const m2 = parseM2(Buffer.concat([chunk("MD21", md20()), chunk("AFID", afid), chunk("SKID", u32(9001))]));
+        expect(m2.animFiles).toEqual([{ id: 0, sub: 0, fdid: 5001 }, { id: 4, sub: 1, fdid: 5002 }]);
+        expect(m2.skeletonFdid).toBe(9001);
+        expect(m2.md20.toString("latin1", 0, 4)).toBe("MD20");
+    });
+
     it("rejects unknown magic, a missing MD20 and lists outside the file", () => {
         expect(() => parseM2(Buffer.from("XXXX0000"))).toThrow("unbekannte Kennung");
         expect(() => parseM2(chunk("MD21", Buffer.from("NOPE")))).toThrow("MD20-Kopf fehlt");
