@@ -15,7 +15,7 @@ import type { BoardPoint, Menu } from "./types";
  * several selected ones (then it acts on all of them) or on empty ground
  * (insert here). Which entries, what they are called and what they do.
  */
-export function useBoardMenu({ menu, setMenu, canWrite, isEvent, board, auto, mobs, players, t, toBoard, boardPx, multi, setMulti, setSelected, chooseItems, edit, multiAction, doDuplicate, doDelete, focusProperties, tanks, onBlocked, onInserted }: {
+export function useBoardMenu({ menu, setMenu, canWrite, isEvent, board, auto, mobs, players, t, toBoard, boardPx, multi, setMulti, setSelected, chooseItems, edit, withAuto, noAuto, multiAction, doDuplicate, doDelete, focusProperties, tanks, onBlocked, onInserted }: {
     menu: Menu | null;
     setMenu: Dispatch<SetStateAction<Menu | null>>;
     canWrite: boolean;
@@ -32,6 +32,9 @@ export function useBoardMenu({ menu, setMenu, canWrite, isEvent, board, auto, mo
     setSelected: (sel: Selection) => void;
     chooseItems: (items: SelItem[]) => void;
     edit: (fn: (b: RaidplanBoard) => RaidplanBoard, coalesce?: boolean) => void;
+    /** the board with / without the transient places of the auto objects (the layer order needs them) */
+    withAuto: (b: RaidplanBoard) => RaidplanBoard;
+    noAuto: (b: RaidplanBoard) => RaidplanBoard;
     multiAction: (fn: (b: RaidplanBoard, sel: SelItem[]) => RaidplanBoard, merge?: boolean) => void;
     doDuplicate: () => void;
     doDelete: () => void;
@@ -153,9 +156,9 @@ export function useBoardMenu({ menu, setMenu, canWrite, isEvent, board, auto, mo
             return;
         }
         const sel = target === "board" ? null : target;
-        const r = applyMenuAction(board, id, sel ? sel.kind : "", sel ? sel.id : "", menu.at);
+        const r = applyMenuAction(withAuto(board), id, sel ? sel.kind : "", sel ? sel.id : "", menu.at);
         if (r.blocked) { onBlocked(r.blocked); return; }
-        edit(() => r.board);
+        edit(() => noAuto(r.board));
         setSelected(r.sel);
         if (id.startsWith("insert:") || id === "duplicate") onInserted();
     };

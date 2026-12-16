@@ -96,15 +96,15 @@
 .rp-layer-btn:disabled { opacity: .4; cursor: default; }
 
 /* new board objects */
-.rp-lines { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: visible; }
+.rp-lines { position: absolute; inset: 0; pointer-events: none; z-index: var(--rp-zi, 0); overflow: visible; }
 .rp-line.is-selected line:not(.rp-line-hit) { filter: drop-shadow(0 0 3px var(--accent)); }
 .rp-line-hit { pointer-events: stroke; cursor: move; }
 .rp-line.is-locked .rp-line-hit { cursor: default; }
-.rp-h-end { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; cursor: crosshair; z-index: 6; }
-.rp-text { position: absolute; z-index: 2; transform: translateY(-50%); max-width: 60%; white-space: pre-wrap; font-weight: 700; line-height: 1.15; text-shadow: 0 0 3px var(--rp-text-halo), 0 0 2px var(--rp-text-halo); }
+.rp-h-end { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; cursor: crosshair; z-index: 8; }
+.rp-text { position: absolute; z-index: var(--rp-zi, 2); transform: translateY(-50%); max-width: 60%; white-space: pre-wrap; font-weight: 700; line-height: 1.15; text-shadow: 0 0 3px var(--rp-text-halo), 0 0 2px var(--rp-text-halo); }
 .rp-text.is-editable { cursor: move; touch-action: none; }
 .rp-text.is-selected { outline: 2px dashed var(--accent); outline-offset: 3px; }
-.rp-text.is-drag { z-index: 5; }
+.rp-text.is-drag { z-index: 100005; }
 .is-locked { cursor: default !important; }
 .rp-mark-img { display: block; filter: drop-shadow(0 1px 2px var(--shade-60)); pointer-events: none; }
 .rp-ghost-pal { display: flex; align-items: center; padding: 4px 9px; border-radius: 8px; background: var(--panel); border: 1px solid var(--accent); color: var(--text); font-size: 12px; font-weight: 700; }

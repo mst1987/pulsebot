@@ -11,6 +11,7 @@
 //   players     who is placed where: tokens, groups, members, the roster
 //   objects     adding, changing, looking, duplicating, ordering, removing objects
 //   autoStyle   the look of what the tank rows put on the map, the facing wedge
+//   layers      one layer order over every kind of object ("in den Vordergrund" / "Hintergrund")
 //   geometry    moving, resizing and scaling objects and groups
 //   labels      rings, labels and names on the board, the map's height, the layer list
 //   facing      angles and compass, icon keys and portraits
@@ -25,6 +26,7 @@ export * from "./model";
 export * from "./board/players";
 export * from "./board/objects";
 export * from "./board/autoStyle";
+export * from "./board/layers";
 export * from "./board/geometry";
 export * from "./board/labels";
 export * from "./board/facing";

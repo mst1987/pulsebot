@@ -41,10 +41,12 @@
 //   notes, profileId, mapOpacity          (mapOpacity 0.1..1: how strongly the map shows)
 //   objectScale                           (0.4..2: the default size of tokens, slots, marks and icons)
 //
-// Every object (token, slot, mark, zone, line, text) also carries `opacity`
+// Every object (token, slot, mark, icon, zone, line, text) also carries `opacity`
 // (0.1..1; zones start at 0.3, everything else at 1), `lock` (it cannot be moved
 // or scaled) and `hidden` (it is not drawn — in the editor's layer list it can be
-// switched back on). Colour and opacity are separate fields.
+// switched back on), and an optional `z` (a whole number within +-100000, only stored when not 0): its place in the
+// one layer order of the board over all kinds (docs/raidplan/board.md "Ebenen"; a tank row object keeps it in autoStyle).
+// Colour and opacity are separate fields.
 //
 // Coordinates are relative to the board (0..1). A save is cleaned, never trusted.
 const assign = require("./raidplanAssign");
@@ -165,7 +167,17 @@ function cleanOpacity(v, fallback) {
 /** What every board object shares: its opacity, whether it is locked and whether it is hidden. */
 function common(o, defaultOpacity = 1) {
     // `ring: false` = no ring / border round this object (default shown; only stored when off)
-    return { opacity: cleanOpacity(o.opacity, defaultOpacity), lock: o.lock === true, hidden: o.hidden === true, ...(o.ring === false ? { ring: false } : {}), ...(o.showName === false ? { showName: false } : {}) };
+    return { opacity: cleanOpacity(o.opacity, defaultOpacity), lock: o.lock === true, hidden: o.hidden === true, ...(o.ring === false ? { ring: false } : {}), ...(o.showName === false ? { showName: false } : {}), ...(cleanZ(o.z) ? { z: cleanZ(o.z) } : {}) };
+}
+
+/** Z_LIMIT: the highest |z| of an object in the one layer order of the board (docs/raidplan/board.md "Ebenen"). */
+const Z_LIMIT = 100000;
+
+/** A layer z as a whole number within +-Z_LIMIT; 0 (= not stored) for anything else. */
+function cleanZ(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(-Z_LIMIT, Math.min(Z_LIMIT, Math.round(n))) || 0;
 }
 
 /** A size in px inside the range of its kind, the default for anything that is no number. */
@@ -585,7 +597,7 @@ function cleanAutoStyle(raw) {
         if (s.hidden === true) o.hidden = true;
         if (s.lock === true) o.lock = true;
         Object.assign(o, cleanArrow(s));
-        if (Number.isFinite(Number(s.z)) && Number(s.z) !== 0) o.z = Math.max(-999, Math.min(999, Math.round(Number(s.z))));
+        if (cleanZ(s.z)) o.z = cleanZ(s.z);
         if (Object.keys(o).length > 0) out[key] = o;
     }
     return out;

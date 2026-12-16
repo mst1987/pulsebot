@@ -237,15 +237,16 @@ describe("duplicating and ordering", () => {
         expect(b.lines[1].x1).toBeGreaterThan(b.lines[0].x1);
     });
 
-    it("moves an object to the front / back of its kind, or one step", () => {
+    it("moves an object to the front / back of the whole board, or one step, by its z (the lists keep their order)", () => {
         let b = lib.emptyBoard();
         for (const m of ["star", "moon", "skull"]) b = slotIns(b, { type: "mark", mark: m }, null).board;
         const id = (i) => b.marks[i].id;
-        const order = (x) => x.marks.map((m) => m.mark);
+        const order = (x) => lib.layerOrder(x).map((e) => x.marks.find((m) => m.id === e.id).mark);
         expect(order(lib.reorderObject(b, "mark", id(0), "front"))).toEqual(["moon", "skull", "star"]);
         expect(order(lib.reorderObject(b, "mark", id(2), "back"))).toEqual(["skull", "star", "moon"]);
         expect(order(lib.reorderObject(b, "mark", id(0), "up"))).toEqual(["moon", "star", "skull"]);
         expect(order(lib.reorderObject(b, "mark", id(2), "down"))).toEqual(["star", "skull", "moon"]);
+        expect(lib.reorderObject(b, "mark", id(0), "front").marks.map((m) => m.mark)).toEqual(["star", "moon", "skull"]);
         expect(lib.reorderObject(b, "mark", id(2), "front")).toEqual(b);
         expect(lib.reorderObject(b, "mark", "nope", "front")).toEqual(b);
         for (const kind of ["slot", "zone", "line", "text", "token"]) expect(lib.reorderObject(lib.emptyBoard(), kind, "x", "front")).toEqual(lib.emptyBoard());
@@ -264,8 +265,9 @@ describe("layers", () => {
         b = lib.placeToken(b, "u1", 0.5, 0.5);
         b = lib.patchLook(b, "mark", b.marks[0].id, { lock: true, hidden: true });
         const rows = lib.layerList(b, players);
-        expect(rows.map((r) => r.kind)).toEqual(["token", "text", "slot", "mark", "line", "zone"]);
-        expect(rows.map((r) => r.name)).toEqual(["u1", "Hallo", "Heiler 1", "Totenkopf", "Pfeil", "Gefahrenzone"]);
+        // the same order the board draws in: texts on top, then tokens
+        expect(rows.map((r) => r.kind)).toEqual(["text", "token", "slot", "mark", "line", "zone"]);
+        expect(rows.map((r) => r.name)).toEqual(["Hallo", "u1", "Heiler 1", "Totenkopf", "Pfeil", "Gefahrenzone"]);
         expect(rows[3]).toMatchObject({ lock: true, hidden: true });
         expect(lib.objectName(b, "zone", b.zones[0].id, players)).toBe("Gefahrenzone");
         expect(lib.objectName(b, "zone", "nope", players)).toBe("");
@@ -328,10 +330,12 @@ describe("the context menu", () => {
         const id = r.board.marks[0].id;
         r = lib.applyMenuAction(r.board, "duplicate", "mark", id, null);
         expect(r.board.marks).toHaveLength(2);
+        const top = (x) => lib.layerOrder(x).at(-1).id;
+        const bottom = (x) => lib.layerOrder(x)[0].id;
         r = lib.applyMenuAction(r.board, "front", "mark", id, null);
-        expect(r.board.marks[1].id).toBe(id);
+        expect(top(r.board)).toBe(id);
         r = lib.applyMenuAction(r.board, "back", "mark", id, null);
-        expect(r.board.marks[0].id).toBe(id);
+        expect(bottom(r.board)).toBe(id);
         r = lib.applyMenuAction(r.board, "lock", "mark", id, null);
         expect(lib.isLocked(r.board, "mark", id)).toBe(true);
         r = lib.applyMenuAction(r.board, "unlock", "mark", id, null);

@@ -381,7 +381,8 @@ describe("BoardWorkspace: the lines of the rows", () => {
         const { container } = setup({ zones: [], assignments: rows }, true, ROSTER);
         const svg = container.querySelector(".rp-links")!;
         expect(svg).not.toBeNull();
-        expect(svg.getAttribute("style")).toBeNull();
+        // only its place in the layer order (above the areas), nothing that hides it
+        expect(svg.getAttribute("style")).toMatch(/^--rp-zi: \d+;$/);
         const lines = [...svg.querySelectorAll("line")];
         expect(lines.map((l) => l.getAttribute("class"))).toEqual(["rp-link--tank", "rp-link--heal", "rp-link--kick"]);
         for (const l of lines) {

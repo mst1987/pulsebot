@@ -5,6 +5,7 @@ import { isRoleKind, unplaceSlot } from "../assign/besetzung";
 import { nextSlotNumber, parseMemberId, removeToken } from "./players";
 import { autoStyleOf, patchAutoStyle } from "./autoStyle";
 import { moveLine, moveRect } from "./geometry";
+import { reorderLayer } from "./layers";
 
 // ---- adding ----------------------------------------------------------------------------------
 
@@ -212,31 +213,11 @@ export function duplicateObject(board: RaidplanBoard, kind: ObjectKind, id: stri
     return { board, sel: null };
 }
 
-function moveInList<T>(list: T[], index: number, dir: string): T[] {
-    if (index < 0) return list;
-    const to = dir === "front" ? list.length - 1 : dir === "back" ? 0 : dir === "up" ? Math.min(list.length - 1, index + 1) : Math.max(0, index - 1);
-    if (to === index) return list;
-    const out = list.slice();
-    const item = out.splice(index, 1)[0];
-    out.splice(to, 0, item);
-    return out;
-}
-
-/** Changes an object's place in its layer: "front" / "back" (all the way) or "up" / "down" (one step). Objects keep the order of their kind (zones behind lines behind marks behind slots behind texts behind tokens). */
+/**
+ * Changes an object's place in the layer order of the whole board (layers.ts): "front" / "back" = above / below every
+ * other object, whatever its kind (an area in front of the boss), "up" / "down" = one step. A group's member moves with its group.
+ */
 export function reorderObject(board: RaidplanBoard, kind: ObjectKind, id: string, dir: string): RaidplanBoard {
-    if (kind === "auto") {
-        // among the objects of the tank rows: an order number (front = above all of them, back = below)
-        const zs = Object.keys(board.autoStyle || {}).map((k) => (board.autoStyle || {})[k].z || 0);
-        const z = autoStyleOf(board, id).z || 0;
-        const to = dir === "front" ? Math.max(0, ...zs) + 1 : dir === "back" ? Math.min(0, ...zs) - 1 : dir === "up" ? z + 1 : z - 1;
-        return patchAutoStyle(board, id, { z: to });
-    }
-    if (kind === "token") return { ...board, tokens: moveInList(board.tokens, board.tokens.findIndex((o) => o.userId === id), dir) };
-    if (kind === "slot") return { ...board, slots: moveInList(board.slots, board.slots.findIndex((o) => o.id === id), dir) };
-    if (kind === "mark") return { ...board, marks: moveInList(board.marks, board.marks.findIndex((o) => o.id === id), dir) };
-    if (kind === "icon") return { ...board, icons: moveInList(board.icons, board.icons.findIndex((o) => o.id === id), dir) };
-    if (kind === "member") return board;
-    if (kind === "zone") return { ...board, zones: moveInList(board.zones, board.zones.findIndex((o) => o.id === id), dir) };
-    if (kind === "line") return { ...board, lines: moveInList(board.lines, board.lines.findIndex((o) => o.id === id), dir) };
-    return { ...board, texts: moveInList(board.texts, board.texts.findIndex((o) => o.id === id), dir) };
+    if (kind === "member") return reorderLayer(board, "slot", parseMemberId(id).slotId, dir);
+    return reorderLayer(board, kind, id, dir);
 }

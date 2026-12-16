@@ -1,0 +1,97 @@
+// One layer order over every kind of board object (lib/raidplan/board/layers.ts): front / back put an object above /
+// below everything whatever its kind, the lists keep their order, the z is what changes.
+import { describe, expect, it } from "vitest";
+import * as raidplan from "../..";
+import { Z_LIMIT, clampZ, layerKey, layerOrder, layerPosition, layerZIndex, reorderLayer } from "../layers";
+
+const look = { opacity: 1, lock: false, hidden: false };
+const zone = (id, extra = {}) => ({ id, shape: "rect", type: "melee", label: "", color: "#fff", x: 0.4, y: 0.4, w: 0.2, h: 0.2, ...look, ...extra });
+const icon = (id, extra = {}) => ({ id, iconKey: "boss:609", label: "Illidan", showLabel: false, x: 0.5, y: 0.5, size: 48, rotation: 0, mobId: "", autoFace: true, ...look, ...extra });
+const mark = (id, extra = {}) => ({ id, mark: "skull", x: 0.1, y: 0.1, size: 34, ...look, ...extra });
+const line = (id, extra = {}) => ({ id, kind: "line", x1: 0, y1: 0, x2: 1, y2: 1, color: "#fff", width: 4, ...look, ...extra });
+const text = (id, extra = {}) => ({ id, text: "Fear", x: 0.5, y: 0.5, color: "#fff", size: 18, ...look, ...extra });
+const token = (userId, extra = {}) => ({ userId, x: 0.5, y: 0.5, size: 38, ...look, ...extra });
+const board = (over = {}) => ({ ...raidplan.emptyBoard(), ...over });
+const ids = (b, keys?) => layerOrder(b, keys).map((e) => e.id);
+
+describe("the layer order", () => {
+    it("a board without any z keeps the order it always had: areas, lines, marks, icons, mobs, slots, tokens, tanks, texts", () => {
+        const b = board({ zones: [zone("z")], lines: [line("l")], marks: [mark("m")], icons: [icon("i")], tokens: [token("u")], texts: [text("t")], autoAt: { "t:r1:1": { x: 0, y: 0 }, "m:b:x#1": { x: 0, y: 0 } } });
+        expect(ids(b)).toEqual(["z", "l", "m", "i", "m:b:x#1", "u", "t:r1:1", "t"]);
+        // inside a kind the list order, the last added in front
+        expect(ids(board({ marks: [mark("a"), mark("b")] }))).toEqual(["a", "b"]);
+        // a role slot that is not on the map is not in it
+        const slots = raidplan.addSlot(board(), "tank", "").slots.map((s) => ({ ...s, placed: false }));
+        expect(layerOrder(board({ slots }))).toEqual([]);
+    });
+
+    it("clamps a stored z to an integer within the limit", () => {
+        expect(clampZ(3.6)).toBe(4);
+        expect(clampZ(-9e9)).toBe(-Z_LIMIT);
+        expect(clampZ(Number.NaN)).toBe(0);
+        expect(clampZ("5")).toBe(0);
+        expect(clampZ(-0)).toBe(0);
+    });
+});
+
+describe("front and back across the kinds (the melee area and the boss)", () => {
+    const b = board({ zones: [zone("melee")], icons: [icon("boss")], marks: [mark("m")] });
+
+    it("brings the melee area in front of the boss icon and sends it back again", () => {
+        const front = reorderLayer(b, "zone", "melee", "front");
+        expect(ids(front)).toEqual(["m", "boss", "melee"]);
+        expect(front.zones).toHaveLength(1);
+        expect(front.zones[0].z).toBeGreaterThan(0);
+        const back = reorderLayer(front, "zone", "melee", "back");
+        expect(ids(back)).toEqual(["melee", "m", "boss"]);
+        // the boss sent back lies behind the area
+        expect(ids(reorderLayer(b, "icon", "boss", "back"))).toEqual(["boss", "melee", "m"]);
+    });
+
+    it("does the same with the boss of a tank row (an auto mob)", () => {
+        const withMob = { ...b, autoAt: { "m:b:bt/illidan#1": { x: 0.5, y: 0.5 } } };
+        expect(ids(withMob)).toEqual(["melee", "m", "boss", "m:b:bt/illidan#1"]);
+        const back = reorderLayer(withMob, "auto", "m:b:bt/illidan#1", "back");
+        expect(ids(back)).toEqual(["m:b:bt/illidan#1", "melee", "m", "boss"]);
+        expect(back.autoStyle["m:b:bt/illidan#1"].z).toBe(99 - 500);
+        const melee = reorderLayer(withMob, "zone", "melee", "front");
+        expect(ids(melee).at(-1)).toBe("melee");
+    });
+
+    it("one step up / down passes exactly its neighbour; at the end nothing changes", () => {
+        expect(ids(reorderLayer(b, "zone", "melee", "up"))).toEqual(["m", "melee", "boss"]);
+        expect(ids(reorderLayer(b, "icon", "boss", "down"))).toEqual(["melee", "boss", "m"]);
+        expect(reorderLayer(b, "icon", "boss", "front")).toBe(b);
+        expect(reorderLayer(b, "zone", "melee", "back")).toBe(b);
+        expect(reorderLayer(b, "zone", "nope", "front")).toBe(b);
+        expect(reorderLayer(b, "member", "x", "front")).toBe(b);
+    });
+
+    it("only the objects that have to give way get a z, and a z back at 0 is dropped", () => {
+        const up = reorderLayer(b, "zone", "melee", "up");
+        expect(up.icons[0].z).toBeUndefined();
+        expect(up.marks[0].z).toBeUndefined();
+        const again = reorderLayer(up, "zone", "melee", "down");
+        expect(ids(again)).toEqual(["melee", "m", "boss"]);
+        // many steps in a row stay ordered
+        let many = b;
+        for (let i = 0; i < 6; i++) many = reorderLayer(many, i % 2 ? "icon" : "zone", i % 2 ? "boss" : "melee", "front");
+        expect(ids(many)).toEqual(["m", "melee", "boss"]);
+        expect(layerPosition(many, "icon", "boss")).toBe(2);
+        expect(layerPosition(many, "icon", "gone")).toBe(-1);
+    });
+});
+
+describe("the z-index the board draws with", () => {
+    it("gives each object its own step of 4 in one stacking context, the links above the areas and the trails above the lines", () => {
+        const b = board({ zones: [zone("z")], lines: [line("l")], marks: [mark("m")] });
+        const zi = layerZIndex(b);
+        expect([zi.of.get(layerKey("zone", "z")), zi.of.get(layerKey("line", "l")), zi.of.get(layerKey("mark", "m"))]).toEqual([4, 8, 12]);
+        expect(zi.links).toBe(7);
+        expect(zi.trails).toBe(11);
+        // the area sent to the front draws above the mark, the links follow the order
+        const front = layerZIndex(reorderLayer(b, "zone", "z", "front"));
+        expect(front.of.get(layerKey("zone", "z"))).toBe(12);
+        expect(front.links).toBe(3);
+    });
+});

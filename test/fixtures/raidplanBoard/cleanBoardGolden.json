@@ -648,7 +648,7 @@
           "hidden": true,
           "lock": true,
           "arrowScale": 0.25,
-          "z": 999
+          "z": 5000
         }
       },
       "autoScale": 0.4,
