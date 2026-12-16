@@ -20,12 +20,15 @@ import { ANY } from "../../lib/raidplan/assign/classRefs";
 import { autoFacing, mobIconNo, type AutoPlan, type AutoTank } from "../../lib/raidplan/assign/autoPlace";
 import type { SceneFx, SceneTrail } from "../../lib/raidplan/anim/scene";
 import { layerKey, layerZIndex } from "../../lib/raidplan/board/layers";
+import { spriteClearAt } from "../../lib/raidplan/board/spriteAlpha";
 import { HEADROOM, TILT_C, auraSize, boardMaxW, figureOf, objectThroughFigure, screenAngle, standZ, tiltAspect, tiltPlateFont, tiltSizeFactor, type Figure } from "../../lib/raidplan/board/stage3d";
 import { badgeRect, NAME_PRIO, placeLabels, plateWidth, type NameLabel, type NameSide, type Rect } from "../../lib/raidplan/board/nameLabels";
 import { useRaidplanModels } from "./useRaidplanModels";
 import FigurePortrait from "./FigurePortrait";
 import "../../styles/raidplan/index.css";
 
+/** Presses a model picture handed on to the object behind it (see `handlers`): that object takes them as they are. */
+const relayed = new WeakSet<Event>();
 
 /** The type of a zone as a glyph, so it reads without its colour (danger, healthy, neutral, own). */
 const PLACEHOLDER_ROLES = ["tank", "healer", "dps", "dps", "dps"];
@@ -251,15 +254,18 @@ export default function PlanBoard({
     const gf = (group: number | null | undefined) => { const c = groupFocusCls(focusGroup, group); return c ? ` ${c}` : ""; };
     const handlers = (kind: ObjectKind, id: string) => (editable ? {
         onPointerDown: (e: PointerEvent<HTMLElement>) => {
-            // oblique (#1188): the see-through part of a model picture does not hide the raider standing behind it - the press goes to him
+            // oblique (#1188): the see-through part of a model picture does not hide the raider or the model standing behind it - the press goes to him
             // again, so his own handler selects, focuses and grabs him (Delete then means him, not the boss)
-            const below = e.target instanceof Element && e.target.classList.contains("rp-sprite") && typeof document.elementsFromPoint === "function"
-                ? objectThroughFigure(document.elementsFromPoint(e.clientX, e.clientY)) : null;
+            // a press handed on from the model in front is taken as it is (else the two would hand it back and forth)
+            const below = !relayed.has(e.nativeEvent) && e.target instanceof Element && e.target.classList.contains("rp-sprite") && typeof document.elementsFromPoint === "function"
+                ? objectThroughFigure(document.elementsFromPoint(e.clientX, e.clientY), (img) => spriteClearAt(img, e.clientX, e.clientY)) : null;
             if (!below) { onObjectDown!(e, kind, id); return; }
             e.preventDefault();
             e.stopPropagation();
             const Ev = typeof PointerEvent === "function" ? PointerEvent : MouseEvent;
-            below.dispatchEvent(new Ev("pointerdown", { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: e.button, buttons: e.buttons, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey }));
+            const again = new Ev("pointerdown", { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: e.button, buttons: e.buttons, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey });
+            relayed.add(again);
+            below.dispatchEvent(again);
         },
         onKeyDown: onObjectKey ? (e: KeyboardEvent<HTMLElement>) => onObjectKey(e, kind, id) : undefined,
         onDoubleClick: onObjectOpen ? () => onObjectOpen(kind, id) : undefined,

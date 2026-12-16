@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Bookmark, BookmarkX, BoxSelect, Circle, Eye, Image as ImageIcon, ImageOff, LayoutGrid, ListChecks, Minus, MoveUpRight, PanelRight, Redo2, Shapes, Square, Type, Undo2, Users } from "lucide-react";
+import { Bookmark, BookmarkX, BoxSelect, Circle, Eye, Image as ImageIcon, ImageOff, LayoutGrid, ListChecks, Minus, MoveUpRight, PanelRight, Redo2, Shapes, Square, Type, Undo2, Users, X } from "lucide-react";
 import type { RaidplanBoard } from "../../../../api";
 import { IconButton, Switch } from "../../../ui";
 import RoleGlyph from "../../RoleGlyph";
@@ -92,6 +92,17 @@ export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, b
             {!noMap && <ToolMenu label={t("raidBoard.views.draw")} icon={<MoveUpRight size={15} aria-hidden="true" />} items={draw} tip={t("raidBoard.views.draw")} tipSub={t("raidBoard.views.drawSub")} disabled={!canWrite} />}
             {!noMap && <ToolMenu label={t("raidBoard.views.shapes")} icon={<Shapes size={15} aria-hidden="true" />} items={shapes} tip={t("raidBoard.views.shapes")} tipSub={t("raidBoard.views.shapesSub")} disabled={!canWrite} />}
             <ViewOptions board={board} canWrite={canWrite} edit={edit} prefs={prefs} setPref={setPref} links={links} onLinks={onLinks} label={t("raidBoard.view.menu")} extra={extra} tilt={tilt} />
+            {/* the two switches of "Ansicht" that stop moving things: while on they stand here, a click turns them off (else the map just "does not move") */}
+            {!noMap && selectMode.on && (
+                <button type="button" className="btn btn-ghost btn-sm rp-props-btn is-on rp-mode-on" aria-pressed="true" data-tip={t("raidBoard.views.selectOnTip")} onClick={selectMode.toggle}>
+                    <BoxSelect size={15} aria-hidden="true" /><span>{t("raidBoard.views.select")}</span><X size={14} aria-hidden="true" />
+                </button>
+            )}
+            {!noMap && preview.on && (
+                <button type="button" className="btn btn-ghost btn-sm rp-props-btn is-on rp-mode-on" aria-pressed="true" data-tip={t("raidBoard.views.previewOnTip")} onClick={preview.toggle}>
+                    <Eye size={15} aria-hidden="true" /><span>{t("raidBoard.views.previewOn")}</span><X size={14} aria-hidden="true" />
+                </button>
+            )}
             <span className="rp-tool-sep" aria-hidden="true" />
             <Switch
                 className="rp-maptoggle" checked={!mapOff} disabled={!canWrite} onChange={(on) => onMapOff(!on)}
