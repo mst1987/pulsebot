@@ -20,6 +20,15 @@ describe("config/bosses — encounter ids", () => {
         expect(baseEncounterId("50609")).toBe(609);
     });
 
+    it("knows the WoW Forever encounters of forever.warcraftlogs.com", () => {
+        expect(bossIconUrl(3337)).toBe("/bosses/3337.jpg");
+        expect(bossName(3337)).toBe("Bandalar, Summit Guardian");
+        expect(bossName(3491)).toBe("Chillhowl");
+        // Forever's Onyxia keeps its own id; its picture is stored under it
+        expect(bossIconUrl(251084)).toBe("/bosses/251084.jpg");
+        expect(bossName(251084)).toBe("Onyxia");
+    });
+
     it("answers nothing for an id it cannot place", () => {
         expect(bossIconUrl(999999)).toBe("");
         expect(bossName(0)).toBe("");

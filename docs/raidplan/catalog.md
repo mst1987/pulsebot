@@ -110,7 +110,9 @@ dialog's spell lists, the suggestions, the section's mobs and the read view only
 - **Placeholder mob icons** (`scripts/fetch-mob-icons.js` -> generated `src/config/generated/mobIcons.json`, the table
   to edit is `scripts/data/raidplanMobIconRules.js`; never edit the JSON). **Source check:** the boss icons come
   from Warcraft Logs (`scripts/fetch-boss-icons.js`, `public/bosses/<encounter id>.jpg`, artwork of the game
-  as WCL shows it); WCL lists encounters only, it has no icon for a boss's adds or for trash, so no real NPC
+  as WCL shows it; TBC from classic.warcraftlogs.com, WoW Forever's three raids from forever.warcraftlogs.com since
+  2026-12-16 — Forever's Onyxia, 251084, has no icon of its own there and takes the classic one, 1084; the rule
+  set's "Sonya Darkhollow" is WCL's "Sonya Darkhallow", an alias in `raidplanStore.js`); WCL lists encounters only, it has no icon for a boss's adds or for trash, so no real NPC
   pictures are available from that source. Every default mob therefore gets a **similar WoW icon** from the
   Wowhead icon CDN (the one the menu already uses for spells; game artwork, hotlinked like the spell icons, no
   files in the repo), picked by the kind of creature; the catalog marks them "Platzhalter-Icon" and an admin

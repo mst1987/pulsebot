@@ -103,7 +103,9 @@ describe("golden master: the loaders answer what the old tables answered", () =>
     it("bosses, wowsims and the BiS sources read their moved files", () => {
         expect(bosses.bossIconUrl(601)).toBe(golden.bossIcon);
         expect(bosses.bossName(601)).toBe(golden.bossName);
-        expect(bosses.ZONES).toHaveLength(golden.zones);
+        // the TBC zones as before; WoW Forever's raids came in later, marked with their WCL site
+        expect(bosses.ZONES.filter((z) => !z.site)).toHaveLength(golden.zones);
+        expect(bosses.ZONES.filter((z) => z.site === "forever").map((z) => z.name)).toEqual(["Onyxia's Lair", "Hyjal Summit", "Barrow Deeps"]);
         // `unique` came in after the move (unique-equipped, for the drop check);
         // everything the old table carried is still the same.
         const { unique, ...moved } = wowsims.item(28770);
