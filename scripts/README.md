@@ -18,6 +18,7 @@ lassen.
 | `backup/snapshot.js` | Ein Schnappschuss von `DATA_DIR` ohne laufenden Bot (`--reason manual\|deploy\|pre-restore [--from <sha>] [--to <sha>] [--json]`), dieselbe Logik wie der stündliche Job; für den Deploy (#695) und das Wiederherstellen (#693), siehe docs/data-storage.md | `$BACKUP_DIR/snapshots/<name>/`, `status/snapshot.json`; Exit 0/1/2/3 (fertig/Fehler/Argumente/gesperrt) | `backup:snapshot` | ja (`test/scripts/backupSnapshot.test.js`) |
 | `build-cla-data.js` | CLA-Referenzdaten (Enchant-Blacklist, Sockel, Schattenresistenz, Consumables) aus `data-sources/cla/` und dem git-ignorierten `clasp clone` der Apps-Script-Quelle | `claData.json` | `data:cla` | nein |
 | `build-rpb-data.js` | RPB-Referenzdaten (Konfig-Sheet, Validierung, Spell-Haste, Spell-Icons) aus `data-sources/rpb/` | `rpbData.json` (fehlende Icons fragt es bei Wowhead nach und merkt sie in `data-sources/rpb/spell-icons.json`) | `data:rpb` | nein |
+| `build-raidplan-abilities.js` | Boss-Fähigkeiten der Forever-Encounter und Spieler-Werkzeuge (Frostfalle) für die Raidplan-Palette aus `data-sources/raidplan/`; nur bestätigte Einträge, `confirmedBy` wird zu `sources`, Forever und TBC getrennt (docs/raidplan/abilities.md) | `raidplanAbilities.json` | `data:abilities` | ja (`test/scripts/buildRaidplanAbilities.test.js`) |
 | `check-main-clean.js` | Meldet alles, was den Haupt-Checkout verschmutzt; auch vom Stop-Hook benutzt | Zeilen + Exit-Code 1, still bei sauberem Stand | `check:main` | ja (`test/claude-hooks/`) |
 | `fetch-boss-icons.js` | Boss-Icons von Warcraft Logs (TBC und WoW Forever) für die Boss-Tabs der Report-Seite und den Raidplan (braucht `WARCRAFTLOGS_API_KEY`) | `src/web-client/public/bosses/*.jpg`, `bossIcons.json` | `data:icons` | nein |
 | `fetch-spec-icons.js` | Spec- und Klassen-Icons (wow.zamimg.com, dieselben wie die Spec-Emojis) für das gezeichnete Setup-Bild; vorhandene bleiben ohne `--force` | `assets/specs/*.jpg` | `data:spec-icons` | nein (dass jedes Icon da ist: `test/utils/image/specIcons.test.js`) |
@@ -47,5 +48,6 @@ lassen.
 ## data-sources/
 
 Eingaben der Generatoren, keine Laufzeitdaten: `data-sources/cla/` für `build-cla-data.js`,
-`data-sources/rpb/` für `build-rpb-data.js` (CSV-Exporte der CLA-/RPB-Sheets, Herkunft in den READMEs dort).
+`data-sources/rpb/` für `build-rpb-data.js` (CSV-Exporte der CLA-/RPB-Sheets, Herkunft in den READMEs dort),
+`data-sources/raidplan/` für `build-raidplan-abilities.js` (recherchierte Boss-Fähigkeiten mit Belegen je Eintrag).
 Die Apps-Script-Klone (`data-sources/*/appsscript/`) sind git-ignoriert.

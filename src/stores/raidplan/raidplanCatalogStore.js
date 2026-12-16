@@ -127,14 +127,20 @@ function hiddenEntries() {
     };
 }
 
+/** The abilities of the version (defaults only, docs/raidplan/abilities.md), without their source links: the editor does not need them. */
+function abilitiesOf(versionId = "") {
+    return defaults.ABILITIES.filter((a) => inVersion(a, versionId)).map(({ sources: _sources, ...a }) => a);
+}
+
 /**
- * What the plan editor and the read view get: every visible mob and spell, plus the assignment types and the
- * class ids the version's rule set offers (#751).
+ * What the plan editor and the read view get: every visible mob and spell, the boss abilities and tools of the
+ * version, plus the assignment types and the class ids the version's rule set offers (#751).
  */
 function catalogView(versionId = "") {
     return {
         mobs: listMobs().filter((m) => inVersion(m, versionId)),
         spells: listSpells().filter((s) => inVersion(s, versionId)),
+        abilities: abilitiesOf(versionId),
         types: typesOfVersion(versionId),
         classes: versionId ? classIdsOf(versionId) : CLASS_IDS,
     };

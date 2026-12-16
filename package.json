@@ -22,6 +22,7 @@
         "emojis:render": "node scripts/render-ui-emojis.js",
         "data:rpb": "node scripts/build-rpb-data.js",
         "data:cla": "node scripts/build-cla-data.js",
+        "data:abilities": "node scripts/build-raidplan-abilities.js",
         "data:loot": "node scripts/fetch-tbc-loot.js && node scripts/fetch-tbc-loot-names.js",
         "data:icons": "node scripts/fetch-boss-icons.js && node scripts/fetch-mob-icons.js",
         "data:spec-icons": "node scripts/fetch-spec-icons.js",
