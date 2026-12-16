@@ -123,7 +123,8 @@ describe("client state persistence", () => {
         // One shared key would offer raid A's pasted export inside raid B.
         // The raid page's forms are dialogs now (pages/raid-detail/modals).
         expect(readClient("pages", "raid-detail", "modals", "LootAddModal.tsx")).toContain("`raid-loot-import:${eventId}`");
-        expect(readClient("pages", "raid-detail", "modals", "SoftresModal.tsx")).toContain("`raid-softres:${eventId}`");
+        // Softres: keyed by the raid the dialog works for - in a raid group any raid of it (#811).
+        expect(readClient("pages", "raid-detail", "modals", "SoftresModal.tsx")).toContain("`raid-softres:${raidId}`");
         expect(readClient("pages", "raid-detail", "modals", "LogAssignModal.tsx")).toContain("`raid-log-url:${eventId}`");
         const recruitment = readClient("pages", "recruitment");
         expect(recruitment).toContain("`recruitment-template:${template?.id ?? \"new\"}`");

@@ -204,6 +204,11 @@
         "editListSub": "Link mit Admin-Token",
         "messagePlaceholder": "z. B. Bitte bis Raidbeginn eintragen!",
         "groupHint": "Raid-Gruppe: Es gibt eine gemeinsame Softres-Karte für alle Raids. Posten legt sie an oder aktualisiert sie, mit Link und „Wer fehlt?“ je Raid.",
+        "raidPick": "Für welchen Raid",
+        "raidPickTip": "Die Liste gilt nur für den gewählten Raid. Posten, Anlegen und Link eintragen arbeiten für ihn.",
+        "raidOption": "Raid {index} · {title}",
+        "titleRaid": "Softres-Liste · Raid {index}",
+        "createFor": "Liste für Raid {index} anlegen",
         "noEdition": "Für die Spielversion dieses Events ist keine Softres-Edition eingerichtet (Einstellungen → Spielversion). Eine vorhandene Liste lässt sich unter „Link eintragen“ verknüpfen.",
         "off": "Softres ist für die Spielversion dieses Events ausgeschaltet (Einstellungen → Spielversion). Eine vorhandene Liste lässt sich unter „Link eintragen“ verknüpfen."
     }

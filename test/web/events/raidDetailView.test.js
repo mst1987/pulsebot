@@ -29,7 +29,7 @@ jest.mock("../../../src/utils/raidhelper/client", () => ({ createRaidhelperClien
 jest.mock("../../../src/stores/events/raidEventStore", () => ({ getRaidEvent: jest.fn(() => null) }));
 // `isClosed`: the raid plan's step asks the category orga (categoryOrga.canOrgaEvent, #726)
 jest.mock("../../../src/stores/roster/rosterStore", () => ({ rosterForCategory: jest.fn(() => null), listRosters: jest.fn(() => []), isClosed: jest.fn(() => false) }));
-jest.mock("../../../src/stores/events/eventStore", () => ({ getEvent: jest.fn(() => null), isOwnEventId: jest.fn((id) => String(id).startsWith("eh")) }));
+jest.mock("../../../src/stores/events/eventStore", () => ({ getEvent: jest.fn(() => null), listEvents: jest.fn(() => []), isOwnEventId: jest.fn((id) => String(id).startsWith("eh")) }));
 jest.mock("../../../src/stores/events/signupStore", () => ({ listSignups: jest.fn(() => []), getSignup: jest.fn(() => null) }));
 jest.mock("../../../src/stores/raidplan/raidplanStore", () => ({ getPlan: jest.fn(() => null) }));
 jest.mock("../../../src/stores/events/eventSheetStore", () => ({ getEventSheet: jest.fn(() => null) }));
@@ -51,7 +51,8 @@ const settingsStore = require("../../../src/stores/settings/settingsStore");
 const discord = require("../../../src/services/discord/discord");
 const { createRaidhelperClient, raidhelperDisabled } = require("../../../src/utils/raidhelper/client");
 const { getRaidEvent } = require("../../../src/stores/events/raidEventStore");
-const { getEvent } = require("../../../src/stores/events/eventStore");
+const eventStore = require("../../../src/stores/events/eventStore");
+const { getEvent } = eventStore;
 const { listSignups } = require("../../../src/stores/events/signupStore");
 const raidplanStore = require("../../../src/stores/raidplan/raidplanStore");
 const { getEventSoftres } = require("../../../src/stores/events/eventSoftresStore");
@@ -371,6 +372,59 @@ describe("web/events/raidDetailView parts", () => {
         expect(_internal.raidplanSwitchedOn("e")).toBe(false);
         raidplanStore.getPlan.mockReturnValue(null);
         expect(_internal.raidplanSwitchedOn("e")).toBe(false);
+    });
+
+    describe("raidGroupPart: each raid of a group with its softres state (#811)", () => {
+        const primary = { id: "eh-p", guildId: "g1", title: "Karazhan", raidGroupId: "eh-p", raidGroupIndex: 1, size: 10 };
+        const second = { id: "eh-s", guildId: "g1", title: "Karazhan 2", raidGroupId: "eh-p", raidGroupIndex: 2, size: 10 };
+        beforeEach(() => {
+            eventStore.listEvents.mockReturnValue([primary, second]);
+        });
+        afterEach(() => {
+            eventStore.listEvents.mockReturnValue([]);
+            getEventSoftres.mockReturnValue(null);
+        });
+
+        it("is null outside a group", () => {
+            expect(_internal.raidGroupPart({ id: "eh-x", title: "Gruul" }, "tbc")).toBeNull();
+            expect(_internal.raidGroupPart(null, "tbc")).toBeNull();
+        });
+
+        it("gives a raid with a list its short form and the group card's post, a raid with only the card none", () => {
+            // the primary holds only the group's card (no url): no list of its own
+            getEventSoftres.mockImplementation((id) => (id === "eh-p"
+                ? { postedChannelId: "c1", postedMessageId: "m1", postedMessage: "Bitte eintragen" }
+                : { url: "https://softres.it/raid/b", editUrl: "https://softres.it/raid/b?x=1", token: "secret", edition: "tbc", instances: ["kara"], amount: 2, hardReserveCount: 1 }));
+            const part = _internal.raidGroupPart(primary, "tbc");
+            expect(part.raids.map((r) => [r.id, r.index])).toEqual([["eh-p", 1], ["eh-s", 2]]);
+            expect(part.raids[0].softres).toBeNull();
+            expect(part.raids[1].softres).toEqual({
+                url: "https://softres.it/raid/b", editUrl: "https://softres.it/raid/b?x=1", edition: "tbc", instances: ["kara"], amount: 2, hardReserveCount: 1,
+                posted: true, postedChannelId: "c1", postedMessageId: "m1", postedMessage: "Bitte eintragen",
+            });
+            expect(JSON.stringify(part)).not.toContain("secret");
+            for (const r of part.raids) expect(Array.isArray(r.softresSuggested)).toBe(true);
+        });
+
+        it("says not posted while the group has no card", () => {
+            getEventSoftres.mockImplementation((id) => (id === "eh-s" ? { url: "https://softres.it/raid/b" } : null));
+            const part = _internal.raidGroupPart(second, "tbc");
+            expect(part.raids[1].softres).toMatchObject({ posted: false, postedChannelId: "", postedMessageId: "" });
+        });
+
+        it("leaves a raider of each raid's list only the link and its short form", () => {
+            const payload = {
+                event: {}, ownSignups: null,
+                raidGroup: { id: "eh-p", raids: [
+                    { id: "eh-p", softres: null, softresSuggested: ["kara"] },
+                    { id: "eh-s", softres: { url: "u", editUrl: "e", edition: "tbc", instances: ["kara"], amount: 2, hardReserveCount: 0, posted: true, postedChannelId: "c1", postedMessageId: "m1", postedMessage: "hi" }, softresSuggested: ["kara"] },
+                ] },
+            };
+            const out = _internal.forRaider(payload, "u1");
+            expect(out.raidGroup.raids[0]).toMatchObject({ softres: null, softresSuggested: [] });
+            expect(out.raidGroup.raids[1].softres).toEqual({ url: "u", editUrl: "", edition: "tbc", instances: ["kara"], amount: 2, hardReserveCount: 0 });
+            expect(out.raidGroup.raids[1].softresSuggested).toEqual([]);
+        });
     });
 });
 

@@ -36,6 +36,7 @@ const { formatTimestampToDateString } = require("../../../utils/time");
 const discord = require("../../../services/discord/discord");
 const { postSoftresCard } = require("../../../services/loot/softresStatus");
 const { getEvent } = require("../../../stores/events/eventStore");
+const { inRaidGroup, raidIndexOf } = require("../../../utils/raidGroup");
 const { raidHelperSlots } = require("../../../services/setup/setupEditor");
 const { invitePlan, callInvite } = require("../../../services/setup/inviteCall");
 const { pingMissingRaiders } = require("../../../services/events/missingPing");
@@ -424,10 +425,25 @@ const getItemSearch = withUser({ orgaScoped: (body, query) => query.get("event")
 });
 
 /**
+ * The note of a new softres list: "Raid n · Titel" for a raid of a raid group
+ * (#811), then the orga's own note; "" when neither is there.
+ */
+function softresNote(eventId, own) {
+    const raw = getEvent(eventId);
+    const label = raw && inRaidGroup(raw) ? `Raid ${raidIndexOf(raw)} · ${raw.title || ""}`.trim() : "";
+    return [label, String(own || "").trim().slice(0, 500)].filter(Boolean).join("\n");
+}
+
+/**
  * POST /api/raids/softres — create a softres.it soft-reserve list for this
  * event (instances derived from the title, but editable), with the chosen
  * number of reserves and hard reserves.
- * Body: { event, instanceCodes, amount, faction, hardReserves, hideReserves, protection }.
+ * Body: { event, instanceCodes, amount, faction, hardReserves, hideReserves, protection, note? }.
+ * The dialog of a raid group sends the id of the raid picked there (#811): the
+ * router checks server, category and archive for exactly that id, and the raids
+ * of a group share all three, so any raid of the group may be named. For a group
+ * raid the list's note starts with "Raid n · Titel", so softres.it shows which
+ * raid the list is for.
  * `protection` (softres.it's "User Protection": reserving needs a login and each
  * raider may only edit their own reserves) is on unless explicitly false.
  */
@@ -445,6 +461,7 @@ const postSoftresCreate = withUser(ORGA, async ({ body, res }) => {
         return error(res, 400, "mixed_edition", "Alle gewählten Instanzen müssen zur selben Erweiterung gehören.");
     }
     const hardReserves = Array.isArray(body.hardReserves) ? body.hardReserves : [];
+    const note = softresNote(eventId, q.str(body, "note"));
     try {
         const created = await softres.createRaid({
             instances: codes,
@@ -454,6 +471,7 @@ const postSoftresCreate = withUser(ORGA, async ({ body, res }) => {
             hardReserves,
             hideReserves: body.hideReserves === true,
             protection: body.protection !== false,
+            ...(note ? { note } : {}),
         });
         saveEventSoftres(eventId, {
             raidId: created.raidId,
