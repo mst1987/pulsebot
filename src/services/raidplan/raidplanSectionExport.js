@@ -208,7 +208,8 @@ function readImport(input, { target = {}, catalog = {}, sniff = null, mapBytes =
     const tooMany = overLimit(file.board);
     if (tooMany) return { code: "invalid", error: tooMany };
 
-    const source = { gameVersion: str(file.gameVersion), instanceId: str(file.instanceId), bossKey: str(file.bossKey), bossName: str(file.bossName).slice(0, 80), exportedAt: str(file.exportedAt).slice(0, 40) };
+    // every text of the file that goes back in the answer is cut short (the file is the sender's, but a huge echo is no use)
+    const source = { gameVersion: str(file.gameVersion).slice(0, 40), instanceId: str(file.instanceId).slice(0, 80), bossKey: str(file.bossKey).slice(0, 120), bossName: str(file.bossName).slice(0, 80), exportedAt: str(file.exportedAt).slice(0, 40) };
     const warnings = [];
     if (source.gameVersion !== str(target.gameVersion)) warnings.push({ code: "version", from: source.gameVersion, to: str(target.gameVersion) });
     if (source.bossKey !== str(target.bossKey)) warnings.push({ code: "boss", from: source.bossKey, to: str(target.bossKey) });
@@ -222,7 +223,7 @@ function readImport(input, { target = {}, catalog = {}, sniff = null, mapBytes =
     const drop = (ref, name) => {
         if (droppedSeen.has(ref)) return;
         droppedSeen.add(ref);
-        if (droppedRefs.length < LIMITS.droppedRefs) droppedRefs.push({ ref, name: str(name).slice(0, 80) });
+        if (droppedRefs.length < LIMITS.droppedRefs) droppedRefs.push({ ref: str(ref).slice(0, 120), name: str(name).slice(0, 80) });
         else droppedMore += 1;
     };
     // a mob reference in the target, "" = unknown there (dropped and listed)

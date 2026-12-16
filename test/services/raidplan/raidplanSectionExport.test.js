@@ -96,6 +96,17 @@ describe("readImport", () => {
         expect(r.source).toMatchObject(meta);
     });
 
+    it("cuts every text of the file it echoes in the answer", () => {
+        const long = "x".repeat(5000);
+        const r = exp.readImport(fileOf({ gameVersion: long, instanceId: long, bossKey: long }), { target, catalog, sniff });
+        expect(r.source.gameVersion.length).toBeLessThanOrEqual(40);
+        expect(r.source.instanceId.length).toBeLessThanOrEqual(80);
+        expect(r.source.bossKey.length).toBeLessThanOrEqual(120);
+        for (const w of r.warnings) expect(String(w.from).length).toBeLessThanOrEqual(120);
+        for (const d of r.droppedRefs) expect(d.ref.length).toBeLessThanOrEqual(120);
+        expect(JSON.stringify(r).length).toBeLessThan(200000);
+    });
+
     it("refuses what is not an export", () => {
         expect(exp.readImport("{nope", { target })).toMatchObject({ code: "invalid" });
         expect(exp.readImport(JSON.stringify({ format: "other", v: 1, board: {} }), { target })).toMatchObject({ code: "invalid" });
