@@ -22,12 +22,12 @@ describe("the options a multi-selection shares", () => {
 describe("the editor opens a board as the sheet does", () => {
     it("BoardWorkspace applies the saved cutout on open and when it changes; the sheet does the same", () => {
         const ws = readWorkspace();
-        expect(ws).toContain("useEffect(() => { bv.set(viewFromSaved(board.view)); }, [boss.key, savedKey]);");
-        expect(ws).toContain("sheetView={viewFromSaved(board.view)} onSheetView={() => bv.set(viewFromSaved(board.view))}");
+        // both open through openView (boardView): the saved view, on a filling oblique stage zoomed in further (docs/raidplan/stage3d.md)
+        expect(ws).toContain("useEffect(() => { bv.set(openView(board.view, tf.ky, tf.fill ? TILT_FILL : null)); }, [boss.key, savedKey, !!tf.fill]);");
+        expect(ws).toContain("sheetView={openView(board.view, ky, fill)} onSheetView={() => bv.set(openView(board.view, ky, fill))}");
         // the sheet: on open and when the saved view changes - not on every live update (#555)
-        // (a narrow oblique stage that fills - docs/raidplan/stage3d.md - starts from the same saved view, zoomed in further)
         const sheet = read("pages/raidplan/PlanPublicPage.tsx");
-        expect(sheet).toContain("if (!filling) { bv.set(viewFromSaved(savedView)); return; }");
+        expect(sheet).toContain("bv.set(openView(savedView, ky, filling ? TILT_FILL : null, bossAt.current));");
         expect(sheet).toContain("}, [selected, savedViewKey, filling]);");
         expect(read("components/raidplan/editor/ViewControls.tsx")).toContain("{offSheet && <button");
     });
