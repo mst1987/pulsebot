@@ -119,7 +119,7 @@ const GUIDES = [
         notesEn: "Turn the boss away from the raid, melee and healers stacked behind him, the off-tank gathers the treants. Heaven's Wrath cannot be dispelled, Entangling Roots can: dispel the roots of the marked players first.",
         steps: [
             step("tank", [], "Wild Slash: Boss wegdrehen, nur der Tank steht vorne.", "Wild Slash: turn the boss away, only the tank stands in front."),
-            step("adds", ["tank"], "Force of Nature: der Offtank sammelt die Treants und zieht sie in den Nahkampf unter dem Boss (Flächenschaden).", "Force of Nature: the off-tank gathers the treants and brings them into the melee under the boss (area damage)."),
+            step("adds", ["tank"], "Force of Nature: der Offtank sammelt die Treants und zieht sie in den Nahkampf unter dem Boss (Flächenschaden).", "Force of Nature: the off-tank gathers the treants and brings them into the melee under the boss (area damage).", ["bandalar-treant"]),
             step("dispel", [], "Entangling Roots: Magie bannen, zuerst den Spieler mit Heaven's Wrath.", "Entangling Roots: dispel the magic, the player with Heaven's Wrath first."),
             step("note", [], "Heaven's Wrath: die drei Markierten laufen aus dem Raid (10 Meter), auch voneinander weg; nicht bannbar.", "Heaven's Wrath: the three marked players run out of the raid (10 yards), away from each other too; cannot be dispelled."),
             step("note", ["melee"], "Thorns Aura: nur so viele Nahkämpfer, wie die Heiler tragen können.", "Thorns Aura: only as many melee as the healers can carry."),

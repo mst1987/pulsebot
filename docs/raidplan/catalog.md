@@ -32,8 +32,8 @@ dialog's spell lists, the suggestions, the section's mobs and the read view only
   client has them and two sources agree (`inForever && checkedTwice` in the research data, as of 2026-12-11); mobs of
   Barrow Deeps, Hyjal and Onyxia only when two sources give name and NPC id (Wowhead Forever tooltips plus a guide;
   added 2026-12-15: Foglurker, Blackthorne Sentinel, Druid of the Talon/Claw of Minderel, Raging Rumbler, Crushing
-  Waters, Onyxian Lair Guard), with an empty `icon` (generic enemy icon) until real portraits exist. Not in yet (one
-  source or the id unclear): the Battalion troops, the Force of Nature treants, Tangleclaw's totems, Kathris as ghost. Tests: `raidplanCatalogAudit`, `raidplanGeneralTypes`, `raidplanMobPortraits`.
+  Waters, Onyxian Lair Guard; 2026-12-16: Bandalar's treant 249823 from the Force of Nature summon, Amethrax's Crystal Revenant 267834), with an empty `icon` (generic enemy icon) until real portraits exist. Not in yet (one
+  source or the id unclear): the Battalion troops, Council Sendariel's Force of Nature treants, Tangleclaw's totems, Kathris as ghost. Tests: `raidplanCatalogAudit`, `raidplanGeneralTypes`, `raidplanMobPortraits`.
 - **Stored entries** (own ones and overrides) without `versions` became `versions: ["tbc"]` once at start
   (`raidplanCatalogStore.migrateVersions`, run by `settingsMigration.js`, idempotent, one log line). A save without
   a version is refused ("Wähle mindestens eine Spielversion."). `inVersion` still reads an entry without `versions`

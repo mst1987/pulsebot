@@ -226,7 +226,11 @@ const FOREVER_MOBS = [
     fmob("corrupted-tear", "Corrupted Tear", "add", "forever-barrow", "forever-barrow/well-of-sorrow", 264891),
     fmob("raging-rumbler", "Raging Rumbler", "add", "forever-barrow", "forever-barrow/elder-tangleclaw", 267629),
     fmob("crushing-waters", "Crushing Waters", "add", "forever-barrow", "forever-barrow/elder-tangleclaw", 268428),
+    // Amethrax at about 15 % health: Wowhead forever-ptr npc=267834 and the Barrow Deeps guide of talentsforever.com
+    fmob("crystal-revenant", "Crystal Revenant", "add", "forever-barrow", "forever-barrow/amethrax", 267834),
     // Hyjal Summit (Forever)
+    // Force of Nature (spell 1250350, SpellEffect SUMMON 249823, wago.tools 1.60.1.71427) and Wowhead forever-ptr npc=249823
+    fmob("bandalar-treant", "Treant", "add", "forever-hyjal", "forever-hyjal/bandalar-summit-guardian", 249823),
     fmob("mist-forgotten-horror", "Mist-Forgotten Horror", "add", "forever-hyjal", "forever-hyjal/old-gloomlurker", 257495),
     fmob("foglurker", "Foglurker", "add", "forever-hyjal", "forever-hyjal/old-gloomlurker", 265113),
     fmob("vaelorian", "Vaelorian", "add", "forever-hyjal", "forever-hyjal/time-lost-battalion", 250081),

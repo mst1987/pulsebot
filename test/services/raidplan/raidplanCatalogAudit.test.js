@@ -92,6 +92,9 @@ describe("catalog defaults", () => {
         for (const m of fmobs) expect({ id: m.id, npc: Number.isInteger(m.npc) && m.npc > 0 }).toEqual({ id: m.id, npc: true });
         expect(new Set(fmobs.map((m) => m.npc)).size).toBe(fmobs.length);
         expect(fmobs.find((m) => m.id === "d:f-broodweaver-arrax").npc).toBe(271308);
+        // the adds a boss summons are in its encounter: Bandalar's treants, Amethrax's Crystal Revenant
+        expect(fmobs.find((m) => m.id === "d:f-bandalar-treant")).toMatchObject({ npc: 249823, bossKey: "forever-hyjal/bandalar-summit-guardian" });
+        expect(fmobs.find((m) => m.id === "d:f-crystal-revenant")).toMatchObject({ npc: 267834, bossKey: "forever-barrow/amethrax" });
         expect(store.catalogView("forever").mobs.find((m) => m.id === "d:f-foglurker").npc).toBe(265113);
         // the admin changes the name: the NPC id stays
         store.save("mobs", { id: "d:f-foglurker", name: "Nebellauerer", kind: "add", instanceId: "forever-hyjal", bossKey: "forever-hyjal/old-gloomlurker", versions: ["forever"] });
