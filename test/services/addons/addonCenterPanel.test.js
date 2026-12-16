@@ -4,7 +4,7 @@
 const { ComponentType, MessageFlags, ButtonStyle } = require("discord.js");
 const panel = require("../../../src/services/addons/addonCenterPanel");
 const { webUrl } = require("../../../src/utils/discord/botLookup");
-const { defaultAddons } = require("../../../src/services/addons/addonConfig");
+const { sampleAddons } = require("../../helpers/addonFixtures");
 
 const NOW = Date.UTC(2026, 9, 14, 10, 0, 0);
 const DAY = 86400000;
@@ -16,7 +16,7 @@ function all(list) {
 const texts = (payload) => all(payload.components).filter((c) => c.type === ComponentType.TextDisplay).map((c) => c.content);
 const buttons = (payload) => all(payload.components).filter((c) => c.type === ComponentType.Button);
 
-const addon = (id, over = {}) => ({ ...(defaultAddons().find((a) => a.id === id) || { id, name: id, description: `${id} macht etwas.` }), ...over });
+const addon = (id, over = {}) => ({ ...(sampleAddons().find((a) => a.id === id) || { id, name: id, description: `${id} macht etwas.` }), ...over });
 const release = (version = "0.3.0", over = {}) => ({ version, tag: `v${version}`, publishedAt: "2026-10-12T09:00:00Z", notes: "", assets: [{ id: 1, name: `X-${version}.zip`, size: 10 }], ...over });
 const entry = (id, over = {}) => ({ addon: addon(id), state: "ok", release: release(), files: [{ id: 1, name: "X-0.3.0.zip" }], newSince: 0, ...over });
 

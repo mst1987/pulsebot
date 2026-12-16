@@ -21,7 +21,7 @@ describe("services/discord/appEmojis", () => {
         // the addon download centre: one WoW icon per default addon
         expect(appEmojis.addonEmojiName("eventhelper-sync")).toBe("eh_addon_eventhelpersync");
         expect(appEmojis.addonEmojiName("")).toBe("");
-        expect(appEmojis.emojiCatalog().find((e) => e.name === "eh_addon_levelhelper")).toMatchObject({ icon: "inv_misc_map02", url: expect.stringContaining("inv_misc_map02.jpg") });
+        expect(appEmojis.emojiCatalog().find((e) => e.name === "eh_addon_aurakit")).toMatchObject({ icon: "spell_holy_auraoflight", url: expect.stringContaining("spell_holy_auraoflight.jpg") });
     });
 
     it("takes the addon icons from the configured list plus the defaults, one per name", () => {
@@ -31,15 +31,15 @@ describe("services/discord/appEmojis", () => {
             name: "eh_addon_pulsecrafthelper", icon: "trade_blacksmithing", url: "https://wow.zamimg.com/images/wow/icons/medium/trade_blacksmithing.jpg",
         });
         // the defaults stay, and the whole catalogue grows by exactly the one new addon
-        expect(catalog.find((e) => e.name === "eh_addon_levelhelper")).toBeTruthy();
+        expect(catalog.find((e) => e.name === "eh_addon_aurakit")).toBeTruthy();
         expect(catalog).toHaveLength(appEmojis.emojiCatalog().length + 1);
         expect(new Set(catalog.map((e) => e.name)).size).toBe(catalog.length);
     });
 
     it("dedupes a configured default addon against the defaults - the configured entry wins", () => {
-        const out = appEmojis.addonEmojiCatalog([{ id: "levelhelper", icon: "inv_misc_book_09" }]);
-        const levelhelper = out.filter((e) => e.name === "eh_addon_levelhelper");
-        expect(levelhelper).toEqual([expect.objectContaining({ icon: "inv_misc_book_09" })]);
+        const out = appEmojis.addonEmojiCatalog([{ id: "aurakit", icon: "inv_misc_book_09" }]);
+        const aurakit = out.filter((e) => e.name === "eh_addon_aurakit");
+        expect(aurakit).toEqual([expect.objectContaining({ icon: "inv_misc_book_09" })]);
         expect(out).toHaveLength(DEFAULT_ADDONS.length);
     });
 
@@ -59,10 +59,10 @@ describe("services/discord/appEmojis", () => {
     });
 
     it("lets a default addon's icon stand in for a list entry with an unsafe icon", () => {
-        const out = appEmojis.addonEmojiCatalog([{ id: "levelhelper", icon: "inv-misc-map02" }]);
-        const levelhelper = out.filter((e) => e.name === "eh_addon_levelhelper");
-        const fallback = DEFAULT_ADDONS.find((a) => a.id === "levelhelper").icon;
-        expect(levelhelper).toEqual([expect.objectContaining({ icon: fallback })]);
+        const out = appEmojis.addonEmojiCatalog([{ id: "aurakit", icon: "inv-misc-map02" }]);
+        const aurakit = out.filter((e) => e.name === "eh_addon_aurakit");
+        const fallback = DEFAULT_ADDONS.find((a) => a.id === "aurakit").icon;
+        expect(aurakit).toEqual([expect.objectContaining({ icon: fallback })]);
     });
 
     it("warns when two addons share an emoji name - the first one wins; an overridden default does not warn", () => {
@@ -72,7 +72,7 @@ describe("services/discord/appEmojis", () => {
             const out = appEmojis.addonEmojiCatalog([
                 { id: `${long}-one`, icon: "inv_misc_map02" },
                 { id: `${long}-two`, icon: "inv_misc_book_09" },
-                { id: "levelhelper", icon: "inv_misc_book_09" },
+                { id: "aurakit", icon: "inv_misc_book_09" },
             ]);
             const shared = appEmojis.addonEmojiName(`${long}-one`);
             expect(appEmojis.addonEmojiName(`${long}-two`)).toBe(shared);

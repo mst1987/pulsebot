@@ -30,12 +30,12 @@ describe("releaseFor", () => {
         fetchLatestRelease.mockResolvedValue(release("1.0.0"));
         await releaseFor(addon("eventhelper-sync"), { config: config({ github: { token: "" } }) });
         expect(fetchLatestRelease).toHaveBeenLastCalledWith({ repo: "mst1987/eventhelper-addon", token: "" });
-        await releaseFor(addon("levelhelper"), { config: config() });
-        expect(fetchLatestRelease).toHaveBeenLastCalledWith({ repo: "mst1987/levelhelper", token: TOKEN });
+        await releaseFor(addon("aurakit"), { config: config() });
+        expect(fetchLatestRelease).toHaveBeenLastCalledWith({ repo: "mst1987/aurakit", token: TOKEN });
     });
 
     it("does not ask GitHub for a private repo without a token", async () => {
-        const r = await releaseFor(addon("levelhelper"), { config: config({ github: { token: "" } }) });
+        const r = await releaseFor(addon("aurakit"), { config: config({ github: { token: "" } }) });
         expect(r).toMatchObject({ state: "token_missing", release: null });
         expect(fetchLatestRelease).not.toHaveBeenCalled();
     });
@@ -44,55 +44,55 @@ describe("releaseFor", () => {
         fetchLatestRelease.mockResolvedValue(release("0.3.0"));
         const now = Date.now();
         const [a, b] = await Promise.all([
-            releaseFor(addon("levelhelper"), { config: config(), now }),
-            releaseFor(addon("levelhelper"), { config: config(), now }),
+            releaseFor(addon("aurakit"), { config: config(), now }),
+            releaseFor(addon("aurakit"), { config: config(), now }),
         ]);
         expect(a).toMatchObject({ state: "ok", stale: false, release: { version: "0.3.0" } });
         expect(b.release.version).toBe("0.3.0");
-        await releaseFor(addon("levelhelper"), { config: config(), now: now + CACHE_MS - 1000 });
+        await releaseFor(addon("aurakit"), { config: config(), now: now + CACHE_MS - 1000 });
         expect(fetchLatestRelease).toHaveBeenCalledTimes(1);
         fetchLatestRelease.mockResolvedValue(release("0.4.0"));
-        const later = await releaseFor(addon("levelhelper"), { config: config(), now: now + CACHE_MS + 1000 });
+        const later = await releaseFor(addon("aurakit"), { config: config(), now: now + CACHE_MS + 1000 });
         expect(later.release.version).toBe("0.4.0");
         expect(fetchLatestRelease).toHaveBeenCalledTimes(2);
     });
 
     it("remembers that there is no release yet", async () => {
         fetchLatestRelease.mockRejectedValue(err("no_release"));
-        const r = await releaseFor(addon("professionkit"), { config: config() });
+        const r = await releaseFor(addon("crafthelper"), { config: config() });
         expect(r).toMatchObject({ state: "no_release", release: null, stale: false });
-        await releaseFor(addon("professionkit"), { config: config() });
+        await releaseFor(addon("crafthelper"), { config: config() });
         expect(fetchLatestRelease).toHaveBeenCalledTimes(1);
     });
 
     it.each(["rate_limited", "unreachable"])("serves the last good release stale when GitHub fails (%s)", async (code) => {
         const now = Date.now();
         fetchLatestRelease.mockResolvedValueOnce(release("0.3.0"));
-        await releaseFor(addon("levelhelper"), { config: config(), now });
+        await releaseFor(addon("aurakit"), { config: config(), now });
         fetchLatestRelease.mockRejectedValue(err(code));
-        const r = await releaseFor(addon("levelhelper"), { config: config(), now: now + CACHE_MS + 1 });
+        const r = await releaseFor(addon("aurakit"), { config: config(), now: now + CACHE_MS + 1 });
         expect(r).toMatchObject({ state: "ok", stale: true, errorCode: code, release: { version: "0.3.0" } });
         // the failure is not retried per view
-        await releaseFor(addon("levelhelper"), { config: config(), now: now + CACHE_MS + 1 });
+        await releaseFor(addon("aurakit"), { config: config(), now: now + CACHE_MS + 1 });
         expect(fetchLatestRelease).toHaveBeenCalledTimes(2);
     });
 
     it("answers an error without anything cached, and retries after RETRY_MS", async () => {
         fetchLatestRelease.mockRejectedValue(err("unauthorized"));
-        const r = await releaseFor(addon("levelhelper"), { config: config() });
+        const r = await releaseFor(addon("aurakit"), { config: config() });
         expect(r).toMatchObject({ state: "error", errorCode: "unauthorized", release: null });
         fetchLatestRelease.mockResolvedValue(release("0.3.0"));
-        const soon = await releaseFor(addon("levelhelper"), { config: config(), now: Date.now() + 1000 });
+        const soon = await releaseFor(addon("aurakit"), { config: config(), now: Date.now() + 1000 });
         expect(soon.state).toBe("error");
-        const later = await releaseFor(addon("levelhelper"), { config: config(), now: Date.now() + RETRY_MS + 1000 });
+        const later = await releaseFor(addon("aurakit"), { config: config(), now: Date.now() + RETRY_MS + 1000 });
         expect(later).toMatchObject({ state: "ok", release: { version: "0.3.0" } });
     });
 
     it("starts over when the token changes, keeping the old answer as the fallback", async () => {
         fetchLatestRelease.mockResolvedValue(release("0.3.0"));
-        await releaseFor(addon("levelhelper"), { config: config() });
+        await releaseFor(addon("aurakit"), { config: config() });
         fetchLatestRelease.mockRejectedValue(err("forbidden"));
-        const r = await releaseFor(addon("levelhelper"), { config: config({ github: { token: "other" } }) });
+        const r = await releaseFor(addon("aurakit"), { config: config({ github: { token: "other" } }) });
         expect(fetchLatestRelease).toHaveBeenCalledTimes(2);
         expect(r).toMatchObject({ state: "ok", stale: true, errorCode: "forbidden" });
     });
@@ -107,9 +107,9 @@ describe("releaseFor", () => {
 describe("cards", () => {
     it("lists the enabled addons of a version", () => {
         const cfg = config();
-        cfg.addonDownloads.find((a) => a.id === "professionkit").enabled = false;
-        expect(enabledAddons(cfg, "forever").map((a) => a.id)).toEqual(["levelhelper", "aurakit", "macrohelper"]);
-        expect(enabledAddons(cfg, "forever", { orga: true }).map((a) => a.id)).toEqual(["levelhelper", "aurakit", "macrohelper", "eventhelper-sync"]);
+        cfg.addonDownloads.find((a) => a.id === "crafthelper").enabled = false;
+        expect(enabledAddons(cfg, "forever").map((a) => a.id)).toEqual(["aurakit", "macrohelper", "cooldownhelper"]);
+        expect(enabledAddons(cfg, "forever", { orga: true }).map((a) => a.id)).toEqual(["aurakit", "macrohelper", "cooldownhelper", "eventhelper-sync"]);
         expect(enabledAddons(cfg, "tbc")).toEqual([]);
         expect(enabledAddons(cfg, "tbc", { orga: true }).map((a) => a.id)).toEqual(["eventhelper-sync"]);
         expect(enabledAddons(cfg, "classic")).toEqual([]);
@@ -128,7 +128,7 @@ describe("cards", () => {
     it("offers only the files of the patterns, each with the server's download link", async () => {
         fetchLatestRelease.mockImplementation(async ({ repo }) => (repo === "mst1987/eventhelper-addon"
             ? release("1.14.0", ["EventHelperSync.exe", "EventHelperSync-1.14.0.zip", "source.tar.gz"])
-            : release("0.3.0", ["LevelHelper-0.3.0.zip"])));
+            : release("0.3.0", ["AuraKit-0.3.0.zip"])));
         expect(await addonCards(config(), "tbc")).toEqual([]);
         const cards = await addonCards(config(), "tbc", { orga: true });
         expect(cards.map((c) => c.id)).toEqual(["eventhelper-sync"]);
@@ -141,8 +141,8 @@ describe("cards", () => {
 
     it("names the repo for an admin only", () => {
         const result = { state: "token_missing", release: null, stale: false, errorCode: "", fetchedAt: 0 };
-        expect(addonCard(addon("levelhelper"), result)).not.toHaveProperty("repo");
-        expect(addonCard(addon("levelhelper"), result, { canManage: true })).toMatchObject({ repo: "mst1987/levelhelper", private: true });
+        expect(addonCard(addon("aurakit"), result)).not.toHaveProperty("repo");
+        expect(addonCard(addon("aurakit"), result, { canManage: true })).toMatchObject({ repo: "mst1987/aurakit", private: true });
     });
 
     it("knows the kinds of files and builds the download path", () => {
@@ -153,11 +153,11 @@ describe("cards", () => {
 
 describe("addonDetail", () => {
     it("answers the card of one addon, whatever version it is for", async () => {
-        fetchLatestRelease.mockResolvedValue(release("0.3.0", ["LevelHelper-0.3.0.zip"]));
-        const card = await addonDetail(config(), "levelhelper");
-        expect(card).toMatchObject({ id: "levelhelper", state: "ok", versions: ["forever"], release: { version: "0.3.0" } });
+        fetchLatestRelease.mockResolvedValue(release("0.3.0", ["AuraKit-0.3.0.zip"]));
+        const card = await addonDetail(config(), "aurakit");
+        expect(card).toMatchObject({ id: "aurakit", state: "ok", versions: ["forever"], release: { version: "0.3.0" } });
         expect(card).not.toHaveProperty("repo");
-        expect(await addonDetail(config(), "levelhelper", { canManage: true })).toMatchObject({ repo: "mst1987/levelhelper" });
+        expect(await addonDetail(config(), "aurakit", { canManage: true })).toMatchObject({ repo: "mst1987/aurakit" });
     });
 
     it("answers null for an unknown, an empty, a disabled and an orga-only id (unless orga), before GitHub is asked", async () => {
@@ -166,7 +166,7 @@ describe("addonDetail", () => {
         off.addonDownloads[0].enabled = false;
         expect(await addonDetail(config(), "nope")).toBeNull();
         expect(await addonDetail(config(), "")).toBeNull();
-        expect(await addonDetail(off, "levelhelper")).toBeNull();
+        expect(await addonDetail(off, "aurakit")).toBeNull();
         expect(await addonDetail(config(), "eventhelper-sync")).toBeNull();
         expect(fetchLatestRelease).not.toHaveBeenCalled();
         fetchLatestRelease.mockResolvedValue(release("1.14.0", ["EventHelperSync.exe"]));
@@ -176,8 +176,8 @@ describe("addonDetail", () => {
 
 describe("publicAddon", () => {
     it("answers id, name and icon of an enabled addon that is not orga-only, nothing more", () => {
-        const a = addon("levelhelper");
-        expect(publicAddon(config(), "levelhelper")).toEqual({ id: "levelhelper", name: a.name, icon: a.icon });
+        const a = addon("aurakit");
+        expect(publicAddon(config(), "aurakit")).toEqual({ id: "aurakit", name: a.name, icon: a.icon });
     });
 
     it("answers null for an unknown, empty, disabled or orga-only id", () => {
@@ -185,7 +185,7 @@ describe("publicAddon", () => {
         off.addonDownloads[0].enabled = false;
         expect(publicAddon(config(), "nope")).toBeNull();
         expect(publicAddon(config(), "")).toBeNull();
-        expect(publicAddon(off, "levelhelper")).toBeNull();
+        expect(publicAddon(off, "aurakit")).toBeNull();
         expect(publicAddon(config(), "eventhelper-sync")).toBeNull();
     });
 });
@@ -214,12 +214,12 @@ describe("resolveDownload and orga-only", () => {
 });
 
 describe("resolveDownload", () => {
-    beforeEach(() => fetchLatestRelease.mockResolvedValue(release("0.3.0", ["LevelHelper-0.3.0.zip", "other.zip"])));
+    beforeEach(() => fetchLatestRelease.mockResolvedValue(release("0.3.0", ["AuraKit-0.3.0.zip", "other.zip"])));
 
     it("finds the offered file of the current release, with the token to fetch it", async () => {
-        const target = await resolveDownload(config(), "levelhelper", "LevelHelper-0.3.0.zip");
-        expect(target.addon.id).toBe("levelhelper");
-        expect(target.asset).toMatchObject({ id: 1, name: "LevelHelper-0.3.0.zip" });
+        const target = await resolveDownload(config(), "aurakit", "AuraKit-0.3.0.zip");
+        expect(target.addon.id).toBe("aurakit");
+        expect(target.asset).toMatchObject({ id: 1, name: "AuraKit-0.3.0.zip" });
         expect(target.token).toBe(TOKEN);
     });
 
@@ -227,18 +227,18 @@ describe("resolveDownload", () => {
         expect(await resolveDownload(config(), "nope", "x")).toMatchObject({ status: 404, code: "unknown_addon" });
         const off = config();
         off.addonDownloads[0].enabled = false;
-        expect(await resolveDownload(off, "levelhelper", "LevelHelper-0.3.0.zip")).toMatchObject({ status: 404, code: "unknown_addon" });
-        expect(await resolveDownload(config(), "levelhelper", "other.zip")).toMatchObject({ status: 404, code: "unknown_asset" });
-        expect(await resolveDownload(config(), "levelhelper", "LevelHelper-0.2.0.zip")).toMatchObject({ status: 404, code: "unknown_asset" });
+        expect(await resolveDownload(off, "aurakit", "AuraKit-0.3.0.zip")).toMatchObject({ status: 404, code: "unknown_addon" });
+        expect(await resolveDownload(config(), "aurakit", "other.zip")).toMatchObject({ status: 404, code: "unknown_asset" });
+        expect(await resolveDownload(config(), "aurakit", "AuraKit-0.2.0.zip")).toMatchObject({ status: 404, code: "unknown_asset" });
     });
 
     it("says why there is nothing: no token, no release, GitHub down", async () => {
-        expect(await resolveDownload(config({ github: { token: "" } }), "levelhelper", "LevelHelper-0.3.0.zip")).toMatchObject({ status: 503, code: "unavailable" });
+        expect(await resolveDownload(config({ github: { token: "" } }), "aurakit", "AuraKit-0.3.0.zip")).toMatchObject({ status: 503, code: "unavailable" });
         resetAddonReleaseCache();
         fetchLatestRelease.mockRejectedValue(err("no_release"));
-        expect(await resolveDownload(config(), "levelhelper", "x")).toMatchObject({ status: 404, code: "no_release" });
+        expect(await resolveDownload(config(), "aurakit", "x")).toMatchObject({ status: 404, code: "no_release" });
         resetAddonReleaseCache();
         fetchLatestRelease.mockRejectedValue(err("unreachable"));
-        expect(await resolveDownload(config(), "levelhelper", "x")).toMatchObject({ status: 503, code: "unavailable" });
+        expect(await resolveDownload(config(), "aurakit", "x")).toMatchObject({ status: 503, code: "unavailable" });
     });
 });
