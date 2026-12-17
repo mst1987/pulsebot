@@ -1,12 +1,14 @@
 // Reads the parts of a WoW model (.m2, chunked "MD21" since Legion, or a bare "MD20") and of its .skin profile
-// that a still picture needs: vertices in bind pose, the triangles of every submesh with its texture and blend
-// mode, and the texture list. Animation, particles and ribbons are left out on purpose.
+// that a still picture needs: vertices in bind pose with their bone weights, the triangles of every submesh with its
+// texture and blend mode, and the texture list. The stand pose is computed from the bone tables in pose.js; particles
+// and ribbons are left out on purpose.
 // Layout: https://wowdev.wiki/M2 and https://wowdev.wiki/M2/.skin (header offsets of version 264+).
 
 const VERTEX_SIZE = 48;
 const TEXTURE_SIZE = 16;
 const SECTION_SIZE = 48;
 const BATCH_SIZE = 24;
+const ATTACHMENT_SIZE = 40;
 
 // Byte offsets of the M2Array fields in the MD20 header.
 const MD20 = {
@@ -17,6 +19,7 @@ const MD20 = {
     materials: 112,
     textureCombos: 128,
     boundingBox: 160,
+    attachments: 240,
 };
 
 // Blend modes of M2Material (wowdev "M2/Rendering"): 0 opaque, 1 alpha key, 2 alpha, 3 no alpha add, 4 add,
@@ -47,8 +50,9 @@ function readChunks(buf) {
 
 /**
  * Parses an .m2. Returns `{ version, vertices: { position: Float32Array(n*3), normal: Float32Array(n*3),
- * uv: Float32Array(n*2) }, textures: [{ type, flags, fdid }], materials: [{ flags, blend }], textureCombos: number[],
- * bounds: { min: [x,y,z], max: [x,y,z] }, skinFdids: number[], numSkinProfiles }`.
+ * uv: Float32Array(n*2), boneWeights: Uint8Array(n*4), boneIndices: Uint8Array(n*4) }, textures: [{ type, flags, fdid }], materials: [{ flags, blend }], textureCombos: number[],
+ * bounds: { min: [x,y,z], max: [x,y,z] }, skinFdids: number[], numSkinProfiles, md20: Buffer, animFiles: [{ id, sub, fdid }], skeletonFdid }`
+ * (skeletonFdid: the .skel of the SKID chunk, 0 without one).
  */
 function parseM2(buf) {
     let md20 = buf;
@@ -67,11 +71,17 @@ function parseM2(buf) {
     const position = new Float32Array(v.count * 3);
     const normal = new Float32Array(v.count * 3);
     const uv = new Float32Array(v.count * 2);
+    const boneWeights = new Uint8Array(v.count * 4);
+    const boneIndices = new Uint8Array(v.count * 4);
     for (let i = 0; i < v.count; i++) {
         const p = v.offset + i * VERTEX_SIZE;
         for (let k = 0; k < 3; k++) {
             position[i * 3 + k] = md20.readFloatLE(p + k * 4);
             normal[i * 3 + k] = md20.readFloatLE(p + 20 + k * 4);
+        }
+        for (let k = 0; k < 4; k++) {
+            boneWeights[i * 4 + k] = md20[p + 12 + k];
+            boneIndices[i * 4 + k] = md20[p + 16 + k];
         }
         uv[i * 2] = md20.readFloatLE(p + 32);
         uv[i * 2 + 1] = md20.readFloatLE(p + 36);
@@ -103,18 +113,38 @@ function parseM2(buf) {
         max: [md20.readFloatLE(b + 12), md20.readFloatLE(b + 16), md20.readFloatLE(b + 20)],
     };
 
+    // M2Attachment (40 bytes): id u32, bone u16, unknown u16, position C3Vector, animate_attached track (ignored).
+    // The position is in bind-pose model space; posed, it moves with its bone (wowdev "M2#Attachments").
+    const attachments = [];
+    if (md20.length >= MD20.attachments + 8) {
+        const a = array(md20, 0, MD20.attachments);
+        checkRange(md20, a.offset, a.count * ATTACHMENT_SIZE, "Anbaupunkte");
+        for (let i = 0; i < a.count; i++) {
+            const p = a.offset + i * ATTACHMENT_SIZE;
+            attachments.push({ id: md20.readUInt32LE(p), bone: md20.readUInt16LE(p + 4), position: [md20.readFloatLE(p + 8), md20.readFloatLE(p + 12), md20.readFloatLE(p + 16)] });
+        }
+    }
+
     const skinFdids = [];
     if (chunks.SFID) for (let p = 0; p + 4 <= chunks.SFID.length; p += 4) skinFdids.push(chunks.SFID.readUInt32LE(p));
 
+    // AFID: external .anim files per animation id and sub id (keyframes of sequences without the inline flag)
+    const animFiles = [];
+    if (chunks.AFID) for (let p = 0; p + 8 <= chunks.AFID.length; p += 8) animFiles.push({ id: chunks.AFID.readUInt16LE(p), sub: chunks.AFID.readUInt16LE(p + 2), fdid: chunks.AFID.readUInt32LE(p + 4) });
+
     return {
         version,
-        vertices: { count: v.count, position, normal, uv },
+        vertices: { count: v.count, position, normal, uv, boneWeights, boneIndices },
         textures,
         materials,
         textureCombos,
         bounds,
         skinFdids,
         numSkinProfiles: md20.readUInt32LE(MD20.numSkinProfiles),
+        md20,
+        animFiles,
+        attachments,
+        skeletonFdid: chunks.SKID && chunks.SKID.length >= 4 ? chunks.SKID.readUInt32LE(0) : 0,
     };
 }
 
@@ -192,4 +222,4 @@ function pickGeosets(sections, wanted = null) {
     return keep;
 }
 
-module.exports = { parseM2, parseSkin, readChunks, pickGeosets, BLEND, MD20, VERTEX_SIZE, TEXTURE_SIZE, SECTION_SIZE, BATCH_SIZE };
+module.exports = { parseM2, parseSkin, readChunks, pickGeosets, BLEND, MD20, VERTEX_SIZE, TEXTURE_SIZE, SECTION_SIZE, BATCH_SIZE, ATTACHMENT_SIZE };

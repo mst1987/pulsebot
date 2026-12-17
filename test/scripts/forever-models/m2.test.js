@@ -1,7 +1,8 @@
 // scripts/forever-models/m2.js: model and skin parsing against hand-built buffers.
-const { parseM2, parseSkin, readChunks, pickGeosets, MD20, VERTEX_SIZE, TEXTURE_SIZE, SECTION_SIZE, BATCH_SIZE } = require("../../../scripts/forever-models/m2");
+const { parseM2, parseSkin, readChunks, pickGeosets, MD20, VERTEX_SIZE, TEXTURE_SIZE, SECTION_SIZE, BATCH_SIZE, ATTACHMENT_SIZE } = require("../../../scripts/forever-models/m2");
 
-const HEADER = 216;
+// Header up to and including the attachment list (real MD20 headers are longer still).
+const HEADER = 256;
 
 function chunk(magic, body) {
     const head = Buffer.alloc(8);
@@ -71,6 +72,56 @@ describe("parseM2", () => {
         const m2 = parseM2(file);
         expect(m2.textures[0].fdid).toBe(777);
         expect(m2.skinFdids).toEqual([1001, 1002]);
+    });
+
+    it("reads bone weights and indices per vertex and keeps the MD20 for the bone tables", () => {
+        const buf = md20();
+        const p = HEADER + VERTEX_SIZE; // second vertex
+        [153, 102, 0, 0].forEach((w, k) => buf.writeUInt8(w, p + 12 + k));
+        [4, 7, 0, 0].forEach((b, k) => buf.writeUInt8(b, p + 16 + k));
+        const m2 = parseM2(buf);
+        expect([...m2.vertices.boneWeights]).toEqual([0, 0, 0, 0, 153, 102, 0, 0]);
+        expect([...m2.vertices.boneIndices]).toEqual([0, 0, 0, 0, 4, 7, 0, 0]);
+        expect(m2.md20).toBe(buf);
+        expect(m2.animFiles).toEqual([]);
+        expect(m2.skeletonFdid).toBe(0);
+    });
+
+    it("lists external .anim files (AFID) and the .skel (SKID)", () => {
+        const afid = Buffer.alloc(16);
+        afid.writeUInt16LE(0, 0);
+        afid.writeUInt16LE(0, 2);
+        afid.writeUInt32LE(5001, 4);
+        afid.writeUInt16LE(4, 8);
+        afid.writeUInt16LE(1, 10);
+        afid.writeUInt32LE(5002, 12);
+        const m2 = parseM2(Buffer.concat([chunk("MD21", md20()), chunk("AFID", afid), chunk("SKID", u32(9001))]));
+        expect(m2.animFiles).toEqual([{ id: 0, sub: 0, fdid: 5001 }, { id: 4, sub: 1, fdid: 5002 }]);
+        expect(m2.skeletonFdid).toBe(9001);
+        expect(m2.md20.toString("latin1", 0, 4)).toBe("MD20");
+    });
+
+    it("reads attachment points (id, bone, position) and none from a short header", () => {
+        expect(parseM2(md20()).attachments).toEqual([]);
+        const short = Buffer.alloc(216);
+        short.write("MD20", 0, "latin1");
+        expect(parseM2(short).attachments).toEqual([]);
+        const base = md20();
+        const at = base.length;
+        const buf = Buffer.concat([base, Buffer.alloc(2 * ATTACHMENT_SIZE)]);
+        buf.writeUInt32LE(2, MD20.attachments);
+        buf.writeUInt32LE(at, MD20.attachments + 4);
+        buf.writeUInt32LE(11, at);
+        buf.writeUInt16LE(7, at + 4);
+        [0.5, -0.25, 2].forEach((f, k) => buf.writeFloatLE(f, at + 8 + k * 4));
+        buf.writeUInt32LE(53, at + ATTACHMENT_SIZE);
+        buf.writeUInt16LE(3, at + ATTACHMENT_SIZE + 4);
+        expect(parseM2(buf).attachments).toEqual([
+            { id: 11, bone: 7, position: [0.5, -0.25, 2] },
+            { id: 53, bone: 3, position: [0, 0, 0] },
+        ]);
+        buf.writeUInt32LE(99, MD20.attachments);
+        expect(() => parseM2(buf)).toThrow("Anbaupunkte");
     });
 
     it("rejects unknown magic, a missing MD20 and lists outside the file", () => {

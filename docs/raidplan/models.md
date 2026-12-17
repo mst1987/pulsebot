@@ -30,7 +30,7 @@ Ids are positive integers of up to nine digits (`/^(?:boss|mob|display)-[1-9]\d{
 - **Foot point:** the model origin (between the feet, on the ground) lies at `foot.x`, `foot.y` in pixels from
   the top left corner. `foot.x` is always `size.width / 2`. **`foot.y` is not the bottom edge:** at 35° the part
   of the ground footprint in front of the origin projects below it, so the stage anchors a sprite at `foot`, not
-  at its bottom centre (Bandalar: 228×256, foot 114 / 214.5; treant: 204×256, foot 102 / 195.6).
+  at its bottom centre (Bandalar: 224×256, foot 112 / 217.1; treant: 204×256, foot 102 / 195.6).
 - **Floating and hanging models:** the frame always contains the origin. A model drawn wholly above its origin (a
   wisp) gets empty space down to the foot point, one wholly below it empty space up to it, so `foot` never lies
   outside the picture.
@@ -38,13 +38,13 @@ Ids are positive integers of up to nine digits (`/^(?:boss|mob|display)-[1-9]\d{
   sprites against each other and against the room map.
 
 `meta.json` carries all of it, plus where the sprite comes from: `key, name, npc, encounter, display,
-displaySource, standIn, model { id, fdid }, textures, skippedBatches, scale, height, dirs, elevation, projection,
+displaySource, standIn, model { id, fdid }, textures, skippedBatches, pose, scale, height, dirs, elevation, projection,
 size { width, height }, foot { x, y }, pxPerYard, build`.
 
 ## The script
 
 `npm run forever:models -- (--encounter <id> | --npc <id> | --display <id>) [--display <id>] [--out <folder>]
-[--client <WoW folder>] [--product wowf] [--flavor _forever_] [--build <version>] [--height 256]`
+[--client <WoW folder>] [--product wowf] [--flavor _forever_] [--build <version>] [--height 256] [--pose ready|stand|bind]`
 (`scripts/forever-models/build.js`). Output: `<out>/<key>/0.png … 7.png` and `meta.json`, by default under
 `data/cache/forever-models/out/`. The script never writes into the live folder `data/raidplan-models/`; sets get
 there only through the upload (below). `--height` takes 32–4096 px. Before writing, the script checks `meta.json`
@@ -65,6 +65,32 @@ run) → software rasterizer (`raster.js`). The CSVs are cached in `data/cache/f
 - The NPC → display link is server data. The client knows it only for NPCs it has met (`creaturecache.wdb`), so
   a display nobody could prove stays `null` in `creatures.js` and the script asks for `--display`. A display given
   next to `--npc`/`--encounter` keeps the key and sets `standIn: true`.
+
+## Stand pose
+
+The vertices of an `.m2` are stored in the bind pose: T-pose bodies, wings spread, some creatures lying flat. Before
+rendering, `build.js` (`--pose stand`; the default `ready` takes the combat stance first, see "Worn items and combat
+pose") puts the skeleton into the first frame of the stand animation and skins the vertices (`pose.js`). This is the first step towards animations (#1191): the same bone chain, evaluated
+at later timestamps, moves the model.
+
+- **Sequence:** `AnimationData` id 0 ("Stand") with the lowest variant; without it the first of ReadyUnarmed,
+  Ready1H, Ready2H, Ready2HL (25–28, `STAND_FALLBACK`). Walk, death or spell cycles are never used.
+- **Keyframes:** a sequence with flag `0x20` keeps them in the `.m2` (all 44 sets so far, also the HD night elf
+  body 921844). Otherwise they sit in an external `.anim` (`AFID` chunk: id, variant, FileDataID; Legion+ files
+  wrap them in an `AFM2` chunk) at the same offsets. Global loops always come from the `.m2`.
+- **Bones:** `parent × T(pivot) × T(translation) × R(rotation) × S(scale) × T(−pivot)`, parents first. Rotations
+  are packed quaternions (int16, `v < 0 ? v + 32768 : v − 32767`, ÷ 32767). A track without keyframes for the
+  sequence keeps the bind value.
+- **Skinning:** up to four bones per vertex, weights in 1/255; positions and normals are blended, normals
+  renormalised. A vertex without any weight stays in the bind pose.
+- **Bind pose stays** (logged, `meta.pose: "bind"`) when the model has no stand sequence, its skeleton sits in a
+  `.skel` file (`SKID`, not read yet), the `.anim` is missing, or the M2 is listed in `BIND_POSE_MODELS`.
+- **Rule `BIND_POSE_MODELS`:** a model is only posed when the before/after contact sheet shows it at least as good
+  as in the bind pose; a model that gets worse is listed there with its reason. Checked 2026-12-17 against all 44
+  sets: only M2 586057 (Old Gloomlurker, Foglurker, Mist-Forgotten Horror) stays, because its seaweed tufts lie
+  flat on the ground in "Stand" (the client probably hides them with animated transparency, which the renderer
+  does not evaluate).
+- `meta.pose` names the result: `"bind"`, `"stand <id>.<variant>"` or `"ready <id>.<variant>"`.
 
 ## Upload to an instance
 
@@ -113,22 +139,110 @@ names a set only once it is complete.
 - **Mapping:** a boss board uses `boss-<encounterId>`, a catalog mob `mob-<npcId>`. The catalog keeps NPC ids
   only in comments so far; the stage needs them as data before it can look up mobs.
 
-## Bandalar and the treant
+## Encounter creatures of WoW Forever
 
-| What | Id | Source |
-|---|---|---|
-| Bandalar, Summit Guardian (Hyjal Summit, Forever) | encounter 3337, NPC 249790 | Warcraft Logs zone of Hyjal Summit (Forever); Wowhead Forever search and tooltip |
-| Bandalar's display | unbelegt | no `creaturecache.wdb` entry, no open source |
-| Treant of "Force of Nature" | NPC 249823 | `SpellEffect.csv` of spell 1250350 (Effect 28 SUMMON, MiscValue 249823), wago.tools build 1.60.1.71427; cast through spell 1250320 |
-| The treant's display | unbelegt | no `creaturecache.wdb` entry |
-| Suffused Treant (Hyjal trash) | NPC 247016, display 130229 | local enUS `creaturecache.wdb` of the Forever client |
+`creatures.js` lists the bosses and adds of the three Forever raids (Onyxia, Hyjal Summit, Barrow Deeps) as of
+2026-12-16: 21 encounters and 48 NPCs.
 
-The rendered sets are stand-ins until the real displays are proven:
+- **Displays:** they come from the model viewer of Wowhead's `forever-ptr` NPC pages (`/forever/` answers 403).
+  That is the only source for displays: the client caches do not hold the raid NPCs, and foreverdb has no NPC
+  data.
+- **`checked: true`:** NPC id and name agree with a second source (guide, `SpellEffect` summon or the zone
+  list). Examples:
+  - Bandalar 249790 → display 136071;
+  - the treant of "Force of Nature" 249823 (`SpellEffect` of spell 1250350) → display 136080.
+- **Left out:** Raging Rumbler (267629, display 171), Ravus (259905, 105317) and Darlissa (259906, 2834). Their
+  displays look like placeholders.
+- **Without a display:** Umbrinoth, the totems of Elder Tangleclaw, the ice elementals of Chillhowl and the
+  Time-Lost Battalion soldiers.
+- **Primary model:** an encounter with several bosses shows one of them under `boss-<encounter>`, the others as
+  `mob-<npc>`:
 
-- `boss-3337`: display 150 → model 25 → M2 124670 (`keeperofthegrove.m2`), a keeper of the grove like the boss.
-- `mob-249823`: display 130229 of the Suffused Treant → model 141 → M2 123756 (`ent.m2`), scale 0.65.
+  | Encounter | Primary boss |
+  |---|---|
+  | Time-Lost Battalion | Vaelorian |
+  | Council of Thorns | Elder Sendariel |
+  | The Wild King | 256466 |
+  | Khalith | Khalith |
 
-The treant is not in the catalog; the stage adds it once it lists adds.
+## Humanoid NPCs
+
+Vaelorian, Sylvestris, Anara, Minderel, Tracker Stillwind, Sendariel, Del'lynar and their night elf adds are no
+creature models: their display points at a player-race body (`CreatureDisplayInfo.ExtendedDisplayInfoID` ≠ 0).
+`humanoid.js` reads what the client puts on that body; `build.js` loads its tables (wago CSVs, same build) only
+for such a display.
+
+- **Body texture:** `CreatureDisplayInfoExtra` brings a baked texture for M2 texture type 1 (skin, face, hair on
+  the scalp, worn cloth and armour in one image). `HDBakeMaterialResourcesID` (512×256) fits the current HD
+  models; `BakeMaterialResourcesID` (256×256) is the fallback. Material → file through `TextureFileData`.
+- **Other textures:** hair mesh (type 6), eyes (19) and the rest come from the customisation materials. The
+  texture layout of the race model (`ChrRaceXChrModel` → `ChrModel.CharComponentTextureLayoutID`) maps each
+  type to a texture target (`ChrModelTextureLayer`, lowest layer); the chosen material for that target names
+  the texture. The cape (type 2) is `ModelMaterialResourcesID_0` of the cape item.
+- **Customisation:** `CreatureDisplayInfoOption` lists the chosen `ChrCustomizationChoice`s; their
+  `ChrCustomizationElement`s set geosets (`ChrCustomizationGeoset`: group `GeosetType`, variant `GeosetID`,
+  0 hides the group) and materials. An element bound to another choice (`RelatedChrCustomizationChoiceID`, e.g.
+  the hair texture of one hair colour) counts only when that choice is taken.
+- **Gear:** `NPCModelItemSlotDisplayInfo` (`NpcModelID` = extra id, `ItemSlot` 0-based: 0 head, 1 shoulder,
+  2 shirt, 3 chest, 4 belt, 5 legs, 6 feet, 7 wrist, 8 hands, 9 tabard, 10 cape) → `ItemDisplayInfo`. Its
+  `GeosetGroup_<i>` picks variant 1 + value of the matching body group (`ITEM_GEOSETS`); the chest goes last and
+  wins robe and sleeves over trousers and shirt.
+- **Geosets:** exactly one variant per group: body 0, hair style 1, the first variant of every other group,
+  then customisation, then gear. Drawing every geoset at once gives the grey "all hair styles and beards" body.
+
+Limits:
+
+- **Attached models:** helmets, shoulders and belt buckles are drawn (next section); weapons are not.
+- **Pose:** since the stand pose (above) the female HD bodies no longer stand in a T-pose; arms hang down.
+- **Fragmented Soul** (256819) uses the old night elf model without an extra row and without texture variants:
+  it stays white.
+
+## Worn items and combat pose
+
+`attach.js` (pure: rows in, choices out) and `build.js` hang the item models of a humanoid NPC on its body and put
+the figures into a combat stance. Checked 2026-12-17 against all 44 sets with before/after contact sheets.
+
+- **Attachment points:** `m2.js` reads the `M2Attachment` list of the `.m2` (`MD20` offset 240: count, offset;
+  40 bytes each: id u32, bone u16, unknown u16, position vec3). The transform of a point is
+  `boneMatrix × T(position)` with the same posed bone matrices as the body, so the parts follow the pose; in the
+  bind pose only `T(position)`. Ids (wowdev "M2#Attachments"): 1 right hand, 2 left hand, 5 right shoulder,
+  6 left shoulder, 11 helm, 53 belt buckle.
+- **Which items:** `NPCModelItemSlotDisplayInfo` → `ItemDisplayInfo`. Helm (slot 0): both `ModelResourcesID_0/1`
+  at point 11. Shoulders (slot 1): resource 0 at 6 (left), resource 1 at 5 (right); an empty resource 1 takes
+  resource 0 again. Belt (slot 4): resource 0 at 53. Capes stay geoset group 15 plus texture type 2 (above).
+- **Model per race and sex:** `ModelFileData` lists the files of a model resource, `ComponentModelFileData` says
+  for which race (`RaceID`, 0 = any), gender (`GenderIndex` 0/1, 2/3 = any) and side (`PositionIndex`) a file is.
+  Exact race and gender win over "any". `PositionIndex` 0 is the left shoulder: 77 of 79 shoulder M2s with index 0
+  lie at +Y on average, the side of point 6.
+- **Texture:** `ModelMaterialResourcesID_<n>` → `TextureFileData` (plain textures, `UsageType` 0, first) →
+  `ComponentTextureFileData` by race and gender, drawn as M2 texture type 2 of the item model.
+- **Helm hides hair and ears:** `HelmetGeosetVis_0` (male) or `_1` (female) of the helm → `HelmetGeosetData` rows of
+  that id and race → `HideGeosetGroup`. A hidden group falls back to its default variant (`G01`, hair `1`) when the
+  model has it, else it is left out. Proof for the sex column: female display 136065 only sets `_1`, male display
+  136167 only `_0`. The field `Field_10_0_0_46047_003` (32 or -1) is unnamed and ignored.
+- **Combat pose (`--pose ready`, default):** the first frame of `AnimationData` 25 (ReadyUnarmed), else Stand (0),
+  else Ready1H, Ready2H, Ready2HL (`POSE_ORDER`). The ids are backed by the `Fallback` column of `AnimationData`
+  (25 → 0, 26 → 25, 27 → 25, 28 → 27, 29 ReadyBow → 0). ReadyUnarmed because no weapon is known (below).
+- **Robes stay in Stand:** a humanoid whose gear sets geoset group 13 (robe 1302, `humanoid.wearsRobe`) is built in
+  "Stand". The robe is weighted to both legs and stretches into a wide, flat skirt in the spread-legged stance
+  (contact sheets of Anara, 3487, 250079, 250083, 250085, 256477); the log says `Pose: Robe - bleibt bei Stand`.
+- **Rule `STAND_POSE_MODELS`:** like `BIND_POSE_MODELS`, by M2 FileDataID with a reason: a creature model that
+  looks worse in its ready stance (lifting off, bending, restless outline) stays in "Stand". Empty after the check
+  of 2026-12-17: every creature with a ready stance looked at least as good, the others have none and stay in
+  "Stand" anyway.
+- **Weapons are not drawn:** the client data does not name them. `NPCModelItemSlotDisplayInfo` only has the slots
+  0–10 (armour, cape) and `CreatureDisplayInfoExtra` has no weapon fields; a creature's weapons are server data
+  (its equipment template), visible on Wowhead but not in the client tables. Guessing them is not allowed, so the
+  hands stay empty and the pose stays ReadyUnarmed.
+- **Not evaluated:** `ComponentModelFileData.RaceBitSelection`; the files are chosen by race and gender only. An
+  item without a fitting file is left out with a note in the log (`Anbauteil: …`).
+
+Known limits of the renderer:
+
+- **Three NPCs fail:** Wild Spirit 256654 and Crushing Waters 268428 have no visible height, and the Boulder
+  263934 has height 0.
+- **Very large heights:** some models report very large heights (Nythus 36.4 yd, Onyxia 24.3 yd in the stand
+  pose; 71.6 and 35.7 yd in the bind pose with spread wings). The stage caps the shown height (`stage3d.ts`).
 
 ## Tests
 
@@ -136,6 +250,14 @@ The treant is not in the catalog; the stage adds it once it lists adds.
   rasterizer with a unit cube (directions, frame, foot point, alpha test, downsampling), the build steps without
   client or network, the `meta.json` contract with the store (cube on the ground and floating through
   `renderAll` → `metaFor` → `parseMeta`), and `upload.test.js` with a mocked `fetch` (login, headers, order,
-  error texts, cookie and CSRF token never in the output).
+  error texts, cookie and CSRF token never in the output). `humanoid.test.js` runs the humanoid chain on
+  hand-built table rows (chosen elements, geoset variants, gear order, texture targets, HD bake first).
+  `pose.test.js` covers the pure math of the stand pose: unpacking quaternions, the bone matrix chain (pivot,
+  parent, scale), skinning a vertex with several weights, picking the stand sequence and reading keyframes inline
+  and from an `.anim`; `build.test.js` checks `standPose` (inline, `.anim`, the bind-pose reasons, ready before
+  stand and `STAND_POSE_MODELS`), `poseKind` (robes stay in stand), `mergeMeshes` and `meta.pose`.
+  `attach.test.js` covers the worn items on hand-built rows: sequence order, the model and texture per race, sex
+  and shoulder side, which item goes to which point, the helm's hidden geoset groups and the attachment transform;
+  `m2.test.js` reads attachment points (and a header too short for them).
 - `test/stores/raidplan/raidplanModelStore.test.js`, `test/web/apiRoutes/raidplan/raidplanModels.test.js`, the
   `rp-model` cases of `pageRoutes.test.js` and `serverRoutes.test.js`.

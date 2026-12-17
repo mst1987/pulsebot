@@ -5,6 +5,7 @@ const path = require("path");
 const build = require("../../../scripts/forever-models/build");
 const { ENCOUNTERS, NPCS } = require("../../../scripts/forever-models/creatures");
 const png = require("../../../scripts/lib/png");
+const pose = require("../../../scripts/forever-models/pose");
 const { renderAll } = require("../../../scripts/forever-models/raster");
 const { parseMeta } = require("../../../src/stores/raidplan/raidplanModelStore");
 const { tempStoreFile } = require("../../helpers/tempStore");
@@ -32,6 +33,13 @@ describe("parseArgs", () => {
         expect(() => parseArgs(["--display", "1", "--height", "31"])).toThrow("32 bis 4096");
         expect(() => parseArgs(["--display", "1", "--height", "4097"])).toThrow("32 bis 4096");
         expect(() => parseArgs(["--display", "1", "--height", "0"])).toThrow("32 bis 4096");
+    });
+
+    it("poses in the combat stance unless --pose stand or bind is given", () => {
+        expect(parseArgs(["--display", "1"]).pose).toBe("ready");
+        expect(parseArgs(["--display", "1", "--pose", "stand"]).pose).toBe("stand");
+        expect(parseArgs(["--display", "1", "--pose", "bind"]).pose).toBe("bind");
+        expect(() => parseArgs(["--display", "1", "--pose", "walk"])).toThrow("--pose erwartet ready, stand oder bind");
     });
 
     it.each([[["--foo", "1"]], [["--npc"]], [["npc", "1"]], [["--toString", "1"]]])("rejects %j", (argv) => {
@@ -64,16 +72,34 @@ describe("resolveTarget", () => {
     it("knows Bandalar and his treant with sources", () => {
         expect(ENCOUNTERS[3337].npc).toBe(249790);
         for (const npc of Object.values(NPCS)) expect(npc.source).toEqual(expect.any(String));
+    });
+
+    it("every encounter names a boss with a display, every NPC carries a whole display id", () => {
+        for (const [id, enc] of Object.entries(ENCOUNTERS)) {
+            expect(NPCS[enc.npc]).toBeDefined();
+            expect(Number.isInteger(NPCS[enc.npc].display)).toBe(true);
+            expect(() => resolveTarget({ encounter: id })).not.toThrow();
+        }
+        for (const npc of Object.values(NPCS)) expect(Number.isInteger(npc.display) && npc.display > 0).toBe(true);
+        // the treant of Bandalar's Force of Nature and the Hyjal boss Bandalar have their own displays now
+        expect(resolveTarget({ npc: "249823" })).toMatchObject({ key: "mob-249823", display: 136080, standIn: false });
+        expect(resolveTarget({ encounter: "3337" })).toMatchObject({ key: "boss-3337", display: 136071, standIn: false });
+        // displays that look like placeholders stay out
+        for (const doubtful of [267629, 259905, 259906]) expect(NPCS[doubtful]).toBeUndefined();
         expect(resolveTarget({ encounter: "3337", display: "150" })).toMatchObject({ key: "boss-3337", npc: 249790, standIn: true });
     });
 });
 
 describe("rowsById and modelOf", () => {
-    const displays = rowsById("ID,ModelID,CreatureModelScale,TextureVariationFileDataID_0,TextureVariationFileDataID_1,TextureVariationFileDataID_2\n150,25,1.5,124671,0,0\n151,99,0,0,0,0\n");
+    const displays = rowsById("ID,ModelID,CreatureModelScale,ExtendedDisplayInfoID,TextureVariationFileDataID_0,TextureVariationFileDataID_1,TextureVariationFileDataID_2\n150,25,1.5,0,124671,0,0\n151,99,0,0,0,0,0\n152,25,1,161562,0,0,0\n");
     const models = rowsById("ID,FileDataID,ModelScale\n25,124670,2\n");
 
     it("follows display -> model -> M2 file", () => {
-        expect(modelOf(150, displays, models)).toEqual({ modelId: 25, fdid: 124670, displayScale: 1.5, modelScale: 2, skins: [124671, 0, 0] });
+        expect(modelOf(150, displays, models)).toEqual({ modelId: 25, fdid: 124670, displayScale: 1.5, modelScale: 2, skins: [124671, 0, 0], extraId: 0 });
+    });
+
+    it("names the extra display info of a humanoid NPC", () => {
+        expect(modelOf(152, displays, models).extraId).toBe(161562);
     });
 
     it("names the missing link", () => {
@@ -92,6 +118,14 @@ describe("textureFdid", () => {
         expect(textureFdid(m2, 2, [21, 22, 0])).toBe(0);
         expect(textureFdid(m2, 3, [21, 22, 23])).toBe(0);
         expect(textureFdid(m2, 9, [21, 22, 23])).toBe(0);
+    });
+
+    it("takes a humanoid's texture by type, but never over the model's own file", () => {
+        const overrides = { 0: 99, 2: 31, 11: 32 };
+        expect(textureFdid(m2, 0, [21, 22, 23], overrides)).toBe(11);
+        expect(textureFdid(m2, 3, [21, 22, 23], overrides)).toBe(31);
+        expect(textureFdid(m2, 1, [21, 22, 23], overrides)).toBe(32);
+        expect(textureFdid(m2, 2, [21, 22, 23], overrides)).toBe(23);
     });
 });
 
@@ -139,6 +173,15 @@ describe("buildMesh and meshHeight", () => {
         expect(textures).toEqual([500]);
         expect(mesh.draws[1].texture).toBeNull();
     });
+
+    it("draws exactly the given geosets with the humanoid's textures", () => {
+        const { m2, skin } = model();
+        const { mesh, textures } = buildMesh(m2, skin, [0, 0, 0], (fdid) => ({ fdid }), { geosets: new Set([0, 102]), textures: { 11: 700 } });
+        expect(textures).toEqual([500, 700]);
+        expect(mesh.draws.map((d) => [...d.triangles])).toEqual([[0, 1, 2], [0, 1, 2], [0, 2, 3]]);
+        expect(mesh.draws[1].texture).toEqual({ fdid: 700 });
+        expect(meshHeight(mesh)).toBe(5);
+    });
 });
 
 describe("metaFor and writeSprites", () => {
@@ -162,6 +205,13 @@ describe("metaFor and writeSprites", () => {
             pxPerYard: 77.113,
             build: "1.60.1.71427",
         });
+    });
+
+    it("names the pose, bind when none is given", () => {
+        expect(meta.pose).toBe("bind");
+        const posed = metaFor({ target, model: { modelId: 141, fdid: 123756, displayScale: 0.65, modelScale: 1 }, rendered, mesh, textures: [], skipped: 0, build: "1", pose: "stand 0.0" });
+        expect(posed.pose).toBe("stand 0.0");
+        expect(parseMeta(JSON.stringify(posed))).not.toBeNull();
     });
 
     it("writes eight PNGs and meta.json under the key", () => {
@@ -215,5 +265,133 @@ describe("meta.json contract with the store", () => {
         expect(parseMeta(JSON.stringify(meta))).not.toBeNull();
         expect(meta.foot.y).toBeLessThanOrEqual(meta.size.height);
         expect(meta.height).toBe(lift + 1);
+    });
+});
+
+/**
+ * An M2 with one Stand sequence (inline or in an external .anim) and one bone whose translation lifts it by 2 along z;
+ * one vertex at (1, 0, 0) fully weighted to that bone.
+ */
+function standModel({ external = false, skeletonFdid = 0, sequenceId = 0 } = {}) {
+    const sequences = 216;
+    const bones = sequences + pose.SEQUENCE_SIZE;
+    const data = bones + pose.BONE_SIZE;
+    const md20 = Buffer.alloc(data + 64);
+    md20.write("MD20", 0, "latin1");
+    md20.writeUInt32LE(1, 28);
+    md20.writeUInt32LE(sequences, 32);
+    md20.writeUInt32LE(1, 44);
+    md20.writeUInt32LE(bones, 48);
+    md20.writeUInt16LE(sequenceId, sequences);
+    md20.writeUInt32LE(1000, sequences + 4);
+    md20.writeUInt32LE(external ? 0 : pose.SEQ_INLINE, sequences + 12);
+    md20.writeInt16LE(-1, bones + 8); // parent
+    const tr = bones + 16; // translation: one sub array with one vec3
+    md20.writeInt16LE(-1, tr + 2);
+    md20.writeUInt32LE(1, tr + 12);
+    md20.writeUInt32LE(data, tr + 16);
+    md20.writeUInt32LE(1, data);
+    md20.writeUInt32LE(data + 8, data + 4);
+    const keyframes = external ? Buffer.alloc(md20.length) : md20;
+    [0, 0, 2].forEach((f, k) => keyframes.writeFloatLE(f, data + 8 + k * 4));
+    md20.writeInt16LE(-1, bones + 36 + 2); // rotation: no keyframes
+    md20.writeInt16LE(-1, bones + 56 + 2); // scale: no keyframes
+    return {
+        m2: {
+            md20,
+            skeletonFdid,
+            animFiles: external ? [{ id: 0, sub: 0, fdid: 777 }] : [],
+            vertices: {
+                position: new Float32Array([1, 0, 0]),
+                normal: new Float32Array([0, 0, 1]),
+                boneWeights: Uint8Array.from([255, 0, 0, 0]),
+                boneIndices: Uint8Array.from([0, 0, 0, 0]),
+            },
+        },
+        anim: keyframes,
+    };
+}
+
+describe("animData", () => {
+    it("takes the AFM2 chunk of a chunked .anim and a pre-Legion .anim as a whole", () => {
+        const body = Buffer.from([1, 2, 3]);
+        const head = Buffer.alloc(8);
+        head.write("AFM2", 0, "latin1");
+        head.writeUInt32LE(body.length, 4);
+        expect([...build.animData(Buffer.concat([head, body]))]).toEqual([1, 2, 3]);
+        const raw = Buffer.from([9, 9, 9, 9, 9]);
+        expect(build.animData(raw)).toBe(raw);
+    });
+});
+
+describe("standPose", () => {
+    const none = () => null;
+
+    it("skins the vertices with the first frame of an inline Stand", () => {
+        const posed = build.standPose(standModel().m2, none, 1);
+        expect(posed).toMatchObject({ sequence: "0.0", source: "m2" });
+        expect([...posed.position]).toEqual([1, 0, 2]);
+        expect([...posed.normal]).toEqual([0, 0, 1]);
+    });
+
+    it("reads the keyframes of an external Stand from its .anim", () => {
+        const { m2, anim } = standModel({ external: true });
+        const posed = build.standPose(m2, (fdid) => (fdid === 777 ? anim : null), 1);
+        expect(posed).toMatchObject({ sequence: "0.0", source: "anim 777" });
+        expect([...posed.position]).toEqual([1, 0, 2]);
+        expect(build.standPose(m2, none, 1).reason).toContain(".anim 777");
+    });
+
+    it("keeps the bind pose for listed models, .skel skeletons and models without a stand animation", () => {
+        const [fdid, reason] = [...build.BIND_POSE_MODELS][0];
+        expect(build.standPose(standModel().m2, none, fdid)).toEqual({ reason });
+        expect(build.standPose(standModel({ skeletonFdid: 9001 }).m2, none, 1).reason).toContain("9001");
+        expect(build.standPose(standModel({ sequenceId: 4 }).m2, none, 1)).toEqual({ reason: "keine Steh-Animation" });
+        expect(build.standPose(standModel({ sequenceId: 25 }).m2, none, 1).sequence).toBe("25.0");
+    });
+
+    it("takes ReadyUnarmed in the combat pose, Stand when the model has none or is listed", () => {
+        expect(build.standPose(standModel({ sequenceId: 25 }).m2, none, 1, "ready").sequence).toBe("25.0");
+        expect(build.standPose(standModel().m2, none, 1, "ready").sequence).toBe("0.0");
+        expect(build.standPose(standModel({ sequenceId: 4 }).m2, none, 1, "ready")).toEqual({ reason: "keine Steh-Animation" });
+        build.STAND_POSE_MODELS.set(4242, "test");
+        try {
+            // Listed: the stand order, which still falls back to a ready stance when Stand is missing.
+            expect(build.standPose(standModel({ sequenceId: 25 }).m2, none, 4242, "ready").sequence).toBe("25.0");
+        } finally {
+            build.STAND_POSE_MODELS.delete(4242);
+        }
+    });
+});
+
+describe("poseKind", () => {
+    it("keeps the requested pose, except ready for a robed humanoid, which stays in stand", () => {
+        expect(build.poseKind("ready", null)).toBe("ready");
+        expect(build.poseKind("ready", { robe: false })).toBe("ready");
+        expect(build.poseKind("ready", { robe: true })).toBe("stand");
+        expect(build.poseKind("bind", { robe: true })).toBe("bind");
+        expect(build.poseKind("stand", { robe: true })).toBe("stand");
+    });
+});
+
+describe("mergeMeshes", () => {
+    const mesh = (n, tex) => ({
+        position: new Float32Array(n * 3).fill(n),
+        normal: new Float32Array(n * 3),
+        uv: new Float32Array(n * 2),
+        draws: [{ texture: tex, triangles: Uint32Array.from([0, 1, n - 1]) }],
+    });
+
+    it("returns a single mesh as it is", () => {
+        const one = mesh(3, 1);
+        expect(build.mergeMeshes([one])).toBe(one);
+    });
+
+    it("puts the vertex lists end to end and shifts the triangle indices", () => {
+        const out = build.mergeMeshes([mesh(3, 1), mesh(2, 2)]);
+        expect(out.position.length).toBe(15);
+        expect(out.uv.length).toBe(10);
+        expect([...out.position.slice(9)]).toEqual([2, 2, 2, 2, 2, 2]);
+        expect(out.draws.map((d) => [d.texture, [...d.triangles]])).toEqual([[1, [0, 1, 2]], [2, [3, 4, 4]]]);
     });
 });

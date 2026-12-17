@@ -18,9 +18,12 @@ const { readAdb } = require("../forever-items/adb");
 const { toObjs } = require("../forever-items/csv");
 const sources = require("../forever-items/sources");
 const png = require("../lib/png");
-const { parseM2, parseSkin, pickGeosets, BLEND } = require("./m2");
+const { parseM2, parseSkin, readChunks, pickGeosets, BLEND } = require("./m2");
+const pose = require("./pose");
 const { renderAll, DIRECTIONS, ELEVATION } = require("./raster");
 const { ENCOUNTERS, NPCS } = require("./creatures");
+const humanoid = require("./humanoid");
+const attach = require("./attach");
 const { parseMeta } = require("../../src/stores/raidplan/raidplanModelStore");
 
 const ROOT = path.resolve(__dirname, "../..");
@@ -43,8 +46,9 @@ const DEFAULTS = {
     flavor: "_forever_",
     build: "", // wago build of the CSVs; empty = the client's build, looked up in the wago build list
     height: String(HEIGHT),
+    pose: "ready", // ready = first frame of the combat stance (ReadyUnarmed), stand = of Stand, bind = the stored bind pose
 };
-const USAGE = "Aufruf: node scripts/forever-models/build.js (--encounter <WCL-Encounter> | --npc <NPC-ID> | --display <Display-ID>) [--display <Display-ID>] [--out <ordner>] [--client <WoW-Ordner>] [--product wowf] [--flavor _forever_] [--build <version>] [--height <32-4096, Standard 256>]";
+const USAGE = "Aufruf: node scripts/forever-models/build.js (--encounter <WCL-Encounter> | --npc <NPC-ID> | --display <Display-ID>) [--display <Display-ID>] [--out <ordner>] [--client <WoW-Ordner>] [--product wowf] [--flavor _forever_] [--build <version>] [--height <32-4096, Standard 256>] [--pose ready|stand|bind]";
 
 function parseArgs(argv) {
     const opts = { ...DEFAULTS };
@@ -56,6 +60,7 @@ function parseArgs(argv) {
     for (const k of ["npc", "display", "encounter", "height"]) {
         if (opts[k] !== "" && !/^\d{1,9}$/.test(opts[k])) throw new Error(`--${k} erwartet eine Zahl, nicht "${opts[k]}".`);
     }
+    if (!["ready", "stand", "bind"].includes(opts.pose)) throw new Error(`--pose erwartet ready, stand oder bind, nicht "${opts.pose}".`);
     const height = Number(opts.height);
     if (height < HEIGHT_RANGE[0] || height > HEIGHT_RANGE[1]) throw new Error(`--height erwartet ${HEIGHT_RANGE[0]} bis ${HEIGHT_RANGE[1]} px, nicht ${opts.height}.`);
     if (opts.encounter && opts.npc) throw new Error(`--encounter und --npc schließen sich aus.\n${USAGE}`);
@@ -94,7 +99,7 @@ function rowsById(text) {
     return out;
 }
 
-/** Display + model data of `displayId`: `{ modelId, fdid, displayScale, modelScale, skins: [fdid x 3] }`. */
+/** Display + model data of `displayId`: `{ modelId, fdid, displayScale, modelScale, skins: [fdid x 3], extraId }` (extraId > 0 = humanoid NPC). */
 function modelOf(displayId, displays, models) {
     const d = displays.get(displayId);
     if (!d) throw new Error(`CreatureDisplayInfo ${displayId} gibt es in diesem Build nicht.`);
@@ -107,24 +112,30 @@ function modelOf(displayId, displays, models) {
         displayScale: Number(d.CreatureModelScale) || 1,
         modelScale: Number(m.ModelScale) || 1,
         skins: [0, 1, 2].map((i) => Number(d[`TextureVariationFileDataID_${i}`]) || 0),
+        extraId: Number(d.ExtendedDisplayInfoID) || 0,
     };
 }
 
-/** FileDataID of texture `index` of the model: its own file, or the display's skin for types 11-13. */
-function textureFdid(m2, index, skins) {
+/**
+ * FileDataID of texture `index` of the model: its own file, the display's skin for types 11-13, or for a humanoid NPC
+ * the texture of its type from `overrides` (`{ [type]: fdid }`, humanoid.js: baked body, hair, cape).
+ */
+function textureFdid(m2, index, skins, overrides = {}) {
     const tex = m2.textures[index];
     if (!tex) return 0;
     if (tex.type === 0) return tex.fdid;
+    if (Object.hasOwn(overrides, tex.type)) return overrides[tex.type];
     return Object.hasOwn(SKIN_TYPES, tex.type) ? skins[SKIN_TYPES[tex.type]] || 0 : 0;
 }
 
 /**
  * The mesh for the rasterizer from the parsed model and skin. `loadTexture(fdid)` returns a decoded image or null.
  * Additive and modulating materials (glows, shadows) are left out: a still picture with alpha test cannot show them.
- * Returns `{ mesh, textures: [fdid], skipped: number }`.
+ * `geosets` (Set of section ids) draws exactly those instead of the first variant per group; `textures` overrides
+ * textures by type (see textureFdid). Returns `{ mesh, textures: [fdid], skipped: number }`.
  */
-function buildMesh(m2, skin, skins, loadTexture) {
-    const keep = pickGeosets(skin.sections);
+function buildMesh(m2, skin, skins, loadTexture, { geosets = null, textures: overrides = {} } = {}) {
+    const keep = pickGeosets(skin.sections, geosets);
     const draws = [];
     const used = new Set();
     let skipped = 0;
@@ -136,7 +147,7 @@ function buildMesh(m2, skin, skins, loadTexture) {
             continue;
         }
         const section = skin.sections[batch.section];
-        const fdid = textureFdid(m2, m2.textureCombos[batch.textureCombo], skins);
+        const fdid = textureFdid(m2, m2.textureCombos[batch.textureCombo], skins, overrides);
         if (fdid) used.add(fdid);
         draws.push({
             triangles: skin.triangles.subarray(section.indexStart, section.indexStart + section.indexCount),
@@ -146,6 +157,22 @@ function buildMesh(m2, skin, skins, loadTexture) {
     }
     const v = m2.vertices;
     return { mesh: { position: v.position, normal: v.normal, uv: v.uv, draws }, textures: [...used], skipped };
+}
+
+/** One mesh from several (body and worn items): vertex lists end to end, triangle indices shifted. */
+function mergeMeshes(meshes) {
+    if (meshes.length === 1) return meshes[0];
+    const count = meshes.reduce((n, m) => n + m.position.length / 3, 0);
+    const out = { position: new Float32Array(count * 3), normal: new Float32Array(count * 3), uv: new Float32Array(count * 2), draws: [] };
+    let base = 0;
+    for (const m of meshes) {
+        out.position.set(m.position, base * 3);
+        out.normal.set(m.normal, base * 3);
+        out.uv.set(m.uv, base * 2);
+        for (const d of m.draws) out.draws.push({ ...d, triangles: Uint32Array.from(d.triangles, (i) => i + base) });
+        base += m.position.length / 3;
+    }
+    return out;
 }
 
 /** Height of the drawn vertices above the feet (model units): max Z of every vertex a draw uses, floor at 0. */
@@ -158,7 +185,7 @@ function meshHeight(mesh) {
 const round = (n, digits = 3) => Math.round(n * 10 ** digits) / 10 ** digits;
 
 /** meta.json of a rendered sprite set. */
-function metaFor({ target, model, rendered, mesh, textures, skipped, build }) {
+function metaFor({ target, model, rendered, mesh, textures, skipped, build, pose: posed = "bind" }) {
     const scale = model.displayScale * model.modelScale;
     const { frame } = rendered;
     return {
@@ -172,6 +199,7 @@ function metaFor({ target, model, rendered, mesh, textures, skipped, build }) {
         model: { id: model.modelId, fdid: model.fdid },
         textures,
         skippedBatches: skipped,
+        pose: posed, // "bind" or "<ready|stand> <AnimationData id>.<sub id>"
         scale: round(scale, 4),
         height: round(meshHeight(mesh) * scale, 2), // yards: model units (= yards) x display scale x model scale
         dirs: DIRECTIONS,
@@ -225,6 +253,116 @@ function readOrThrow(casc, fdid, keys, what) {
     return file.data;
 }
 
+// Stand-like animations (AnimationData ids) to pose from when a model has no "Stand" (0): ReadyUnarmed, Ready1H,
+// Ready2H, Ready2HL. Death, spell or walk cycles would show the figure mid-movement, so they are never used.
+const STAND_FALLBACK = [25, 26, 27, 28];
+
+// Models (by M2 FileDataID) that stay in "Stand" although they have a combat stance (ReadyUnarmed). Same rule as
+// BIND_POSE_MODELS: the before/after contact sheet decides, every entry names its reason.
+const STAND_POSE_MODELS = new Map([]);
+
+// Models (by M2 FileDataID) that keep the bind pose although they have a stand animation. The rule from #1191: a
+// model is only posed when the before/after contact sheet shows it at least as good as in the bind pose; a model that
+// gets worse stays here, with the reason. Checked 2026-12-17 against all 44 sets.
+const BIND_POSE_MODELS = new Map([
+    // Old Gloomlurker, Foglurker and Mist-Forgotten Horror share this M2. In "Stand" the loose seaweed tufts drop
+    // flat onto the ground around the feet as large separate patches, so the sprite reads as debris instead of one
+    // creature. The bind pose keeps them on the body.
+    [586057, "Gloomlurker-Modell: Seetang liegt in der Steh-Animation lose am Boden (Vergleich vorher/nachher)"],
+]);
+
+/** Keyframe bytes of an external .anim: the AFM2 chunk of a chunked file (Legion+), otherwise the whole file. */
+function animData(buf) {
+    const magic = buf.toString("latin1", 0, 4);
+    if (magic === "AFM2" || magic === "AFSA" || magic === "AFSB") return readChunks(buf).AFM2 || null;
+    return buf;
+}
+
+/**
+ * The model's vertices in its stand or combat pose: `{ position, normal, matrices, sequence, source }` (matrices = the
+ * posed bone matrices, for the attachments), or `{ reason }` when the bind pose has to stay (listed in
+ * BIND_POSE_MODELS, no stand sequence, keyframes in a .skel or a missing .anim). `kind` "ready" takes ReadyUnarmed
+ * first (Stand when the model lacks it or is listed in STAND_POSE_MODELS), "stand" takes Stand first.
+ * `readFile(fdid)` returns a Buffer or null; `modelFdid` is the M2's FileDataID.
+ */
+function standPose(m2, readFile, modelFdid, kind = "stand") {
+    if (BIND_POSE_MODELS.has(modelFdid)) return { reason: BIND_POSE_MODELS.get(modelFdid) };
+    if (m2.skeletonFdid) return { reason: `Skelett in eigener .skel-Datei (${m2.skeletonFdid}) - wird nicht gelesen` };
+    const sequences = pose.readSequences(m2.md20);
+    const ready = kind === "ready" && !STAND_POSE_MODELS.has(modelFdid);
+    const seq = ready ? attach.pickSequence(sequences, attach.POSE_ORDER.ready) : pose.pickStand(sequences, STAND_FALLBACK);
+    if (seq < 0) return { reason: "keine Steh-Animation" };
+    const { id, sub, flags } = sequences[seq];
+    let anim = null;
+    let source = "m2";
+    if (!(flags & pose.SEQ_INLINE)) {
+        const file = m2.animFiles.find((a) => a.id === id && a.sub === sub);
+        const buf = file && readFile(file.fdid);
+        anim = buf && animData(buf);
+        if (!anim) return { reason: `Keyframes von Animation ${id}.${sub} fehlen (.anim ${file ? file.fdid : "nicht genannt"})` };
+        source = `anim ${file.fdid}`;
+    }
+    const matrices = pose.boneMatrices(pose.readBones(m2.md20, seq, anim));
+    const v = m2.vertices;
+    const skinned = pose.skinVertices(v, v.boneIndices, v.boneWeights, matrices);
+    return { ...skinned, matrices, sequence: `${id}.${sub}`, source };
+}
+
+/** The pose to build: "ready" falls back to "stand" for a humanoid NPC in a robe (humanoid.wearsRobe). */
+function poseKind(requested, npc) {
+    return requested === "ready" && npc && npc.robe ? "stand" : requested;
+}
+
+/**
+ * Meshes of the items a humanoid NPC wears (attach.js): per item the M2 for its race and sex with its first .skin and
+ * texture, placed at the attachment point of the (posed) character model. `matrices` = posed bone matrices, null =
+ * bind pose. `rows` = parsed CSVs of humanoid.TABLES and attach.TABLES. Returns `{ meshes, textures: [fdid], skipped,
+ * notes: [text] }`; an item that cannot be placed is left out with a note.
+ */
+function wornItems({ npc, rows, m2, matrices, readFile, loadTexture }) {
+    const displays = humanoid.byId(rows.ItemDisplayInfo);
+    const items = npc.items.map((i) => ({ slot: i.slot, display: displays.get(i.displayId) || null }));
+    const modelFiles = humanoid.groupBy(rows.ModelFileData, "ModelResourcesID");
+    const modelComps = humanoid.byId(rows.ComponentModelFileData);
+    const textureFiles = humanoid.groupBy(rows.TextureFileData, "MaterialResourcesID");
+    const textureComps = humanoid.byId(rows.ComponentTextureFileData);
+    const points = new Map();
+    for (const a of m2.attachments || []) if (!points.has(a.id)) points.set(a.id, a);
+    const out = { meshes: [], textures: [], skipped: 0, notes: [] };
+    for (const item of attach.itemAttachments(items)) {
+        const what = `Slot ${item.slot} an Punkt ${item.attachment}`;
+        const point = points.get(item.attachment);
+        if (!point) {
+            out.notes.push(`${what}: Modell hat den Anbaupunkt nicht`);
+            continue;
+        }
+        const who = { race: npc.race, sex: npc.sex, position: item.position };
+        const fdid = attach.itemModelFdid(item.resourceId, who, modelFiles, modelComps);
+        const buf = fdid ? readFile(fdid) : null;
+        if (!buf) {
+            out.notes.push(`${what}: kein Modell für Rasse ${npc.race}/Geschlecht ${npc.sex} (Ressource ${item.resourceId}${fdid ? `, Datei ${fdid} fehlt` : ""})`);
+            continue;
+        }
+        const im = parseM2(buf);
+        const skinBuf = im.skinFdids.length ? readFile(im.skinFdids[0]) : null;
+        if (!skinBuf) {
+            out.notes.push(`${what}: Modell ${fdid} ohne .skin`);
+            continue;
+        }
+        const iskin = parseSkin(skinBuf, im.vertices.count);
+        const placed = attach.transformVertices(im.vertices, attach.attachmentMatrix(point, matrices));
+        im.vertices.position = placed.position;
+        im.vertices.normal = placed.normal;
+        const tex = attach.itemTextureFdid(item.materialId, { race: npc.race, sex: npc.sex }, textureFiles, textureComps);
+        const built = buildMesh(im, iskin, [0, 0, 0], loadTexture, { textures: tex ? { ...npc.textures, 2: tex } : npc.textures });
+        out.meshes.push(built.mesh);
+        out.textures.push(...built.textures);
+        out.skipped += built.skipped;
+        out.notes.push(`${what}: Modell ${fdid}, Textur ${tex || "-"}`);
+    }
+    return out;
+}
+
 async function main(argv = process.argv.slice(2), { log = console.log, fetchImpl = fetch, cacheDir = CACHE_DIR } = {}) {
     const opts = parseArgs(argv);
     const target = resolveTarget(opts);
@@ -241,6 +379,34 @@ async function main(argv = process.argv.slice(2), { log = console.log, fetchImpl
         const m2 = parseM2(readOrThrow(casc, model.fdid, keys, "Modell"));
         if (!m2.skinFdids.length) throw new Error(`Modell ${model.fdid} nennt keine .skin-Datei.`);
         const skin = parseSkin(readOrThrow(casc, m2.skinFdids[0], keys, "Skin"), m2.vertices.count);
+        const readFile = (fdid) => {
+            const file = casc.readFile(fdid, { keys });
+            return file ? file.data : null;
+        };
+        let npc = null;
+        let rows = null;
+        if (model.extraId) {
+            const names = [...humanoid.TABLES, ...attach.TABLES];
+            const tables = await sources.fetchCsvs(names, build, cacheDir, fetchImpl, log);
+            rows = Object.fromEntries(names.map((name) => [name, toObjs(tables.get(name))]));
+            npc = humanoid.humanoidOf(model.extraId, rows);
+            if (!npc) throw new Error(`CreatureDisplayInfoExtra ${model.extraId} (aus Display ${target.display}) gibt es in diesem Build nicht.`);
+        }
+        const kind = poseKind(opts.pose, npc);
+        if (kind !== opts.pose) log("Pose: Robe - bleibt bei Stand");
+        let poseName = "bind";
+        let matrices = null;
+        if (kind !== "bind") {
+            const posed = standPose(m2, readFile, model.fdid, kind);
+            if (posed.reason) log(`Bind-Pose: ${posed.reason}`);
+            else {
+                m2.vertices.position = posed.position;
+                m2.vertices.normal = posed.normal;
+                matrices = posed.matrices;
+                poseName = `${kind} ${posed.sequence}`;
+                log(`Pose: Animation ${posed.sequence} aus ${posed.source}`);
+            }
+        }
         const cache = new Map();
         const loadTexture = (fdid) => {
             if (!cache.has(fdid)) {
@@ -250,9 +416,24 @@ async function main(argv = process.argv.slice(2), { log = console.log, fetchImpl
             }
             return cache.get(fdid);
         };
-        const { mesh, textures, skipped } = buildMesh(m2, skin, model.skins, loadTexture);
+        let look = {};
+        let worn = { meshes: [], textures: [], skipped: 0 };
+        if (npc) {
+            const sectionIds = skin.sections.map((s) => s.id);
+            const helm = npc.items.find((i) => i.slot === humanoid.SLOT.HEAD);
+            const helmRow = helm ? humanoid.byId(rows.ItemDisplayInfo).get(helm.displayId) || null : null;
+            const hidden = attach.helmetHiddenGroups(helmRow, npc.race, npc.sex, rows.HelmetGeosetData);
+            look = { geosets: attach.hideGroups(npc.geosets(sectionIds), hidden, sectionIds), textures: npc.textures };
+            log(`Menschenähnlich: Extra ${npc.extraId}, Rasse ${npc.race}, Geschlecht ${npc.sex}, Texturen ${JSON.stringify(npc.textures)}${hidden.length ? `, Helm blendet Gruppen ${hidden.join("/")} aus` : ""}`);
+            worn = wornItems({ npc, rows, m2, matrices, readFile, loadTexture });
+            for (const note of worn.notes) log(`Anbauteil: ${note}`);
+        }
+        const body = buildMesh(m2, skin, model.skins, loadTexture, look);
+        const mesh = mergeMeshes([body.mesh, ...worn.meshes]);
+        const textures = [...new Set([...body.textures, ...worn.textures])];
+        const skipped = body.skipped + worn.skipped;
         const rendered = renderAll(mesh, { height: Number(opts.height) });
-        const meta = metaFor({ target, model, rendered, mesh, textures, skipped, build });
+        const meta = metaFor({ target, model, rendered, mesh, textures, skipped, build, pose: poseName });
         const dir = writeSprites(opts.out, meta, rendered.images);
         log(`${DIRECTIONS} Bilder ${meta.size.width}x${meta.size.height} px, Fußpunkt (${meta.foot.x}, ${meta.foot.y}), Höhe ${meta.height} yd -> ${dir}`);
         return meta;
@@ -268,4 +449,5 @@ if (require.main === module) {
     });
 }
 
-module.exports = { OUT_DIR, HEIGHT_RANGE, parseArgs, resolveTarget, rowsById, modelOf, textureFdid, buildMesh, meshHeight, metaFor, writeSprites, main, SKIN_TYPES };
+module.exports = { OUT_DIR, HEIGHT_RANGE, parseArgs, resolveTarget, rowsById, modelOf, textureFdid, buildMesh, meshHeight, metaFor, writeSprites, main, SKIN_TYPES,
+    STAND_FALLBACK, BIND_POSE_MODELS, STAND_POSE_MODELS, animData, standPose, poseKind, mergeMeshes, wornItems };
