@@ -1,15 +1,19 @@
-// The oblique view of a board (epic #1188, stage 1): ONE fixed camera 35 degrees above the floor, the floor tilted by 55 degrees. Orthographic:
-// the floor is only squashed vertically (cos 55) and the frame is exactly as high as the squashed floor (no empty band on top). Zones, lines and
+// The oblique view of a board (epic #1188, stage 1): ONE fixed camera 45 degrees above the floor, the floor tilted by 45 degrees. Orthographic:
+// the floor is only squashed vertically (cos 45) and the frame is exactly as high as the squashed floor (no empty band on top). Zones, lines and
 // marks lie flat on the floor; players, bosses and adds stand on their floor point (billboards). Because the projection is a plain scale of the
 // canvas, the existing screen -> board mapping (fractions of the canvas' screen rect) stays the exact inverse — drag, draw, rubber band, context
 // menu and grips need no second code path. Written with function declarations and one-line signatures only.
 
 import { angleTo, NPC_KEY, portraitUrl } from "./facing";
 
-/** The tilt of the floor in degrees (the camera looks 35 degrees down onto it). */
-export const TILT_DEG = 55;
+/**
+ * The tilt of the floor in degrees (the camera looks 45 degrees down onto it). Was 55 until 17.12.2026: the map kept only 57 % of its height
+ * and read as a thin strip; 45 keeps 71 %. The model sprites are rendered from 35 degrees (scripts/forever-models/raster.js ELEVATION), seen
+ * a little flatter than the floor - hardly visible at their size.
+ */
+export const TILT_DEG = 45;
 
-/** The vertical squash of the floor: cos 55 degrees. */
+/** The vertical squash of the floor: cos 45 degrees. */
 export const TILT_C = Math.cos((TILT_DEG * Math.PI) / 180);
 
 /**

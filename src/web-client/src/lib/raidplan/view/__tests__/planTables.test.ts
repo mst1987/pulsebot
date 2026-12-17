@@ -58,6 +58,12 @@ describe("group healing by group", () => {
         expect(r[1].healers).toEqual([]);
         expect(r[3].members).toEqual([]);
     });
+    it("shows no empty group above the lineup and the named groups (a raid of four groups has no Gruppe 5)", () => {
+        const four = { ...gctx, players: new Map([["h1", pl("h1", 1)], ["h2", pl("h2", 2)], ["m1", pl("m1", 3)], ["m4", pl("m4", 4)]]) };
+        const a = [row("h", "heal", ["slot:healer:1"], [{ kind: "group", ref: "1" }, { kind: "group", ref: "2" }])];
+        expect(tables.groupHealByGroup(a, four, 1).map((x) => x.group)).toEqual([1, 2, 3, 4]);
+        expect(tables.groupHealByGroup(a, { ...gctx, players: new Map() }, 1).map((x) => x.group)).toEqual([1, 2]);
+    });
     it("a healer with several groups is in several rows, each healer once per group, in the order of the rows", () => {
         const a = [row("h", "heal", ["slot:healer:1"], [{ kind: "group", ref: "1" }, { kind: "group", ref: "3" }]), row("i", "heal", ["slot:healer:2", "slot:healer:1"], [{ kind: "group", ref: "3" }])];
         const r = tables.groupHealByGroup(a, gctx, 3);
