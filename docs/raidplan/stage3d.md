@@ -1,6 +1,6 @@
 # Raid plan: the oblique view (#1188, stage 1)
 
-The board can be shown from above (as before) or **oblique**: the floor is tilted back by 55°, zones, lines and
+The board can be shown from above (as before) or **oblique**: the floor is tilted back by 45°, zones, lines and
 marks lie flat on it, and figures stand up from their floor point like billboards. It is one fixed view — no
 rotating, no free camera. The base formation of a section is the board; every tactic step can carry a scene that
 plays on it. The design follows variant A of the "Bühne" canvas.
@@ -9,8 +9,12 @@ plays on it. The design follows variant A of the "Bühne" canvas.
 
 All maths lives in `src/web-client/src/lib/raidplan/board/stage3d.ts` (Vitest: `__tests__/stage3d.test.ts`).
 
-- **Tilt:** `TILT_DEG = 55`, `TILT_C = cos 55° ≈ 0.574`. The canvas (`.rp-canvas`, reference width `REF_W = 700`)
-  is scaled `scale(s, s * c)`: the floor keeps its width and is squashed in depth.
+- **Tilt:** `TILT_DEG = 45`, `TILT_C = cos 45° ≈ 0.707`. The canvas (`.rp-canvas`, reference width `REF_W = 700`)
+  is scaled `scale(s, s * c)`: the floor keeps its width and is squashed in depth. Until 17.12.2026 it was 55°
+  (0.574): the map kept only 57 % of its height and read as a thin strip. Everything else (CSS via `--rp-tiltc` /
+  `--rp-tk`, clicks, grips) follows `TILT_C`, so the angle is this one constant. The model sprites stay rendered
+  from 35° (`scripts/forever-models/raster.js` `ELEVATION`), seen a little flatter than the floor; to match
+  exactly, set `ELEVATION = 90 - TILT_DEG`, render again and upload.
 - **Headroom:** `HEADROOM = 0` — the frame is exactly the squashed floor (`tiltAspect(ar) = ar / c`), so there is
   no dead strip above the far edge; a figure there may reach over the frame's top edge. The maths stays generic in
   the headroom. So that this overhang stays visible, the unzoomed tilted board clips only its sides and bottom

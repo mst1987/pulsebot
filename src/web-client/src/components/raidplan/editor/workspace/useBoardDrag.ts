@@ -38,7 +38,7 @@ export function useBoardDrag({ board, boardNow, edit, canWrite, multi, selectMod
 }) {
     const [drag, setDrag] = useState<Drag | null>(null);
     const dragRef = useRef<Drag | null>(null);
-    // turning and sizing grips measure on the floor: in the oblique view the screen's dy is the floor's dy squashed by cos 55 (stage3d.ts)
+    // turning and sizing grips measure on the floor: in the oblique view the screen's dy is the floor's dy squashed by TILT_C (stage3d.ts)
     const floorAngle = (c: { x: number; y: number }, px: number, py: number) => floorAngleOf(c, px, py, tilt);
 
     const dragging = drag !== null;

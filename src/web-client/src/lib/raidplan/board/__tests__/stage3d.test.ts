@@ -17,8 +17,9 @@ describe("oblique board projection", () => {
         expect(s3.tiltSizeFactor("figure")).toBeGreaterThan(s3.tiltSizeFactor("disc") * 1.5);
         expect(s3.tiltSizeFactor("flat")).toBe(1);
     });
-    it("squashes the floor by cos 55 degrees (generic in the headroom)", () => {
-        expect(s3.TILT_C).toBeCloseTo(0.5736, 4);
+    it("squashes the floor by cos 45 degrees (generic in the headroom)", () => {
+        expect(s3.TILT_DEG).toBe(45);
+        expect(s3.TILT_C).toBeCloseTo(0.7071, 4);
         expect(s3.projectFloor(0.3, 0).y).toBeCloseTo(s3.HEADROOM / (s3.HEADROOM + s3.TILT_C), 6);
         expect(s3.projectFloor(0.3, 1).y).toBeCloseTo(1, 6);
         expect(s3.projectFloor(0.3, 0.5).x).toBe(0.3);
@@ -53,7 +54,7 @@ describe("oblique board projection", () => {
     });
     it("measures a grip's angle on the floor in the oblique view, on the screen in the top view", () => {
         const c = { x: 100, y: 100 };
-        // a pointer 45 degrees down-right on the floor sits only cos 55 as far down on the screen
+        // a pointer 45 degrees down-right on the floor sits only cos 45 as far down on the screen
         const down = 50 * s3.TILT_C;
         const flat = s3.floorAngle(c, 150, 100 + down, false);
         const tilted = s3.floorAngle(c, 150, 100 + down, true);
@@ -283,7 +284,7 @@ describe("animation effects on the board", () => {
         expect(s3.screenAngle(0.1, 0.1, 1)).toBe(45);
         expect(s3.screenAngle(0.1, 0.1, 2)).toBe(27);
         // oblique: steeper ways lie flatter on the squeezed floor
-        expect(s3.screenAngle(0.1, 0.1, 1, s3.TILT_C)).toBe(30);
+        expect(s3.screenAngle(0.1, 0.1, 1, s3.TILT_C)).toBe(35);
         expect(s3.screenAngle(0, 1, 1.6, s3.TILT_C)).toBe(90);
     });
     it("auraSize: a quarter of the object, never under 10", () => {

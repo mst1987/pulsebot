@@ -302,7 +302,7 @@ export default function PlanBoard({
     // board's real width, so editor, template preview and read view look the same at any size (see lib/raidplan/board/boardScale.ts)
     const size = outer.w > 0 ? { w: REF_W, h: REF_W / ar } : { w: 0, h: 0 };
     // the canvas's size and pan/zoom as custom properties, read by .rp-canvas (#441)
-    // oblique (#1188): the floor is squashed by cos 55 below some headroom, a plain scale, so the screen -> board mapping stays exact
+    // oblique (#1188): the floor is squashed by cos 45 (TILT_C) below some headroom, a plain scale, so the screen -> board mapping stays exact
     const cs = canvasStyle(outer.w, outer.h, ar, view.z, view.ox, view.oy, tilt ? { c: TILT_C, head: HEADROOM } : undefined) as { width: number; height: number; transform: string; "--rp-k": string };
     const canvas = { "--rp-canvas-w": `${cs.width}px`, "--rp-canvas-h": `${cs.height}px`, "--rp-canvas-tf": cs.transform, "--rp-k": cs["--rp-k"] } as CSSProperties;
     const frameAr = frameAspect && frameAspect > 0 ? frameAspect : tilt ? tiltAspect(ar) : ar;
