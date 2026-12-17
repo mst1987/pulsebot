@@ -116,7 +116,7 @@ export default function ReadTables({ assignments, ctx, me, loggedIn, loginHref, 
     const tanks = useMemo(() => tankTable(assignments, ctx, (a) => split.modes[a.id] === "do"), [assignments, ctx, split]);
     /** how a row of a table concerns the visitor: his own task, or something that acts on him */
     const rowCls = (id: string) => (split.modes[id] === "do" ? "is-own" : split.modes[id] === "on" ? "is-onme" : "");
-    const groups = useMemo(() => (assignments.some((a) => a.type === "heal" && a.targets.some((tg) => tg.kind === "group")) ? groupHealByGroup(assignments, ctx, 5) : []), [assignments, ctx]);
+    const groups = useMemo(() => (assignments.some((a) => a.type === "heal" && a.targets.some((tg) => tg.kind === "group")) ? groupHealByGroup(assignments, ctx, 1) : []), [assignments, ctx]);
     const [ghView, setGhView] = useState("group");
     const byHealer = useMemo(() => healerGroups(groups), [groups]);
     const myGroups = useMemo(() => me.map((id) => (ctx.players.get(id) || { group: -1 }).group), [me, ctx.players]);

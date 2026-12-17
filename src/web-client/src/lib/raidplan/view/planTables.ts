@@ -49,7 +49,8 @@ export function tankTable(assignments: RaidplanAssignment[], ctx: AssignCtx, isO
 /**
  * "Gruppe | Mitglieder | Geheilt von": one row per raid group (1 .. the highest group that exists or is named, at least `minGroups`), every group even
  * when nobody heals it. The healers of a group are the assignees of the heal rows that name it, each once, in the order of the rows; a healer who has
- * several groups is in several rows. The members are the players of the lineup in that group.
+ * several groups is in several rows. The members are the players of the lineup in that group. The read view passes `minGroups` 1: it does
+ * not know the raid's size, and a fixed 5 showed an empty "Gruppe 5" for a raid of four groups.
  */
 export function groupHealByGroup(assignments: RaidplanAssignment[], ctx: AssignCtx, minGroups: number): GroupRow[] {
     const players = Array.from(ctx.players.values());
