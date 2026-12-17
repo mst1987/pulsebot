@@ -91,12 +91,25 @@ describe("RaidplanTab: Einteilungen posten", () => {
         expect(within(dlg).getByRole("button", { name: t("raidBoard.share.repost") })).toBeInTheDocument();
     });
 
-    it("is not there for a reader", async () => {
+    it("is not there for a reader, who keeps only the export in 'Mehr'", async () => {
+        const user = userEvent.setup();
         current = view(false);
         renderPage(<RaidplanTab ctx={ctx()} />);
         await screen.findByText(t("raidBoard.bar.readOnly"));
-        expect(moreButton()).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: t("raidBoard.views.publish") })).not.toBeInTheDocument();
+        await user.click(moreButton()!);
+        expect(screen.getByRole("menuitem", { name: new RegExp(t("raidBoard.transfer.export")) })).toBeInTheDocument();
+        expect(screen.queryByRole("menuitem", { name: new RegExp(t("raidBoard.bar.postLink")) })).not.toBeInTheDocument();
+        expect(screen.queryByRole("menuitem", { name: new RegExp(t("raidBoard.transfer.import")) })).not.toBeInTheDocument();
+    });
+
+    it("offers a writer export and import of the section in 'Mehr'", async () => {
+        const user = userEvent.setup();
+        renderPage(<RaidplanTab ctx={ctx()} />);
+        await screen.findByRole("button", { name: t("raidBoard.views.publish") });
+        await user.click(moreButton()!);
+        expect(screen.getByRole("menuitem", { name: new RegExp(t("raidBoard.transfer.export")) })).toBeInTheDocument();
+        expect(screen.getByRole("menuitem", { name: new RegExp(t("raidBoard.transfer.import")) })).toBeInTheDocument();
     });
 
     it("takes over the publication a post made", async () => {

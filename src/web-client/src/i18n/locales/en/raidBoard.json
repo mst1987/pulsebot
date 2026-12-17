@@ -1319,6 +1319,48 @@
         "chooseSub": "Standard, General, the bosses and trash",
         "openTip": "Tasks of this section with an open place"
     },
+    "transfer": {
+        "export": "Export",
+        "exportSub": "Map, animations and tactic as a file, without players",
+        "exportUnsaved": "Saved state only, unsaved changes are missing",
+        "import": "Import",
+        "importSub": "Replaces map, animations and tactic of this section",
+        "exported": "Section \"{name}\" exported.",
+        "players": {
+            "one": "{count} player became a slot of their role",
+            "other": "{count} players became slots of their role"
+        },
+        "playersDropped": {
+            "one": "{count} player without a role left out",
+            "other": "{count} players without a role left out"
+        },
+        "mapSkipped": "The own map is larger than 3 MB and is missing from the file.",
+        "exportFailed": "Export failed: {error}",
+        "tooLarge": "The file is larger than 8 MB and is not read.",
+        "readFailed": "Import failed: {error}",
+        "confirmTitle": "Replace \"{name}\"?",
+        "confirmText": "Map, animations and tactic of \"{name}\" are replaced by the file. Players then stand as open slots of their role. Nothing is stored before \"Save\"; Ctrl+Z undoes it.",
+        "fromFile": "File: \"{boss}\" ({version}), exported on {date}",
+        "warnVersion": "The file is for {from}, this plan for {to}. Entries {to} does not know are left out.",
+        "warnBoss": "The file belongs to another boss ({from}). Positions and abilities may not fit.",
+        "dropped": {
+            "one": "{count} entry is not in the catalog and is left out:",
+            "other": "{count} entries are not in the catalog and are left out:"
+        },
+        "droppedMore": {
+            "one": "and {count} more",
+            "other": "and {count} more"
+        },
+        "droppedProfile": "Tactic profile (unknown on this server)",
+        "mapEmbedded": "The map from the file is uploaded right away and replaces this section's own map; that cannot be undone.",
+        "mapReference": "The file names a catalog map; it is not chosen automatically.",
+        "mapTooLarge": "The map in the file is too large for the server and is left out.",
+        "mapInvalid": "The map in the file is not a valid image and is left out.",
+        "confirmAction": "Import",
+        "imported": "\"{name}\" imported. Check and save.",
+        "mapFailed": "Map not uploaded: {error}",
+        "unknownVersion": "unknown"
+    },
     "views": {
         "label": "View",
         "tasks": "Tasks",

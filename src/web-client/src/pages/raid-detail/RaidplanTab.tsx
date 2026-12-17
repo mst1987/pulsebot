@@ -19,6 +19,7 @@ import { DEFAULTS_KEY } from "../../lib/raidplan/inherit";
 import BoardWorkspace from "../../components/raidplan/editor/BoardWorkspace";
 import SectionStrip from "../../components/raidplan/editor/SectionStrip";
 import ToolMenu from "../../components/raidplan/editor/ToolMenu";
+import { useSectionTransfer } from "../../components/raidplan/editor/SectionTransfer";
 import { LibraryModal, ProfilesModal } from "../../components/raidplan/editor/ProfileModals";
 import { SaveButton, UnsavedBar, useUnsavedGuard, type SaveStateKind } from "../../components/raidplan/editor/SaveState";
 import { applyTactic, stepsOf } from "../../lib/raidplan/steps";
@@ -203,6 +204,13 @@ export default function RaidplanTab({ ctx }: { ctx: RaidCtx }) {
     const saveState: SaveStateKind = conflict ? "conflict" : dirty ? "dirty" : "clean";
     const savedFlash = useUnsavedGuard(saveState, saving, () => { save(); });
     const unsavedKeys = useMemo(() => (view && dirty ? dirtyKeys(draft, view.plan.bosses, bossKeys) : []), [view, dirty, draft, bossKeys]);
+    // "Exportieren" / "Importieren" of the open section (docs/raidplan/export.md): the import lands in the draft as one undo step
+    const transfer = useSectionTransfer({
+        target: { event: eventId }, bossKey: selected, bossName: boss ? boss.name : selected, dirty: unsavedKeys.includes(selected), canWrite,
+        mapKey: boss && !boss.defaults ? `e/${eventId}/${boss.key}` : null,
+        apply: (key, b) => histEdit(key, () => b), draft,
+        onMapChanged: reloadMaps,
+    });
 
     const publish = async (published: boolean, rotate = false) => {
         setSaving(true);
@@ -356,16 +364,18 @@ export default function RaidplanTab({ ctx }: { ctx: RaidCtx }) {
                                 {t("raidBoard.views.copyLink")}
                             </Button>
                             {canWrite && <Button size="sm" data-tip={published ? t("raidBoard.views.shareTip") : t("raidBoard.views.publishTip")} onClick={() => setModal("share")}>{published ? t("raidBoard.views.share") : t("raidBoard.views.publish")}</Button>}
-                            {canWrite && (
-                                <ToolMenu
-                                    label={t("raidBoard.views.more")} icon={<MoreHorizontal size={16} aria-hidden="true" />} iconOnly align="end" tip={t("raidBoard.views.more")} tipSub={t("raidBoard.views.moreSub")}
-                                    items={[
+                            <ToolMenu
+                                label={t("raidBoard.views.more")} icon={<MoreHorizontal size={16} aria-hidden="true" />} iconOnly align="end" tip={t("raidBoard.views.more")} tipSub={t("raidBoard.views.moreSub")}
+                                items={[
+                                    ...(canWrite ? [
                                         { id: "template", label: t("raidBoard.template.pick"), sub: view.plan.templateName ? t("raidBoard.template.current", { name: view.plan.templateName }) : t("raidBoard.template.emptyText"), icon: <LayoutTemplate size={16} />, onSelect: () => setModal("template") },
                                         { id: "post", label: t("raidBoard.bar.postLink"), sub: dirty ? t("raidBoard.bar.postLinkUnsaved") : t("raidBoard.bar.postLinkSub"), icon: <Send size={16} />, onSelect: openPost },
                                         { id: "open", label: openRows.length === 1 ? t("raidBoard.aline.openPlanOne") : t("raidBoard.aline.openPlan", { n: openRows.length }), sub: t("raidBoard.views.openListSub"), icon: <AlertTriangle size={16} />, disabled: openRows.length === 0, onSelect: () => setModal("open") },
-                                    ]}
-                                />
-                            )}
+                                    ] : []),
+                                    ...transfer.items,
+                                ]}
+                            />
+                            {transfer.input}
                         </>
                     )}
                 />

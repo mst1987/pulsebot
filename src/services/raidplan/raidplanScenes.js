@@ -174,11 +174,13 @@ function cleanScenes(raw, board, stepIds = [], allowed = new Set()) {
 }
 
 /** The scenes with every object reference renamed by `rename(ref)` (a board copied under new ids); a reference it returns "" for is dropped. */
+// (robust against any input: a scene, frame, change or loop that is not an object is dropped, a list that is not one is empty)
 function renameRefs(scenes, rename) {
-    return (Array.isArray(scenes) ? scenes : []).map((s) => ({
+    const objects = (x) => (Array.isArray(x) ? x : []).filter((o) => o && typeof o === "object" && !Array.isArray(o));
+    return objects(scenes).map((s) => ({
         ...s,
-        frames: (s.frames || []).map((f) => ({ ...f, changes: (f.changes || []).map((c) => ({ ...c, obj: rename(c.obj) })).filter((c) => c.obj) })),
-        loops: (s.loops || []).map((l) => ({ ...l, obj: rename(l.obj) })).filter((l) => l.obj),
+        frames: objects(s.frames).map((f) => ({ ...f, changes: objects(f.changes).map((c) => ({ ...c, obj: rename(c.obj) })).filter((c) => c.obj) })),
+        loops: objects(s.loops).map((l) => ({ ...l, obj: rename(l.obj) })).filter((l) => l.obj),
     }));
 }
 

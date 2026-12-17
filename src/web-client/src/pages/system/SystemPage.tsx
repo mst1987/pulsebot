@@ -8,7 +8,7 @@
 // where the server could measure them) and what takes the space under data/.
 // Refreshes every 15 s while the tab is visible; the processes and the disk
 // walk are measured anew only on opening and on the refresh button.
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { getSystemStatus } from "../../api";
 import { useApi } from "../../hooks/useApi";
 import { useVisiblePoll } from "../../hooks/useVisiblePoll";
@@ -21,6 +21,7 @@ import { RefreshIcon } from "../../components/ui/icons/icons";
 import RaidLoader from "../../components/ui/layout/RaidLoader";
 import { useT } from "../../i18n";
 import { POLL_MS, mergePoll, uptime, type Range } from "../../lib/system/systemFormat";
+import { lazyWithReload } from "../../lib/app/chunkReload";
 import Verdict from "./Verdict";
 import { Tiles, HostDetails } from "./Tiles";
 import BackupSection from "./BackupSection";
@@ -29,6 +30,9 @@ import RaidArtSection from "./RaidArtSection";
 import RoutesSection from "./RoutesSection";
 import { DiskSection, ProcessesSection } from "./HostSections";
 import "../../styles/system.css";
+
+// the model upload is rarely used: its code (folder checks, upload loop) stays out of this page's chunk
+const RaidplanModelsSection = lazyWithReload(() => import("./RaidplanModelsSection"));
 
 export default function SystemPage() {
     const t = useT();
@@ -86,6 +90,9 @@ export default function SystemPage() {
                         <BackupSection />
                         <ForeverItemsSection />
                         <RaidArtSection />
+                        <Suspense fallback={<RaidLoader />}>
+                            <RaidplanModelsSection />
+                        </Suspense>
                         <RoutesSection requests={d.requests} />
                         {d.processes && d.processes.list.length > 0 && <ProcessesSection processes={d.processes} />}
                         {d.disk && <DiskSection disk={d.disk} />}

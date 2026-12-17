@@ -40,6 +40,7 @@ export * from "./roster/gearCheck";
 export * from "./roster/gearFinder";
 export * from "./system/foreverItems";
 export * from "./system/raidArt";
+export * from "./system/raidplanModels";
 export * from "./events/signups";
 export * from "./events/availability";
 export * from "./events/raidHubs";

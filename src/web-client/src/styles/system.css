@@ -171,3 +171,40 @@
     table.sy-art-table td.sy-art-actions { grid-area: act; width: auto; }
     table.sy-art-table td.sy-art-date { display: none; }
 }
+
+/* ---- Modell-Figuren (RaidplanModelsSection.tsx): the stage sprites, a compact list like Raidbilder ---- */
+.sy-models .sy-items-line { margin: 0 0 8px; color: var(--muted); }
+.sy-model-progress { font-variant-numeric: tabular-nums; }
+.sy-model-results { list-style: none; margin: 0 0 12px; padding: 0; font-size: 14px; }
+.sy-model-results li { padding: 2px 0; overflow-wrap: anywhere; }
+.sy-model-results li.sy-model-bad { color: var(--high); }
+.sy-model-done { margin: 0 0 12px; font-size: 14px; }
+.sy-model-done > summary { cursor: pointer; color: var(--muted); }
+.sy-model-done-keys { margin: 4px 0 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.sy-model-table { border: 1px solid var(--line); background: var(--panel); }
+.sy-model-table td { vertical-align: middle; }
+.sy-model-table td.sy-model-pic { width: 1%; padding-right: 4px; }
+.sy-model-thumb { display: block; width: 40px; height: 40px; object-fit: contain; border: 1px solid var(--line); background: var(--panel2); }
+.sy-model-name { font-weight: 600; font-variant-numeric: tabular-nums; }
+.sy-model-kind { margin-left: 8px; color: var(--muted); font-size: 13px; }
+.sy-model-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sy-model-table td.sy-model-actions { width: 1%; white-space: nowrap; text-align: right; }
+
+/* narrow: the preview left, key over height, delete right; no directions */
+@media (max-width: 560px) {
+    table.sy-model-table thead { display: none; }
+    table.sy-model-table, table.sy-model-table tbody { display: block; }
+    table.sy-model-table tr {
+        display: grid; grid-template-columns: 40px minmax(0, 1fr) auto;
+        grid-template-areas: "pic key act" "pic num act";
+        column-gap: 10px; row-gap: 2px; align-items: center;
+        padding: 8px 10px; border-bottom: 1px solid var(--line);
+    }
+    table.sy-model-table tr:last-child { border-bottom: 0; }
+    table.sy-model-table td { display: block; width: auto; padding: 0; border: 0; min-width: 0; }
+    table.sy-model-table td.sy-model-pic { grid-area: pic; }
+    table.sy-model-table td.sy-model-key { grid-area: key; }
+    table.sy-model-table td.sy-model-num { grid-area: num; font-size: 13px; color: var(--muted); }
+    table.sy-model-table td.sy-model-actions { grid-area: act; width: auto; }
+    table.sy-model-table td.sy-model-dirs { display: none; }
+}
