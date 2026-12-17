@@ -3,16 +3,16 @@ import { visibleRect, type BoardView } from "../../lib/raidplan/board/boardView"
 
 /**
  * A small overview of the whole picture with a rectangle for what the frame shows now (when zoomed in): a click or a drag on it moves the view there.
- * The map is drawn without the objects; the frame and the mini map share the picture's aspect.
+ * The map is drawn without the objects; the frame and the mini map share the picture's aspect (`ky`: the picture's height share of a taller frame, boardView.ts).
  */
-export default function MiniMap({ mapUrl, view, onCenter, label }: { mapUrl: string; view: BoardView; onCenter: (cx: number, cy: number) => void; label: string }) {
+export default function MiniMap({ mapUrl, view, ky = 1, onCenter, label }: { mapUrl: string; view: BoardView; ky?: number; onCenter: (cx: number, cy: number) => void; label: string }) {
     const box = useRef<HTMLDivElement>(null);
     const at = (e: PointerEvent<HTMLDivElement>) => {
         const r = box.current ? box.current.getBoundingClientRect() : null;
         if (!r || !r.width || !r.height) return;
         onCenter(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)));
     };
-    const v = visibleRect(view);
+    const v = visibleRect(view, ky);
     return (
         <div
             className="rp-minimap" ref={box} role="img" aria-label={label} data-tip={label}

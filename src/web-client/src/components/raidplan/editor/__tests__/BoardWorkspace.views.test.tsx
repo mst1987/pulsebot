@@ -134,7 +134,7 @@ describe("the view 'Karte'", () => {
         expect(screen.queryByRole("menu")).toBeNull();
         fireEvent.click(screen.getByRole("button", { name: "Ansicht" }));
         const view = screen.getByRole("dialog", { name: "Ansicht" });
-        for (const label of [/Elemente zum Ziehen/, /Besetzung über der Karte/, /Auswahlmodus/, /Sheet-Vorschau/, /Namen zeigen/]) {
+        for (const label of [/Elemente zum Ziehen/, /Besetzung über der Karte/, /Auswahlmodus/, /Sheet-Vorschau/, /^Namen zeigen/, /Alle Namen zeigen/]) {
             expect(within(view).getByRole("switch", { name: label })).toBeTruthy();
         }
         // the map's own switch moved out of the menu, next to the zoom
@@ -144,6 +144,24 @@ describe("the view 'Karte'", () => {
         expect(document.querySelector(".rp-bes")).toBeNull();
         fireEvent.click(within(view).getByRole("switch", { name: /Besetzung über der Karte/ }));
         expect(document.querySelector(".rp-bes")).not.toBeNull();
+    });
+
+    it("shows the selection mode and the sheet preview in the tool row while they are on; a click there turns them off", () => {
+        window.localStorage.setItem("eh.raidplan.view", "map");
+        setup();
+        const tools = () => screen.getByRole("toolbar", { name: "Werkzeuge" });
+        expect(within(tools()).queryByRole("button", { name: /^Auswahlmodus/ })).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Ansicht" }));
+        const view = screen.getByRole("dialog", { name: "Ansicht" });
+        fireEvent.click(within(view).getByRole("switch", { name: /Auswahlmodus/ }));
+        fireEvent.click(within(view).getByRole("switch", { name: /Sheet-Vorschau/ }));
+        fireEvent.keyDown(document, { key: "Escape" });
+        const sel = within(tools()).getByRole("button", { name: /^Auswahlmodus/ });
+        expect(sel).toHaveAttribute("aria-pressed", "true");
+        fireEvent.click(sel);
+        expect(within(tools()).queryByRole("button", { name: /^Auswahlmodus/ })).toBeNull();
+        fireEvent.click(within(tools()).getByRole("button", { name: /^Sheet-Vorschau/ }));
+        expect(within(tools()).queryByRole("button", { name: /^Sheet-Vorschau/ })).toBeNull();
     });
 
     it("switches the section's map off and on right beside the zoom; off, the switch stays as the row's only map control", () => {

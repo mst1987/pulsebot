@@ -10,7 +10,7 @@ import { useT } from "../../i18n";
  * section as chips (when there are several), back / play-pause / forward by frame, the time line with a mark per frame (a click
  * jumps there), the time, the speed and the loop; "Schließen" goes back to the plan.
  */
-export default function ScenePlayerBar({ scenes, scene, player, onPick, onClose, className = "", focusMine = null }: {
+export default function ScenePlayerBar({ scenes, scene, player, onPick, onClose, className = "", focusMine = null, barRef }: {
     scenes: RaidplanScene[];
     scene: RaidplanScene;
     player: ScenePlayer;
@@ -19,13 +19,15 @@ export default function ScenePlayerBar({ scenes, scene, player, onPick, onClose,
     className?: string;
     /** "Meine Gruppe hervorheben": the viewer's group stays bright, the others dim (only for a visitor who stands in the plan) */
     focusMine?: { on: boolean; toggle: () => void } | null;
+    /** the bar's element, for a page that keeps its own controls above it (the sheet's zoom buttons measure its height) */
+    barRef?: (el: HTMLDivElement | null) => void;
 }) {
     const t = useT();
     const k = frameAt(scene, player.t);
     const n = scene.frames.length;
     const nextSpeed = SPEEDS[(SPEEDS.indexOf(player.speed as (typeof SPEEDS)[number]) + 1) % SPEEDS.length];
     return (
-        <div className={`rp-anim-bar ${className}`} role="group" aria-label={t("raidBoard.anim.player")}>
+        <div ref={barRef} className={`rp-anim-bar ${className}`} role="group" aria-label={t("raidBoard.anim.player")}>
             {scenes.length > 1 && (
                 <div className="rp-anim-scenes" role="tablist" aria-label={t("raidBoard.anim.scenes")}>
                     {scenes.map((s) => (

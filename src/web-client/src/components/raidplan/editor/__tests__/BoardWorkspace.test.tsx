@@ -5,7 +5,7 @@
 import { useEffect, useRef } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Besetzung, RaidplanBoard, RaidplanBoss, RaidplanPlayer, RaidplanSlot, RaidplanZone } from "../../../../api";
+import type { Besetzung, Catalog, RaidplanBoard, RaidplanBoss, RaidplanPlayer, RaidplanSlot, RaidplanZone } from "../../../../api";
 import { JobsProvider } from "../../../shell/Jobs";
 import { ConfirmProvider } from "../../../ui/overlay/Modal";
 import { boardOf, emptyBoard } from "../../../../lib/raidplan";
@@ -26,14 +26,14 @@ function start(over: Partial<RaidplanBoard> = {}): RaidplanBoard {
 }
 
 /** A parent like the raid plan tab: the draft with its history, and a "Speichern" that hands over the board. */
-function Harness({ initial, onSave, canWrite = true, roster = [] }: { initial: RaidplanBoard; onSave: (b: RaidplanBoard) => void; canWrite?: boolean; roster?: RaidplanPlayer[] }) {
+function Harness({ initial, onSave, canWrite = true, roster = [], catalog = null }: { initial: RaidplanBoard; onSave: (b: RaidplanBoard) => void; canWrite?: boolean; roster?: RaidplanPlayer[]; catalog?: Catalog | null }) {
     const h = useDraftHistory();
     const ready = useRef(false);
     useEffect(() => { h.reset({ b1: initial }); ready.current = true; }, []); // eslint-disable-line react-hooks/exhaustive-deps
     const board = boardOf(h.draft, "b1");
     return (
         <BoardWorkspace
-            mode={roster.length > 0 ? "event" : "template"} eventId={roster.length > 0 ? "e1" : ""} besetzung={BES} catalog={null} boss={BOSS} allBosses={[BOSS]} board={board}
+            mode={roster.length > 0 ? "event" : "template"} eventId={roster.length > 0 ? "e1" : ""} besetzung={BES} catalog={catalog} boss={BOSS} allBosses={[BOSS]} board={board}
             edit={(fn, coalesce) => h.edit("b1", fn, coalesce)} roster={roster} canWrite={canWrite}
             limits={{ targetsPerBoss: 10, title: 60, notes: 500 }} profileName="" onPickProfile={() => undefined}
             history={{ undo: h.undo, redo: h.redo, canUndo: h.canUndo, canRedo: h.canRedo }}
@@ -43,12 +43,12 @@ function Harness({ initial, onSave, canWrite = true, roster = [] }: { initial: R
     );
 }
 
-function setup(over: Partial<RaidplanBoard> = {}, canWrite = true, roster: RaidplanPlayer[] = []) {
+function setup(over: Partial<RaidplanBoard> = {}, canWrite = true, roster: RaidplanPlayer[] = [], catalog: Catalog | null = null) {
     const saved: RaidplanBoard[] = [];
     const view = render(
         <JobsProvider>
             <ConfirmProvider>
-                <Harness initial={start(over)} onSave={(b) => saved.push(b)} canWrite={canWrite} roster={roster} />
+                <Harness initial={start(over)} onSave={(b) => saved.push(b)} canWrite={canWrite} roster={roster} catalog={catalog} />
             </ConfirmProvider>
         </JobsProvider>,
     );
@@ -210,6 +210,26 @@ describe("BoardWorkspace: editing and undo / redo", () => {
         expect(b.lines[0].kind).toBe("arrow");
         fireEvent.click(screen.getByRole("button", { name: /Rückgängig/ }));
         expect(save().lines).toHaveLength(0);
+    });
+
+    it("takes a mob from the palette back after a trip to the tasks view (button and Ctrl+Z)", () => {
+        const height = window.innerHeight;
+        window.innerHeight = 1200; // the palette opens by itself on a tall window
+        try {
+            const catalog = { mobs: [{ id: "d:treant", name: "Treant", kind: "add", instanceId: "ssc", bossKey: "b1", icon: "ability_druid_forceofnature", note: "", source: "default", npc: 249823 }], spells: [] } as unknown as Catalog;
+            for (const how of ["button", "key"] as const) {
+                const view = setup({ zones: [] }, true, [], catalog);
+                fireEvent.keyDown(screen.getByRole("button", { name: "Treant" }), { key: "Enter" });
+                expect(view.save().icons.map((i) => i.label)).toContain("Treant");
+                toTasks();
+                toMap();
+                if (how === "button") fireEvent.click(screen.getByRole("button", { name: /Rückgängig/ }));
+                else winKey("z", { ctrlKey: true });
+                expect(view.save().icons.map((i) => i.label)).not.toContain("Treant");
+                view.unmount();
+                window.localStorage.setItem("eh.raidplan.view", "map");
+            }
+        } finally { window.innerHeight = height; }
     });
 
     it("keeps undo and redo off until there is something to take back", () => {

@@ -29,7 +29,7 @@ sheet (`/p/<token>`).
 ```
 scene  { id, title, loop, length, stepId, frames: [frame], loops: [loop] }
 frame  { id, at, caption, changes: [change] }
-change { obj, x?, y?, path?, rotation?, opacity?, scale?, hidden?, badge?, pulse?, delay, dur, ease }
+change { obj, x?, y?, path?, rotation?, opacity?, scale?, hidden?, badge?, auras?, pulse?, warn?, delay, dur, ease }
 loop   { id, obj, path: [[x, y]], closed, period, from, to, trail }
 ```
 
@@ -42,7 +42,10 @@ loop   { id, obj, path: [[x, y]], closed, period, from, to, trail }
 - `x`/`y` 0..1 like every board point (a zone's is its top-left corner, a line's its middle); `rotation` 0..359;
   `opacity` 0.1..1; `scale` 0.25..4 of the object's own size (a zone grows round its middle, a group marker also scales
   its ring); `hidden` true fades out / false fades in; `badge` a WoW icon name shown on the object (`""` takes it off);
-  `pulse` a pulsing ring. `path` = points a movement passes (a Catmull-Rom curve through them, by its length).
+  `auras` up to 3 further icon names (buffs / debuffs) beside the badge, `[]` takes them off (the server reads at most
+  16 entries of a list, `AURAS_READ`, before it keeps 3); `pulse` a pulsing ring;
+  `warn` (only on a movement) = "Vorher Richtung zeigen": arrows blink one second (`WARN_S`) in the walking direction,
+  then it walks. `path` = points a movement passes (a Catmull-Rom curve through them, by its length).
 - `delay`/`dur` 0..60 s in tenths (defaults 0 / 1), `ease` `inout` (default) | `linear` | `in` | `out`.
 - Frames are kept in time order; the first starts at 0, each later one at least 0.1 s after the one before. `length`
   is at least 0.1 s after the last frame (default: 2 s after it), at most 600 s.
@@ -56,7 +59,9 @@ loop   { id, obj, path: [[x, y]], closed, period, from, to, trail }
   ids, every `obj` follows its object to its new id, a moved auto tank follows its row, `stepId` follows its step, a
   token reference is not copied (templates hold no players).
 - **Sheet:** `publicView` sends `scenes` of a section with its map (none with "Karte aus"); a reference to an object the
-  sheet does not show (hidden, a raider outside the approved setup) simply moves nothing.
+  sheet does not show (hidden, a raider outside the approved setup) simply moves nothing. Exception: a hidden icon, mark,
+  zone, line or text that a frame fades in (`hidden: false`, e.g. adds that spawn) is sent along, still `hidden`: the
+  board leaves it out and only the scene shows it (`revealedByScenes`).
 
 ## Playing (`src/web-client/src/lib/raidplan/anim/scene.ts`)
 
@@ -67,6 +72,9 @@ loop   { id, obj, path: [[x, y]], closed, period, from, to, trail }
   is never changed. `autoAt` = where the tank rows put their objects without the scene (`autoAtOf(deriveAuto(...))`),
   so an auto tank can be moved from there; the result's `autoPos` / `autoStyle` then carry it (a turned one loses its
   automatic facing).
+- **Hidden stays hidden where it cannot be faded:** a hidden token or role slot is never faded in by a scene (`hidden`
+  changes on them are ignored, only icons, marks, areas, lines, texts and row mobs fade), and a loop does not move a
+  hidden object either.
 - **A single raider** (`member:`, #722) stands in his group's ring and goes where the group goes until a change of his
   starts; then he walks from where he is to an **absolute** place and stays there even when his group moves on. The
   board keeps a raider's place as an offset to the marker, so the result is written into the slot's `offsets` relative
@@ -77,11 +85,27 @@ loop   { id, obj, path: [[x, y]], closed, period, from, to, trail }
   move, carry a badge, pulse and run a loop; they do not fade, turn or scale.
 - `boardAfter(board, scene, k)` - frame k with everything of frames 0..k arrived and no loops: what the editor edits.
 - `frameAt`, `frameRest`, `frameLength`, `playable` (at least two frames or a loop), `clock`.
-- `useScenePlayer` (hooks) runs the time with `requestAnimationFrame`: play / pause, seek, to frame k, speed 0.5x / 1x /
-  2x, loop (default: the scene's own). With `prefers-reduced-motion` the sheet shows frame by frame (`boardAfter`) and
-  the badge / pulse animations are off.
-- `PlanBoard` draws the effects (`fx`, `trails` props): the badge at the upper left of an object, the pulse as a ring;
-  on a **split group** both sit on each of its raiders (a group gets Bloodboil: every member shows it).
+- `useScenePlayer` (hooks) runs the time with `requestAnimationFrame`: play / pause, seek, to frame k, speed 0.5x /
+  0.75x (default, calm enough to follow every step) / 1x / 2x, loop (default: the scene's own). At the start of every
+  frame after the first it **holds one second** (`STEP_HOLD_S`), so the step's caption and focus show before anything
+  moves. A jump to a step (`toFrame`, not the first) gets the same rest moment once it plays; scrubbing the slider
+  (`seek`) ends a hold and the time goes on from where it was put. With `prefers-reduced-motion` the sheet shows frame
+  by frame (`boardAfter`) and the badge / pulse animations are off.
+- **Warn:** a movement with `warn` starts `WARN_S` later; meanwhile `fx.warn` carries its direction and `PlanBoard`
+  blinks small arrows that way. The badge / auras of that change already switch when the arrows start - also in the
+  order of switches: they are sorted by `warnAt ?? start`, so a later frame's badge is not undone by an earlier frame's
+  warned walk.
+- **Scene end:** when a scene without loop has played to its end and stopped (`sceneEnded`), nothing is in focus any
+  more - no rings, no dimming, in the read view and the editor preview alike.
+- **Focus (`actorsOf`):** the actors of the current frame - what moves, fades in, gets a badge or auras or pulses in it;
+  frame 0 has none, a change that only fades out, turns or hides does not count. `boardAt` / `boardAfter` return them
+  as `focus`; `PlanBoard` (`focus` prop, read view and editor preview) lays a selection ring flat on the floor under
+  each of them (pulses in at the step's start, stays while it runs; red for foes, yellow for a player with an aura,
+  light for the rest, tokens `--rp-focus-*`) and dims everything else to `--rp-focus-dim` (0.6). "Meine Gruppe
+  hervorheben" (`lit`) wins over it.
+- `PlanBoard` draws the effects (`fx`, `trails` props): badge and auras as one small row over the object's upper left
+  (a quarter of the disc each, at least 10 px, `auraSize`; the name plate moves above the row), the pulse as a ring;
+  on a **split group** they sit on each of its raiders (a group gets Bloodboil: every member shows it).
 
 ## In the sheet (`/p/<token>`)
 
@@ -91,7 +115,9 @@ middle (the bottom belongs to "Deine Aufgaben" and the zoom). It opens the playe
 a dot per frame (a click jumps there), the time, the speed, **"Meine Gruppe hervorheben"** (only for a visitor who stands
 in the plan: his group stays bright, the others dim - the same `focusGroup` as the bar's group chips), the loop and
 "Schließen" back to the plan. The caption ("Takt 2 von 6" + the frame's sentence) takes the button's place at the top.
-While it plays, the assignment lines are hidden, "Deine Aufgaben" makes room for the bar and the zoom stands above it;
+While it plays, the assignment lines are hidden, "Deine Aufgaben" makes room for the bar and the zoom stands above it (the bar's height is
+measured and set as `--rp-anim-h` on the stage, so a bar with several scene tabs pushes the zoom further up; at most
+720 px wide the zoom moves to the top anyway);
 switching the section closes the animation. Phone: the bar takes the width at the bottom.
 
 **At tactic steps (#713):** a scene with a `stepId` puts **"Animation"** into its step's line in "Alle Aufgaben"
@@ -129,6 +155,8 @@ to is always visible, a frame reads as sentences, and a new action is built Wer 
   group opens its raiders as chips "Einzeln:", each pickable alone; a group that lists its names below the marker has
   none and says how to split it), players and places (free tokens, role slots on the map, the rows' tanks), enemies
   (icons with their mob's name, the rows' mobs), marks and areas. A dot marks who already acts in this frame.
+  A hidden icon, mark, area, line, text or row mob stays pickable (it can be faded in by a frame) and is marked
+  "versteckt" (`Actor.hidden`, chip `is-hidden`); hidden tokens and role slots are not offered.
 - **Frame strip:** a card per frame (number, start time, length, caption, **who acts** as coloured chips), "+ Takt".
 - **Panel:** the frame ("Takt n von m", caption, length with −/+ - later frames move with it -, earlier / later = swap
   with the neighbour, "+ Takt danach", delete - asks when something changes there); **"Was passiert in diesem Takt"**
@@ -151,6 +179,12 @@ to is always visible, a frame reads as sentences, and a new action is built Wer 
   pushes the later ones back by its length; removing a frame pulls them forward (the first one left starts at 0); a
   longer or shorter frame moves the ones after it; swapping frames swaps their content, the times stay. A change in the
   first frame takes no time (the starting position); a new change of a later frame takes one second (at most the frame).
+- **Auto-lengthen:** when a change of a later frame is patched so it runs past the frame's end (a later start, a longer
+  time, "Vorher Richtung zeigen" adds `WARN_S`; `changeEnd`), the frame grows to fit (`setFrameLength`, rounded up to a
+  tenth), so the next step never starts while it still walks. Only the patched change counts; a frame shortened on
+  purpose afterwards keeps its length, and its list shows "läuft über das Taktende" (`overruns`).
+- **Auras in the list:** buffs / debuffs of a change are a part of their own (`auras`) - shown with their icons, removable
+  with the bin; `auras: []` ("takes them off") counts as a change.
 - **`boardOf` keeps `scenes`** (`lib/raidplan/model.ts`) - without it a save from the editor would drop them.
 
 ### Ways and loops (#712)

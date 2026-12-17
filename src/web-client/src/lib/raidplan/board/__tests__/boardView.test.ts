@@ -100,3 +100,83 @@ describe("saved default view", () => {
         expect(bv.viewFromSaved({ zoom: 99, cx: 5, cy: -1 }).z).toBe(4);
     });
 });
+
+describe("frame taller than the picture (ky < 1, oblique read view)", () => {
+    it("the fitted picture may not be pushed off its band and a zoomed one fills the frame", () => {
+        // ky 0.25: the picture is a quarter of the frame high at zoom 1, so it stays centred there
+        expect(bv.clampView({ z: 1, ox: 0, oy: 0.3 }, 0.25)).toEqual({ z: 1, ox: 0, oy: 0.375 });
+        // at zoom 4 it fills the frame exactly: no room up or down
+        const v = bv.clampView({ z: 4, ox: -1, oy: 0.4 }, 0.25);
+        close(v.oy, 0);
+    });
+    it("centre and visible part use the band, round trip included", () => {
+        const v = bv.centerOn(4, 0.4, 0.6, 0.5);
+        const c = bv.centerOf(v, 0.5);
+        close(c.cx, 0.4);
+        close(c.cy, 0.6);
+        const r = bv.visibleRect(v, 0.5);
+        close(r.y + r.h / 2, 0.6);
+        close(r.h, 0.5);
+        // still lower than the frame: the band stays centred whatever centre was asked
+        close(bv.centerOf(bv.centerOn(3, 0.4, 0.6, 0.3), 0.3).cy, 0.5);
+    });
+    it("the whole picture without a saved view is centred in the band", () => {
+        expect(bv.viewFromSaved(null, 0.5)).toEqual({ z: 1, ox: 0, oy: 0.25 });
+        expect(bv.viewFromSaved(null)).toEqual(bv.FIT);
+    });
+    it("fillZoom is the width multiple, never below the whole picture nor above MAX_Z", () => {
+        close(bv.fillZoom(2), 2);
+        expect(bv.fillZoom(0.7)).toBe(1);
+        expect(bv.fillZoom(9)).toBe(4);
+    });
+    it("the fill zoom hangs on the width only: frames of any height (editor splitter, read stage) start alike", () => {
+        expect(bv.baseZoom(0.338, 2.5)).toBe(bv.baseZoom(0.244, 2.5));
+        close(bv.openView(null, 0.338, 2.5).z, 2.5);
+        close(bv.openView(null, 0.244, 2.5).z, 2.5);
+    });
+});
+
+describe("start view shared by editor and read view (openView)", () => {
+    it("no fill: the saved view as it is", () => {
+        expect(bv.openView(null, 1, null)).toEqual(bv.FIT);
+        expect(bv.openView({ zoom: 2, cx: 0.3, cy: 0.6 }, 1, 2)).toEqual(bv.viewFromSaved({ zoom: 2, cx: 0.3, cy: 0.6 }));
+    });
+    it("a narrow frame zooms in to the fill share around the given point", () => {
+        const v = bv.openView(null, 0.35, 2, { cx: 0.4, cy: 0.5 });
+        close(v.z, 2);
+        const c = bv.centerOf(v, 0.35);
+        close(c.cx, 0.4);
+    });
+    it("a saved zoom is a share on top of the view's own fill, on its own centre", () => {
+        // fill zoom 2 on this frame: saved 1.5 opens at 3
+        const v = bv.openView({ zoom: 1.5, cx: 0.6, cy: 0.5 }, 0.35, 2);
+        close(v.z, 3);
+        close(bv.centerOf(v, 0.35).cx, 0.6);
+        // a wide frame (no fill) opens the same share as it is
+        close(bv.openView({ zoom: 1.5, cx: 0.6, cy: 0.5 }, 1, 2).z, 1.5);
+    });
+    it("the fill zoom alone is never stored and saving only takes the share beyond it", () => {
+        const base = bv.baseZoom(0.35, 2);
+        close(base, 2);
+        expect(bv.baseZoom(0.35, null)).toBe(1);
+        expect(bv.baseZoom(1, 2)).toBe(1);
+        const start = bv.openView(null, 0.35, 2);
+        expect(bv.canSaveView(start, base)).toBe(false);
+        expect(bv.savedView(start, 0.35, base)).toBe(null);
+        const zoomed = bv.centerOn(3, 0.4, 0.5, 0.35);
+        expect(bv.canSaveView(zoomed, base)).toBe(true);
+        const s = bv.savedView(zoomed, 0.35, base);
+        expect(s && s.zoom).toBe(1.5);
+        // opened again on the same frame: the same picture
+        const back = bv.openView(s, 0.35, 2);
+        close(back.z, 3);
+        close(back.ox, zoomed.ox);
+    });
+    it("savedView stores the centre of a ky frame so it opens the same way", () => {
+        const v = bv.centerOn(2.5, 0.3, 0.6, 0.5);
+        const back = bv.viewFromSaved(bv.savedView(v, 0.5), 0.5);
+        close(back.z, v.z);
+        close(back.ox, v.ox);
+        close(back.oy, v.oy);
+    });
+});

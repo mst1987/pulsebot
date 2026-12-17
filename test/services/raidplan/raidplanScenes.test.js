@@ -58,6 +58,28 @@ describe("cleaning scenes", () => {
             { obj: "text:t1", hidden: false, delay: 0, dur: 1, ease: "inout" },
         ]);
     });
+    it("keeps up to three clean auras (lower case, no doubles, [] takes them off) and warn only on a movement", () => {
+        const [s] = clean([{ frames: [{ changes: [
+            { obj: "token:u1", auras: ["Spell_Frost_FrostNova", "spell_frost_frostnova", "not an icon!", "a_b", "c_d", "e_f"], x: 0.2, y: 0.3, warn: true },
+            { obj: "zone:z1", auras: [], warn: true },
+            { obj: "text:t1", warn: true },
+            { obj: "mark:m1", x: 0.4, y: 0.4, warn: "yes" },
+        ] }] }]).scenes;
+        expect(s.frames[0].changes).toEqual([
+            { obj: "token:u1", x: 0.2, y: 0.3, auras: ["spell_frost_frostnova", "a_b", "c_d"], warn: true, delay: 0, dur: 1, ease: "inout" },
+            { obj: "zone:z1", auras: [], delay: 0, dur: 1, ease: "inout" },
+            { obj: "mark:m1", x: 0.4, y: 0.4, delay: 0, dur: 1, ease: "inout" },
+        ]);
+    });
+    it("reads only the first 16 entries of an auras list, before any work on them", () => {
+        const junk = Array.from({ length: 16 }, () => "not an icon!");
+        const toString = jest.fn(() => "a_b");
+        const huge = [...junk, "c_d", ...Array.from({ length: 100000 }, () => ({ toString }))];
+        const [s] = clean([{ frames: [{ changes: [{ obj: "token:u1", auras: huge }] }] }]).scenes;
+        // nothing past the 16th entry is read: no aura left, and the objects behind it were never turned into text
+        expect(s.frames[0].changes).toEqual([{ obj: "token:u1", auras: [], delay: 0, dur: 1, ease: "inout" }]);
+        expect(toString).not.toHaveBeenCalled();
+    });
     it("spaces frames at the same time a tenth apart, ends the scene after its last frame and names an untitled scene", () => {
         const [s] = clean([{ length: 1, frames: [{ at: 2 }, { at: 2 }, { at: 0 }] }]).scenes;
         expect(s.frames.map((f) => f.at)).toEqual([0, 2, 2.1]);

@@ -37,6 +37,8 @@
 .rp-token { position: absolute; width: 0; height: 0; z-index: var(--rp-zi, 1); }
 .rp-token.is-drag { z-index: 100005; }
 .rp-token.is-me:not(.is-editable) { z-index: 100003; }
+/* a raider's shown name plate (PlanBoard plateOut): its own element over every disc - only a dragged (100005) or hovered (100006) disc lies above */
+.rp-stack > .rp-token.rp-rplate { z-index: 100004; pointer-events: none; }
 .rp-token-btn { position: absolute; left: calc(var(--rp-s, 38px) / -2); top: calc(var(--rp-s, 38px) / -2); padding: 0; border: 0; background: transparent; border-radius: 50%; cursor: default; }
 .rp-token.is-editable .rp-token-btn { cursor: grab; touch-action: none; }
 .rp-token.is-drag .rp-token-btn { cursor: grabbing; }

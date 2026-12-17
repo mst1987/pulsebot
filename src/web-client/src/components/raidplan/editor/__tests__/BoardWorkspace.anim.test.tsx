@@ -116,6 +116,43 @@ describe("the view 'Animation'", () => {
         expect(screen.queryByRole("region", { name: "Neue Aktion" })).toBeNull();
     });
 
+    it("'Ein-/Ausblenden' starts at 'Erscheinen' for somebody hidden, at 'Verschwinden' for somebody shown", () => {
+        setup({ marks: [{ ...MARK, hidden: true }] });
+        sceneWithFrame();
+        fireEvent.click(screen.getByRole("button", { name: /^Aktion$/ }));
+        fireEvent.click(within(who()).getByRole("button", { name: /Totenkopf/ }));
+        fireEvent.click(screen.getByRole("button", { name: "Weiter: Was?" }));
+        fireEvent.click(screen.getByRole("radio", { name: /^Ein-\/Ausblenden/ }));
+        expect(screen.getByRole("radio", { name: "Erscheinen" })).toHaveAttribute("aria-checked", "true");
+        fireEvent.click(screen.getByRole("button", { name: "Hinzufügen" }));
+        expect(changes()[0]).toMatchObject({ obj: "mark:m1", hidden: false });
+    });
+
+    it("after an action the next '+ Aktion' asks 'Wer?' again, the last pick still offered", () => {
+        setup();
+        sceneWithFrame();
+        fireEvent.click(screen.getByRole("button", { name: /^Aktion$/ }));
+        fireEvent.click(within(who()).getByRole("button", { name: /Totenkopf/ }));
+        fireEvent.click(screen.getByRole("button", { name: "Weiter: Was?" }));
+        fireEvent.click(screen.getByRole("radio", { name: /^Pulsieren/ }));
+        fireEvent.click(screen.getByRole("button", { name: "Hinzufügen" }));
+        fireEvent.click(screen.getByRole("button", { name: /^Aktion$/ }));
+        expect(screen.getByRole("button", { name: "Weiter: Was?" })).toBeEnabled();
+        expect(screen.queryByRole("radio", { name: /^Pulsieren/ })).toBeNull();
+    });
+
+    it("'Ein-/Ausblenden' of somebody shown starts at 'Verschwinden'", () => {
+        setup();
+        sceneWithFrame();
+        fireEvent.click(screen.getByRole("button", { name: /^Aktion$/ }));
+        fireEvent.click(within(who()).getByRole("button", { name: /Totenkopf/ }));
+        fireEvent.click(screen.getByRole("button", { name: "Weiter: Was?" }));
+        fireEvent.click(screen.getByRole("radio", { name: /^Ein-\/Ausblenden/ }));
+        expect(screen.getByRole("radio", { name: "Verschwinden" })).toHaveAttribute("aria-checked", "true");
+        fireEvent.click(screen.getByRole("button", { name: "Hinzufügen" }));
+        expect(changes()[0]).toMatchObject({ obj: "mark:m1", hidden: true });
+    });
+
     it("a debuff is taken off again in a later frame, its pulse with it", () => {
         setup();
         sceneWithFrame();
@@ -123,7 +160,7 @@ describe("the view 'Animation'", () => {
         fireEvent.click(screen.getByRole("button", { name: /^Aktion$/ }));
         fireEvent.click(screen.getByRole("radio", { name: /^Debuff/ }));
         fireEvent.click(screen.getByRole("button", { name: "Hinzufügen" }));
-        expect(document.querySelectorAll(".rp-fx-badge")).toHaveLength(1);
+        expect(document.querySelectorAll(".rp-fx-aura")).toHaveLength(1);
 
         // frame 3: Totenkopf loses it
         fireEvent.click(within(strip()).getByRole("button", { name: /^Takt$/ }));
@@ -139,9 +176,9 @@ describe("the view 'Animation'", () => {
         expect(screen.getByRole("button", { name: "Totenkopf verliert Bloodboil" })).toBeTruthy();
         expect(screen.getByRole("button", { name: "Totenkopf hört auf zu pulsieren" })).toBeTruthy();
         // gone in frame 3 (badge and pulse), still there in frame 2
-        expect(document.querySelectorAll(".rp-fx-badge, .rp-fx-pulse")).toHaveLength(0);
+        expect(document.querySelectorAll(".rp-fx-aura, .rp-fx-pulse")).toHaveLength(0);
         fireEvent.click(within(strip()).getAllByRole("option")[1]);
-        expect(document.querySelectorAll(".rp-fx-badge")).toHaveLength(1);
+        expect(document.querySelectorAll(".rp-fx-aura")).toHaveLength(1);
     });
 
     it("walking goes Wer → Was → Wohin: a click on the map is the target", () => {
@@ -155,7 +192,20 @@ describe("the view 'Animation'", () => {
         expect(wrap().className).toContain("is-drawing");
         fireEvent.pointerDown(wrap(), { clientX: 800, clientY: 400, pointerId: 2 });
         expect(changes()[0]).toMatchObject({ obj: "mark:m1", x: 0.8, y: 0.8 });
+        expect(changes()[0].warn).toBeUndefined();
         expect(wrap().className).not.toContain("is-drawing");
+    });
+
+    it("walking can show its direction first: the switch in Wohin marks the move", () => {
+        setup();
+        sceneWithFrame();
+        fireEvent.click(within(who()).getByRole("button", { name: /Totenkopf/ }));
+        fireEvent.click(screen.getByRole("button", { name: /^Aktion$/ }));
+        fireEvent.click(screen.getByRole("radio", { name: /Laufen/ }));
+        fireEvent.click(screen.getByRole("button", { name: "Weiter: Wohin?" }));
+        fireEvent.click(screen.getByRole("switch", { name: /Vorher Richtung zeigen/ }));
+        fireEvent.pointerDown(wrap(), { clientX: 800, clientY: 400, pointerId: 2 });
+        expect(changes()[0]).toMatchObject({ obj: "mark:m1", x: 0.8, y: 0.8, warn: true });
     });
 
     it("a click on a raider picks his whole group, Alt + click only him, 'Einzeln' in 'Wer?' too", () => {

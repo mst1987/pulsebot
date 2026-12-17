@@ -5,7 +5,7 @@ import { ringShownFor, selectionDrawn } from "../../lib/raidplan/view/viewRules"
 import { groupColor, groupFocusCls, groupMark, inkOn } from "../../lib/raidplan/board/groupStyle";
 import { groupScales, rhNote } from "../../lib/raidplan";
 import { useCallback, useEffect, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type MutableRefObject, type PointerEvent, type ReactNode, type RefObject } from "react";
-import { AlertTriangle, Crosshair, Swords, Users } from "lucide-react";
+import { AlertTriangle, Crosshair, RotateCw, Swords, Users } from "lucide-react";
 import type { RaidplanAssignment, RaidplanAutoStyle, RaidplanBoard, RaidplanIcon, RaidplanLine, RaidplanMark, RaidplanPlayer, RaidplanSlot, RaidplanText, RaidplanToken, RaidplanZone } from "../../api";
 import { classColorProps } from "../character/ClassSpec";
 import Mentions from "./Mentions";
@@ -20,11 +20,22 @@ import { ANY } from "../../lib/raidplan/assign/classRefs";
 import { autoFacing, mobIconNo, type AutoPlan, type AutoTank } from "../../lib/raidplan/assign/autoPlace";
 import type { SceneFx, SceneTrail } from "../../lib/raidplan/anim/scene";
 import { layerKey, layerZIndex } from "../../lib/raidplan/board/layers";
+import { spriteClearAt } from "../../lib/raidplan/board/spriteAlpha";
+import { HEADROOM, TILT_C, auraSize, boardMaxW, figureOf, objectThroughFigure, screenAngle, standZ, tiltAspect, tiltPlateFont, tiltSizeFactor, type Figure } from "../../lib/raidplan/board/stage3d";
+import { badgeRect, NAME_PRIO, placeLabels, plateWidth, type NameLabel, type NameSide, type Rect } from "../../lib/raidplan/board/nameLabels";
+import { useRaidplanModels } from "./useRaidplanModels";
+import FigurePortrait from "./FigurePortrait";
 import "../../styles/raidplan/index.css";
 
+/** Presses a model picture handed on to the object behind it (see `handlers`): that object takes them as they are. */
+const relayed = new WeakSet<Event>();
 
 /** The type of a zone as a glyph, so it reads without its colour (danger, healthy, neutral, own). */
 const PLACEHOLDER_ROLES = ["tank", "healer", "dps", "dps", "dps"];
+/** The objects that stand on the floor and get a focus ring (areas, lines, marks and texts only stay undimmed). */
+const FOCUS_KINDS = new Set(["token", "slot", "member", "icon", "auto"]);
+/** Oblique: a focus ring lies just under every standing figure (stage3d.ts standZ starts at 20000). */
+const FOCUS_TILT_Z = 19999;
 export const ZONE_GLYPHS: Record<string, string> = { danger: "⚠", healthy: "✚", neutral: "○", custom: "◆" };
 
 /**
@@ -125,6 +136,8 @@ type BoardProps = {
     onMultiMove?: (e: PointerEvent<HTMLElement>) => void;
     /** The map's height in px (the board is as wide as its aspect ratio makes it); without it: what fits the window. */
     maxHeight?: number;
+    /** The frame's width / height when it should not take the picture's shape (the oblique read view on a narrow screen: a taller frame, the picture zoomed into it; boardView.ts `ky`). */
+    frameAspect?: number;
     /** Shown on the grid when there is no map. */
     emptyText?: string;
     /** what the tank rows put on the map (lib/raidplan/assign/autoPlace.ts): the mobs and tanks nobody placed by hand */
@@ -139,8 +152,24 @@ type BoardProps = {
      * group lights all its raiders, a picked raider only himself). Empty or missing = nothing is lit or dimmed.
      */
     lit?: string[];
+    /**
+     * The actors of the step an animation plays ("<kind>:<id>", scene.ts actorsOf): a selection circle on the floor under each figure
+     * (foes red, raiders with an aura yellow), everything else steps back a little. Ignored while `lit` picks actors.
+     */
+    focus?: string[];
     /** Hears the board's width / height once its map is known (16:10 without one): where a group's ring puts its raiders depends on it. */
     onAspect?: (aspect: number) => void;
+    /** The oblique view (#1188, lib/raidplan/board/stage3d.ts): the floor tilted, players, bosses and adds standing on their floor point. */
+    tilt?: boolean;
+    /**
+     * Few names (both views, default of editor and read view): a raider's name shows only for the viewer, the raiders his tasks link him
+     * to (`namedIds`), the single selection, the lit and focused actors - everyone else on hover. Without it every raider carries a
+     * plate. Either way a plate takes the first side of its disc that covers no boss, add, label or other plate (nameLabels.ts), or
+     * falls back to hover. The names of bosses and adds always show.
+     */
+    fewNames?: boolean;
+    /** The raiders tied to the viewer by a task (assign.ts linkedUsers): with few names they keep their plate. */
+    namedIds?: string[];
 };
 
 /** The pixel size of an element, kept up to date (the lines are drawn in pixels so an arrow head never stretches). */
@@ -183,7 +212,7 @@ function arrowHead(x1: number, y1: number, x2: number, y2: number, width: number
  */
 export default function PlanBoard({
     boardRef, bossName, bossIcon, mapUrl, mapOpacity = 1, tokens, slots = [], marks = [], icons = [], objectScale = 1, zones = [], lines = [], texts = [], players, roster = [],
-    me = "", assignments, maxHeight, showRings = true, view = FIT, frameRef, showNames = true, showBadges = true, showRoleRings = true, highlightMe = true, showSelection = true, groupColors, groupMarks, focusGroup = 0, multi = [], multiBox = null, band = null, onMultiScale, onMultiMove, selected = null, dragKey = "", onObjectDown, onObjectKey, onObjectOpen, onContext, links, emptyText, auto, fx, trails, overlay, lit, onAspect,
+    me = "", assignments, maxHeight, frameAspect, showRings = true, view = FIT, frameRef, showNames = true, showBadges = true, showRoleRings = true, highlightMe = true, showSelection = true, groupColors, groupMarks, focusGroup = 0, multi = [], multiBox = null, band = null, onMultiScale, onMultiMove, selected = null, dragKey = "", onObjectDown, onObjectKey, onObjectOpen, onContext, links, emptyText, auto, fx, trails, overlay, lit, focus, onAspect, tilt = false, fewNames = false, namedIds,
 }: BoardProps) {
     const t = useT();
     const [aspect, setAspect] = useState(0);
@@ -206,6 +235,12 @@ export default function PlanBoard({
         const on = litSet.has(`${kind}:${id}`) || (kind === "member" && litSet.has(`slot:${id.slice(0, Math.max(0, id.indexOf("~")))}`));
         return on ? " rp-lit" : " rp-unlit";
     };
+    // the actors of the step an animation plays (focus): a group counts through any of its raiders, a raider through his group
+    const focusSet = new Set(litSet.size > 0 ? [] : focus || []);
+    const inFocus = (kind: string, id: string) => focusSet.has(`${kind}:${id}`)
+        || (kind === "member" && focusSet.has(`slot:${id.slice(0, Math.max(0, id.indexOf("~")))}`))
+        || (kind === "slot" && [...focusSet].some((k) => k.startsWith(`member:${id}~`)));
+    const focusCls = (kind: string, id: string) => (focusSet.size > 0 && !inFocus(kind, id) ? "rp-unfocus" : "");
 
     const mineIds = !highlightMe ? [] : Array.isArray(me) ? me : me ? [me] : [];
     const isMe = (id: string) => mineIds.indexOf(id) >= 0;
@@ -214,25 +249,64 @@ export default function PlanBoard({
     const mineNames = mineIds.map((id) => (players.get(id) || { character: "" }).character).filter((n) => n.length > 1);
     const isSel = (kind: ObjectKind, id: string) => !!selected && selected.kind === kind && selected.id === id;
     const picked = (kind: ObjectKind, id: string) => multi.some((m) => m.kind === kind && m.id === id);
-    const cls = (base: string, kind: ObjectKind, id: string, extra = "", locked = false) => [base + litCls(kind, id), editable ? "is-editable" : "", selectionDrawn(editable, isSel(kind, id) || picked(kind, id), showSelection) ? "is-selected" : "", picked(kind, id) ? "is-multi" : "", dragKey === `${kind}:${id}` ? "is-drag" : "", locked ? "is-locked" : "", extra].filter(Boolean).join(" ");
+    const cls = (base: string, kind: ObjectKind, id: string, extra = "", locked = false) => [base + litCls(kind, id), editable ? "is-editable" : "", selectionDrawn(editable, isSel(kind, id) || picked(kind, id), showSelection) ? "is-selected" : "", picked(kind, id) ? "is-multi" : "", dragKey === `${kind}:${id}` ? "is-drag" : "", locked ? "is-locked" : "", hasAura(kind, id) ? "is-auras" : "", focusCls(kind, id), extra].filter(Boolean).join(" ");
     // a highlighted group (the "Groups" bar, #512): the raiders of the other groups dim, a mark / boss / open slot never ("rp-gdim" in objects.css)
     const gf = (group: number | null | undefined) => { const c = groupFocusCls(focusGroup, group); return c ? ` ${c}` : ""; };
     const handlers = (kind: ObjectKind, id: string) => (editable ? {
-        onPointerDown: (e: PointerEvent<HTMLElement>) => onObjectDown!(e, kind, id),
+        onPointerDown: (e: PointerEvent<HTMLElement>) => {
+            // oblique (#1188): the see-through part of a model picture does not hide the raider or the model standing behind it - the press goes to him
+            // again, so his own handler selects, focuses and grabs him (Delete then means him, not the boss)
+            // a press handed on from the model in front is taken as it is (else the two would hand it back and forth)
+            const below = !relayed.has(e.nativeEvent) && e.target instanceof Element && e.target.classList.contains("rp-sprite") && typeof document.elementsFromPoint === "function"
+                ? objectThroughFigure(document.elementsFromPoint(e.clientX, e.clientY), (img) => spriteClearAt(img, e.clientX, e.clientY)) : null;
+            if (!below) { onObjectDown!(e, kind, id); return; }
+            e.preventDefault();
+            e.stopPropagation();
+            const Ev = typeof PointerEvent === "function" ? PointerEvent : MouseEvent;
+            const again = new Ev("pointerdown", { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: e.button, buttons: e.buttons, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey });
+            relayed.add(again);
+            below.dispatchEvent(again);
+        },
         onKeyDown: onObjectKey ? (e: KeyboardEvent<HTMLElement>) => onObjectKey(e, kind, id) : undefined,
         onDoubleClick: onObjectOpen ? () => onObjectOpen(kind, id) : undefined,
     } : {});
+    /**
+     * A Ctrl / Cmd / Shift click on the selection frame's edges or corners means the object under them (adding it to the selection or taking it
+     * out), not the frame: oblique, standing figures reach into the frame's edges. Hands the press to that object; false when there is none.
+     */
+    const toObjectBelow = (e: PointerEvent<HTMLElement>): boolean => {
+        if (!(e.shiftKey || e.ctrlKey || e.metaKey) || !onObjectDown || typeof document.elementsFromPoint !== "function") return false;
+        for (const el of document.elementsFromPoint(e.clientX, e.clientY)) {
+            if (el.closest(".rp-multibox")) continue;
+            const ref = el.closest("[data-obj]")?.getAttribute("data-obj") || "";
+            const at = ref.indexOf(":");
+            if (at < 1) continue;
+            const kind = ref.slice(0, at) as ObjectKind;
+            if (kind === "member") return false;
+            onObjectDown(e, kind, ref.slice(at + 1));
+            return true;
+        }
+        return false;
+    };
     const ar = aspect || 16 / 10;
     // ONE coordinate space for everything on the board: the content is laid out at a fixed reference width and the whole canvas is scaled to the
     // board's real width, so editor, template preview and read view look the same at any size (see lib/raidplan/board/boardScale.ts)
     const size = outer.w > 0 ? { w: REF_W, h: REF_W / ar } : { w: 0, h: 0 };
     // the canvas's size and pan/zoom as custom properties, read by .rp-canvas (#441)
-    const cs = canvasStyle(outer.w, outer.h, ar, view.z, view.ox, view.oy) as { width: number; height: number; transform: string; "--rp-k": string };
+    // oblique (#1188): the floor is squashed by cos 55 below some headroom, a plain scale, so the screen -> board mapping stays exact
+    const cs = canvasStyle(outer.w, outer.h, ar, view.z, view.ox, view.oy, tilt ? { c: TILT_C, head: HEADROOM } : undefined) as { width: number; height: number; transform: string; "--rp-k": string };
     const canvas = { "--rp-canvas-w": `${cs.width}px`, "--rp-canvas-h": `${cs.height}px`, "--rp-canvas-tf": cs.transform, "--rp-k": cs["--rp-k"] } as CSSProperties;
-    const style = { "--rp-aspect": String(ar), "--rp-maxw": maxHeight ? `${Math.round(maxHeight * ar)}px` : `calc((100vh - 420px) * ${ar})` } as CSSProperties;
+    const frameAr = frameAspect && frameAspect > 0 ? frameAspect : tilt ? tiltAspect(ar) : ar;
+    const style = { "--rp-aspect": String(frameAr), "--rp-maxw": boardMaxW(maxHeight, frameAr, tilt), ...(tilt ? { "--rp-tk": String(1 / TILT_C), "--rp-tiltc": String(TILT_C) } : {}) } as CSSProperties;
+    // the top view needs them too: a mob without a portrait file shows a crop of its model (FigurePortrait)
+    const models = useRaidplanModels();
     const px = (v: number, of: number) => v * of;
+    /** oblique (#1188): player discs shrink, bosses and adds grow (stage3d.ts tiltSizeFactor); marks lie flat and keep their size */
+    const tiltOf = (def: number) => (!tilt ? 1 : tiltSizeFactor(def === SIZE_RANGES.icon.def ? "figure" : def === SIZE_RANGES.token.def ? "disc" : "flat"));
+    /** The size of a token-like object as from above (what its name label is measured on, so a shrunk disc keeps a legible name). */
+    const plain = (size: number | undefined, def: number) => Math.round((size || def) * objectScale);
     /** The size of a token-like object on screen, in px. */
-    const scaled = (size: number | undefined, def: number) => Math.round((size || def) * objectScale);
+    const scaled = (size: number | undefined, def: number) => Math.round((size || def) * objectScale * tiltOf(def));
     // the name label follows the icon (lib/raidplan/board/labelScale.ts): its font is set here in reference units, and it is hidden when legibility would blow it up
     const screenScale = boardScale(outer.w) * view.z;
     const factorOf = (def: number) => (def === SIZE_RANGES.icon.def ? ICON_NAME_FACTOR : NAME_FACTOR);
@@ -248,12 +322,16 @@ export default function PlanBoard({
         const c = groupColor(groupColors, n);
         return <span className="rp-token-gbadge" aria-hidden="true" style={{ "--gc": c, "--gi": inkOn(c), ...(look.scale !== 1 ? badgeVars(px, look.scale) : {}) } as CSSProperties}>{n}</span>;
     };
-    const sizeStyle = (size: number | undefined, def: number) => ({ "--rp-s": `${scaled(size, def)}px`, "--rp-nf": `${labelOf(scaled(size, def), def).font}px`, ...effectVars(scaled(size, def)) }) as CSSProperties;
+    const sizeStyle = (size: number | undefined, def: number) => ({ "--rp-s": `${scaled(size, def)}px`, "--rp-nf": `${labelOf(plain(size, def), def).font}px`, ...effectVars(scaled(size, def)) }) as CSSProperties;
     /** " is-noname" when the object's name is off or would not fit its icon */
-    const noName = (size: number | undefined, def: number, mult: number, show: boolean | undefined) => (show === false || !labelOf(scaled(size, def) * mult, def).show ? " is-noname" : "");
+    const noName = (size: number | undefined, def: number, mult: number, show: boolean | undefined) => (show === false || !labelOf(plain(size, def) * mult, def).show ? " is-noname" : "");
     /** The grip that scales a selected object (drag it away from / towards the object). */
     const sizeHandle = (kind: ObjectKind, id: string, locked: boolean) => (editable && !locked && isSel(kind, id) ? (
         <span className="rp-handle rp-h-size" data-handle="size" onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, kind, id, "size"); }} />
+    ) : null);
+    // a model (#1188) turns by a grip at its selection frame's top-right corner: the floor dot in its facing lay under the picture or far below it
+    const turnHandle = (kind: ObjectKind, id: string, locked: boolean) => (editable && !locked && isSel(kind, id) ? (
+        <span className="rp-handle rp-h-turn" data-handle="rot" data-tip={t("raidBoard.tool.turnTip")} onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, kind, id, "rot"); }}><RotateCw aria-hidden="true" /></span>
     ) : null);
     // a raider the tank rows put on the map stands there on his own: his group ring closes up
     const boardOwn = { tokens, slots, assignments: assignments || [], autoUsers: auto ? auto.users : [] } as unknown as RaidplanBoard;
@@ -285,6 +363,19 @@ export default function PlanBoard({
     const zi = (kind: string, id: string, plus = 0) => ({ "--rp-zi": String((layers.of.get(layerKey(kind, id)) || 0) + plus) });
     /** a pseudo layer's place (the upright content of a role area, a group's ring or raiders) */
     const zp = (at: Map<string, number>, id: string) => ({ "--rp-zi": String(at.get(id) || 0) });
+    /** a standing object's place (raiders, bosses, adds, texts): oblique, the one further front always lies above (stage3d.ts standZ) */
+    const zst = (base: { "--rp-zi": string }, y: number) => (tilt ? { "--rp-zi": String(standZ(y, Number(base["--rp-zi"]) || 0)) } : base);
+    /** a boss or add oblique: the rendered model turned to its facing, else its portrait on a stand */
+    const figure = (iconKey: string, ipx: number, angle: number): Figure => (tilt ? figureOf(iconKey, models, ipx, angle) : { kind: "portrait" });
+    /** oblique: how high a boss or add reaches over its floor point (reference px): its sprite's foot height, else the portrait on the stick */
+    const figTop = (f: Figure, px: number) => (f.kind === "sprite" ? f.fy : px * 1.35);
+    /** oblique: a boss's or add's name plate standing `up` reference units over its floor point (above its sprite or its portrait on the stick) */
+    // the plate font follows a default raider name (stage3d.ts tiltPlateFont), so a big boss does not get a big plate
+    const plateFont = tiltPlateFont(labelOf(plain(undefined, SIZE_RANGES.token.def), SIZE_RANGES.token.def).font);
+    const figPlate = (key: string, x: number, y: number, text: string, up: number, sz: CSSProperties) => (
+        <div key={`plate:${key}`} className="rp-figname" aria-hidden="true" style={{ "--rp-x": `${x * 100}%`, "--rp-y": `${y * 100}%`, "--rp-up": `${Math.round(up)}px`, ...sz, "--rp-pf": `${plateFont}px` } as CSSProperties}><span>{text}</span></div>
+    );
+    const sprite = (f: Figure) => (f.kind === "sprite" ? <img className="rp-sprite" src={f.url} alt="" draggable={false} style={{ "--rp-spx": `${f.fx}px`, "--rp-spy": `${f.fy}px`, "--rp-spw": `${f.w}px`, "--rp-sph": `${f.h}px` } as CSSProperties} /> : null);
     /** An icon's facing: the tank rows' tank of its mob when they know it (auto placement), else the older rule (lib/raidplan/assign/assign.ts facingOf). */
     const faceOf = (i: { id: string; x: number; y: number; rotation: number; autoFace?: boolean; mobId?: string; iconKey?: string }) => {
         if (auto && i.autoFace !== false) {
@@ -294,13 +385,21 @@ export default function PlanBoard({
         }
         return facingOf(boardLike, i, ar);
     };
+    /** A mob of the tank rows' facing: its tank's direction unless turned by hand (one rule for its body, its facing wedge and its name plate). */
+    const autoFaceOf = (m: AutoPlan["mobs"][number]) => {
+        const st = m.style;
+        const a = st.autoFace === false ? st.rotation || 0 : autoFacing(auto!, `auto:${m.key}`, m, boardLike, places, ar);
+        return a >= 0 ? a : st.rotation || 0;
+    };
     /** What a tank of the rows is called: the class place ("Tank (Paladin)", "Magier-Tank", "Tank") or the slot. */
     const ruleName = (k: AutoTank) => (k.classId ? (k.classId === ANY ? t(`raidBoard.class.roles.${k.role || "tank"}`) : classPlaceNameFor(k.classId, k.role, k.type)) : k.slotKind ? t(`raidBoard.slot.${k.slotKind}`, { n: k.slotN }) : "");
     /**
      * Where an animation's effect sits on an object (its middle, and its size in reference px): a split group's effect sits on each of
      * its raiders (a group gets Bloodboil: every member shows it), an auto object where the tank rows put it, a zone / line in its middle.
      */
-    const fxAnchors = (key: string): { x: number; y: number; px: number }[] => {
+    const fxAnchors = (key: string): { x: number; y: number; px: number; top: number }[] => fxSpots(key).map((a) => ({ ...a, top: a.top ?? (tilt ? a.px : a.px / 2) }));
+    /** fxAnchors without the default `top` (reference px over the anchor where an aura row sits: a standing disc's top, a figure's head) */
+    const fxSpots = (key: string): { x: number; y: number; px: number; top?: number }[] => {
         const i = key.indexOf(":");
         const kind = key.slice(0, i);
         const id = key.slice(i + 1);
@@ -318,19 +417,54 @@ export default function PlanBoard({
             const place = places[id.slice(at + 1)];
             return o && place ? [{ ...place, px: scaled(o.size, SIZE_RANGES.member.def) * groupScales(o).gs * groupScales(o).ts }] : [];
         }
-        if (kind === "icon") { const o = icons.find((x) => x.id === id); return o && !o.hidden ? [{ x: o.x, y: o.y, px: scaled(o.size, SIZE_RANGES.icon.def) }] : []; }
-        if (kind === "mark") { const o = marks.find((x) => x.id === id); return o && !o.hidden ? [{ x: o.x, y: o.y, px: scaled(o.size, SIZE_RANGES.mark.def) }] : []; }
-        if (kind === "text") { const o = texts.find((x) => x.id === id); return o && !o.hidden ? [{ x: o.x, y: o.y, px: 30 }] : []; }
-        if (kind === "zone") { const o = zones.find((x) => x.id === id); return o && !o.hidden ? [{ x: o.x + o.w / 2, y: o.y + o.h / 2, px: Math.min(o.w * size.w, o.h * size.h) }] : []; }
-        if (kind === "line") { const o = lines.find((x) => x.id === id); return o && !o.hidden ? [{ x: (o.x1 + o.x2) / 2, y: (o.y1 + o.y2) / 2, px: 24 }] : []; }
+        if (kind === "icon") {
+            const o = icons.find((x) => x.id === id);
+            if (!o || o.hidden) return [];
+            const px = scaled(o.size, SIZE_RANGES.icon.def);
+            return [{ x: o.x, y: o.y, px, top: tilt ? figTop(canFace(o.iconKey) ? figure(o.iconKey, px, faceOf(o)) : figure("", px, 0), px) : undefined }];
+        }
+        if (kind === "mark") { const o = marks.find((x) => x.id === id); return o && !o.hidden ? [{ x: o.x, y: o.y, px: scaled(o.size, SIZE_RANGES.mark.def), top: scaled(o.size, SIZE_RANGES.mark.def) / 2 }] : []; }
+        if (kind === "text") { const o = texts.find((x) => x.id === id); return o && !o.hidden ? [{ x: o.x, y: o.y, px: 30, top: 15 }] : []; }
+        if (kind === "zone") { const o = zones.find((x) => x.id === id); return o && !o.hidden ? [{ x: o.x + o.w / 2, y: o.y + o.h / 2, px: Math.min(o.w * size.w, o.h * size.h), top: Math.min(o.w * size.w, o.h * size.h) / 2 }] : []; }
+        if (kind === "line") { const o = lines.find((x) => x.id === id); return o && !o.hidden ? [{ x: (o.x1 + o.x2) / 2, y: (o.y1 + o.y2) / 2, px: 24, top: 12 }] : []; }
         if (kind === "auto" && auto) {
             const k = auto.tanks.find((x) => x.key === id && !x.existing);
             if (k) return k.style.hidden ? [] : [{ x: k.x, y: k.y, px: scaled(k.size, SIZE_RANGES.token.def) }];
             const m = auto.mobs.find((x) => x.key === id);
-            if (m && !m.iconId) return m.style.hidden ? [] : [{ x: m.x, y: m.y, px: scaled(m.size, SIZE_RANGES.icon.def) }];
+            if (m && !m.iconId) {
+                if (m.style.hidden) return [];
+                const px = scaled(m.size, SIZE_RANGES.icon.def);
+                return [{ x: m.x, y: m.y, px, top: tilt ? figTop(canFace(m.iconKey) ? figure(m.iconKey, px, autoFaceOf(m)) : figure("", px, 0), px) : undefined }];
+            }
         }
         return [];
     };
+    /** Whether an animation shows auras on this object right now (a group member also through its group), so its name moves above the row. */
+    const hasAura = (kind: string, id: string): boolean => {
+        const on = (key: string) => !!fx?.[key]?.auras?.length;
+        return on(`${kind}:${id}`) || (kind === "member" && on(`slot:${id.slice(0, id.indexOf("~"))}`));
+    };
+    /** The extra lift of an icon's name plate over its aura row (0 without auras). */
+    const auraUp = (key: string, px: number) => (fx?.[key]?.auras?.length ? auraSize(px) + 3 : 0);
+    /** A focus ring's colour: a foe (boss, add, a mob of the tank rows) red, a raider with an aura yellow, else neutral. */
+    const focusTone = (key: string): "foe" | "aura" | "ally" => {
+        const i = key.indexOf(":");
+        const kind = key.slice(0, i);
+        const id = key.slice(i + 1);
+        if (kind === "icon" || (kind === "auto" && autoMobs.some((m) => m.key === id))) return "foe";
+        return hasAura(kind, id) ? "aura" : "ally";
+    };
+    /** Top view: the layer of the figure a focus ring lies under (a group's raiders draw on their group's body layer). */
+    const focusZ = (key: string): number => {
+        const i = key.indexOf(":");
+        const kind = key.slice(0, i);
+        const id = key.slice(i + 1);
+        if (kind === "member") return layers.groupBodies.get(id.slice(0, id.indexOf("~"))) || 0;
+        if (kind === "slot") { const o = slots.find((x) => x.id === id); if (o && o.kind === "group" && o.split && !o.hideMembers) return layers.groupBodies.get(id) || 0; }
+        return layers.of.get(layerKey(kind, id)) || 0;
+    };
+    /** changes with the step, so the rings of a new step mount again and pulse once */
+    const focusStep = [...focusSet].join("|");
     /** The facing wedge of an icon: its own size factor (--rp-ar), hidden, colour and opacity ("Pfeilgröße", "Pfeil ausblenden"). */
     const arrowVars = (o: { arrowScale?: number }) => ({ "--rp-ar": String(o.arrowScale || 1) }) as CSSProperties;
     const wedge = (o: { arrowHidden?: boolean; arrowColor?: string; arrowOpacity?: number }) => (o.arrowHidden ? null : (
@@ -463,13 +597,150 @@ export default function PlanBoard({
             </div>
         );
     };
+    // ---- raider names (lib/raidplan/board/nameLabels.ts, docs/raidplan/stage3d.md "Namen"): with few names only the viewer, the raiders his
+    // tasks link him to, the single selection and the lit / focused actors carry a plate; every plate takes the first free side of its disc
+    // (above, below, right, left) that covers no boss, add, figure plate, zone label, group badge or other plate - else it only shows on hover;
+    // this holds in the top view and the oblique view alike
+    const namedSet = new Set(namedIds || []);
+    const nameSides: Record<string, NameSide> = {};
+    const nameWanted = new Set<string>();
+    if (size.w > 0 && showNames) {
+        const c = tilt ? TILT_C : 1;
+        const sx = (x: number) => x * size.w;
+        const sy = (y: number) => y * size.h * c;
+        const labels: NameLabel[] = [];
+        const obstacles: Rect[] = [];
+        const wantPrio = (kind: ObjectKind, id: string, userId: string): number => {
+            if (isMe(userId)) return NAME_PRIO.me;
+            if (isSel(kind, id) || (picked(kind, id) && multi.length === 1)) return NAME_PRIO.selected;
+            if (litCls(kind, id) === " rp-lit" || (focusSet.size > 0 && inFocus(kind, id))) return NAME_PRIO.focus;
+            if (namedSet.has(userId)) return NAME_PRIO.linked;
+            return fewNames ? -1 : NAME_PRIO.rest;
+        };
+        const addLabel = (kind: ObjectKind, id: string, userId: string, x: number, y: number, s: number, font: number, text: string, maxW: number) => {
+            const prio = wantPrio(kind, id, userId);
+            if (prio < 0) return;
+            const key = `${kind}:${id}`;
+            const f = tilt ? font * 0.82 : font;
+            nameWanted.add(key);
+            labels.push({ key, x: sx(x), y: sy(y) - (tilt ? s / 2 : 0), r: tilt ? s / 2 + 1 + auraUp(key, s) : s * 0.58 - 2, w: plateWidth(text, f, maxW), h: f * 1.4, prio });
+        };
+        const tokenFont = (sz: number | undefined, def: number, mult = 1) => labelOf(plain(sz, def) * mult, def).font;
+        // a shown group badge (the `groupBadge` above) is an obstacle too: no plate ever touches one, the raider's own included
+        const badgeAt = (x: number, y: number, s: number, n: number) => {
+            if (!showBadges || n <= 0) return;
+            const look = groupBadgeLook(slots, n);
+            if (look.show) obstacles.push(badgeRect(sx(x), sy(y) - (tilt ? s / 2 : 0), s, badgeMetrics(s, look.scale).size));
+        };
+        for (const tok of tokens) {
+            const p = players.get(tok.userId);
+            if (tok.hidden || !p) continue;
+            const s = scaled(tok.size, SIZE_RANGES.token.def);
+            if (ownBadgeGroup(boardOwn, p) > 0) badgeAt(tok.x, tok.y, s, p.group);
+            if (noName(tok.size, SIZE_RANGES.token.def, 1, tok.showName)) continue;
+            addLabel("token", tok.userId, tok.userId, tok.x, tok.y, s, tokenFont(tok.size, SIZE_RANGES.token.def), p.character, s * (tilt ? 4.5 : 2.6));
+        }
+        for (const sl of slots) {
+            if (sl.hidden || sl.placed === false) continue;
+            if (sl.kind === "group") {
+                const { gs, ts, sp } = groupScales(sl);
+                const around = splitMembers(boardOwn, sl, roster);
+                const memberBase = scaled(sl.size, SIZE_RANGES.member.def);
+                const nameRoom = ringNameWidth(Math.max(around.length, 1), ringUnit(memberBase * gs * sp, memberBase * gs * ts), memberBase * gs * ts);
+                for (const p of around) {
+                    const at = places[p.userId];
+                    const off = sl.offsets ? sl.offsets[p.userId] : undefined;
+                    const sz = off && off.size ? off.size : sl.size;
+                    if (!at || noName(sz, SIZE_RANGES.member.def, gs * ts, sl.showName)) continue;
+                    const s = scaled(sz, SIZE_RANGES.member.def) * gs * ts;
+                    addLabel("member", memberId(sl.id, p.userId), p.userId, at.x, at.y, s, tokenFont(sz, SIZE_RANGES.member.def, gs * ts), p.character, nameRoom);
+                }
+                continue;
+            }
+            const p = sl.userId ? players.get(sl.userId) : undefined;
+            if (!p) continue;
+            const s = scaled(sl.size, SIZE_RANGES.slot.def);
+            if (ownBadgeGroup(boardOwn, p) > 0) badgeAt(sl.x, sl.y, s, p.group);
+            if (noName(sl.size, SIZE_RANGES.slot.def, 1, sl.showName)) continue;
+            addLabel("slot", sl.id, p.userId, sl.x, sl.y, s, tokenFont(sl.size, SIZE_RANGES.slot.def), `${slotBoardLabel(sl)} ${p.character}`.trim(), s * (tilt ? 4.5 : 2.6));
+        }
+        for (const k of autoTanks) {
+            const p = k.state === "player" && k.userId ? players.get(k.userId) : undefined;
+            if (k.style.hidden || !p) continue;
+            const s = scaled(k.size, SIZE_RANGES.token.def);
+            badgeAt(k.x, k.y, s, autoBadgeGroup(boardOwn, p));
+            if (noName(k.size, SIZE_RANGES.token.def, 1, k.style.showName)) continue;
+            addLabel("auto", k.key, p.userId, k.x, k.y, s, tokenFont(k.size, SIZE_RANGES.token.def), `${k.style.label || ""} ${p.character}`.trim(), s * (tilt ? 4.5 : 2.6));
+        }
+        // what a plate never covers: bosses and adds (their model, or the portrait on its stick), their plates, the zones' labels
+        const figureRects = (key: string, x: number, y: number, s: number, fig: Figure, label: string) => {
+            const X = sx(x);
+            const Y = sy(y);
+            if (fig.kind === "sprite") obstacles.push({ x: X - fig.fx + fig.w * 0.15, y: Y - fig.fy + fig.h * 0.08, w: fig.w * 0.7, h: fig.h * 0.92 });
+            else obstacles.push({ x: X - s / 2, y: Y - s / 2 - (tilt ? s * 0.85 : 0), w: s, h: s });
+            if (!label) return;
+            if (tilt) {
+                const w = plateWidth(label, plateFont, s * 4);
+                const bottom = Y - figTop(fig, s) - auraUp(key, s) - 4;
+                obstacles.push({ x: X - w / 2, y: bottom - plateFont * 1.2, w, h: plateFont * 1.2 });
+            } else {
+                const f = labelOf(plain(undefined, SIZE_RANGES.icon.def), SIZE_RANGES.icon.def).font;
+                const w = plateWidth(label, f, s * 2.6);
+                obstacles.push({ x: X - w / 2, y: Y + s * 0.58, w, h: f * 1.4 });
+            }
+        };
+        for (const i of icons) {
+            if (i.hidden) continue;
+            const s = scaled(i.size, SIZE_RANGES.icon.def);
+            const fig = canFace(i.iconKey) ? figure(i.iconKey, s, faceOf(i)) : figure("", s, 0);
+            figureRects(`icon:${i.id}`, i.x, i.y, s, fig, noName(i.size, SIZE_RANGES.icon.def, 1, i.showName) ? "" : iconBoardLabel(i));
+        }
+        for (const m of autoMobs) {
+            if (m.style.hidden) continue;
+            const s = scaled(m.size, SIZE_RANGES.icon.def);
+            const fig = canFace(m.iconKey) ? figure(m.iconKey, s, autoFaceOf(m)) : figure("", s, 0);
+            figureRects(`auto:${m.key}`, m.x, m.y, s, fig, m.style.showLabel && m.style.label && !noName(m.size, SIZE_RANGES.icon.def, 1, m.style.showName) ? m.style.label : "");
+        }
+        for (const z of zones) {
+            const label = z.hidden || z.type === "role" ? "" : zoneBoardLabel(z);
+            if (label) obstacles.push({ x: sx(z.x) + 6, y: sy(z.y) + 4, w: plateWidth(label, 11.5, Math.max(20, z.w * size.w - 12)) + 14, h: 17 });
+        }
+        // the corner grips of a multi-selection (drawn over everything): a plate never hides under one
+        if (editable && onMultiScale && multiBox && multi.length > 1) {
+            for (const [gx, gy] of [[multiBox.x0, multiBox.y0], [multiBox.x1, multiBox.y0], [multiBox.x0, multiBox.y1], [multiBox.x1, multiBox.y1]]) {
+                obstacles.push({ x: sx(gx) - 9, y: sy(gy) - 9, w: 18, h: 18 });
+            }
+        }
+        Object.assign(nameSides, placeLabels(labels, obstacles));
+    }
+    /** a raider's name plate as classes: its side ("rp-nm-above" ...) or, not wanted / no free side, only on hover ("rp-nm-hover") */
+    const nameCls = (kind: ObjectKind, id: string) => {
+        if (size.w === 0 || !showNames) return "";
+        const key = `${kind}:${id}`;
+        const side = nameSides[key];
+        return nameWanted.has(key) && side && side !== "none" ? ` rp-nm-${side}` : " rp-nm-hover";
+    };
+    // A raider's shown name plate is its own element in .rp-stack above every standing object (frame.css "rp-rplate"): a disc is a
+    // stacking context of its own (z-index, oblique its scale), so a name inside it could never rise over a disc further front.
+    // Only a dragged or hovered disc and the grips lie above the plates. A name only on hover stays inside its disc.
+    const plates: ReactNode[] = [];
+    /** puts the plate of a raider with a free side into the plate layer and says so (true); false = the name stays inside the disc */
+    const plateOut = (kind: ObjectKind, id: string, at: CSSProperties, extra: string, name: ReactNode, nameClass = "") => {
+        if (size.w === 0 || !showNames) return false;
+        const key = `${kind}:${id}`;
+        const side = nameSides[key];
+        if (!nameWanted.has(key) || !side || side === "none") return false;
+        const classes = `rp-token rp-rplate is-stand rp-nm-${side}${litCls(kind, id)}${hasAura(kind, id) ? " is-auras" : ""}${focusCls(kind, id) ? ` ${focusCls(kind, id)}` : ""}${extra}`;
+        plates.push(<div key={`rplate:${key}`} data-plate={key} className={classes} aria-hidden="true" style={at}><span className={`rp-token-name${nameClass}`}>{name}</span></div>);
+        return true;
+    };
     const mobName = (key: string) => { const m = auto ? auto.mobs.find((x) => x.key === key) : undefined; return m ? (m.count > 1 ? `${m.name} ${m.inst}` : m.name) : ""; };
     // a tank: "who -> mob"; a raider of a task row put on the map: "who · Unterbrechen" (the task, no target, no arrow)
     const autoTip = (k: AutoTank, who: string) => `${who}${k.task ? ` · ${t(`raidBoard.assign.type.${k.type}`)}` : k.mobKey ? ` → ${mobName(k.mobKey)}` : ""} · ${t("raidBoard.auto.fromRow")}`;
 
     return (
         <div
-            className={`rp-board${mapUrl ? " has-map" : ""}${showNames ? "" : " is-nonames"}${showBadges ? "" : " is-nobadges"}${showRoleRings ? "" : " is-noroles"}${view.z !== 1 ? " is-zoomed" : ""}${showSelection ? "" : " is-nosel"}`} ref={attach} style={style} data-rp-board
+            className={`rp-board${mapUrl ? " has-map" : ""}${showNames ? "" : " is-nonames"}${showBadges ? "" : " is-nobadges"}${showRoleRings ? "" : " is-noroles"}${view.z !== 1 ? " is-zoomed" : ""}${showSelection ? "" : " is-nosel"}${tilt ? " is-tilt" : ""}${fewNames ? " is-fewnames" : ""}`} ref={attach} style={style} data-rp-board
             onContextMenu={onContext ? (e) => {
                 e.preventDefault();
                 const el = (e.target as HTMLElement).closest("[data-obj]");
@@ -571,19 +842,25 @@ export default function PlanBoard({
                 const name = `${i.label || t(`raidBoard.icon.${type}`)}${no ? ` ${no}` : ""}`;
                 const face = canFace(i.iconKey);
                 const src = type === "boss" ? portraitUrl(i.iconKey) : type === "wow" ? wowIconUrl(i.iconKey.slice(4), px) : "";
+                const fig = face ? figure(i.iconKey, px, faceOf(i)) : figure("", px, 0);
                 return (
-                    <div key={i.id} data-obj={`icon:${i.id}`} className={cls("rp-token rp-iconobj", "icon", i.id, `${ringShownFor(showRoleRings, i.ring) ? "" : "is-noring"}${noName(i.size, SIZE_RANGES.icon.def, 1, i.showName)}`, i.lock)} style={{ "--rp-x": `${i.x * 100}%`, "--rp-y": `${i.y * 100}%`, "--rp-o": i.opacity, ...sizeStyle(i.size, SIZE_RANGES.icon.def), ...zi("icon", i.id) } as CSSProperties}>
+                    <div key={i.id} data-obj={`icon:${i.id}`} className={cls(`rp-token rp-iconobj is-stand${fig.kind === "sprite" ? " is-sprite" : ""}`, "icon", i.id, `${ringShownFor(showRoleRings, i.ring) ? "" : "is-noring"}${noName(i.size, SIZE_RANGES.icon.def, 1, i.showName)}`, i.lock)} style={{ "--rp-x": `${i.x * 100}%`, "--rp-y": `${i.y * 100}%`, "--rp-o": i.opacity, ...sizeStyle(i.size, SIZE_RANGES.icon.def), ...zst(zi("icon", i.id), i.y) } as CSSProperties}>
                         <button type="button" className="rp-token-btn rp-icon-btn" tabIndex={editable ? 0 : -1} aria-label={name} data-tip={name} {...handlers("icon", i.id)}>
+                            {sprite(fig)}
                             <span className={`rp-icon-face${face ? " is-round" : ""}`}>
-                                {src ? <img src={src} alt="" draggable={false} /> : (
-                                    <span className={`rp-icon-builtin rp-icon-${type}`} aria-hidden="true">
-                                        {type === "bosspos" ? <Crosshair size={Math.round(px * 0.62)} /> : <Swords size={Math.round(px * 0.62)} />}
-                                    </span>
+                                {/* a model sprite replaces the portrait: no request for a picture that is not shown (or not there) */}
+                                {/* a boss / mob: its portrait, else a crop of its model, else the enemy symbol (FigurePortrait) */}
+                                {fig.kind === "sprite" ? null : type === "wow" && src ? <img src={src} alt="" draggable={false} /> : (
+                                    <FigurePortrait iconKey={type === "boss" ? i.iconKey : ""} models={models} fallback={(
+                                        <span className={`rp-icon-builtin rp-icon-${type}`} aria-hidden="true">
+                                            {type === "bosspos" ? <Crosshair size={Math.round(px * 0.62)} /> : <Swords size={Math.round(px * 0.62)} />}
+                                        </span>
+                                    )} />
                                 )}
                                 {face && (
                                     <span className="rp-facing" style={{ "--rp-face": `${faceOf(i)}deg`, ...arrowVars(i) } as CSSProperties} aria-hidden="true">
-                                        {wedge(i)}
-                                        {editable && !i.lock && isSel("icon", i.id) && (
+                                        {fig.kind === "sprite" ? null : wedge(i)}
+                                        {fig.kind !== "sprite" && editable && !i.lock && isSel("icon", i.id) && (
                                             <span className="rp-handle rp-h-rot" data-handle="rot" onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, "icon", i.id, "rot"); }} />
                                         )}
                                     </span>
@@ -592,6 +869,7 @@ export default function PlanBoard({
                         </button>
                         {iconBoardLabel(i) && <span className="rp-token-name">{iconBoardLabel(i)}</span>}
                         {sizeHandle("icon", i.id, i.lock)}
+                        {fig.kind === "sprite" && turnHandle("icon", i.id, i.lock)}
                     </div>
                 );
             })}
@@ -604,17 +882,19 @@ export default function PlanBoard({
                 const face = canFace(m.iconKey);
                 const src = type === "boss" ? portraitUrl(m.iconKey) : type === "wow" ? wowIconUrl(m.iconKey.slice(4), ipx) : "";
                 const name = m.count > 1 ? `${m.name} ${m.inst}` : m.name;
-                const a = st.autoFace === false ? st.rotation || 0 : autoFacing(auto!, `auto:${m.key}`, m, boardLike, places, ar);
+                const a = autoFaceOf(m);
                 const label = st.showLabel && st.label ? st.label : "";
+                const fig = face ? figure(m.iconKey, ipx, a) : figure("", ipx, 0);
                 return (
-                    <div key={`auto:${m.key}`} data-obj={`auto:${m.key}`} className={cls("rp-token rp-iconobj is-auto", "auto", m.key, `${ringShownFor(showRoleRings, st.ring) ? "" : "is-noring"}${label ? noName(m.size, SIZE_RANGES.icon.def, 1, st.showName) : " is-noname"}`, !!st.lock)} style={{ "--rp-x": `${m.x * 100}%`, "--rp-y": `${m.y * 100}%`, "--rp-o": st.opacity === undefined ? 1 : st.opacity, ...sizeStyle(m.size, SIZE_RANGES.icon.def), ...zi("auto", m.key) } as CSSProperties}>
+                    <div key={`auto:${m.key}`} data-obj={`auto:${m.key}`} className={cls(`rp-token rp-iconobj is-auto is-stand${fig.kind === "sprite" ? " is-sprite" : ""}`, "auto", m.key, `${ringShownFor(showRoleRings, st.ring) ? "" : "is-noring"}${label ? noName(m.size, SIZE_RANGES.icon.def, 1, st.showName) : " is-noname"}`, !!st.lock)} style={{ "--rp-x": `${m.x * 100}%`, "--rp-y": `${m.y * 100}%`, "--rp-o": st.opacity === undefined ? 1 : st.opacity, ...sizeStyle(m.size, SIZE_RANGES.icon.def), ...zst(zi("auto", m.key), m.y) } as CSSProperties}>
                         <button type="button" className="rp-token-btn rp-icon-btn" tabIndex={editable ? 0 : -1} aria-label={`${label || name} · ${t("raidBoard.auto.fromRow")}`} data-tip={`${label || name} · ${t("raidBoard.auto.fromRow")}`} {...handlers("auto", m.key)}>
+                            {sprite(fig)}
                             <span className={`rp-icon-face${face ? " is-round" : ""}`}>
-                                {src ? <img src={src} alt="" draggable={false} /> : <span className="rp-icon-builtin rp-icon-enemy" aria-hidden="true"><Swords size={Math.round(ipx * 0.62)} /></span>}
+                                {fig.kind === "sprite" ? null : type === "wow" && src ? <img src={src} alt="" draggable={false} /> : <FigurePortrait iconKey={type === "boss" ? m.iconKey : ""} models={models} fallback={<span className="rp-icon-builtin rp-icon-enemy" aria-hidden="true"><Swords size={Math.round(ipx * 0.62)} /></span>} />}
                                 {face && (
-                                    <span className="rp-facing" style={{ "--rp-face": `${a >= 0 ? a : st.rotation || 0}deg`, ...arrowVars(st) } as CSSProperties} aria-hidden="true">
-                                        {wedge(st)}
-                                        {editable && !st.lock && isSel("auto", m.key) && (
+                                    <span className="rp-facing" style={{ "--rp-face": `${a}deg`, ...arrowVars(st) } as CSSProperties} aria-hidden="true">
+                                        {fig.kind === "sprite" ? null : wedge(st)}
+                                        {fig.kind !== "sprite" && editable && !st.lock && isSel("auto", m.key) && (
                                             <span className="rp-handle rp-h-rot" data-handle="rot" onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, "auto", m.key, "rot"); }} />
                                         )}
                                     </span>
@@ -623,6 +903,7 @@ export default function PlanBoard({
                         </button>
                         {label && <span className="rp-token-name">{label}</span>}
                         {sizeHandle("auto", m.key, !!st.lock)}
+                        {fig.kind === "sprite" && turnHandle("auto", m.key, !!st.lock)}
                     </div>
                 );
             })}
@@ -649,7 +930,7 @@ export default function PlanBoard({
                     const spread = gs * sp;
                     // a name under a ring member is never wider than the room to its neighbour (lib/raidplan/board/labels.ts ringNameWidth): a long one ends in "…"
                     const nameRoom = ringNameWidth(Math.max(around.length, 1), spacePx, memberPx);
-                    const memberSize = (sz: number | undefined) => ({ "--rp-s": `${Math.round(scaled(sz, SIZE_RANGES.member.def) * gs * ts)}px`, "--rp-nf": `${labelOf(scaled(sz, SIZE_RANGES.member.def) * gs * ts, SIZE_RANGES.member.def).font}px`, "--rp-nw": `${Math.round(nameRoom)}px`, ...effectVars(Math.round(scaled(sz, SIZE_RANGES.member.def) * gs * ts), s.badgeScale) }) as CSSProperties;
+                    const memberSize = (sz: number | undefined) => ({ "--rp-s": `${Math.round(scaled(sz, SIZE_RANGES.member.def) * gs * ts)}px`, "--rp-nf": `${labelOf(plain(sz, SIZE_RANGES.member.def) * gs * ts, SIZE_RANGES.member.def).font}px`, "--rp-nw": `${Math.round(nameRoom)}px`, ...effectVars(Math.round(scaled(sz, SIZE_RANGES.member.def) * gs * ts), s.badgeScale) }) as CSSProperties;
                     // the group's own badge switch (#528); the board's "Badges" hides all of them by its class
                     const ownBadge = badgeShown(true, s);
                     const gcol = groupColor(groupColors, s.n);
@@ -667,7 +948,7 @@ export default function PlanBoard({
                             {tag.ring && ringShown(showRings, s) && shownOffsets.length > 0 && (
                                 <div className={`rp-groupring${everyone.some((p) => isMe(p.userId)) ? " is-yours" : ""}${s.ringColor ? " is-colored" : ""}${litSet.size > 0 && !litSet.has(`slot:${s.id}`) && !everyone.some((p) => litSet.has(`member:${memberId(s.id, p.userId)}`)) ? " rp-unlit" : ""}`} aria-hidden="true" style={{ "--rp-x": `${s.x * 100}%`, "--rp-y": `${s.y * 100}%`, "--rp-w": `${cover.rx * 200}%`, "--rp-h": `${cover.ry * 200}%`, "--rp-o": s.opacity * (s.ringOpacity === undefined ? 0.55 : s.ringOpacity) / 0.55, ...(s.ringColor ? { "--rp-ringc": s.ringColor } : {}), ...zp(layers.groupRings, s.id) } as CSSProperties} />
                             )}
-                            <div data-obj={`slot:${s.id}`} className={cls("rp-token rp-slotobj", "slot", s.id, `${members.some((p) => isMe(p.userId)) ? "is-me" : ""}${ringShownFor(showRoleRings, s.ring) ? "" : " is-noring"}${noName(s.size, SIZE_RANGES.slot.def, 1, s.showName)}`, s.lock)} style={{ ...anchor, ...(chipMode === "chip" ? zi("slot", s.id) : zp(layers.groupBodies, s.id)) } as CSSProperties} data-slot={s.id}>
+                            <div data-obj={`slot:${s.id}`} className={cls("rp-token rp-slotobj", "slot", s.id, `${members.some((p) => isMe(p.userId)) ? "is-me" : ""}${ringShownFor(showRoleRings, s.ring) ? "" : " is-noring"}${noName(s.size, SIZE_RANGES.slot.def, 1, s.showName)}`, s.lock)} style={{ ...anchor, ...zst(chipMode === "chip" ? zi("slot", s.id) : zp(layers.groupBodies, s.id), s.y) } as CSSProperties} data-slot={s.id}>
                                 {chipMode === "text" && <span className="rp-grouptext">{gmark && <MarkIcon mark={gmark as never} size={16} />}{boardLabel}</span>}
                                 {chipMode === "chip" && (
                                 <button type="button" className={`rp-token-btn rp-groupchip${tag.dim ? " is-gempty" : ""}${chipWidthOf(s) ? " is-sized" : ""}`} tabIndex={editable ? 0 : -1} aria-label={title} style={chipWidthOf(s) ? ({ "--rp-cw": `${chipWidthOf(s)}px` } as CSSProperties) : undefined} {...handlers("slot", s.id)}>
@@ -686,7 +967,7 @@ export default function PlanBoard({
                                 )}
                             </div>
                             {holders.map((h, i) => (
-                                <div key={`ph-${i}`} className="rp-token rp-member rp-member-ph" aria-hidden="true" style={{ "--rp-x": `${(s.x + h.dx) * 100}%`, "--rp-y": `${(s.y + h.dy) * 100}%`, "--rp-o": s.opacity, ...memberSize(s.size), ...zp(layers.groupBodies, s.id) } as CSSProperties}>
+                                <div key={`ph-${i}`} className="rp-token rp-member rp-member-ph is-stand" aria-hidden="true" style={{ "--rp-x": `${(s.x + h.dx) * 100}%`, "--rp-y": `${(s.y + h.dy) * 100}%`, "--rp-o": s.opacity, ...memberSize(s.size), ...zst(zp(layers.groupBodies, s.id), s.y + h.dy) } as CSSProperties}>
                                     <span className="rp-token-btn"><span className={`rp-ico rp-ico-open rp-role-${PLACEHOLDER_ROLES[i % GROUP_PLACEHOLDERS]}`}>
                                         <RoleGlyph bare role={PLACEHOLDER_ROLES[i % GROUP_PLACEHOLDERS]} size={Math.max(12, Math.round(memberPx * 0.58))} />
                                     </span></span>{ownBadge && <span className="rp-token-gbadge">{tag.number}</span>}
@@ -699,10 +980,12 @@ export default function PlanBoard({
                                 const dy = off ? off.dy * spread : ring[at] ? ring[at].dy : 0;
                                 const id = memberId(s.id, p.userId);
                                 const mineHere = isMe(p.userId);
+                                const pos = { "--rp-x": `${(s.x + dx) * 100}%`, "--rp-y": `${(s.y + dy) * 100}%`, "--rp-o": s.opacity, ...memberSize(off && off.size ? off.size : s.size) } as CSSProperties;
+                                const plated = plateOut("member", id, pos, `${mineHere ? " is-me" : ""}${gf(s.n)}`, <PlayerName player={p} />);
                                 return (
                                     <div
-                                        key={id} data-obj={`member:${id}`} className={cls("rp-token rp-member", "member", id, `${mineHere ? "is-me" : ""}${ringShownFor(showRoleRings, s.ring) ? "" : " is-noring"}${noName(off && off.size ? off.size : s.size, SIZE_RANGES.member.def, gs * ts, s.showName)}`, s.lock)}
-                                        style={{ "--rp-x": `${(s.x + dx) * 100}%`, "--rp-y": `${(s.y + dy) * 100}%`, "--rp-o": s.opacity, ...memberSize(off && off.size ? off.size : s.size), ...zp(layers.groupBodies, s.id) } as CSSProperties}
+                                        key={id} data-obj={`member:${id}`} className={cls("rp-token rp-member is-stand", "member", id, `${mineHere ? "is-me" : ""}${ringShownFor(showRoleRings, s.ring) ? "" : " is-noring"}${noName(off && off.size ? off.size : s.size, SIZE_RANGES.member.def, gs * ts, s.showName)}${nameCls("member", id)}`, s.lock)}
+                                        style={{ ...pos, ...zst(zp(layers.groupBodies, s.id), s.y + dy) } as CSSProperties}
                                     >
                                         <button
                                             type="button" className="rp-token-btn" tabIndex={editable ? 0 : -1}
@@ -712,7 +995,7 @@ export default function PlanBoard({
                                             <TokenIcon player={p} />
                                         </button>
                                         {tag.badges && ownBadge && <span className="rp-token-gbadge" aria-hidden="true">{tag.number}</span>}
-                                        <span className="rp-token-name"><PlayerName player={p} /></span>
+                                        {!plated && <span className="rp-token-name"><PlayerName player={p} /></span>}
                                         {mineHere && <span className="rp-token-me">{t("raidBoard.board.you")}</span>}
                                         {sizeHandle("member", id, s.lock)}
                                     </div>
@@ -722,7 +1005,7 @@ export default function PlanBoard({
                     );
                 }
                 return (
-                    <div key={s.id} data-obj={`slot:${s.id}`} className={cls(`rp-token rp-slotobj rp-slot-${s.kind}`, "slot", s.id, `${mine ? "is-me" : ""}${player ? gf(player.group) : " is-open"}${ringShownFor(showRoleRings, s.ring) ? "" : " is-noring"}${noName(s.size, SIZE_RANGES.slot.def, 1, s.showName)}`, s.lock)} style={{ ...anchor, ...zi("slot", s.id) } as CSSProperties} data-slot={s.id}>
+                    <div key={s.id} data-obj={`slot:${s.id}`} className={cls(`rp-token rp-slotobj rp-slot-${s.kind} is-stand`, "slot", s.id, `${mine ? "is-me" : ""}${player ? gf(player.group) : " is-open"}${ringShownFor(showRoleRings, s.ring) ? "" : " is-noring"}${noName(s.size, SIZE_RANGES.slot.def, 1, s.showName)}${player ? nameCls("slot", s.id) : ""}`, s.lock)} style={{ ...anchor, ...zst(zi("slot", s.id), s.y) } as CSSProperties} data-slot={s.id}>
                         <button
                             type="button" className="rp-token-btn" tabIndex={editable ? 0 : -1}
                             aria-label={player ? `${title}: ${playerLabel(player)}` : `${title} (${t("raidBoard.slot.open")})`}
@@ -735,7 +1018,7 @@ export default function PlanBoard({
                                 </span>
                             )}
                         </button>
-                        {(boardLabel || player) && (
+                        {(boardLabel || player) && !(player && plateOut("slot", s.id, anchor as CSSProperties, `${mine ? " is-me" : ""}${gf(player.group)}`, <>{boardLabel && <span className="rp-slot-title">{boardLabel}</span>}<PlayerName player={player} /></>, " rp-slot-name")) && (
                             <span className="rp-token-name rp-slot-name">
                                 {boardLabel && <span className="rp-slot-title">{boardLabel}</span>}
                                 {player && <PlayerName player={player} />}
@@ -751,7 +1034,7 @@ export default function PlanBoard({
                 <div
                     key={x.id} data-obj={`text:${x.id}`} tabIndex={editable ? 0 : undefined}
                     className={cls("rp-text", "text", x.id, "", x.lock)}
-                    style={{ "--rp-x": `${x.x * 100}%`, "--rp-y": `${x.y * 100}%`, "--rp-tc": x.color || undefined, "--rp-fs": `${x.size}px`, "--rp-o": x.opacity, ...zi("text", x.id) } as CSSProperties}
+                    style={{ "--rp-x": `${x.x * 100}%`, "--rp-y": `${x.y * 100}%`, "--rp-tc": x.color || undefined, "--rp-fs": `${x.size}px`, "--rp-o": x.opacity, ...zst(zi("text", x.id), x.y) } as CSSProperties}
                     {...handlers("text", x.id)}
                 >
                     {x.text ? <Mentions text={x.text} names={mineNames} /> : "\u2026"}
@@ -764,7 +1047,7 @@ export default function PlanBoard({
                 if (!p) return null;
                 const mine = isMe(tok.userId);
                 return (
-                    <div key={tok.userId} data-obj={`token:${tok.userId}`} className={cls("rp-token", "token", tok.userId, `${mine ? "is-me" : ""}${gf(p.group)}${ringShownFor(showRoleRings, tok.ring) ? "" : " is-noring"}${noName(tok.size, SIZE_RANGES.token.def, 1, tok.showName)}`, tok.lock)} style={{ "--rp-x": `${tok.x * 100}%`, "--rp-y": `${tok.y * 100}%`, "--rp-o": tok.opacity, ...sizeStyle(tok.size, SIZE_RANGES.token.def), ...zi("token", tok.userId) } as CSSProperties}>
+                    <div key={tok.userId} data-obj={`token:${tok.userId}`} className={cls("rp-token is-stand", "token", tok.userId, `${mine ? "is-me" : ""}${gf(p.group)}${ringShownFor(showRoleRings, tok.ring) ? "" : " is-noring"}${noName(tok.size, SIZE_RANGES.token.def, 1, tok.showName)}${nameCls("token", tok.userId)}`, tok.lock)} style={{ "--rp-x": `${tok.x * 100}%`, "--rp-y": `${tok.y * 100}%`, "--rp-o": tok.opacity, ...sizeStyle(tok.size, SIZE_RANGES.token.def), ...zst(zi("token", tok.userId), tok.y) } as CSSProperties}>
                         <button
                             type="button" className="rp-token-btn" tabIndex={editable ? 0 : -1}
                             aria-label={t("raidBoard.board.tokenLabel", { name: p.character, spec: [p.specLabel, p.className].filter(Boolean).join(" ") })}
@@ -773,7 +1056,7 @@ export default function PlanBoard({
                         >
                             <TokenIcon player={p} />
                         </button>
-                        <span className="rp-token-name"><PlayerName player={p} /></span>
+                        {!plateOut("token", tok.userId, { "--rp-x": `${tok.x * 100}%`, "--rp-y": `${tok.y * 100}%`, "--rp-o": tok.opacity, ...sizeStyle(tok.size, SIZE_RANGES.token.def) } as CSSProperties, `${mine ? " is-me" : ""}${gf(p.group)}`, <PlayerName player={p} />) && <span className="rp-token-name"><PlayerName player={p} /></span>}
                         {mine && <span className="rp-token-me">{t("raidBoard.board.you")}</span>}
                         {showBadges && ownBadgeGroup(boardOwn, p) > 0 && groupBadge(p.group, scaled(tok.size, SIZE_RANGES.token.def))}
                         {sizeHandle("token", tok.userId, tok.lock)}
@@ -787,8 +1070,8 @@ export default function PlanBoard({
                 const st = k.style;
                 const p = k.state === "player" && k.userId ? players.get(k.userId) || null : null;
                 const mine = !!p && isMe(p.userId);
-                const base = `rp-token rp-autotank is-${k.state}${k.task ? " is-task" : ""}${mine ? " is-me" : ""}`;
-                const style = { "--rp-x": `${k.x * 100}%`, "--rp-y": `${k.y * 100}%`, "--rp-o": st.opacity === undefined ? 1 : st.opacity, ...sizeStyle(k.size, SIZE_RANGES.token.def), ...zi("auto", k.key) } as CSSProperties;
+                const base = `rp-token rp-autotank is-stand is-${k.state}${k.task ? " is-task" : ""}${mine ? " is-me" : ""}`;
+                const style = { "--rp-x": `${k.x * 100}%`, "--rp-y": `${k.y * 100}%`, "--rp-o": st.opacity === undefined ? 1 : st.opacity, ...sizeStyle(k.size, SIZE_RANGES.token.def), ...zst(zi("auto", k.key), k.y) } as CSSProperties;
                 const ring = ringShownFor(showRoleRings, st.ring) ? "" : " is-noring";
                 const label = st.label || "";
                 if (p) {
@@ -796,11 +1079,11 @@ export default function PlanBoard({
                     // his group's badge when a marker of his group stands on the map (split or not): taken out of the chip, he still shows where he belongs
                     const badge = showBadges ? autoBadgeGroup(boardOwn, p) : 0;
                     return (
-                        <div key={`auto:${k.key}`} data-obj={`auto:${k.key}`} className={cls(`${base} is-auto`, "auto", k.key, `${ring}${gf(p.group)}${noName(k.size, SIZE_RANGES.token.def, 1, st.showName)}`, !!st.lock)} style={style}>
+                        <div key={`auto:${k.key}`} data-obj={`auto:${k.key}`} className={cls(`${base} is-auto`, "auto", k.key, `${ring}${gf(p.group)}${noName(k.size, SIZE_RANGES.token.def, 1, st.showName)}${nameCls("auto", k.key)}`, !!st.lock)} style={style}>
                             <button type="button" className="rp-token-btn" tabIndex={editable ? 0 : -1} aria-label={tip} data-tip={tip} {...handlers("auto", k.key)}>
                                 <TokenIcon player={p} />
                             </button>
-                            <span className="rp-token-name rp-slot-name">{label && <span className="rp-slot-title">{label}</span>}<PlayerName player={p} /></span>
+                            {!plateOut("auto", k.key, { ...style, "--rp-zi": undefined } as CSSProperties, `${mine ? " is-me" : ""}${gf(p.group)}`, <>{label && <span className="rp-slot-title">{label}</span>}<PlayerName player={p} /></>, " rp-slot-name") && <span className="rp-token-name rp-slot-name">{label && <span className="rp-slot-title">{label}</span>}<PlayerName player={p} /></span>}
                             {mine && <span className="rp-token-me">{t("raidBoard.board.you")}</span>}
                             {badge > 0 && groupBadge(badge, scaled(k.size, SIZE_RANGES.token.def))}
                             {sizeHandle("auto", k.key, !!st.lock)}
@@ -832,6 +1115,12 @@ export default function PlanBoard({
             {trails && trails.map((tr) => tr.points.map((p, i) => (
                 <span key={`trail:${tr.obj}:${i}`} className={`rp-trail${tr.hint ? " is-hint" : ""}`} aria-hidden="true" style={{ "--rp-x": `${p.x * 100}%`, "--rp-y": `${p.y * 100}%`, "--rp-to": String((i + 1) / (tr.points.length + 1)), "--rp-zi": String(layers.trails) } as CSSProperties} />
             )))}
+            {/* the actors of the step an animation plays: a selection circle on the floor under each figure (flat on the tilted floor),
+                just under the figure itself; it pulses once when the step starts (a new key per step) */}
+            {[...focusSet].filter((key) => FOCUS_KINDS.has(key.slice(0, key.indexOf(":")))).flatMap((key) => fxAnchors(key).map((a, i) => (
+                <span key={`focus:${key}:${i}:${focusStep}`} data-focus={key} className={`rp-focusring is-${focusTone(key)}`} aria-hidden="true" style={{ "--rp-x": `${a.x * 100}%`, "--rp-y": `${a.y * 100}%`, "--rp-s": `${Math.round(a.px * 1.3)}px`, "--rp-zi": String(tilt ? FOCUS_TILT_Z : Math.max(0, focusZ(key) - 1)) } as CSSProperties} />
+            )))}
+            {plates}
             </div>
             {/* the grips of a selected line's ends: above every object, so a line sent to the back stays editable */}
             {editable && lines.filter((l) => !l.hidden && !l.lock && isSel("line", l.id)).map((l) => (
@@ -856,10 +1145,41 @@ export default function PlanBoard({
                     ))}
                 </div>
             ))}
+            {/* oblique: the name plates of bosses and adds over their figures, outside .rp-stack, so no raider in front ever covers them */}
+            {tilt && icons.filter((i) => !i.hidden && iconBoardLabel(i) && !noName(i.size, SIZE_RANGES.icon.def, 1, i.showName)).map((i) => {
+                const px = scaled(i.size, SIZE_RANGES.icon.def);
+                const fig = canFace(i.iconKey) ? figure(i.iconKey, px, faceOf(i)) : figure("", px, 0);
+                return figPlate(`icon:${i.id}`, i.x, i.y, iconBoardLabel(i), figTop(fig, px) + auraUp(`icon:${i.id}`, px), sizeStyle(i.size, SIZE_RANGES.icon.def));
+            })}
+            {/* oblique: an area's label stands upright at its corner, over every figure (a treant standing in "Frostfalle" never hides
+                the word); the flat label inside the area is hidden then (stage3d.css) */}
+            {tilt && size.w > 0 && zones.filter((z) => !z.hidden && z.type !== "role").map((z) => {
+                const zoneLabel = zoneBoardLabel(z);
+                return (
+                    <div key={`zplate:${z.id}`} className="rp-zoneplate" aria-hidden="true" style={{ "--rp-x": `${z.x * 100}%`, "--rp-y": `${z.y * 100}%`, "--rp-mw": `${Math.max(20, Math.round(z.w * size.w - 12))}px` } as CSSProperties}>
+                        <span className={`rp-zone-label${zoneLabel ? "" : " is-glyph"}`}><span aria-hidden="true">{ZONE_GLYPHS[z.type]}</span>{zoneLabel ? ` ${zoneLabel}` : ""}</span>
+                    </div>
+                );
+            })}
+            {tilt && autoMobs.filter((m) => !m.style.hidden && m.style.showLabel && m.style.label && !noName(m.size, SIZE_RANGES.icon.def, 1, m.style.showName)).map((m) => {
+                const px = scaled(m.size, SIZE_RANGES.icon.def);
+                // the same facing as the body above (autoFaceOf), so the plate sits over the sprite's actual direction frame
+                const fig = canFace(m.iconKey) ? figure(m.iconKey, px, autoFaceOf(m)) : figure("", px, 0);
+                return figPlate(`auto:${m.key}`, m.x, m.y, m.style.label || "", figTop(fig, px) + auraUp(`auto:${m.key}`, px), sizeStyle(m.size, SIZE_RANGES.icon.def));
+            })}
+            {/* an animation's effects on an object: its auras as a small row over its top left (they move with it), a pulse ring, and the
+                arrows of a "show the direction first" movement lying on the floor towards where it walks */}
             {fx && Object.entries(fx).flatMap(([key, f]) => fxAnchors(key).map((a, i) => (
-                <div key={`fx:${key}:${i}`} className={`rp-fx${f.pulse ? " is-pulse" : ""}`} aria-hidden="true" style={{ "--rp-x": `${a.x * 100}%`, "--rp-y": `${a.y * 100}%`, "--rp-s": `${a.px}px` } as CSSProperties}>
+                <div key={`fx:${key}:${i}`} data-fx={key} className={`rp-fx${f.pulse ? " is-pulse" : ""}`} aria-hidden="true" style={{ "--rp-x": `${a.x * 100}%`, "--rp-y": `${a.y * 100}%`, "--rp-s": `${a.px}px`, "--rp-ft": `${Math.round(a.top)}px`, "--rp-as": `${auraSize(a.px)}px` } as CSSProperties}>
                     {f.pulse && <span className="rp-fx-pulse" />}
-                    {f.badge && <span className="rp-fx-badge"><WowIcon name={f.badge} size={Math.max(14, Math.round(a.px * 0.5))} /></span>}
+                    {f.warn && (
+                        <span className="rp-fx-warn" style={{ "--rp-wa": `${screenAngle(f.warn[0], f.warn[1], ar)}deg` } as CSSProperties}>
+                            {[0, 1, 2].map((n) => <svg key={n} viewBox="0 0 12 12"><path d="M3.5 1.5 L9 6 L3.5 10.5" /></svg>)}
+                        </span>
+                    )}
+                    {f.auras && f.auras.length > 0 && (
+                        <span className="rp-fx-auras">{f.auras.map((name) => <span key={name} className="rp-fx-aura"><WowIcon name={name} size={auraSize(a.px)} /></span>)}</span>
+                    )}
                 </div>
             )))}
 
@@ -871,9 +1191,9 @@ export default function PlanBoard({
             {multiBox && multi.length > 1 && (
                 <div className="rp-multibox" style={{ "--rp-x": `${multiBox.x0 * 100}%`, "--rp-y": `${multiBox.y0 * 100}%`, "--rp-w": `${(multiBox.x1 - multiBox.x0) * 100}%`, "--rp-h": `${(multiBox.y1 - multiBox.y0) * 100}%` } as CSSProperties}>
                     <span className="rp-multi-count">{t("raidBoard.multi.count", { n: multi.length })}</span>
-                    {editable && onMultiMove && ["n", "s", "w", "e"].map((s) => <span key={s} className={`rp-multi-edge rp-me-${s}`} onPointerDown={(e) => { e.stopPropagation(); onMultiMove(e); }} />)}
+                    {editable && onMultiMove && ["n", "s", "w", "e"].map((s) => <span key={s} className={`rp-multi-edge rp-me-${s}`} onPointerDown={(e) => { e.stopPropagation(); if (!toObjectBelow(e)) onMultiMove(e); }} />)}
                     {editable && onMultiScale && (["nw", "ne", "sw", "se"] as Corner[]).map((c) => (
-                        <span key={c} className={`rp-handle rp-h-${c}`} data-handle={c} onPointerDown={(e) => { e.stopPropagation(); onMultiScale(e, c); }} />
+                        <span key={c} className={`rp-handle rp-h-${c}`} data-handle={c} onPointerDown={(e) => { e.stopPropagation(); if (!toObjectBelow(e)) onMultiScale(e, c); }} />
                     ))}
                 </div>
             )}

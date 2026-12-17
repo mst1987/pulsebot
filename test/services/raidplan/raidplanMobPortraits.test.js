@@ -67,4 +67,18 @@ describe("mob portraits", () => {
         expect(r.icons.map((i) => i.iconKey)).toEqual(["mob:22949"]);
         expect(r.mobs[0].icon).toBe("mob:22949");
     });
+
+    it("an NPC id has one limit everywhere: up to eight digits in the catalog npc, the catalog icon and the board", () => {
+        const { NPC_DIGITS, NPC_MAX } = require("../../../src/services/raidplan/raidplanConstants");
+        expect([NPC_DIGITS, NPC_MAX]).toEqual([8, 99999999]);
+        expect("mob:12345678").toMatch(catalog.ICON);
+        expect("mob:123456789").not.toMatch(catalog.ICON);
+        const r = board.cleanBoard({
+            icons: [icon({ iconKey: "mob:12345678" }), icon({ iconKey: "mob:123456789" }), icon({ iconKey: "boss:12345678" })],
+            mobs: [{ id: "d:a", name: "A", icon: "mob:12345678" }, { id: "d:b", name: "B", icon: "mob:123456789" }],
+        }, { allowedUserIds: [] }).board;
+        expect(r.icons.map((i) => i.iconKey)).toEqual(["mob:12345678", "boss:12345678"]);
+        expect(r.mobs[0].icon).toBe("mob:12345678");
+        expect(r.mobs[1].icon).not.toBe("mob:123456789");
+    });
 });

@@ -309,6 +309,13 @@ function identify(viewerId, keys, roster) {
     return ids;
 }
 
+/** The objects ("icon:<id>", ...) some frame of these scenes fades in ("hidden": false). */
+function revealedByScenes(scenes) {
+    const out = new Set();
+    for (const s of scenes || []) for (const f of s.frames || []) for (const c of f.changes || []) if (c && c.hidden === false && c.obj) out.add(c.obj);
+    return out;
+}
+
 function publicView(plan, event, { me = "" } = {}) {
     const lineup = publicRoster(event);
     // who a row may still name (the whole approved lineup), and who the plan picks from: the groups in the plan (#529)
@@ -337,17 +344,21 @@ function publicView(plan, event, { me = "" } = {}) {
             // the slots, which the assignments resolve against, and they are not drawn
             const mapOn = board.showMap !== false && !b.general;
             const onMap = (list) => (mapOn ? list : []);
+            // an object switched off that a scene fades in ("hidden": false, e.g. adds that spawn) is sent along, still hidden: the
+            // page leaves it out of the board and only the scene shows it (docs/raidplan/animation.md)
+            const revealed = mapOn ? revealedByScenes(board.scenes) : new Set();
+            const shown = (kind) => (o) => !o.hidden || revealed.has(`${kind}:${o.id}`);
             return {
                 key: b.key, name: b.name, instanceName: b.instanceName, iconUrl: b.iconUrl, mapUrl: mapOn ? b.mapUrl : "", trash: !!b.trash, general: !!b.general, showMap: mapOn,
                 // objects switched off in the editor's layer list are not drawn here either
                 tokens: onMap(board.tokens.filter((t) => inPlanIds.has(t.userId) && !t.hidden)),
                 slots: slots.filter((sl) => !sl.hidden).map((sl) => ({ ...sl, ...(mapOn ? {} : { placed: false }) })),
-                marks: onMap((board.marks || []).filter((m) => !m.hidden)),
-                icons: onMap((board.icons || []).filter((i) => !i.hidden)),
+                marks: onMap((board.marks || []).filter(shown("mark"))),
+                icons: onMap((board.icons || []).filter(shown("icon"))),
                 objectScale: board.objectScale === undefined ? 1 : board.objectScale,
-                zones: onMap((board.zones || []).filter((z) => !z.hidden)),
-                lines: onMap((board.lines || []).filter((l) => !l.hidden)),
-                texts: onMap((board.texts || []).filter((x) => !x.hidden)),
+                zones: onMap((board.zones || []).filter(shown("zone"))),
+                lines: onMap((board.lines || []).filter(shown("line"))),
+                texts: onMap((board.texts || []).filter(shown("text"))),
                 mapOpacity: board.mapOpacity === undefined ? 1 : board.mapOpacity,
                 showRings: board.showRings !== false,
                 groupColors: board.groupColors || {},

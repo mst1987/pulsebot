@@ -87,6 +87,27 @@ describe("catalog defaults", () => {
         expect([...fv.mobs, ...fv.spells].every((e) => isForever(e) || !e.id.startsWith("d:"))).toBe(true);
         expect(fv.spells.length).toBeGreaterThan(0);
     });
+    it("every Forever mob carries its NPC id (npc), sent with the catalog and kept by an override", () => {
+        const fmobs = defaults.MOBS.filter(isForever);
+        for (const m of fmobs) expect({ id: m.id, npc: Number.isInteger(m.npc) && m.npc > 0 }).toEqual({ id: m.id, npc: true });
+        expect(new Set(fmobs.map((m) => m.npc)).size).toBe(fmobs.length);
+        expect(fmobs.find((m) => m.id === "d:f-broodweaver-arrax").npc).toBe(271308);
+        // the adds a boss summons are in its encounter: Bandalar's treants, Amethrax's Crystal Revenant
+        expect(fmobs.find((m) => m.id === "d:f-bandalar-treant")).toMatchObject({ npc: 249823, bossKey: "forever-hyjal/bandalar-summit-guardian" });
+        expect(fmobs.find((m) => m.id === "d:f-crystal-revenant")).toMatchObject({ npc: 267834, bossKey: "forever-barrow/amethrax" });
+        expect(store.catalogView("forever").mobs.find((m) => m.id === "d:f-foglurker").npc).toBe(265113);
+        // the admin changes the name: the NPC id stays
+        store.save("mobs", { id: "d:f-foglurker", name: "Nebellauerer", kind: "add", instanceId: "forever-hyjal", bossKey: "forever-hyjal/old-gloomlurker", versions: ["forever"] });
+        const over = store.catalogView("forever").mobs.find((m) => m.id === "d:f-foglurker");
+        expect({ name: over.name, npc: over.npc, source: over.source }).toEqual({ name: "Nebellauerer", npc: 265113, source: "override" });
+        // a custom mob only keeps a whole positive number
+        expect(store.save("mobs", { name: "Eigen", npc: "12.5", versions: ["forever"] }).entry.npc).toBeUndefined();
+        expect(store.save("mobs", { name: "Eigen 2", npc: 4242, versions: ["forever"] }).entry.npc).toBe(4242);
+        // the same limit as the board's mob:<id> keys: up to eight digits
+        expect(store.save("mobs", { name: "Eigen 3", npc: 99999999, versions: ["forever"] }).entry.npc).toBe(99999999);
+        expect(store.save("mobs", { name: "Eigen 4", npc: 100000000, versions: ["forever"] }).entry.npc).toBeUndefined();
+        expect(defaults.MOBS.filter((m) => !isForever(m)).some((m) => "npc" in m)).toBe(false);
+    });
     it("Forever kicks and Fear Ward per the doubly checked Forever spell list", () => {
         const of = (type) => defaults.SPELLS.filter((s) => isForever(s) && s.type === type).map((s) => [s.name, s.classes]);
         expect(of("kick")).toEqual([["Kick", ["Rogue"]], ["Pummel", ["Warrior"]], ["Shield Bash", ["Warrior"]], ["Earth Shock", ["Shaman"]], ["Counterspell", ["Mage"]], ["Feral Charge", ["Druid"]]]);

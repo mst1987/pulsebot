@@ -25,6 +25,7 @@ describe("dimming the other groups", () => {
         const pb = read("components/raidplan/PlanBoard.tsx");
         expect(pb).toContain("className={`rp-groupwrap${gf(s.n)}`}");
         expect(pb).toContain("${player ? gf(player.group) : \" is-open\"}");
-        expect(pb.split("${gf(p.group)}").length - 1).toBe(2);
+        // Free and auto tokens of raiders, plus their name plates in the plate layer (they are .rp-token, so they dim the same way).
+        expect(pb.split("${gf(p.group)}").length - 1).toBe(4);
     });
 });

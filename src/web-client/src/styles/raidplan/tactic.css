@@ -154,7 +154,10 @@ dialog.dlg.rp-lib { width: min(860px, calc(100vw - 32px)) !important; }
     50% { box-shadow: 0 0 0 2px var(--rp-warn), 0 0 22px 4px var(--rp-warn-a55); }
 }
 .rp-unsaved.is-clean { display: none; }
-.rp-unsaved { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 12px; border-radius: 10px 10px 0 0; font-size: 13.5px; }
+/* the strip hangs under the tool bar over the map's upper edge instead of taking a row of its own: appearing with the first change
+   (mid-drag) it would push the map down by its height under the pointer (#1188) */
+.rp-unsaved { position: absolute; top: calc(100% - 4px); right: 8px; z-index: 6; max-width: calc(100% - 16px); box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 12px; border-radius: 0 0 10px 10px; font-size: 13.5px; box-shadow: 0 6px 16px var(--shade-35); }
+@media (max-width: 1000px) { .rp-sticky { position: relative; } }
 .rp-unsaved.is-dirty { background: color-mix(in srgb, var(--rp-warn) 16%, var(--panel)); color: var(--rp-unsaved-ink); }
 .rp-unsaved.is-conflict { background: color-mix(in srgb, var(--rp-danger) 16%, var(--panel)); color: var(--rp-conflict-ink); }
 .rp-unsaved-n { color: inherit; opacity: .85; }

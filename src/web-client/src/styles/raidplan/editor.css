@@ -144,6 +144,9 @@
 .rp-compass { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
 .rp-compass-btn { height: 28px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel2); color: var(--text); font-size: 15px; cursor: pointer; padding: 0; }
 .rp-compass-btn.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-fill); }
+/* a model's turning grip: at the selection frame's top-right corner, a round grip with the turn arrow */
+.rp-h-turn { left: calc(var(--rp-s, 48px) / 2 - 4px); top: calc(var(--rp-s, 48px) / -2 - 12px); width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--on-fill); cursor: grab; z-index: 7; box-sizing: border-box; }
+.rp-h-turn svg { width: 12px; height: 12px; pointer-events: none; }
 .rp-h-rot { left: -7px; top: calc(var(--rp-s, 48px) / -2 - 48px); width: 14px; height: 14px; border-radius: 50%; cursor: grab; pointer-events: auto; z-index: 7; }
 .rp-icon-face img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 10%; border: 2px solid var(--rp-board-bg); box-sizing: border-box; pointer-events: none; }
 .rp-icon-builtin { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; border: 2px solid var(--rp-board-bg); box-sizing: border-box; color: var(--on-fill); }
@@ -151,6 +154,10 @@
 .rp-icon-bosspos { background: var(--rp-bosspos); }
 .rp-groupwrap { display: contents; }
 .rp-pal-boss { border-radius: 6px; }
+/* a mob without a portrait file shows its model sprite (direction 0) cut to the upper part: head and shoulders */
+img.rp-portrait-crop { object-fit: cover; object-position: 50% 18%; }
+.rp-pal-more { margin-top: 4px; }
+.rp-pal-more > summary { cursor: pointer; font-size: var(--fs-label); padding: 2px 0 4px; }
 .rp-pal-name { display: flex; align-items: center; gap: 4px; }
 .rp-palette .rp-pal-name input { min-width: 0; flex: 1; padding: 4px 6px; background-color: var(--panel2); border: 1px solid var(--line); border-radius: 6px; color: var(--text); font: inherit; font-size: var(--fs-label); }
 .rp-pal-preview { flex: 0 0 34px; width: 34px; aspect-ratio: 1; }

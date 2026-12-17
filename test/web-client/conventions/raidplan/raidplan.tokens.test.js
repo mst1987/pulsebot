@@ -13,7 +13,7 @@ describe("facing and board labels", () => {
         const insp = read("components/raidplan/editor/inspector/Inspector.tsx");
         expect(insp).toContain("rp-compass");
         const ws = readWorkspace();
-        expect(ws).toContain("angleTo(");
+        expect(ws).toContain("floorAngle(");
         expect(ws).toContain("snapAngle(a, 15)");
         expect(read("components/raidplan/PlanBoard.tsx")).toContain("rp-h-rot");
         for (const lang of ["de", "en"]) {

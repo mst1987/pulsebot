@@ -196,7 +196,7 @@ export type RaidplanAssignment = { id: string; type: RaidplanAssignType; /** the
 export type BesetzungCounts = { tank: number; healer: number; dps: number; melee: number; ranged: number };
 export type Besetzung = { size: number; counts: BesetzungCounts; groups: number; /** melee / ranged were split by hand */ split: boolean };
 export type CatalogSource = "default" | "override" | "custom" | "hidden";
-export type CatalogMob = { id: string; name: string; kind: "boss" | "add" | "trash" | "other"; instanceId: string; bossKey: string; icon: string; /** the icon is a similar one, a placeholder */ similar?: boolean; note: string; /** the game versions that have it (#544: every entry names at least one; missing = all, only for data from before) */ versions?: string[]; source: CatalogSource };
+export type CatalogMob = { id: string; name: string; kind: "boss" | "add" | "trash" | "other"; instanceId: string; bossKey: string; icon: string; /** the icon is a similar one, a placeholder */ similar?: boolean; note: string; /** the game versions that have it (#544: every entry names at least one; missing = all, only for data from before) */ versions?: string[]; /** the NPC id (Forever): the model sprite mob-<npc> and portrait /mobs/<npc>.png are found by it */ npc?: number; source: CatalogSource };
 export type CatalogSpell = { id: string; name: string; nameEn: string; icon: string; type: RaidplanAssignType; classes: string[]; note: string; versions?: string[]; source: CatalogSource };
 export type Catalog = {
     mobs: CatalogMob[]; spells: CatalogSpell[];
@@ -254,9 +254,10 @@ export type RaidplanEase = "inout" | "linear" | "in" | "out";
 /**
  * What one frame changes about one object (src/services/raidplan/raidplanScenes.js): `obj` = "<kind>:<id>" ("token:<userId>",
  * "auto:<key>" ...); only the fields it sets change. It starts `delay` s after its frame and takes `dur` s; `path` = the points a
- * movement passes on its way; `hidden` fades out (true) or in (false); `badge` = a WoW icon name on it ("" takes it off).
+ * movement passes on its way; `hidden` fades out (true) or in (false); `badge` = a WoW icon name on it ("" takes it off); `auras` =
+ * further icons beside it ([] takes them off); `warn` = arrows blink in the walking direction for a moment before the movement starts.
  */
-export type RaidplanChange = { obj: string; x?: number; y?: number; path?: [number, number][]; rotation?: number; opacity?: number; scale?: number; hidden?: boolean; badge?: string; pulse?: boolean; delay: number; dur: number; ease: RaidplanEase };
+export type RaidplanChange = { obj: string; x?: number; y?: number; path?: [number, number][]; rotation?: number; opacity?: number; scale?: number; hidden?: boolean; badge?: string; auras?: string[]; pulse?: boolean; warn?: boolean; delay: number; dur: number; ease: RaidplanEase };
 /** A "Takt": its start time in seconds (the first one at 0), a caption and what changes. */
 export type RaidplanFrame = { id: string; at: number; caption: string; changes: RaidplanChange[] };
 /** A movement of its own along a path, independent of the frames (kiting): one round takes `period` s; `to` 0 = until the end. */
