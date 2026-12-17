@@ -785,7 +785,7 @@
         "noRealms": "keine Realms",
         "githubTitle": "GitHub (Addons)",
         "githubTip": "GitHub-Token für die Addon-Downloads",
-        "githubSub": "Liest die Releases der privaten Addon-Repos (LevelHelper, ProfessionKit). Öffentliche Repos gehen auch ohne. Der Token verlässt den Server nie, die Mitglieder laden über den EventHelper.",
+        "githubSub": "Liest die Releases der privaten Addon-Repos (AuraKit, MacroHelper, CraftHelper, CooldownHelper). Öffentliche Repos gehen auch ohne. Der Token verlässt den Server nie, die Mitglieder laden über den EventHelper.",
         "token": "Token",
         "tokenSet": "gesetzt",
         "tokenNotSet": "nicht gesetzt",
