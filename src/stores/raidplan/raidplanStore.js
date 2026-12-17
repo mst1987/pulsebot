@@ -605,6 +605,8 @@ function mapForBoss(boss, { eventId = "", templateId = "" } = {}) {
 module.exports = {
     useFile, LIMITS, bossKeyOf, bossesForInstances, isMapKey, getPlan, getPublishedByToken, emptyPlan, savePlan, applyTemplate, mapScope,
     templateMapKey, eventMapKey, setPublished, setIncludedGroups, deletePlan, listPlans, setLink, migrateEventDefaults, playersOf, readMap, saveMap, deleteMap, mapVersion, mapForBoss,
+    // the image check of a map upload, also for a map embedded in an imported section (raidplanSectionExport.js)
+    sniffImage,
     // only for the tests (#424): not part of the module's API
     _internal: {
         slug, normalizeLink, knownAfter, sniffImage,

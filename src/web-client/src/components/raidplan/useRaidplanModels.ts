@@ -5,36 +5,36 @@
 import { useEffect, useState } from "react";
 import { get } from "../../api/client";
 import { normalizeModels, type ModelMeta } from "../../lib/raidplan/board/stage3d";
+import { modelsCache } from "./raidplanModelsCache";
+
+export { resetRaidplanModels } from "./raidplanModelsCache";
 
 /** How long after a failed fetch the models are asked for again. */
 export const RETRY_MS = 30_000;
 
-let cache: Record<string, ModelMeta> | null = null;
-let pending: Promise<Record<string, ModelMeta> | null> | null = null;
+type Models = Record<string, ModelMeta>;
+
+const cached = (): Models | null => modelsCache.data as Models | null;
 
 /** The models, or null when the fetch failed (nothing is kept then, so the next call asks again). */
-function loadModels(): Promise<Record<string, ModelMeta> | null> {
-    if (cache) return Promise.resolve(cache);
-    if (!pending) {
-        pending = get<unknown>("/api/raidplan/models").then(
-            (data) => { cache = normalizeModels(data); pending = null; return cache; },
-            () => { pending = null; return null; },
+function loadModels(): Promise<Models | null> {
+    const have = cached();
+    if (have) return Promise.resolve(have);
+    if (!modelsCache.pending) {
+        const request: Promise<Models | null> = get<unknown>("/api/raidplan/models").then(
+            (data) => { const m = normalizeModels(data); modelsCache.data = m; modelsCache.pending = null; return m; },
+            () => { modelsCache.pending = null; return null; },
         );
+        modelsCache.pending = request;
     }
-    return pending;
-}
-
-/** Tests only: forget the shared answer. */
-export function resetRaidplanModels(): void {
-    cache = null;
-    pending = null;
+    return modelsCache.pending as Promise<Models | null>;
 }
 
 /** The known model sprites by key (`boss-<id>`, `mob-<id>`); empty until loaded or when there are none. */
-export function useRaidplanModels(enabled = true): Record<string, ModelMeta> {
-    const [models, setModels] = useState<Record<string, ModelMeta>>(() => cache ?? {});
+export function useRaidplanModels(enabled = true): Models {
+    const [models, setModels] = useState<Models>(() => cached() ?? {});
     useEffect(() => {
-        if (!enabled || cache) return;
+        if (!enabled || cached()) return;
         let alive = true;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const ask = () => {

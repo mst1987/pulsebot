@@ -1346,6 +1346,48 @@
         "chooseSub": "Standard, Allgemein, die Bosse und Trash",
         "openTip": "Aufgaben dieses Abschnitts mit offenem Platz"
     },
+    "transfer": {
+        "export": "Exportieren",
+        "exportSub": "Karte, Animationen und Taktik als Datei, ohne Spieler",
+        "exportUnsaved": "Nur der gespeicherte Stand, ungespeicherte Änderungen fehlen",
+        "import": "Importieren",
+        "importSub": "Ersetzt Karte, Animationen und Taktik dieses Abschnitts",
+        "exported": "Abschnitt „{name}“ exportiert.",
+        "players": {
+            "one": "{count} Spieler wurde zum Platz seiner Rolle",
+            "other": "{count} Spieler wurden zu Plätzen ihrer Rolle"
+        },
+        "playersDropped": {
+            "one": "{count} Spieler ohne Rolle weggelassen",
+            "other": "{count} Spieler ohne Rolle weggelassen"
+        },
+        "mapSkipped": "Die eigene Karte ist größer als 3 MB und fehlt in der Datei.",
+        "exportFailed": "Export fehlgeschlagen: {error}",
+        "tooLarge": "Die Datei ist größer als 8 MB und wird nicht gelesen.",
+        "readFailed": "Import fehlgeschlagen: {error}",
+        "confirmTitle": "„{name}“ ersetzen?",
+        "confirmText": "Karte, Animationen und Taktik von „{name}“ werden durch die Datei ersetzt. Spieler stehen danach als offene Plätze ihrer Rolle. Gespeichert wird erst mit „Speichern“; rückgängig mit Strg+Z.",
+        "fromFile": "Datei: „{boss}“ ({version}), exportiert am {date}",
+        "warnVersion": "Die Datei ist für {from}, dieser Plan für {to}. Einträge, die {to} nicht kennt, fallen weg.",
+        "warnBoss": "Die Datei gehört zu einem anderen Boss ({from}). Positionen und Fähigkeiten passen womöglich nicht.",
+        "dropped": {
+            "one": "{count} Eintrag fehlt im Katalog und fällt weg:",
+            "other": "{count} Einträge fehlen im Katalog und fallen weg:"
+        },
+        "droppedMore": {
+            "one": "und {count} weiterer",
+            "other": "und {count} weitere"
+        },
+        "droppedProfile": "Taktik-Profil (auf diesem Server unbekannt)",
+        "mapEmbedded": "Die Karte aus der Datei wird sofort hochgeladen und ersetzt die eigene Karte dieses Abschnitts; das lässt sich nicht rückgängig machen.",
+        "mapReference": "Die Datei nennt eine Katalog-Karte; sie wird nicht automatisch gewählt.",
+        "mapTooLarge": "Die Karte in der Datei ist zu groß für den Server und wird weggelassen.",
+        "mapInvalid": "Die Karte in der Datei ist kein gültiges Bild und wird weggelassen.",
+        "confirmAction": "Importieren",
+        "imported": "„{name}“ importiert. Prüfen und speichern.",
+        "mapFailed": "Karte nicht hochgeladen: {error}",
+        "unknownVersion": "unbekannt"
+    },
     "views": {
         "label": "Ansicht",
         "tasks": "Aufgaben",

@@ -223,3 +223,9 @@ img.rp-portrait-crop { object-fit: cover; object-position: 50% 18%; }
 .rp-ab-fields { display: grid; gap: 8px; }
 .rp-ab-fields .rp-field { gap: 4px; }
 .rp-ab-note { font-size: .8em; }
+
+/* Section import confirmation (SectionTransfer): what the file replaces, foreign-file warnings, dropped catalog entries */
+.rp-transfer-confirm p { margin: 0 0 8px; }
+.rp-transfer-confirm .rp-transfer-note { color: var(--muted); font-size: 13px; }
+.rp-transfer-warn { padding: 6px 10px; border-left: 3px solid var(--high); background: var(--high-bg); color: var(--text); }
+.rp-transfer-dropped { margin: 0 0 8px; padding-left: 18px; max-height: 140px; overflow: auto; font-size: 13px; }

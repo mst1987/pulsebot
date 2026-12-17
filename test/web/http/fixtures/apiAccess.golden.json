@@ -193,6 +193,10 @@
     "/api/raidplan/templates/duplicate": "raidplan",
     "/api/raidplan/apply": "raidplan",
     "/api/raidplan/link": "raidplan",
+    "/api/raidplan/section/export": "raidplan",
+    "/api/raidplan/section/import": "raidplan",
+    "/api/raidplan/templates/section/export": "raidplan",
+    "/api/raidplan/templates/section/import": "raidplan",
     "/api/notify-templates": "raids",
     "/api/notify-templates/delete": "raids",
     "/api/raid-templates": "raids",
@@ -397,7 +401,8 @@
   ],
   "orgaRead": [
     "GET /api/raidplan",
-    "GET /api/raidplan/link"
+    "GET /api/raidplan/link",
+    "GET /api/raidplan/section/export"
   ],
   "orgaScoped": [
     "DELETE /api/raids/series",
@@ -420,6 +425,7 @@
     "POST /api/raidplan/map",
     "POST /api/raidplan/map/delete",
     "POST /api/raidplan/publish",
+    "POST /api/raidplan/section/import",
     "POST /api/raidplan/suggest",
     "POST /api/raids",
     "POST /api/raids/fill",
