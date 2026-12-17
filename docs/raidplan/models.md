@@ -94,7 +94,17 @@ at later timestamps, moves the model.
 
 ## Upload to an instance
 
-`npm run forever:models:upload -- --url <base> [--key <key>] [--dir <folder>] [--cookie <sid value>]`
+**In the web (the way to prod):** Systemstatus → "Modell-Figuren" (full admins only, the System page). The
+button "Ordner hochladen" picks a folder — the script's output folder with many `<key>/` folders, or one of them.
+The browser checks every folder like the script (`lib/system/modelUpload.ts`, a port of `parseMeta` and the size
+limits) and sends per folder the PNGs `0..dirs-1` first and `meta.json` last through the upload route below, with
+the session of the signed-in admin — no cookie leaves the browser. Unlike the script, a broken folder is
+skipped and listed while the others still go up; a folder stops at its first refused file. The table lists the
+models with the first picture, the height in yards and the number of directions (sortable), each with a delete
+button behind a confirmation. Code: `pages/system/RaidplanModelsSection.tsx` (lazy), `api/system/raidplanModels.ts`;
+after an upload or delete the shared model list of the stage is reset (`raidplanModelsCache.ts`).
+
+**By script:** `npm run forever:models:upload -- --url <base> [--key <key>] [--dir <folder>] [--cookie <sid value>]`
 (`scripts/forever-models/upload.js`). It takes one set (`--key boss-3337`) or every model folder under `--dir`
 (default `data/cache/forever-models/out/`), checks all of them first (all PNGs `0..dirs-1` there, sizes, `meta.json`
 by `parseMeta`) and sends nothing if one is broken. Per set the PNGs go first and `meta.json` last, so the list

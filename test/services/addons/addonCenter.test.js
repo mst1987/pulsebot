@@ -26,7 +26,7 @@ let mockEmojiMap = {};
 jest.mock("../../../src/services/discord/appEmojis", () => ({ ...jest.requireActual("../../../src/services/discord/appEmojis"), appEmojiMap: () => mockEmojiMap }));
 jest.mock("../../../src/services/discord/appEmojiSync", () => ({ ensureAppEmojis: jest.fn(async () => ({ created: [] })) }));
 
-const { defaultAddons } = require("../../../src/services/addons/addonConfig");
+const { sampleAddons } = require("../../helpers/addonFixtures");
 let mockConfig = {};
 jest.mock("../../../src/stores/settings/configStore", () => ({ getConfig: () => mockConfig }));
 
@@ -50,7 +50,7 @@ const unknownMessage = () => Object.assign(new Error("Unknown Message"), { code:
 
 /** The addon files are matched by pattern: give each default addon one fitting file. */
 function releaseOf(id, version) {
-    const addon = defaultAddons().find((a) => a.id === id);
+    const addon = sampleAddons().find((a) => a.id === id);
     const name = addon.assets[0].replace("*", version);
     return ok(version, { assets: [{ id: 7, name, size: 100 }] });
 }
@@ -62,7 +62,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     file = tempStoreFile("addon-center.json");
     store.useFile(file);
-    mockConfig = { addonDownloads: defaultAddons(), mainVersion: "forever", botLanguage: "de" };
+    mockConfig = { addonDownloads: sampleAddons(), mainVersion: "forever", botLanguage: "de" };
     mockOnline = true;
     mockApp = true;
     mockEmojiMap = {};
@@ -118,8 +118,8 @@ describe("addonCenter game version setting", () => {
     });
 
     it("a changed version redraws a posted centre and only remembers the versions of the addons now shown", async () => {
-        const tbcAddon = { ...defaultAddons()[0], id: "tbcaddon", name: "TbcAddon", versions: ["tbc"], assets: ["Tbc-*.zip"] };
-        mockConfig.addonDownloads = [...defaultAddons(), tbcAddon];
+        const tbcAddon = { ...sampleAddons()[0], id: "tbcaddon", name: "TbcAddon", versions: ["tbc"], assets: ["Tbc-*.zip"] };
+        mockConfig.addonDownloads = [...sampleAddons(), tbcAddon];
         mockReleases.tbcaddon = ok("1.0.0", { assets: [{ id: 9, name: "Tbc-1.0.0.zip", size: 1 }] });
         await center.postCenter({ now: NOW });
         expect(store.getSeen().tbcaddon).toBeUndefined();
@@ -159,7 +159,7 @@ describe("addonCenter postCenter / removeCenter", () => {
     });
 
     it("drops a disabled addon and one of another version", async () => {
-        mockConfig.addonDownloads = defaultAddons().map((a) => (a.id === "levelhelper" ? { ...a, enabled: false } : a.id === "professionkit" ? { ...a, versions: ["tbc"] } : a));
+        mockConfig.addonDownloads = sampleAddons().map((a) => (a.id === "levelhelper" ? { ...a, enabled: false } : a.id === "professionkit" ? { ...a, versions: ["tbc"] } : a));
         await center.postCenter({ now: NOW });
         expect(JSON.stringify(discord.postPayload.mock.calls[0][1])).not.toMatch(/addonhub:dl:(levelhelper|professionkit)/);
     });
@@ -284,7 +284,7 @@ describe("addonCenter runCheck (the job)", () => {
         });
 
         it("names no CurseForge page when the addon has none (or the admin removed it)", async () => {
-            mockConfig.addonDownloads = defaultAddons().map((a) => (a.id === "aurakit" ? { ...a, curseforge: "" } : a));
+            mockConfig.addonDownloads = sampleAddons().map((a) => (a.id === "aurakit" ? { ...a, curseforge: "" } : a));
             mockReleases.aurakit = releaseOf("aurakit", "1.0.0");
             await posted0();
             mockReleases.aurakit = releaseOf("aurakit", "1.1.0");
@@ -570,10 +570,10 @@ describe("addonCenter startAddonCenter", () => {
 });
 
 describe("addonCenter syncAddonEmojis / afterAddonListSaved", () => {
-    const crafthelper = () => ({ ...defaultAddons()[0], id: "pulse-crafthelper", name: "CraftHelper", icon: "trade_blacksmithing", assets: ["CraftHelper-*.zip"] });
+    const crafthelper = () => ({ ...sampleAddons()[0], id: "pulse-crafthelper", name: "CraftHelper", icon: "trade_blacksmithing", assets: ["CraftHelper-*.zip"] });
 
     it("uploads the emoji of an added addon, then redraws the centre with it", async () => {
-        mockConfig.addonDownloads = [...defaultAddons(), crafthelper()];
+        mockConfig.addonDownloads = [...sampleAddons(), crafthelper()];
         await center.postCenter({ now: NOW });
         discord.editPayload.mockClear();
         ensureAppEmojis.mockImplementationOnce(async () => {
@@ -601,10 +601,10 @@ describe("addonCenter syncAddonEmojis / afterAddonListSaved", () => {
     });
 
     it("uses the save's config for the catalogue only: the centre is drawn from the config as it is now", async () => {
-        mockConfig.addonDownloads = [...defaultAddons(), crafthelper()];
+        mockConfig.addonDownloads = [...sampleAddons(), crafthelper()];
         await center.postCenter({ now: NOW });
         // an older, slower save: its list has no CraftHelper, the stored config has it
-        const older = { ...mockConfig, addonDownloads: defaultAddons() };
+        const older = { ...mockConfig, addonDownloads: sampleAddons() };
         const res = await center.syncAddonEmojis({ config: older });
         expect(ensureAppEmojis.mock.calls[0][1].catalog.map((e) => e.name)).not.toContain("eh_addon_pulsecrafthelper");
         expect(res.center).toBe("unchanged"); // drawn from the current config, the same as posted
@@ -638,7 +638,7 @@ describe("addonCenter syncAddonEmojis / afterAddonListSaved", () => {
         const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 
         it("makes one run of saves close together, with the config of the last one", async () => {
-            const first = { ...mockConfig, addonDownloads: defaultAddons() };
+            const first = { ...mockConfig, addonDownloads: sampleAddons() };
             const last = { ...mockConfig, addonDownloads: [crafthelper()] };
             center.afterAddonListSaved({ config: first });
             jest.advanceTimersByTime(1000);

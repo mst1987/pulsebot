@@ -36,6 +36,10 @@ describe("stores/raidplan/raidplanModelStore", () => {
             expect(store.parseMeta(JSON.stringify(META))).toEqual(META);
         });
 
+        it("reads a meta saved with a byte order mark", () => {
+            expect(store.parseMeta(`\uFEFF${JSON.stringify(META)}`)).toEqual(META);
+        });
+
         it.each([
             ["no JSON", "{"],
             ["an array", "[]"],

@@ -312,5 +312,62 @@
         "badFile": "JPEG or PNG pictures only.",
         "tooLarge": "The picture is larger than {mb} MB.",
         "empty": "This game version has no raids."
+    },
+    "models": {
+        "title": "Model figures",
+        "tip": "Figures of the raid plan stage from the Forever client",
+        "tipSub": "Upload the output of npm run forever:models: one model folder (boss-, mob- or display-number with 0.png to 7.png and meta.json) or the folder above holding many. Every folder is checked first; a broken one is skipped.",
+        "count": {
+            "one": "{count} model on the server",
+            "other": "{count} models on the server"
+        },
+        "upload": "Upload folder",
+        "uploadTip": "Pick a model folder",
+        "uploadSub": "One folder with 0.png to 7.png and meta.json, or the folder above holding many of them",
+        "colModel": "Model",
+        "colHeight": "Height",
+        "colHeightTip": "Size of the figure on the stage",
+        "colDirs": "Directions",
+        "colDirsTip": "Facings the figure is drawn from",
+        "kind": {
+            "boss": "Boss",
+            "mob": "Enemy",
+            "display": "Model ID"
+        },
+        "height": "{n} yards",
+        "dirs": {
+            "one": "{count} direction",
+            "other": "{count} directions"
+        },
+        "previewAlt": "Figure {key}",
+        "remove": "Delete model",
+        "removeTitle": "Delete model {key}?",
+        "removeText": "The figure then stands as a portrait on a stand again. Uploading it again brings it back.",
+        "removed": "Model {key} deleted.",
+        "checking": "Checking the folders …",
+        "progress": "{key}: {done} of {total} files",
+        "none": "The picked folder holds no model folder (boss-, mob- or display-number with meta.json and PNGs).",
+        "summary": "{ok} of {total} folders uploaded.",
+        "resultOk": "uploaded",
+        "uploadedList": {
+            "one": "Show {count} uploaded folder",
+            "other": "Show {count} uploaded folders"
+        },
+        "problemsLabel": "Skipped and failed folders",
+        "resultSkipped": "skipped: {reason}",
+        "resultFailed": "failed: {reason}",
+        "problem": {
+            "badKey": "folder name is no model key",
+            "noMeta": "meta.json is missing",
+            "badMeta": "meta.json would be refused (height, directions, size or foot point), rebuild it",
+            "metaTooLarge": "meta.json is larger than 16 KB",
+            "missing": "{file} is missing",
+            "pngTooLarge": "{file} is larger than 512 KB",
+            "invalid": "refused by the server",
+            "tooLarge": "file too large for the server"
+        },
+        "failed": "Failed: {error}",
+        "loadFailed": "Models not available: {error}",
+        "empty": "No models uploaded yet."
     }
 }

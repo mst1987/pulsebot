@@ -1,5 +1,6 @@
 import type { RaidplanBoard } from "../../../api";
 import { updateIcon } from "./objects";
+import { BOSS_PORTRAITS, MOB_PORTRAITS } from "./portraitFiles";
 
 // ---- the right-click menu ----------------------------------------------------------------
 
@@ -43,16 +44,24 @@ export function turnIcon(board: RaidplanBoard, id: string, delta: number): Raidp
 }
 
 export function iconKeyType(key: string): string {
-    if (key.startsWith("boss:") || key.startsWith("mob:")) return "boss";
+    if (NPC_KEY.test(key)) return "boss";
     if (key.startsWith("wow:")) return "wow";
     if (key === "enemy" || key === "bosspos") return key;
     return "";
 }
 
-/** The picture of a `boss:<encounter id>` (public/bosses/<id>.jpg) or `mob:<NPC id>` (public/mobs/<id>.png) icon key, "" for any other. */
+/** The most digits of the id in a `boss:` / `mob:` icon key: the same limit as the server (services/raidplan/raidplanConstants.js NPC_DIGITS). */
+export const NPC_DIGITS = 8;
+/** A `boss:<id>` / `mob:<id>` icon key; group 1 the kind, group 2 the id. */
+export const NPC_KEY = new RegExp(`^(boss|mob):(\\d{1,${NPC_DIGITS}})$`);
+
+/** The picture of a `boss:<encounter id>` (public/bosses/<id>.jpg) or `mob:<NPC id>` (public/mobs/<id>.png) icon key; "" for any other
+ *  and for an id without a shipped file (portraitFiles.ts), so a missing portrait is never requested. */
 export function portraitUrl(key: string): string {
-    const m = key.match(/^(boss|mob):(\d{1,6})$/);
-    return !m ? "" : m[1] === "boss" ? `/bosses/${m[2]}.jpg` : `/mobs/${m[2]}.png`;
+    const m = String(key || "").match(NPC_KEY);
+    if (!m) return "";
+    if (m[1] === "boss") return BOSS_PORTRAITS.has(m[2]) ? `/bosses/${m[2]}.jpg` : "";
+    return MOB_PORTRAITS.has(m[2]) ? `/mobs/${m[2]}.png` : "";
 }
 
 /** The icon key a boss list entry stands for: its WCL encounter icon, else the icon of its instance. */

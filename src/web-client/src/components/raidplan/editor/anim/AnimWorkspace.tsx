@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Clapperboard, Play, Plus, Square } from "lucide-react";
 import type { RaidplanAssignment, RaidplanBoard, RaidplanBoss, RaidplanPlayer } from "../../../../api";
 import PlanBoard, { type Handle } from "../../PlanBoard";
 import ScenePlayerBar, { SceneCaption } from "../../ScenePlayerBar";
 import { useBoardView } from "../../../../hooks/useBoardView";
 import { useScenePlayer } from "../../../../hooks/useScenePlayer";
-import { viewFromSaved } from "../../../../lib/raidplan/board/boardView";
+import { openView } from "../../../../lib/raidplan/board/boardView";
+import { TILT_FILL } from "../../../../lib/raidplan/board/stage3d";
+import { useTiltFill } from "../../../../hooks/useTiltFill";
 import { deriveAuto, type AutoPlan } from "../../../../lib/raidplan/assign/autoPlace";
-import { autoAtOf, boardAfter, boardAt, clock, frameLength, loopHint, moveHints, positionOf } from "../../../../lib/raidplan/anim/scene";
+import { autoAtOf, boardAfter, boardAt, clock, frameLength, hiddenOn, loopHint, moveHints, positionOf, sceneEnded } from "../../../../lib/raidplan/anim/scene";
 import { addFrame, addScene, changeOf, insertIndex, insertPoint, loopInsertIndex, loopsOf, moveIn, movePoint, newScene, pathOf, removePoint, sceneRef, setPath, updateLoop, withScene, SCENE_LIMITS } from "../../../../lib/raidplan/anim/sceneEdit";
 import { actorIndex, actsIn, centroid, frameParts, loopAll, loopsInFrame, moveAllTo, patchAll, sceneActors, selectionSummary } from "../../../../lib/raidplan/anim/sceneActions";
 import { memberOffsets } from "../../../../lib/raidplan/board/members";
@@ -32,7 +34,13 @@ const toggle = (list: string[], ref: string) => (list.includes(ref) ? list.filte
  * only him, Shift + click adds; dragging moves everyone picked in this frame. Everything goes through `edit`, so undo, the unsaved
  * strip and saving work as for the rest of the board.
  */
-export default function AnimWorkspace({ boss, board, edit, players, roster, rows, isEvent, canWrite, me, mapPx, baseAuto }: {
+export default function AnimWorkspace({ boss, board, edit, players, roster, rows, isEvent, canWrite, me, mapPx, baseAuto, tilt = false, fewNames = true, namedIds, tiltSwitch }: {
+    /** the board is shown oblique (docs/raidplan/stage3d.md), with few names unless the viewer wants all; the switch "Oben | Schräg" sits in the scene row */
+    tilt?: boolean;
+    fewNames?: boolean;
+    /** the raiders the viewer's tasks tie him to: they keep their name plate (PlanBoard namedIds) */
+    namedIds?: string[];
+    tiltSwitch?: ReactNode;
     boss: RaidplanBoss;
     board: RaidplanBoard;
     edit: (fn: (b: RaidplanBoard) => RaidplanBoard, coalesce?: boolean) => void;
@@ -55,6 +63,12 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
     const frame = scene ? Math.min(k, scene.frames.length - 1) : 0;
     const [sel, setSel] = useState<string[]>([]);
     const [wiz, setWiz] = useState<Wizard | null>(null);
+    // the pick an action was just added for: the next "+ Aktion" in this frame asks "Wer?" again instead of reusing it unasked
+    // (a new pick or another frame clears it: there the same actor going on is the usual next step)
+    const [usedPick, setUsedPick] = useState(false);
+    useEffect(() => { setUsedPick(false); }, [sel, frame, sceneId]);
+    /** an action is in: the assistant closes and the next one starts at "Wer?" */
+    const done = () => { setWiz(null); setUsedPick(true); };
     /** drawing a way (#712): the movement of the picked object in this frame, or one of its loops - a click on the map adds a point */
     const [draw, setDraw] = useState<Draw>(null);
     const selKey = sel.join("|");
@@ -71,13 +85,14 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
     }, [draw, wiz]);
     const [preview, setPreview] = useState(false);
     const player = useScenePlayer(preview ? scene : null, { autoplay: true });
-    const [aspect, setAspect] = useState(16 / 10);
-    const onAspect = useCallback((a: number) => setAspect(a), []);
+    // on a narrow place the oblique board fills it zoomed in, by the read view's rule (WYSIWYG); the map's aspect comes along
+    const tf = useTiltFill(tilt, mapPx);
+    const aspect = tf.aspect;
     const boardRef = useRef<HTMLDivElement>(null);
     const frameEl = useRef<HTMLDivElement | null>(null);
-    const bv = useBoardView({ touchPan: false });
+    const bv = useBoardView({ touchPan: false, ky: tf.ky });
     const savedKey = board.view ? `${board.view.zoom}:${board.view.cx}:${board.view.cy}` : "";
-    useEffect(() => { bv.set(viewFromSaved(board.view)); }, [boss.key, savedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => { bv.set(openView(board.view, tf.ky, tf.fill ? TILT_FILL : null)); }, [boss.key, savedKey, !!tf.fill]); // eslint-disable-line react-hooks/exhaustive-deps
     // a new section starts at its first scene and frame, nothing picked
     useEffect(() => { setSceneId(""); setK(0); setSel([]); setPreview(false); setWiz(null); }, [boss.key]);
 
@@ -93,6 +108,8 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
     const actors = useMemo(() => sceneActors({ ...board, autoUsers: baseAuto.users }, roster, players, baseAuto), [board, roster, players, baseAuto]);
     const index = useMemo(() => actorIndex(actors), [actors]);
     const live = sel.filter((r) => index.has(r));
+    // a fade of somebody hidden before this frame can only make him appear: the assistant offers that first
+    const hiddenNow = live.length > 0 && live.every((r) => hiddenOn(before, r, autoAt, memberAt));
     const summary = selectionSummary(live, index);
     const parts = scene ? frameParts(scene, frame, fromOf) : [];
     const frameLoops = scene ? loopsInFrame(scene, frame) : [];
@@ -167,8 +184,8 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
         e.stopPropagation();
         if (picking && wiz) {
             if (wiz.what === "move") {
-                upd((s) => moveAllTo(s, frame, live, posOf, { x: p.x, y: p.y }));
-                setWiz(null);
+                upd((s) => moveAllTo(s, frame, live, posOf, { x: p.x, y: p.y }, wiz.warn));
+                done();
             } else setWiz({ ...wiz, points: [...wiz.points, { x: p.x, y: p.y }] });
             return;
         }
@@ -221,7 +238,7 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
                 : wiz.what === "turn" ? { rotation: wiz.deg }
                     : { pulse: wiz.pulseOn };
         upd((s) => patchAll(s, frame, live, patch));
-        setWiz(null);
+        done();
     };
     /** The assistant's loop: one for everyone picked, along the clicked way, from this frame's start. */
     const loopDone = () => {
@@ -230,7 +247,7 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
             const r = loopAll(s, live, posOf, wiz.points, scene.frames[frame].at);
             return { ...r.scene, loops: r.scene.loops.map((l) => (r.ids.includes(l.id) ? { ...l, closed: wiz.closed } : l)) };
         });
-        setWiz(null);
+        done();
     };
 
     const grip = (key: string, x: number, y: number, way: { kind: "move"; obj: string } | { kind: "loop"; id: string }, i: number, first = false) => (
@@ -289,6 +306,7 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
                         <button type="button" className="rp-anim-scene rp-anim-add" onClick={create}><Plus size={14} aria-hidden="true" />{t("raidBoard.anim.create")}</button>
                     )}
                 </div>
+                {tiltSwitch}
                 <button type="button" className={buttonClass(preview ? "ghost" : "primary", "md", true, "rp-anim-preview")} aria-pressed={preview} onClick={() => setPreview((v) => !v)} disabled={scene.frames.length < 2 && scene.loops.length === 0}>
                     {preview ? <Square size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
                     {preview ? t("raidBoard.anim.stopPreview") : t("raidBoard.anim.preview")}
@@ -297,16 +315,16 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
 
             <div className="rp-anim-stagegrid">
                 <div className="rp-anim-boardcol">
-                    <div className={`rp-board-wrap rp-anim-boardwrap${draw || picking ? " is-drawing" : ""}`} onPointerDownCapture={drawDown}>
+                    <div ref={tf.wrapRef} className={`rp-board-wrap rp-anim-boardwrap${draw || picking ? " is-drawing" : ""}`} onPointerDownCapture={drawDown}>
                         <PlanBoard
-                            boardRef={boardRef} frameRef={(el) => { frameEl.current = el; bv.frame(el); }} view={bv.view} maxHeight={mapPx} onAspect={onAspect}
+                            boardRef={boardRef} frameRef={(el) => { frameEl.current = el; bv.frame(el); }} view={bv.view} tilt={tilt} fewNames={fewNames} namedIds={namedIds} maxHeight={mapPx} frameAspect={tf.fill ? tf.fill.aspect : undefined} onAspect={tf.onAspect}
                             bossName={boss.name} bossIcon={boss.iconUrl} mapUrl={boss.mapUrl} mapOpacity={board.mapOpacity}
                             tokens={drawn.tokens} slots={drawn.slots} marks={drawn.marks} icons={drawn.icons} objectScale={board.objectScale} zones={drawn.zones} lines={drawn.lines} texts={drawn.texts}
                             players={players} roster={roster} me={me} assignments={rows} auto={auto} showRings={board.showRings !== false}
                             showNames={board.showNames !== false} showBadges={board.showBadges !== false} showRoleRings={board.showRoleRings !== false}
                             groupColors={board.groupColors} groupMarks={board.groupMarks} showSelection={false}
                             lit={preview ? [] : live} onObjectDown={preview ? undefined : startDrag}
-                            fx={state ? state.fx : undefined} trails={[...(state ? state.trails : []), ...hints, ...selLoops.map(loopHint), ...wizWay]} overlay={overlay}
+                            fx={state ? state.fx : undefined} focus={preview && state && !sceneEnded(scene, player.t, player.playing) ? state.focus : undefined} trails={[...(state ? state.trails : []), ...hints, ...selLoops.map(loopHint), ...wizWay]} overlay={overlay}
                         />
                         {preview && <SceneCaption scene={scene} t={player.t} />}
                         {picking && (
@@ -348,9 +366,9 @@ export default function AnimWorkspace({ boss, board, edit, players, roster, rows
                     board={board} scene={scene} frame={frame} canWrite={canWrite && !preview} edit={edit}
                     onFrame={setK} onSceneGone={() => { setSceneId(""); setK(0); setSel([]); }}
                     parts={parts} loops={frameLoops} index={index} sel={live} onPick={(ref) => pick(ref)} draw={draw} onDraw={setDraw}
-                    wiz={wiz} setWiz={setWiz} onOpenWizard={() => setWiz(newWizard(live.length > 0))}
+                    wiz={wiz} setWiz={setWiz} onOpenWizard={() => setWiz(newWizard(live.length > 0 && !usedPick))}
                     who={summary.title} names={summary.names}
-                    canFade={live.every((r) => index.get(r)!.canFade)} canTurn={live.length > 0 && live.every((r) => index.get(r)!.canTurn)}
+                    canFade={live.every((r) => index.get(r)!.canFade)} hiddenNow={hiddenNow} canTurn={live.length > 0 && live.every((r) => index.get(r)!.canTurn)}
                     onAdd={addAction} onLoopDone={loopDone}
                 />
             </div>

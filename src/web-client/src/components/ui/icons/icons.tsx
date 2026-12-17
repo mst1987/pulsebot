@@ -575,6 +575,15 @@ export function DownloadIcon() {
     );
 }
 
+/** An arrow out of a tray: upload files (the model folders under "Systemstatus"). */
+export function UploadIcon() {
+    return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m17 8-5-5-5 5" /><path d="M12 3v12" />
+        </svg>
+    );
+}
+
 /** A page with lines and a folded corner: release notes ("Alle Patchnotes" on the page "Addons"). */
 export function NotesIcon() {
     return (

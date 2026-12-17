@@ -36,4 +36,15 @@ function classIdsOf(versionId) {
 /** The classes of every rule set (the version-less lists: the catalog form, what a stored row may keep). */
 const CLASS_IDS = [...new Set(VERSIONS.flatMap((v) => v.classes.map((c) => c.id)))];
 
-module.exports = { ASSIGN_TYPES, CLASS_IDS, typesOfVersion, classIdsOf };
+/**
+ * The most digits an encounter / NPC id may have in a `boss:<id>` / `mob:<id>` icon key, and the bound of a catalog mob's `npc`
+ * (1..99 999 999): one limit for catalog, board, rows and steps, and the client (lib/raidplan/board/facing.ts NPC_DIGITS).
+ */
+const NPC_DIGITS = 8;
+const NPC_MAX = 10 ** NPC_DIGITS - 1;
+/** The `boss:<id>` / `mob:<id>` part of an icon key pattern. */
+const NPC_KEY_SRC = `(?:boss|mob):\\d{1,${NPC_DIGITS}}`;
+/** An icon key of a row, a step or a catalog entry: a WoW icon name or a boss / mob portrait. */
+const ROW_ICON = new RegExp(`^([a-z0-9_'-]{2,64}|${NPC_KEY_SRC})$`);
+
+module.exports = { ASSIGN_TYPES, CLASS_IDS, typesOfVersion, classIdsOf, NPC_DIGITS, NPC_MAX, NPC_KEY_SRC, ROW_ICON };

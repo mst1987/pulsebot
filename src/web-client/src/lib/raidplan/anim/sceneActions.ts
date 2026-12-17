@@ -26,6 +26,8 @@ export type Actor = {
     /** it can fade out / in, turn (a raider of a group can only move and carry a badge or a pulse) */
     canFade: boolean;
     canTurn: boolean;
+    /** switched off on the board: shows only where a frame fades it in (adds that spawn) */
+    hidden?: boolean;
 };
 export type ActorBoard = RaidplanBoard & { autoUsers?: string[] };
 
@@ -52,6 +54,9 @@ function iconLabel(board: RaidplanBoard, id: string, players: Map<string, Raidpl
 export function sceneActors(board: ActorBoard, roster: RaidplanPlayer[], players: Map<string, RaidplanPlayer>, auto: AutoPlan | null): Actor[] {
     const out: Actor[] = [];
     const shown = <T extends { hidden?: boolean; placed?: boolean }>(o: T) => !o.hidden && o.placed !== false;
+    // what a frame can fade in may stand switched off (the sheet sends it along, revealedByScenes): the picker marks it as hidden
+    const fadable = <T extends { hidden?: boolean; placed?: boolean }>(o: T) => o.placed !== false;
+    const off = (o: { hidden?: boolean }) => (o.hidden ? { hidden: true } : {});
     const raiderBoard = { ...board, autoUsers: board.autoUsers || (auto ? auto.users : []) };
     for (const s of board.slots.filter((x) => x.kind === "group" && shown(x))) {
         const raiders = groupRaiders(raiderBoard, s.id, roster).map((p): Actor => ({
@@ -74,17 +79,28 @@ export function sceneActors(board: ActorBoard, roster: RaidplanPlayer[], players
         const p = k.userId ? players.get(k.userId) : undefined;
         out.push({ ref: `auto:${k.key}`, section: "players", label: p ? p.character : t("raidBoard.anim.autoTank"), sub: t("raidBoard.anim.autoTankSub"), color: p && p.classColor ? p.classColor : ROLE_COLORS.tank, ini: p ? ini(p.character) : "T", raiders: [], canFade: true, canTurn: true });
     }
-    for (const i of board.icons.filter(shown)) {
+    for (const i of board.icons.filter(fadable)) {
         const label = iconLabel(board, i.id, players);
-        out.push({ ref: `icon:${i.id}`, section: "enemies", label, sub: t(`raidBoard.anim.iconKind.${i.iconKey.startsWith("wow:") ? "spell" : "enemy"}`), color: "#a78bfa", ini: ini(label), raiders: [], canFade: true, canTurn: true });
+        out.push({ ref: `icon:${i.id}`, section: "enemies", label, sub: t(`raidBoard.anim.iconKind.${i.iconKey.startsWith("wow:") ? "spell" : "enemy"}`), color: "#a78bfa", ini: ini(label), raiders: [], canFade: true, canTurn: true, ...off(i) });
     }
-    for (const m of auto ? auto.mobs.filter((x) => !x.iconId && !x.style.hidden) : []) {
-        out.push({ ref: `auto:${m.key}`, section: "enemies", label: m.name, sub: t("raidBoard.anim.autoMob"), color: "#a78bfa", ini: ini(m.name), raiders: [], canFade: true, canTurn: true });
+    for (const m of auto ? auto.mobs.filter((x) => !x.iconId) : []) {
+        out.push({ ref: `auto:${m.key}`, section: "enemies", label: m.name, sub: t("raidBoard.anim.autoMob"), color: "#a78bfa", ini: ini(m.name), raiders: [], canFade: true, canTurn: true, ...off(m.style) });
     }
-    for (const m of board.marks.filter(shown)) out.push({ ref: `mark:${m.id}`, section: "marks", label: objectName(board, "mark", m.id, players), sub: t("raidBoard.anim.kindMark"), color: "#f8fafc", ini: "✦", raiders: [], canFade: true, canTurn: false });
-    for (const z of board.zones.filter(shown)) out.push({ ref: `zone:${z.id}`, section: "marks", label: objectName(board, "zone", z.id, players), sub: t("raidBoard.anim.kindZone"), color: z.color || "#60a5fa", ini: "▢", raiders: [], canFade: true, canTurn: true });
-    for (const x of board.texts.filter(shown)) out.push({ ref: `text:${x.id}`, section: "marks", label: x.text, sub: t("raidBoard.anim.kindText"), color: "#f8fafc", ini: "T", raiders: [], canFade: true, canTurn: false });
-    for (const l of board.lines.filter(shown)) out.push({ ref: `line:${l.id}`, section: "marks", label: objectName(board, "line", l.id, players), sub: t("raidBoard.anim.kindLine"), color: l.color || "#f8fafc", ini: "↗", raiders: [], canFade: true, canTurn: false });
+    for (const m of board.marks.filter(fadable)) out.push({ ref: `mark:${m.id}`, section: "marks", label: objectName(board, "mark", m.id, players), sub: t("raidBoard.anim.kindMark"), color: "#f8fafc", ini: "✦", raiders: [], canFade: true, canTurn: false, ...off(m) });
+    for (const z of board.zones.filter(fadable)) out.push({ ref: `zone:${z.id}`, section: "marks", label: objectName(board, "zone", z.id, players), sub: t("raidBoard.anim.kindZone"), color: z.color || "#60a5fa", ini: "▢", raiders: [], canFade: true, canTurn: true, ...off(z) });
+    for (const x of board.texts.filter(fadable)) out.push({ ref: `text:${x.id}`, section: "marks", label: x.text, sub: t("raidBoard.anim.kindText"), color: "#f8fafc", ini: "T", raiders: [], canFade: true, canTurn: false, ...off(x) });
+    for (const l of board.lines.filter(fadable)) out.push({ ref: `line:${l.id}`, section: "marks", label: objectName(board, "line", l.id, players), sub: t("raidBoard.anim.kindLine"), color: l.color || "#f8fafc", ini: "↗", raiders: [], canFade: true, canTurn: false, ...off(l) });
+    // several of one kind (the treants of Force of Nature) read alike: they are numbered in board order, "Treant 1", "Treant 2" ...
+    const seen = new Map<string, number>();
+    for (const x of out) seen.set(`${x.section}|${x.label}`, (seen.get(`${x.section}|${x.label}`) || 0) + 1);
+    const nth = new Map<string, number>();
+    for (const x of out) {
+        const k = `${x.section}|${x.label}`;
+        if ((seen.get(k) || 0) < 2 || !x.label) continue;
+        const n = (nth.get(k) || 0) + 1;
+        nth.set(k, n);
+        x.label = `${x.label} ${n}`;
+    }
     return out;
 }
 
@@ -121,9 +137,9 @@ export function direction(from: Pt, to: Pt): Dir {
     return DIRS[(Math.round(a / (Math.PI / 4)) + 8) % 8];
 }
 
-export type PartKind = "move" | "badge" | "pulse" | "hidden" | "rotation" | "opacity" | "scale";
+export type PartKind = "move" | "badge" | "auras" | "pulse" | "hidden" | "rotation" | "opacity" | "scale";
 /** One readable part of what a frame does: an actor, what (move / badge / …) and its value, and the change it is part of. */
-export type ActionPart = { obj: string; part: PartKind; dir: Dir; points: number; value: string | number | boolean | undefined; change: RaidplanChange };
+export type ActionPart = { obj: string; part: PartKind; dir: Dir; points: number; value: string | number | boolean | string[] | undefined; change: RaidplanChange };
 
 /** What frame k does, part by part in the order of its changes; `fromOf` = where an actor stood before the frame (for the way it goes). */
 export function frameParts(scene: RaidplanScene, k: number, fromOf: (ref: string) => Pt | null): ActionPart[] {
@@ -137,6 +153,8 @@ export function frameParts(scene: RaidplanScene, k: number, fromOf: (ref: string
             out.push({ ...base, part: "move", dir: from ? direction(from, { x: c.x, y: c.y }) : "", points: (c.path || []).length });
         }
         if (c.badge !== undefined) out.push({ ...base, part: "badge", value: c.badge });
+        // auras ([] = they come off): the sheet sets them, the editor shows and removes them
+        if (c.auras !== undefined) out.push({ ...base, part: "auras", value: c.auras });
         if (c.pulse !== undefined) out.push({ ...base, part: "pulse", value: c.pulse });
         if (c.hidden !== undefined) out.push({ ...base, part: "hidden", value: c.hidden });
         if (c.rotation !== undefined) out.push({ ...base, part: "rotation", value: c.rotation });
@@ -147,7 +165,7 @@ export function frameParts(scene: RaidplanScene, k: number, fromOf: (ref: string
 }
 
 /** The fields a part of a change stands for (taking the part off takes these off). */
-const PART_FIELDS: Record<PartKind, (keyof RaidplanChange)[]> = { move: ["x", "y", "path"], badge: ["badge"], pulse: ["pulse"], hidden: ["hidden"], rotation: ["rotation"], opacity: ["opacity"], scale: ["scale"] };
+const PART_FIELDS: Record<PartKind, (keyof RaidplanChange)[]> = { move: ["x", "y", "path", "warn"], badge: ["badge"], auras: ["auras"], pulse: ["pulse"], hidden: ["hidden"], rotation: ["rotation"], opacity: ["opacity"], scale: ["scale"] };
 /** The scene without one part of an actor's change in frame k (a change left with nothing goes). */
 export function removePart(scene: RaidplanScene, k: number, obj: string, part: PartKind): RaidplanScene {
     const patch: Partial<RaidplanChange> = {};
@@ -170,11 +188,14 @@ export function centroid(pts: Pt[]): Pt {
     return { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, y: pts.reduce((a, p) => a + p.y, 0) / pts.length };
 }
 
-/** The actors walk in frame k so that their middle ends at `target` (each keeps his place in the arrangement); actors without a place are left out. */
-export function moveAllTo(scene: RaidplanScene, k: number, refs: string[], posOf: (ref: string) => Pt | null, target: Pt): RaidplanScene {
+/**
+ * The actors walk in frame k so that their middle ends at `target` (each keeps his place in the arrangement); actors without a place are
+ * left out. `warn`: arrows first blink the way they go, then they walk ("show the direction first").
+ */
+export function moveAllTo(scene: RaidplanScene, k: number, refs: string[], posOf: (ref: string) => Pt | null, target: Pt, warn = false): RaidplanScene {
     const known = refs.map((r) => ({ r, p: posOf(r) })).filter((x): x is { r: string; p: Pt } => !!x.p);
     const mid = centroid(known.map((x) => x.p));
-    return known.reduce((s, x) => moveIn(s, k, x.r, x.p.x + target.x - mid.x, x.p.y + target.y - mid.y), scene);
+    return known.reduce((s, x) => patchChange(moveIn(s, k, x.r, x.p.x + target.x - mid.x, x.p.y + target.y - mid.y), k, x.r, { warn: warn || undefined }), scene);
 }
 
 /** The same fields on every actor's change in frame k (a badge for a whole group, a pulse for three players …). */

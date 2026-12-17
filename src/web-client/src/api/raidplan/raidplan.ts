@@ -196,7 +196,7 @@ export type RaidplanAssignment = { id: string; type: RaidplanAssignType; /** the
 export type BesetzungCounts = { tank: number; healer: number; dps: number; melee: number; ranged: number };
 export type Besetzung = { size: number; counts: BesetzungCounts; groups: number; /** melee / ranged were split by hand */ split: boolean };
 export type CatalogSource = "default" | "override" | "custom" | "hidden";
-export type CatalogMob = { id: string; name: string; kind: "boss" | "add" | "trash" | "other"; instanceId: string; bossKey: string; icon: string; /** the icon is a similar one, a placeholder */ similar?: boolean; note: string; /** the game versions that have it (#544: every entry names at least one; missing = all, only for data from before) */ versions?: string[]; source: CatalogSource };
+export type CatalogMob = { id: string; name: string; kind: "boss" | "add" | "trash" | "other"; instanceId: string; bossKey: string; icon: string; /** the icon is a similar one, a placeholder */ similar?: boolean; note: string; /** the game versions that have it (#544: every entry names at least one; missing = all, only for data from before) */ versions?: string[]; /** the NPC id (Forever): the model sprite mob-<npc> and portrait /mobs/<npc>.png are found by it */ npc?: number; source: CatalogSource };
 export type CatalogSpell = { id: string; name: string; nameEn: string; icon: string; type: RaidplanAssignType; classes: string[]; note: string; versions?: string[]; source: CatalogSource };
 export type Catalog = {
     mobs: CatalogMob[]; spells: CatalogSpell[];
@@ -254,9 +254,10 @@ export type RaidplanEase = "inout" | "linear" | "in" | "out";
 /**
  * What one frame changes about one object (src/services/raidplan/raidplanScenes.js): `obj` = "<kind>:<id>" ("token:<userId>",
  * "auto:<key>" ...); only the fields it sets change. It starts `delay` s after its frame and takes `dur` s; `path` = the points a
- * movement passes on its way; `hidden` fades out (true) or in (false); `badge` = a WoW icon name on it ("" takes it off).
+ * movement passes on its way; `hidden` fades out (true) or in (false); `badge` = a WoW icon name on it ("" takes it off); `auras` =
+ * further icons beside it ([] takes them off); `warn` = arrows blink in the walking direction for a moment before the movement starts.
  */
-export type RaidplanChange = { obj: string; x?: number; y?: number; path?: [number, number][]; rotation?: number; opacity?: number; scale?: number; hidden?: boolean; badge?: string; pulse?: boolean; delay: number; dur: number; ease: RaidplanEase };
+export type RaidplanChange = { obj: string; x?: number; y?: number; path?: [number, number][]; rotation?: number; opacity?: number; scale?: number; hidden?: boolean; badge?: string; auras?: string[]; pulse?: boolean; warn?: boolean; delay: number; dur: number; ease: RaidplanEase };
 /** A "Takt": its start time in seconds (the first one at 0), a caption and what changes. */
 export type RaidplanFrame = { id: string; at: number; caption: string; changes: RaidplanChange[] };
 /** A movement of its own along a path, independent of the frames (kiting): one round takes `period` s; `to` 0 = until the end. */
@@ -456,6 +457,46 @@ export function duplicateRaidplanTemplate(id: string): Promise<RaidplanTemplates
 
 export function deleteRaidplanTemplate(id: string): Promise<RaidplanTemplates> {
     return libraryWrite("DELETE", "/api/raidplan/templates", { id });
+}
+
+// ---- one section as a file (src/web/apiRoutes/raidplan/raidplanSection.js, docs/raidplan/export.md) ----
+
+/** The exported file of one section: board, animations and tactic without players, the own map embedded or named. */
+export type RaidplanSectionFile = {
+    format: string; v: number; gameVersion: string; instanceId: string; bossKey: string; bossName: string; exportedAt: string;
+    board: RaidplanBoard;
+    map: null | { kind: "embedded"; mime: string; dataUrl: string } | { kind: "reference"; source: string; key: string };
+};
+/** `mapSkipped`: the section's own map was too big to embed; `players`: tokens that became role slots / were left out. */
+export type RaidplanSectionExport = { file: RaidplanSectionFile; mapSkipped: boolean; players: { converted: number; dropped: number } };
+export type RaidplanSectionWarning = { code: "version" | "boss"; from: string; to: string } | { code: "map_invalid" | "map_too_large" };
+/** What an import would put into the open section (nothing is saved yet): the checked board and what was left out. */
+export type RaidplanSectionImport = {
+    board: RaidplanBoard;
+    warnings: RaidplanSectionWarning[];
+    /** catalog entries (mobs, spells) the target's game version does not know, and a tactic profile (`profile:<id>`) it lacks; at most 50 */
+    droppedRefs: { ref: string; name: string }[];
+    /** how many more were dropped beyond the listed ones */
+    droppedMore?: number;
+    map: null | { kind: "embedded"; mime: string; bytes: number } | { kind: "reference"; source: string; key: string };
+    source: { gameVersion: string; instanceId: string; bossKey: string; bossName: string; exportedAt: string };
+};
+
+const sectionQuery = (by: { event: string } | { template: string }, boss: string) =>
+    ("event" in by ? `event=${encodeURIComponent(by.event)}` : `id=${encodeURIComponent(by.template)}`) + `&boss=${encodeURIComponent(boss)}`;
+
+/** The file of a section of a plan (`event`) or a template (`template`, the tab's library server). */
+export function exportRaidplanSection(by: { event: string } | { template: string }, boss: string): Promise<RaidplanSectionExport> {
+    if ("event" in by) return get<RaidplanSectionExport>(`/api/raidplan/section/export?${sectionQuery(by, boss)}`);
+    const server = libraryServer ? `&guildId=${encodeURIComponent(libraryServer)}` : "";
+    return get<RaidplanSectionExport>(`/api/raidplan/templates/section/export?${sectionQuery(by, boss)}${server}`);
+}
+
+/** Sends a file to be checked against a section of a plan or a template: the answer is what the editor then puts in (unsaved). */
+export function importRaidplanSection(by: { event: string } | { template: string }, boss: string, file: Blob): Promise<RaidplanSectionImport> {
+    if ("event" in by) return sendRaw<RaidplanSectionImport>("POST", `/api/raidplan/section/import?${sectionQuery(by, boss)}`, file, "application/json");
+    const path = `/api/raidplan/templates/section/import?${sectionQuery(by, boss)}&libraryGuildId=${encodeURIComponent(libraryServer)}`;
+    return sendRaw<RaidplanSectionImport>("POST", path, file, "application/json").catch((err: ApiError) => { throw serverSwitched(err); });
 }
 
 export function getRaidplanProfiles(): Promise<RaidplanProfiles> {

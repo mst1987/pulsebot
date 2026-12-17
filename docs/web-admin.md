@@ -243,6 +243,12 @@ Das Banner unter einer Event-Nachricht ist sonst Blizzards Zonenbild (`render.wo
 - **Vorrang:** `services/events/embedLook.js` `ruleSetLook` nimmt `uploadedArtUrl(id)` vor `raidArtUrl(art)` — für alle Spielversionen, aber nur mit einer `https://`-`PUBLIC_BASE_URL` (Discord muss das Bild selbst abrufen). Ohne sie und nach dem Löschen gilt wieder das Zonenbild. Ältere Discord-Nachrichten (Raids vor mehr als zwei Tagen) behalten die alte Adresse und können nach dem Löschen ein kaputtes Bild zeigen.
 - **Neu zeichnen:** Nach jedem gespeicherten oder gelöschten Bild stößt die Route `services/events/raidArtRedraw.js` im Hintergrund an (die Antwort wartet nicht, Läufe nacheinander): Anmeldenachrichten der letzten zwei Tage und der kommenden Raids (`sweepEventMessages`, die neue Adresse ändert den Hash), Raid-Übersichten (`raidOverview.scheduleRefresh`), Raid-Listen der Verknüpfungen (`syncOverview`) und die Titelbilder der Discord-Events der kommenden Raids dieser Instanz, deren Titelbild sich damit ändert (`discordEvent.syncForEvent`, nur wenn `coverUrlFor` ≠ `coverKey` und das Titelbild an ist; sonst schickt erst die nächste Änderung am Raid ein neues).
 
+## Modell-Figuren (`pages/system/RaidplanModelsSection.tsx`)
+
+Unter den Raidbildern listet **Systemstatus › Modell-Figuren** die Modell-Sprites der Raidplan-Bühne und nimmt den
+Ausgabeordner von `npm run forever:models` per Ordner-Upload entgegen (nur Voll-Admins, ohne Cookie im Skript).
+Prüfung, Reihenfolge und Routen: [raidplan/models.md](raidplan/models.md) „Upload to an instance“.
+
 ## The help page `/docs` (`src/web/pages/docsPage.js`)
 
 `/docs` is server-rendered (`render.js` layout, reachable without a login, linked from the topbar). Since #474 its content **is** the two guides, `docs/guide-discord.md` and `docs/guide-web-admin.md` — there is no second copy; a change a raider or the orga should see goes into the guide only.

@@ -22,16 +22,17 @@ import { assigneeItems, cardSummary, lineState } from "../../../../lib/raidplan/
 import { targetKey } from "../../../../lib/raidplan/assign/assignModal";
 import { canPutOnMap, mobTargetsFor, sameTargetAs, setRowOnMap } from "../../../../lib/raidplan/assign/autoPlace";
 import { wowIconUrl } from "../../../../lib/wow/wowIcon";
-import { canRestore, deviate, hideInherited, isDeviation, restoreInherited } from "../../../../lib/raidplan/inherit";import { portraitUrl } from "../../../../lib/raidplan";
+import { canRestore, deviate, hideInherited, isDeviation, restoreInherited } from "../../../../lib/raidplan/inherit";
+import { NPC_KEY, portraitUrl } from "../../../../lib/raidplan";
 import { effectiveClasses } from "../../../../lib/raidplan/assign/rosterAssign";
 import { carryClasses, expandClassRefs } from "../../../../lib/raidplan/assign/classRefs";
 import { groupColor } from "../../../../lib/raidplan/board/groupStyle";
 import { useT } from "../../../../i18n";
 
-/** A mob's icon: a boss image (boss:N), a portrait (mob:N), a WoW icon by name, or the generic enemy symbol. */
+/** A mob's icon: a boss image (boss:N), a portrait (mob:N, only when the client ships it), a WoW icon by name, or the generic enemy symbol. */
 export function MobIcon({ icon, size = 18 }: { icon: string; size?: number }) {
     if (portraitUrl(icon)) return <img className="rp-mobicon" src={portraitUrl(icon)} alt="" width={size} height={size} draggable={false} />;
-    if (icon) return <img className="rp-mobicon" src={wowIconUrl(icon, size > 24 ? 56 : 36)} alt="" width={size} height={size} draggable={false} />;
+    if (icon && !NPC_KEY.test(icon)) return <img className="rp-mobicon" src={wowIconUrl(icon, size > 24 ? 56 : 36)} alt="" width={size} height={size} draggable={false} />;
     return <span className="rp-mobicon rp-mobicon-generic" style={{ "--rp-mob": `${size}px` } as React.CSSProperties} aria-hidden="true"><Swords size={Math.round(size * 0.66)} /></span>;
 }
 

@@ -19,7 +19,7 @@ const TILES: { what: WizardWhat; icon: ReactNode }[] = [
  * "Neue Aktion" (design B): Wer? (the picker under the map or the map itself) → Was? (walk, get a debuff, fade, turn, a loop, pulse)
  * → Wohin? (a click on the map; a loop takes several). Nothing moves before somebody is picked, and the head always says who.
  */
-export default function ActionWizard({ wiz, set, who, names, count, canFade, canTurn, onAdd, onLoopDone, onCancel }: {
+export default function ActionWizard({ wiz, set, who, names, count, canFade, canTurn, hiddenNow = false, onAdd, onLoopDone, onCancel }: {
     wiz: Wizard;
     set: (w: Wizard) => void;
     /** what is picked, in a line, and the names behind it */
@@ -29,6 +29,8 @@ export default function ActionWizard({ wiz, set, who, names, count, canFade, can
     /** every picked actor can fade / turn (a single raider of a group cannot) */
     canFade: boolean;
     canTurn: boolean;
+    /** everybody picked is hidden before this frame: "Ein-/Ausblenden" starts at "Erscheinen" */
+    hiddenNow?: boolean;
     /** adds an action that needs no place (debuff, fade, turn, pulse) */
     onAdd: () => void;
     onLoopDone: () => void;
@@ -65,7 +67,7 @@ export default function ActionWizard({ wiz, set, who, names, count, canFade, can
                     <strong className="rp-wiz-q">{t("raidBoard.anim.wiz.whatQ")}</strong>
                     <div className="rp-wiz-tiles" role="radiogroup" aria-label={t("raidBoard.anim.wiz.whatQ")}>
                         {TILES.map(({ what, icon }) => (
-                            <button key={what} type="button" role="radio" aria-checked={wiz.what === what} disabled={off(what)} className={`rp-wiz-tile${wiz.what === what ? " is-on" : ""}`} data-tip={offTip(what) || undefined} onClick={() => set({ ...wiz, what })}>
+                            <button key={what} type="button" role="radio" aria-checked={wiz.what === what} disabled={off(what)} className={`rp-wiz-tile${wiz.what === what ? " is-on" : ""}`} data-tip={offTip(what) || undefined} onClick={() => set({ ...wiz, what, ...(what === "fade" ? { fade: hiddenNow ? "show" : "hide" } : {}) })}>
                                 <span className="rp-wiz-ico">{icon}</span>
                                 <span className="rp-wiz-tl">{t(`raidBoard.anim.wiz.what.${what}`)}</span>
                                 <span className="rp-wiz-ts">{t(`raidBoard.anim.wiz.whatSub.${what}`)}</span>
@@ -119,6 +121,9 @@ export default function ActionWizard({ wiz, set, who, names, count, canFade, can
                     <MousePointerClick size={18} aria-hidden="true" />
                     <span>{wiz.what === "loop" ? t("raidBoard.anim.wiz.whereLoop", { n: wiz.points.length }) : t("raidBoard.anim.wiz.whereMove", { who })}</span>
                 </div>
+            )}
+            {wiz.step === "where" && wiz.what === "move" && (
+                <Switch checked={wiz.warn} onChange={(v) => set({ ...wiz, warn: v })} label={t("raidBoard.anim.warn")} tip={t("raidBoard.anim.warnTip")} />
             )}
             {wiz.step === "where" && wiz.what === "loop" && (
                 <Switch checked={wiz.closed} onChange={(v) => set({ ...wiz, closed: v })} label={t("raidBoard.anim.closed")} tip={t("raidBoard.anim.closedTip")} />

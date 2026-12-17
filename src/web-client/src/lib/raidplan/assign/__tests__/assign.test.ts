@@ -195,6 +195,26 @@ describe("lines on the map", () => {
     });
 });
 
+describe("raiders tied to the viewer's tasks (linkedUsers)", () => {
+    const b = board({
+        slots: [slot("tank", 1, "t1", 0.1, 0.1), slot("tank", 2, "t2", 0.2, 0.1), slot("healer", 1, "h1", 0.3, 0.1)],
+        assignments: [
+            { id: "tk", type: "tank", assignees: ["slot:tank:1", "slot:tank:2"], targets: [{ kind: "mob", ref: "b:boss" }], note: "", suggested: false },
+            { id: "hl", type: "heal", assignees: ["slot:healer:1"], targets: [{ kind: "slot", ref: "tank:1" }, { kind: "group", ref: "1" }], note: "", suggested: false },
+            { id: "dp", type: "dispel", assignees: ["user:d1"], targets: [{ kind: "player", ref: "x1" }], note: "", suggested: false },
+        ],
+    });
+    it("names the partner of a row, its target, and who targets the viewer - a group names nobody", () => {
+        expect(lib.linkedUsers(b, ["t1"]).sort()).toEqual(["h1", "t2"]);
+        expect(lib.linkedUsers(b, ["h1"])).toEqual(["t1"]);
+        expect(lib.linkedUsers(b, ["x1"])).toEqual(["d1"]);
+    });
+    it("nobody without a viewer or a task", () => {
+        expect(lib.linkedUsers(b, [])).toEqual([]);
+        expect(lib.linkedUsers(b, ["zz"])).toEqual([]);
+    });
+});
+
 describe("wiring and texts", () => {
     it("has every type and picker text in both languages", () => {
         for (const file of [deBoard, enBoard]) {
@@ -293,5 +313,21 @@ describe("mobs and spells of the catalog", () => {
     it("the icon and the text of a row come from its spell", () => {
         const row = { id: "a", type: "curse", title: "", spell: { id: "d:curse-of-doom", name: "Curse of Doom", icon: "spell_shadow_auraofdarkness" }, assignees: ["user:x"], targets: [], note: "", suggested: false };
         expect(lib.iconForTask(row)).toBe("spell_shadow_auraofdarkness");
+    });
+});
+
+describe("the object a mob puts on the board", () => {
+    const catalog = { mobs: [{ id: "d:treant", name: "Treant", kind: "add", instanceId: "forever-hyjal", bossKey: "x", icon: "ability_druid_forceofnature", note: "", source: "default", npc: 249823 }], spells: [] } as never;
+    const ref = { id: "d:treant", name: "Treant", icon: "ability_druid_forceofnature" };
+    it("names the mob by its NPC id whenever the catalog has one, model list loaded or not; without one it keeps its own icon", () => {
+        expect(lib.mobObjectKey(ref, catalog)).toBe("mob:249823");
+        expect(lib.mobObjectKey({ id: "d:hand", name: "Hand", icon: "" }, catalog)).toBe("enemy");
+        expect(lib.mobObjectKey(ref, null)).toBe("wow:ability_druid_forceofnature");
+        const noNpc = { mobs: [{ ...(catalog as { mobs: object[] }).mobs[0], npc: undefined }], spells: [] } as never;
+        expect(lib.mobObjectKey(ref, noNpc)).toBe("wow:ability_druid_forceofnature");
+    });
+    it("inserts the same object as the crosshair: icon, name, mob id; the boss keeps its boss key", () => {
+        expect(lib.mobInsertSpec(ref, catalog)).toEqual({ type: "icon", iconKey: "mob:249823", label: "Treant", mobId: "d:treant" });
+        expect(lib.mobInsertSpec({ id: "b:hyjal/x", name: "X", icon: "boss:609" }, catalog).iconKey).toBe("boss:609");
     });
 });

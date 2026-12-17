@@ -3,7 +3,7 @@
 // adding, removing or lengthening a frame moves the frames after it and leaves the others' lengths as they are. The server cleans
 // every save again (src/services/raidplan/raidplanScenes.js); these rules keep the editor consistent while the orga works.
 import type { RaidplanBoard, RaidplanChange, RaidplanEase, RaidplanFrame, RaidplanScene } from "../../../api";
-import { frameLength } from "./scene";
+import { frameLength, WARN_S } from "./scene";
 
 export const SCENE_LIMITS = { scenes: 8, frames: 24, changes: 60, title: 60, caption: 120, seconds: 600, step: 60 };
 /** How long a new frame lasts, and a new change of a later frame takes (seconds). */
@@ -91,6 +91,9 @@ export function setCaption(scene: RaidplanScene, k: number, caption: string): Ra
     return { ...scene, frames: scene.frames.map((f, i) => (i === k ? { ...f, caption: caption.slice(0, SCENE_LIMITS.caption) } : f)) };
 }
 
+/** The fields of a change that set its timing; only an edit of these lengthens its frame (patchChange). */
+const TIMING = ["delay", "dur", "warn"] as const;
+
 /** What a new change of an object in frame k starts as: in the first frame it takes no time, later one second (at most the frame). */
 function freshChange(scene: RaidplanScene, k: number, obj: string): RaidplanChange {
     const dur = k === 0 ? 0 : r1(Math.min(NEW_CHANGE_S, Math.max(0.1, frameLength(scene, k))));
@@ -117,13 +120,31 @@ export function patchChange(scene: RaidplanScene, k: number, obj: string, patch:
     if (k === 0) { next.delay = 0; next.dur = 0; }
     const keep = changes(next);
     const list = old ? f.changes.map((c) => (c.obj === obj ? next : c)).filter((c) => c.obj !== obj || keep) : keep ? [...f.changes, next] : f.changes;
-    return { ...scene, frames: scene.frames.map((x, i) => (i === k ? { ...x, changes: list } : x)) };
+    const out = { ...scene, frames: scene.frames.map((x, i) => (i === k ? { ...x, changes: list } : x)) };
+    // a change whose timing was just set (a later start, a longer time, the warning's arrows first) and now runs past the end of its frame
+    // lengthens the frame, so the next step does not start while it still walks; any other edit (a place, a look) leaves the length alone,
+    // so a frame shortened on purpose keeps its length (ActionList hints)
+    const timed = TIMING.some((key) => key in patch && next[key] !== (old ? old[key] : undefined));
+    const need = keep && timed && k > 0 ? changeEnd(next) : 0;
+    return need > frameLength(out, k) ? setFrameLength(out, k, Math.ceil(need * 10) / 10) : out;
 }
 
-/** Whether a change changes anything (a place, a turn, a look, a fade, a badge or a pulse). */
+/** How long after its frame's start a change has arrived: its delay, the warning's arrows (WARN_S) and its time. */
+export function changeEnd(c: RaidplanChange): number {
+    const warn = !!c.warn && c.x !== undefined && c.y !== undefined;
+    return r1((c.delay || 0) + (warn ? WARN_S : 0) + (c.dur || 0));
+}
+
+/** Whether something of frame k still runs when the next frame starts (or the scene ends). */
+export function overruns(scene: RaidplanScene, k: number): boolean {
+    const f = scene.frames[k];
+    return !!f && f.changes.some((c) => changeEnd(c) > frameLength(scene, k));
+}
+
+/** Whether a change changes anything (a place, a turn, a look, a fade, a badge, auras or a pulse); `auras: []` takes them off and counts too. */
 export function changes(c: RaidplanChange): boolean {
     return (c.x !== undefined && c.y !== undefined) || c.rotation !== undefined || c.opacity !== undefined || c.scale !== undefined
-        || c.hidden !== undefined || c.badge !== undefined || c.pulse !== undefined;
+        || c.hidden !== undefined || c.badge !== undefined || c.pulse !== undefined || c.auras !== undefined;
 }
 
 /** The scene without the object's change in frame k. */

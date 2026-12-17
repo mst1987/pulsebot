@@ -96,6 +96,8 @@
 .rp-sheet-board .rp-board { box-shadow: 0 12px 40px var(--shade-55); }
 /* "Karte daneben": the open panel takes its width from the stage, the map fits what is left (--rp-side, set by PlanPublicPage) */
 .rp-sheet-stage.is-push .rp-sheet-board { right: calc(var(--rp-side) - 4px); }
+/* a section with animations: the beat caption has its own row over the picture (stage3d.ts captionRow), it never covers the map */
+.rp-sheet-stage.is-capped .rp-sheet-board { top: var(--rp-cap-room); }
 .rp-sheet-stage .rp-zoomctl { right: 64px; bottom: 16px; padding: 5px; border-radius: var(--ctl-radius); box-shadow: 0 8px 24px var(--shade-35); }
 .rp-sheet-stage .rp-zoomctl button { min-width: 34px; height: 34px; }
 .rp-sheet-stage.is-panel .rp-zoomctl { right: calc(min(480px, 100%) + 16px); }

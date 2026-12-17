@@ -300,6 +300,7 @@
     },
     "tool": {
         "label": "Tools",
+        "turnTip": "Turn: drag, the model looks at the pointer (Shift: 15° steps)",
         "undo": "Undo",
         "redo": "Redo",
         "text": "Text",
@@ -322,7 +323,8 @@
         "iconInsert": "Insert icon",
         "iconUnknown": "There is no icon with this name.",
         "allPlaced": "all placed",
-        "roleGroups": "Role groups"
+        "roleGroups": "Role groups",
+        "otherBosses": { "one": "{count} other boss", "other": "{count} other bosses" }
     },
     "line": {
         "arrow": "Arrow",
@@ -969,6 +971,7 @@
         "reset": "Back to 100 %",
         "iconSizeHint": "Tokens, slots, marks, boss icons and their names - also in the read view.",
         "names": "Show names",
+        "allNames": "Show all names",
         "badges": "Show number badges",
         "roleRings": "Role rings",
         "menu": "View",
@@ -1316,6 +1319,48 @@
         "chooseSub": "Standard, General, the bosses and trash",
         "openTip": "Tasks of this section with an open place"
     },
+    "transfer": {
+        "export": "Export",
+        "exportSub": "Map, animations and tactic as a file, without players",
+        "exportUnsaved": "Saved state only, unsaved changes are missing",
+        "import": "Import",
+        "importSub": "Replaces map, animations and tactic of this section",
+        "exported": "Section \"{name}\" exported.",
+        "players": {
+            "one": "{count} player became a slot of their role",
+            "other": "{count} players became slots of their role"
+        },
+        "playersDropped": {
+            "one": "{count} player without a role left out",
+            "other": "{count} players without a role left out"
+        },
+        "mapSkipped": "The own map is larger than 3 MB and is missing from the file.",
+        "exportFailed": "Export failed: {error}",
+        "tooLarge": "The file is larger than 8 MB and is not read.",
+        "readFailed": "Import failed: {error}",
+        "confirmTitle": "Replace \"{name}\"?",
+        "confirmText": "Map, animations and tactic of \"{name}\" are replaced by the file. Players then stand as open slots of their role. Nothing is stored before \"Save\"; Ctrl+Z undoes it.",
+        "fromFile": "File: \"{boss}\" ({version}), exported on {date}",
+        "warnVersion": "The file is for {from}, this plan for {to}. Entries {to} does not know are left out.",
+        "warnBoss": "The file belongs to another boss ({from}). Positions and abilities may not fit.",
+        "dropped": {
+            "one": "{count} entry is not in the catalog and is left out:",
+            "other": "{count} entries are not in the catalog and are left out:"
+        },
+        "droppedMore": {
+            "one": "and {count} more",
+            "other": "and {count} more"
+        },
+        "droppedProfile": "Tactic profile (unknown on this server)",
+        "mapEmbedded": "The map from the file is uploaded right away and replaces this section's own map; that cannot be undone.",
+        "mapReference": "The file names a catalog map; it is not chosen automatically.",
+        "mapTooLarge": "The map in the file is too large for the server and is left out.",
+        "mapInvalid": "The map in the file is not a valid image and is left out.",
+        "confirmAction": "Import",
+        "imported": "\"{name}\" imported. Check and save.",
+        "mapFailed": "Map not uploaded: {error}",
+        "unknownVersion": "unknown"
+    },
     "views": {
         "label": "View",
         "tasks": "Tasks",
@@ -1328,7 +1373,10 @@
         "palette": "Show the elements to drag",
         "bes": "Show the roster slots above the map",
         "select": "Selection mode",
+        "selectOnTip": "Selection mode on: a click adds an object to the selection or takes it out, nothing moves. Click to turn it off.",
         "preview": "Sheet preview (no grips, no selection)",
+        "previewOn": "Sheet preview",
+        "previewOnTip": "Sheet preview on: this is how the read view shows it, nothing can be edited. Click to turn it off.",
         "showMap": "Show the map for this section",
         "mapSwitch": "Map",
         "mapSwitchTip": "Off: this section shows only the assignments, in the read view too. The objects on the map stay saved.",
@@ -1389,7 +1437,7 @@
         "frameShort": "Step {n}",
         "frameOf": "Step {n} of {of}",
         "speed": "Speed {v}x",
-        "speedTip": "Speed: 0.5× · 1× · 2×",
+        "speedTip": "Speed: 0.5× · 0.75× · 1× · 2× (a one-second pause before every step)",
         "loop": "Repeat",
         "close": "Close the animation, back to the plan",
         "open": "Watch animation",
@@ -1497,6 +1545,8 @@
         "loopFirst": "The first point is where the object stands now. Click on the map to draw the way.",
         "closed": "Round trip",
         "closedTip": "On: runs in a circle back to the start. Off: runs the way there and back.",
+        "warn": "Show the direction first",
+        "warnTip": "Arrows blink in the walking direction for one second, only then it starts walking.",
         "period": "One round",
         "loopFrom": "Runs from",
         "loopTo": "Ends at",
@@ -1528,6 +1578,7 @@
         "sumGroups": "{g} groups · {n} players",
         "sumMany": "{n} picked",
         "actsHere": "does something in this step",
+        "hiddenActor": "Hidden – shows only once a step fades it in",
         "who": "Who?",
         "whoHint": "pick here or right on the map",
         "clearPick": "Clear selection",
@@ -1558,6 +1609,9 @@
             "badgeOn": "gets {name}",
             "anIcon": "an icon",
             "badgeOff": "loses the debuff",
+            "aurasOne": "gets 1 buff/debuff",
+            "aurasOn": "gets {n} buffs/debuffs",
+            "aurasOff": "loses their buffs/debuffs",
             "pulseOn": "pulses",
             "pulseOff": "stops pulsing",
             "hide": "disappears",
@@ -1576,8 +1630,10 @@
             "takes": "{s} s",
             "points": "via {n} points",
             "at": "from {s} s",
-            "round": "one round {s} s"
+            "round": "one round {s} s",
+            "late": "runs past the step's end"
         },
+        "lateTip": "The next step starts before this is done. Lengthen the step or shorten the time.",
         "whatHappens": "What happens in this step",
         "nothingYet": "Nothing happens in this step yet. Add something with \"+ Action\" or drag an object on the map.",
         "editAction": "Edit: {what}",
@@ -1601,7 +1657,7 @@
             "what": {
                 "move": "Walk",
                 "badge": "Debuff",
-                "fade": "Fade",
+                "fade": "Show / hide",
                 "turn": "Turn",
                 "loop": "Round",
                 "pulse": "Pulse"
@@ -1636,5 +1692,16 @@
             "loseNote": "{who} loses the debuff from this step on.",
             "stopPulse": "Stop pulsing as well"
         }
+    },
+    "view3d": {
+        "label": "View of the map",
+        "top": "Top",
+        "tilt": "Oblique",
+        "topTip": "From above: the map flat, as in the sheet",
+        "tiltTip": "Oblique: the floor tilted, bosses and adds stand as figures",
+        "base": "Base formation",
+        "baseTip": "Back to the base formation",
+        "playing": "Showing: {name}",
+        "stepTip": "A click plays this ability's scene on the map"
     }
 }

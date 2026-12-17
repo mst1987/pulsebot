@@ -162,8 +162,11 @@ describe("the pages", () => {
 
     it("fits any map: the board takes the map's aspect ratio", () => {
         expect(board2).toContain("naturalWidth / i.naturalHeight");
-        expect(board2).toContain("\"--rp-aspect\": String(ar)");
-        expect(board2).toContain("100vh - 420px");
+        expect(board2).toContain("\"--rp-aspect\": String(frameAr)");
+        expect(board2).toContain("const frameAr = frameAspect && frameAspect > 0 ? frameAspect : tilt ? tiltAspect(ar) : ar;");
+        // the height rule lives in boardMaxW (stage3d), shared by the editor and the read view
+        expect(board2).toContain("\"--rp-maxw\": boardMaxW(maxHeight, frameAr, tilt)");
+        expect(read("lib/raidplan/board/stage3d.ts")).toContain("100vh - 420px");
     });
 
     it("marks a zone's type by pattern and label as well as colour", () => {
@@ -277,7 +280,7 @@ describe("the new pages", () => {
     it("draws icons, split groups and the new roles on the shared board and in the read view", () => {
         for (const needle of ["icons.filter", "splitMembers", "ringOffsets", "rp-member", "hideMembers", "rp-icon-face", "sizeHandle(", "objectScale"]) expect(board2).toContain(needle);
         expect(pub).toContain("icons={drawn.icons}");
-        expect(pub).toContain("objectScale={boss.objectScale}");
+        expect(pub).toContain("objectScale={objectScale}");
         expect(css).toMatch(/\.rp-role-melee \{/);
     });
 });

@@ -236,6 +236,21 @@ export function mobIconKey(icon: string): string {
     return icon.indexOf("boss:") === 0 || icon.indexOf("mob:") === 0 ? icon : icon ? `wow:${icon}` : "enemy";
 }
 
+/**
+ * The icon key a mob of the section is put on the map with: `mob:<npc>` whenever its catalog entry has an NPC id (the oblique view stands it as its
+ * model, the top view shows its portrait, a crop of the model or the fallback icon - whichever loads), else its own icon (mobIconKey). It does not ask
+ * whether a model is rendered: the model list loads later, and a mob put down before that would keep its spell icon for good.
+ */
+export function mobObjectKey(m: RaidplanMobRef, catalog: Catalog | null | undefined): string {
+    const c = catalog ? catalog.mobs.find((x) => x.id === m.id) : undefined;
+    return c && c.npc ? `mob:${c.npc}` : mobIconKey(m.icon);
+}
+
+/** The icon object a mob of the section makes (MobsBar's crosshair and the palette insert the same): it stands for the mob (mobId), named after it. */
+export function mobInsertSpec(m: RaidplanMobRef, catalog: Catalog | null | undefined): { type: "icon"; iconKey: string; label: string; mobId: string } {
+    return { type: "icon", iconKey: mobObjectKey(m, catalog), label: m.name, mobId: m.id };
+}
+
 /** Adds mobs to the section (each once) and takes one away again. */
 export function addMobs(board: RaidplanBoard, mobs: RaidplanMobRef[]): RaidplanBoard {
     return { ...board, mobs: [...board.mobs, ...mobs.filter((m) => board.mobs.every((x) => x.id !== m.id))] };
@@ -555,6 +570,28 @@ function linkPlayer(board: RaidplanBoard, kind: string, ref: string): string {
     const q = ref.split(":");
     const s = board.slots.find((x) => x.kind === q[0] && x.n === Number(q[1]));
     return s ? s.userId : "";
+}
+
+/**
+ * The raiders a viewer's own tasks tie him to (docs/raidplan/stage3d.md "Names"): everyone of a row he is part of - its other assignees (the
+ * second tank of his tank row) and the raiders it targets (the tank he heals, the player he dispels) - and, the other way round, the
+ * assignees of a row that targets him. A group or a class as a target is no person and names nobody. Without `me`: nobody.
+ */
+export function linkedUsers(board: RaidplanBoard, me: string[] = [], plan: AutoPlan | null = null): string[] {
+    if (me.length === 0) return [];
+    const out = new Set<string>();
+    for (const a of board.assignments || []) {
+        const who = (a.assignees || []).map((r, j) => {
+            const p = r.split(":");
+            const auto = plan ? plan.tanks.find((x) => x.rowId === a.id && x.j === j + 1) : undefined;
+            return auto && auto.userId ? auto.userId : linkPlayer(board, p[0] === "slot" ? "slot" : "user", p[0] === "slot" ? `${p[1]}:${p[2]}` : p[1]);
+        });
+        const targets = (a.targets || []).map((tg) => linkPlayer(board, tg.kind, tg.ref));
+        const all = [...who, ...targets].filter(Boolean);
+        if (all.some((u) => me.indexOf(u) >= 0)) all.forEach((u) => out.add(u));
+    }
+    me.forEach((u) => out.delete(u));
+    return [...out];
 }
 
 /**

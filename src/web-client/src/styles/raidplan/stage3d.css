@@ -1,0 +1,125 @@
+/* Raidplan, the oblique view (#1188, docs/raidplan/stage3d.md): the canvas is tilted as a whole (boardScale.ts canvasStyle with tilt:
+   scale(s, s*cos55)), so zones, lines, rings and marks lie flat on the floor and the input mapping stays the one of the top view.
+   Everything that stands (players, bosses, adds, texts) undoes the vertical squeeze on its zero-size anchor (--rp-tk = 1/cos) and
+   stands up from its floor point: a disc is lifted by half its size over a floor shadow, a model sprite has its foot on the point.
+   Depth: PlanBoard gives standing objects a --rp-zi from their floor y (stage3d.ts standZ), the front one is drawn over the back one. */
+
+/* the frame is exactly the squeezed floor (no headroom): a figure at the back edge and its name plate may stand up over the frame's
+   top, so the frame clips only the sides and the bottom (unzoomed; a zoomed picture is clipped all round) */
+.rp-board.is-tilt:not(.is-zoomed) { overflow: visible; clip-path: inset(-50% 0 0 0); }
+
+.rp-board.is-tilt .rp-token:not(.rp-markobj), .rp-board.is-tilt .rp-text { scale: 1 var(--rp-tk, 1); }
+.rp-board.is-tilt .rp-text { transform-origin: 0 0; }
+
+/* a standing disc: lifted by half its size (its lower edge on the floor point), everything that hangs on it goes up with it */
+.rp-board.is-tilt .rp-token.is-stand { --rp-lift: calc(var(--rp-s, 38px) * .5); }
+.rp-board.is-tilt .rp-token.rp-iconobj.is-stand { --rp-lift: calc(var(--rp-s, 48px) * .85); }
+.rp-board.is-tilt .rp-token.is-stand > :is(.rp-token-btn, .rp-token-gbadge, .rp-token-me, .rp-h-size, .rp-h-turn, .rp-token-name) { translate: 0 calc(var(--rp-lift, 0px) * -1); }
+
+/* its shadow on the floor: an ellipse with the floor's own squeeze */
+.rp-board.is-tilt .rp-token.is-stand::before {
+    content: ""; position: absolute; pointer-events: none;
+    left: calc(var(--rp-s, 38px) * -.4); top: calc(var(--rp-s, 38px) * -.4 * var(--rp-tiltc, 1));
+    width: calc(var(--rp-s, 38px) * .8); height: calc(var(--rp-s, 38px) * .8 * var(--rp-tiltc, 1));
+    border-radius: 50%; background: var(--shade-45);
+}
+/* a raider's name plate in its own layer (frame.css "rp-rplate") stands at the disc's place but casts no shadow of its own */
+.rp-board.is-tilt .rp-token.rp-rplate::before { content: none; }
+/* a boss or add portrait stands on a stick from the floor point up to its disc */
+.rp-board.is-tilt .rp-token.rp-iconobj.is-stand:not(.is-sprite)::after {
+    content: ""; position: absolute; pointer-events: none; left: -1px; top: calc(var(--rp-lift) * -1 + var(--rp-s, 48px) * .5);
+    width: 2px; height: calc(var(--rp-lift) - var(--rp-s, 48px) * .5); background: var(--rp-icon-ring);
+}
+
+/* the facing wedge and its rotation grip lie on the floor around the foot: back down by the lift, squeezed like the floor */
+.rp-board.is-tilt .rp-token.is-stand .rp-facing { transform: translateY(var(--rp-lift, 0px)) scaleY(var(--rp-tiltc, 1)) rotate(var(--rp-face)); }
+
+/* a model: no lift, the portrait is hidden, the sprite's foot (--rp-spx/--rp-spy, reference units) sits on the floor point */
+.rp-board.is-tilt .rp-token.rp-iconobj.is-stand.is-sprite { --rp-lift: 0px; }
+.rp-board.is-tilt .rp-token.is-sprite .rp-icon-face > img { opacity: 0; }
+.rp-board.is-tilt .rp-token.is-sprite .rp-icon-face.is-round img { box-shadow: none; border-color: transparent; }
+.rp-sprite {
+    position: absolute; z-index: 1; display: block; max-width: none; pointer-events: auto;
+    left: calc(var(--rp-s, 48px) / 2 - var(--rp-spx)); top: calc(var(--rp-s, 48px) / 2 - var(--rp-spy));
+    width: var(--rp-spw); height: var(--rp-sph);
+}
+/* a model stands out from a light floor: a thin dark contour round its outline and a wider, darker ground shadow (no coloured glow) */
+.rp-board.is-tilt .rp-token.is-sprite .rp-sprite { filter: drop-shadow(0 0 1px var(--rp-sprite-edge)) drop-shadow(0 0 1px var(--rp-sprite-edge)); }
+.rp-board.is-tilt .rp-token.is-sprite::before {
+    left: calc(var(--rp-s, 48px) * -.55); top: calc(var(--rp-s, 48px) * -.55 * var(--rp-tiltc, 1));
+    width: calc(var(--rp-s, 48px) * 1.1); height: calc(var(--rp-s, 48px) * 1.1 * var(--rp-tiltc, 1)); background: var(--rp-sprite-shadow);
+}
+.rp-board.is-tilt .rp-token.is-sprite:is(.is-selected, .rp-lit) .rp-sprite { filter: drop-shadow(0 0 1px var(--rp-sprite-edge)) drop-shadow(0 0 var(--rp-sel, 4px) var(--accent)); }
+/* the animation editor's picked actors look like the map's selection: a model keeps its floor shadow and gets the thin accent
+   contour, no ring round its (invisible) icon box; oblique every lit object keeps its depth instead of jumping over the frame */
+.rp-board.is-tilt .rp-token.is-sprite.rp-lit > .rp-token-btn { border-radius: 0; box-shadow: none; }
+.rp-board.is-tilt .rp-token.rp-lit { z-index: var(--rp-zi, 1); }
+
+/* grips outside the tokens (zone corners, line ends, the box of a multi-selection) stay round: undo the floor's squeeze too */
+.rp-board.is-tilt .rp-canvas .rp-handle:not(.rp-token *) { transform: scale(calc(1 / var(--rp-k, 1)), calc(1 / (var(--rp-k, 1) * var(--rp-tiltc, 1)))); }
+
+/* what the animation editor and the playback lay over the board (way points, the label of the chosen icon, effect badges) stands
+   upright too and is drawn over every standing figure */
+.rp-board.is-tilt .rp-canvas :is(.rp-path-pt, .rp-fx) { scale: 1 var(--rp-tk, 1); z-index: 100007; }
+.rp-board.is-tilt .rp-canvas .rp-anim-sellabel { scale: calc(1 / var(--rp-k, 1)) calc(var(--rp-tk, 1) / var(--rp-k, 1)); z-index: 100007; }
+.rp-board.is-tilt .rp-canvas :is(.rp-anim-sellabel, .rp-fx) { transform-origin: 0 0; }
+
+/* a boss's or add's name: its own plate over the figure, outside the stacking context of the standing objects (no raider in front
+   covers it); the name inside the figure is hidden then */
+.rp-board.is-tilt .rp-token.rp-iconobj > .rp-token-name { display: none; }
+.rp-board .rp-figname { left: var(--rp-x) !important; top: var(--rp-y) !important; }
+.rp-figname { position: absolute; width: 0; height: 0; z-index: 6; pointer-events: none; scale: 1 var(--rp-tk, 1); transform-origin: 0 0; }
+.rp-figname > span {
+    position: absolute; left: 0; top: 0; translate: -50% calc(-100% - var(--rp-up, 0px) - 4px);
+    max-width: calc(var(--rp-s, 48px) * 4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    padding: 0 calc(var(--rp-pf, 11px) * .4); border-radius: calc(var(--rp-pf, 11px) * .35); line-height: 1.2; background: var(--rp-label-bg); color: var(--rp-zone-ink);
+    font-size: var(--rp-pf, 11px); font-weight: 700;
+}
+.rp-board.is-nonames .rp-figname { display: none; }
+
+/* an area's label: upright at the area's corner and over the figures (PlanBoard .rp-zoneplate, outside .rp-stack); the flat one inside the
+   area would be squeezed by the floor and covered by any model standing in it */
+.rp-board.is-tilt .rp-zone > .rp-zone-label { display: none; }
+.rp-board .rp-zoneplate { left: var(--rp-x) !important; top: var(--rp-y) !important; }
+/* it keeps its screen size like the grips and the selection label (a high zoom made "Frostfalle" huge): undo the canvas scale --rp-k;
+   the width cap is the area's width on screen (--rp-mw is canvas px, the plate is shrunk by 1/k, hence k twice), at least 60px */
+.rp-zoneplate { position: absolute; width: 0; height: 0; z-index: 7; pointer-events: none; scale: calc(1 / var(--rp-k, 1)) calc(var(--rp-tk, 1) / var(--rp-k, 1)); transform-origin: 0 0; }
+.rp-zoneplate > .rp-zone-label { max-width: max(60px, calc(var(--rp-mw, 120px) * var(--rp-k, 1) * var(--rp-k, 1))); }
+
+/* the count of a multi-selection: upright and under the box - above it the standing figures and their names rise */
+.rp-board.is-tilt .rp-multi-count { top: calc(100% + 6px); scale: 1 var(--rp-tk, 1); transform-origin: 0 0; }
+
+/* a raider's name: a compact plate over the disc like an in-game nameplate (hover, selection, own player and "all names" alike), above the
+   row of auras on the disc when there is one (--rp-aura-up, anim.css); it never takes a press */
+.rp-board.is-tilt .rp-canvas .rp-token:not(.rp-iconobj) .rp-token-name {
+    top: auto; bottom: calc(var(--rp-s, 38px) * .5 + var(--rp-aura-up, 0px) + 1px);
+    max-width: var(--rp-nw, calc(var(--rp-s, 38px) * 4.5)); z-index: 3; pointer-events: none;
+    font-size: calc(var(--rp-nf, 11px) * .82); line-height: 1.15; padding: 0 calc(var(--rp-s, 38px) * .1); border-radius: calc(var(--rp-s, 38px) * .1);
+}
+/* an animation puts auras on the raider: the plate moves above their row (auraSize: a third of the disc, at least 10px, plus the gap) */
+.rp-board.is-tilt .rp-canvas .rp-token.is-auras { --rp-aura-up: calc(max(10px, var(--rp-s, 38px) / 4) + 3px); }
+/* the plate's side (canvas.css "rp-nm-"): above is the default here; below hangs under the disc, right and left beside its centre */
+.rp-board.is-tilt .rp-canvas .rp-token.rp-nm-below:not(.rp-iconobj) > .rp-token-name { top: calc(var(--rp-s, 38px) * .5 + 2px); bottom: auto; }
+.rp-board.is-tilt .rp-canvas .rp-token:is(.rp-nm-right, .rp-nm-left):not(.rp-iconobj) > .rp-token-name { top: 0; bottom: auto; }
+
+/* the "Oben | Schräg" switch */
+.rp-tiltseg { display: inline-flex; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel2); }
+.rp-tiltseg button { height: 30px; padding: 0 10px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 12.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.rp-tiltseg button + button { border-left: 1px solid var(--line); }
+.rp-tiltseg button.is-on { background: var(--accent); color: var(--accent-ink); }
+/* in the read view's zoom group it is one more part of that group */
+.rp-zoomctl .rp-tiltseg { border-radius: 7px; margin-right: 4px; }
+.rp-zoomctl .rp-tiltseg button { height: 100%; padding: 0 10px; border-radius: 0; }
+.rp-zoomctl .rp-tiltseg button.is-on:hover { background: var(--accent); }
+
+/* the read view cut to the oblique picture (PlanPublicPage.tsx, stage3d.ts tiltLayout): the picture --rp-cut-top under the stage's top, the
+   zoom and the animation bar right under it, the blurred copy only behind that block - below it the plain page, no empty band */
+.rp-sheet-stage.is-cut { background: transparent; }
+.rp-sheet-stage.is-cut .rp-sheet-backdrop { clip-path: inset(0 0 calc(100% - var(--rp-cut-h) - 60px) 0); }
+.rp-sheet-stage.is-cut .rp-sheet-board { top: var(--rp-cut-top); bottom: auto; height: var(--rp-pic-h); align-items: flex-start; }
+.rp-sheet-stage.is-cut .rp-zoomctl, .rp-sheet-stage.is-cut.is-anim.is-oneline .rp-zoomctl { top: auto; bottom: calc(100% - var(--rp-cut-h) + 16px); }
+.rp-sheet-stage.is-cut .rp-minimap { bottom: calc(100% - var(--rp-cut-h) + 70px); }
+.rp-sheet-stage.is-cut .rp-anim-stage { bottom: calc(100% - var(--rp-cut-h) + 16px); }
+.rp-sheet-stage.is-cut.is-anim:not(.is-oneline) .rp-zoomctl { bottom: calc(100% - var(--rp-cut-h) + var(--rp-anim-h, 90px) + 24px); }
+.rp-sheet-stage.is-cut.is-anim:not(.is-oneline) .rp-minimap { bottom: calc(100% - var(--rp-cut-h) + var(--rp-anim-h, 90px) + 78px); }
+.rp-sheet-stage.is-cut.is-anim.is-oneline .rp-minimap { bottom: calc(100% - var(--rp-cut-h) + var(--rp-anim-h, 90px) + 24px); }

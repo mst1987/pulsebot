@@ -14,7 +14,7 @@ import { useDismiss } from "../../../hooks/useDismiss";
  * `sheetView`: what the sheet opens this section with (its saved cutout, else the whole picture). The editor opens with it too; zoomed
  * away from it only to work, ONE button says so and goes back ("Wie im Sheet").
  */
-export function ZoomControls({ view, zoomIn, zoomOut, fit, actual, hand, setHand, canWrite, hasSaved, onSaveView, onClearView, sheetView, onSheetView, bookmarks = true }: { view: BoardView; zoomIn: () => void; zoomOut: () => void; fit: () => void; actual: () => void; hand: boolean; setHand: (on: boolean) => void; canWrite: boolean; hasSaved: boolean; onSaveView: () => void; onClearView: () => void; sheetView?: BoardView; onSheetView?: () => void; bookmarks?: boolean }) {
+export function ZoomControls({ view, zoomIn, zoomOut, fit, actual, hand, setHand, canWrite, hasSaved, canSave, onSaveView, onClearView, sheetView, onSheetView, bookmarks = true }: { view: BoardView; zoomIn: () => void; zoomOut: () => void; fit: () => void; actual: () => void; hand: boolean; setHand: (on: boolean) => void; canWrite: boolean; hasSaved: boolean; canSave?: boolean; onSaveView: () => void; onClearView: () => void; sheetView?: BoardView; onSheetView?: () => void; bookmarks?: boolean }) {
     const t = useT();
     const offSheet = !!sheetView && !!onSheetView && !sameView(view, sheetView);
     return (
@@ -26,7 +26,7 @@ export function ZoomControls({ view, zoomIn, zoomOut, fit, actual, hand, setHand
             <button type="button" className="rp-zoom-pct" data-tip={t("raidBoard.zoom.actualTip")} aria-label={t("raidBoard.zoom.actual")} onClick={actual}>{t("raidBoard.zoom.actual")}</button>
             <IconButton size="sm" icon={<Hand size={17} />} tip={t("raidBoard.zoom.hand")} aria-pressed={hand} className={hand ? "is-on" : ""} onClick={() => setHand(!hand)} />
             {/* the tool row of the view "Karte" has them, with their names, in "Ansicht ▾" (`bookmarks={false}`, workspace/MapToolRow.tsx) */}
-            {bookmarks && <IconButton size="sm" icon={<Bookmark size={17} />} tip={t("raidBoard.zoom.saveView")} disabled={!canWrite || !(view.z > 1)} onClick={onSaveView} />}
+            {bookmarks && <IconButton size="sm" icon={<Bookmark size={17} />} tip={t("raidBoard.zoom.saveView")} disabled={!canWrite || !(canSave ?? view.z > 1)} onClick={onSaveView} />}
             {bookmarks && <IconButton size="sm" icon={<BookmarkX size={17} />} tip={t("raidBoard.zoom.clearView")} disabled={!canWrite || !hasSaved} onClick={onClearView} />}
             {offSheet && <button type="button" className="rp-zoom-pct rp-zoom-sheet" data-tip={hasSaved ? t("raidBoard.zoom.asSheetTip") : t("raidBoard.zoom.asSheetWholeTip")} onClick={onSheetView}>{t("raidBoard.zoom.asSheet")}</button>}
         </div>
@@ -38,7 +38,7 @@ export function ZoomControls({ view, zoomIn, zoomOut, fit, actual, hand, setHand
  * the board, so the read view looks the same. With `label` it is the tool row's "Ansicht ▾" (a labelled button), and `extra` puts the
  * editor's own switches (elements, selection mode, sheet preview, map on / off …) at the top of the same pop-up.
  */
-export function ViewOptions({ board, canWrite, edit, prefs, setPref, links, onLinks, label, extra }: { board: RaidplanBoard; canWrite: boolean; edit: (fn: (b: RaidplanBoard) => RaidplanBoard, merge?: boolean) => void; prefs: ViewPrefs; setPref: (p: Partial<ViewPrefs>) => void; links: boolean; onLinks: (on: boolean) => void; label?: string; extra?: ReactNode }) {
+export function ViewOptions({ board, canWrite, edit, prefs, setPref, links, onLinks, label, extra }: { board: RaidplanBoard; canWrite: boolean; edit: (fn: (b: RaidplanBoard) => RaidplanBoard, merge?: boolean) => void; prefs: ViewPrefs; setPref: (p: Partial<ViewPrefs>) => void; links: boolean; onLinks: (on: boolean) => void; label?: string; extra?: ReactNode; tilt?: boolean }) {
     const t = useT();
     const [open, setOpen] = useState(false);
     const box = useRef<HTMLDivElement>(null);
@@ -76,6 +76,7 @@ export function ViewOptions({ board, canWrite, edit, prefs, setPref, links, onLi
                     {local(t("raidBoard.view.selection"), prefs.selection, (v) => setPref({ selection: v }), <BoxSelect size={15} aria-hidden="true" />)}
                     {local(t("raidBoard.view.links"), links, onLinks, <Link2 size={15} aria-hidden="true" />)}
                     {local(t("raidBoard.view.minimap"), prefs.minimap, (v) => setPref({ minimap: v }), <MapIcon size={15} aria-hidden="true" />)}
+                    {board.showNames !== false && local(t("raidBoard.view.allNames"), prefs.tiltNames, (v) => setPref({ tiltNames: v }), <Type size={15} aria-hidden="true" />)}
                 </div>
             )}
         </div>
@@ -83,7 +84,7 @@ export function ViewOptions({ board, canWrite, edit, prefs, setPref, links, onLi
 }
 
 /** The read view's small view menu: what one viewer wants to see (remembered in this browser); it can only hide more than the plan shows. */
-export function SheetViewMenu({ prefs, setPref, hasLinks }: { prefs: ViewPrefs; setPref: (p: Partial<ViewPrefs>) => void; hasLinks: boolean }) {
+export function SheetViewMenu({ prefs, setPref, hasLinks }: { prefs: ViewPrefs; setPref: (p: Partial<ViewPrefs>) => void; hasLinks: boolean; tilt?: boolean }) {
     const t = useT();
     const [open, setOpen] = useState(false);
     const box = useRef<HTMLSpanElement>(null);
@@ -98,6 +99,7 @@ export function SheetViewMenu({ prefs, setPref, hasLinks }: { prefs: ViewPrefs; 
                 <div className="rp-viewopts-pop rp-sheetview-pop" role="dialog" aria-label={t("raidBoard.view.menu")}>
                     <span className="rp-kicker">{t("raidBoard.view.menu")}</span>
                     {row(t("raidBoard.view.names"), prefs.names, (v) => setPref({ names: v }), <Type size={15} aria-hidden="true" />)}
+                    {prefs.names && row(t("raidBoard.view.allNames"), prefs.tiltNames, (v) => setPref({ tiltNames: v }), <Type size={15} aria-hidden="true" />)}
                     {row(t("raidBoard.view.roleRings"), prefs.roleRings, (v) => setPref({ roleRings: v }), <CircleUser size={15} aria-hidden="true" />)}
                     {row(t("raidBoard.view.groupRings"), prefs.groupRings, (v) => setPref({ groupRings: v }), <CircleDashed size={15} aria-hidden="true" />)}
                     {row(t("raidBoard.view.mine"), prefs.highlight, (v) => setPref({ highlight: v }), <Star size={15} aria-hidden="true" />)}
