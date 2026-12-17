@@ -175,6 +175,8 @@ function skin({ badIndex = false, level = 0, indexCount = 6 + level * 65536, bat
     buf.writeUInt16LE(2, batches + 10);
     buf.writeUInt16LE(1, batches + 14);
     buf.writeUInt16LE(4, batches + 16);
+    buf.writeUInt16LE(6, batches + 8); // color
+    buf.writeUInt16LE(3, batches + 20); // texture weight combo
     return buf;
 }
 
@@ -186,7 +188,7 @@ describe("parseSkin", () => {
             { id: 0, indexStart: 0, indexCount: 3 },
             { id: 401, indexStart: 3, indexCount: 3 },
         ]);
-        expect(s.batches).toEqual([{ section: 1, material: 2, textureCount: 1, textureCombo: 4 }]);
+        expect(s.batches).toEqual([{ section: 1, color: 6, material: 2, textureCount: 1, textureCombo: 4, weightCombo: 3 }]);
     });
 
     it("adds the level as the high part of a section start on big models", () => {

@@ -198,7 +198,51 @@ function skinVertices({ position, normal }, boneIndices, boneWeights, matrices) 
     return { position: outPos, normal: outNormal };
 }
 
+// Header fields of the animated transparency (MD20, version 264+): M2Color (color track + alpha track, 40 bytes),
+// M2TextureWeight (one alpha track, 20 bytes) and the texture weight lookup a skin batch points into.
+const TRANSPARENCY = { colors: 72, textureWeights: 88, weightCombos: 144 };
+const COLOR_SIZE = 40;
+const COLOR_ALPHA = 20;
+const WEIGHT_SIZE = 20;
+const NO_COLOR = 0xffff;
+
+const readFixed16 = (buf, p) => (p + 2 <= buf.length ? Math.max(0, Math.min(1, buf.readInt16LE(p) / 32767)) : null);
+
+/**
+ * How opaque a skin batch is at the first frame of sequence `seq`: color alpha times texture weight, 0..1. A track
+ * without keyframes for the sequence counts as 1, like a batch without a color. The client fades parts of a model in
+ * and out this way (the loose seaweed of the Gloomlurker M2 sits at alpha 0 in "Stand"); the bind pose ignores it.
+ */
+function batchAlpha(md20, batch, seq, anim = null) {
+    let alpha = 1;
+    const colors = array(md20, TRANSPARENCY.colors);
+    if (batch.color !== undefined && batch.color !== NO_COLOR && batch.color < colors.count) {
+        const v = firstValue(md20, colors.offset + batch.color * COLOR_SIZE + COLOR_ALPHA, seq, anim, readFixed16);
+        if (v !== null) alpha *= v;
+    }
+    const combos = array(md20, TRANSPARENCY.weightCombos);
+    const weights = array(md20, TRANSPARENCY.textureWeights);
+    if (batch.weightCombo !== undefined && batch.weightCombo < combos.count) {
+        const w = md20.readUInt16LE(combos.offset + batch.weightCombo * 2);
+        const v = w < weights.count ? firstValue(md20, weights.offset + w * WEIGHT_SIZE, seq, anim, readFixed16) : null;
+        if (v !== null) alpha *= v;
+    }
+    return alpha;
+}
+
+/** Indices of the skin batches that are invisible (alpha 0) at the first frame of sequence `seq`. */
+function hiddenBatches(md20, batches, seq, anim = null) {
+    const hidden = new Set();
+    batches.forEach((b, i) => {
+        if (batchAlpha(md20, b, seq, anim) <= 0) hidden.add(i);
+    });
+    return hidden;
+}
+
 module.exports = {
+    TRANSPARENCY,
+    batchAlpha,
+    hiddenBatches,
     STAND,
     SEQ_INLINE,
     SEQUENCE_SIZE,

@@ -150,7 +150,8 @@ function parseM2(buf) {
 
 /**
  * Parses a .skin profile. Returns `{ triangles: Uint32Array (global vertex indices, 3 per triangle),
- * sections: [{ id, indexStart, indexCount }], batches: [{ section, material, textureCount, textureCombo }] }`.
+ * sections: [{ id, indexStart, indexCount }], batches: [{ section, color, material, textureCount, textureCombo, weightCombo }] }`.
+ * `color` (0xFFFF = none) and `weightCombo` point at the animated transparency the pose evaluates (pose.batchAlpha).
  * `indexStart`/`indexCount` count entries of `triangles`. `vertexCount` (the model's vertex count, optional) checks
  * that every lookup entry names a real vertex — a broken file stops here instead of drawing garbage.
  */
@@ -193,9 +194,11 @@ function parseSkin(buf, vertexCount = Infinity) {
         if (section >= sections.count) throw new Error(`Skin: Batch ${i} nennt Abschnitt ${section}, es gibt nur ${sections.count}.`);
         batchList.push({
             section,
+            color: buf.readUInt16LE(p + 8),
             material: buf.readUInt16LE(p + 10),
             textureCount: buf.readUInt16LE(p + 14),
             textureCombo: buf.readUInt16LE(p + 16),
+            weightCombo: buf.readUInt16LE(p + 20),
         });
     }
     return { triangles, sections: sectionList, batches: batchList };

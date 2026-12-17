@@ -211,3 +211,63 @@ describe("readBones", () => {
         close(bone.rotation, [0, 0, HALF, HALF], 4);
     });
 });
+
+/**
+ * A bare MD20 with the transparency tables: two M2Colors (the first with an alpha track that is full in sequence 0
+ * and 0 in sequence 1, the second without keyframes), one texture weight (half, as a global loop) and a weight
+ * lookup [0].
+ */
+function transparencyMd20() {
+    const COLORS = 216;
+    const WEIGHTS = COLORS + 2 * 40;
+    const COMBOS = WEIGHTS + 20;
+    const data = COMBOS + 4;
+    const buf = Buffer.alloc(data + 200);
+    buf.write("MD20", 0, "latin1");
+    buf.writeUInt32LE(2, pose.TRANSPARENCY.colors);
+    buf.writeUInt32LE(COLORS, pose.TRANSPARENCY.colors + 4);
+    buf.writeUInt32LE(1, pose.TRANSPARENCY.textureWeights);
+    buf.writeUInt32LE(WEIGHTS, pose.TRANSPARENCY.textureWeights + 4);
+    buf.writeUInt32LE(1, pose.TRANSPARENCY.weightCombos);
+    buf.writeUInt32LE(COMBOS, pose.TRANSPARENCY.weightCombos + 4);
+    buf.writeUInt16LE(0, COMBOS);
+    // a track with one fixed16 key per sequence: the sub arrays at `at`, the keys right behind them
+    const track = (trackAt, at, keys, globalSequence = -1) => {
+        buf.writeInt16LE(globalSequence, trackAt + 2);
+        buf.writeUInt32LE(keys.length, trackAt + 12);
+        buf.writeUInt32LE(at, trackAt + 16);
+        keys.forEach((k, s) => {
+            buf.writeUInt32LE(1, at + s * 8);
+            buf.writeUInt32LE(at + keys.length * 8 + s * 2, at + s * 8 + 4);
+            buf.writeInt16LE(k, at + keys.length * 8 + s * 2);
+        });
+    };
+    track(COLORS + 20, data, [32767, 0]); // color 0 alpha
+    buf.writeInt16LE(-1, COLORS + 40 + 20 + 2); // color 1 alpha: no keyframes
+    track(WEIGHTS, data + 100, [16384], 0); // the weight as a global loop
+    return buf;
+}
+
+describe("batchAlpha and hiddenBatches", () => {
+    const md = transparencyMd20();
+    const NONE = 0xffff;
+
+    it("multiplies color alpha and texture weight at the first frame of the sequence", () => {
+        expect(pose.batchAlpha(md, { color: 0, weightCombo: 0 }, 0)).toBeCloseTo(0.5, 3);
+        expect(pose.batchAlpha(md, { color: 0, weightCombo: 9 }, 0)).toBe(1);
+        expect(pose.batchAlpha(md, { color: 0, weightCombo: 0 }, 1)).toBe(0);
+    });
+
+    it("counts no color, a track without keyframes and an unknown index as fully visible", () => {
+        expect(pose.batchAlpha(md, { color: NONE, weightCombo: 9 }, 1)).toBe(1);
+        expect(pose.batchAlpha(md, { color: 1, weightCombo: 9 }, 1)).toBe(1);
+        expect(pose.batchAlpha(md, { color: 5, weightCombo: 9 }, 1)).toBe(1);
+        expect(pose.batchAlpha(md, {}, 1)).toBe(1);
+    });
+
+    it("lists the batches that are invisible in the sequence", () => {
+        const batches = [{ color: 0, weightCombo: 9 }, { color: 1, weightCombo: 9 }, { color: NONE, weightCombo: 0 }];
+        expect([...pose.hiddenBatches(md, batches, 1)]).toEqual([0]);
+        expect([...pose.hiddenBatches(md, batches, 0)]).toEqual([]);
+    });
+});

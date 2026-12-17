@@ -86,10 +86,16 @@ at later timestamps, moves the model.
 - **Bind pose stays** (logged, `meta.pose: "bind"`) when the model has no stand sequence, its skeleton sits in a
   `.skel` file (`SKID`, not read yet), the `.anim` is missing, or the M2 is listed in `BIND_POSE_MODELS`.
 - **Rule `BIND_POSE_MODELS`:** a model is only posed when the before/after contact sheet shows it at least as good
-  as in the bind pose; a model that gets worse is listed there with its reason. Checked 2026-12-17 against all 44
-  sets: only M2 586057 (Old Gloomlurker, Foglurker, Mist-Forgotten Horror) stays, because its seaweed tufts lie
-  flat on the ground in "Stand" (the client probably hides them with animated transparency, which the renderer
-  does not evaluate).
+  as in the bind pose; a model that gets worse is listed there with its reason. Empty since 2026-12-17: the only
+  entry so far, M2 586057 (Old Gloomlurker, Foglurker, Mist-Forgotten Horror), poses cleanly since the animated
+  transparency is evaluated (next point).
+- **Animated transparency:** the client fades parts of a model in and out per animation. A skin batch points at an
+  `M2Color` (alpha track, header field at 72, 40 bytes each) and through the texture weight lookup (144) at an
+  `M2TextureWeight` (88, 20 bytes); their product at the first frame of the pose sequence is the batch's alpha
+  (`pose.batchAlpha`, a track without keyframes counts as 1). Batches at alpha 0 are not drawn
+  (`pose.hiddenBatches`, log `Pose: n von m Teilen sind in dieser Animation unsichtbar`). The bind pose has no
+  sequence and draws everything. Example: the Gloomlurker M2 keeps loose seaweed in 4 of its 8 batches, which lie
+  on the ground in "Stand" and sit at alpha 0 there.
 - `meta.pose` names the result: `"bind"`, `"stand <id>.<variant>"` or `"ready <id>.<variant>"`.
 
 ## Upload to an instance
@@ -227,9 +233,9 @@ the figures into a combat stance. Checked 2026-12-17 against all 44 sets with be
   "Stand". The robe is weighted to both legs and stretches into a wide, flat skirt in the spread-legged stance
   (contact sheets of Anara, 3487, 250079, 250083, 250085, 256477); the log says `Pose: Robe - bleibt bei Stand`.
 - **Rule `STAND_POSE_MODELS`:** like `BIND_POSE_MODELS`, by M2 FileDataID with a reason: a creature model that
-  looks worse in its ready stance (lifting off, bending, restless outline) stays in "Stand". Empty after the check
-  of 2026-12-17: every creature with a ready stance looked at least as good, the others have none and stay in
-  "Stand" anyway.
+  looks worse in its ready stance (lifting off, bending, restless outline) stays in "Stand". Listed: M2 586057
+  (Old Gloomlurker, Foglurker, Mist-Forgotten Horror), whose ReadyUnarmed spreads the long arms and claws wide; in
+  "Stand" they hang at the body (wanted 2026-12-17).
 - **Weapons are not drawn:** the client data does not name them. `NPCModelItemSlotDisplayInfo` only has the slots
   0–10 (armour, cape) and `CreatureDisplayInfoExtra` has no weapon fields; a creature's weapons are server data
   (its equipment template), visible on Wowhead but not in the client tables. Guessing them is not allowed, so the
