@@ -55,6 +55,13 @@ Entry point: [raidplan.md](../raidplan.md).
   version) are dropped and listed by name.
 - An embedded map that the map store would refuse (above its 3 MB limit, `LIMITS.mapBytes`) is not taken over:
   warning `map_too_large`, the section keeps its map.
+- **The map does not travel with the file (proxy limit):** the reverse proxy on prod answers every body above
+  1 MB with a 413 before the bot sees it (docs/deployment.md), and a map as base64 is a third bigger than the
+  picture — a file with a map of 800 KB already failed. The client (`splitEmbeddedMap`) therefore sends the
+  file with `map: null`, checks the map itself the way the server would (data URL of PNG / JPEG / WebP, at most
+  3 MB, else `map_invalid` / `map_too_large`) and after the confirmation uploads it through the map route,
+  which shrinks it under 900 KB (`prepareMapFile`). A file without an embedded map is sent as it is. The server
+  still checks an embedded map when one is sent (e.g. by `curl`).
 - **Rows still show players after an import into a raid:** a row with a class list and a count ("Jäger ×2"
   for Misdirection) is filled from the raid's setup when the plan is shown (`expandClassRefs`, #525), even with
   `assignees: []` in the file. That is the normal automatic assignment of a raid, not left-over state; the file
