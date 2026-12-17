@@ -1,6 +1,7 @@
 // One boss section as a file (docs/raidplan/export.md): the "Export" / "Import" entries of the editor's
 // "More" menu. Export downloads the section's SAVED board, animations and tactic without players; import
-// sends a file to the server, which checks it against the open section, then (after a confirmation that
+// sends a file (without its embedded map: proxy limit, see splitEmbeddedMap) to the server, which checks it
+// against the open section, then (after a confirmation that
 // lists what is lost) puts the answer into the editor as one undoable step. Nothing is stored before
 // "Save"; only an embedded map is uploaded at once (the confirmation says so).
 import { useEffect, useRef, type ReactNode } from "react";
@@ -68,14 +69,43 @@ function download(name: string, content: string) {
     setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-/** The embedded map's data URL in the picked file (the server answers only its size). */
-function embeddedDataUrl(text: string): string | null {
+/** The largest embedded map that is taken over (the map store's `LIMITS.mapBytes`, as the server checks it). */
+export const MAX_EMBEDDED_MAP_BYTES = 3 * 1024 * 1024;
+
+export type SplitImport = {
+    /** what is sent to the server: the file with `map: null` when it embedded one */
+    body: string;
+    /** the embedded map, checked: uploaded through the map route after the confirmation */
+    map: { mime: string; dataUrl: string; bytes: number } | null;
+    warning: "map_invalid" | "map_too_large" | null;
+};
+
+/**
+ * Takes an embedded map out of an import file before it is sent. A reverse proxy answers bodies above 1 MB
+ * with a 413 before the bot sees them (docs/deployment.md), and a map as base64 is a third larger than the
+ * picture: the file alone would not get through. The map goes its own way instead, through the map upload,
+ * which shrinks it under the proxy limit. The checks the server made on it (data URL of a PNG / JPEG / WebP,
+ * at most 3 MB) are made here; the map route sniffs the bytes again. A file that is no JSON or embeds no
+ * map is sent as it is, so the server's answer for it stays the same.
+ */
+export function splitEmbeddedMap(text: string): SplitImport {
+    let file: unknown;
     try {
-        const map = (JSON.parse(text) as { map?: { kind?: string; dataUrl?: unknown } }).map;
-        return map && map.kind === "embedded" && typeof map.dataUrl === "string" ? map.dataUrl : null;
+        file = JSON.parse(text);
     } catch {
-        return null;
+        return { body: text, map: null, warning: null };
     }
+    const raw = file && typeof file === "object" && !Array.isArray(file) ? (file as { map?: unknown }).map : null;
+    if (!raw || typeof raw !== "object" || (raw as { kind?: unknown }).kind !== "embedded") return { body: text, map: null, warning: null };
+    const body = JSON.stringify({ ...(file as object), map: null });
+    const dataUrl = (raw as { dataUrl?: unknown }).dataUrl;
+    const m = typeof dataUrl === "string" ? /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl) : null;
+    if (!m) return { body, map: null, warning: "map_invalid" };
+    const b64 = m[2].replace(/\s+/g, "");
+    const bytes = Math.floor((b64.length * 3) / 4) - (b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0);
+    if (bytes <= 0) return { body, map: null, warning: "map_invalid" };
+    if (bytes > MAX_EMBEDDED_MAP_BYTES) return { body, map: null, warning: "map_too_large" };
+    return { body, map: { mime: m[1], dataUrl: `data:${m[1]};base64,${b64}`, bytes }, warning: null };
 }
 
 export function useSectionTransfer(opts: SectionTransferOptions): { items: ToolItem[]; input: ReactNode } {
@@ -149,14 +179,17 @@ export function useSectionTransfer(opts: SectionTransferOptions): { items: ToolI
             return;
         }
         let res: RaidplanSectionImport;
-        let text: string;
+        let split: SplitImport;
         try {
-            text = await file.text();
-            res = await importRaidplanSection(o.target, o.bossKey, new Blob([text], { type: "application/json" }));
+            split = splitEmbeddedMap(await file.text());
+            res = await importRaidplanSection(o.target, o.bossKey, new Blob([split.body], { type: "application/json" }));
         } catch (err) {
             toast(t("raidBoard.transfer.readFailed", { error: (err as ApiError).message }), "err");
             return;
         }
+        // the server saw no map (it was taken out): its verdict comes from here
+        if (split.warning) res = { ...res, warnings: [...res.warnings, { code: split.warning }] };
+        else if (split.map) res = { ...res, map: { kind: "embedded", mime: split.map.mime, bytes: split.map.bytes } };
         const foreign = res.warnings.some((w) => w.code === "version" || w.code === "boss");
         const ok = await ask({
             title: t("raidBoard.transfer.confirmTitle", { name: o.bossName }),
@@ -172,7 +205,7 @@ export function useSectionTransfer(opts: SectionTransferOptions): { items: ToolI
         imported.current = null;
         now.apply(now.bossKey, res.board);
         let mapFailed = "";
-        const dataUrl = res.map && res.map.kind === "embedded" && now.mapKey ? embeddedDataUrl(text) : null;
+        const dataUrl = split.map && now.mapKey ? split.map.dataUrl : null;
         if (dataUrl && now.mapKey) {
             try {
                 const raw = dataUrlToFile(dataUrl, `${now.bossKey}-map`);

@@ -7,7 +7,7 @@ import * as api from "../../../../api";
 import type { RaidplanBoard, RaidplanSectionImport } from "../../../../api";
 import { t } from "../../../../i18n";
 import { renderPage } from "../../../../test/render";
-import { dataUrlToFile, exportFileName, MAX_IMPORT_BYTES, useSectionTransfer, type SectionTransferOptions } from "../SectionTransfer";
+import { dataUrlToFile, exportFileName, MAX_EMBEDDED_MAP_BYTES, MAX_IMPORT_BYTES, splitEmbeddedMap, useSectionTransfer, type SectionTransferOptions } from "../SectionTransfer";
 
 vi.mock("../../../../api", async (orig) => ({
     ...(await orig<typeof import("../../../../api")>()),
@@ -15,6 +15,18 @@ vi.mock("../../../../api", async (orig) => ({
     importRaidplanSection: vi.fn(),
     uploadRaidplanMap: vi.fn(),
 }));
+
+// jsdom cannot decode pictures: the map goes up as it is
+vi.mock("../mapUpload", () => ({ prepareMapFile: vi.fn(async (file: File) => ({ file, note: "" })) }));
+
+/** What a Blob holds (jsdom's Blob has no text()). */
+function blobText(blob: Blob): Promise<string> {
+    return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.readAsText(blob);
+    });
+}
 
 function Harness(props: SectionTransferOptions) {
     const { items, input } = useSectionTransfer(props);
@@ -118,6 +130,34 @@ describe("useSectionTransfer: export", () => {
     });
 });
 
+describe("splitEmbeddedMap", () => {
+    const file = (map: unknown) => JSON.stringify({ format: "eventhelper-raidplan-section", v: 1, board: { objects: [1] }, map });
+
+    it("takes the map out of the file and keeps the rest", () => {
+        const got = splitEmbeddedMap(file({ kind: "embedded", mime: "image/webp", dataUrl: "data:image/webp;base64,AAEC\nAw==" }));
+        expect(JSON.parse(got.body)).toEqual({ format: "eventhelper-raidplan-section", v: 1, board: { objects: [1] }, map: null });
+        expect(got.map).toEqual({ mime: "image/webp", dataUrl: "data:image/webp;base64,AAECAw==", bytes: 4 });
+        expect(got.warning).toBeNull();
+    });
+
+    it("sends a file without an embedded map as it is", () => {
+        for (const text of [file(null), file({ kind: "reference", source: "forever", key: "x" }), "not json", "[1,2]"]) {
+            expect(splitEmbeddedMap(text)).toEqual({ body: text, map: null, warning: null });
+        }
+    });
+
+    it("judges a map that is no picture or too big like the server did", () => {
+        expect(splitEmbeddedMap(file({ kind: "embedded", dataUrl: "https://example.org/a.png" })).warning).toBe("map_invalid");
+        expect(splitEmbeddedMap(file({ kind: "embedded", dataUrl: "data:image/gif;base64,AAEC" })).warning).toBe("map_invalid");
+        expect(splitEmbeddedMap(file({ kind: "embedded", dataUrl: "data:image/png;base64," })).warning).toBe("map_invalid");
+        const big = "A".repeat(Math.ceil((MAX_EMBEDDED_MAP_BYTES + 3) / 3) * 4);
+        const tooBig = splitEmbeddedMap(file({ kind: "embedded", dataUrl: `data:image/png;base64,${big}` }));
+        expect(tooBig.warning).toBe("map_too_large");
+        expect(tooBig.map).toBeNull();
+        expect(JSON.parse(tooBig.body).map).toBeNull();
+    });
+});
+
 describe("useSectionTransfer: import", () => {
     it("refuses a file over the limit without sending it", async () => {
         renderPage(<Harness {...opts()} />);
@@ -151,6 +191,37 @@ describe("useSectionTransfer: import", () => {
         fireEvent.click(await screen.findByRole("button", { name: t("common.cancel") }));
         await waitFor(() => expect(within(dialog()).queryByRole("button", { name: t("raidBoard.transfer.confirmAction") })).not.toBeInTheDocument());
         expect(apply).not.toHaveBeenCalled();
+    });
+
+    it("sends an embedded map not with the file but through the map upload (proxy limit)", async () => {
+        vi.mocked(api.importRaidplanSection).mockResolvedValue(importAnswer());
+        vi.mocked(api.uploadRaidplanMap).mockResolvedValue(undefined as never);
+        const apply = vi.fn();
+        const onMapChanged = vi.fn();
+        renderPage(<Harness {...opts({ apply, onMapChanged })} />);
+        pick(JSON.stringify({ format: "eventhelper-raidplan-section", v: 1, board: {}, map: { kind: "embedded", mime: "image/png", dataUrl: "data:image/png;base64,AAEC" } }));
+        expect(await screen.findByText(t("raidBoard.transfer.mapEmbedded"))).toBeInTheDocument();
+        const sent = JSON.parse(await blobText(vi.mocked(api.importRaidplanSection).mock.calls[0][2]));
+        expect(sent.map).toBeNull();
+        expect(sent.format).toBe("eventhelper-raidplan-section");
+        fireEvent.click(within(dialog()).getByRole("button", { name: t("raidBoard.transfer.confirmAction") }));
+        await waitFor(() => expect(api.uploadRaidplanMap).toHaveBeenCalledTimes(1));
+        const [key, uploaded] = vi.mocked(api.uploadRaidplanMap).mock.calls[0];
+        expect(key).toBe("e/eh-1/bt/supremus");
+        expect((uploaded as File).type).toBe("image/png");
+        expect((uploaded as File).size).toBe(3);
+        expect(apply).toHaveBeenCalledWith("bt/supremus", BOARD);
+        await waitFor(() => expect(onMapChanged).toHaveBeenCalled());
+    });
+
+    it("keeps the section's map when the embedded one is no picture", async () => {
+        vi.mocked(api.importRaidplanSection).mockResolvedValue(importAnswer());
+        renderPage(<Harness {...opts()} />);
+        pick(JSON.stringify({ board: {}, map: { kind: "embedded", dataUrl: "data:text/html;base64,AAEC" } }));
+        expect(await screen.findByText(t("raidBoard.transfer.mapInvalid"))).toBeInTheDocument();
+        fireEvent.click(within(dialog()).getByRole("button", { name: t("raidBoard.transfer.confirmAction") }));
+        await waitFor(() => expect(within(dialog()).queryByRole("button", { name: t("raidBoard.transfer.confirmAction") })).not.toBeInTheDocument());
+        expect(api.uploadRaidplanMap).not.toHaveBeenCalled();
     });
 
     it("reports a file the server refuses", async () => {
