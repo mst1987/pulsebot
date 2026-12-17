@@ -57,6 +57,14 @@ describe("the actors of a board", () => {
         expect(list.has("token:u5")).toBe(false);
         expect(list.has("slot:t1")).toBe(false);
     });
+    it("numbers several adds of one name in board order, a single one keeps its name", () => {
+        const b = board();
+        const add = (id: string) => ({ ...b.icons[0], id, mobId: "", label: "Treant", hidden: true });
+        b.icons = [...b.icons, add("tr1"), add("tr2"), add("tr3")];
+        const list = actorIndex(sceneActors(b, ROSTER, rosterMap(ROSTER), null));
+        expect(["icon:tr1", "icon:tr2", "icon:tr3"].map((r) => list.get(r)!.label)).toEqual(["Treant 1", "Treant 2", "Treant 3"]);
+        expect(list.get("icon:boss")!.label).toBe("Gurtogg");
+    });
     it("says in a line what is picked", () => {
         expect(selectionSummary(["slot:g3"], index)).toEqual({ title: "Gruppe 3 · 2 Spieler", names: ["Scharfsch", "Richter"] });
         expect(selectionSummary(["member:g3~u3"], index)).toEqual({ title: "Richter", names: ["aus Gruppe 3"] });
@@ -102,6 +110,24 @@ describe("a frame as readable parts", () => {
         expect(changeOf(noMove, 1, "slot:g3")).toMatchObject({ badge: "spell_shadow_bloodboil", pulse: false });
         expect(changeOf(noMove, 1, "slot:g3")!.x).toBeUndefined();
         expect(changeOf(removePart(removePart(noMove, 1, "slot:g3", "badge"), 1, "slot:g3", "pulse"), 1, "slot:g3")).toBeUndefined();
+    });
+    it("lists auras as a part, \"auras off\" ([]) too, and takes them off on their own", () => {
+        const s = scene({ frames: [scene().frames[0], { id: "b", at: 2, caption: "", changes: [
+            { obj: "slot:g3", x: 0.2, y: 0.9, auras: [], delay: 0, dur: 1, ease: "inout" },
+            { obj: "icon:boss", auras: ["spell_fire_felfire", "spell_frost_frostbolt02"], delay: 0, dur: 0, ease: "inout" },
+        ] }] });
+        const parts = frameParts(s, 1, () => null);
+        expect(parts.map((p) => [p.obj, p.part, p.value])).toEqual([
+            ["slot:g3", "move", undefined],
+            ["slot:g3", "auras", []],
+            ["icon:boss", "auras", ["spell_fire_felfire", "spell_frost_frostbolt02"]],
+        ]);
+        // taking the walk off keeps "auras off": an empty list still changes something
+        expect(changeOf(removePart(s, 1, "slot:g3", "move"), 1, "slot:g3")).toMatchObject({ auras: [] });
+        // taking the auras off leaves the walk; the last part takes the change with it
+        expect(changeOf(removePart(s, 1, "slot:g3", "auras"), 1, "slot:g3")).toMatchObject({ x: 0.2, y: 0.9 });
+        expect(changeOf(removePart(s, 1, "slot:g3", "auras"), 1, "slot:g3")!.auras).toBeUndefined();
+        expect(changeOf(removePart(s, 1, "icon:boss", "auras"), 1, "icon:boss")).toBeUndefined();
     });
     it("lists the loops that start in a frame and knows who acts there", () => {
         const loop = (id: string, from: number) => ({ id, obj: "slot:g3", path: [[0, 0], [1, 1]] as [number, number][], closed: true, period: 10, from, to: 0, trail: false });

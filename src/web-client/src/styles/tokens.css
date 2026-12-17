@@ -140,7 +140,8 @@
     --rp-area-badge-bg: rgba(18, 22, 26, .92); --rp-area-badge-ink: #f1f3f8; --rp-area-badge-shadow: rgba(0, 0, 0, .45); --rp-area-calm-fill: .33; --rp-area-line: .6;
     --rp-group-dim: .22; /* opacity of the other groups while one is highlighted (#512) */
     /* an animation step's actors (#1188): the rest at this opacity, the floor circle under them (WoW target circle colours) */
-    --rp-focus-dim: .6; --rp-focus-foe: #d9534f; --rp-focus-aura: #e3c14a; --rp-focus-ally: #e6e9ef;
+    /* like the WoW target circle: neutral/warning yellow, hostile red. The aura ring is a clear warning yellow (hue ~53), not gold or ochre */
+    --rp-focus-dim: .6; --rp-focus-foe: #d9534f; --rp-focus-aura: #e8d43a; --rp-focus-ally: #e6e9ef;
     --rp-sprite-edge: rgba(0, 0, 0, .9); --rp-sprite-shadow: rgba(0, 0, 0, .55); /* oblique models: dark contour + ground shadow */
     --rp-done-dim: .6; /* opacity of a section chip whose boss the log shows killed (#534) */
     --rp-ico-base: #4a5060; --rp-ico-mix: #10131a; --rp-handle-edge: #fff;

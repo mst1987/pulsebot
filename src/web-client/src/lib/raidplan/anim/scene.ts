@@ -172,10 +172,13 @@ function moved(segs: Seg[], base: Pt | ((t: number) => Pt), t: number): Pt {
 
 /** A switch (badge, pulse) at t: the last change that set it and has started. */
 function switched<T>(segs: Seg[], pick: (c: RaidplanChange) => T | undefined, t: number): T | undefined {
+    // a "show the direction first" change switches when its arrows start, not when it walks: so the order here is by that moment
+    // (segs are sorted by `start`, which a warn change has WARN_S later; a stable sort keeps "the later frame wins" on equal times)
+    const on = (s: Seg) => (s.warnAt === undefined ? s.start : s.warnAt);
+    const byOn = segs.some((s) => s.warnAt !== undefined) ? [...segs].sort((a, b) => on(a) - on(b)) : segs;
     let v: T | undefined;
-    for (const s of segs) {
-        // a "show the direction first" change switches when its arrows start, not when it walks
-        if ((s.warnAt === undefined ? s.start : s.warnAt) > t) continue;
+    for (const s of byOn) {
+        if (on(s) > t) continue;
         const x = pick(s.c);
         if (x !== undefined) v = x;
     }
@@ -278,6 +281,12 @@ function baseLook(board: SceneBoard, obj: string, autoAt: AutoAt, memberAt: Memb
         return at ? { pos: { x: at.x, y: at.y }, rotation: st.rotation || 0, opacity: st.opacity === undefined ? 1 : st.opacity, scale: 1, hidden: !!st.hidden } : null;
     }
     return null;
+}
+
+/** Whether the object is hidden on this board (a board after some frames: what a fade there starts from). */
+export function hiddenOn(board: SceneBoard, obj: string, autoAt: AutoAt = {}, memberAt: MemberAt = {}): boolean {
+    const look = baseLook(board, obj, autoAt, memberAt);
+    return !!(look && look.hidden);
 }
 
 const r4 = (n: number) => Math.round(n * 10000) / 10000;
@@ -424,6 +433,14 @@ export function boardAfter<B extends SceneBoard>(board: B, scene: RaidplanScene,
     const part = { ...scene, frames: scene.frames.slice(0, k + 1), loops: [] };
     const s = boardAt(board, part, Number.MAX_SAFE_INTEGER, autoAt, memberAt);
     return { ...s, frame: k, caption: scene.frames[k] ? scene.frames[k].caption : "", focus: actorsOf(scene, k) };
+}
+
+/**
+ * Whether a scene has played to its end and stopped there (not a looping one). Then nothing is in focus any more: the board shows the
+ * end picture without rings or dimming, in the read view as in the editor's preview.
+ */
+export function sceneEnded(scene: RaidplanScene | null, t: number, playing: boolean): boolean {
+    return !!scene && !scene.loop && !playing && scene.length > 0 && t >= scene.length;
 }
 
 /** The scenes of a section that can be played: at least two frames, or a loop. */

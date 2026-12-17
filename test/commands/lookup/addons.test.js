@@ -11,7 +11,7 @@ const addons = require("../../../src/commands/lookup/addons");
 const { fetchLatestRelease } = require("../../../src/classes/githubReleases");
 const { resolveAccess } = require("../../../src/services/discord/members/userAccess");
 const { resetAddonReleaseCache } = require("../../../src/services/addons/addonReleases");
-const { defaultAddons } = require("../../../src/services/addons/addonConfig");
+const { sampleAddons } = require("../../helpers/addonFixtures");
 const { mockInteraction } = require("../../helpers/mockInteraction");
 const { memberMayRun } = require("../../helpers/botCommandAccess");
 
@@ -21,7 +21,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     resetAddonReleaseCache();
     resolveAccess.mockResolvedValue({ isAdmin: false, access: {} });
-    mockConfig = { addonDownloads: defaultAddons(), github: { token: "t" }, mainVersion: "forever", discordServers: { servers: [{ guildId: "guild-1", trusted: true }], links: [] } };
+    mockConfig = { addonDownloads: sampleAddons(), github: { token: "t" }, mainVersion: "forever", discordServers: { servers: [{ guildId: "guild-1", trusted: true }], links: [] } };
     fetchLatestRelease.mockImplementation(async ({ repo }) => {
         if (repo === "mst1987/professionkit") throw Object.assign(new Error("none"), { code: "no_release" });
         return release(repo === "mst1987/levelhelper" ? "0.3.0" : "1.14.0");
@@ -90,7 +90,7 @@ describe("/addons", () => {
 });
 
 describe("addonsCard", () => {
-    const addon = defaultAddons()[0];
+    const addon = sampleAddons()[0];
 
     it("says an addon is not available without the token or when GitHub fails", () => {
         const { embed } = addonsCardOf([{ addon, result: { state: "token_missing", release: null } }]);

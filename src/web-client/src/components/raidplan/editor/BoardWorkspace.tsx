@@ -6,7 +6,9 @@ import TiltSwitch from "../TiltSwitch";
 import { useTilt } from "../../../hooks/useTilt";
 import { MarkIcon } from "../MarkIcon";
 import { useBoardView } from "../../../hooks/useBoardView";
-import { viewFromSaved } from "../../../lib/raidplan/board/boardView";
+import { openView } from "../../../lib/raidplan/board/boardView";
+import { TILT_FILL } from "../../../lib/raidplan/board/stage3d";
+import { useTiltFill } from "../../../hooks/useTiltFill";
 import MiniMap from "../MiniMap";
 import { useViewPrefs } from "../../../hooks/useViewPrefs";
 import { useToast } from "../../shell/Jobs";
@@ -27,7 +29,7 @@ import Besetzung from "./assign/Besetzung";
 import MobsBar from "./assign/MobsBar";
 import AssignRosterModal from "./assign/AssignRosterModal";
 import { expandClassRefs } from "../../../lib/raidplan/assign/classRefs";
-import { assignmentLinks, bossIconOf, scopeOf, sectionMobs as sectionMobsOf } from "../../../lib/raidplan/assign/assign";
+import { assignmentLinks, bossIconOf, linkedUsers, scopeOf, sectionMobs as sectionMobsOf } from "../../../lib/raidplan/assign/assign";
 import { NO_AUTO, boardPxOf, toBoardPoint, type Menu } from "./workspace/types";
 import { useMapSize } from "./workspace/useMapSize";
 import { useBoardSelection, useSelectionEdits } from "./workspace/useBoardSelection";
@@ -170,6 +172,8 @@ export default function BoardWorkspace({
     // a raider the tank rows put on the map is placed (not in the list, not in his group ring)
     const missing = useMemo(() => unplaced(roster, { ...board, autoUsers: auto.users }), [roster, board, auto]);
     const links = useMemo(() => (showLinks ? assignmentLinks({ ...board, assignments: filledRows, places: autoPlaces(auto) }, me || [], auto) : []), [showLinks, board, filledRows, me, auto]);
+    // the raiders the viewer's own tasks tie him to keep their name plate with few names (PlanBoard namedIds)
+    const namedIds = useMemo(() => linkedUsers({ ...board, assignments: filledRows, places: autoPlaces(auto) }, me || [], auto), [board, filledRows, me, auto]);
     // where the objects of the tank rows stand now: handed to the selection code (rubber band, Ctrl+A, moving / scaling / aligning a selection)
     // as the transient `autoAt`, and taken off again before the board is kept
     const autoAt = useMemo(() => {
@@ -188,15 +192,20 @@ export default function BoardWorkspace({
     const boardPx = () => boardPxOf(boardRef.current);
 
     const { selected, setSelected, multi, setMulti, currentSel, chooseItems } = useBoardSelection({ board, bossKey: boss.key, withAuto, onBossChange: () => setMenu(null) });
+    // ---- the view of the map: oblique (the default, like the read view) or from above (the sheet 1:1) (docs/raidplan/stage3d.md) ----
+    const [tiltView, setTiltView] = useTilt("eh-rp-tilt-editor", "tilt");
+    const tilted = tiltView === "tilt";
+    // on a narrow place the oblique board fills it zoomed in, by the read view's rule (WYSIWYG)
+    const tf = useTiltFill(tilted, mapPx);
     // zoom and pan: a view setting; the frame is what shows the picture, boardRef its (transformed) canvas: dragging measures the canvas, so it is exact at any zoom
-    const bv = useBoardView({ touchPan: !selectMode, arrows: onMapView && !selected && multi.length === 0, onEmptyClick: () => chooseItems([]) });
+    const bv = useBoardView({ touchPan: !selectMode, arrows: onMapView && !selected && multi.length === 0, onEmptyClick: () => chooseItems([]), ky: tf.ky });
     // the view "Aufgaben" hides the board: nothing stays selected there, no menu stays open
     useEffect(() => { if (!onMapView) { chooseItems([]); setMenu(null); } }, [onMapView]); // eslint-disable-line react-hooks/exhaustive-deps
     const [prefs, setPref] = useViewPrefs("eh.raidplan.viewPrefs");
     const setFrame = useCallback((el: HTMLDivElement | null) => { frameEl.current = el; bv.frame(el); }, [bv.frame]); // eslint-disable-line react-hooks/exhaustive-deps
     // the board opens with the cutout saved for it - exactly what the sheet (/p/<token>) opens with; saving, removing or undoing it shows at once
     const savedKey = board.view ? `${board.view.zoom}:${board.view.cx}:${board.view.cy}` : "";
-    useEffect(() => { bv.set(viewFromSaved(board.view)); }, [boss.key, savedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => { bv.set(openView(board.view, tf.ky, tf.fill ? TILT_FILL : null)); }, [boss.key, savedKey, !!tf.fill]); // eslint-disable-line react-hooks/exhaustive-deps
     // the board stays in view under the sticky strip and tool row (`--rp-sticky-h`): their height changes with the unsaved strip and the view
     useEffect(() => {
         const work = workRef.current;
@@ -252,10 +261,6 @@ export default function BoardWorkspace({
             if (el) el.focus();
         }, 0);
     };
-
-    // ---- the view of the map: from above (the sheet 1:1, the default here) or oblique (docs/raidplan/stage3d.md) ----
-    const [tiltView, setTiltView] = useTilt("eh-rp-tilt-editor", "top");
-    const tilted = tiltView === "tilt";
 
     // ---- right click / long press, dragging, the rubber band, scaling, keys ---------------
     const { openMenu, onContext, menuItems, menuLabel, pickMenu, menuTitle } = useBoardMenu({
@@ -337,7 +342,7 @@ export default function BoardWorkspace({
                         onRoster={() => setRosterOpen(true)} board={board} edit={edit} noMap={noMap} mapOff={mapOff}
                         onMapOff={(off) => { edit((b) => ({ ...b, showMap: !off })); if (off) toast(t("raidBoard.map.hiddenKept")); }}
                         bv={bv} prefs={prefs} setPref={setPref} links={showLinks} onLinks={setShowLinks} mapSize={mapSize} chooseMapSize={chooseMapSize}
-                        tiltSwitch={<TiltSwitch value={tiltView} onChange={setTiltView} />} tilt={tilted}
+                        tiltSwitch={<TiltSwitch value={tiltView} onChange={setTiltView} />} tilt={tilted} ky={tf.ky} fill={tf.fill ? TILT_FILL : null}
                     />
                 ) : undefined}
             />
@@ -359,7 +364,7 @@ export default function BoardWorkspace({
             {onMapView && ((showPalette && canWrite && !noMap) || showBes) && (
                 <div className="rp-bands">
                     {showPalette && canWrite && !noMap && (
-                        <Palette onStart={startPalette} onInsert={(spec) => insert(spec, null)} bosses={allBosses} currentBoss={boss.key} tally={slotTally(board)} />
+                        <Palette onStart={startPalette} onInsert={(spec) => insert(spec, null)} bosses={allBosses} currentBoss={boss.key} tally={slotTally(board)} mobs={mobs} catalog={catalog} />
                     )}
                     {showBes && besetzungBlock}
                 </div>
@@ -374,18 +379,18 @@ export default function BoardWorkspace({
             {onAnimView && !noMap && (
                 <AnimWorkspace
                     boss={boss} board={board} edit={edit} players={players} roster={roster} rows={filledRows} isEvent={isEvent} canWrite={canWrite} me={me} mapPx={mapPx} baseAuto={auto}
-                    tilt={tilted} fewNames={!prefs.tiltNames} tiltSwitch={<TiltSwitch value={tiltView} onChange={setTiltView} />}
+                    tilt={tilted} fewNames={!prefs.tiltNames} namedIds={namedIds} tiltSwitch={<TiltSwitch value={tiltView} onChange={setTiltView} />}
                 />
             )}
             {onMapView && !noMap && (
             <div className={`rp-mapstage${isEvent || showPanel ? "" : " no-side"}`}>
                 {!noBoard && (
                 <div
-                    className={`rp-board-wrap${bv.hand ? " is-hand" : ""}${bv.panning ? " is-panning" : ""}${bv.view.z > 1 ? " is-pannable" : ""}`}
+                    ref={tf.wrapRef} className={`rp-board-wrap${bv.hand ? " is-hand" : ""}${bv.panning ? " is-panning" : ""}${bv.view.z > 1 ? " is-pannable" : ""}`}
                     onPointerDown={boardWrapDown} onPointerMove={boardWrapMove} onPointerUp={boardWrapEnd} onPointerCancel={boardWrapEnd}
                 >
                     <PlanBoard
-                        boardRef={boardRef} frameRef={setFrame} view={bv.view} tilt={tilted} fewNames={!prefs.tiltNames}
+                        boardRef={boardRef} frameRef={setFrame} view={bv.view} tilt={tilted} fewNames={!prefs.tiltNames} namedIds={namedIds}
                         showNames={board.showNames !== false} showBadges={board.showBadges !== false} showRoleRings={board.showRoleRings !== false} highlightMe={prefs.highlight} showSelection={prefs.selection}
                         bossName={boss.name}
                         bossIcon={boss.iconUrl}
@@ -409,12 +414,12 @@ export default function BoardWorkspace({
                         onObjectOpen={canWrite && !preview ? (kind, id) => { setSelected({ kind, id }); focusProperties(); } : undefined}
                         onContext={canWrite && !preview ? onContext : undefined}
                         links={links}
-                        maxHeight={mapPx}
+                        maxHeight={mapPx} frameAspect={tf.fill ? tf.fill.aspect : undefined} onAspect={tf.onAspect}
                         me={me} showRings={board.showRings !== false} groupColors={board.groupColors} groupMarks={board.groupMarks} focusGroup={focusGroup}
                         multi={multi} multiBox={frame} band={band} onMultiScale={canWrite && !preview ? startScale : undefined} onMultiMove={canWrite && !preview ? startFrameDrag : undefined} auto={auto}
                         emptyText={canWrite ? `${t("raidBoard.board.noMapTitle")} · ${t("raidBoard.board.noMapText")}` : t("raidBoard.board.noMapTitle")}
                     />
-                    {prefs.minimap && bv.view.z > 1 && <MiniMap mapUrl={boss.mapUrl} view={bv.view} onCenter={bv.centerAt} label={t("raidBoard.zoom.minimap")} />}
+                    {prefs.minimap && bv.view.z > 1 && <MiniMap mapUrl={boss.mapUrl} view={bv.view} ky={tf.ky} onCenter={bv.centerAt} label={t("raidBoard.zoom.minimap")} />}
                 </div>
                 )}
                 {!noBoard && (showPanel || isEvent) && (

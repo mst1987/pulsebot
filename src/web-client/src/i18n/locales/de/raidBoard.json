@@ -300,6 +300,7 @@
     },
     "tool": {
         "label": "Werkzeuge",
+        "turnTip": "Drehen: ziehen, das Modell schaut zum Mauszeiger (Umschalt: 15°-Schritte)",
         "undo": "Rückgängig",
         "redo": "Wiederholen",
         "text": "Text",
@@ -322,7 +323,8 @@
         "iconInsert": "Icon einfügen",
         "iconUnknown": "Diesen Icon-Namen gibt es nicht.",
         "allPlaced": "alle platziert",
-        "roleGroups": "Rollen-Gruppen"
+        "roleGroups": "Rollen-Gruppen",
+        "otherBosses": { "one": "{count} anderer Boss", "other": "{count} andere Bosse" }
     },
     "line": {
         "arrow": "Pfeil",
@@ -1371,7 +1373,10 @@
         "palette": "Elemente zum Ziehen zeigen",
         "bes": "Besetzung über der Karte zeigen",
         "select": "Auswahlmodus",
+        "selectOnTip": "Auswahlmodus an: Ein Klick nimmt ein Objekt in die Auswahl auf oder heraus, verschieben geht nicht. Klick schaltet ihn aus.",
         "preview": "Sheet-Vorschau (ohne Griffe und Auswahl)",
+        "previewOn": "Sheet-Vorschau",
+        "previewOnTip": "Sheet-Vorschau an: So sieht es die Lese-Ansicht, bearbeiten geht nicht. Klick schaltet sie aus.",
         "showMap": "Karte für diesen Abschnitt zeigen",
         "mapSwitch": "Karte",
         "mapSwitchTip": "Aus: Dieser Abschnitt zeigt nur die Einteilungen, auch in der Lese-Ansicht. Die Objekte auf der Karte bleiben gespeichert.",
@@ -1604,6 +1609,9 @@
             "badgeOn": "bekommt {name}",
             "anIcon": "ein Symbol",
             "badgeOff": "verliert den Debuff",
+            "aurasOne": "bekommt 1 Buff/Debuff",
+            "aurasOn": "bekommt {n} Buffs/Debuffs",
+            "aurasOff": "verliert seine Buffs/Debuffs",
             "pulseOn": "pulsiert",
             "pulseOff": "hört auf zu pulsieren",
             "hide": "verschwindet",
@@ -1622,8 +1630,10 @@
             "takes": "{s} s",
             "points": "über {n} Wegpunkte",
             "at": "ab {s} s",
-            "round": "eine Runde {s} s"
+            "round": "eine Runde {s} s",
+            "late": "läuft über das Taktende"
         },
+        "lateTip": "Der nächste Takt beginnt, bevor das hier fertig ist. Takt verlängern oder Zeit kürzen.",
         "whatHappens": "Was passiert in diesem Takt",
         "nothingYet": "In diesem Takt passiert noch nichts. Lege mit „+ Aktion“ etwas an oder ziehe ein Objekt auf der Karte.",
         "editAction": "Ändern: {what}",
@@ -1647,7 +1657,7 @@
             "what": {
                 "move": "Laufen",
                 "badge": "Debuff",
-                "fade": "Ausblenden",
+                "fade": "Ein-/Ausblenden",
                 "turn": "Drehen",
                 "loop": "Rundweg",
                 "pulse": "Pulsieren"

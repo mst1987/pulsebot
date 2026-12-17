@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { Bookmark, BookmarkX, BoxSelect, Circle, Eye, Image as ImageIcon, ImageOff, LayoutGrid, ListChecks, Minus, MoveUpRight, PanelRight, Redo2, Shapes, Square, Type, Undo2, Users } from "lucide-react";
+import { Bookmark, BookmarkX, BoxSelect, Circle, Eye, Image as ImageIcon, ImageOff, LayoutGrid, ListChecks, Minus, MoveUpRight, PanelRight, Redo2, Shapes, Square, Type, Undo2, Users, X } from "lucide-react";
 import type { RaidplanBoard } from "../../../../api";
 import { IconButton, Switch } from "../../../ui";
 import RoleGlyph from "../../RoleGlyph";
 import { useT } from "../../../../i18n";
-import { savedView, viewFromSaved } from "../../../../lib/raidplan/board/boardView";
+import { baseZoom, canSaveView, openView, savedView } from "../../../../lib/raidplan/board/boardView";
 import type { useBoardView } from "../../../../hooks/useBoardView";
 import type { useViewPrefs } from "../../../../hooks/useViewPrefs";
 import type { InsertSpec, MapSize } from "../../../../lib/raidplan";
@@ -19,10 +19,13 @@ type Toggle = { on: boolean; toggle: () => void };
  * sheet preview, the roster dialog - above the board's own view options), the switch "Karte" (this section's map on / off, right
  * beside the zoom; with the map off it is the row's only map control), the zoom, the map's size S / M / L, then undo / redo and "Eigenschaften" (properties, layers and background beside the board). Every icon of the old strip is here.
  */
-export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, bes, panel, preview, onRoster, board, edit, noMap, mapOff, onMapOff, bv, prefs, setPref, links, onLinks, mapSize, chooseMapSize, tiltSwitch, tilt = false }: {
+export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, bes, panel, preview, onRoster, board, edit, noMap, mapOff, onMapOff, bv, prefs, setPref, links, onLinks, mapSize, chooseMapSize, tiltSwitch, tilt = false, ky = 1, fill = null }: {
     /** the switch "Oben | Schräg" (TiltSwitch), right after the map switch, and whether the board is oblique (the view menu's "all names") */
     tiltSwitch?: ReactNode;
     tilt?: boolean;
+    /** the oblique fill (useTiltFill): the picture share of the frame and the start zoom, so saving and "as in the sheet" match the read view */
+    ky?: number;
+    fill?: number | null;
     canWrite: boolean;
     history: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean };
     onInsert: (spec: InsertSpec) => void;
@@ -60,8 +63,11 @@ export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, b
         item("ranged", { type: "zone", zoneType: "role", shape: "ellipse", role: "ranged" }, t("raidBoard.roleGroup.ranged"), <RoleGlyph role="ranged" size={18} />),
     ];
     // the saved cutout the sheet opens this section with (behind "Ansicht ▾", with their names)
-    const saveView = () => edit((b) => ({ ...b, view: savedView(bv.view) }));
-    const clearView = () => { edit((b) => ({ ...b, view: null })); bv.fit(); };
+    // only the zoom beyond this view's own fill is stored: the fill of a narrow editor never ends up in the plan (each view adds its own)
+    const base = baseZoom(ky, fill);
+    const canSave = canSaveView(bv.view, base);
+    const saveView = () => edit((b) => ({ ...b, view: savedView(bv.view, ky, base) }));
+    const clearView = () => { edit((b) => ({ ...b, view: null })); bv.set(openView(null, ky, fill)); };
     const check = (label: string, on: boolean, flip: () => void, icon: ReactNode, disabled = false) => (
         <Switch className="rp-check rp-view-row" checked={on} disabled={disabled} onChange={flip} label={<>{icon}{label}</>} />
     );
@@ -75,7 +81,7 @@ export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, b
             <button type="button" className="rp-link rp-view-row" onClick={onRoster}><ListChecks size={15} aria-hidden="true" />{t("raidBoard.roster.title")}</button>
             {!noMap && (
                 <>
-                    <button type="button" className="rp-link rp-view-row" disabled={!canWrite || !(bv.view.z > 1)} data-tip={t("raidBoard.views.saveViewHint")} onClick={saveView}><Bookmark size={15} aria-hidden="true" />{t("raidBoard.zoom.saveView")}</button>
+                    <button type="button" className="rp-link rp-view-row" disabled={!canWrite || !canSave} data-tip={t("raidBoard.views.saveViewHint")} onClick={saveView}><Bookmark size={15} aria-hidden="true" />{t("raidBoard.zoom.saveView")}</button>
                     <button type="button" className="rp-link rp-view-row" disabled={!canWrite || !board.view} onClick={clearView}><BookmarkX size={15} aria-hidden="true" />{t("raidBoard.zoom.clearView")}</button>
                 </>
             )}
@@ -86,6 +92,17 @@ export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, b
             {!noMap && <ToolMenu label={t("raidBoard.views.draw")} icon={<MoveUpRight size={15} aria-hidden="true" />} items={draw} tip={t("raidBoard.views.draw")} tipSub={t("raidBoard.views.drawSub")} disabled={!canWrite} />}
             {!noMap && <ToolMenu label={t("raidBoard.views.shapes")} icon={<Shapes size={15} aria-hidden="true" />} items={shapes} tip={t("raidBoard.views.shapes")} tipSub={t("raidBoard.views.shapesSub")} disabled={!canWrite} />}
             <ViewOptions board={board} canWrite={canWrite} edit={edit} prefs={prefs} setPref={setPref} links={links} onLinks={onLinks} label={t("raidBoard.view.menu")} extra={extra} tilt={tilt} />
+            {/* the two switches of "Ansicht" that stop moving things: while on they stand here, a click turns them off (else the map just "does not move") */}
+            {!noMap && selectMode.on && (
+                <button type="button" className="btn btn-ghost btn-sm rp-props-btn is-on rp-mode-on" aria-pressed="true" data-tip={t("raidBoard.views.selectOnTip")} onClick={selectMode.toggle}>
+                    <BoxSelect size={15} aria-hidden="true" /><span>{t("raidBoard.views.select")}</span><X size={14} aria-hidden="true" />
+                </button>
+            )}
+            {!noMap && preview.on && (
+                <button type="button" className="btn btn-ghost btn-sm rp-props-btn is-on rp-mode-on" aria-pressed="true" data-tip={t("raidBoard.views.previewOnTip")} onClick={preview.toggle}>
+                    <Eye size={15} aria-hidden="true" /><span>{t("raidBoard.views.previewOn")}</span><X size={14} aria-hidden="true" />
+                </button>
+            )}
             <span className="rp-tool-sep" aria-hidden="true" />
             <Switch
                 className="rp-maptoggle" checked={!mapOff} disabled={!canWrite} onChange={(on) => onMapOff(!on)}
@@ -97,7 +114,7 @@ export function MapToolRow({ canWrite, history, onInsert, palette, selectMode, b
                 <>
                     <span className="rp-tool-sep" aria-hidden="true" />
                     <span className="rp-tool-kicker" aria-hidden="true">{t("raidBoard.zoom.title")}</span>
-                    <ZoomControls view={bv.view} zoomIn={bv.zoomIn} zoomOut={bv.zoomOut} fit={bv.fit} actual={bv.actual} hand={bv.hand} setHand={bv.setHand} canWrite={canWrite} hasSaved={!!board.view} onSaveView={saveView} onClearView={clearView} sheetView={viewFromSaved(board.view)} onSheetView={() => bv.set(viewFromSaved(board.view))} bookmarks={false} />
+                    <ZoomControls view={bv.view} zoomIn={bv.zoomIn} zoomOut={bv.zoomOut} fit={bv.fit} actual={bv.actual} hand={bv.hand} setHand={bv.setHand} canWrite={canWrite} hasSaved={!!board.view} canSave={canSave} onSaveView={saveView} onClearView={clearView} sheetView={openView(board.view, ky, fill)} onSheetView={() => bv.set(openView(board.view, ky, fill))} bookmarks={false} />
                     <span className="rp-tool-sep" aria-hidden="true" />
                     <span className="rp-tool-kicker" aria-hidden="true">{t("raidBoard.views.size")}</span>
                     <div className="rp-tool-group rp-mapsize" role="group" aria-label={t("raidBoard.split.size")}>

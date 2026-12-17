@@ -4,7 +4,7 @@
 // canvas, the existing screen -> board mapping (fractions of the canvas' screen rect) stays the exact inverse — drag, draw, rubber band, context
 // menu and grips need no second code path. Written with function declarations and one-line signatures only.
 
-import { angleTo } from "./facing";
+import { angleTo, NPC_KEY, portraitUrl } from "./facing";
 
 /** The tilt of the floor in degrees (the camera looks 35 degrees down onto it). */
 export const TILT_DEG = 55;
@@ -61,8 +61,11 @@ export function tiltAspect(aspect: number): number {
 /** Below this share of the stage's height the fitted oblique picture counts as too low (a phone held upright): the read view fills the stage. */
 export const TILT_FILL_MIN = 0.45;
 
-/** How much of the stage's height the zoomed-in oblique picture then starts with (boardView.ts fillZoom; at most 400 %). */
-export const TILT_FILL = 0.7;
+/**
+ * The zoom the oblique picture then starts with: its width this many times the frame's width (boardView.ts fillZoom; at most 400 %). From the
+ * width, not the height, so editor and read view match on the same phone (2.5 = map 975 px wide on 390 px; a proposal).
+ */
+export const TILT_FILL = 2.5;
 
 /**
  * The oblique read view on a stage of w x h px (docs/raidplan/stage3d.md): null while the fitted picture is at least TILT_FILL_MIN of the height
@@ -79,15 +82,42 @@ export function tiltFrame(w: number, h: number, aspect: number): { aspect: numbe
 export const TILT_CUT_MIN_H = 300;
 export const TILT_CUT_MIN_W = 720;
 
-/** The room over the picture's back edge for the figures standing there: this share of the picture's height (the caption's room when it is more). */
+/** The room over the picture's back edge for the figures standing there: this share of the picture's height (a caption's row comes on top of it). */
 export const TILT_TOP_SHARE = 0.16;
 
-/** Objects in the oblique read view stop growing with the frame from this width (px) on: a disc at 2000 px is not bigger than at 1500 px. */
-export const TILT_CAP_W = 1240;
+/**
+ * The oblique board is never wider than this (px), in the editor and in the read view alike (PlanBoard caps `--rp-maxw`): on a wide window the
+ * picture stops growing instead of the objects shrinking against the floor - a disc, a model, a name keep the same share of the floor in both
+ * views at any size (WYSIWYG, docs/raidplan/stage3d.md).
+ */
+export const TILT_MAX_W = 1600;
 
-/** The factor that holds the objects of a frame `frameW` px wide at their size at TILT_CAP_W (1 in a narrower frame). */
-export function tiltCap(frameW: number): number {
-    return frameW > TILT_CAP_W ? TILT_CAP_W / frameW : 1;
+/** The board's CSS max width (`--rp-maxw`): what the given height allows at the frame's aspect, oblique never over TILT_MAX_W. */
+export function boardMaxW(maxHeight: number | undefined, frameAspect: number, tilt: boolean): string {
+    if (maxHeight) return `${Math.round(tilt ? Math.min(maxHeight * frameAspect, TILT_MAX_W) : maxHeight * frameAspect)}px`;
+    const byWindow = `calc((100vh - 420px) * ${frameAspect})`;
+    return tilt ? `min(${byWindow}, ${TILT_MAX_W}px)` : byWindow;
+}
+
+/**
+ * On a stage of w x h px, whether the oblique picture fills it zoomed in (a phone, a small window: narrower than TILT_CUT_MIN_W or a fitted
+ * picture lower than TILT_CUT_MIN_H, and that picture under TILT_FILL_MIN of the height) - the editor and the read view decide it alike.
+ */
+export function tiltFill(w: number, h: number, aspect: number): { aspect: number; ky: number } | null {
+    if (!(w > 0) || !(h > 0)) return null;
+    const fitH = Math.min(w, TILT_MAX_W) / tiltAspect(aspect);
+    return w < TILT_CUT_MIN_W || fitH < TILT_CUT_MIN_H ? tiltFrame(w, h, aspect) : null;
+}
+
+/** The beat caption's height (anim.css .rp-anim-caption: the count "Takt 2 von 4" and one line of text, its padding and border). */
+export const CAPTION_H = 52;
+
+/**
+ * The row the read view keeps free over the picture for the beat caption and the "Animation" button (anim.css: 14 px under the stage's top,
+ * 52 px on a phone where the zoom sits at the top): the caption stands in its own row and never covers a figure, a name or the map.
+ */
+export function captionRow(phone: boolean): number {
+    return (phone ? 52 : 14) + CAPTION_H + 6;
 }
 
 export type TiltLayout = { kind: "cut"; top: number; picH: number; cutH: number } | { kind: "fill"; aspect: number; ky: number };
@@ -95,17 +125,15 @@ export type TiltLayout = { kind: "cut"; top: number; picH: number; cutH: number 
 /**
  * The oblique read view on a stage of w x h px (docs/raidplan/stage3d.md). A narrow stage (a phone, a small window) where the fitted picture would
  * be a thin strip: "fill" - the frame takes the whole stage and the view starts zoomed in (tiltFrame). Else "cut": the picture as a whole,
- * `top` px under the stage's top (room for the figures on the back edge and the caption, at least `room.top`), `picH` px high, and `room.under` px
- * under it for the zoom and the animation bar; `cutH` is where the stage ends - no empty band above or below the picture.
+ * `top` px under the stage's top (`room.top` for the beat caption's own row, then the room for the figures on the back edge - the caption never
+ * covers a figure or a name there), `picH` px high, and `room.under` px under it for the zoom and the animation bar; `cutH` is where the stage ends - no empty band above or below the picture.
  */
 export function tiltLayout(w: number, h: number, aspect: number, room: { top: number; under: number }): TiltLayout | null {
     if (!(w > 0) || !(h > 0)) return null;
-    const fitH = w / tiltAspect(aspect);
-    if (w < TILT_CUT_MIN_W || fitH < TILT_CUT_MIN_H) {
-        const fill = tiltFrame(w, h, aspect);
-        if (fill) return { kind: "fill", ...fill };
-    }
-    const top = Math.round(Math.max(room.top, fitH * TILT_TOP_SHARE));
+    const fill = tiltFill(w, h - room.top, aspect);
+    if (fill) return { kind: "fill", ...fill };
+    const fitH = Math.min(w, TILT_MAX_W) / tiltAspect(aspect);
+    const top = Math.round(room.top + fitH * TILT_TOP_SHARE);
     const picH = Math.round(Math.max(120, Math.min(fitH, h - top - room.under)));
     return { kind: "cut", top, picH, cutH: top + picH + room.under };
 }
@@ -149,8 +177,32 @@ export interface ModelMeta { key?: string; v?: string | number; height?: number;
 
 /** The model key of a board icon key (`boss:3337` -> `boss-3337`, `mob:249823` -> `mob-249823`), else "". */
 export function modelKeyOf(iconKey: string): string {
-    const m = String(iconKey || "").match(/^(boss|mob):(\d{1,7})$/);
+    const m = String(iconKey || "").match(NPC_KEY);
     return m ? `${m[1]}-${m[2]}` : "";
+}
+
+/** One picture a figure's portrait may show: the portrait file, or direction 0 of the model sprite cut to its upper part (`crop`). */
+export type PortraitSource = { url: string; crop: boolean };
+
+/**
+ * The pictures a `boss:` / `mob:` icon key may show as its portrait (palette, top view), in the order they are tried when one fails to load:
+ * the portrait file (/bosses/<id>.jpg, /mobs/<id>.png) when the client ships one (portraitFiles.ts), then direction 0 of its model sprite as
+ * a crop when one is rendered. Empty for any other key; after the last the caller shows its fallback icon (most Forever mobs have no
+ * portrait file, only a model; asking for one anyway would put a 404 in the console).
+ */
+export function portraitSources(iconKey: string, models: Record<string, ModelMeta>): PortraitSource[] {
+    const out: PortraitSource[] = [];
+    const m = String(iconKey || "").match(NPC_KEY);
+    if (!m) return out;
+    const file = portraitUrl(iconKey);
+    if (file) out.push({ url: file, crop: false });
+    const key = `${m[1]}-${m[2]}`;
+    const meta = models[key];
+    if (meta && meta.size) {
+        const v = meta.v !== undefined && meta.v !== null ? `?v=${encodeURIComponent(String(meta.v))}` : "";
+        out.push({ url: `/rp-model/${key}/0.png${v}`, crop: true });
+    }
+    return out;
 }
 
 /** The models of the API answer as a map by key; accepts an object by key and an array of entries with `key`. Entries without size are dropped. */
@@ -166,6 +218,27 @@ export function modelPxPerYard(m: ModelMeta): number {
     return m.height && m.height > 0 && m.size ? Math.max(1, m.size.height - 4) / m.height : 1;
 }
 
+/** Up to this height (yards) a model is drawn true to scale. */
+export const FIGURE_TRUE_YD = 4;
+/** No model is drawn taller than this (yards): a dragon of 36 yd or a titan of 72 yd would cover the whole board. */
+export const FIGURE_MAX_YD = 8;
+/** How softly the height above FIGURE_TRUE_YD approaches FIGURE_MAX_YD (yards): 12 yd is shown as about 7, 18 yd as about 7.6. */
+const FIGURE_SOFT_YD = 6;
+/** A boss stands a little taller than his adds (before the cap, so the largest bosses still end at FIGURE_MAX_YD). */
+export const FIGURE_BOSS = 1.15;
+
+/**
+ * The height (yards) a model of `realYd` is drawn with, the same in the editor and the read view: true to scale up to FIGURE_TRUE_YD, above it
+ * damped towards FIGURE_MAX_YD - a taller model always stays taller. A boss is lifted by FIGURE_BOSS first.
+ */
+export function shownHeight(realYd: number, boss = false): number {
+    if (!(realYd > 0)) return 0;
+    const h = realYd * (boss ? FIGURE_BOSS : 1);
+    if (h <= FIGURE_TRUE_YD) return h;
+    const room = FIGURE_MAX_YD - FIGURE_TRUE_YD;
+    return FIGURE_TRUE_YD + room * (1 - Math.exp(-(h - FIGURE_TRUE_YD) / FIGURE_SOFT_YD));
+}
+
 /** How a figure stands on the board: a sprite of the rendered model, or the portrait on a stand when there is none. */
 export type Figure = { kind: "sprite"; url: string; w: number; h: number; fx: number; fy: number } | { kind: "portrait" };
 
@@ -176,7 +249,10 @@ export function figureOf(iconKey: string, models: Record<string, ModelMeta>, ico
     if (!m || !m.size) return { kind: "portrait" };
     const dirs = m.dirs && m.dirs > 0 ? m.dirs : 8;
     const dir = dirs >= 8 ? spriteDir(angle) : 0;
-    const k = (iconPx * 0.5) / modelPxPerYard(m);
+    const perYard = modelPxPerYard(m);
+    // the model's true height, damped for the board (shownHeight): a 72 yd titan must not cover the map
+    const realYd = m.height && m.height > 0 ? m.height : Math.max(1, m.size.height - 4) / perYard;
+    const k = ((iconPx * 0.5) / perYard) * (shownHeight(realYd, key.startsWith("boss-")) / realYd);
     const foot = m.foot || { x: m.size.width / 2, y: m.size.height };
     const v = m.v !== undefined && m.v !== null ? `?v=${encodeURIComponent(String(m.v))}` : "";
     return { kind: "sprite", url: `/rp-model/${key}/${dir}.png${v}`, w: m.size.width * k, h: m.size.height * k, fx: foot.x * k, fy: foot.y * k };
@@ -187,17 +263,26 @@ const THROUGH_KINDS = new Set(["slot", "token", "mark", "icon", "auto", "text"])
 
 /**
  * A model picture is a large box, mostly see-through: a press on it that also lies on another small object (a raider right behind the boss)
- * means that object; the model itself is taken everywhere else, and of two overlapping models the front one. `hits` is
- * document.elementsFromPoint at the press, top first. Returns the element of the object below that was hit (the press is sent there again,
- * so its own handler grabs it by its own point), or null when the press stays with the model.
+ * means that object. With `seeThrough` (spriteAlpha.ts: is this model picture empty at the press?) a model behind gets the press too
+ * where every model in front of it is empty there and it is not (a treant right behind the boss); without it, or where the front model
+ * shows itself, the front model keeps it. `hits` is document.elementsFromPoint at the press, top first. Returns the element of the object
+ * below that was hit (the press is sent there again, so its own handler grabs it by its own point), or null when the press stays.
  */
-export function objectThroughFigure(hits: Element[]): Element | null {
+export function objectThroughFigure(hits: Element[], seeThrough?: (img: Element) => boolean | null): Element | null {
+    let front = true;
+    let covered = false;
     for (const el of hits) {
         const obj = el.closest("[data-obj]");
-        if (!obj || obj.classList.contains("is-sprite")) continue;
+        if (!obj) continue;
         const ref = obj.getAttribute("data-obj") || "";
         const at = ref.indexOf(":");
-        if (at > 0 && THROUGH_KINDS.has(ref.slice(0, at))) return el;
+        if (at < 1 || !THROUGH_KINDS.has(ref.slice(0, at))) continue;
+        if (!obj.classList.contains("is-sprite")) return el;
+        if (!seeThrough || !el.classList.contains("rp-sprite")) continue;
+        const clear = seeThrough(el) === true;
+        if (!clear && !front && !covered) return el;
+        if (!clear) covered = true;
+        front = false;
     }
     return null;
 }

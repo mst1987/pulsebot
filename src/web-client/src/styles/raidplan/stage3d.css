@@ -14,7 +14,7 @@
 /* a standing disc: lifted by half its size (its lower edge on the floor point), everything that hangs on it goes up with it */
 .rp-board.is-tilt .rp-token.is-stand { --rp-lift: calc(var(--rp-s, 38px) * .5); }
 .rp-board.is-tilt .rp-token.rp-iconobj.is-stand { --rp-lift: calc(var(--rp-s, 48px) * .85); }
-.rp-board.is-tilt .rp-token.is-stand > :is(.rp-token-btn, .rp-token-gbadge, .rp-token-me, .rp-h-size, .rp-token-name) { translate: 0 calc(var(--rp-lift, 0px) * -1); }
+.rp-board.is-tilt .rp-token.is-stand > :is(.rp-token-btn, .rp-token-gbadge, .rp-token-me, .rp-h-size, .rp-h-turn, .rp-token-name) { translate: 0 calc(var(--rp-lift, 0px) * -1); }
 
 /* its shadow on the floor: an ellipse with the floor's own squeeze */
 .rp-board.is-tilt .rp-token.is-stand::before {
@@ -23,6 +23,8 @@
     width: calc(var(--rp-s, 38px) * .8); height: calc(var(--rp-s, 38px) * .8 * var(--rp-tiltc, 1));
     border-radius: 50%; background: var(--shade-45);
 }
+/* a raider's name plate in its own layer (frame.css "rp-rplate") stands at the disc's place but casts no shadow of its own */
+.rp-board.is-tilt .rp-token.rp-rplate::before { content: none; }
 /* a boss or add portrait stands on a stick from the floor point up to its disc */
 .rp-board.is-tilt .rp-token.rp-iconobj.is-stand:not(.is-sprite)::after {
     content: ""; position: absolute; pointer-events: none; left: -1px; top: calc(var(--rp-lift) * -1 + var(--rp-s, 48px) * .5);
@@ -47,14 +49,19 @@
     left: calc(var(--rp-s, 48px) * -.55); top: calc(var(--rp-s, 48px) * -.55 * var(--rp-tiltc, 1));
     width: calc(var(--rp-s, 48px) * 1.1); height: calc(var(--rp-s, 48px) * 1.1 * var(--rp-tiltc, 1)); background: var(--rp-sprite-shadow);
 }
-.rp-board.is-tilt .rp-token.is-sprite.is-selected .rp-sprite { filter: drop-shadow(0 0 1px var(--rp-sprite-edge)) drop-shadow(0 0 var(--rp-sel, 4px) var(--accent)); }
+.rp-board.is-tilt .rp-token.is-sprite:is(.is-selected, .rp-lit) .rp-sprite { filter: drop-shadow(0 0 1px var(--rp-sprite-edge)) drop-shadow(0 0 var(--rp-sel, 4px) var(--accent)); }
+/* the animation editor's picked actors look like the map's selection: a model keeps its floor shadow and gets the thin accent
+   contour, no ring round its (invisible) icon box; oblique every lit object keeps its depth instead of jumping over the frame */
+.rp-board.is-tilt .rp-token.is-sprite.rp-lit > .rp-token-btn { border-radius: 0; box-shadow: none; }
+.rp-board.is-tilt .rp-token.rp-lit { z-index: var(--rp-zi, 1); }
 
 /* grips outside the tokens (zone corners, line ends, the box of a multi-selection) stay round: undo the floor's squeeze too */
 .rp-board.is-tilt .rp-canvas .rp-handle:not(.rp-token *) { transform: scale(calc(1 / var(--rp-k, 1)), calc(1 / (var(--rp-k, 1) * var(--rp-tiltc, 1)))); }
 
 /* what the animation editor and the playback lay over the board (way points, the label of the chosen icon, effect badges) stands
    upright too and is drawn over every standing figure */
-.rp-board.is-tilt .rp-canvas :is(.rp-path-pt, .rp-anim-sellabel, .rp-fx) { scale: 1 var(--rp-tk, 1); z-index: 100007; }
+.rp-board.is-tilt .rp-canvas :is(.rp-path-pt, .rp-fx) { scale: 1 var(--rp-tk, 1); z-index: 100007; }
+.rp-board.is-tilt .rp-canvas .rp-anim-sellabel { scale: calc(1 / var(--rp-k, 1)) calc(var(--rp-tk, 1) / var(--rp-k, 1)); z-index: 100007; }
 .rp-board.is-tilt .rp-canvas :is(.rp-anim-sellabel, .rp-fx) { transform-origin: 0 0; }
 
 /* a boss's or add's name: its own plate over the figure, outside the stacking context of the standing objects (no raider in front
@@ -70,6 +77,18 @@
 }
 .rp-board.is-nonames .rp-figname { display: none; }
 
+/* an area's label: upright at the area's corner and over the figures (PlanBoard .rp-zoneplate, outside .rp-stack); the flat one inside the
+   area would be squeezed by the floor and covered by any model standing in it */
+.rp-board.is-tilt .rp-zone > .rp-zone-label { display: none; }
+.rp-board .rp-zoneplate { left: var(--rp-x) !important; top: var(--rp-y) !important; }
+/* it keeps its screen size like the grips and the selection label (a high zoom made "Frostfalle" huge): undo the canvas scale --rp-k;
+   the width cap is the area's width on screen (--rp-mw is canvas px, the plate is shrunk by 1/k, hence k twice), at least 60px */
+.rp-zoneplate { position: absolute; width: 0; height: 0; z-index: 7; pointer-events: none; scale: calc(1 / var(--rp-k, 1)) calc(var(--rp-tk, 1) / var(--rp-k, 1)); transform-origin: 0 0; }
+.rp-zoneplate > .rp-zone-label { max-width: max(60px, calc(var(--rp-mw, 120px) * var(--rp-k, 1) * var(--rp-k, 1))); }
+
+/* the count of a multi-selection: upright and under the box - above it the standing figures and their names rise */
+.rp-board.is-tilt .rp-multi-count { top: calc(100% + 6px); scale: 1 var(--rp-tk, 1); transform-origin: 0 0; }
+
 /* a raider's name: a compact plate over the disc like an in-game nameplate (hover, selection, own player and "all names" alike), above the
    row of auras on the disc when there is one (--rp-aura-up, anim.css); it never takes a press */
 .rp-board.is-tilt .rp-canvas .rp-token:not(.rp-iconobj) .rp-token-name {
@@ -79,9 +98,9 @@
 }
 /* an animation puts auras on the raider: the plate moves above their row (auraSize: a third of the disc, at least 10px, plus the gap) */
 .rp-board.is-tilt .rp-canvas .rp-token.is-auras { --rp-aura-up: calc(max(10px, var(--rp-s, 38px) / 4) + 3px); }
-/* few names: a raider's name only on hover, for the selection, the lit actors and the viewer himself */
-.rp-board.is-tilt.is-fewnames .rp-token:not(.rp-iconobj):not(:hover):not(.is-selected):not(.is-me):not(.rp-lit) .rp-token-name { display: none; }
-.rp-board.is-tilt.is-fewnames .rp-token:not(.rp-iconobj):is(:hover, .is-selected, .is-me, .rp-lit) { z-index: 100006; }
+/* the plate's side (canvas.css "rp-nm-"): above is the default here; below hangs under the disc, right and left beside its centre */
+.rp-board.is-tilt .rp-canvas .rp-token.rp-nm-below:not(.rp-iconobj) > .rp-token-name { top: calc(var(--rp-s, 38px) * .5 + 2px); bottom: auto; }
+.rp-board.is-tilt .rp-canvas .rp-token:is(.rp-nm-right, .rp-nm-left):not(.rp-iconobj) > .rp-token-name { top: 0; bottom: auto; }
 
 /* the "Oben | Schräg" switch */
 .rp-tiltseg { display: inline-flex; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel2); }

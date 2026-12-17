@@ -1,6 +1,6 @@
 import { Crosshair, X } from "lucide-react";
 import type { Catalog, RaidplanBoard, RaidplanMobRef } from "../../../../api";
-import { addMobs, mobIconKey, mobRef, removeMob } from "../../../../lib/raidplan/assign/assign";
+import { addMobs, mobInsertSpec, mobRef, removeMob } from "../../../../lib/raidplan/assign/assign";
 import { insertObject } from "../../../../lib/raidplan";
 import { useT } from "../../../../i18n";
 import CollapseToggle from "../../CollapseToggle";
@@ -44,7 +44,7 @@ export default function MobsBar({ mobs, board, catalog, bossKey, instanceId, can
                     <span key={m.id} className={`rp-mobchip${added.has(m.id) ? " is-added" : ""}`}>
                         <span className="rp-achip"><MobIcon icon={m.icon} size={20} /><span>{m.name}</span></span>
                         {canWrite && (
-                            <button type="button" className="rp-mobchip-btn" aria-label={t("raidBoard.mobs.onMap", { name: m.name })} data-tip={t("raidBoard.mobs.onMap", { name: m.name })} onClick={() => edit((b) => insertObject(b, { type: "icon", iconKey: mobIconKey(m.icon), label: m.name, mobId: m.id }, null).board)}>
+                            <button type="button" className="rp-mobchip-btn" aria-label={t("raidBoard.mobs.onMap", { name: m.name })} data-tip={t("raidBoard.mobs.onMap", { name: m.name })} onClick={() => edit((b) => insertObject(b, mobInsertSpec(m, catalog), null).board)}>
                                 <Crosshair size={13} />
                             </button>
                         )}

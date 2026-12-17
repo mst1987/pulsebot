@@ -164,7 +164,9 @@ describe("the pages", () => {
         expect(board2).toContain("naturalWidth / i.naturalHeight");
         expect(board2).toContain("\"--rp-aspect\": String(frameAr)");
         expect(board2).toContain("const frameAr = frameAspect && frameAspect > 0 ? frameAspect : tilt ? tiltAspect(ar) : ar;");
-        expect(board2).toContain("100vh - 420px");
+        // the height rule lives in boardMaxW (stage3d), shared by the editor and the read view
+        expect(board2).toContain("\"--rp-maxw\": boardMaxW(maxHeight, frameAr, tilt)");
+        expect(read("lib/raidplan/board/stage3d.ts")).toContain("100vh - 420px");
     });
 
     it("marks a zone's type by pattern and label as well as colour", () => {

@@ -95,13 +95,15 @@ describe("figure choice", () => {
         expect(s3.modelKeyOf("boss:3337")).toBe("boss-3337");
         expect(s3.modelKeyOf("mob:249823")).toBe("mob-249823");
         expect(s3.modelKeyOf("wow:spell_x")).toBe("");
+        expect(s3.modelKeyOf("mob:12345678")).toBe("mob-12345678");
+        expect(s3.modelKeyOf("mob:123456789")).toBe("");
     });
     it("takes the sprite in the facing's direction, scaled by yards, anchored at the foot", () => {
         const f = s3.figureOf("boss:3337", models, 117, 90);
         expect(f.kind).toBe("sprite");
         if (f.kind !== "sprite") return;
         expect(f.url).toBe("/rp-model/boss-3337/6.png?v=3");
-        const k = (117 * 0.5) / 58.5;
+        const k = ((117 * 0.5) / 58.5) * (s3.shownHeight(4.12, true) / 4.12); // a boss, damped above 4 yd
         expect(f.w).toBeCloseTo(228 * k, 6);
         expect(f.fy).toBeCloseTo(214.5 * k, 6);
         expect(f.fx).toBeCloseTo(114 * k, 6);
@@ -150,6 +152,15 @@ describe("oblique read view: room cut to the picture", () => {
         expect(l.cutH).toBe(l.top + l.picH + room.under);
         expect(l.cutH).toBeLessThanOrEqual(1000 + room.top);
     });
+    it("keeps the caption's row over the room of the figures on the back edge (the caption never covers a figure)", () => {
+        const fitH = 1500 / s3.tiltAspect(1.6);
+        const bare = s3.tiltLayout(1500, 1000, 1.6, { top: 0, under: 140 });
+        const capped = s3.tiltLayout(1500, 1000, 1.6, { top: s3.captionRow(false), under: 140 });
+        if (!bare || bare.kind !== "cut" || !capped || capped.kind !== "cut") throw new Error("cut expected");
+        expect(bare.top).toBe(Math.round(fitH * s3.TILT_TOP_SHARE));
+        expect(capped.top - bare.top).toBe(s3.captionRow(false));
+        expect(s3.captionRow(true)).toBeGreaterThan(s3.captionRow(false));
+    });
     it("a low stage shrinks the picture instead of cutting the controls", () => {
         const l = s3.tiltLayout(2000, 700, 1.6, room);
         expect(l && l.kind).toBe("cut");
@@ -161,10 +172,19 @@ describe("oblique read view: room cut to the picture", () => {
         expect(l && l.kind).toBe("fill");
         expect(s3.tiltLayout(0, 700, 1.6, room)).toBe(null);
     });
-    it("caps the figure size on very wide pictures", () => {
-        expect(s3.tiltCap(1000)).toBe(1);
-        expect(s3.tiltCap(s3.TILT_CAP_W)).toBe(1);
-        expect(s3.tiltCap(2480)).toBeCloseTo(0.5, 9);
+    it("never makes the picture wider than TILT_MAX_W, so a wide window adds air, not bigger figures", () => {
+        const l = s3.tiltLayout(2400, 1200, 1.6, room);
+        expect(l && l.kind).toBe("cut");
+        const fitH = s3.TILT_MAX_W / s3.tiltAspect(1.6);
+        if (l && l.kind === "cut") expect(l.picH).toBeLessThanOrEqual(Math.round(fitH) + 1);
+    });
+    it("fills only narrow or low stages, the same rule for editor and read view", () => {
+        expect(s3.tiltFill(1500, 900, 1.6)).toBe(null);
+        expect(s3.tiltFill(2400, 900, 1.6)).toBe(null);
+        expect(s3.tiltFill(0, 900, 1.6)).toBe(null);
+        const f = s3.tiltFill(366, 700, 1.6);
+        expect(f).not.toBe(null);
+        expect(f!.ky).toBeLessThan(s3.TILT_FILL_MIN);
     });
 });
 
@@ -200,6 +220,47 @@ describe("press through the see-through part of a model", () => {
         }
         expect(s3.objectThroughFigure([bare, objectEl("broken")])).toBeNull();
     });
+
+    // the model picture itself (img.rp-sprite) inside its object; `clear` says what the alpha check answers for it
+    const spriteEl = (ref: string) => {
+        const wrap = document.createElement("div");
+        wrap.setAttribute("data-obj", ref);
+        wrap.className = "rp-token is-sprite";
+        const img = document.createElement("img");
+        img.className = "rp-sprite";
+        wrap.appendChild(img);
+        return img;
+    };
+
+    it("hands the press to a model behind where the front model is empty and the one behind is not", () => {
+        const boss = spriteEl("icon:boss");
+        const treant = spriteEl("icon:tr1");
+        const clear = new Map<Element, boolean | null>([[boss, true], [treant, false]]);
+        expect(s3.objectThroughFigure([boss, treant], (img) => clear.get(img) ?? null)).toBe(treant);
+    });
+
+    it("keeps the press with the front model where it shows itself, and when the check cannot tell", () => {
+        const boss = spriteEl("icon:boss");
+        const treant = spriteEl("icon:tr1");
+        expect(s3.objectThroughFigure([boss, treant], (img) => (img === boss ? false : false))).toBeNull();
+        expect(s3.objectThroughFigure([boss, treant], () => null)).toBeNull();
+        // where both are empty nothing below is meant either
+        expect(s3.objectThroughFigure([boss, treant], () => true)).toBeNull();
+    });
+
+    it("of three models takes the first one that shows itself behind empty ones, never one behind that", () => {
+        const a = spriteEl("icon:a");
+        const b = spriteEl("icon:b");
+        const c = spriteEl("icon:c");
+        const clear = new Map<Element, boolean>([[a, true], [b, false], [c, false]]);
+        expect(s3.objectThroughFigure([a, b, c], (img) => clear.get(img) ?? null)).toBe(b);
+    });
+
+    it("still hands the press to a raider behind a model that shows itself", () => {
+        const boss = spriteEl("icon:boss");
+        const raider = objectEl("slot:ot");
+        expect(s3.objectThroughFigure([boss, raider], () => false)).toBe(raider);
+    });
 });
 
 describe("name plates in the oblique view", () => {
@@ -229,5 +290,74 @@ describe("animation effects on the board", () => {
         expect(s3.auraSize(60)).toBe(15);
         expect(s3.auraSize(38)).toBe(10);
         expect(s3.auraSize(12)).toBe(10);
+    });
+});
+
+describe("shownHeight (giant models damped on the board)", () => {
+    // real heights from the Forever client (meta.json of the uploaded models)
+    const real = { nythus: 71.6, onyxia: 35.7, gloomlurker: 18, arrax: 12.2, amethrax: 11.7, bandalar: 3.88, treant: 3.29 };
+
+    it("is true to scale up to 4 yd and never above 8 yd", () => {
+        expect(s3.shownHeight(3.29)).toBeCloseTo(3.29, 6);
+        expect(s3.shownHeight(2)).toBe(2);
+        for (const h of Object.values(real)) {
+            expect(s3.shownHeight(h)).toBeLessThanOrEqual(s3.FIGURE_MAX_YD);
+            expect(s3.shownHeight(h, true)).toBeLessThanOrEqual(s3.FIGURE_MAX_YD);
+        }
+        expect(s3.shownHeight(0)).toBe(0);
+        expect(s3.shownHeight(NaN)).toBe(0);
+    });
+
+    it("keeps the order: a taller model stays taller", () => {
+        const sorted = Object.values(real).sort((a, b) => b - a);
+        for (let i = 1; i < sorted.length; i++) {
+            expect(s3.shownHeight(sorted[i - 1])).toBeGreaterThan(s3.shownHeight(sorted[i]));
+            expect(s3.shownHeight(sorted[i - 1], true)).toBeGreaterThan(s3.shownHeight(sorted[i], true));
+        }
+    });
+
+    it("damps the giants strongly: Nythus is at most about twice Bandalar", () => {
+        expect(s3.shownHeight(real.nythus, true)).toBeLessThan(2 * s3.shownHeight(real.bandalar, true));
+        expect(s3.shownHeight(real.gloomlurker, true)).toBeGreaterThan(7);
+    });
+
+    it("Bandalar (boss, 3.88 yd) stands visibly taller than a treant (add, 3.29 yd)", () => {
+        expect(s3.shownHeight(real.bandalar, true) / s3.shownHeight(real.treant)).toBeGreaterThan(1.25);
+    });
+
+    it("figureOf draws the sprite at the shown height", () => {
+        const meta = (height: number) => ({ key: "x", height, size: { width: 200, height: 404 }, foot: { x: 100, y: 404 } });
+        const models = { "boss-3348": { ...meta(71.6), key: "boss-3348" }, "mob-249823": { ...meta(3.29), key: "mob-249823" } } as unknown as Record<string, s3.ModelMeta>;
+        const iconPx = 40; // two yards
+        const titan = s3.figureOf("boss:3348", models, iconPx, 0);
+        const treant = s3.figureOf("mob:249823", models, iconPx, 0);
+        if (titan.kind !== "sprite" || treant.kind !== "sprite") throw new Error("expected sprites");
+        // the model fills 400 of its 404 px, so the drawn height in yards is (h - 4/404 h) / (iconPx / 2)
+        const yd = (f: { h: number }) => ((f.h * 400) / 404) / (iconPx / 2);
+        expect(yd(titan)).toBeCloseTo(s3.shownHeight(71.6, true), 3);
+        expect(yd(treant)).toBeCloseTo(3.29, 3);
+    });
+});
+
+describe("portrait sources of a figure (palette, top view)", () => {
+    const meta = { key: "mob-22855", size: { width: 200, height: 240 }, height: 3, dirs: 8, v: 2 } as unknown as s3.ModelMeta;
+    it("tries the portrait file first, then the crop of the model's front sprite", () => {
+        expect(s3.portraitSources("mob:22855", { "mob-22855": meta })).toEqual([
+            { url: "/mobs/22855.png", crop: false },
+            { url: "/rp-model/mob-22855/0.png?v=2", crop: true },
+        ]);
+        expect(s3.portraitSources("boss:609", {})).toEqual([{ url: "/bosses/609.jpg", crop: false }]);
+    });
+    it("skips a portrait file the client does not ship: a Forever mob goes straight to its model (no 404)", () => {
+        expect(s3.portraitSources("mob:249823", { "mob-249823": { ...meta, key: "mob-249823" } as s3.ModelMeta })).toEqual([
+            { url: "/rp-model/mob-249823/0.png?v=2", crop: true },
+        ]);
+        expect(s3.portraitSources("mob:249823", {})).toEqual([]);
+    });
+    it("has no picture for other keys, nor for ids longer than eight digits", () => {
+        expect(s3.portraitSources("enemy", {})).toEqual([]);
+        expect(s3.portraitSources("wow:spell_fire_fireball", {})).toEqual([]);
+        expect(s3.portraitSources("mob:12345678", { "mob-12345678": { ...meta, key: "mob-12345678" } as s3.ModelMeta })).toEqual([{ url: "/rp-model/mob-12345678/0.png?v=2", crop: true }]);
+        expect(s3.portraitSources("mob:123456789", {})).toEqual([]);
     });
 });

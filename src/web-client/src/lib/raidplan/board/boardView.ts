@@ -85,24 +85,56 @@ export function visibleRect(v: BoardView, ky = 1): { x: number; y: number; w: nu
 }
 
 /**
- * The zoom a frame taller than its picture starts with (the oblique read view, docs/raidplan/stage3d.md): the picture `fill` of the frame's height
- * tall, never less than the whole picture (1) and never more than MAX_Z.
+ * The zoom a frame taller than its picture starts with (the oblique view on a phone, docs/raidplan/stage3d.md): the picture `fill` times the
+ * frame's width wide, never less than the whole picture (1) and never more than MAX_Z. It hangs on the width alone, not on the frame's height,
+ * so the editor (its height is the splitter's) and the read view (the stage's) start equally wide on the same phone.
  */
-export function fillZoom(ky: number, fill: number): number {
-    return ky > 0 ? clampZoom(Math.max(1, fill / ky)) : 1;
+export function fillZoom(fill: number): number {
+    return fill > 0 ? clampZoom(Math.max(1, fill)) : 1;
 }
 
-/** What is stored of a view: null for the whole picture (zoom 100 % or less), else the zoom and the centre, rounded. */
-export function savedView(v: BoardView): SavedView | null {
-    if (!(v.z > 1.001)) return null;
-    const c = centerOf(clampView(v));
-    return { zoom: Math.round(clampZoom(v.z) * 100) / 100, cx: Math.round(c.cx * 10000) / 10000, cy: Math.round(c.cy * 10000) / 10000 };
+/**
+ * The zoom a view starts from before a saved cutout: the fill zoom on a frame the oblique picture fills (`fill` set and `ky` < 1), else 1.
+ * A saved zoom is stored relative to it, so each view (wide, narrow, editor, read view) adds its own fill and the saved share on top.
+ */
+export function baseZoom(ky: number, fill: number | null): number {
+    return fill === null || !(ky < 1) ? 1 : fillZoom(fill);
 }
 
-/** The view a saved one opens with (the whole picture when there is none or it is not usable). */
-export function viewFromSaved(s: SavedView | null | undefined, ky = 1): BoardView {
-    if (!s || !(s.zoom > 1.001) || !isFinite(s.cx) || !isFinite(s.cy)) return clampView(FIT, ky);
-    return centerOn(s.zoom, Math.max(0, Math.min(1, s.cx)), Math.max(0, Math.min(1, s.cy)), ky);
+/** Whether a view is zoomed in beyond its base: only then there is a cutout to save. */
+export function canSaveView(v: BoardView, base = 1): boolean {
+    return v.z / (base > 0 ? base : 1) > 1.001;
+}
+
+/**
+ * What is stored of a view: null for the whole picture (no zoom beyond `base`, the view's fill zoom), else the zoom relative to `base` and the
+ * centre, rounded - so the fill of a narrow editor never ends up in the plan.
+ */
+export function savedView(v: BoardView, ky = 1, base = 1): SavedView | null {
+    if (!canSaveView(v, base)) return null;
+    const c = centerOf(clampView(v, ky), ky);
+    const rel = clampZoom(v.z / (base > 0 ? base : 1));
+    return { zoom: Math.round(rel * 100) / 100, cx: Math.round(c.cx * 10000) / 10000, cy: Math.round(c.cy * 10000) / 10000 };
+}
+
+function usable(s: SavedView | null | undefined): s is SavedView {
+    return !!s && s.zoom > 1.001 && isFinite(s.cx) && isFinite(s.cy);
+}
+
+/** The view a saved one opens with on `base` (the whole picture when there is none or it is not usable). */
+export function viewFromSaved(s: SavedView | null | undefined, ky = 1, base = 1): BoardView {
+    if (!usable(s)) return clampView(FIT, ky);
+    return centerOn(s.zoom * base, Math.max(0, Math.min(1, s.cx)), Math.max(0, Math.min(1, s.cy)), ky);
+}
+
+/**
+ * The view a board opens with, the same in the editor and the read view (WYSIWYG): the view's own base zoom (`baseZoom`: on a frame the
+ * oblique picture fills, `fill` of the frame's height tall) times the saved share, on the saved centre or else on `at`.
+ */
+export function openView(s: SavedView | null | undefined, ky: number, fill: number | null, at: { cx: number; cy: number } = { cx: 0.5, cy: 0.5 }): BoardView {
+    const base = baseZoom(ky, fill);
+    if (usable(s)) return viewFromSaved(s, ky, base);
+    return base > 1 ? centerOn(base, at.cx, at.cy, ky) : clampView(FIT, ky);
 }
 
 /** Whether two views show the same picture (zoom and offset equal to a hair): the editor tells "as in the sheet" from a working zoom. */

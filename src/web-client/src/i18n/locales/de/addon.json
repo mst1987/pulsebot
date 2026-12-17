@@ -96,9 +96,9 @@
         "tokenHint": "Private Addons brauchen den GitHub-Token.",
         "toConnections": "Zu den Zugangsdaten",
         "restore": "Standard wiederherstellen",
-        "restoreTip": "Setzt die Liste auf die drei eigenen Addons zurück: LevelHelper, ProfessionKit und EventHelper Sync.",
+        "restoreTip": "Setzt die Liste auf die eigenen Addons zurück: AuraKit, MacroHelper, CraftHelper, CooldownHelper und EventHelper Sync.",
         "restoreAsk": "Standard-Addons wiederherstellen?",
-        "restoreText": "Die Liste wird durch die drei eigenen Addons ersetzt (LevelHelper, ProfessionKit, EventHelper Sync). Eigene Einträge und Änderungen gehen dabei verloren. Der GitHub-Token bleibt.",
+        "restoreText": "Die Liste wird durch die eigenen Addons ersetzt (AuraKit, MacroHelper, CraftHelper, CooldownHelper, EventHelper Sync). Eigene Einträge und Änderungen gehen dabei verloren. Der GitHub-Token bleibt.",
         "restoreAction": "Wiederherstellen",
         "restored": "Standard-Addons wiederhergestellt."
     },

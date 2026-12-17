@@ -90,6 +90,17 @@ export function sceneActors(board: ActorBoard, roster: RaidplanPlayer[], players
     for (const z of board.zones.filter(fadable)) out.push({ ref: `zone:${z.id}`, section: "marks", label: objectName(board, "zone", z.id, players), sub: t("raidBoard.anim.kindZone"), color: z.color || "#60a5fa", ini: "▢", raiders: [], canFade: true, canTurn: true, ...off(z) });
     for (const x of board.texts.filter(fadable)) out.push({ ref: `text:${x.id}`, section: "marks", label: x.text, sub: t("raidBoard.anim.kindText"), color: "#f8fafc", ini: "T", raiders: [], canFade: true, canTurn: false, ...off(x) });
     for (const l of board.lines.filter(fadable)) out.push({ ref: `line:${l.id}`, section: "marks", label: objectName(board, "line", l.id, players), sub: t("raidBoard.anim.kindLine"), color: l.color || "#f8fafc", ini: "↗", raiders: [], canFade: true, canTurn: false, ...off(l) });
+    // several of one kind (the treants of Force of Nature) read alike: they are numbered in board order, "Treant 1", "Treant 2" ...
+    const seen = new Map<string, number>();
+    for (const x of out) seen.set(`${x.section}|${x.label}`, (seen.get(`${x.section}|${x.label}`) || 0) + 1);
+    const nth = new Map<string, number>();
+    for (const x of out) {
+        const k = `${x.section}|${x.label}`;
+        if ((seen.get(k) || 0) < 2 || !x.label) continue;
+        const n = (nth.get(k) || 0) + 1;
+        nth.set(k, n);
+        x.label = `${x.label} ${n}`;
+    }
     return out;
 }
 
@@ -126,9 +137,9 @@ export function direction(from: Pt, to: Pt): Dir {
     return DIRS[(Math.round(a / (Math.PI / 4)) + 8) % 8];
 }
 
-export type PartKind = "move" | "badge" | "pulse" | "hidden" | "rotation" | "opacity" | "scale";
+export type PartKind = "move" | "badge" | "auras" | "pulse" | "hidden" | "rotation" | "opacity" | "scale";
 /** One readable part of what a frame does: an actor, what (move / badge / …) and its value, and the change it is part of. */
-export type ActionPart = { obj: string; part: PartKind; dir: Dir; points: number; value: string | number | boolean | undefined; change: RaidplanChange };
+export type ActionPart = { obj: string; part: PartKind; dir: Dir; points: number; value: string | number | boolean | string[] | undefined; change: RaidplanChange };
 
 /** What frame k does, part by part in the order of its changes; `fromOf` = where an actor stood before the frame (for the way it goes). */
 export function frameParts(scene: RaidplanScene, k: number, fromOf: (ref: string) => Pt | null): ActionPart[] {
@@ -142,6 +153,8 @@ export function frameParts(scene: RaidplanScene, k: number, fromOf: (ref: string
             out.push({ ...base, part: "move", dir: from ? direction(from, { x: c.x, y: c.y }) : "", points: (c.path || []).length });
         }
         if (c.badge !== undefined) out.push({ ...base, part: "badge", value: c.badge });
+        // auras ([] = they come off): the sheet sets them, the editor shows and removes them
+        if (c.auras !== undefined) out.push({ ...base, part: "auras", value: c.auras });
         if (c.pulse !== undefined) out.push({ ...base, part: "pulse", value: c.pulse });
         if (c.hidden !== undefined) out.push({ ...base, part: "hidden", value: c.hidden });
         if (c.rotation !== undefined) out.push({ ...base, part: "rotation", value: c.rotation });
@@ -152,7 +165,7 @@ export function frameParts(scene: RaidplanScene, k: number, fromOf: (ref: string
 }
 
 /** The fields a part of a change stands for (taking the part off takes these off). */
-const PART_FIELDS: Record<PartKind, (keyof RaidplanChange)[]> = { move: ["x", "y", "path", "warn"], badge: ["badge"], pulse: ["pulse"], hidden: ["hidden"], rotation: ["rotation"], opacity: ["opacity"], scale: ["scale"] };
+const PART_FIELDS: Record<PartKind, (keyof RaidplanChange)[]> = { move: ["x", "y", "path", "warn"], badge: ["badge"], auras: ["auras"], pulse: ["pulse"], hidden: ["hidden"], rotation: ["rotation"], opacity: ["opacity"], scale: ["scale"] };
 /** The scene without one part of an actor's change in frame k (a change left with nothing goes). */
 export function removePart(scene: RaidplanScene, k: number, obj: string, part: PartKind): RaidplanScene {
     const patch: Partial<RaidplanChange> = {};

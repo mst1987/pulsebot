@@ -18,14 +18,14 @@ const { createJsonStore } = require("../jsonStore");
 const crypto = require("crypto");
 const defaults = require("../../services/raidplan/raidplanCatalogDefaults");
 const { instanceById } = require("../../config/gameVersions");
-const { ASSIGN_TYPES, CLASS_IDS, typesOfVersion, classIdsOf } = require("../../services/raidplan/raidplanConstants");
+const { ASSIGN_TYPES, CLASS_IDS, typesOfVersion, classIdsOf, NPC_MAX, ROW_ICON } = require("../../services/raidplan/raidplanConstants");
 const { str } = require("../../utils/text");
 
 const DEFAULT_FILE = settingsPath("raidplan-catalog.json");
 const LIMITS = { mobs: 400, spells: 300, name: 60, note: 200 };
 const KINDS = ["boss", "add", "trash", "other"];
 // a Wowhead icon name (spell_fire_fireball) or a boss icon (boss:<encounter id>) or a mob's portrait (mob:<NPC id>), "" = the generic enemy icon
-const ICON = /^([a-z0-9_'-]{2,64}|(?:boss|mob):\d{1,6})$/;
+const ICON = ROW_ICON;
 
 
 const store = createJsonStore({
@@ -56,8 +56,14 @@ function cleanMob(raw, id) {
     const bossKey = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9-]+$/.test(str(r.bossKey)) && str(r.bossKey).startsWith(`${instanceId}/`) ? str(r.bossKey) : "";
     return {
         id, name: str(r.name).slice(0, LIMITS.name), kind: KINDS.includes(r.kind) ? r.kind : "add",
-        instanceId, bossKey, icon: cleanIcon(r.icon), note: str(r.note).slice(0, LIMITS.note), ...versionsOf(r),
+        instanceId, bossKey, icon: cleanIcon(r.icon), note: str(r.note).slice(0, LIMITS.note), ...versionsOf(r), ...npcOf(r),
     };
+}
+
+/** The optional NPC id of a mob (a whole number of at most NPC_DIGITS digits, like a board's `mob:<id>`), by which the client finds its model sprite and portrait. */
+function npcOf(r) {
+    const n = Number(r && r.npc);
+    return Number.isInteger(n) && n > 0 && n <= NPC_MAX ? { npc: n } : {};
 }
 
 function cleanSpell(raw, id) {
@@ -88,7 +94,8 @@ function merged(defaultList, stored, hidden, clean) {
     for (const d of defaultList) {
         if (hidden.includes(d.id)) continue;
         const o = stored[d.id];
-        out.push(o ? { ...clean(o, d.id), source: "override" } : { ...d, source: "default" });
+        // an override keeps the default's NPC id (the admin form does not edit it)
+        out.push(o ? { ...clean(d.npc ? { npc: d.npc, ...o } : o, d.id), source: "override" } : { ...d, source: "default" });
     }
     for (const [id, o] of Object.entries(stored)) {
         if (defaultList.some((d) => d.id === id)) continue;

@@ -5,8 +5,8 @@ import { hasSectionDeepLink, sectionFromUrl, showSectionInUrl } from "../../lib/
 import { useBoardView } from "../../hooks/useBoardView";
 import { useSheetLayout } from "../../hooks/useSheetLayout";
 import type { MinePos, StripMode } from "../../lib/raidplan/view/sheetLayout";
-import { centerOf, centerOn, fillZoom, viewFromSaved } from "../../lib/raidplan/board/boardView";
-import { TILT_FILL, tiltAspect, tiltCap, tiltLayout } from "../../lib/raidplan/board/stage3d";
+import { openView } from "../../lib/raidplan/board/boardView";
+import { TILT_FILL, captionRow, tiltLayout } from "../../lib/raidplan/board/stage3d";
 import MiniMap from "../../components/raidplan/MiniMap";
 import { useViewPrefs } from "../../hooks/useViewPrefs";
 import { useRaidProgress } from "../../hooks/useRaidProgress";
@@ -20,14 +20,14 @@ import TiltSwitch from "../../components/raidplan/TiltSwitch";
 import { useTilt } from "../../hooks/useTilt";
 import ScenePlayerBar, { SceneCaption } from "../../components/raidplan/ScenePlayerBar";
 import { useScenePlayer } from "../../hooks/useScenePlayer";
-import { autoAtOf, boardAfter, boardAt, frameAt, playable } from "../../lib/raidplan/anim/scene";
+import { autoAtOf, boardAfter, boardAt, frameAt, playable, sceneEnded } from "../../lib/raidplan/anim/scene";
 import { memberOffsets } from "../../lib/raidplan/board/members";
 import StageBar from "./stage/StageBar";
 import BossStrip from "./stage/BossStrip";
 import MineCard from "./stage/MineCard";
 import TasksPanel from "./stage/TasksPanel";
 import { bossesWithMine } from "../../lib/raidplan/view/bossMine";
-import { assignmentLinks } from "../../lib/raidplan/assign/assign";
+import { assignmentLinks, linkedUsers } from "../../lib/raidplan/assign/assign";
 import { splitMine } from "../../lib/raidplan/view/mineView";
 import RaidLoader from "../../components/ui/layout/RaidLoader";
 import { TipLayer } from "../../components/ui/overlay/Tip";
@@ -179,8 +179,10 @@ export default function PlanPublicPage({ token }: { token: string }) {
     const zoomRight = panel ? Math.min(PANEL_W, stage.w) + 16 : 64;
     const sameRow = !!scene && stage.w / 2 - side / 2 + 32 + barW / 2 + 12 <= stage.w - zoomRight - (zoomBox.w || 320);
     const barH = bar.h || 90;
+    // a section with animations keeps a row over the picture for the beat caption (and the button that opens them): never over the map
+    const capRoom = scenes.length > 0 ? captionRow(window.innerWidth <= 720) : 0;
     const under = 28 + (!scene ? zoomH : sameRow ? Math.max(barH, zoomH) : barH + 8 + zoomH);
-    const tiltLay = tiltView === "tilt" ? tiltLayout(stage.w - 12 - (pushed ? side - 4 : 12), stage.h, aspect, { top: scenes.length > 0 ? 68 : 12, under }) : null;
+    const tiltLay = tiltView === "tilt" ? tiltLayout(stage.w - 12 - (pushed ? side - 4 : 12), stage.h, aspect, { top: capRoom, under }) : null;
     const tiltFill = tiltLay && tiltLay.kind === "fill" ? tiltLay : null;
     const tiltCut = tiltLay && tiltLay.kind === "cut" ? tiltLay : null;
     const ky = tiltFill ? tiltFill.ky : 1;
@@ -188,7 +190,7 @@ export default function PlanPublicPage({ token }: { token: string }) {
     const player = useScenePlayer(scene, { autoplay: true });
     // a scene started from its step (#1188) goes back to the base formation a moment after its end; one opened from the bar stays
     const fromStep = useRef(false);
-    const sceneDone = !!scene && !scene.loop && !player.playing && scene.length > 0 && player.t >= scene.length;
+    const sceneDone = sceneEnded(scene, player.t, player.playing);
     useEffect(() => {
         if (!sceneDone || !fromStep.current) return undefined;
         const timer = window.setTimeout(() => { fromStep.current = false; setAnimId(""); }, BACK_TO_BASE_MS);
@@ -204,10 +206,7 @@ export default function PlanPublicPage({ token }: { token: string }) {
     const bossAt = useRef({ cx: 0.5, cy: 0.5 });
     const filling = !!tiltFill;
     useEffect(() => {
-        if (!filling) { bv.set(viewFromSaved(savedView)); return; }
-        const saved = viewFromSaved(savedView, ky);
-        const c = saved.z > 1 ? centerOf(saved, ky) : bossAt.current;
-        bv.set(centerOn(Math.max(saved.z, fillZoom(ky, TILT_FILL)), c.cx, c.cy, ky));
+        bv.set(openView(savedView, ky, filling ? TILT_FILL : null, bossAt.current));
     }, [selected, savedViewKey, filling]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // "Gruppen im Plan" (#529): a raider outside the plan comes only when a row names him - named there as he is, but never part of a
@@ -262,9 +261,9 @@ export default function PlanPublicPage({ token }: { token: string }) {
     const loginHref = `/auth/login?next=/p/${token}`;
     const elsewhere = boss ? data.bosses.filter((b) => b.key !== boss.key && mineKeys.has(b.key)) : [];
     // the map fits the stage as a whole, with some air round it; before the stage is measured, what the window leaves under the bar
-    const boardHeight = tiltCut ? tiltCut.picH : Math.max(240, (stage.h || window.innerHeight - 140) - 24);
-    // oblique and cut, the objects stop growing with a wide frame (stage3d.ts tiltCap): a disc at 2000 px looks as at 1500 px
-    const objectScale = (boss && boss.objectScale ? boss.objectScale : 1) * (tiltCut ? tiltCap(Math.min(stage.w, tiltCut.picH * tiltAspect(aspect))) : 1);
+    const boardHeight = tiltCut ? tiltCut.picH : Math.max(240, (stage.h || window.innerHeight - 140) - 24 - (capRoom > 0 ? capRoom - 12 : 0));
+    // the same objectScale as the editor: discs and models keep one share of the floor at any width (the board is capped at TILT_MAX_W instead)
+    const objectScale = boss && boss.objectScale ? boss.objectScale : 1;
 
     if (!boss || !ctx) {
         return (
@@ -334,15 +333,15 @@ export default function PlanPublicPage({ token }: { token: string }) {
             <div className="rp-sheet-main">
             {layout.strip === "left" && strip("left")}
             {hasMap ? (
-                <div ref={stageRef} className={`rp-sheet-stage${panel ? " is-panel" : ""}${pushed ? " is-push" : ""}${scene ? " is-anim" : ""}${tiltCut ? " is-cut" : ""}${tiltCut && sameRow ? " is-oneline" : ""}`} style={{ "--rp-side": `${side}px`, ...(scene && bar.h > 0 ? { "--rp-anim-h": `${bar.h}px` } : {}), ...(tiltCut ? { "--rp-cut-top": `${tiltCut.top}px`, "--rp-pic-h": `${tiltCut.picH}px`, "--rp-cut-h": `${tiltCut.cutH}px` } : {}) } as CSSProperties}>
+                <div ref={stageRef} className={`rp-sheet-stage${panel ? " is-panel" : ""}${pushed ? " is-push" : ""}${scene ? " is-anim" : ""}${tiltCut ? " is-cut" : ""}${tiltCut && sameRow ? " is-oneline" : ""}${capRoom > 0 && !tiltCut ? " is-capped" : ""}`} style={{ "--rp-side": `${side}px`, ...(capRoom > 0 ? { "--rp-cap-room": `${capRoom}px` } : {}), ...(scene && bar.h > 0 ? { "--rp-anim-h": `${bar.h}px` } : {}), ...(tiltCut ? { "--rp-cut-top": `${tiltCut.top}px`, "--rp-pic-h": `${tiltCut.picH}px`, "--rp-cut-h": `${tiltCut.cutH}px` } : {}) } as CSSProperties}>
                     {boss.mapUrl && <img className="rp-sheet-backdrop" src={boss.mapUrl} alt="" aria-hidden="true" />}
                     <div className="rp-sheet-board">
                         <PlanBoard
                             bossName={boss.name} bossIcon={boss.iconUrl} mapUrl={boss.mapUrl} maxHeight={boardHeight} frameAspect={tiltFill ? tiltFill.aspect : undefined} onAspect={onAspect}
                             tokens={drawn.tokens} slots={drawn.slots} marks={drawn.marks} zones={drawn.zones} icons={drawn.icons} objectScale={objectScale} lines={drawn.lines} texts={drawn.texts} mapOpacity={boss.mapOpacity}
-                            fx={anim ? anim.fx : undefined} focus={anim ? anim.focus : undefined} trails={anim ? anim.trails : undefined}
+                            fx={anim ? anim.fx : undefined} focus={anim && !sceneDone ? anim.focus : undefined} trails={anim ? anim.trails : undefined}
                             players={players} roster={planned} me={data.meIds} links={prefs.links && !anim ? assignmentLinks({ ...boss, places: auto ? autoPlaces(auto) : {} } as never, data.meIds, auto || null) : []} auto={auto} assignments={boss.assignments} showRings={shownFor(boss.showRings, prefs.groupRings)} groupColors={boss.groupColors} groupMarks={boss.groupMarks} focusGroup={focusGroup}
-                            view={bv.view} frameRef={bv.frame} tilt={tiltView === "tilt"} fewNames={!prefs.tiltNames} showNames={shownFor(boss.showNames, prefs.names)} showBadges={boss.showBadges !== false} showRoleRings={shownFor(boss.showRoleRings, prefs.roleRings)} highlightMe={prefs.highlight}
+                            view={bv.view} frameRef={bv.frame} tilt={tiltView === "tilt"} fewNames={!prefs.tiltNames} namedIds={linkedUsers({ ...boss, places: auto ? autoPlaces(auto) : {} } as never, data.meIds, auto || null)} showNames={shownFor(boss.showNames, prefs.names)} showBadges={boss.showBadges !== false} showRoleRings={shownFor(boss.showRoleRings, prefs.roleRings)} highlightMe={prefs.highlight}
                         />
                     </div>
                     <div ref={zoomRef} className="rp-zoomctl" role="group" aria-label={t("raidBoard.zoom.title")}>
@@ -352,7 +351,7 @@ export default function PlanPublicPage({ token }: { token: string }) {
                         <button type="button" aria-label={t("raidBoard.zoom.in")} data-tip={t("raidBoard.zoom.in")} onClick={bv.zoomIn}><ZoomIn size={16} /></button>
                         {boss.view && (bv.view.z > 1
                             ? <button type="button" className="rp-zoomctl-pct" data-tip={t("raidBoard.zoom.wholeTip")} onClick={bv.fit}>{t("raidBoard.zoom.whole")}</button>
-                            : <button type="button" className="rp-zoomctl-pct" data-tip={t("raidBoard.zoom.cutoutTip")} onClick={() => bv.set(viewFromSaved(boss.view, ky))}>{t("raidBoard.zoom.cutout")}</button>)}
+                            : <button type="button" className="rp-zoomctl-pct" data-tip={t("raidBoard.zoom.cutoutTip")} onClick={() => bv.set(openView(boss.view, ky, filling ? TILT_FILL : null, bossAt.current))}>{t("raidBoard.zoom.cutout")}</button>)}
                         <SheetViewMenu prefs={prefs} setPref={setPref} hasLinks tilt={tiltView === "tilt"} />
                     </div>
                     {prefs.minimap && bv.view.z > 1 && <MiniMap mapUrl={boss.mapUrl} view={bv.view} ky={ky} onCenter={bv.centerAt} label={t("raidBoard.zoom.minimap")} />}
