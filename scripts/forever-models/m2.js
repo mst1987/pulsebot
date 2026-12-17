@@ -8,6 +8,7 @@ const VERTEX_SIZE = 48;
 const TEXTURE_SIZE = 16;
 const SECTION_SIZE = 48;
 const BATCH_SIZE = 24;
+const ATTACHMENT_SIZE = 40;
 
 // Byte offsets of the M2Array fields in the MD20 header.
 const MD20 = {
@@ -18,6 +19,7 @@ const MD20 = {
     materials: 112,
     textureCombos: 128,
     boundingBox: 160,
+    attachments: 240,
 };
 
 // Blend modes of M2Material (wowdev "M2/Rendering"): 0 opaque, 1 alpha key, 2 alpha, 3 no alpha add, 4 add,
@@ -111,6 +113,18 @@ function parseM2(buf) {
         max: [md20.readFloatLE(b + 12), md20.readFloatLE(b + 16), md20.readFloatLE(b + 20)],
     };
 
+    // M2Attachment (40 bytes): id u32, bone u16, unknown u16, position C3Vector, animate_attached track (ignored).
+    // The position is in bind-pose model space; posed, it moves with its bone (wowdev "M2#Attachments").
+    const attachments = [];
+    if (md20.length >= MD20.attachments + 8) {
+        const a = array(md20, 0, MD20.attachments);
+        checkRange(md20, a.offset, a.count * ATTACHMENT_SIZE, "Anbaupunkte");
+        for (let i = 0; i < a.count; i++) {
+            const p = a.offset + i * ATTACHMENT_SIZE;
+            attachments.push({ id: md20.readUInt32LE(p), bone: md20.readUInt16LE(p + 4), position: [md20.readFloatLE(p + 8), md20.readFloatLE(p + 12), md20.readFloatLE(p + 16)] });
+        }
+    }
+
     const skinFdids = [];
     if (chunks.SFID) for (let p = 0; p + 4 <= chunks.SFID.length; p += 4) skinFdids.push(chunks.SFID.readUInt32LE(p));
 
@@ -129,6 +143,7 @@ function parseM2(buf) {
         numSkinProfiles: md20.readUInt32LE(MD20.numSkinProfiles),
         md20,
         animFiles,
+        attachments,
         skeletonFdid: chunks.SKID && chunks.SKID.length >= 4 ? chunks.SKID.readUInt32LE(0) : 0,
     };
 }
@@ -207,4 +222,4 @@ function pickGeosets(sections, wanted = null) {
     return keep;
 }
 
-module.exports = { parseM2, parseSkin, readChunks, pickGeosets, BLEND, MD20, VERTEX_SIZE, TEXTURE_SIZE, SECTION_SIZE, BATCH_SIZE };
+module.exports = { parseM2, parseSkin, readChunks, pickGeosets, BLEND, MD20, VERTEX_SIZE, TEXTURE_SIZE, SECTION_SIZE, BATCH_SIZE, ATTACHMENT_SIZE };

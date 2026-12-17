@@ -115,6 +115,15 @@ function itemGeosets(items) {
     return out;
 }
 
+// Geoset group 13 = trousers (1301) or robe (1302, variant 1 + value 1). A long robe is weighted to both legs and
+// stretches into a wide skirt in the spread-legged combat stance (contact sheet 2026-12-17), so robed NPCs keep "Stand".
+const ROBE_GROUP = 13;
+
+/** True when the item geosets (itemGeosets) put a robe on the character. */
+function wearsRobe(itemGeo) {
+    return itemGeo.some((g) => g.group === ROBE_GROUP && g.value > 0);
+}
+
 /**
  * Texture per M2 texture type from the customization materials: for each type of the model's texture layout the base
  * layer (lowest Layer) names a texture target, the chosen material for that target names the texture. Type 1 (body)
@@ -188,8 +197,9 @@ function humanoidOf(extraId, t) {
         layoutId,
         geosets: (sectionIds) => wantedGeosets(sectionIds, custom, itemGeo),
         textures,
+        robe: wearsRobe(itemGeo),
         items: items.map(({ slot, displayId, display }) => ({ slot, displayId, modelResources: display ? [num(display.ModelResourcesID_0), num(display.ModelResourcesID_1)] : [0, 0] })),
     };
 }
 
-module.exports = { TABLES, SLOT, ITEM_GEOSETS, ITEM_ORDER, groupBy, byId, materialFdid, chosenElements, wantedGeosets, itemGeosets, layerMaterials, humanoidOf };
+module.exports = { TABLES, SLOT, ITEM_GEOSETS, ITEM_ORDER, groupBy, byId, materialFdid, chosenElements, wantedGeosets, itemGeosets, wearsRobe, layerMaterials, humanoidOf };

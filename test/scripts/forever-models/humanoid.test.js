@@ -2,7 +2,7 @@
 // objects; the real tables are not part of the suite).
 const humanoid = require("../../../scripts/forever-models/humanoid");
 
-const { SLOT, groupBy, byId, materialFdid, chosenElements, wantedGeosets, itemGeosets, layerMaterials, humanoidOf } = humanoid;
+const { SLOT, groupBy, byId, materialFdid, chosenElements, wantedGeosets, itemGeosets, wearsRobe, layerMaterials, humanoidOf } = humanoid;
 
 describe("groupBy, byId and materialFdid", () => {
     const files = groupBy(
@@ -86,6 +86,14 @@ describe("itemGeosets", () => {
     });
 });
 
+describe("wearsRobe", () => {
+    it("is true only when group 13 gets a value (robe 1302), not for trousers or other groups", () => {
+        expect(wearsRobe([{ group: 13, value: 1 }])).toBe(true);
+        expect(wearsRobe([{ group: 13, value: 0 }, { group: 11, value: 2 }])).toBe(false);
+        expect(wearsRobe([])).toBe(false);
+    });
+});
+
 describe("layerMaterials", () => {
     const layers = [
         { CharComponentTextureLayoutsID: "109", TextureType: "1", Layer: "0", ChrModelTextureTargetID_0: "1" },
@@ -164,12 +172,19 @@ describe("humanoidOf", () => {
         // HD bake for the body, the chosen hair colour (not the one bound to choice 42), the cape's material
         expect(npc.textures).toEqual({ 1: 9010, 2: 9200, 6: 9100 });
         expect([...npc.geosets([0, 1, 6, 1101, 1102, 1501, 1503])].sort((a, b) => a - b)).toEqual([0, 6, 1102, 1503]);
+        expect(npc.robe).toBe(false);
         expect(npc.items).toEqual([
             { slot: SLOT.LEGS, displayId: 800, modelResources: [0, 0] },
             { slot: SLOT.CAPE, displayId: 801, modelResources: [0, 0] },
             { slot: SLOT.SHOULDER, displayId: 802, modelResources: [5084, 5085] },
             { slot: SLOT.HANDS, displayId: 999, modelResources: [0, 0] },
         ]);
+    });
+
+    it("flags a robe from the legs' third geoset group", () => {
+        const t = tables();
+        t.ItemDisplayInfo[0].GeosetGroup_2 = "1";
+        expect(humanoidOf(500, t).robe).toBe(true);
     });
 
     it("falls back to the old bake when the HD bake has no file", () => {

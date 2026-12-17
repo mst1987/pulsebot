@@ -35,10 +35,11 @@ describe("parseArgs", () => {
         expect(() => parseArgs(["--display", "1", "--height", "0"])).toThrow("32 bis 4096");
     });
 
-    it("poses in the stand animation unless --pose bind is given", () => {
-        expect(parseArgs(["--display", "1"]).pose).toBe("stand");
+    it("poses in the combat stance unless --pose stand or bind is given", () => {
+        expect(parseArgs(["--display", "1"]).pose).toBe("ready");
+        expect(parseArgs(["--display", "1", "--pose", "stand"]).pose).toBe("stand");
         expect(parseArgs(["--display", "1", "--pose", "bind"]).pose).toBe("bind");
-        expect(() => parseArgs(["--display", "1", "--pose", "walk"])).toThrow("--pose erwartet stand oder bind");
+        expect(() => parseArgs(["--display", "1", "--pose", "walk"])).toThrow("--pose erwartet ready, stand oder bind");
     });
 
     it.each([[["--foo", "1"]], [["--npc"]], [["npc", "1"]], [["--toString", "1"]]])("rejects %j", (argv) => {
@@ -347,5 +348,50 @@ describe("standPose", () => {
         expect(build.standPose(standModel({ skeletonFdid: 9001 }).m2, none, 1).reason).toContain("9001");
         expect(build.standPose(standModel({ sequenceId: 4 }).m2, none, 1)).toEqual({ reason: "keine Steh-Animation" });
         expect(build.standPose(standModel({ sequenceId: 25 }).m2, none, 1).sequence).toBe("25.0");
+    });
+
+    it("takes ReadyUnarmed in the combat pose, Stand when the model has none or is listed", () => {
+        expect(build.standPose(standModel({ sequenceId: 25 }).m2, none, 1, "ready").sequence).toBe("25.0");
+        expect(build.standPose(standModel().m2, none, 1, "ready").sequence).toBe("0.0");
+        expect(build.standPose(standModel({ sequenceId: 4 }).m2, none, 1, "ready")).toEqual({ reason: "keine Steh-Animation" });
+        build.STAND_POSE_MODELS.set(4242, "test");
+        try {
+            // Listed: the stand order, which still falls back to a ready stance when Stand is missing.
+            expect(build.standPose(standModel({ sequenceId: 25 }).m2, none, 4242, "ready").sequence).toBe("25.0");
+        } finally {
+            build.STAND_POSE_MODELS.delete(4242);
+        }
+    });
+});
+
+describe("poseKind", () => {
+    it("keeps the requested pose, except ready for a robed humanoid, which stays in stand", () => {
+        expect(build.poseKind("ready", null)).toBe("ready");
+        expect(build.poseKind("ready", { robe: false })).toBe("ready");
+        expect(build.poseKind("ready", { robe: true })).toBe("stand");
+        expect(build.poseKind("bind", { robe: true })).toBe("bind");
+        expect(build.poseKind("stand", { robe: true })).toBe("stand");
+    });
+});
+
+describe("mergeMeshes", () => {
+    const mesh = (n, tex) => ({
+        position: new Float32Array(n * 3).fill(n),
+        normal: new Float32Array(n * 3),
+        uv: new Float32Array(n * 2),
+        draws: [{ texture: tex, triangles: Uint32Array.from([0, 1, n - 1]) }],
+    });
+
+    it("returns a single mesh as it is", () => {
+        const one = mesh(3, 1);
+        expect(build.mergeMeshes([one])).toBe(one);
+    });
+
+    it("puts the vertex lists end to end and shifts the triangle indices", () => {
+        const out = build.mergeMeshes([mesh(3, 1), mesh(2, 2)]);
+        expect(out.position.length).toBe(15);
+        expect(out.uv.length).toBe(10);
+        expect([...out.position.slice(9)]).toEqual([2, 2, 2, 2, 2, 2]);
+        expect(out.draws.map((d) => [d.texture, [...d.triangles]])).toEqual([[1, [0, 1, 2]], [2, [3, 4, 4]]]);
     });
 });

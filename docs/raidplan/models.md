@@ -44,7 +44,7 @@ size { width, height }, foot { x, y }, pxPerYard, build`.
 ## The script
 
 `npm run forever:models -- (--encounter <id> | --npc <id> | --display <id>) [--display <id>] [--out <folder>]
-[--client <WoW folder>] [--product wowf] [--flavor _forever_] [--build <version>] [--height 256] [--pose stand|bind]`
+[--client <WoW folder>] [--product wowf] [--flavor _forever_] [--build <version>] [--height 256] [--pose ready|stand|bind]`
 (`scripts/forever-models/build.js`). Output: `<out>/<key>/0.png … 7.png` and `meta.json`, by default under
 `data/cache/forever-models/out/`. The script never writes into the live folder `data/raidplan-models/`; sets get
 there only through the upload (below). `--height` takes 32–4096 px. Before writing, the script checks `meta.json`
@@ -69,8 +69,8 @@ run) → software rasterizer (`raster.js`). The CSVs are cached in `data/cache/f
 ## Stand pose
 
 The vertices of an `.m2` are stored in the bind pose: T-pose bodies, wings spread, some creatures lying flat. Before
-rendering, `build.js` (default `--pose stand`) puts the skeleton into the first frame of the stand animation and
-skins the vertices (`pose.js`). This is the first step towards animations (#1191): the same bone chain, evaluated
+rendering, `build.js` (`--pose stand`; the default `ready` takes the combat stance first, see "Worn items and combat
+pose") puts the skeleton into the first frame of the stand animation and skins the vertices (`pose.js`). This is the first step towards animations (#1191): the same bone chain, evaluated
 at later timestamps, moves the model.
 
 - **Sequence:** `AnimationData` id 0 ("Stand") with the lowest variant; without it the first of ReadyUnarmed,
@@ -90,7 +90,7 @@ at later timestamps, moves the model.
   sets: only M2 586057 (Old Gloomlurker, Foglurker, Mist-Forgotten Horror) stays, because its seaweed tufts lie
   flat on the ground in "Stand" (the client probably hides them with animated transparency, which the renderer
   does not evaluate).
-- `meta.pose` names the result: `"bind"` or `"stand <id>.<variant>"`.
+- `meta.pose` names the result: `"bind"`, `"stand <id>.<variant>"` or `"ready <id>.<variant>"`.
 
 ## Upload to an instance
 
@@ -182,11 +182,50 @@ for such a display.
 
 Limits:
 
-- **No attached models:** helmets, shoulders, weapons and belt buckles are separate M2 files on attachment
-  points. They are not drawn (Tracker Stillwind's helmet is missing, so his hair shows).
+- **Attached models:** helmets, shoulders and belt buckles are drawn (next section); weapons are not.
 - **Pose:** since the stand pose (above) the female HD bodies no longer stand in a T-pose; arms hang down.
 - **Fragmented Soul** (256819) uses the old night elf model without an extra row and without texture variants:
   it stays white.
+
+## Worn items and combat pose
+
+`attach.js` (pure: rows in, choices out) and `build.js` hang the item models of a humanoid NPC on its body and put
+the figures into a combat stance. Checked 2026-12-17 against all 44 sets with before/after contact sheets.
+
+- **Attachment points:** `m2.js` reads the `M2Attachment` list of the `.m2` (`MD20` offset 240: count, offset;
+  40 bytes each: id u32, bone u16, unknown u16, position vec3). The transform of a point is
+  `boneMatrix × T(position)` with the same posed bone matrices as the body, so the parts follow the pose; in the
+  bind pose only `T(position)`. Ids (wowdev "M2#Attachments"): 1 right hand, 2 left hand, 5 right shoulder,
+  6 left shoulder, 11 helm, 53 belt buckle.
+- **Which items:** `NPCModelItemSlotDisplayInfo` → `ItemDisplayInfo`. Helm (slot 0): both `ModelResourcesID_0/1`
+  at point 11. Shoulders (slot 1): resource 0 at 6 (left), resource 1 at 5 (right); an empty resource 1 takes
+  resource 0 again. Belt (slot 4): resource 0 at 53. Capes stay geoset group 15 plus texture type 2 (above).
+- **Model per race and sex:** `ModelFileData` lists the files of a model resource, `ComponentModelFileData` says
+  for which race (`RaceID`, 0 = any), gender (`GenderIndex` 0/1, 2/3 = any) and side (`PositionIndex`) a file is.
+  Exact race and gender win over "any". `PositionIndex` 0 is the left shoulder: 77 of 79 shoulder M2s with index 0
+  lie at +Y on average, the side of point 6.
+- **Texture:** `ModelMaterialResourcesID_<n>` → `TextureFileData` (plain textures, `UsageType` 0, first) →
+  `ComponentTextureFileData` by race and gender, drawn as M2 texture type 2 of the item model.
+- **Helm hides hair and ears:** `HelmetGeosetVis_0` (male) or `_1` (female) of the helm → `HelmetGeosetData` rows of
+  that id and race → `HideGeosetGroup`. A hidden group falls back to its default variant (`G01`, hair `1`) when the
+  model has it, else it is left out. Proof for the sex column: female display 136065 only sets `_1`, male display
+  136167 only `_0`. The field `Field_10_0_0_46047_003` (32 or -1) is unnamed and ignored.
+- **Combat pose (`--pose ready`, default):** the first frame of `AnimationData` 25 (ReadyUnarmed), else Stand (0),
+  else Ready1H, Ready2H, Ready2HL (`POSE_ORDER`). The ids are backed by the `Fallback` column of `AnimationData`
+  (25 → 0, 26 → 25, 27 → 25, 28 → 27, 29 ReadyBow → 0). ReadyUnarmed because no weapon is known (below).
+- **Robes stay in Stand:** a humanoid whose gear sets geoset group 13 (robe 1302, `humanoid.wearsRobe`) is built in
+  "Stand". The robe is weighted to both legs and stretches into a wide, flat skirt in the spread-legged stance
+  (contact sheets of Anara, 3487, 250079, 250083, 250085, 256477); the log says `Pose: Robe - bleibt bei Stand`.
+- **Rule `STAND_POSE_MODELS`:** like `BIND_POSE_MODELS`, by M2 FileDataID with a reason: a creature model that
+  looks worse in its ready stance (lifting off, bending, restless outline) stays in "Stand". Empty after the check
+  of 2026-12-17: every creature with a ready stance looked at least as good, the others have none and stay in
+  "Stand" anyway.
+- **Weapons are not drawn:** the client data does not name them. `NPCModelItemSlotDisplayInfo` only has the slots
+  0–10 (armour, cape) and `CreatureDisplayInfoExtra` has no weapon fields; a creature's weapons are server data
+  (its equipment template), visible on Wowhead but not in the client tables. Guessing them is not allowed, so the
+  hands stay empty and the pose stays ReadyUnarmed.
+- **Not evaluated:** `ComponentModelFileData.RaceBitSelection`; the files are chosen by race and gender only. An
+  item without a fitting file is left out with a note in the log (`Anbauteil: …`).
 
 Known limits of the renderer:
 
@@ -205,6 +244,10 @@ Known limits of the renderer:
   hand-built table rows (chosen elements, geoset variants, gear order, texture targets, HD bake first).
   `pose.test.js` covers the pure math of the stand pose: unpacking quaternions, the bone matrix chain (pivot,
   parent, scale), skinning a vertex with several weights, picking the stand sequence and reading keyframes inline
-  and from an `.anim`; `build.test.js` checks `standPose` (inline, `.anim`, the bind-pose reasons) and `meta.pose`.
+  and from an `.anim`; `build.test.js` checks `standPose` (inline, `.anim`, the bind-pose reasons, ready before
+  stand and `STAND_POSE_MODELS`), `poseKind` (robes stay in stand), `mergeMeshes` and `meta.pose`.
+  `attach.test.js` covers the worn items on hand-built rows: sequence order, the model and texture per race, sex
+  and shoulder side, which item goes to which point, the helm's hidden geoset groups and the attachment transform;
+  `m2.test.js` reads attachment points (and a header too short for them).
 - `test/stores/raidplan/raidplanModelStore.test.js`, `test/web/apiRoutes/raidplan/raidplanModels.test.js`, the
   `rp-model` cases of `pageRoutes.test.js` and `serverRoutes.test.js`.
