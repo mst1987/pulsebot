@@ -107,6 +107,10 @@ plan fold away below in a `<details>` ("2 andere Bosse", closed). A mob inserts 
 spell icon as before — so it stands as its model sprite in the oblique view. The catalog field `npc` is set in
 `raidplanCatalogDefaults.js` for the Forever mobs; an admin override keeps it (the admin form does not edit it).
 
+**Abilities:** the palette's subgroups "Fähigkeiten" and "Werkzeuge" and the areas they make (docs/raidplan/abilities.md) lie flat
+on the floor like every zone; a cone's wedge tilts with it. The yard badge of a selected area (`.rp-zone-yd`) keeps its
+screen size and stands upright like `.rp-zoneplate` (`--rp-tk`).
+
 ## Views and switch
 
 `TiltSwitch` ("Oben | Schräg") is a two-button group with tooltips; `useTilt(key, fallback)` keeps the choice in

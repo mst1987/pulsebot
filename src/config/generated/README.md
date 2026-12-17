@@ -12,6 +12,7 @@ regenerate. Only JSON lives here; the modules that use the data load it:
 | `scripts/build-rpb-data.js` | `rpbData.json` | `scripts/data-sources/rpb/*.csv` (+ cached spell icons) | `node scripts/build-rpb-data.js` | `config/data/rpbData.js` |
 | `scripts/fetch-boss-icons.js` | `bossIcons.json` | Warcraft Logs zones/encounters, TBC (classic.) and WoW Forever (forever., `site: "forever"`) (icons go to `src/web-client/public/bosses/`) | `node scripts/fetch-boss-icons.js` | `config/data/bosses.js` |
 | `scripts/fetch-mob-icons.js` | `mobIcons.json` | Wowhead icon CDN + NPC model renders (portraits go to `src/web-client/public/mobs/`) | `node scripts/fetch-mob-icons.js` | `services/raidplan/raidplanCatalogDefaults.js`, `web/apiRoutes/raidplan/raidplan.js` |
+| `scripts/build-raidplan-abilities.js` | `raidplanAbilities.json` | `scripts/data-sources/raidplan/encounter-abilities.json` (only confirmed entries, `confirmedBy` as sources) | `npm run data:abilities` | `services/raidplan/raidplanCatalogDefaults.js` (`ABILITIES`) |
 | `scripts/fetch-wowhead-bis.js` | `wowhead/bisSets.json` | Wowhead's written BiS guides (the five healing specs) | `npm run bis:refresh` | `config/data/bisSets.js` |
 | `scripts/fetch-wowsims-data.js` | `wowsims/items.json`, `wowsims/bisSets.json`, `wowsims/apls/*.apl.json` | wowsims/tbc-new (MIT) | `npm run bis:refresh` | `config/wowsims/index.js` |
 

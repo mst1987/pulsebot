@@ -13,7 +13,7 @@ import WowIcon from "../ui/icons/WowIcon";
 import RoleGlyph from "./RoleGlyph";
 import { MarkIcon } from "./MarkIcon";
 import { wowIconUrl } from "../../lib/wow/wowIcon";
-import { SIZE_RANGES, autoBadgeGroup, canFace, groupListMembers, ownBadgeGroup, groupChipMode, groupTag, ringShown, badgeShown, groupBadgeLook, GROUP_PLACEHOLDERS, ringCover, iconBoardLabel, iconKeyType, memberId, portraitUrl, ringNameWidth, ringOffsets, ringUnit, roleZoneMetrics, areaStyleOf, arcSpanOf, arcWidthOf, arcPath, arcLayout, calmBadgeAt, areaBadgeMetrics, areaBadgeWidth, chipWidthOf, turnedBox, uprightInner, roleNamesLayout, roleTone, slotBoardLabel, slotTitle, splitMembers, textShown, zoneBoardLabel, type Corner, type ObjectKind, type Selection } from "../../lib/raidplan";
+import { SIZE_RANGES, autoBadgeGroup, canFace, groupListMembers, ownBadgeGroup, groupChipMode, groupTag, ringShown, badgeShown, groupBadgeLook, GROUP_PLACEHOLDERS, ringCover, iconBoardLabel, iconKeyType, memberId, portraitUrl, ringNameWidth, ringOffsets, ringUnit, roleZoneMetrics, areaStyleOf, arcSpanOf, arcWidthOf, arcPath, arcLayout, calmBadgeAt, areaBadgeMetrics, areaBadgeWidth, chipWidthOf, turnedBox, uprightInner, roleNamesLayout, roleTone, slotBoardLabel, slotTitle, splitMembers, textShown, zoneBoardLabel, conePath, zoneYardText, type Corner, type ObjectKind, type Selection } from "../../lib/raidplan";
 import { useT } from "../../i18n";
 import { classPlaceNameFor, classRefIcon, facingOf, linkClass, offRole, type AssignLink } from "../../lib/raidplan/assign/assign";
 import { ANY } from "../../lib/raidplan/assign/classRefs";
@@ -23,6 +23,7 @@ import { layerKey, layerZIndex } from "../../lib/raidplan/board/layers";
 import { spriteClearAt } from "../../lib/raidplan/board/spriteAlpha";
 import { HEADROOM, TILT_C, auraSize, boardMaxW, figureOf, objectThroughFigure, screenAngle, standZ, tiltAspect, tiltPlateFont, tiltSizeFactor, type Figure } from "../../lib/raidplan/board/stage3d";
 import { badgeRect, NAME_PRIO, placeLabels, plateWidth, type NameLabel, type NameSide, type Rect } from "../../lib/raidplan/board/nameLabels";
+import { ZONE_LABEL_H, placeZoneLabels, zoneLabelFits, zoneLabelWidth, type ZoneLabelBox, type ZoneLabelSide } from "../../lib/raidplan/board/zoneLabels";
 import { useRaidplanModels } from "./useRaidplanModels";
 import FigurePortrait from "./FigurePortrait";
 import "../../styles/raidplan/index.css";
@@ -289,6 +290,14 @@ export default function PlanBoard({
         return false;
     };
     const ar = aspect || 16 / 10;
+    // an area's label: the type's symbol, a boss ability's icon (docs/raidplan/abilities.md) and the name
+    const zoneLabelOf = (z: RaidplanZone, zoneLabel: string) => (
+        <span className={`rp-zone-label${zoneLabel ? "" : " is-glyph"}`}>
+            <span aria-hidden="true">{ZONE_GLYPHS[z.type]}</span>
+            {z.icon && <img className="rp-zone-ic" src={wowIconUrl(z.icon, 36)} alt="" width={14} height={14} draggable={false} />}
+            {zoneLabel ? ` ${zoneLabel}` : ""}
+        </span>
+    );
     // ONE coordinate space for everything on the board: the content is laid out at a fixed reference width and the whole canvas is scaled to the
     // board's real width, so editor, template preview and read view look the same at any size (see lib/raidplan/board/boardScale.ts)
     const size = outer.w > 0 ? { w: REF_W, h: REF_W / ar } : { w: 0, h: 0 };
@@ -597,6 +606,27 @@ export default function PlanBoard({
             </div>
         );
     };
+    // ---- an area too small for its name (top view): the label stands outside it, upright and in screen size, on the first side that
+    // covers no boss, add, other label or yard badge (lib/raidplan/board/zoneLabels.ts); the raiders' plates then dodge it in turn
+    const zoneOut: Record<string, { side: ZoneLabelSide; rect: Rect }> = {};
+    if (!tilt && size.w > 0) {
+        const k = Number(cs["--rp-k"]) || 1;
+        const boxes: ZoneLabelBox[] = [];
+        const blocks: Rect[] = [];
+        for (const z of zones) {
+            if (z.hidden || z.type === "role") continue;
+            const label = zoneBoardLabel(z);
+            const lw = zoneLabelWidth(label, !!z.icon);
+            const box = { x: z.x * size.w, y: z.y * size.h, w: z.w * size.w, h: z.h * size.h };
+            if (zoneLabelFits(box.w, lw)) blocks.push({ x: box.x + 6, y: box.y + 4, w: lw, h: ZONE_LABEL_H });
+            else boxes.push({ key: z.id, ...box, lw: lw / k, lh: ZONE_LABEL_H / k });
+            if (editable && isSel("zone", z.id)) blocks.push({ x: box.x + box.w / 2 - 40 / k, y: box.y + box.h + 12 / k, w: 80 / k, h: ZONE_LABEL_H / k });
+        }
+        for (const f of [...icons.filter((i) => !i.hidden).map((i) => ({ x: i.x, y: i.y, s: scaled(i.size, SIZE_RANGES.icon.def) })), ...autoMobs.filter((m) => !m.style.hidden).map((m) => ({ x: m.x, y: m.y, s: scaled(m.size, SIZE_RANGES.icon.def) }))]) {
+            blocks.push({ x: f.x * size.w - f.s / 2, y: f.y * size.h - f.s / 2, w: f.s, h: f.s });
+        }
+        if (boxes.length > 0) Object.assign(zoneOut, placeZoneLabels(boxes, blocks));
+    }
     // ---- raider names (lib/raidplan/board/nameLabels.ts, docs/raidplan/stage3d.md "Namen"): with few names only the viewer, the raiders his
     // tasks link him to, the single selection and the lit / focused actors carry a plate; every plate takes the first free side of its disc
     // (above, below, right, left) that covers no boss, add, figure plate, zone label, group badge or other plate - else it only shows on hover;
@@ -703,7 +733,8 @@ export default function PlanBoard({
         }
         for (const z of zones) {
             const label = z.hidden || z.type === "role" ? "" : zoneBoardLabel(z);
-            if (label) obstacles.push({ x: sx(z.x) + 6, y: sy(z.y) + 4, w: plateWidth(label, 11.5, Math.max(20, z.w * size.w - 12)) + 14, h: 17 });
+            if (zoneOut[z.id]) obstacles.push(zoneOut[z.id].rect);
+            else if (label) obstacles.push({ x: sx(z.x) + 6, y: sy(z.y) + 4, w: plateWidth(label, 11.5, Math.max(20, z.w * size.w - 12)) + 14, h: 17 });
         }
         // the corner grips of a multi-selection (drawn over everything): a plate never hides under one
         if (editable && onMultiScale && multiBox && multi.length > 1) {
@@ -783,8 +814,9 @@ export default function PlanBoard({
                         aria-label={`${t(`raidBoard.zone.${z.type}`)}: ${name}`}
                         {...handlers("zone", z.id)}
                     >
+                        {z.shape === "cone" && <svg className="rp-cone" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={conePath(z.arcSpan ?? 90, z.rotation ?? 0)} /></svg>}
                         {area === "arc" && zw > 0 && <svg className="rp-arc" viewBox={`0 0 ${zw} ${zh}`} aria-hidden="true"><path className="rp-arc-band" d={arcPath(zw, zh, arcSpanOf(z), arcWidthOf(z))} /></svg>}
-                        {z.type === "role" ? null : <span className={`rp-zone-label${zoneLabel ? "" : " is-glyph"}`}><span aria-hidden="true">{ZONE_GLYPHS[z.type]}</span>{zoneLabel ? ` ${zoneLabel}` : ""}</span>}
+                        {z.type === "role" || zoneOut[z.id] ? null : zoneLabelOf(z, zoneLabel)}
                     </div>
                 );
             })}
@@ -1139,10 +1171,16 @@ export default function PlanBoard({
                     key={`grips-${z.id}`} className="rp-zone-grips" data-obj={`zone:${z.id}`}
                     style={{ "--rp-x": `${z.x * 100}%`, "--rp-y": `${z.y * 100}%`, "--rp-w": `${z.w * 100}%`, "--rp-h": `${z.h * 100}%`, ...(z.type === "role" && z.rotation ? { transform: `rotate(${z.rotation}deg)` } : {}) } as CSSProperties}
                 >
-                    {z.type === "role" && <span className="rp-handle rp-h-zrot" data-handle="rot" onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, "zone", z.id, "rot"); }} />}
+                    {(z.type === "role" || z.shape === "cone") && <span className="rp-handle rp-h-zrot" data-handle="rot" onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, "zone", z.id, "rot"); }} />}
                     {(["nw", "ne", "sw", "se", "n", "e", "s", "w"] as Handle[]).map((c) => (
                         <span key={c} className={`rp-handle rp-h-${c}`} data-handle={c} onPointerDown={(e) => { e.stopPropagation(); onObjectDown!(e, "zone", z.id, c); }} />
                     ))}
+                </div>
+            ))}
+            {/* the size of a selected area in yards, under it (docs/raidplan/abilities.md): upright and in screen size like the plates */}
+            {editable && zones.filter((z) => !z.hidden && z.type !== "role" && isSel("zone", z.id)).map((z) => (
+                <div key={`yd-${z.id}`} className="rp-zone-yd" style={{ "--rp-x": `${(z.x + z.w / 2) * 100}%`, "--rp-y": `${(z.y + z.h) * 100}%` } as CSSProperties}>
+                    <span>{zoneYardText(z, ar)}</span>
                 </div>
             ))}
             {/* oblique: the name plates of bosses and adds over their figures, outside .rp-stack, so no raider in front ever covers them */}
@@ -1151,13 +1189,24 @@ export default function PlanBoard({
                 const fig = canFace(i.iconKey) ? figure(i.iconKey, px, faceOf(i)) : figure("", px, 0);
                 return figPlate(`icon:${i.id}`, i.x, i.y, iconBoardLabel(i), figTop(fig, px) + auraUp(`icon:${i.id}`, px), sizeStyle(i.size, SIZE_RANGES.icon.def));
             })}
+            {/* top view: the label of an area too small for its name, outside it on its free side (zoneOut above) */}
+            {zones.filter((z) => zoneOut[z.id]).map((z) => {
+                const side = zoneOut[z.id].side;
+                const ax = side === "right" ? z.x + z.w : side === "left" ? z.x : z.x + z.w / 2;
+                const ay = side === "above" ? z.y : side === "below" ? z.y + z.h : z.y + z.h / 2;
+                return (
+                    <div key={`zout:${z.id}`} data-zone-out={z.id} className={`rp-zoneout is-${side}`} aria-hidden="true" style={{ "--rp-x": `${ax * 100}%`, "--rp-y": `${ay * 100}%` } as CSSProperties}>
+                        {zoneLabelOf(z, zoneBoardLabel(z))}
+                    </div>
+                );
+            })}
             {/* oblique: an area's label stands upright at its corner, over every figure (a treant standing in "Frostfalle" never hides
                 the word); the flat label inside the area is hidden then (stage3d.css) */}
             {tilt && size.w > 0 && zones.filter((z) => !z.hidden && z.type !== "role").map((z) => {
                 const zoneLabel = zoneBoardLabel(z);
                 return (
-                    <div key={`zplate:${z.id}`} className="rp-zoneplate" aria-hidden="true" style={{ "--rp-x": `${z.x * 100}%`, "--rp-y": `${z.y * 100}%`, "--rp-mw": `${Math.max(20, Math.round(z.w * size.w - 12))}px` } as CSSProperties}>
-                        <span className={`rp-zone-label${zoneLabel ? "" : " is-glyph"}`}><span aria-hidden="true">{ZONE_GLYPHS[z.type]}</span>{zoneLabel ? ` ${zoneLabel}` : ""}</span>
+                    <div key={`zplate:${z.id}`} className="rp-zoneplate" aria-hidden="true" style={{ "--rp-x": `${z.x * 100}%`, "--rp-y": `${z.y * 100}%` } as CSSProperties}>
+                        {zoneLabelOf(z, zoneLabel)}
                     </div>
                 );
             })}

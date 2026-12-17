@@ -53,10 +53,10 @@ function publicVersion(versionId) {
     return { id: versionId, color, custom };
 }
 
-/** The catalog a plan of a version gets: no mobs and no spells while "Raidplan-Katalog" is off for it (#761). */
+/** The catalog a plan of a version gets: no mobs, no spells and no boss abilities while "Raidplan-Katalog" is off for it (#761). */
 function catalogFor(versionId) {
     const view = catalogStore.catalogView(versionId);
-    return catalogEnabled(versionId) ? view : { ...view, mobs: [], spells: [] };
+    return catalogEnabled(versionId) ? view : { ...view, mobs: [], spells: [], abilities: [] };
 }
 const raiderProfiles = require("../../stores/roster/raiderProfileStore");
 const characterKey = raiderProfiles.characterKey;

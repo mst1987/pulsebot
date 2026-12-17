@@ -234,6 +234,7 @@ export default function BoardWorkspace({
         if (spec.type === "slot") return t(`raidBoard.slot.kind.${spec.kind}`);
         if (spec.type === "zone") return spec.zoneType === "role" ? t(`raidBoard.roleGroup.${spec.role || "melee"}`) : t(`raidBoard.zone.${spec.zoneType}`);
         if (spec.type === "line") return t(`raidBoard.line.${spec.kind}`);
+        if (spec.type === "ability") return spec.ability.name;
         return t("raidBoard.tool.text");
     };
 
@@ -245,9 +246,11 @@ export default function BoardWorkspace({
             setSelected({ kind: "slot", id: spec.slotId });
             return;
         }
-        const r = insertObject(boardNow.current, spec, at);
+        // with the tank rows' mobs on it: a boss ability goes round the boss they put there (abilities.ts bossPoint)
+        const r = insertObject(withAuto(boardNow.current), spec, at, tf.aspect);
         if (r.blocked) { blocked(r.blocked); return; }
-        edit(() => r.board);
+        const next = noAuto(r.board);
+        edit(() => next);
         setSelected(r.sel);
         setTab("props");
     };
@@ -428,7 +431,7 @@ export default function BoardWorkspace({
                         onTrayDown={(e, userId) => startDrag(e, "tray", userId)} panelRef={panelRef} tab={tab} setTab={setTab}
                         board={board} edit={edit} editAll={editAll || edit} withAuto={withAuto} noAuto={noAuto} boardPx={boardPx} players={players}
                         selected={selected} setSelected={setSelected} multi={multi} auto={auto} rows={filledRows} focusGroup={focusGroup} setFocusGroup={setFocusGroup}
-                        onLayerSelect={onLayerSelect} tanks={tanks} mapRows={mapRows} onMapsChanged={onMapsChanged}
+                        onLayerSelect={onLayerSelect} tanks={tanks} mapRows={mapRows} onMapsChanged={onMapsChanged} abilities={catalog?.abilities} tilt={tilted}
                     />
                 )}
             </div>

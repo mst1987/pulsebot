@@ -214,6 +214,15 @@ img.rp-portrait-crop { object-fit: cover; object-position: 50% 18%; }
 .rp-autofollow.is-on { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
 /* inside the raid window without a readable log: shown, greyed, inert — its tooltip says what is missing */
 .rp-autofollow.is-waiting { opacity: .6; cursor: help; border-style: dashed; }
+/* the abilities of the boss in the Encounter group: the icon with a line in its zone colour below (danger / safe / tool), an icon-only one without */
+.rp-pal-sub { margin: 6px 0 0; font-size: var(--fs-label); }
+.rp-pal-ab { display: inline-flex; padding-bottom: 2px; border-bottom: 3px solid var(--rp-sw); border-radius: 6px; }
+.rp-pal-ab.is-icon { border-bottom-color: transparent; }
+
+/* a boss ability's size in the inspector (components/raidplan/editor/inspector/AbilityFields.tsx) */
+.rp-ab-fields { display: grid; gap: 8px; }
+.rp-ab-fields .rp-field { gap: 4px; }
+.rp-ab-note { font-size: .8em; }
 
 /* Section import confirmation (SectionTransfer): what the file replaces, foreign-file warnings, dropped catalog entries */
 .rp-transfer-confirm p { margin: 0 0 8px; }

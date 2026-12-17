@@ -315,6 +315,30 @@ const taskRow = (id: string, type: string, assignees: string[], extra: Record<st
     id, type, title: "", spell: null, assignees, targets: [], note: "", suggested: false, preferredClasses: [], allowOthers: false, ...extra,
 }) as RaidplanBoard["assignments"][number];
 
+// A boss area from the palette lands on the boss the tank row draws by itself (board.autoAt is only known to the workspace)
+describe("BoardWorkspace: a boss ability from the palette", () => {
+    it("puts a boss circle on the boss token the board shows, where it was moved to", () => {
+        const height = window.innerHeight;
+        window.innerHeight = 1200; // the palette opens by itself on a tall window
+        try {
+            const catalog = {
+                mobs: [], spells: [],
+                abilities: [{ id: "d:b-pulse", name: "Pulse", spells: [1], shape: "circle-boss", radius: 10, length: null, angle: null, duration: null, action: "spread", icon: "spell_holy_holybolt", bossKey: "b1" }],
+            } as unknown as Catalog;
+            const tanks = [{ ...ROSTER[0], role: "tank" as const }];
+            const boss = { kind: "mob", ref: "b:ssc/hydross", name: "Hydross", icon: "" };
+            const view = setup({ zones: [], assignments: [taskRow("r1", "tank", ["user:u1"], { targets: [boss] })], autoPos: { "m:b:ssc/hydross#1": { x: 0.7, y: 0.4 } } }, true, tanks, catalog);
+            expect(view.obj("auto:m:b:ssc/hydross#1")).not.toBeNull();
+            fireEvent.keyDown(screen.getByRole("button", { name: /^Pulse/ }), { key: "Enter" });
+            const z = view.save().zones[0];
+            expect(z.x + z.w / 2).toBeCloseTo(0.7, 2);
+            expect(z.y + z.h / 2).toBeCloseTo(0.4, 2);
+            // the transient positions never reach the save
+            expect(view.save().autoAt).toBeUndefined();
+        } finally { window.innerHeight = height; }
+    });
+});
+
 describe("BoardWorkspace: a task row on the map", () => {
     it("puts the raiders of a kick row on the map, drags one, and the row deleted takes them along", () => {
         const { obj, save, container } = setup({ zones: [], assignments: [taskRow("k1", "kick", ["user:u1", "user:u2"])] }, true, ROSTER);

@@ -20,6 +20,9 @@
 //                                          group ("Melees", "Ranged" ...: role, count, showNames; shape also "cluster"),
 //                                          never resolved into players; its area drawn "calm" or as an "arc"
 //                                          (areaStyle, arcSpan 30..360, arcWidth 0.1..0.8, #559)
+//   zones may also be a boss ability from the catalog (docs/raidplan/abilities.md): ability (its catalog id d:<slug>), icon (a WoW
+//                                          icon name), and as a cone (shape "cone", never a role group) rotation 0..359 (0 = up) and
+//                                          arcSpan 15..360 (its opening in degrees)
 //   icons also carry arrowScale (0.25..3, the facing wedge), arrowHidden, arrowColor, arrowOpacity - only when set
 //   lines    [{ id, kind, x1, y1, x2, y2, color, width, ... }]   arrows and plain lines
 //   texts    [{ id, text, x, y, color, size, ... }]              free text on the board
@@ -124,6 +127,10 @@ function cleanGroupStyles(colors, marks) {
 const MARKS = ["skull", "cross", "square", "moon", "triangle", "diamond", "circle", "star"];
 const ZONE_TYPES = ["danger", "healthy", "neutral", "custom", "role"];
 const ZONE_SHAPES = ["rect", "ellipse"];
+// a boss ability zone (docs/raidplan/abilities.md): its catalog id and its WoW icon name
+const ABILITY_ID = /^d:[a-z0-9-]{1,70}$/;
+const ABILITY_ICON = /^[a-z0-9_'-]{2,64}$/;
+const CONE_SPAN = { min: 15, max: 360, def: 90 };
 // Preset colours per zone type: what a new zone starts with, free to be overridden.
 const ZONE_COLORS = { danger: "#ef4444", healthy: "#22c55e", neutral: "#60a5fa", custom: "#a78bfa", role: "#f97316" };
 // where a role group's label stands: inside it, or outside on one side
@@ -335,6 +342,22 @@ function cleanAreaStyle(o, role) {
     };
 }
 
+/**
+ * A boss ability on a zone (docs/raidplan/abilities.md): its catalog id and WoW icon name, only when valid; a cone also keeps where it points
+ * (0..359, 0 = up) and its opening in whole degrees (15 .. 360, default 90).
+ */
+function cleanAbility(o) {
+    const out = {};
+    if (ABILITY_ID.test(str(o.ability))) out.ability = str(o.ability);
+    if (ABILITY_ICON.test(str(o.icon))) out.icon = str(o.icon);
+    if (o.shape === "cone") {
+        const span = Number(o.arcSpan);
+        out.rotation = normAngle(o.rotation);
+        out.arcSpan = Number.isFinite(span) && span > 0 ? Math.max(CONE_SPAN.min, Math.min(CONE_SPAN.max, Math.round(span))) : CONE_SPAN.def;
+    }
+    return out;
+}
+
 /** One zone: an area (danger, healthy, ...) or a role group; it always stays inside the board. */
 function cleanZone(z, ids) {
     const o = objectOf(z);
@@ -345,7 +368,7 @@ function cleanZone(z, ids) {
     return {
         id: cleanId(o.id, ids),
         // a role group may also be a cluster of role icons instead of an area
-        shape: ZONE_SHAPES.includes(o.shape) || (type === "role" && o.shape === "cluster") ? o.shape : type === "role" ? "ellipse" : "rect",
+        shape: ZONE_SHAPES.includes(o.shape) || (type === "role" && o.shape === "cluster") || (type !== "role" && o.shape === "cone") ? o.shape : type === "role" ? "ellipse" : "rect",
         type,
         label: str(o.label).slice(0, LIMITS.label),
         color: cleanColor(o.color, type === "role" ? ROLE_COLORS[role] : ZONE_COLORS[type]),
@@ -355,6 +378,7 @@ function cleanZone(z, ids) {
             // above / below / left / right of the zone (upright also when the zone is turned) - docs/raidplan.md, "Role groups"
             iconScale: Number.isFinite(Number(o.iconScale)) && Number(o.iconScale) > 0 ? Math.max(0.25, Math.min(3, Math.round(Number(o.iconScale) * 100) / 100)) : 1,
             labelPos: ROLE_LABEL_POS.includes(o.labelPos) ? o.labelPos : "in", ...cleanAreaStyle(o, role) } : {}),
+        ...(type !== "role" ? cleanAbility(o) : {}),
         ...common(o, 0.3),
         w: round4(w), h: round4(h),
         x: round4(Math.min(clamp01(Number(o.x)), 1 - w)),

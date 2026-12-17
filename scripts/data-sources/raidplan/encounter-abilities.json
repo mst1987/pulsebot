@@ -1,0 +1,4033 @@
+{
+  "forever-hyjal/bandalar-summit-guardian": {
+    "wclEncounter": 3337,
+    "abilities": [
+      {
+        "name": "Wild Slash",
+        "spells": [
+          1250494
+        ],
+        "shape": "cone",
+        "radius": 15,
+        "length": 15,
+        "angle": null,
+        "duration": null,
+        "action": "tank",
+        "icon": "inv_sword_1h_nature_d_01",
+        "note": "15 yd Frontkegel (wago r=15, Ziel-Typ 24 = Kegel), ca. 5310 Natur, 1 s Cast, alle 20 s. Kegelwinkel in keiner Quelle.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/bandalar",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1250494",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1250494"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Force of Nature",
+        "spells": [
+          1250316
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": 10,
+        "action": "tank",
+        "icon": "spell_nature_naturesblessing",
+        "note": "10 s Kanal, ca. 7 Treants a ca. 28000 HP; Off-Tank sammelt sie bei den Nahkaempfern, Raid spaltet. Kein Flaechenschaden in der Quelle genannt.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/bandalar",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1250316",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1250316"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1250316",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1250316"
+        ]
+      },
+      {
+        "name": "Entangling Roots",
+        "spells": [
+          1250381
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": 9,
+        "action": "dispel",
+        "icon": "spell_nature_stranglevines",
+        "note": "bis 5 Spieler 9 s gewurzelt, Magie. Spieler mit Heaven's Wrath zuerst dispellen.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/bandalar",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1250381",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1250381"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1250381",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1250381"
+        ]
+      },
+      {
+        "name": "Heaven's Wrath",
+        "spells": [
+          1250387,
+          1250396
+        ],
+        "shape": "circle-target",
+        "radius": 10,
+        "length": null,
+        "angle": null,
+        "duration": 6,
+        "action": "run-out",
+        "icon": "ability_vehicle_electrocharge",
+        "note": "Markierung 6 s, Explosion nach ca. 5 s: 2980 Natur an Ziel und alle Verbuendeten im 10 yd (Spell 1250396: wago r=10, Tooltip \"10 yds\"). Nicht dispellbar. 3 Spieler.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/bandalar",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1250387",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1250396",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1250387"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1250387",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1250396"
+        ]
+      },
+      {
+        "name": "Thorns Aura",
+        "spells": [
+          1330887
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_nature_thorns",
+        "note": "Aura auf dem Boss, ca. 145 Natur pro Nahkampfschlag.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/bandalar",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1330887",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1330887",
+          "https://www.foreverdb.net/data/spells/7.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/bandalar"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1330887",
+          "https://www.foreverdb.net/data/spells/7.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/bandalar"
+        ]
+      }
+    ]
+  },
+  "forever-hyjal/old-gloomlurker": {
+    "wclEncounter": 3338,
+    "abilities": [
+      {
+        "name": "Gruesome Wail",
+        "spells": [
+          1271848
+        ],
+        "shape": "circle-boss",
+        "radius": 30,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_shadow_deathscream",
+        "note": "30 yd, ca. 1300 Physisch, alle 16-20 s.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/old-gloomlurker",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1271848",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1271848"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1271848",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1271848"
+        ]
+      },
+      {
+        "name": "Writhing Agony",
+        "spells": [
+          1271867
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_warlock_soulburn",
+        "note": "ca. 328 Natur alle 2 s raidweit, solange ein Horror lebt.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/old-gloomlurker",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1271867",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1271867",
+          "https://www.foreverdb.net/data/spells/59.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/old-gloomlurker"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1271867",
+          "https://www.foreverdb.net/data/spells/59.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/old-gloomlurker"
+        ]
+      },
+      {
+        "name": "Beseech the Mists",
+        "spells": [
+          1315307
+        ],
+        "shape": "other",
+        "radius": 50,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "ability_vanish",
+        "note": "Horror binnen 50 yd (wago 50).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/old-gloomlurker",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1315307",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1315307"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1315307",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1315307"
+        ]
+      },
+      {
+        "name": "Renewing Fog",
+        "spells": [
+          1289927
+        ],
+        "shape": "circle-boss",
+        "radius": 30,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "ability_monk_renewingmists",
+        "note": "heilt den Horror, solange der Boss binnen 30 yd ist (Radius nur Text).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/old-gloomlurker",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1289927",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1289927"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Mournful Blow",
+        "spells": [
+          1306438
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "ability_kick",
+        "note": "Rueckstoss alle ca. 35 s.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/old-gloomlurker",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1306438",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1306438",
+          "https://www.foreverdb.net/data/spells/6.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/old-gloomlurker"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1306438",
+          "https://www.foreverdb.net/data/spells/6.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/old-gloomlurker"
+        ]
+      }
+    ]
+  },
+  "forever-hyjal/time-lost-battalion": {
+    "wclEncounter": 3339,
+    "abilities": [
+      {
+        "name": "Chaotic Attack",
+        "spells": [
+          1294592
+        ],
+        "shape": "circle-target",
+        "radius": 10,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "creatureportrait_infernal_ball_02",
+        "note": "10 yd, ca. 1406 Chaos (wago 5 und 10).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/time-lost-battalion",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1294592",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1294592"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1294592",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1294592"
+        ]
+      },
+      {
+        "name": "Boulder Toss",
+        "spells": [
+          1291088
+        ],
+        "shape": "line",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "inv_stone_14",
+        "note": "Linie, ueber 5000 Schaden. Id-Split 1291088/1291080.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/time-lost-battalion",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1291088",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1291088"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Avalanche Wave",
+        "spells": [
+          1291107
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "spell_shaman_earthquake",
+        "note": "Welle (Radius wago 100 = ungenau).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/time-lost-battalion",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1291107",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1291107",
+          "https://www.foreverdb.net/data/spells/35.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/time-lost-battalion"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1291107",
+          "https://www.foreverdb.net/data/spells/35.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/time-lost-battalion"
+        ]
+      },
+      {
+        "name": "Prismatic Aegis",
+        "spells": [
+          1291149
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_arcane_arcaneresilience",
+        "note": "100k Schild, trifft Ziel und Nachbarn.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/time-lost-battalion",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1291149",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1291149",
+          "https://www.foreverdb.net/data/spells/13.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1291149",
+          "https://www.foreverdb.net/data/spells/13.json"
+        ]
+      },
+      {
+        "name": "Arcane Bloom",
+        "spells": [
+          1291383
+        ],
+        "shape": "puddle",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": 60,
+        "action": "dispel",
+        "icon": "spell_arcane_invocation",
+        "note": "binnen 5 s dispellen, sonst ca. 3000 Explosion und Pfuetze 60 s ca. 650/s. Id-Split mit 1313330.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/time-lost-battalion",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1291383",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1291383"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Fel Kindling",
+        "spells": [
+          1290729
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": 20,
+        "action": "other",
+        "icon": "spell_fire_felimmolation",
+        "note": "5 Spieler, 20 s.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/time-lost-battalion",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1290729",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1290729",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/time-lost-battalion"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1290729",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/time-lost-battalion"
+        ]
+      },
+      {
+        "name": "Metamorphosis",
+        "spells": [
+          1291019
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": 20,
+        "action": "other",
+        "icon": "spell_shadow_shadowform",
+        "note": "20 s.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/time-lost-battalion",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1291019",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1291019",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/time-lost-battalion"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1291019",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/time-lost-battalion"
+        ]
+      },
+      {
+        "name": "Phasic Rend",
+        "spells": [
+          1291146
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "tank",
+        "icon": "inv_jewelcrafting_90_reagent_purple",
+        "note": "Tank-Debuff.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/time-lost-battalion",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1291146",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1291146",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/time-lost-battalion"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1291146",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/time-lost-battalion"
+        ]
+      },
+      {
+        "name": "Chaos Brand (Feuer unter Tank)",
+        "spells": [],
+        "shape": "puddle",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "run-out",
+        "icon": null,
+        "note": "ohne eigene Id; Feuer unter dem Tank.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/time-lost-battalion"
+        ],
+        "confirmed": false
+      }
+    ]
+  },
+  "forever-hyjal/sylvestris-dusksong": {
+    "wclEncounter": 3340,
+    "abilities": [
+      {
+        "name": "Ricochet",
+        "spells": [
+          1272758
+        ],
+        "shape": "aura-player",
+        "radius": 10,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "spread",
+        "icon": "inv_ability_darkrangerhunter_blackarrow",
+        "note": "bis 20 Spruenge, 10 yd Abstand.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/sylvestris-dusksong",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1272758",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1272758"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Storm Leap",
+        "spells": [
+          1272962
+        ],
+        "shape": "circle-target",
+        "radius": 10,
+        "length": null,
+        "angle": null,
+        "duration": 10,
+        "action": "run-out",
+        "icon": "ability_thunderking_thunderstruck",
+        "note": "10 yd, 30 % Verlangsamung 10 s (wago r=10).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/sylvestris-dusksong",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1272962",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1272962"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1272962",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1272962"
+        ]
+      },
+      {
+        "name": "Lightning Aura",
+        "spells": [
+          1307007,
+          1307008
+        ],
+        "shape": "aura-player",
+        "radius": 10,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_nature_lightning",
+        "note": "10 yd, ca. 190 Natur je 2,5 s. Treffer-Spell 1307008 (r=10, foreverdb + Method 'within 10 yards'); 1307007 ist die Aura.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/sylvestris-dusksong",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1307007",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1307007",
+          "https://www.foreverdb.net/data/spells/63.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/sylvestris-dusksong"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1307007",
+          "https://www.foreverdb.net/data/spells/63.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/sylvestris-dusksong"
+        ]
+      },
+      {
+        "name": "Rain of Arrows",
+        "spells": [
+          1272606
+        ],
+        "shape": "puddle",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "run-out",
+        "icon": "inv_ammo_arrow_01",
+        "note": "ca. 2000/s.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/sylvestris-dusksong",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1272606",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1272606",
+          "https://www.foreverdb.net/data/spells/30.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/sylvestris-dusksong"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1272606",
+          "https://www.foreverdb.net/data/spells/30.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/sylvestris-dusksong"
+        ]
+      },
+      {
+        "name": "Charged Shot",
+        "spells": [
+          1272771
+        ],
+        "shape": "other",
+        "radius": 10,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "ability_hunter_zenarchery",
+        "note": "Rueckstoss ca. 10 yd.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/sylvestris-dusksong",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1272771",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1272771"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Ruination",
+        "spells": [
+          1272973
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": 10,
+        "action": "other",
+        "icon": "ability_creature_cursed_03",
+        "note": "Fluch auf 8 Spieler, 10 s.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/sylvestris-dusksong",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1272973",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1272973",
+          "https://www.foreverdb.net/data/spells/13.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/sylvestris-dusksong"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1272973",
+          "https://www.foreverdb.net/data/spells/13.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/sylvestris-dusksong"
+        ]
+      },
+      {
+        "name": "Rupture",
+        "spells": [
+          1272982
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "ability_druid_ravage",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/sylvestris-dusksong",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1272982",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1272982",
+          "https://www.foreverdb.net/data/spells/22.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/sylvestris-dusksong"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1272982",
+          "https://www.foreverdb.net/data/spells/22.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/sylvestris-dusksong"
+        ]
+      },
+      {
+        "name": "Elune's Grace",
+        "spells": [
+          1272794
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_holy_elunesgrace",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/sylvestris-dusksong",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1272794",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1272794",
+          "https://www.foreverdb.net/data/spells/26.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/sylvestris-dusksong"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1272794",
+          "https://www.foreverdb.net/data/spells/26.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/sylvestris-dusksong"
+        ]
+      },
+      {
+        "name": "Shoot",
+        "spells": [
+          1272941
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "tank",
+        "icon": "ability_marksmanship",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/sylvestris-dusksong",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1272941",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1272941",
+          "https://www.foreverdb.net/data/spells/45.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1272941",
+          "https://www.foreverdb.net/data/spells/45.json"
+        ]
+      }
+    ]
+  },
+  "forever-hyjal/anara-chillwind": {
+    "wclEncounter": 3341,
+    "abilities": [
+      {
+        "name": "Lunar Venting",
+        "spells": [
+          1271100
+        ],
+        "shape": "circle-boss",
+        "radius": 20,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "run-out",
+        "icon": "spell_nature_wispsplode",
+        "note": "20 yd, alle 4 s (wago 20).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/anara-chillwind",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1271100",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1271100"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1271100",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1271100"
+        ]
+      },
+      {
+        "name": "Umbral Venting",
+        "spells": [
+          1271047
+        ],
+        "shape": "circle-boss",
+        "radius": 20,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "run-out",
+        "icon": "ability_warlock_shadowfurytga",
+        "note": "20 yd (wago 20).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/anara-chillwind",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1271047",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1271047"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1271047",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1271047"
+        ]
+      },
+      {
+        "name": "Lunar Fire",
+        "spells": [
+          1270650
+        ],
+        "shape": "circle-boss",
+        "radius": 20,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "run-out",
+        "icon": "spell_nature_starfall",
+        "note": "Schub ca. 3000-3300 binnen 20 yd (Radius nur Text).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/anara-chillwind",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1270650",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1270650"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Lunar Mark",
+        "spells": [
+          1271351
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_nature_moonglow",
+        "note": "5 Spieler; hinterlaesst Collapsing Star, 10 % Verlangsamung.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/anara-chillwind",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1271351",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1271351",
+          "https://www.foreverdb.net/data/spells/55.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/anara-chillwind"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1271351",
+          "https://www.foreverdb.net/data/spells/55.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/anara-chillwind"
+        ]
+      },
+      {
+        "name": "Umbral Mark",
+        "spells": [
+          1271352
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "artifactability_balancedruid_newmoon",
+        "note": "3 Spieler; hinterlaesst ein schwarzes Loch.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/anara-chillwind",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1271352",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1271352",
+          "https://www.foreverdb.net/data/spells/56.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/anara-chillwind"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1271352",
+          "https://www.foreverdb.net/data/spells/56.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/anara-chillwind"
+        ]
+      },
+      {
+        "name": "Starfall",
+        "spells": [
+          1286114
+        ],
+        "shape": "circle-target",
+        "radius": 3,
+        "length": null,
+        "angle": null,
+        "duration": 3,
+        "action": "dodge",
+        "icon": "ability_druid_starfall",
+        "note": "landet ca. 3 s spaeter, 3 yd, ca. 3000.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/anara-chillwind",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1286114",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1286114",
+          "https://www.foreverdb.net/data/spells/34.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/anara-chillwind"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1286114",
+          "https://www.foreverdb.net/data/spells/34.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/anara-chillwind"
+        ]
+      },
+      {
+        "name": "Lunar Cascade",
+        "spells": [
+          1288388
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_arcane_starfire",
+        "note": "3 Rueckstoesse ca. 1500.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/anara-chillwind",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1288388",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1288388",
+          "https://www.foreverdb.net/data/spells/4.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/anara-chillwind"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1288388",
+          "https://www.foreverdb.net/data/spells/4.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/anara-chillwind"
+        ]
+      },
+      {
+        "name": "Singularity",
+        "spells": [
+          1293989
+        ],
+        "shape": "circle-boss",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": 15,
+        "action": "other",
+        "icon": "ability_priest_cascade_shadow",
+        "note": "15 s Sog.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/anara-chillwind",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1293989",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1293989",
+          "https://www.foreverdb.net/data/spells/37.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1293989",
+          "https://www.foreverdb.net/data/spells/37.json"
+        ]
+      }
+    ]
+  },
+  "forever-hyjal/elder-minderel": {
+    "wclEncounter": 3342,
+    "abilities": [
+      {
+        "name": "Lunar Rage",
+        "spells": [
+          1306794
+        ],
+        "shape": "circle-target",
+        "radius": 12,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "run-out",
+        "icon": "inv_ability_eluneschosendruid_boundlessmoonlight",
+        "note": "12 yd (wago 12), ca. 2655, danach ca. 2000/s.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/elder-minderel",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1306794",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1306794"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1306794",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1306794"
+        ]
+      },
+      {
+        "name": "Lucent Beam",
+        "spells": [
+          1300821
+        ],
+        "shape": "line",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "ability_druid_cresentburn",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/elder-minderel",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1300821",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1300821",
+          "https://www.foreverdb.net/data/spells/21.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/elder-minderel"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1300821",
+          "https://www.foreverdb.net/data/spells/21.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/elder-minderel"
+        ]
+      },
+      {
+        "name": "Moonfire",
+        "spells": [
+          1331079
+        ],
+        "shape": "circle-target",
+        "radius": 3,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "spell_nature_starfall",
+        "note": "3 yd lila Kreis (Text).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/elder-minderel",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1331079",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1331079"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Glaive",
+        "spells": [
+          1288471
+        ],
+        "shape": "line",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "ability_upgrademoonglaive",
+        "note": "Abpraller.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/elder-minderel",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1288471",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1288471",
+          "https://www.foreverdb.net/data/spells/23.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/elder-minderel"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1288471",
+          "https://www.foreverdb.net/data/spells/23.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/elder-minderel"
+        ]
+      },
+      {
+        "name": "Crystallize",
+        "spells": [
+          1293889
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": 10,
+        "action": "other",
+        "icon": "spell_frost_ice-shards",
+        "note": "10 s.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/elder-minderel",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1293889",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1293889",
+          "https://www.foreverdb.net/data/spells/1.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/elder-minderel"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1293889",
+          "https://www.foreverdb.net/data/spells/1.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/elder-minderel"
+        ]
+      },
+      {
+        "name": "Strength of the Moon",
+        "spells": [
+          1288479
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "inv_staff_01",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/elder-minderel",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1288479",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1288479",
+          "https://www.foreverdb.net/data/spells/31.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1288479",
+          "https://www.foreverdb.net/data/spells/31.json"
+        ]
+      },
+      {
+        "name": "Bloom",
+        "spells": [
+          1288559
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_nature_nullifypoison",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/elder-minderel",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1288559",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1288559",
+          "https://www.foreverdb.net/data/spells/47.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/elder-minderel"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1288559",
+          "https://www.foreverdb.net/data/spells/47.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/elder-minderel"
+        ]
+      },
+      {
+        "name": "Cyclone",
+        "spells": [],
+        "shape": "line",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": 6,
+        "action": "dodge",
+        "icon": null,
+        "note": "Linie hin und zurueck, 6 s Betaeubung, keine Spell-Id.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/elder-minderel"
+        ],
+        "confirmed": false
+      }
+    ]
+  },
+  "forever-hyjal/tracker-stillwind": {
+    "wclEncounter": 3343,
+    "abilities": [
+      {
+        "name": "Burning Blade",
+        "spells": [
+          1294269
+        ],
+        "shape": "circle-target",
+        "radius": 5,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_fire_flametounge",
+        "note": "5 yd um den Tank (wago 5).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/tracker-stillwind",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1294269",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1294269"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1294269",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1294269"
+        ]
+      },
+      {
+        "name": "Multi-Shot",
+        "spells": [
+          1288961
+        ],
+        "shape": "cone",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": 4,
+        "action": "dodge",
+        "icon": "inv_111_hunter_ability_doubleknock",
+        "note": "Kegel, 4 s Kanal; Kegelwinkel unbekannt.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/tracker-stillwind",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1288961",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1288961",
+          "https://www.foreverdb.net/data/spells/1.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/tracker-stillwind"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1288961",
+          "https://www.foreverdb.net/data/spells/1.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/tracker-stillwind"
+        ]
+      },
+      {
+        "name": "Freezing Arrow",
+        "spells": [
+          1288850
+        ],
+        "shape": "circle-target",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": 3,
+        "action": "run-out",
+        "icon": "spell_hunter_exoticmunitions_frozen",
+        "note": "Ring unter Spieler, binnen 3 s raus; Eis mit 35 % Verlangsamung.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/tracker-stillwind",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1288850",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1288850",
+          "https://www.foreverdb.net/data/spells/18.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1288850",
+          "https://www.foreverdb.net/data/spells/18.json"
+        ]
+      },
+      {
+        "name": "Freezing Trap",
+        "spells": [
+          1294353
+        ],
+        "shape": "circle-target",
+        "radius": 3,
+        "length": null,
+        "angle": null,
+        "duration": 6,
+        "action": "run-out",
+        "icon": "spell_frost_glacier",
+        "note": "6 s Einfrieren (wago r=3).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/tracker-stillwind",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1294353",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1294353"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1294353",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1294353"
+        ]
+      },
+      {
+        "name": "Serrated Barb",
+        "spells": [
+          1287976
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "tank",
+        "icon": "ability_hunter_barbedshot",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/tracker-stillwind",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1287976",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1287976",
+          "https://www.foreverdb.net/data/spells/40.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/tracker-stillwind"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1287976",
+          "https://www.foreverdb.net/data/spells/40.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/tracker-stillwind"
+        ]
+      },
+      {
+        "name": "Biting Chill",
+        "spells": [
+          1289375
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "tank",
+        "icon": "spell_frost_arcticwinds",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/tracker-stillwind",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1289375",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1289375",
+          "https://www.foreverdb.net/data/spells/31.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/tracker-stillwind"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1289375",
+          "https://www.foreverdb.net/data/spells/31.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/tracker-stillwind"
+        ]
+      },
+      {
+        "name": "Pierce Armor",
+        "spells": [
+          1288908
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "tank",
+        "icon": "ability_warrior_riposte",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/tracker-stillwind",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1288908",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1288908",
+          "https://www.foreverdb.net/data/spells/12.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/tracker-stillwind"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1288908",
+          "https://www.foreverdb.net/data/spells/12.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/tracker-stillwind"
+        ]
+      },
+      {
+        "name": "Chilling Blade",
+        "spells": [
+          1294273
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_frost_frostbrand",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/tracker-stillwind",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1294273",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1294273",
+          "https://www.foreverdb.net/data/spells/1.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/tracker-stillwind"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1294273",
+          "https://www.foreverdb.net/data/spells/1.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/tracker-stillwind"
+        ]
+      },
+      {
+        "name": "Howling Wind",
+        "spells": [],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": null,
+        "note": "3 s Cast, Schub von N/O/W, keine Id.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/tracker-stillwind"
+        ],
+        "confirmed": false
+      }
+    ]
+  },
+  "forever-hyjal/ancient-of-decay": {
+    "wclEncounter": 3344,
+    "abilities": [
+      {
+        "name": "Rotting Breath",
+        "spells": [
+          1258572
+        ],
+        "shape": "cone",
+        "radius": 15,
+        "length": 15,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "spell_deathknight_necroticplague",
+        "note": "Frontkegel 15 yd (wago r=15, Kegel). Winkel unbekannt.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/ancient-of-decay",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1258572",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1258572"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1258572",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1258572"
+        ]
+      },
+      {
+        "name": "Spore Explosion",
+        "spells": [
+          1315458
+        ],
+        "shape": "circle-target",
+        "radius": 5,
+        "length": null,
+        "angle": null,
+        "duration": 5,
+        "action": "run-out",
+        "icon": "inv_helm_armor_fungarian_d_01_red",
+        "note": "Pilz unter jedem Spieler 5 s, ca. 3000 (wago 5).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/ancient-of-decay",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1315458",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1315458"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1315458",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1315458"
+        ]
+      },
+      {
+        "name": "Mycosis",
+        "spells": [
+          1258971
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "inv_mushroom_09",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/ancient-of-decay",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1258971",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1258971",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/ancient-of-decay"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1258971",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/ancient-of-decay"
+        ]
+      },
+      {
+        "name": "Putrid Strike",
+        "spells": [
+          1258277
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "tank",
+        "icon": "ability_smash",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/ancient-of-decay",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1258277",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1258277",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/ancient-of-decay"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1258277",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/ancient-of-decay"
+        ]
+      },
+      {
+        "name": "Spore-Scarred",
+        "spells": [
+          1258753
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "ability_creature_disease_03",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/ancient-of-decay",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1258753",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1258753",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/ancient-of-decay"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1258753",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/ancient-of-decay"
+        ]
+      },
+      {
+        "name": "Putrefaction",
+        "spells": [],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": 8,
+        "action": "other",
+        "icon": null,
+        "note": "8 s Kanal, im Uhrzeigersinn laufen; keine Id.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/ancient-of-decay"
+        ],
+        "confirmed": false
+      }
+    ]
+  },
+  "forever-hyjal/gharalis-the-abyssal": {
+    "wclEncounter": 3345,
+    "abilities": [
+      {
+        "name": "Boiling Scream",
+        "spells": [
+          1263086
+        ],
+        "shape": "circle-boss",
+        "radius": 60,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "ability_ironmaidens_corruptedblood",
+        "note": "60 yd (wago 60).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/gharalis-the-abyssal",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1263086",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1263086"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1263086",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1263086"
+        ]
+      },
+      {
+        "name": "Reeking Miasma",
+        "spells": [
+          1298627
+        ],
+        "shape": "circle-target",
+        "radius": 8,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "spread",
+        "icon": "ability_creature_poison_01",
+        "note": "8 yd, 3 Spieler (Text; wago 100 = ungenau).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/gharalis-the-abyssal",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1298627",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1298627"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Rotting Spit",
+        "spells": [
+          1263733
+        ],
+        "shape": "puddle",
+        "radius": 10,
+        "length": null,
+        "angle": null,
+        "duration": 40,
+        "action": "dodge",
+        "icon": "spell_yorsahj_bloodboil_purple",
+        "note": "10 yd je Einschlag (wago 10), Pfuetze 40 s.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/gharalis-the-abyssal",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1263733",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1263733"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1263733",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1263733"
+        ]
+      },
+      {
+        "name": "Boiling Water",
+        "spells": [
+          1328846
+        ],
+        "shape": "puddle",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "spell_yorsahj_bloodboil_blue",
+        "note": "See als Pfuetze.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/gharalis-the-abyssal",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1328846",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1328846",
+          "https://www.foreverdb.net/data/spells/14.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1328846",
+          "https://www.foreverdb.net/data/spells/14.json"
+        ]
+      },
+      {
+        "name": "Vicious Bite",
+        "spells": [
+          1263129
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "tank",
+        "icon": "ability_racial_cannibalize",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/gharalis-the-abyssal",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1263129",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1263129",
+          "https://www.foreverdb.net/data/spells/25.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/gharalis-the-abyssal"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1263129",
+          "https://www.foreverdb.net/data/spells/25.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/gharalis-the-abyssal"
+        ]
+      },
+      {
+        "name": "Piercing Wail",
+        "spells": [
+          1287735
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": 8,
+        "action": "other",
+        "icon": "spell_shadow_psychicscream",
+        "note": "8 s Betaeubung.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/gharalis-the-abyssal",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1287735",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1287735",
+          "https://www.foreverdb.net/data/spells/55.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1287735",
+          "https://www.foreverdb.net/data/spells/55.json"
+        ]
+      },
+      {
+        "name": "Unstable Possession",
+        "spells": [
+          1287664
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "ui_darkshore_warfront_horde_banshee",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/gharalis-the-abyssal",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1287664",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1287664",
+          "https://www.foreverdb.net/data/spells/48.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/gharalis-the-abyssal"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1287664",
+          "https://www.foreverdb.net/data/spells/48.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/gharalis-the-abyssal"
+        ]
+      }
+    ]
+  },
+  "forever-hyjal/kathris-the-haunted": {
+    "wclEncounter": 3346,
+    "abilities": [
+      {
+        "name": "Fractured Soul",
+        "spells": [
+          1269557
+        ],
+        "shape": "puddle",
+        "radius": 5,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "spread",
+        "icon": "inv_shadowflame_debuff",
+        "note": "Pfuetze bleibt den ganzen Kampf (wago 5); Gerissene 8 yd auseinander (Text).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/kathris-the-haunted",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269557",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1269557"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269557",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1269557"
+        ]
+      },
+      {
+        "name": "Haunt",
+        "spells": [
+          1269872
+        ],
+        "shape": "other",
+        "radius": 100,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "ability_warlock_haunt",
+        "note": "100 yd.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/kathris-the-haunted",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269872",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1269872"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Malady",
+        "spells": [
+          1270427
+        ],
+        "shape": "other",
+        "radius": 100,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "ability_rogue_envelopingshadows",
+        "note": "100 yd (wago 100).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/kathris-the-haunted",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1270427",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1270427"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1270427",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1270427"
+        ]
+      },
+      {
+        "name": "Shrouding Bolt",
+        "spells": [
+          1269404
+        ],
+        "shape": "circle-target",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_shadow_shadowbolt",
+        "note": "trifft auch 2 Spieler nahe dem Tank.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/kathris-the-haunted",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269404",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1269404",
+          "https://www.foreverdb.net/data/spells/28.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/kathris-the-haunted"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269404",
+          "https://www.foreverdb.net/data/spells/28.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/kathris-the-haunted"
+        ]
+      },
+      {
+        "name": "Aura of Fear",
+        "spells": [
+          1294620
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": 3,
+        "action": "other",
+        "icon": "spell_shadow_possession",
+        "note": "Nahkampf, 3 s Furcht.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/kathris-the-haunted",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1294620",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1294620",
+          "https://www.foreverdb.net/data/spells/28.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1294620",
+          "https://www.foreverdb.net/data/spells/28.json"
+        ]
+      },
+      {
+        "name": "Shriek",
+        "spells": [
+          1269546
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "interrupt",
+        "icon": "spell_shadow_deathsembrace",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/kathris-the-haunted",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269546",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1269546",
+          "https://www.foreverdb.net/data/spells/42.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/kathris-the-haunted"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269546",
+          "https://www.foreverdb.net/data/spells/42.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/kathris-the-haunted"
+        ]
+      },
+      {
+        "name": "Tortured Mind",
+        "spells": [
+          1289435
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_shadow_possession",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/kathris-the-haunted",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1289435",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1289435",
+          "https://www.foreverdb.net/data/spells/27.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/kathris-the-haunted"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1289435",
+          "https://www.foreverdb.net/data/spells/27.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/kathris-the-haunted"
+        ]
+      },
+      {
+        "name": "Soul Tether",
+        "spells": [
+          1270498
+        ],
+        "shape": "line",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "inv_shadowflame_orb",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/kathris-the-haunted",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1270498",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1270498",
+          "https://www.foreverdb.net/data/spells/34.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/kathris-the-haunted"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1270498",
+          "https://www.foreverdb.net/data/spells/34.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/kathris-the-haunted"
+        ]
+      },
+      {
+        "name": "Soul Vigor",
+        "spells": [
+          1270187
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "inv_shadowflame_nova",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/kathris-the-haunted",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1270187",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1270187",
+          "https://www.foreverdb.net/data/spells/43.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/kathris-the-haunted"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1270187",
+          "https://www.foreverdb.net/data/spells/43.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/kathris-the-haunted"
+        ]
+      }
+    ]
+  },
+  "forever-hyjal/council-of-thorns": {
+    "wclEncounter": 3347,
+    "abilities": [
+      {
+        "name": "Hurricane",
+        "spells": [
+          1289130
+        ],
+        "shape": "circle-target",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": 30,
+        "action": "run-out",
+        "icon": "spell_nature_cyclone",
+        "note": "30 s, 50 % Verlangsamung. Id-Split 1289129.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/council-of-thorns",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1289130",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1289130"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Mass Insect Swarm",
+        "spells": [
+          1289133
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dispel",
+        "icon": "spell_nature_insectswarm",
+        "note": "10 Spieler.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/council-of-thorns",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1289133",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1289133",
+          "https://www.foreverdb.net/data/spells/45.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/council-of-thorns"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1289133",
+          "https://www.foreverdb.net/data/spells/45.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/council-of-thorns"
+        ]
+      },
+      {
+        "name": "Maul",
+        "spells": [
+          1289144
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "tank",
+        "icon": "ability_druid_maul",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/council-of-thorns",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1289144",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1289144",
+          "https://www.foreverdb.net/data/spells/56.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/council-of-thorns"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1289144",
+          "https://www.foreverdb.net/data/spells/56.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/council-of-thorns"
+        ]
+      },
+      {
+        "name": "Moonfire",
+        "spells": [
+          1331079
+        ],
+        "shape": "circle-target",
+        "radius": 3,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "spell_nature_starfall",
+        "note": "3 yd lila Kreis (Text).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/council-of-thorns",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1331079",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1331079"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Starsurge",
+        "spells": [
+          1280472
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_arcane_invocation",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/council-of-thorns",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1280472",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1280472",
+          "https://www.foreverdb.net/data/spells/24.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/council-of-thorns"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1280472",
+          "https://www.foreverdb.net/data/spells/24.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/council-of-thorns"
+        ]
+      },
+      {
+        "name": "Arcane Wrath",
+        "spells": [
+          1280471
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_arcane_arcane03",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/council-of-thorns",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1280471",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1280471",
+          "https://www.foreverdb.net/data/spells/23.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/council-of-thorns"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1280471",
+          "https://www.foreverdb.net/data/spells/23.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/council-of-thorns"
+        ]
+      },
+      {
+        "name": "Sunfire",
+        "spells": [
+          1280669
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "inv_ability_holyfire_missile",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/council-of-thorns",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1280669",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1280669",
+          "https://www.foreverdb.net/data/spells/29.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/council-of-thorns"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1280669",
+          "https://www.foreverdb.net/data/spells/29.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/council-of-thorns"
+        ]
+      },
+      {
+        "name": "Barkskin",
+        "spells": [
+          1289128
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "interrupt",
+        "icon": "spell_nature_stoneclawtotem",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/council-of-thorns",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1289128",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1289128",
+          "https://www.foreverdb.net/data/spells/40.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/council-of-thorns"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1289128",
+          "https://www.foreverdb.net/data/spells/40.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/council-of-thorns"
+        ]
+      }
+    ]
+  },
+  "forever-hyjal/nythus-the-dreambound": {
+    "wclEncounter": 3348,
+    "abilities": [
+      {
+        "name": "Emerald Lightning",
+        "spells": [
+          1270262
+        ],
+        "shape": "aura-player",
+        "radius": 12,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "spread",
+        "icon": "ability_deathwing_grasping_tendrilsgreen",
+        "note": "12 yd Kette, Jaeger mind. 13 yd weg (Text).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/nythus-the-dreambound",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1270262",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1270262",
+          "https://www.foreverdb.net/data/spells/54.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/nythus-the-dreambound"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1270262",
+          "https://www.foreverdb.net/data/spells/54.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/nythus-the-dreambound"
+        ]
+      },
+      {
+        "name": "Crushing Brambles",
+        "spells": [
+          1271000
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_nature_stranglevines",
+        "note": "5 Spieler.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/nythus-the-dreambound",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1271000",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1271000",
+          "https://www.foreverdb.net/data/spells/24.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/nythus-the-dreambound"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1271000",
+          "https://www.foreverdb.net/data/spells/24.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/nythus-the-dreambound"
+        ]
+      },
+      {
+        "name": "Breath of Decay",
+        "spells": [
+          1315237
+        ],
+        "shape": "cone",
+        "radius": 40,
+        "length": 40,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "spell_deathknight_necroticplague",
+        "note": "wago 40; Winkel unbekannt.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/nythus-the-dreambound",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1315237",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1315237",
+          "https://www.foreverdb.net/data/spells/37.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/nythus-the-dreambound"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1315237",
+          "https://www.foreverdb.net/data/spells/37.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/nythus-the-dreambound"
+        ]
+      },
+      {
+        "name": "Unstable Dream",
+        "spells": [
+          1270643
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "spell_fire_burnoutgreen",
+        "note": "Rueckstoss.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/nythus-the-dreambound",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1270643",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1270643",
+          "https://www.foreverdb.net/data/spells/51.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/nythus-the-dreambound"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1270643",
+          "https://www.foreverdb.net/data/spells/51.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/nythus-the-dreambound"
+        ]
+      },
+      {
+        "name": "Rootbound Agony",
+        "spells": [
+          1270257
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "inv_misc_root_02",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/nythus-the-dreambound",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1270257",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1270257",
+          "https://www.foreverdb.net/data/spells/49.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1270257",
+          "https://www.foreverdb.net/data/spells/49.json"
+        ]
+      },
+      {
+        "name": "Crushing Embrace",
+        "spells": [
+          1331365
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_nature_stranglevines",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/nythus-the-dreambound",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1331365",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1331365",
+          "https://www.foreverdb.net/data/spells/37.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1331365",
+          "https://www.foreverdb.net/data/spells/37.json"
+        ]
+      },
+      {
+        "name": "Dreamless Waking",
+        "spells": [
+          1270648
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "inv_legion_faction_dreamweavers",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/nythus-the-dreambound",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1270648",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1270648",
+          "https://www.foreverdb.net/data/spells/56.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/nythus-the-dreambound"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1270648",
+          "https://www.foreverdb.net/data/spells/56.json",
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/nythus-the-dreambound"
+        ]
+      },
+      {
+        "name": "Emerald Stasis",
+        "spells": [
+          1319611
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "ability_druid_cyclone",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/nythus-the-dreambound",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1319611",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1319611",
+          "https://www.foreverdb.net/data/spells/59.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1319611",
+          "https://www.foreverdb.net/data/spells/59.json"
+        ]
+      },
+      {
+        "name": "Anguished Outburst",
+        "spells": [
+          1271091
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_nature_corrosivebreath",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/nythus-the-dreambound",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1271091",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1271091",
+          "https://www.foreverdb.net/data/spells/51.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1271091",
+          "https://www.foreverdb.net/data/spells/51.json"
+        ]
+      }
+    ]
+  },
+  "forever-hyjal/the-wild-king": {
+    "wclEncounter": 3349,
+    "abilities": [
+      {
+        "name": "Savage Slam",
+        "spells": [
+          1269877
+        ],
+        "shape": "circle-boss",
+        "radius": 15,
+        "length": null,
+        "angle": null,
+        "duration": 4,
+        "action": "dodge",
+        "icon": "spell_frost_stun",
+        "note": "15 yd, 3 s Anlauf, 4 s Betaeubung (Radius nur Text).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/the-wild-king",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269877",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1269877"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Chain Lightning",
+        "spells": [
+          1269904
+        ],
+        "shape": "aura-player",
+        "radius": 10,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "spread",
+        "icon": "spell_nature_chainlightning",
+        "note": "10 yd Spruenge.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/the-wild-king",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269904",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1269904"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Convoke the Spirits",
+        "spells": [
+          1269047
+        ],
+        "shape": "circle-target",
+        "radius": 10,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "spell_nature_wispsplode",
+        "note": "Orb-Explosion 10 yd, ca. 6900.",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/the-wild-king",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269047",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1269047"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Dreadful Screech",
+        "spells": [
+          1269585
+        ],
+        "shape": "circle-boss",
+        "radius": 30,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_nzinsanity_fearofdeath",
+        "note": "30 yd (wago 30).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/the-wild-king",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269585",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1269585"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269585",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1269585"
+        ]
+      },
+      {
+        "name": "Malignancy",
+        "spells": [
+          1269624
+        ],
+        "shape": "other",
+        "radius": 60,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "ability_creature_poison_06",
+        "note": "60 yd (wago 60).",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/the-wild-king",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269624",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1269624",
+          "https://www.foreverdb.net/data/spells/56.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269624",
+          "https://www.foreverdb.net/data/spells/56.json"
+        ]
+      },
+      {
+        "name": "Dreamfall",
+        "spells": [
+          1269045
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_druid_sunfall",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/the-wild-king",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269045",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1269045",
+          "https://www.foreverdb.net/data/spells/53.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269045",
+          "https://www.foreverdb.net/data/spells/53.json"
+        ]
+      },
+      {
+        "name": "Dire Laceration",
+        "spells": [
+          1269603
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "tank",
+        "icon": "ability_ironmaidens_corruptedblood",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/the-wild-king",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269603",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1269603",
+          "https://www.foreverdb.net/data/spells/35.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269603",
+          "https://www.foreverdb.net/data/spells/35.json"
+        ]
+      },
+      {
+        "name": "Assimilation",
+        "spells": [
+          1269532
+        ],
+        "shape": "puddle",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "spell_fire_moltenbloodgreen",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/the-wild-king",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269532",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1269532",
+          "https://www.foreverdb.net/data/spells/28.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269532",
+          "https://www.foreverdb.net/data/spells/28.json"
+        ]
+      },
+      {
+        "name": "Cosmic Wrath",
+        "spells": [
+          1270178
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_nature_lightning",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/the-wild-king",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1270178",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1270178",
+          "https://www.foreverdb.net/data/spells/34.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1270178",
+          "https://www.foreverdb.net/data/spells/34.json"
+        ]
+      },
+      {
+        "name": "Wild Form",
+        "spells": [
+          1269150
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "achievement_dungeon_unboundabomination",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/the-wild-king",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269150",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1269150",
+          "https://www.foreverdb.net/data/spells/30.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269150",
+          "https://www.foreverdb.net/data/spells/30.json"
+        ]
+      },
+      {
+        "name": "Spider Form",
+        "spells": [
+          1268815
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "inv_minespider2_wetlands",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/the-wild-king",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1268815",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1268815",
+          "https://www.foreverdb.net/data/spells/15.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1268815",
+          "https://www.foreverdb.net/data/spells/15.json"
+        ]
+      },
+      {
+        "name": "Crown of the Heavens",
+        "spells": [
+          1269934
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "ability_druid_manatree",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/the-wild-king",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269934",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1269934",
+          "https://www.foreverdb.net/data/spells/46.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269934",
+          "https://www.foreverdb.net/data/spells/46.json"
+        ]
+      },
+      {
+        "name": "Kingly Conviction",
+        "spells": [
+          1294510
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_nature_giftofthewild",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/the-wild-king",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1294510",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1294510",
+          "https://www.foreverdb.net/data/spells/46.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1294510",
+          "https://www.foreverdb.net/data/spells/46.json"
+        ]
+      },
+      {
+        "name": "Royal Defiance",
+        "spells": [
+          1298874
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "inv_helm_crown_c_01_silver",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/hyjal-summit/the-wild-king",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1298874",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1298874",
+          "https://www.foreverdb.net/data/spells/58.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1298874",
+          "https://www.foreverdb.net/data/spells/58.json"
+        ]
+      }
+    ]
+  },
+  "forever-barrow/chillhowl": {
+    "wclEncounter": 3491,
+    "abilities": [
+      {
+        "name": "Furious Smash",
+        "spells": [
+          1304936
+        ],
+        "shape": "circle-boss",
+        "radius": 20,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "run-out",
+        "icon": "ability_deathknight_pillaroffrost",
+        "note": "20 yd (wago 20), hinterlaesst Eis.",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/chillhowl",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1304936",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1304936"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1304936",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1304936"
+        ]
+      },
+      {
+        "name": "Stalagmite Upheaval",
+        "spells": [
+          1302987
+        ],
+        "shape": "circle-target",
+        "radius": 5,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "spread",
+        "icon": "spell_frost_iceshard",
+        "note": "5 yd (Text).",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/chillhowl",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1302987",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1302987",
+          "https://www.foreverdb.net/data/spells/11.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1302987",
+          "https://www.foreverdb.net/data/spells/11.json"
+        ]
+      },
+      {
+        "name": "Snowlder Toss",
+        "spells": [
+          1302766
+        ],
+        "shape": "circle-target",
+        "radius": 5,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "inv_ammo_snowball",
+        "note": "5 yd Einschlag, Rueckstoss. Id-Split 1302770.",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/chillhowl",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1302766",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1302766",
+          "https://www.foreverdb.net/data/spells/46.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1302766",
+          "https://www.foreverdb.net/data/spells/46.json"
+        ]
+      },
+      {
+        "name": "Frigid Squall",
+        "spells": [
+          1302882
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": 10,
+        "action": "run-out",
+        "icon": "spell_shadow_soulleech_2",
+        "note": "10 s Sog.",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/chillhowl",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1302882",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1302882",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/chillhowl"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1302882",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/chillhowl"
+        ]
+      },
+      {
+        "name": "Blizzard",
+        "spells": [
+          1311628
+        ],
+        "shape": "puddle",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "spell_frost_icestorm",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/chillhowl",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1311628",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1311628",
+          "https://www.foreverdb.net/data/spells/12.json",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/chillhowl"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1311628",
+          "https://www.foreverdb.net/data/spells/12.json",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/chillhowl"
+        ]
+      },
+      {
+        "name": "Snowdrift",
+        "spells": [
+          1305338
+        ],
+        "shape": "puddle",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "spell_frost_chillingblast",
+        "note": "Eispfuetze.",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/chillhowl",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1305338",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1305338",
+          "https://www.foreverdb.net/data/spells/58.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1305338",
+          "https://www.foreverdb.net/data/spells/58.json"
+        ]
+      },
+      {
+        "name": "Rime Slam",
+        "spells": [
+          1302623
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "tank",
+        "icon": "spell_frost_iceclaw",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/chillhowl",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1302623",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1302623",
+          "https://www.foreverdb.net/data/spells/31.json",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/chillhowl"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1302623",
+          "https://www.foreverdb.net/data/spells/31.json",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/chillhowl"
+        ]
+      }
+    ]
+  },
+  "forever-barrow/khalith-the-dreadspinner": {
+    "wclEncounter": 3489,
+    "abilities": [
+      {
+        "name": "Fixate",
+        "spells": [
+          1308207
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": 20,
+        "action": "other",
+        "icon": "ability_fixated_state_red",
+        "note": "20 s.",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/khalith-the-dreadspinner",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1308207",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1308207",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/khalith-the-dreadspinner"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1308207",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/khalith-the-dreadspinner"
+        ]
+      },
+      {
+        "name": "Binding Webs",
+        "spells": [
+          1310530
+        ],
+        "shape": "puddle",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "inv_misc_web_01",
+        "note": "30 % Verlangsamung am Boden.",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/khalith-the-dreadspinner",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1310530",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1310530",
+          "https://www.foreverdb.net/data/spells/2.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1310530",
+          "https://www.foreverdb.net/data/spells/2.json"
+        ]
+      },
+      {
+        "name": "Coiled Gallows",
+        "spells": [
+          1292267
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "inv_misc_web_01",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/khalith-the-dreadspinner",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1292267",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1292267"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Dreadful Pierce",
+        "spells": [
+          1292327
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "tank",
+        "icon": "inv_minespider2_blood",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/khalith-the-dreadspinner",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1292327",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1292327",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/khalith-the-dreadspinner"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1292327",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/khalith-the-dreadspinner"
+        ]
+      },
+      {
+        "name": "Ruinous Blight",
+        "spells": [
+          1292328
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "inv_ability_poison_orb",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/khalith-the-dreadspinner",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1292328",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1292328",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/khalith-the-dreadspinner"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1292328",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/khalith-the-dreadspinner"
+        ]
+      },
+      {
+        "name": "Life Mate",
+        "spells": [
+          1308290
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "inv_minespider2_blood",
+        "note": "zwei Spinnen.",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/khalith-the-dreadspinner",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1308290",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1308290"
+        ],
+        "confirmed": false
+      }
+    ]
+  },
+  "forever-barrow/amethrax": {
+    "wclEncounter": 3484,
+    "abilities": [
+      {
+        "name": "Crystal Breaker",
+        "spells": [
+          1322304
+        ],
+        "shape": "cone",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "inv_weapon_hand_08",
+        "note": "Kegel-Schlag mit Rueckstoss; Winkel unbekannt.",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/amethrax",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1322304",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1322304",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/amethrax"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1322304",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/amethrax"
+        ]
+      },
+      {
+        "name": "Geode Pulse",
+        "spells": [
+          1305867
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "inv_datacrystal07",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/amethrax",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1305867",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1305867",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/amethrax"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1305867",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/amethrax"
+        ]
+      },
+      {
+        "name": "Unstable Amethyst",
+        "spells": [
+          1306262
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "inv_ability_spellslingermage_splinterspurple",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/amethrax",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1306262",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1306262",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/amethrax"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1306262",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/amethrax"
+        ]
+      },
+      {
+        "name": "Amethyst Attunement",
+        "spells": [
+          1304518
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "inv_jewelcrafting_nightseye_02",
+        "note": "grosser Kristall bleibt.",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/amethrax",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1304518",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1304518",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/amethrax"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1304518",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/amethrax"
+        ]
+      }
+    ]
+  },
+  "forever-barrow/elder-tangleclaw": {
+    "wclEncounter": 3486,
+    "abilities": [
+      {
+        "name": "Chain Lightning",
+        "spells": [
+          1302131
+        ],
+        "shape": "aura-player",
+        "radius": 5,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "spread",
+        "icon": "spell_nature_chainlightning",
+        "note": "5 yd Abstand.",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/elder-tangleclaw",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1302131",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1302131",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/elder-tangleclaw"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1302131",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/elder-tangleclaw"
+        ]
+      },
+      {
+        "name": "Flame Nova",
+        "spells": [
+          1298920
+        ],
+        "shape": "circle-boss",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "run-out",
+        "icon": "spell_shaman_improvedfirenova",
+        "note": "wago 200 = unbegrenzt.",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/elder-tangleclaw",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1298920",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1298920",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/elder-tangleclaw"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1298920",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/elder-tangleclaw"
+        ]
+      },
+      {
+        "name": "Crushing Waters",
+        "spells": [
+          1301177
+        ],
+        "shape": "circle-target",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "inv_elemental_primal_water",
+        "note": "Blase.",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/elder-tangleclaw",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1301177",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1301177",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/elder-tangleclaw"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1301177",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/elder-tangleclaw"
+        ]
+      },
+      {
+        "name": "Call of the Earth",
+        "spells": [
+          1299020
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_nature_earthelemental_totem",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/elder-tangleclaw",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1299020",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1299020"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Furious Assault",
+        "spells": [
+          1299004
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "tank",
+        "icon": "ability_skyreach_four_wind",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/elder-tangleclaw",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1299004",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1299004",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/elder-tangleclaw"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1299004",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/elder-tangleclaw"
+        ]
+      }
+    ]
+  },
+  "forever-barrow/well-of-sorrow": {
+    "wclEncounter": 3483,
+    "abilities": [
+      {
+        "name": "Power Overwhelming",
+        "spells": [
+          1293537
+        ],
+        "shape": "circle-boss",
+        "radius": 8,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "run-out",
+        "icon": "inv_artifact_powerofthedarkside",
+        "note": "8 yd (wago 8).",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/well-of-sorrow",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1293537",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1293537"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1293537",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1293537"
+        ]
+      },
+      {
+        "name": "Corrupted Tears",
+        "spells": [
+          1293401
+        ],
+        "shape": "puddle",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "inv_maldraxxusslime_green",
+        "note": "gruene Pfuetze; beruehrende Pfuetzen verschwinden zusammen.",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/well-of-sorrow",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1293401",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1293401"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Merciless Flood",
+        "spells": [
+          1293569
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "shaman_pvp_ripplingwaters",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/well-of-sorrow",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1293569",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1293569",
+          "https://www.foreverdb.net/data/spells/1.json",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/well-of-sorrow"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1293569",
+          "https://www.foreverdb.net/data/spells/1.json",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/well-of-sorrow"
+        ]
+      },
+      {
+        "name": "Violent Swell",
+        "spells": [
+          1293604
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "ability_shawaterelemental_split",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/well-of-sorrow",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1293604",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1293604",
+          "https://www.foreverdb.net/data/spells/36.json",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/well-of-sorrow"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1293604",
+          "https://www.foreverdb.net/data/spells/36.json",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/well-of-sorrow"
+        ]
+      },
+      {
+        "name": "Hydraulic Press",
+        "spells": [
+          1293599
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "shaman_pvp_ripplingwaters",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/well-of-sorrow",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1293599",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1293599",
+          "https://www.foreverdb.net/data/spells/31.json",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/well-of-sorrow"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1293599",
+          "https://www.foreverdb.net/data/spells/31.json",
+          "https://www.method.gg/wow-forever/raids/the-barrow-deeps/well-of-sorrow"
+        ]
+      }
+    ]
+  },
+  "forever-barrow/ravus-and-darlissa": {
+    "wclEncounter": 3485,
+    "abilities": [
+      {
+        "name": "Primal Attraction",
+        "spells": [
+          1292375
+        ],
+        "shape": "other",
+        "radius": 40,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "inv_valentinescardtornleft",
+        "note": "40 yd Sog (Text).",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/ravus-and-darlissa",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1292375",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1292375"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Eternal Bondage",
+        "spells": [
+          1292353
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "ability_warlock_randomizesuccubusincubus",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/ravus-and-darlissa",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1292353",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1292353"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Love Crazed",
+        "spells": [
+          1292383
+        ],
+        "shape": "aura-player",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_brokenheart",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/ravus-and-darlissa",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1292383",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1292383"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Ravus Reverer",
+        "spells": [
+          1292369
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "ability_warlock_incubus",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/ravus-and-darlissa",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1292369",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1292369"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Subjects",
+        "spells": [
+          1293030
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "achievement_character_human_female",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/ravus-and-darlissa",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1293030",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1293030"
+        ],
+        "confirmed": false
+      }
+    ]
+  },
+  "forever-barrow/dellynar-songwood": {
+    "wclEncounter": 3487,
+    "abilities": [
+      {
+        "name": "Inexorable Advance",
+        "spells": [
+          1297898
+        ],
+        "shape": "other",
+        "radius": 10,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "ability_mage_massinvisibility",
+        "note": "10 yd (wago 10).",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/dellynar-songwood",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1297898",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1297898"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1297898",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1297898"
+        ]
+      },
+      {
+        "name": "Runic Tempest",
+        "spells": [
+          1295651
+        ],
+        "shape": "circle-target",
+        "radius": 5,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "spell_mage_nethertempest",
+        "note": "5 yd (Text).",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/dellynar-songwood",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1295651",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1295651"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Time Stop",
+        "spells": [
+          1297966
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": 12,
+        "action": "other",
+        "icon": "spell_mage_altertime_active",
+        "note": "12 s.",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/dellynar-songwood",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1297966",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1297966"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Arcane Orb",
+        "spells": [
+          1295764
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "spell_mage_arcaneorb",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/dellynar-songwood",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1295764",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1295764"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Overflowing Mana",
+        "spells": [
+          1297904
+        ],
+        "shape": "puddle",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "ability_mage_netherwindpresence",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/dellynar-songwood",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1297904",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1297904"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Astral Presence",
+        "spells": [
+          1297871
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_arcane_arcaneresilience",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/dellynar-songwood",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1297871",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1297871"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Open Portal",
+        "spells": [
+          1297971
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_arcane_blast",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/dellynar-songwood",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1297971",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1297971"
+        ],
+        "confirmed": false
+      }
+    ]
+  },
+  "forever-barrow/sonya-darkhollow": {
+    "wclEncounter": 3490,
+    "abilities": [
+      {
+        "name": "Shadow Wave",
+        "spells": [
+          1293251
+        ],
+        "shape": "circle-boss",
+        "radius": 30,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "spell_holy_circleofrenewal_shadow",
+        "note": "30 yd Rueckstoss (Text).",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/sonya-darkhallow",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1293251",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1293251"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Shadow Barrage",
+        "spells": [
+          1305053
+        ],
+        "shape": "circle-boss",
+        "radius": 10,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "spell_holy_circleofrenewal_shadow",
+        "note": "Ring, Rueckstoss (wago 10).",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/sonya-darkhallow",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1305053",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1305053",
+          "https://www.foreverdb.net/data/spells/29.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1305053",
+          "https://www.foreverdb.net/data/spells/29.json"
+        ]
+      },
+      {
+        "name": "Fan of Knives",
+        "spells": [
+          1292396
+        ],
+        "shape": "cone",
+        "radius": 13,
+        "length": 13,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "ability_rogue_fanofknives",
+        "note": "wago 13.",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/sonya-darkhallow",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1292396",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1292396"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Shadowstep",
+        "spells": [
+          1293181
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "ability_rogue_masterofsubtlety",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/sonya-darkhallow",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1293181",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1293181"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Shadow Pool",
+        "spells": [
+          1305327
+        ],
+        "shape": "puddle",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "ability_racial_shadowmeld",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/sonya-darkhallow",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1305327",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1305327"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Enveloping Shadows",
+        "spells": [
+          1292989
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_shadow_auraofdarkness",
+        "note": "",
+        "sources": [
+          "https://talentsforever.com/raids/barrow-deeps/sonya-darkhallow",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1292989",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1292989"
+        ],
+        "confirmed": false
+      }
+    ]
+  },
+  "forever-ony/onyxia": {
+    "wclEncounter": 251084,
+    "abilities": [
+      {
+        "name": "Flame Breath",
+        "spells": [
+          18435
+        ],
+        "shape": "cone",
+        "radius": 45,
+        "length": 45,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "spell_fire_fire",
+        "note": "Classic-Id; wago Radius 45. Winkel unbekannt.",
+        "sources": [
+          "https://warcrafttavern.com/forever/guides/onyxias-lair/",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/18435",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=18435",
+          "https://www.foreverdb.net/data/spells/3.json",
+          "https://www.method.gg/wow-forever/raids/onyxias-lair/onyxia"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/18435",
+          "https://www.foreverdb.net/data/spells/3.json",
+          "https://www.method.gg/wow-forever/raids/onyxias-lair/onyxia"
+        ]
+      },
+      {
+        "name": "Wing Buffet",
+        "spells": [
+          18500
+        ],
+        "shape": "circle-boss",
+        "radius": 20,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "inv_misc_monsterscales_14",
+        "note": "wago 20.",
+        "sources": [
+          "https://warcrafttavern.com/forever/guides/onyxias-lair/",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/18500",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=18500"
+        ],
+        "confirmed": false
+      },
+      {
+        "name": "Tail Sweep",
+        "spells": [
+          15847
+        ],
+        "shape": "cone",
+        "radius": 30,
+        "length": 30,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "inv_misc_monsterscales_05",
+        "note": "wago 30; hinten.",
+        "sources": [
+          "https://warcrafttavern.com/forever/guides/onyxias-lair/",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/15847",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=15847",
+          "https://www.foreverdb.net/data/spells/39.json",
+          "https://www.method.gg/wow-forever/raids/onyxias-lair/onyxia"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/15847",
+          "https://www.foreverdb.net/data/spells/39.json",
+          "https://www.method.gg/wow-forever/raids/onyxias-lair/onyxia"
+        ]
+      },
+      {
+        "name": "Knock Away",
+        "spells": [
+          18670
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "tank",
+        "icon": "inv_gauntlets_05",
+        "note": "",
+        "sources": [
+          "https://warcrafttavern.com/forever/guides/onyxias-lair/",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/18670",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=18670",
+          "https://www.foreverdb.net/data/spells/46.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/18670",
+          "https://www.foreverdb.net/data/spells/46.json"
+        ]
+      },
+      {
+        "name": "Fireball",
+        "spells": [
+          18392
+        ],
+        "shape": "circle-target",
+        "radius": 8,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_fire_flamebolt",
+        "note": "wago 8.",
+        "sources": [
+          "https://warcrafttavern.com/forever/guides/onyxias-lair/",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/18392",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=18392",
+          "https://www.foreverdb.net/data/spells/24.json",
+          "https://www.method.gg/wow-forever/raids/onyxias-lair/onyxia"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/18392",
+          "https://www.foreverdb.net/data/spells/24.json",
+          "https://www.method.gg/wow-forever/raids/onyxias-lair/onyxia"
+        ]
+      },
+      {
+        "name": "Deep Breath",
+        "spells": [
+          17086
+        ],
+        "shape": "line",
+        "radius": 30,
+        "length": 30,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "spell_fire_fire",
+        "note": "wago 30; Eruption-Spalten ohne Id.",
+        "sources": [
+          "https://warcrafttavern.com/forever/guides/onyxias-lair/",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/17086",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=17086",
+          "https://www.method.gg/wow-forever/raids/onyxias-lair/onyxia"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/17086",
+          "https://www.method.gg/wow-forever/raids/onyxias-lair/onyxia"
+        ]
+      },
+      {
+        "name": "Breath (neu)",
+        "spells": [
+          1297517
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "dodge",
+        "icon": "spell_fire_fire",
+        "note": "Forever-Id, nicht erlaeutert. Arbeitsname, wird nicht ausgeliefert, bis Name und Form belegt sind.",
+        "sources": [
+          "https://warcrafttavern.com/forever/guides/onyxias-lair/",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1297517",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1297517",
+          "https://www.foreverdb.net/data/spells/45.json",
+          "https://www.method.gg/wow-forever/raids/onyxias-lair/onyxia"
+        ],
+        "confirmed": false,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/1297517",
+          "https://www.foreverdb.net/data/spells/45.json",
+          "https://www.method.gg/wow-forever/raids/onyxias-lair/onyxia"
+        ]
+      },
+      {
+        "name": "Bellowing Roar",
+        "spells": [
+          445498
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "inv_misc_head_dragon_black",
+        "note": "wago 200 = unbegrenzt; Furcht.",
+        "sources": [
+          "https://warcrafttavern.com/forever/guides/onyxias-lair/",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/445498",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=445498",
+          "https://www.foreverdb.net/data/spells/58.json",
+          "https://www.method.gg/wow-forever/raids/onyxias-lair/onyxia"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/445498",
+          "https://www.foreverdb.net/data/spells/58.json",
+          "https://www.method.gg/wow-forever/raids/onyxias-lair/onyxia"
+        ]
+      },
+      {
+        "name": "Engulfing Flames",
+        "spells": [
+          20019
+        ],
+        "shape": "other",
+        "radius": null,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "other",
+        "icon": "spell_fire_incinerate",
+        "note": "",
+        "sources": [
+          "https://warcrafttavern.com/forever/guides/onyxias-lair/",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/20019",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=20019",
+          "https://www.foreverdb.net/data/spells/51.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/20019",
+          "https://www.foreverdb.net/data/spells/51.json"
+        ]
+      },
+      {
+        "name": "Fire Nova",
+        "spells": [
+          20203
+        ],
+        "shape": "circle-boss",
+        "radius": 20,
+        "length": null,
+        "angle": null,
+        "duration": null,
+        "action": "run-out",
+        "icon": "spell_fire_sealoffire",
+        "note": "wago 20; Zuordnung (Blast Nova der Lair Guards) unbelegt.",
+        "sources": [
+          "https://warcrafttavern.com/forever/guides/onyxias-lair/",
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/20203",
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=20203",
+          "https://www.foreverdb.net/data/spells/43.json"
+        ],
+        "confirmed": true,
+        "confirmedBy": [
+          "https://nether.wowhead.com/forever-ptr/tooltip/spell/20203",
+          "https://www.foreverdb.net/data/spells/43.json"
+        ]
+      }
+    ]
+  },
+  "playerTools": [
+    {
+      "name": "Frost Trap",
+      "spells": [
+        13809,
+        13810
+      ],
+      "shape": "circle-target",
+      "radius": 10,
+      "length": null,
+      "angle": null,
+      "duration": 30,
+      "action": "other",
+      "icon": "spell_frost_freezingbreath",
+      "areaIcon": "spell_frost_frostnova",
+      "note": "Falle 13809, Gebiet 13810, 10 yd, 60 % Verlangsamung, 30 s (vom Auftraggeber vorgegeben, verifiziert).",
+      "sources": [
+        "https://www.wowhead.com/tbc/spell=13809",
+        "https://www.wowhead.com/tbc/spell=13810"
+      ],
+      "confirmed": true,
+      "confirmedBy": [
+        "https://www.wowhead.com/tbc/spell=13809",
+        "https://www.wowhead.com/tbc/spell=13810"
+      ],
+      "versions": [
+        "forever",
+        "tbc"
+      ]
+    }
+  ]
+}

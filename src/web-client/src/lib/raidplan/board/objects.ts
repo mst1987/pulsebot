@@ -6,6 +6,7 @@ import { nextSlotNumber, parseMemberId, removeToken } from "./players";
 import { autoStyleOf, patchAutoStyle } from "./autoStyle";
 import { moveLine, moveRect } from "./geometry";
 import { reorderLayer } from "./layers";
+import { abilityZone, bossPoint, DEFAULT_ASPECT } from "./abilities";
 
 // ---- adding ----------------------------------------------------------------------------------
 
@@ -24,10 +25,21 @@ export function objectCount(board: RaidplanBoard): number {
  * Inserts one object of a kind: at `at` (the pointer, a drop or a right click), else
  * near the middle. Returns the new board and the selection of what was inserted.
  * A zone and a line are centred on the point, a slot, mark and text are anchored on it.
+ * A boss ability (abilities.ts) is an area in its size in yards (`aspect` = the board's width / height), round the boss when it has no point.
  */
-export function insertObject(board: RaidplanBoard, spec: InsertSpec, at: { x: number; y: number } | null): { board: RaidplanBoard; sel: Selection; blocked?: string } {
+export function insertObject(board: RaidplanBoard, spec: InsertSpec, at: { x: number; y: number } | null, aspect = DEFAULT_ASPECT): { board: RaidplanBoard; sel: Selection; blocked?: string } {
     const p = at ? { x: clamp01(at.x), y: clamp01(at.y) } : spawnPoint(objectCount(board));
     const id = newRowId();
+    if (spec.type === "ability") {
+        const a = spec.ability;
+        // round the boss: his circles, auras, cones and an "other" ability with a radius (Malady); a tool (Frost Trap) stays where it is put
+        const round = !a.tool && (a.shape === "circle-boss" || a.shape === "aura-player" || a.shape === "cone" || (a.shape === "other" && a.radius != null));
+        const boss = !at && round ? bossPoint(board) : null;
+        const zone = abilityZone(a, id, boss || p, aspect);
+        if (zone) return { board: { ...board, zones: [...board.zones, zone] }, sel: { kind: "zone", id } };
+        // no size known: its icon with its name, like an icon of the palette
+        return insertObject(board, { type: "icon", iconKey: `wow:${a.icon}`, label: a.name, showLabel: true }, at, aspect);
+    }
     if (spec.type === "slot") {
         const free = isRoleKind(spec.kind) ? board.slots.filter((s) => s.kind === spec.kind && s.placed === false).sort((a, b) => a.n - b.n)[0] : undefined;
         if (free) return { board: { ...board, slots: board.slots.map((s) => (s.id === free.id ? { ...s, placed: true, x: p.x, y: p.y } : s)) }, sel: { kind: "slot", id: free.id } };
@@ -45,7 +57,7 @@ export function insertObject(board: RaidplanBoard, spec: InsertSpec, at: { x: nu
     if (spec.type === "icon") {
         // an icon that faces (boss, mob, enemy: not a plain "wow:" icon, see facing.ts canFace) starts with a smaller wedge (#496)
         const faces = spec.iconKey.slice(0, 4) !== "wow:";
-        const icon = { id, iconKey: spec.iconKey, label: spec.label, x: p.x, y: p.y, size: SIZE_RANGES.icon.def, rotation: 0, showLabel: false, mobId: spec.mobId || "", autoFace: true, ...(faces ? { arrowScale: NEW_ARROW_SCALE } : {}), ...newLook(1) };
+        const icon = { id, iconKey: spec.iconKey, label: spec.label, x: p.x, y: p.y, size: SIZE_RANGES.icon.def, rotation: 0, showLabel: !!spec.showLabel, mobId: spec.mobId || "", autoFace: true, ...(faces ? { arrowScale: NEW_ARROW_SCALE } : {}), ...newLook(1) };
         return { board: { ...board, icons: [...board.icons, icon] }, sel: { kind: "icon", id } };
     }
     if (spec.type === "zone") {

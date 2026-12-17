@@ -28,7 +28,7 @@ describe("src/config/generated", () => {
         const rel = files.map((f) => path.relative(GENERATED, f).split(path.sep).join("/"));
         for (const name of [
             "tbcRaidLoot.json", "tbcLootNames.json", "claData.json", "rpbData.json", "bossIcons.json",
-            "mobIcons.json", "wowhead/bisSets.json", "wowsims/items.json", "wowsims/bisSets.json",
+            "mobIcons.json", "raidplanAbilities.json", "wowhead/bisSets.json", "wowsims/items.json", "wowsims/bisSets.json",
         ]) {
             expect(rel).toContain(name);
         }

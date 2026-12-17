@@ -38,11 +38,15 @@ describe("raid plan catalog per version (#761)", () => {
     it("hands a template of that version an empty catalog while it is off", () => {
         const template = { id: "t1", name: "T", versionId: "tbc", instanceIds: [], size: 25, counts: {} };
         setCatalog(true);
-        expect(raidplan.templateView(template).catalog.spells.length).toBeGreaterThan(0);
+        const on = raidplan.templateView(template).catalog;
+        expect(on.spells.length).toBeGreaterThan(0);
+        expect(on.abilities.length).toBeGreaterThan(0);
         setCatalog(false);
         const off = raidplan.templateView(template).catalog;
         expect(off.mobs).toEqual([]);
         expect(off.spells).toEqual([]);
+        // the boss abilities belong to the catalog too: off, the palette offers none
+        expect(off.abilities).toEqual([]);
         // the assignment types and classes of the version stay
         expect(off.types).toContain("kick");
         expect(off.classes.length).toBe(9);
