@@ -165,6 +165,14 @@ describe("buildMesh and meshHeight", () => {
         expect(meshHeight(mesh)).toBe(2);
     });
 
+    it("leaves out the batches the pose hides (alpha 0), without counting them as skipped materials", () => {
+        const { m2, skin } = model();
+        const { mesh, textures, skipped } = buildMesh(m2, skin, [600, 0, 0], (fdid) => ({ fdid }), { hidden: new Set([1]) });
+        expect(skipped).toBe(1);
+        expect(textures).toEqual([500]);
+        expect(mesh.draws).toHaveLength(1);
+    });
+
     it("draws grey without a texture file", () => {
         const { m2, skin } = model();
         const loaded = [];
@@ -329,7 +337,7 @@ describe("standPose", () => {
 
     it("skins the vertices with the first frame of an inline Stand", () => {
         const posed = build.standPose(standModel().m2, none, 1);
-        expect(posed).toMatchObject({ sequence: "0.0", source: "m2" });
+        expect(posed).toMatchObject({ sequence: "0.0", source: "m2", index: 0, anim: null });
         expect([...posed.position]).toEqual([1, 0, 2]);
         expect([...posed.normal]).toEqual([0, 0, 1]);
     });
@@ -343,8 +351,12 @@ describe("standPose", () => {
     });
 
     it("keeps the bind pose for listed models, .skel skeletons and models without a stand animation", () => {
-        const [fdid, reason] = [...build.BIND_POSE_MODELS][0];
-        expect(build.standPose(standModel().m2, none, fdid)).toEqual({ reason });
+        build.BIND_POSE_MODELS.set(4243, "test");
+        try {
+            expect(build.standPose(standModel().m2, none, 4243)).toEqual({ reason: "test" });
+        } finally {
+            build.BIND_POSE_MODELS.delete(4243);
+        }
         expect(build.standPose(standModel({ skeletonFdid: 9001 }).m2, none, 1).reason).toContain("9001");
         expect(build.standPose(standModel({ sequenceId: 4 }).m2, none, 1)).toEqual({ reason: "keine Steh-Animation" });
         expect(build.standPose(standModel({ sequenceId: 25 }).m2, none, 1).sequence).toBe("25.0");
@@ -361,6 +373,13 @@ describe("standPose", () => {
         } finally {
             build.STAND_POSE_MODELS.delete(4242);
         }
+    });
+});
+
+describe("pose lists", () => {
+    it("keeps the Gloomlurker M2 in Stand: its combat stance spreads the arms", () => {
+        expect(build.STAND_POSE_MODELS.has(586057)).toBe(true);
+        expect(build.BIND_POSE_MODELS.has(586057)).toBe(false);
     });
 });
 

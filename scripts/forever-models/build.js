@@ -134,13 +134,14 @@ function textureFdid(m2, index, skins, overrides = {}) {
  * `geosets` (Set of section ids) draws exactly those instead of the first variant per group; `textures` overrides
  * textures by type (see textureFdid). Returns `{ mesh, textures: [fdid], skipped: number }`.
  */
-function buildMesh(m2, skin, skins, loadTexture, { geosets = null, textures: overrides = {} } = {}) {
+function buildMesh(m2, skin, skins, loadTexture, { geosets = null, textures: overrides = {}, hidden = null } = {}) {
     const keep = pickGeosets(skin.sections, geosets);
     const draws = [];
     const used = new Set();
     let skipped = 0;
-    for (const batch of skin.batches) {
-        if (!keep.has(batch.section)) continue;
+    for (const [i, batch] of skin.batches.entries()) {
+        // hidden = batches the pose fades out (alpha 0 at its first frame, pose.hiddenBatches): the client does not draw them
+        if (!keep.has(batch.section) || (hidden && hidden.has(i))) continue;
         const material = m2.materials[batch.material] || { blend: BLEND.OPAQUE };
         if (material.blend > BLEND.ALPHA) {
             skipped++;
@@ -259,17 +260,16 @@ const STAND_FALLBACK = [25, 26, 27, 28];
 
 // Models (by M2 FileDataID) that stay in "Stand" although they have a combat stance (ReadyUnarmed). Same rule as
 // BIND_POSE_MODELS: the before/after contact sheet decides, every entry names its reason.
-const STAND_POSE_MODELS = new Map([]);
+const STAND_POSE_MODELS = new Map([
+    // Old Gloomlurker, Foglurker and Mist-Forgotten Horror share this M2. ReadyUnarmed spreads the long arms and claws
+    // wide; in "Stand" they hang at the body (wanted on 2026-12-17: a normal pose instead of outstretched arms).
+    [586057, "Gloomlurker-Modell: Kampfhaltung spreizt die Arme weit, Stand wirkt ruhiger (Vergleich vorher/nachher)"],
+]);
 
 // Models (by M2 FileDataID) that keep the bind pose although they have a stand animation. The rule from #1191: a
 // model is only posed when the before/after contact sheet shows it at least as good as in the bind pose; a model that
 // gets worse stays here, with the reason. Checked 2026-12-17 against all 44 sets.
-const BIND_POSE_MODELS = new Map([
-    // Old Gloomlurker, Foglurker and Mist-Forgotten Horror share this M2. In "Stand" the loose seaweed tufts drop
-    // flat onto the ground around the feet as large separate patches, so the sprite reads as debris instead of one
-    // creature. The bind pose keeps them on the body.
-    [586057, "Gloomlurker-Modell: Seetang liegt in der Steh-Animation lose am Boden (Vergleich vorher/nachher)"],
-]);
+const BIND_POSE_MODELS = new Map([]);
 
 /** Keyframe bytes of an external .anim: the AFM2 chunk of a chunked file (Legion+), otherwise the whole file. */
 function animData(buf) {
@@ -279,7 +279,7 @@ function animData(buf) {
 }
 
 /**
- * The model's vertices in its stand or combat pose: `{ position, normal, matrices, sequence, source }` (matrices = the
+ * The model's vertices in its stand or combat pose: `{ position, normal, matrices, sequence, source, index, anim }` (matrices = the
  * posed bone matrices, for the attachments), or `{ reason }` when the bind pose has to stay (listed in
  * BIND_POSE_MODELS, no stand sequence, keyframes in a .skel or a missing .anim). `kind` "ready" takes ReadyUnarmed
  * first (Stand when the model lacks it or is listed in STAND_POSE_MODELS), "stand" takes Stand first.
@@ -305,7 +305,7 @@ function standPose(m2, readFile, modelFdid, kind = "stand") {
     const matrices = pose.boneMatrices(pose.readBones(m2.md20, seq, anim));
     const v = m2.vertices;
     const skinned = pose.skinVertices(v, v.boneIndices, v.boneWeights, matrices);
-    return { ...skinned, matrices, sequence: `${id}.${sub}`, source };
+    return { ...skinned, matrices, sequence: `${id}.${sub}`, source, index: seq, anim };
 }
 
 /** The pose to build: "ready" falls back to "stand" for a humanoid NPC in a robe (humanoid.wearsRobe). */
@@ -396,6 +396,7 @@ async function main(argv = process.argv.slice(2), { log = console.log, fetchImpl
         if (kind !== opts.pose) log("Pose: Robe - bleibt bei Stand");
         let poseName = "bind";
         let matrices = null;
+        let hidden = null;
         if (kind !== "bind") {
             const posed = standPose(m2, readFile, model.fdid, kind);
             if (posed.reason) log(`Bind-Pose: ${posed.reason}`);
@@ -405,6 +406,8 @@ async function main(argv = process.argv.slice(2), { log = console.log, fetchImpl
                 matrices = posed.matrices;
                 poseName = `${kind} ${posed.sequence}`;
                 log(`Pose: Animation ${posed.sequence} aus ${posed.source}`);
+                hidden = pose.hiddenBatches(m2.md20, skin.batches, posed.index, posed.anim);
+                if (hidden.size) log(`Pose: ${hidden.size} von ${skin.batches.length} Teilen sind in dieser Animation unsichtbar - nicht gezeichnet`);
             }
         }
         const cache = new Map();
@@ -428,7 +431,7 @@ async function main(argv = process.argv.slice(2), { log = console.log, fetchImpl
             worn = wornItems({ npc, rows, m2, matrices, readFile, loadTexture });
             for (const note of worn.notes) log(`Anbauteil: ${note}`);
         }
-        const body = buildMesh(m2, skin, model.skins, loadTexture, look);
+        const body = buildMesh(m2, skin, model.skins, loadTexture, { ...look, hidden });
         const mesh = mergeMeshes([body.mesh, ...worn.meshes]);
         const textures = [...new Set([...body.textures, ...worn.textures])];
         const skipped = body.skipped + worn.skipped;
