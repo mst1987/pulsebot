@@ -271,17 +271,26 @@ const THROUGH_KINDS = new Set(["slot", "token", "mark", "icon", "auto", "text"])
 
 /**
  * A model picture is a large box, mostly see-through: a press on it that also lies on another small object (a raider right behind the boss)
- * means that object; the model itself is taken everywhere else, and of two overlapping models the front one. `hits` is
- * document.elementsFromPoint at the press, top first. Returns the element of the object below that was hit (the press is sent there again,
- * so its own handler grabs it by its own point), or null when the press stays with the model.
+ * means that object. With `seeThrough` (spriteAlpha.ts: is this model picture empty at the press?) a model behind gets the press too
+ * where every model in front of it is empty there and it is not (a treant right behind the boss); without it, or where the front model
+ * shows itself, the front model keeps it. `hits` is document.elementsFromPoint at the press, top first. Returns the element of the object
+ * below that was hit (the press is sent there again, so its own handler grabs it by its own point), or null when the press stays.
  */
-export function objectThroughFigure(hits: Element[]): Element | null {
+export function objectThroughFigure(hits: Element[], seeThrough?: (img: Element) => boolean | null): Element | null {
+    let front = true;
+    let covered = false;
     for (const el of hits) {
         const obj = el.closest("[data-obj]");
-        if (!obj || obj.classList.contains("is-sprite")) continue;
+        if (!obj) continue;
         const ref = obj.getAttribute("data-obj") || "";
         const at = ref.indexOf(":");
-        if (at > 0 && THROUGH_KINDS.has(ref.slice(0, at))) return el;
+        if (at < 1 || !THROUGH_KINDS.has(ref.slice(0, at))) continue;
+        if (!obj.classList.contains("is-sprite")) return el;
+        if (!seeThrough || !el.classList.contains("rp-sprite")) continue;
+        const clear = seeThrough(el) === true;
+        if (!clear && !front && !covered) return el;
+        if (!clear) covered = true;
+        front = false;
     }
     return null;
 }

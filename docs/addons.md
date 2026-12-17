@@ -2,7 +2,7 @@
 
 Endnutzer-Sicht: siehe [guide-web-admin.md#addons](guide-web-admin.md#addons) und [guide-discord.md](guide-discord.md) (`/addons`).
 
-Die Gilde lädt die eigenen Addons im Web herunter: **LevelHelper** (`mst1987/levelhelper`, privat), **ProfessionKit** (`mst1987/professionkit`, privat), **Pulse AuraKit** (`mst1987/aurakit`, privat), **Pulse MacroHelper** (`mst1987/macrohelper`, privat; beide heißen wie ihre CurseForge-Projekte) und **EventHelper Sync** (`mst1987/eventhelper-addon`, öffentlich: Sync-Tool `EventHelperSync.exe` und Addon `EventHelperSync-<version>.zip`). Jedes Addon kommt als GitHub-Release; die Seite zeigt immer das neueste (`/releases/latest`).
+Die Gilde lädt die eigenen Addons im Web herunter: **Pulse AuraKit** (`mst1987/aurakit`), **Pulse MacroHelper** (`mst1987/macrohelper`), **Pulse CraftHelper** (`mst1987/crafthelper`), **Pulse CooldownHelper** (`mst1987/cooldownhelper`, zwei Zips: alles oder nur der Sync; alle vier privat und benannt wie ihre CurseForge-Projekte) und **EventHelper Sync** (`mst1987/eventhelper-addon`, öffentlich: Sync-Tool `EventHelperSync.exe` und Addon `EventHelperSync-<version>.zip`). Jedes Addon kommt als GitHub-Release; die Seite zeigt immer das neueste (`/releases/latest`).
 
 ## Bausteine
 

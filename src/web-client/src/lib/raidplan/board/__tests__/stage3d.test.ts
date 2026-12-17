@@ -220,6 +220,47 @@ describe("press through the see-through part of a model", () => {
         }
         expect(s3.objectThroughFigure([bare, objectEl("broken")])).toBeNull();
     });
+
+    // the model picture itself (img.rp-sprite) inside its object; `clear` says what the alpha check answers for it
+    const spriteEl = (ref: string) => {
+        const wrap = document.createElement("div");
+        wrap.setAttribute("data-obj", ref);
+        wrap.className = "rp-token is-sprite";
+        const img = document.createElement("img");
+        img.className = "rp-sprite";
+        wrap.appendChild(img);
+        return img;
+    };
+
+    it("hands the press to a model behind where the front model is empty and the one behind is not", () => {
+        const boss = spriteEl("icon:boss");
+        const treant = spriteEl("icon:tr1");
+        const clear = new Map<Element, boolean | null>([[boss, true], [treant, false]]);
+        expect(s3.objectThroughFigure([boss, treant], (img) => clear.get(img) ?? null)).toBe(treant);
+    });
+
+    it("keeps the press with the front model where it shows itself, and when the check cannot tell", () => {
+        const boss = spriteEl("icon:boss");
+        const treant = spriteEl("icon:tr1");
+        expect(s3.objectThroughFigure([boss, treant], (img) => (img === boss ? false : false))).toBeNull();
+        expect(s3.objectThroughFigure([boss, treant], () => null)).toBeNull();
+        // where both are empty nothing below is meant either
+        expect(s3.objectThroughFigure([boss, treant], () => true)).toBeNull();
+    });
+
+    it("of three models takes the first one that shows itself behind empty ones, never one behind that", () => {
+        const a = spriteEl("icon:a");
+        const b = spriteEl("icon:b");
+        const c = spriteEl("icon:c");
+        const clear = new Map<Element, boolean>([[a, true], [b, false], [c, false]]);
+        expect(s3.objectThroughFigure([a, b, c], (img) => clear.get(img) ?? null)).toBe(b);
+    });
+
+    it("still hands the press to a raider behind a model that shows itself", () => {
+        const boss = spriteEl("icon:boss");
+        const raider = objectEl("slot:ot");
+        expect(s3.objectThroughFigure([boss, raider], () => false)).toBe(raider);
+    });
 });
 
 describe("name plates in the oblique view", () => {

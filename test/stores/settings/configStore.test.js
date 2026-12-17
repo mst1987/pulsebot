@@ -510,7 +510,7 @@ describe("stores/settings/configStore a file from before the dungeon best times 
 describe("stores/settings/configStore addon list (#818): never wiped by accident", () => {
     const { defaultAddons } = require("../../../src/services/addons/addonConfig");
     const ids = (config) => config.addonDownloads.map((a) => a.id);
-    const DEFAULT_IDS = ["levelhelper", "professionkit", "aurakit", "macrohelper", "eventhelper-sync"];
+    const DEFAULT_IDS = ["aurakit", "macrohelper", "crafthelper", "cooldownhelper", "eventhelper-sync"];
 
     it("heals a stored empty list nobody emptied on purpose: the defaults again", () => {
         writeFile({ addonDownloads: [] });
@@ -556,10 +556,10 @@ describe("stores/settings/configStore addon list (#818): never wiped by accident
 
     it("takes an edit (list with the mark), removing single addons and all of them", () => {
         const byId = (id) => defaultAddons().find((a) => a.id === id);
-        const professionkit = byId("professionkit");
+        const crafthelper = byId("crafthelper");
         const sync = byId("eventhelper-sync");
-        configStore.saveConfig({ addonDownloads: [professionkit, sync], addonDownloadsCustomized: true });
-        expect(ids(configStore.getConfig())).toEqual(["professionkit", "eventhelper-sync"]);
+        configStore.saveConfig({ addonDownloads: [crafthelper, sync], addonDownloadsCustomized: true });
+        expect(ids(configStore.getConfig())).toEqual(["crafthelper", "eventhelper-sync"]);
         configStore.saveConfig({ addonDownloads: [], addonDownloadsCustomized: true });
         expect(configStore.getConfig().addonDownloads).toEqual([]);
         // an unrelated save afterwards keeps the deliberate empty list

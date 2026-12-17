@@ -18,7 +18,7 @@ import { useT } from "../../../../i18n";
  * "Was passiert in diesem Takt" - every action as a sentence - with "+ Aktion", which opens the assistant Wer → Was → Wohin, and at
  * the bottom, folded, the animation's own settings (name, loop, its tactic step, delete).
  */
-export default function AnimPanel({ board, scene, frame, canWrite, edit, onFrame, onSceneGone, parts, loops, index, sel, onPick, draw, onDraw, wiz, setWiz, onOpenWizard, who, names, canFade, canTurn, onAdd, onLoopDone }: {
+export default function AnimPanel({ board, scene, frame, canWrite, edit, onFrame, onSceneGone, parts, loops, index, sel, onPick, draw, onDraw, wiz, setWiz, onOpenWizard, who, names, canFade, canTurn, hiddenNow, onAdd, onLoopDone }: {
     board: RaidplanBoard;
     scene: RaidplanScene;
     frame: number;
@@ -41,6 +41,8 @@ export default function AnimPanel({ board, scene, frame, canWrite, edit, onFrame
     who: string;
     names: string[];
     canFade: boolean;
+    /** everybody picked is hidden before this frame: a fade makes them appear */
+    hiddenNow?: boolean;
     canTurn: boolean;
     onAdd: () => void;
     onLoopDone: () => void;
@@ -91,7 +93,7 @@ export default function AnimPanel({ board, scene, frame, canWrite, edit, onFrame
             </section>
 
             {canWrite && wiz && (
-                <ActionWizard wiz={wiz} set={setWiz} who={who} names={names} count={sel.length} canFade={canFade} canTurn={canTurn} onAdd={onAdd} onLoopDone={onLoopDone} onCancel={() => setWiz(null)} />
+                <ActionWizard wiz={wiz} set={setWiz} who={who} names={names} count={sel.length} canFade={canFade} canTurn={canTurn} hiddenNow={!!hiddenNow} onAdd={onAdd} onLoopDone={onLoopDone} onCancel={() => setWiz(null)} />
             )}
 
             <details className="rp-anim-psec rp-anim-settings">

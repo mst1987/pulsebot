@@ -301,6 +301,7 @@
     },
     "tool": {
         "label": "Werkzeuge",
+        "turnTip": "Drehen: ziehen, das Modell schaut zum Mauszeiger (Umschalt: 15°-Schritte)",
         "undo": "Rückgängig",
         "redo": "Wiederholen",
         "text": "Text",
@@ -1357,7 +1358,10 @@
         "palette": "Elemente zum Ziehen zeigen",
         "bes": "Besetzung über der Karte zeigen",
         "select": "Auswahlmodus",
+        "selectOnTip": "Auswahlmodus an: Ein Klick nimmt ein Objekt in die Auswahl auf oder heraus, verschieben geht nicht. Klick schaltet ihn aus.",
         "preview": "Sheet-Vorschau (ohne Griffe und Auswahl)",
+        "previewOn": "Sheet-Vorschau",
+        "previewOnTip": "Sheet-Vorschau an: So sieht es die Lese-Ansicht, bearbeiten geht nicht. Klick schaltet sie aus.",
         "showMap": "Karte für diesen Abschnitt zeigen",
         "mapSwitch": "Karte",
         "mapSwitchTip": "Aus: Dieser Abschnitt zeigt nur die Einteilungen, auch in der Lese-Ansicht. Die Objekte auf der Karte bleiben gespeichert.",
@@ -1638,7 +1642,7 @@
             "what": {
                 "move": "Laufen",
                 "badge": "Debuff",
-                "fade": "Ausblenden",
+                "fade": "Ein-/Ausblenden",
                 "turn": "Drehen",
                 "loop": "Rundweg",
                 "pulse": "Pulsieren"

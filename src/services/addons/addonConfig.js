@@ -1,8 +1,8 @@
 // The addons the guild can download on the page "Addons" (#818): which GitHub
 // repo each one comes from, which release files are offered, for which game
 // versions, and how to install it. A setting (config.json `addonDownloads`,
-// Einstellungen -> Module -> Addons, full admins only) with the three own
-// addons as the default, so the page works on a fresh install.
+// Einstellungen -> Module -> Addons, full admins only) with the own addons as
+// the default, so the page works on a fresh install.
 //
 // Pure: the defaults and the normaliser only, so configSchema.js can use them
 // without a require cycle. The GitHub token is NOT part of an entry: it is one
@@ -28,35 +28,9 @@ const CURSEFORGE = /^https?:\/\/(?:www\.|legacy\.)?curseforge\.com\/wow\/addons\
 
 const DEFAULT_ICON = "inv_misc_questionmark";
 
+// The live list of Dec 2026: LevelHelper and ProfessionKit are no longer offered,
+// CraftHelper and CooldownHelper joined (both with a CurseForge project).
 const DEFAULT_ADDONS = Object.freeze([
-    Object.freeze({
-        id: "levelhelper",
-        name: "LevelHelper",
-        description: "Leveling-Helfer für WoW Forever: solo oder im Duo, mit oder ohne RestedXP.",
-        repo: "mst1987/levelhelper",
-        private: true,
-        assets: Object.freeze(["LevelHelper-*.zip"]),
-        versions: Object.freeze(["forever"]),
-        install: "",
-        icon: "inv_misc_map02",
-        enabled: true,
-        orgaOnly: false,
-        curseforge: "",
-    }),
-    Object.freeze({
-        id: "professionkit",
-        name: "ProfessionKit",
-        description: "Berufe-Guide: zeigt den günstigsten Weg zum nächsten Skillpunkt.",
-        repo: "mst1987/professionkit",
-        private: true,
-        assets: Object.freeze(["ProfessionKit-*.zip"]),
-        versions: Object.freeze(["forever"]),
-        install: "",
-        icon: "trade_blacksmithing",
-        enabled: true,
-        orgaOnly: false,
-        curseforge: "",
-    }),
     Object.freeze({
         id: "aurakit",
         name: "Pulse AuraKit",
@@ -84,6 +58,34 @@ const DEFAULT_ADDONS = Object.freeze([
         enabled: true,
         orgaOnly: false,
         curseforge: "https://www.curseforge.com/wow/addons/pulse-macrohelper",
+    }),
+    Object.freeze({
+        id: "crafthelper",
+        name: "Pulse CraftHelper",
+        description: "Berufe und Rezepte der Gilde: Rezept suchen, sehen wer es herstellen kann und gerade online ist (auch auf Twinks), direkt anschreiben.",
+        repo: "mst1987/crafthelper",
+        private: true,
+        assets: Object.freeze(["CraftHelper-*.zip"]),
+        versions: Object.freeze(["forever"]),
+        install: "",
+        icon: "trade_blacksmithing",
+        enabled: true,
+        orgaOnly: false,
+        curseforge: "https://www.curseforge.com/wow/addons/pulse-crafthelper",
+    }),
+    Object.freeze({
+        id: "cooldownhelper",
+        name: "Pulse CooldownHelper",
+        description: "Die Raid-Abklingzeiten deiner Gruppe auf einen Blick: Kampf-Wiederbelebung, Seelensteine, Anregen, Handauflegung und mehr, in bis zu fünf Listen.",
+        repo: "mst1987/cooldownhelper",
+        private: true,
+        assets: Object.freeze(["CooldownHelper-*.zip", "CooldownHelper_Sync-*.zip"]),
+        versions: Object.freeze(["forever"]),
+        install: "Das große Paket enthält CooldownHelper und CooldownHelper_Sync. Wer selbst keine Listen braucht, installiert nur CooldownHelper_Sync: Damit sehen die anderen deine Abklingzeiten.",
+        icon: "spell_nature_reincarnation",
+        enabled: true,
+        orgaOnly: false,
+        curseforge: "https://www.curseforge.com/wow/addons/pulse-cooldownhelper",
     }),
     Object.freeze({
         id: "eventhelper-sync",
