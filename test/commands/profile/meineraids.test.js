@@ -183,8 +183,58 @@ describe("/meineraids", () => {
             await command.execute(interaction);
             expect(order).toEqual(["defer", "load"]);
             expect(interaction.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
-            expect(loadMyRaids).toHaveBeenCalledWith(USER, { config: { guildId: "g1" } });
+            expect(loadMyRaids).toHaveBeenCalledWith(USER, { config: { guildId: "g1" }, filter: "all" });
             expect(cardText(interaction.editReply.mock.calls[0][0])).toContain("**Karazhan**");
+        });
+
+        it.each([
+            ["angemeldet", "signedUp", "## Deine Raids · nur angemeldet"],
+            ["setup", "inSetup", "## Deine Raids · nur im Setup"],
+            ["alle", "all", "## Deine Raids\n"],
+            ["quatsch", "all", "## Deine Raids\n"],
+        ])("the option filter=%s loads with %s and names it in the header", async (choice, filter, head) => {
+            loadMyRaids.mockResolvedValue(result([raid()]));
+            const interaction = mockInteraction({ userId: USER, commandName: "meineraids", options: { filter: choice } });
+            await command.execute(interaction);
+            expect(loadMyRaids).toHaveBeenCalledWith(USER, { config: { guildId: "g1" }, filter });
+            expect(cardText(interaction.editReply.mock.calls[0][0])).toContain(head);
+        });
+    });
+
+    describe("filter", () => {
+        it("offers alle / angemeldet / setup, optional, named in German and English", () => {
+            const option = command.data.toJSON().options.find((o) => o.name === "filter");
+            expect(option.required).toBe(false);
+            expect(option.description_localizations.de).toBeTruthy();
+            expect(option.description.length).toBeLessThanOrEqual(100);
+            expect(option.description_localizations.de.length).toBeLessThanOrEqual(100);
+            expect(option.choices.map((c) => c.value)).toEqual(["alle", "angemeldet", "setup"]);
+            expect(option.choices.map((c) => c.name_localizations.de)).toEqual(["Alle", "Angemeldet", "Im Setup"]);
+        });
+
+        it("an empty filtered list says what it filtered for, in German and English", () => {
+            expect(cardText(command.view(result([]), { lang: "de", filter: "inSetup" }))).toContain("Keine kommenden Raids, in denen du im Setup stehst.");
+            expect(cardText(command.view(result([]), { lang: "de", filter: "signedUp" }))).toContain("Keine kommenden Raids, für die du angemeldet bist.");
+            const en = cardText(command.view(result([]), { lang: "en", filter: "inSetup" }));
+            expect(en).toContain("## Your raids · only in the setup");
+            expect(en).toContain("No coming raids in which you stand in the setup.");
+        });
+
+        it("only cancelled raids left: a neutral header instead of 'not signed up', in German and English", () => {
+            const left = result([], [raid({ id: "eh-bt", title: "Black Temple", kind: "cancelled" })]);
+            const de = cardText(command.view(left, { lang: "de", filter: "signedUp" }));
+            expect(de).toContain("Keine stattfindenden Raids – siehe unten.");
+            expect(de).not.toContain("Du bist für keinen kommenden Raid angemeldet.");
+            expect(de).toContain("Außerdem: **Black Temple** abgesagt");
+            expect(cardText(command.view(left, { lang: "en", filter: "inSetup" }))).toContain("No raids taking place - see below.");
+            // with an open raid still listed the old sentence stays true
+            const open = result([raid({ id: "eh-open", kind: "open", status: "", characters: [] })], [raid({ id: "eh-bt", kind: "cancelled" })]);
+            expect(cardText(view(open))).toContain("Du bist für keinen kommenden Raid angemeldet.");
+        });
+
+        it("the web button opens the raids tab of the profile", () => {
+            const btn = cardButtons(view(result([raid()]))).find((b) => b.label === "Im Web öffnen");
+            expect(btn.url).toMatch(/\/profile\?view=raids$/);
         });
     });
 });

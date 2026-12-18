@@ -604,6 +604,17 @@
         "pastSwitch": "Vergangene Raids",
         "pastTip": "Zeigt deine letzten Raids mit deiner Anmeldung und deinem Setup-Platz.",
         "pastTitle": "Vergangene Raids",
-        "pastEmpty": "Noch keine vergangenen Raids mit deiner Anmeldung."
+        "pastEmpty": "Noch keine vergangenen Raids mit deiner Anmeldung.",
+        "filter": {
+            "label": "Welche Raids",
+            "all": "Alle",
+            "signedUp": "Angemeldet",
+            "inSetup": "Im Setup",
+            "signedUpTip": "Nur Raids, für die du angemeldet bist – auch Später, Vielleicht und Bank.",
+            "inSetupTip": "Nur Raids, in deren Setup ein Charakter von dir steht – in einer Gruppe oder auf der Bank.",
+            "emptySignedUp": "Keine Raids, für die du angemeldet bist.",
+            "emptyInSetup": "Keine Raids, in denen du im Setup stehst.",
+            "showAll": "Alle zeigen"
+        }
     }
 }

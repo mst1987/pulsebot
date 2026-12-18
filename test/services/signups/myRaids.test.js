@@ -28,7 +28,9 @@ const { loadEventGroups } = require("../../../src/services/events/raidEventGroup
 const { signupAccess } = require("../../../src/services/signups/signupAccess");
 const { allowedStatuses } = require("../../../src/services/signups/signupService");
 const linkCheck = require("../../../src/services/discord/linkCheck");
-const { loadMyRaids, loadEntries, buildMyRaids, raidsOfServer, placesOf, ownCharacters } = require("../../../src/services/signups/myRaids");
+const {
+    loadMyRaids, loadEntries, buildMyRaids, raidsOfServer, placesOf, ownCharacters, MY_RAIDS_FILTERS, raidFlags, matchesFilter, normalizeFilter,
+} = require("../../../src/services/signups/myRaids");
 
 const USER = "300000000000000001";
 const OTHER = "300000000000000002";
@@ -162,6 +164,55 @@ describe("raidsOfServer", () => {
         expect(run([{ ...rh, signUps: [], startTime: T(-1) }])).toEqual([]);
     });
 });
+describe("filters (raidFlags / matchesFilter)", () => {
+    it("signedUp is the own answer; inSetup a place in an approved setup", () => {
+        expect(raidFlags({ status: "signed" })).toEqual({ signedUp: true, inSetup: false });
+        for (const s of ["late", "tentative", "bench"]) expect(raidFlags({ status: s }).signedUp).toBe(true);
+        expect(raidFlags({ status: "absence" }).signedUp).toBe(false);
+        expect(raidFlags({ status: "" }).signedUp).toBe(false);
+        expect(raidFlags({ status: "signed", characters: [{ places: [] }, { places: [{ raidIndex: 1, group: 0, bench: true }] }] }).inSetup).toBe(true);
+        expect(raidFlags({ status: "signed", inSetup: true }).inSetup).toBe(true);
+        expect(raidFlags(null)).toEqual({ signedUp: false, inSetup: false });
+    });
+
+    it("an unknown filter is all", () => {
+        expect(normalizeFilter("inSetup")).toBe("inSetup");
+        expect(normalizeFilter("setup")).toBe("all");
+        expect(normalizeFilter(undefined)).toBe("all");
+        expect(matchesFilter({ kind: "open" }, "nope")).toBe(true);
+        expect(matchesFilter({ kind: "open" }, "signedUp")).toBe(false);
+        expect(MY_RAIDS_FILTERS).toEqual(["all", "signedUp", "inSetup"]);
+    });
+
+    it("every case of the seeded test raids", () => {
+        const signup = (name) => ({ characters: [{ character: name, spec: "Mage-Frost", status: "signed" }] });
+        const list = run([
+            own("group", { answer: "signed", setup: approved([{ userId: USER, character: "Kelthira" }]), signup: signup("Kelthira") }),
+            own("bench", { answer: "bench", setup: approved([], [{ userId: USER, character: "Kelthira" }]), signup: signup("Kelthira") }),
+            own("notplaced", { answer: "signed", setup: approved([{ userId: OTHER, character: "X" }]), signup: signup("Kelthira") }),
+            own("nosetup", { answer: "tentative", signup: signup("Kelthira") }),
+            own("absent", { answer: "absence" }),
+            own("open"),
+            own("cancelled-placed", { answer: "signed", status: "cancelled", setup: approved([{ userId: USER, character: "Kelthira" }]) }),
+            own("cancelled", { answer: "signed", status: "cancelled" }),
+            own("two", {
+                answer: "signed", setup: approved([{ userId: USER, character: "Malgorn" }]),
+                signup: { characters: [{ character: "Kelthira", spec: "Mage-Frost", status: "signed" }, { character: "Malgorn", spec: "Warrior-Protection", status: "signed" }] },
+            }),
+        ]);
+        const ids = (filter) => list.filter((e) => matchesFilter(e, filter)).map((e) => e.id).sort();
+        expect(ids("all")).toHaveLength(9);
+        expect(ids("signedUp")).toEqual(["bench", "cancelled", "cancelled-placed", "group", "nosetup", "notplaced", "two"]);
+        expect(ids("inSetup")).toEqual(["bench", "cancelled-placed", "group", "two"]);
+    });
+
+    it("a cancelled raid the member signed off from is never in the setup, even with a place left over", () => {
+        const [entry] = run([own("cancelled-off", { answer: "absence", status: "cancelled", setup: approved([{ userId: USER, character: "Kelthira" }]) })]);
+        expect(entry).toMatchObject({ id: "cancelled-off", kind: "cancelled", inSetup: false });
+        expect(matchesFilter(entry, "inSetup")).toBe(false);
+        expect(matchesFilter(entry, "signedUp")).toBe(false);
+    });
+});
 
 describe("buildMyRaids", () => {
     it("sorts, splits and counts", () => {
@@ -178,6 +229,26 @@ describe("buildMyRaids", () => {
         expect(out.versions).toEqual(["tbc", "forever"]);
         expect(out.servers).toEqual(["Pulse", "PuGs"]);
     });
+
+    it("a filter shapes the list, the counts and the line below", () => {
+        const entries = [
+            { id: "a", kind: "raid", status: "signed", startTime: 1, inSetup: true, versionId: "tbc", serverName: "Pulse" },
+            { id: "b", kind: "raid", status: "tentative", startTime: 2, inSetup: false, versionId: "tbc", serverName: "Pulse" },
+            { id: "c", kind: "open", status: "", startTime: 3, versionId: "tbc", serverName: "Pulse" },
+            { id: "d", kind: "notPlaced", status: "signed", startTime: 4, inSetup: false, versionId: "tbc", serverName: "Pulse" },
+            { id: "e", kind: "absent", status: "absence", startTime: 5, versionId: "tbc", serverName: "Pulse" },
+            { id: "f", kind: "cancelled", status: "signed", startTime: 0, inSetup: false, versionId: "tbc", serverName: "Pulse" },
+        ];
+        const signed = buildMyRaids(entries, { filter: "signedUp" });
+        expect(signed.raids.map((e) => e.id)).toEqual(["a", "b"]);
+        expect(signed.others.map((e) => e.id)).toEqual(["f", "d"]);
+        expect(signed.counts).toEqual({ mine: 3, inSetup: 1, noAnswer: 0 });
+        const setup = buildMyRaids(entries, { filter: "inSetup" });
+        expect(setup.raids.map((e) => e.id)).toEqual(["a"]);
+        expect(setup.others).toEqual([]);
+        expect(setup.counts).toEqual({ mine: 1, inSetup: 1, noAnswer: 0 });
+        expect(buildMyRaids(entries, { filter: "bogus" }).raids).toHaveLength(3);
+    });
 });
 
 describe("loadMyRaids", () => {
@@ -193,6 +264,9 @@ describe("loadMyRaids", () => {
         expect(discord.memberRoleIds).toHaveBeenCalledWith(PULSE, USER, expect.objectContaining({ absentAs: false }));
         expect(loadEventGroups).toHaveBeenCalledTimes(2);
         expect(out.raids.map((e) => [e.id, e.serverName])).toEqual([["eh-kara", "Pulse"]]);
+        // the filter goes through: no approved setup, so "Im Setup" is empty
+        const filtered = await loadMyRaids(USER, { config: {}, now: NOW, filter: "inSetup" });
+        expect(filtered.raids).toEqual([]);
     });
 });
 

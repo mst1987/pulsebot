@@ -7,6 +7,21 @@ export type T = ReturnType<typeof useT>;
 /** A meaning colour of the agenda (profile.css .pf-mr-<tone>). */
 export type Tone = "good" | "bench" | "medium" | "bad" | "tentative" | "late" | "muted";
 
+/** The chips "Alle · Angemeldet · Im Setup" - the same filters as the bot's /meineraids option. */
+export const MY_RAIDS_FILTERS = ["all", "signedUp", "inSetup"] as const;
+export type MyRaidsFilter = (typeof MY_RAIDS_FILTERS)[number];
+
+/** A stored or passed value as a filter; anything unknown (an older build, a typo) is "all". */
+export function asFilter(value: unknown): MyRaidsFilter {
+    return (MY_RAIDS_FILTERS as readonly unknown[]).includes(value) ? value as MyRaidsFilter : "all";
+}
+
+/** The raids a filter keeps, by the server's flags of each row (myRaids.raidFlags). */
+export function filterRaids(raids: MyRaid[], filter: MyRaidsFilter): MyRaid[] {
+    if (filter === "all") return raids;
+    return raids.filter((r) => (filter === "signedUp" ? r.signedUp : r.inSetup) === true);
+}
+
 /** No answer yet and the raid still takes one (the server lists such a raid only where the person may sign up). */
 export function canAnswer(raid: MyRaid): boolean {
     return raid.kind === "open" && !raid.deadlinePassed;

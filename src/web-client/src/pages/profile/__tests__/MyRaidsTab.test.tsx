@@ -11,7 +11,7 @@ import type { MyRaid, MyRaidCharacter, MyRaidsData } from "../../../api";
 import { t } from "../../../i18n";
 import { renderPage } from "../../../test/render";
 import MyRaidsTab from "../MyRaidsTab";
-import { canAnswer, stateOf } from "../myRaidsState";
+import { asFilter, canAnswer, filterRaids, stateOf } from "../myRaidsState";
 
 vi.mock("../../../api", async (orig) => ({
     ...(await orig<typeof import("../../../api")>()),
@@ -35,7 +35,7 @@ function raid(over: Partial<MyRaid> = {}): MyRaid {
         id: "eh-1", source: "eventhelper", guildId: "g1", serverName: "Pulse", title: "Hyjal+BT", startTime: now + 2 * DAY,
         categoryName: "Pulse Fresh", versionId: "forever", icon: "", kind: "raid", status: "signed", cancelled: false,
         openToAll: false, deadline: 0, deadlinePassed: false, raids: 1, characters: [char()], softresUrl: "",
-        planToken: "", planBosses: [],
+        planToken: "", planBosses: [], signedUp: true, inSetup: true,
         ...over,
     };
 }
@@ -59,6 +59,7 @@ const agenda = () => document.querySelector(".pf-mr-agenda") as HTMLElement;
 const rowOf = (title: string) => within(agenda()).getByText(title).closest("li") as HTMLElement;
 
 beforeEach(() => {
+    localStorage.clear();
     vi.mocked(api.getMyRaids).mockReset();
     vi.mocked(api.getRaidplanPublic).mockReset();
 });
@@ -190,7 +191,8 @@ describe("Meine Raids", () => {
     });
 
     it("counts the servers when there are several", async () => {
-        await show(data({ servers: 3 }));
+        const raids = ["g1", "g2", "g3"].map((guildId, i) => raid({ id: `eh-${i}`, guildId, serverName: guildId }));
+        await show(data({ raids, servers: 3 }));
         expect(screen.getByText(new RegExp(t("profile.myRaids.servers", { count: 3 })))).toBeInTheDocument();
     });
 
@@ -255,7 +257,105 @@ describe("Meine Raids", () => {
     });
 });
 
+describe("Meine Raids: filter", () => {
+    const FILTER_KEY = "eh-profile-myraids-filter";
+    const chip = (key: string) => screen.getByRole("radio", { name: t(`profile.myRaids.filter.${key}`) });
+    const stage = () => screen.queryByRole("region", { name: t("profile.myRaids.stage.label") });
+
+    function mixed() {
+        return [
+            raid({ id: "set", title: "Gesetzt" }),
+            raid({ id: "bank", title: "Banktag", characters: [char({ places: [{ raidIndex: 1, group: 0, bench: true }], setupState: "bench" })] }),
+            raid({ id: "out", title: "Draussen", kind: "notPlaced", characters: unplaced("notPlaced"), inSetup: false }),
+            raid({ id: "open", title: "Offen", kind: "open", status: "", characters: [], signedUp: false, inSetup: false, deadline: now + DAY }),
+        ];
+    }
+
+    it("starts on Alle and shows every raid", async () => {
+        await show(data({ raids: mixed() }));
+        expect(chip("all")).toHaveAttribute("aria-checked", "true");
+        expect(within(agenda()).getByText("Offen")).toBeInTheDocument();
+    });
+
+    it("keeps only the signed-up raids on Angemeldet, the sidebar unfiltered, and remembers the choice", async () => {
+        const { user } = await show(data({ raids: mixed() }));
+        await user.click(chip("signedUp"));
+        expect(chip("signedUp")).toHaveAttribute("aria-checked", "true");
+        expect(within(stage() as HTMLElement).getByText("Gesetzt")).toBeInTheDocument();
+        expect(within(agenda()).getByText("Draussen")).toBeInTheDocument();
+        expect(within(agenda()).queryByText("Offen")).not.toBeInTheDocument();
+        // what takes an answer is never filtered away
+        const side = screen.getByRole("complementary", { name: t("profile.myRaids.side.title") });
+        expect(within(side).getByRole("link", { name: t("dashboard.personal.signUp") })).toHaveAttribute("href", "/signups?event=open");
+        expect(screen.getByText(new RegExp(`^${t("profile.myRaids.count", { count: 3 })}`))).toBeInTheDocument();
+        expect(JSON.parse(localStorage.getItem(FILTER_KEY) as string)).toBe("signedUp");
+    });
+
+    it("keeps only the raids with a setup place on Im Setup", async () => {
+        localStorage.setItem(FILTER_KEY, JSON.stringify("inSetup"));
+        vi.mocked(api.getMyRaids).mockResolvedValue(data({ raids: [raid({ id: "out", title: "Draussen", inSetup: false }), ...mixed().slice(0, 2)] }));
+        renderPage(<MyRaidsTab version="" />);
+        // the count is the one of the filtered list
+        await screen.findByText(new RegExp(`^${t("profile.myRaids.count", { count: 2 })}`));
+        expect(chip("inSetup")).toHaveAttribute("aria-checked", "true");
+        expect(within(stage() as HTMLElement).getByText("Gesetzt")).toBeInTheDocument();
+        expect(within(agenda()).getByText("Banktag")).toBeInTheDocument();
+        expect(screen.queryByText("Draussen")).not.toBeInTheDocument();
+    });
+
+    it("says so when the filter leaves nothing and leads back to Alle", async () => {
+        localStorage.setItem(FILTER_KEY, JSON.stringify("inSetup"));
+        const raids = [raid({ id: "out", title: "Draussen", kind: "notPlaced", characters: unplaced("notPlaced"), inSetup: false })];
+        vi.mocked(api.getMyRaids).mockResolvedValue(data({ raids }));
+        const user = userEvent.setup();
+        renderPage(<MyRaidsTab version="" />);
+        expect(await screen.findByText(t("profile.myRaids.filter.emptyInSetup"))).toBeInTheDocument();
+        expect(stage()).not.toBeInTheDocument();
+        // the sidebar stays
+        expect(screen.getByRole("complementary", { name: t("profile.myRaids.side.title") })).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: t("profile.myRaids.filter.showAll") }));
+        expect(within(stage() as HTMLElement).getByText("Draussen")).toBeInTheDocument();
+        expect(JSON.parse(localStorage.getItem(FILTER_KEY) as string)).toBe("all");
+    });
+
+    it("names the servers of the filtered raids only", async () => {
+        localStorage.setItem(FILTER_KEY, JSON.stringify("inSetup"));
+        const raids = [
+            raid({ id: "a", title: "Gesetzt", guildId: "g1" }),
+            raid({ id: "b", title: "Draussen", guildId: "g2", kind: "notPlaced", characters: unplaced("notPlaced"), inSetup: false }),
+        ];
+        vi.mocked(api.getMyRaids).mockResolvedValue(data({ raids, servers: 2 }));
+        const user = userEvent.setup();
+        renderPage(<MyRaidsTab version="" />);
+        const count = await screen.findByText(new RegExp(`^${t("profile.myRaids.count", { count: 1 })}`));
+        expect(count.textContent).not.toContain(t("profile.myRaids.servers", { count: 2 }));
+        await user.click(chip("all"));
+        expect(screen.getByText(new RegExp(t("profile.myRaids.servers", { count: 2 })))).toBeInTheDocument();
+    });
+
+    it("filters the past raids too and says so when none is left", async () => {
+        localStorage.setItem(FILTER_KEY, JSON.stringify("signedUp"));
+        const { user } = await show(data());
+        const old = raid({ id: "old", title: "Gruul abgemeldet", startTime: now - 3 * DAY, status: "declined", characters: [], signedUp: false, inSetup: false });
+        vi.mocked(api.getMyRaids).mockResolvedValue(data({ raids: [], past: [old] }));
+        await user.click(screen.getByRole("switch", { name: t("profile.myRaids.pastSwitch") }));
+        const past = await screen.findByRole("region", { name: t("profile.myRaids.pastTitle") });
+        expect(await within(past).findByText(t("profile.myRaids.filter.emptySignedUp"))).toBeInTheDocument();
+        expect(within(past).queryByText("Gruul abgemeldet")).not.toBeInTheDocument();
+    });
+});
+
 describe("myRaidsState", () => {
+    it("filters by the flags of the server and takes only known filters", () => {
+        const list = [raid({ id: "a" }), raid({ id: "b", inSetup: false }), raid({ id: "c", signedUp: false, inSetup: false })];
+        expect(filterRaids(list, "all")).toBe(list);
+        expect(filterRaids(list, "signedUp").map((r) => r.id)).toEqual(["a", "b"]);
+        expect(filterRaids(list, "inSetup").map((r) => r.id)).toEqual(["a"]);
+        expect(asFilter("inSetup")).toBe("inSetup");
+        expect(asFilter("quatsch")).toBe("all");
+        expect(asFilter(undefined)).toBe("all");
+    });
+
     it("takes an answer only for an open raid before its deadline", () => {
         expect(canAnswer(raid({ kind: "open", status: "" }))).toBe(true);
         expect(canAnswer(raid({ kind: "open", status: "", deadlinePassed: true }))).toBe(false);
