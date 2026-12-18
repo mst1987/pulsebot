@@ -348,11 +348,15 @@ export type MyRaidsData = {
     servers: number;
 };
 
-/** "Meine Raids": the own coming raids on every server ("" = every version), with `past` the last ones too. */
-export function getMyRaids(version = "", past = false): Promise<MyRaidsData> {
+/**
+ * "Meine Raids": the own coming raids on every server ("" = the main version), with `past` the last ones too;
+ * `upcoming: false` asks the past ones alone (the switch "Vergangene Raids" - the coming ones stay on screen).
+ */
+export function getMyRaids(version = "", past = false, upcoming = true): Promise<MyRaidsData> {
     const query = new URLSearchParams();
     if (version) query.set("version", version);
     if (past) query.set("past", "1");
+    if (!upcoming) query.set("upcoming", "0");
     const qs = query.toString();
     return get(`/api/profile/raids${qs ? `?${qs}` : ""}`);
 }

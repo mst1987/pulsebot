@@ -37,7 +37,8 @@ function charNote(raid: MyRaid, c: MyRaidCharacter, several: boolean, t: T): { t
     if (several && place) {
         const { word, tone } = placeWord(place, t);
         const hint = raidHint(raid, place, t);
-        return { text: hint ? `${word} \u00b7 ${hint}` : word, tone };
+        // a no-break space before the dot: a line never starts with the separator
+        return { text: hint ? `${word}\u00a0\u00b7 ${hint}` : word, tone };
     }
     const status = c.status || raid.status;
     if (status && status !== "signed" && status !== "absence") return { text: t(`dashboard.personal.status.${status}`), tone: STATUS_TONE[status] || "muted" };
@@ -137,8 +138,9 @@ function Stage({ raid }: { raid: MyRaid }) {
                 <WowIcon name={raid.icon || "raids"} size={56} />
                 <div className="pf-mr-stage-text">
                     <span className="pf-mr-stage-line">
-                        {[stageWhen(raid, t), where].filter(Boolean).join(" \u00b7 ")}
-                        {raid.openToAll && <> {"\u00b7"} <PugBadge open /></>}
+                        <span className="pf-mr-sep-item">{stageWhen(raid, t)}</span>
+                        {/* the badge wraps together with the place, never alone onto a line */}
+                        {(where || raid.openToAll) && <span className="pf-mr-sep-item">{where}<PugBadge open={raid.openToAll} /></span>}
                     </span>
                     <Link className="pf-mr-stage-title" to={signupHref(raid.id)}>{raid.title}</Link>
                 </div>
@@ -182,8 +184,13 @@ function Row({ raid, past = false }: { raid: MyRaid; past?: boolean }) {
                     {past
                         ? <span className="pf-mr-title">{raid.title}</span>
                         : <Link className="pf-mr-title" to={signupHref(raid.id)}>{raid.title}</Link>}
-                    {where && <span className="pf-mr-where">{where}</span>}
-                    <PugBadge open={raid.openToAll} />
+                    {(where || raid.openToAll) && (
+                        // the badge wraps together with the place, never alone onto a line
+                        <span className="pf-mr-where">
+                            {where}
+                            <PugBadge open={raid.openToAll} />
+                        </span>
+                    )}
                 </span>
                 <span className="pf-mr-chars">
                     {raid.status
@@ -240,8 +247,12 @@ function NeedsAnswer({ raids }: { raids: MyRaid[] }) {
 export default function MyRaidsTab({ version }: { version: string }) {
     const t = useT();
     const [past, setPast] = useState(false);
-    const state = useApi(() => getMyRaids(version, past), [version, past]);
+    // the coming raids load once per version; the switch asks the past ones on their own, so
+    // turning it on or off never reloads (or blanks) what is already on screen
+    const state = useApi(() => getMyRaids(version), [version]);
+    const pastState = useApi(() => getMyRaids(version, true, false), [version], { enabled: past });
     const data = state.data;
+    const pastRaids = pastState.data?.past;
     const head = (
         <div className="pf-mr-head">
             <span className="pf-mr-count">
@@ -282,9 +293,13 @@ export default function MyRaidsTab({ version }: { version: string }) {
             {past && (
                 <section className="pf-mr-past" aria-label={t("profile.myRaids.pastTitle")}>
                     <h3>{t("profile.myRaids.pastTitle")}</h3>
-                    {data.past.length
-                        ? <ul className="pf-mr-agenda">{data.past.map((r) => <Row key={`${r.guildId}-${r.id}`} raid={r} past />)}</ul>
-                        : <p className="pf-mr-muted">{t("profile.myRaids.pastEmpty")}</p>}
+                    {!pastRaids
+                        ? (pastState.error
+                            ? <p className="pf-mr-muted">{t("profile.myRaids.failed")}</p>
+                            : <RaidLoader compact text={t("profile.myRaids.loading")} />)
+                        : pastRaids.length
+                            ? <ul className="pf-mr-agenda">{pastRaids.map((r) => <Row key={`${r.guildId}-${r.id}`} raid={r} past />)}</ul>
+                            : <p className="pf-mr-muted">{t("profile.myRaids.pastEmpty")}</p>}
                 </section>
             )}
         </div>

@@ -75,12 +75,12 @@ describe("Meine Raids", () => {
         expect(within(stage).getByRole("link", { name: t("dashboard.personal.softres.ready") })).toHaveAttribute("href", "https://softres.it/raid/abc");
         // no plan published: no plan field
         expect(within(stage).queryByText(t("profile.myRaids.stage.plan"))).not.toBeInTheDocument();
-        expect(api.getMyRaids).toHaveBeenCalledWith("", false);
+        expect(api.getMyRaids).toHaveBeenCalledWith("");
     });
 
     it("asks for the version the menu shows", async () => {
         await show(data(), "forever");
-        expect(api.getMyRaids).toHaveBeenCalledWith("forever", false);
+        expect(api.getMyRaids).toHaveBeenCalledWith("forever");
     });
 
     it("words the setup place of each further raid by its meaning", async () => {
@@ -126,9 +126,10 @@ describe("Meine Raids", () => {
         await show(data({ raids: [raid(), several] }));
         const row = rowOf("Zwei");
         const borka = within(row).getByText("Borka").closest(".pf-mr-char") as HTMLElement;
-        expect(within(borka).getByText(`${t("dashboard.personal.setup.group", { group: 4 })} \u00b7 ${t("profile.myRaids.raidOf", { n: 2 })}`)).toHaveClass("pf-mr-good");
+        // a no-break space before the dot keeps it on the line of the word before it
+        expect(within(borka).getByText(`${t("dashboard.personal.setup.group", { group: 4 })}\u00a0\u00b7 ${t("profile.myRaids.raidOf", { n: 2 })}`, { normalizer: (s) => s })).toHaveClass("pf-mr-good");
         const heilbert = within(row).getByText("Heilbert").closest(".pf-mr-char") as HTMLElement;
-        expect(within(heilbert).getByText(`${t("dashboard.personal.setup.bench")} \u00b7 ${t("profile.myRaids.raidOf", { n: 1 })}`)).toHaveClass("pf-mr-bench");
+        expect(within(heilbert).getByText(`${t("dashboard.personal.setup.bench")}\u00a0\u00b7 ${t("profile.myRaids.raidOf", { n: 1 })}`, { normalizer: (s) => s })).toHaveClass("pf-mr-bench");
         expect(within(row).getByText("Borka")).toHaveClass("class-colored");
         // the big word takes the best place: a group before the bench
         expect(row.querySelector(".pf-mr-state")).toHaveClass("pf-mr-good");
@@ -199,14 +200,22 @@ describe("Meine Raids", () => {
         expect(toggle).not.toBeChecked();
         expect(screen.queryByRole("region", { name: t("profile.myRaids.pastTitle") })).not.toBeInTheDocument();
         const old = raid({ id: "old", title: "Gruul alt", startTime: now - 3 * DAY, characters: [char({ places: [{ raidIndex: 1, group: 0, bench: true }], setupState: "bench" })] });
-        vi.mocked(api.getMyRaids).mockResolvedValue(data({ past: [old] }));
+        vi.mocked(api.getMyRaids).mockResolvedValue(data({ raids: [], past: [old] }));
         await user.click(toggle);
         const past = await screen.findByRole("region", { name: t("profile.myRaids.pastTitle") });
-        expect(api.getMyRaids).toHaveBeenLastCalledWith("", true);
+        // the switch asks the past raids alone; the coming ones are not loaded again and stay on screen
+        expect(api.getMyRaids).toHaveBeenLastCalledWith("", true, false);
+        expect(api.getMyRaids).toHaveBeenCalledTimes(2);
         expect(await within(past).findByText("Gruul alt")).toBeInTheDocument();
         // a past raid is no link to its signup any more
         expect(within(past).queryByRole("link", { name: "Gruul alt" })).not.toBeInTheDocument();
         expect(within(past).getByText(t("dashboard.personal.setup.bench"))).toBeInTheDocument();
+        expect(screen.getByRole("region", { name: t("profile.myRaids.stage.label") })).toBeInTheDocument();
+        // off again: nothing reloads, the coming raids never blink
+        await user.click(toggle);
+        expect(screen.queryByRole("region", { name: t("profile.myRaids.pastTitle") })).not.toBeInTheDocument();
+        expect(api.getMyRaids).toHaveBeenCalledTimes(2);
+        expect(screen.getByRole("region", { name: t("profile.myRaids.stage.label") })).toBeInTheDocument();
     });
 
     it("says so when there are no past raids", async () => {

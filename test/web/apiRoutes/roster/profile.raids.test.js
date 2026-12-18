@@ -37,13 +37,18 @@ describe("GET /api/profile/raids", () => {
         const data = body(await get("/api/profile/raids"));
         expect(data).toEqual({ raids: [], past: [], servers: 1 });
         expect(loadProfileRaids).toHaveBeenCalledWith({ id: ME.id }, expect.objectContaining({
-            config: { mainVersion: "forever" }, versionId: "forever", past: false,
+            config: { mainVersion: "forever" }, versionId: "forever", past: false, upcoming: true,
         }));
     });
 
     it("reads the version asked for and the past raids with past=1", async () => {
         await get("/api/profile/raids", { version: "tbc", past: "1" });
-        expect(loadProfileRaids).toHaveBeenCalledWith({ id: ME.id }, expect.objectContaining({ versionId: "tbc", past: true }));
+        expect(loadProfileRaids).toHaveBeenCalledWith({ id: ME.id }, expect.objectContaining({ versionId: "tbc", past: true, upcoming: true }));
+    });
+
+    it("upcoming=0 asks the past raids alone (the switch)", async () => {
+        await get("/api/profile/raids", { past: "1", upcoming: "0" });
+        expect(loadProfileRaids).toHaveBeenCalledWith({ id: ME.id }, expect.objectContaining({ past: true, upcoming: false }));
     });
 
     it("is the session's own account only: a userId in the query is ignored", async () => {

@@ -264,13 +264,19 @@ const getProfileRaiding = withUser({}, async ({ user, req, res, url }) => {
 /**
  * GET /api/profile/raids?version=&past=1 — "Meine Raids" (profile agenda, variant C): the caller's own
  * raids on every server of the network they are on - the very list of /meineraids
- * (services/signups/myRaids.js) - with `past=1` their last raids too. Session account only,
+ * (services/signups/myRaids.js) - with `past=1` their last raids too, with `upcoming=0` only those (the switch
+ * "Vergangene Raids" asks them on its own: stores only, no Raid-Helper or Discord wait). Session account only,
  * "Ansicht als Rolle" changes nothing here (web/signups/profileRaids.js).
  */
 const getProfileRaids = withUser({}, async ({ user, res, url }) => {
     const config = getConfig();
     const { versionId } = resolveVersionQuery(url.searchParams.get("version"), { config });
-    ok(res, await loadProfileRaids({ id: user.id }, { config, versionId, past: url.searchParams.get("past") === "1" }));
+    ok(res, await loadProfileRaids({ id: user.id }, {
+        config,
+        versionId,
+        past: url.searchParams.get("past") === "1",
+        upcoming: url.searchParams.get("upcoming") !== "0",
+    }));
 });
 
 /**

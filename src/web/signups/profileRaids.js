@@ -29,8 +29,6 @@ const { zoneFor, zoneForEvent } = require("../dashboard/dashboardOverview");
 const UPCOMING = 40;
 // "Vergangene Raids": the last nights
 const PAST = 10;
-// a raid stays "coming" until 6 h after its start, as on "Anmeldungen"
-const STILL_UPCOMING_MS = 6 * 3600 * 1000;
 
 const str = (v) => String(v === null || v === undefined ? "" : v).trim();
 
@@ -117,7 +115,9 @@ function pastOf(userId, { config, versionId, now }) {
     return Object.entries(signupStore.signupsOfUser(userId))
         .map(([eventId, signup]) => ({ event: getEvent(eventId), signup }))
         .filter(({ event }) => event && servers.has(str(event.guildId)))
-        .filter(({ event }) => (Number(event.startTime) || 0) * 1000 <= now - STILL_UPCOMING_MS)
+        // the sources list a raid as coming up to its start (start >= now in seconds, eventSources): from then on it
+        // is a past one - the exact complement, so a running raid is in neither list twice and never missing
+        .filter(({ event }) => (Number(event.startTime) || 0) < Math.floor(now / 1000))
         .map(({ event, signup }) => ({ event, signup, versionId: versionOfEvent(event, { config }) }))
         .filter((p) => !versionId || p.versionId === versionId)
         .sort((a, b) => (Number(b.event.startTime) || 0) - (Number(a.event.startTime) || 0))
@@ -147,16 +147,17 @@ function pastOf(userId, { config, versionId, now }) {
 
 /**
  * GET /api/profile/raids: the coming raids of every server, soonest first, and with `past` the last ones.
+ * `upcoming: false` skips the coming raids (and with them the sources and Discord): the switch "Vergangene Raids"
+ * asks the past ones alone and keeps the coming ones it has.
  * @param {{ id: string }} user the session's account - nothing else names a person
- * @param {{ config: object, versionId?: string, past?: boolean, now?: number }} opts
+ * @param {{ config: object, versionId?: string, past?: boolean, upcoming?: boolean, now?: number }} opts
  * @returns {Promise<{ raids: object[], past: object[], servers: number }>}
  *   servers: how many servers the shown raids are on (the head names it only with more than one)
  */
-async function loadProfileRaids(user, { config = {}, versionId = "", past = false, now = Date.now() } = {}) {
+async function loadProfileRaids(user, { config = {}, versionId = "", past = false, upcoming = true, now = Date.now() } = {}) {
     const uid = str(user && user.id);
-    const entries = await myRaids.loadEntries(uid, { config, now });
+    const entries = upcoming ? await myRaids.loadEntries(uid, { config, now }) : [];
     const raids = entries
-        .filter((e) => e.startTime * 1000 > now - STILL_UPCOMING_MS)
         .filter((e) => !versionId || e.versionId === versionId)
         .sort((a, b) => a.startTime - b.startTime)
         .slice(0, UPCOMING)

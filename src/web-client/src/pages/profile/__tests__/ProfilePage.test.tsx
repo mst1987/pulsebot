@@ -213,7 +213,7 @@ describe("Reiter statt Chips", () => {
         await renderProfile("/profile?view=raids");
         expect(screen.getByRole("tab", { name: t("profile.tabs.raids"), selected: true })).toBeInTheDocument();
         expect(await screen.findByText(t("profile.myRaids.empty"))).toBeInTheDocument();
-        expect(api.getMyRaids).toHaveBeenCalledWith("", false);
+        expect(api.getMyRaids).toHaveBeenCalledWith("");
         // no head button „Charakter hinzufügen“ here: the tab is about raids, not characters
         expect(screen.queryByRole("button", { name: t("profile.addCharacter") })).not.toBeInTheDocument();
         await user.click(screen.getByRole("tab", { name: t("profile.tabs.info") }));

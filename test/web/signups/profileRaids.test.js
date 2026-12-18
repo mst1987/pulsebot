@@ -46,20 +46,43 @@ beforeEach(() => {
 });
 
 describe("loadProfileRaids", () => {
-    it("words the service's entries: soonest first, still coming until 6 h after the start, one version", async () => {
+    it("words the service's entries: soonest first, one version", async () => {
         myRaids.loadEntries.mockResolvedValue([
             entry("eh-later", { startTime: T(48) }),
             entry("eh-soon", { startTime: T(2) }),
-            entry("eh-running", { startTime: T(-5) }),
-            entry("eh-over", { startTime: T(-7) }),
             entry("eh-forever", { versionId: "forever" }),
         ]);
         const out = await loadProfileRaids(USER, { config: {}, versionId: "tbc", now: NOW });
         expect(myRaids.loadEntries).toHaveBeenCalledWith(USER.id, { config: {}, now: NOW });
-        expect(out.raids.map((r) => r.id)).toEqual(["eh-running", "eh-soon", "eh-later"]);
+        expect(out.raids.map((r) => r.id)).toEqual(["eh-soon", "eh-later"]);
         expect(out.past).toEqual([]);
         expect(out.servers).toBe(1);
         expect(signupStore.signupsOfUser).not.toHaveBeenCalled();
+    });
+
+    it("a raid just started is a past one, a raid about to start a coming one - none falls between the lists", async () => {
+        // the real sources (eventSources.ownEventGroupRows, Raid-Helper fetchEvents(now)) list only start >= now
+        const all = [
+            { id: "eh-started", guildId: "100000000000000001", title: "Started", startTime: T(0) - 60, versionId: "tbc" },
+            { id: "eh-starting", guildId: "100000000000000001", title: "Starting", startTime: T(0) + 60, versionId: "tbc" },
+        ];
+        for (const e of all) mockEvents.set(e.id, e);
+        myRaids.loadEntries.mockImplementation(async (uid, { now }) => all
+            .filter((e) => e.startTime >= Math.floor(now / 1000))
+            .map((e) => entry(e.id, { startTime: e.startTime })));
+        signupStore.signupsOfUser.mockReturnValue({ "eh-started": { status: "signed" }, "eh-starting": { status: "signed" } });
+        const out = await loadProfileRaids(USER, { config: {}, past: true, now: NOW });
+        expect(out.raids.map((r) => r.id)).toEqual(["eh-starting"]);
+        expect(out.past.map((r) => r.id)).toEqual(["eh-started"]);
+    });
+
+    it("upcoming=false: the past raids alone, the sources are not asked", async () => {
+        mockEvents.set("eh-old", { id: "eh-old", guildId: "100000000000000001", title: "Old", startTime: T(-30), versionId: "tbc" });
+        signupStore.signupsOfUser.mockReturnValue({ "eh-old": { status: "signed" } });
+        const out = await loadProfileRaids(USER, { config: {}, past: true, upcoming: false, now: NOW });
+        expect(myRaids.loadEntries).not.toHaveBeenCalled();
+        expect(out.raids).toEqual([]);
+        expect(out.past.map((r) => r.id)).toEqual(["eh-old"]);
     });
 
     it("keeps every character with its own places, the icon, deadline and PuG mark", async () => {
@@ -125,8 +148,8 @@ describe("loadProfileRaids", () => {
         mockEvents.set("eh-absent", { id: "eh-absent", guildId: "100000000000000001", startTime: T(-9), versionId: "tbc" });
         mockEvents.set("eh-foreign", { id: "eh-foreign", guildId: "999", startTime: T(-9), versionId: "tbc" });
         mockEvents.set("eh-ff", { id: "eh-ff", guildId: "100000000000000001", startTime: T(-9), versionId: "forever" });
-        mockEvents.set("eh-now", { id: "eh-now", guildId: "100000000000000001", startTime: T(-2), versionId: "tbc" });
-        Object.assign(signups, { "eh-cancelled": { status: "signed" }, "eh-absent": { status: "absence" }, "eh-foreign": {}, "eh-ff": {}, "eh-now": {}, "eh-gone": {} });
+        mockEvents.set("eh-coming", { id: "eh-coming", guildId: "100000000000000001", startTime: T(2), versionId: "tbc" });
+        Object.assign(signups, { "eh-cancelled": { status: "signed" }, "eh-absent": { status: "absence" }, "eh-foreign": {}, "eh-ff": {}, "eh-coming": {}, "eh-gone": {} });
         signupStore.signupsOfUser.mockReturnValue(signups);
         myRaids.ownCharacters.mockImplementation((raids, id) => (id === "eh-p0"
             ? [{ name: "Kelthira", spec: "holy_paladin", status: "signed", places: [{ raidIndex: 1, group: 3, bench: false }], setupState: "group" }]
