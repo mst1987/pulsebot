@@ -4,7 +4,6 @@ import type { CharLootPreview } from "../loot/history";
 import type { RosterStatus } from "./roster";
 import type { LeadVersion } from "./leaders";
 import type { ItemSearchResult } from "../system/settings";
-import type { PersonalRaid } from "../system/dashboard";
 
 // ---- Mein Profil (#255, src/web/apiRoutes/roster/profile.js) ----
 
@@ -289,24 +288,55 @@ export function getProfileRaiding(version = ""): Promise<ProfileRaiding> {
     return get(version ? `/api/profile/raiding?version=${encodeURIComponent(version)}` : "/api/profile/raiding");
 }
 
-/** One named character of an own signup in "Meine Raids" - with its own status ("" = the signup's). */
+/** One place of a character in an approved setup: a group, or the bench (group 0), per raid of a raid group. */
+export type MyRaidPlace = { raidIndex: number; group: number; bench: boolean };
+
+/** One character of an own answer in "Meine Raids" - with its own answer and its own places. */
 export type MyRaidCharacter = {
+    /** "" for a Raid-Helper answer (only the spec name is known) */
     character: string;
     classColor: string;
     specKey: string;
     spec: string;
     specIcon: string;
+    /** its own answer ("" = the raid's) */
     status: string;
+    places: MyRaidPlace[];
+    /** group | bench | notPlaced (every setup approved, not in it) | noSetup | "" (Raid-Helper: unknown) */
+    setupState: string;
 };
 
-/** One raid of "Meine Raids": the start page's row plus its server, the class colour and every named character. */
-export type MyRaid = Omit<PersonalRaid, "placement"> & {
+/** raid (answered) | notPlaced (answered, every setup approved without them) | open (no answer, may still sign up) | absent | cancelled */
+export type MyRaidKind = "raid" | "notPlaced" | "open" | "absent" | "cancelled";
+
+/** One raid of "Meine Raids" - the very list of the bot's /meineraids (services/signups/myRaids.js). */
+export type MyRaid = {
+    id: string;
+    source: string;
     guildId: string;
     serverName: string;
-    classColor: string;
+    title: string;
+    startTime: number;
+    categoryName: string;
+    versionId: string;
+    icon: string;
+    kind: MyRaidKind;
+    /** the answer: signed | late | tentative | bench | absence; "" = none yet */
+    status: string;
+    cancelled: boolean;
+    /** a PuG raid (the "PuG" badge) */
+    openToAll: boolean;
+    /** signup deadline in seconds; 0 = none */
+    deadline: number;
+    deadlinePassed: boolean;
+    /** how many raids the raid group has: places name their raid only with more than one */
+    raids: number;
     characters: MyRaidCharacter[];
-    /** the approved setup's place; a raid group's further raids name the raid the person is in */
-    placement: { group?: number; bench?: boolean; character?: string; raidTitle?: string; raidIndex?: number } | null;
+    softresUrl: string;
+    /** a published raid plan's token (/p/<token>); "" = none published */
+    planToken: string;
+    /** the bosses of that plan, in order */
+    planBosses: string[];
 };
 
 export type MyRaidsData = {

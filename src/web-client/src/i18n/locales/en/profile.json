@@ -581,6 +581,11 @@
         "when": "{day}, {date} at {time}",
         "notSignedUp": "not signed up yet",
         "noAnswer": "No answer",
+        "raidOf": "Raid {n}",
+        "planBosses": {
+            "one": "Raid plan: {count} boss",
+            "other": "Raid plan: {count} bosses"
+        },
         "stage": {
             "label": "Your next raid",
             "playing": "You play",

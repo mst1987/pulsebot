@@ -1,6 +1,7 @@
 // "Mein Profil" > "Meine Raids" (design canvas "Meine Raids", variant C
-// "Agenda"; server side src/web/signups/myRaids.js): the raider's own raids on
-// every server they may enter, in the version the menu shows.
+// "Agenda"; server side src/web/signups/profileRaids.js on services/signups/myRaids.js, the
+// list of the bot's /meineraids): the raider's own raids on every server of
+// the network, in the version the menu shows.
 //
 //   stage     the next raid: when, where, which character, setup place, own
 //             bosses in the published raid plan, softres list
@@ -20,36 +21,29 @@ import PugBadge from "../../components/signup/PugBadge";
 import { classColorProps } from "../../components/character/ClassSpec";
 import { specLabel } from "../../lib/wow/wowNames";
 import { formatDayMonth, formatTime, formatWeekday, formatWith, relativeDayLabel } from "../../lib/format";
-import { canSignUp, planHref, signupHref, usePlanMine } from "../dashboard/personalRaid";
+import { planHref, signupHref, usePlanMine } from "../dashboard/personalRaid";
 import { useT } from "../../i18n";
-import { stateOf, type T, type Tone } from "./myRaidsState";
+import { canAnswer, placeWord, raidHint, stateOf, type T, type Tone } from "./myRaidsState";
 
 const STATUS_TONE: Record<string, Tone> = { tentative: "tentative", late: "late", bench: "bench", signed: "muted", absence: "bad" };
-
-/** The raid's characters; a signup without named ones (Raid-Helper) is its one character. */
-function charactersOf(raid: MyRaid): MyRaidCharacter[] {
-    if (raid.characters.length) return raid.characters;
-    if (!raid.character && !raid.specIcon) return [];
-    return [{ character: raid.character, classColor: raid.classColor, specKey: raid.specKey || "", spec: raid.spec, specIcon: raid.specIcon, status: raid.status }];
-}
 
 function specOf(c: MyRaidCharacter): string {
     return c.specKey ? specLabel(c.specKey, c.spec) : c.spec;
 }
 
-/** What follows one character's name: its spec, its own answer, or - with several - its setup place. */
+/** What follows one character's name: its spec, its own answer, or - with several - its own setup place. */
 function charNote(raid: MyRaid, c: MyRaidCharacter, several: boolean, t: T): { text: string; tone: Tone } {
-    const p = raid.placement;
-    if (several && p && (!p.character || p.character === c.character)) {
-        return p.bench
-            ? { text: t("dashboard.personal.setup.bench"), tone: "bench" }
-            : { text: t("dashboard.personal.setup.group", { group: p.group || 0 }), tone: "good" };
+    const place = c.places.find((p) => !p.bench) || c.places[0];
+    if (several && place) {
+        const { word, tone } = placeWord(place, t);
+        const hint = raidHint(raid, place, t);
+        return { text: hint ? `${word} \u00b7 ${hint}` : word, tone };
     }
     const status = c.status || raid.status;
     if (status && status !== "signed" && status !== "absence") return { text: t(`dashboard.personal.status.${status}`), tone: STATUS_TONE[status] || "muted" };
     // signed, but the approved setup left them out: the answer says more than the spec
-    if (!several && status === "signed" && raid.setupApproved && !p) return { text: t("dashboard.personal.status.signed"), tone: "muted" };
-    if (several && status === "signed") return { text: t("dashboard.personal.status.signed"), tone: "muted" };
+    if (several && c.setupState === "notPlaced") return { text: t("dashboard.personal.setup.notPlaced"), tone: "medium" };
+    if (status === "signed" && (several || c.setupState === "notPlaced")) return { text: t("dashboard.personal.status.signed"), tone: "muted" };
     return { text: specOf(c), tone: "muted" };
 }
 
@@ -66,7 +60,7 @@ function CharName({ c, note }: { c: MyRaidCharacter; note?: { text: string; tone
 
 function Chars({ raid }: { raid: MyRaid }) {
     const t = useT();
-    const chars = charactersOf(raid);
+    const chars = raid.characters;
     const several = chars.length > 1;
     const quiet = raid.cancelled || raid.status === "absence";
     return (
@@ -121,6 +115,17 @@ function PlanField({ token }: { token: string }) {
     );
 }
 
+/** "Raidplan: 6 Bosse" - the published plan, its bosses in the tooltip (server side, no load per raid). */
+function PlanLink({ raid }: { raid: MyRaid }) {
+    const t = useT();
+    const count = raid.planBosses.length;
+    return (
+        <a href={planHref(raid.planToken)} data-tip={count ? t("dashboard.personal.plan.title") : undefined} data-tip-sub={count ? raid.planBosses.join("\n") : undefined}>
+            {count ? t("profile.myRaids.planBosses", { count }) : t("dashboard.personal.plan.title")}
+        </a>
+    );
+}
+
 /** The next raid, large. */
 function Stage({ raid }: { raid: MyRaid }) {
     const t = useT();
@@ -154,7 +159,7 @@ function Stage({ raid }: { raid: MyRaid }) {
                         <a href={raid.softresUrl} target="_blank" rel="noreferrer">{t("dashboard.personal.softres.ready")}</a>
                     </Field>
                 )}
-                {canSignUp(raid) && <Link className={buttonClass("go", "sm")} to={signupHref(raid.id)}>{t("dashboard.personal.signUp")}</Link>}
+                {canAnswer(raid) && <Link className={buttonClass("go", "sm")} to={signupHref(raid.id)}>{t("dashboard.personal.signUp")}</Link>}
             </div>
         </section>
     );
@@ -184,7 +189,7 @@ function Row({ raid, past = false }: { raid: MyRaid; past?: boolean }) {
                     {raid.status
                         ? <Chars raid={raid} />
                         : <span className="pf-mr-muted">{t("profile.myRaids.notSignedUp")}</span>}
-                    {raid.planToken && !raid.cancelled && <span className="pf-mr-sep-item"><a href={planHref(raid.planToken)}>{t("dashboard.personal.plan.title")}</a></span>}
+                    {raid.planToken && !raid.cancelled && <span className="pf-mr-sep-item"><PlanLink raid={raid} /></span>}
                 </span>
             </span>
             <span className={`pf-mr-state pf-mr-${state.tone}`}>
@@ -198,7 +203,7 @@ function Row({ raid, past = false }: { raid: MyRaid; past?: boolean }) {
 /** "Braucht deine Antwort": open raids without an answer, and the "Vielleicht" ones. */
 function NeedsAnswer({ raids }: { raids: MyRaid[] }) {
     const t = useT();
-    const open = raids.filter((r) => canSignUp(r) || (r.status === "tentative" && !r.cancelled));
+    const open = raids.filter((r) => canAnswer(r) || (r.status === "tentative" && !r.cancelled));
     return (
         <aside className="pf-mr-side" aria-label={t("profile.myRaids.side.title")}>
             <h3>{t("profile.myRaids.side.title")}</h3>

@@ -258,7 +258,7 @@ export default function ProfilePage() {
                 kicker={`Discord · ${user.name} · ${t("profile.characters", { count: shownChars.length })}`}
                 title={t("profile.title")}
                 meta={profile.updatedAt ? <Badge>{t("profile.changed", { date: formatDate(profile.updatedAt) })}</Badge> : <Badge tone="accent">{t("profile.new")}</Badge>}
-                action={tab.kind !== "all" && shownChars.length > 0 && (
+                action={tab.kind !== "all" && tab.kind !== "raids" && shownChars.length > 0 && (
                     <Button variant="go" icon={<PlusIcon />} onClick={() => setAdding("log")}>{t("profile.addCharacter")}</Button>
                 )}
             />

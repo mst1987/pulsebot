@@ -1,16 +1,17 @@
 // "Mein Profil" > "Meine Raids" (design canvas "Meine Raids", variant C "Agenda"):
 // the next raid as the stage, the raids after it one line each with the setup
 // place as one coloured word, "Braucht deine Antwort" beside it, and the past
-// raids behind a switch that is off by default.
+// raids behind a switch that is off by default. The list is the one of the
+// bot's /meineraids (services/signups/myRaids.js).
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../../api";
-import type { MyRaid, MyRaidsData } from "../../../api";
+import type { MyRaid, MyRaidCharacter, MyRaidsData } from "../../../api";
 import { t } from "../../../i18n";
 import { renderPage } from "../../../test/render";
 import MyRaidsTab from "../MyRaidsTab";
-import { stateOf } from "../myRaidsState";
+import { canAnswer, stateOf } from "../myRaidsState";
 
 vi.mock("../../../api", async (orig) => ({
     ...(await orig<typeof import("../../../api")>()),
@@ -21,16 +22,26 @@ vi.mock("../../../api", async (orig) => ({
 const DAY = 86400;
 const now = Math.floor(Date.now() / 1000);
 
-function raid(over: Partial<MyRaid> = {}): MyRaid {
+function char(over: Partial<MyRaidCharacter> = {}): MyRaidCharacter {
     return {
-        id: "eh-1", source: "eventhelper", title: "Hyjal+BT", startTime: now + 2 * DAY, categoryName: "Pulse Fresh",
-        icon: "", status: "signed", character: "Heilbert", spec: "Holy", specIcon: "", classColor: "#ffffff",
-        placement: { group: 2 }, setupApproved: true, deadline: 0, deadlinePassed: false, signupsClosed: false,
-        cancelled: false, rosterOnly: false, softresUrl: "", planToken: "",
-        guildId: "g1", serverName: "Pulse", characters: [],
+        character: "Heilbert", classColor: "#ffffff", specKey: "", spec: "Holy", specIcon: "", status: "signed",
+        places: [{ raidIndex: 1, group: 2, bench: false }], setupState: "group",
         ...over,
     };
 }
+
+function raid(over: Partial<MyRaid> = {}): MyRaid {
+    return {
+        id: "eh-1", source: "eventhelper", guildId: "g1", serverName: "Pulse", title: "Hyjal+BT", startTime: now + 2 * DAY,
+        categoryName: "Pulse Fresh", versionId: "forever", icon: "", kind: "raid", status: "signed", cancelled: false,
+        openToAll: false, deadline: 0, deadlinePassed: false, raids: 1, characters: [char()], softresUrl: "",
+        planToken: "", planBosses: [],
+        ...over,
+    };
+}
+
+/** An answer of "signed" whose character has no place yet. */
+const unplaced = (setupState: string) => [char({ places: [], setupState })];
 
 function data(over: Partial<MyRaidsData> = {}): MyRaidsData {
     return { raids: [raid()], past: [], servers: 1, ...over };
@@ -75,13 +86,13 @@ describe("Meine Raids", () => {
     it("words the setup place of each further raid by its meaning", async () => {
         const raids = [
             raid({ id: "next", title: "Erster" }),
-            raid({ id: "a", title: "Gruppe", placement: { group: 3 } }),
-            raid({ id: "b", title: "Banktag", placement: { bench: true } }),
-            raid({ id: "c", title: "Draussen", placement: null, setupApproved: true }),
-            raid({ id: "d", title: "Offen", placement: null, setupApproved: false }),
-            raid({ id: "e", title: "Ausfall", cancelled: true }),
-            raid({ id: "f", title: "Weg", status: "absence", placement: null }),
-            raid({ id: "g", title: "Neu", status: "" as MyRaid["status"], placement: null, setupApproved: false }),
+            raid({ id: "a", title: "Gruppe", characters: [char({ places: [{ raidIndex: 1, group: 3, bench: false }] })] }),
+            raid({ id: "b", title: "Banktag", characters: [char({ places: [{ raidIndex: 1, group: 0, bench: true }], setupState: "bench" })] }),
+            raid({ id: "c", title: "Draussen", kind: "notPlaced", characters: unplaced("notPlaced") }),
+            raid({ id: "d", title: "Offen", characters: unplaced("noSetup") }),
+            raid({ id: "e", title: "Ausfall", kind: "cancelled", cancelled: true }),
+            raid({ id: "f", title: "Weg", kind: "absent", status: "absence", characters: [] }),
+            raid({ id: "g", title: "Neu", kind: "open", status: "", characters: [] }),
         ];
         await show(data({ raids }));
         expect(within(rowOf("Gruppe")).getByText(t("dashboard.personal.setup.group", { group: 3 }))).toHaveClass("pf-mr-good");
@@ -98,34 +109,66 @@ describe("Meine Raids", () => {
         expect(within(rowOf("Gruppe")).getByRole("link", { name: "Gruppe" })).toHaveAttribute("href", "/signups?event=a");
     });
 
-    it("names the raid of a raid group the person is in under the setup place", async () => {
-        await show(data({ raids: [raid(), raid({ id: "x", title: "Karazhan", placement: { group: 1, raidTitle: "Kara 2" } })] }));
-        expect(within(rowOf("Karazhan")).getByText("Kara 2")).toBeInTheDocument();
+    it("names the raid of a raid group with several raids beside the setup place", async () => {
+        const kara = raid({ id: "x", title: "Karazhan", raids: 2, characters: [char({ places: [{ raidIndex: 2, group: 1, bench: false }] })] });
+        await show(data({ raids: [raid(), kara] }));
+        expect(within(rowOf("Karazhan")).getByText(t("profile.myRaids.raidOf", { n: 2 }))).toBeInTheDocument();
     });
 
-    it("gives every signed-up character its line, the placed one with its setup place", async () => {
+    it("gives every signed-up character its own place, two characters in one raid included", async () => {
         const several = raid({
-            id: "two", title: "Zwei", placement: { group: 4, character: "Borka" },
+            id: "two", title: "Zwei", raids: 2,
             characters: [
-                { character: "Heilbert", classColor: "#ffffff", specKey: "", spec: "Holy", specIcon: "", status: "tentative" },
-                { character: "Borka", classColor: "#ff7c0a", specKey: "", spec: "Feral", specIcon: "", status: "signed" },
+                char({ character: "Heilbert", places: [{ raidIndex: 1, group: 0, bench: true }], setupState: "bench" }),
+                char({ character: "Borka", classColor: "#ff7c0a", spec: "Feral", places: [{ raidIndex: 2, group: 4, bench: false }] }),
             ],
         });
         await show(data({ raids: [raid(), several] }));
         const row = rowOf("Zwei");
         const borka = within(row).getByText("Borka").closest(".pf-mr-char") as HTMLElement;
-        expect(within(borka).getByText(t("dashboard.personal.setup.group", { group: 4 }))).toHaveClass("pf-mr-good");
+        expect(within(borka).getByText(`${t("dashboard.personal.setup.group", { group: 4 })} \u00b7 ${t("profile.myRaids.raidOf", { n: 2 })}`)).toHaveClass("pf-mr-good");
+        const heilbert = within(row).getByText("Heilbert").closest(".pf-mr-char") as HTMLElement;
+        expect(within(heilbert).getByText(`${t("dashboard.personal.setup.bench")} \u00b7 ${t("profile.myRaids.raidOf", { n: 1 })}`)).toHaveClass("pf-mr-bench");
+        expect(within(row).getByText("Borka")).toHaveClass("class-colored");
+        // the big word takes the best place: a group before the bench
+        expect(row.querySelector(".pf-mr-state")).toHaveClass("pf-mr-good");
+    });
+
+    it("shows each character's own answer when it is not placed", async () => {
+        const several = raid({
+            id: "maybe2", title: "Mischung",
+            characters: [
+                char({ character: "Heilbert", status: "tentative", places: [], setupState: "noSetup" }),
+                char({ character: "Borka", places: [], setupState: "notPlaced" }),
+            ],
+        });
+        await show(data({ raids: [raid(), several] }));
+        const row = rowOf("Mischung");
         const heilbert = within(row).getByText("Heilbert").closest(".pf-mr-char") as HTMLElement;
         expect(within(heilbert).getByText(t("dashboard.personal.status.tentative"))).toHaveClass("pf-mr-tentative");
-        expect(within(row).getByText("Borka")).toHaveClass("class-colored");
+        const borka = within(row).getByText("Borka").closest(".pf-mr-char") as HTMLElement;
+        expect(within(borka).getByText(t("dashboard.personal.setup.notPlaced"))).toHaveClass("pf-mr-medium");
+    });
+
+    it("counts the bosses of the published plan in the agenda and names them in the tooltip", async () => {
+        const planned = raid({ id: "p", title: "Geplant", planToken: "tok", planBosses: ["Naj'entus", "Supremus", "Akama"] });
+        const fresh = raid({ id: "q", title: "Ohne Bosse", planToken: "tok2", planBosses: [] });
+        await show(data({ raids: [raid(), planned, fresh] }));
+        const link = within(rowOf("Geplant")).getByRole("link", { name: t("profile.myRaids.planBosses", { count: 3 }) });
+        expect(link).toHaveAttribute("href", "/p/tok");
+        expect(link).toHaveAttribute("data-tip-sub", "Naj'entus\nSupremus\nAkama");
+        expect(link).not.toHaveAttribute("title");
+        expect(within(rowOf("Ohne Bosse")).getByRole("link", { name: t("dashboard.personal.plan.title") })).toHaveAttribute("href", "/p/tok2");
+        // the plan does not load per raid
+        expect(api.getRaidplanPublic).not.toHaveBeenCalled();
     });
 
     it("lists what needs an answer: open raids with the green button, Vielleicht with a change link", async () => {
         const raids = [
             raid(),
-            raid({ id: "open", title: "Offen", status: "" as MyRaid["status"], placement: null, deadline: now + DAY }),
-            raid({ id: "maybe", title: "Vielleicht", status: "tentative", placement: null }),
-            raid({ id: "late", title: "Zu", status: "" as MyRaid["status"], placement: null, deadlinePassed: true }),
+            raid({ id: "open", title: "Offen", kind: "open", status: "", characters: [], deadline: now + DAY }),
+            raid({ id: "maybe", title: "Vielleicht", status: "tentative", characters: unplaced("noSetup") }),
+            raid({ id: "late", title: "Zu", kind: "open", status: "", characters: [], deadlinePassed: true }),
         ];
         await show(data({ raids }));
         const side = screen.getByRole("complementary", { name: t("profile.myRaids.side.title") });
@@ -136,7 +179,6 @@ describe("Meine Raids", () => {
         expect(within(side).getByRole("link", { name: t("profile.myRaids.side.change") })).toHaveAttribute("href", "/signups?event=maybe");
         // past the deadline it takes no answer any more
         expect(within(side).queryByText(/^Zu,/)).not.toBeInTheDocument();
-        expect(within(rowOf("Zu")).getByText(t("dashboard.personal.closed"))).toBeInTheDocument();
         expect(within(side).getByRole("link", { name: t("profile.myRaids.side.all") })).toHaveAttribute("href", "/signups");
     });
 
@@ -156,7 +198,8 @@ describe("Meine Raids", () => {
         const toggle = screen.getByRole("switch", { name: t("profile.myRaids.pastSwitch") });
         expect(toggle).not.toBeChecked();
         expect(screen.queryByRole("region", { name: t("profile.myRaids.pastTitle") })).not.toBeInTheDocument();
-        vi.mocked(api.getMyRaids).mockResolvedValue(data({ past: [raid({ id: "old", title: "Gruul alt", startTime: now - 3 * DAY, placement: { bench: true } })] }));
+        const old = raid({ id: "old", title: "Gruul alt", startTime: now - 3 * DAY, characters: [char({ places: [{ raidIndex: 1, group: 0, bench: true }], setupState: "bench" })] });
+        vi.mocked(api.getMyRaids).mockResolvedValue(data({ past: [old] }));
         await user.click(toggle);
         const past = await screen.findByRole("region", { name: t("profile.myRaids.pastTitle") });
         expect(api.getMyRaids).toHaveBeenLastCalledWith("", true);
@@ -196,15 +239,21 @@ describe("Meine Raids", () => {
             } as unknown as api.RaidplanPublic,
             etag: "",
         });
-        await show(data({ raids: [raid({ planToken: "tok" })] }));
+        await show(data({ raids: [raid({ planToken: "tok", planBosses: ["High Warlord Naj'entus"] })] }));
         const stage = screen.getByRole("region", { name: t("profile.myRaids.stage.label") });
         const boss = await within(stage).findByRole("link", { name: "High Warlord Naj'entus" }, { timeout: 4000 });
         expect(boss).toHaveAttribute("href", "/p/tok?section=bt%2Fnajentus");
     });
 });
 
-describe("stateOf", () => {
-    it("takes the roster-only label for a raid only the roster may join", () => {
-        expect(stateOf(raid({ status: "" as MyRaid["status"], rosterOnly: true }), t).word).toBe(t("dashboard.personal.rosterOnly"));
+describe("myRaidsState", () => {
+    it("takes an answer only for an open raid before its deadline", () => {
+        expect(canAnswer(raid({ kind: "open", status: "" }))).toBe(true);
+        expect(canAnswer(raid({ kind: "open", status: "", deadlinePassed: true }))).toBe(false);
+        expect(canAnswer(raid())).toBe(false);
+    });
+
+    it("words a signed raid without a setup as no setup yet", () => {
+        expect(stateOf(raid({ characters: unplaced("noSetup") }), t).word).toBe(t("dashboard.personal.setup.none"));
     });
 });
