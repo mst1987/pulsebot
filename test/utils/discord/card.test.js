@@ -97,6 +97,17 @@ describe("card parts", () => {
         expect(texts(p)).toEqual(["## Was brauchst du?", "**A** 1", "**Edelsteine**", "**Tränke**"]);
         expect(container(p).components[4].components[0]).toMatchObject({ type: ComponentType.StringSelect, custom_id: "s:1" });
     });
+
+    it("puts a section part's button on the right of its text; without a button only the text stays", () => {
+        const link = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Plan").setURL("https://example.org/p/x");
+        const p = card({ parts: [{ section: "**Karazhan**", button: link }, { section: "**Gruul**", button: btn("Go").toJSON() }, { section: "**Maggi**" }, { section: "" }] });
+        const comps = container(p).components;
+        expect(comps.map((c) => c.type)).toEqual([ComponentType.Section, ComponentType.Section, ComponentType.TextDisplay]);
+        expect(comps[0].accessory).toMatchObject({ type: ComponentType.Button, label: "Plan", url: "https://example.org/p/x" });
+        expect(comps[1].accessory).toMatchObject({ custom_id: "x:Go" });
+        expect(texts(p)).toEqual(["**Karazhan**", "**Gruul**", "**Maggi**"]);
+        expect(countComponents(p.components)).toBe(1 + 3 + 3 + 1);
+    });
 });
 
 describe("cardStack", () => {

@@ -19,6 +19,7 @@ const AREAS = [
     require("./roster"),
     require("./twitch"),
     require("./gearcheck"),
+    require("./myRaids"),
 ];
 
 const merged = {};
