@@ -174,9 +174,11 @@ function raidsOfServer(groups, { guildId, serverName = "", userId, roleIds, conf
         const status = answer ? signupStatus(answer) : "";
         const base = baseEntry(row, { guildId, serverName, own, versionId, status });
         if (own && stored.status === "cancelled") {
-            // the place it had stays known: the filter "Im Setup" keeps a cancelled raid the member stood in
+            // the place it had stays known: the filter "Im Setup" keeps a cancelled raid the member stood in - but only
+            // while the answer still attends; a sign-off never counts as a setup place, even if one was left over
             const raids = groupRaids(stored, siblingsOf.get(str(row.id)) || []);
-            if (answer) out.push({ ...base, kind: "cancelled", inSetup: placesOf(raids, uid, "").length > 0 });
+            const inSetup = ATTENDING.has(status) && placesOf(raids, uid, "").length > 0;
+            if (answer) out.push({ ...base, kind: "cancelled", inSetup });
         } else if (status === "absence") {
             out.push({ ...base, kind: "absent" });
         } else if (answer && ATTENDING.has(status)) {

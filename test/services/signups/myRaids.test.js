@@ -205,6 +205,13 @@ describe("filters (raidFlags / matchesFilter)", () => {
         expect(ids("signedUp")).toEqual(["bench", "cancelled", "cancelled-placed", "group", "nosetup", "notplaced", "two"]);
         expect(ids("inSetup")).toEqual(["bench", "cancelled-placed", "group", "two"]);
     });
+
+    it("a cancelled raid the member signed off from is never in the setup, even with a place left over", () => {
+        const [entry] = run([own("cancelled-off", { answer: "absence", status: "cancelled", setup: approved([{ userId: USER, character: "Kelthira" }]) })]);
+        expect(entry).toMatchObject({ id: "cancelled-off", kind: "cancelled", inSetup: false });
+        expect(matchesFilter(entry, "inSetup")).toBe(false);
+        expect(matchesFilter(entry, "signedUp")).toBe(false);
+    });
 });
 
 describe("buildMyRaids", () => {

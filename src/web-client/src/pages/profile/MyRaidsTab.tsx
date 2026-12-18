@@ -273,11 +273,13 @@ export default function MyRaidsTab({ version }: { version: string }) {
     const pastAll = pastState.data?.past;
     const pastRaids = pastAll && filterRaids(pastAll, filter);
     const shown = data ? filterRaids(data.raids, filter) : [];
+    // the servers of the shown raids, like the count: a filter can leave raids of one server only
+    const servers = new Set(shown.map((r) => r.guildId).filter(Boolean)).size;
     const head = (
         <div className="pf-mr-head">
             <span className="pf-mr-count">
                 {data ? t("profile.myRaids.count", { count: shown.length }) : ""}
-                {data && data.servers > 1 ? ` ${t("profile.myRaids.servers", { count: data.servers })}` : ""}
+                {servers > 1 ? ` ${t("profile.myRaids.servers", { count: servers })}` : ""}
             </span>
             <span className="pf-mr-tools">
                 <Segment<MyRaidsFilter>

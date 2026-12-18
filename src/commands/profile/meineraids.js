@@ -119,8 +119,11 @@ const FILTER_EMPTY = {
 
 function headLine(result, lang) {
     const { mine, inSetup, noAnswer } = result.counts;
+    // only cancelled or signed-off raids left (a filter can leave just those): they are listed below, and "not signed
+    // up" would be wrong for a cancelled raid the member had answered
+    const none = result.raids.length || !result.others.length ? "You are not signed up for any coming raid." : "No raids taking place - see below.";
     const parts = [
-        mine ? tr(lang, "In the setup of {n} of {total} raids", { n: inSetup, total: mine }) : tr(lang, "You are not signed up for any coming raid."),
+        mine ? tr(lang, "In the setup of {n} of {total} raids", { n: inSetup, total: mine }) : tr(lang, none),
         noAnswer ? tr(lang, "{n} without an answer", { n: noAnswer }) : "",
     ];
     return parts.filter(Boolean).join(" · ");

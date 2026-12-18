@@ -3,6 +3,7 @@ module.exports = {
     "Your raids": "Deine Raids",
     "In the setup of {n} of {total} raids": "In {n} von {total} Raids im Setup",
     "You are not signed up for any coming raid.": "Du bist für keinen kommenden Raid angemeldet.",
+    "No raids taking place - see below.": "Keine stattfindenden Raids – siehe unten.",
     "{n} without an answer": "{n} ohne Antwort",
     "No coming raids on your servers.": "Auf deinen Servern stehen keine Raids an.",
     "Not signed up yet": "Noch nicht angemeldet",

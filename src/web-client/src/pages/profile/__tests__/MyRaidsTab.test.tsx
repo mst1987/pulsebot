@@ -191,7 +191,8 @@ describe("Meine Raids", () => {
     });
 
     it("counts the servers when there are several", async () => {
-        await show(data({ servers: 3 }));
+        const raids = ["g1", "g2", "g3"].map((guildId, i) => raid({ id: `eh-${i}`, guildId, serverName: guildId }));
+        await show(data({ raids, servers: 3 }));
         expect(screen.getByText(new RegExp(t("profile.myRaids.servers", { count: 3 })))).toBeInTheDocument();
     });
 
@@ -315,6 +316,21 @@ describe("Meine Raids: filter", () => {
         await user.click(screen.getByRole("button", { name: t("profile.myRaids.filter.showAll") }));
         expect(within(stage() as HTMLElement).getByText("Draussen")).toBeInTheDocument();
         expect(JSON.parse(localStorage.getItem(FILTER_KEY) as string)).toBe("all");
+    });
+
+    it("names the servers of the filtered raids only", async () => {
+        localStorage.setItem(FILTER_KEY, JSON.stringify("inSetup"));
+        const raids = [
+            raid({ id: "a", title: "Gesetzt", guildId: "g1" }),
+            raid({ id: "b", title: "Draussen", guildId: "g2", kind: "notPlaced", characters: unplaced("notPlaced"), inSetup: false }),
+        ];
+        vi.mocked(api.getMyRaids).mockResolvedValue(data({ raids, servers: 2 }));
+        const user = userEvent.setup();
+        renderPage(<MyRaidsTab version="" />);
+        const count = await screen.findByText(new RegExp(`^${t("profile.myRaids.count", { count: 1 })}`));
+        expect(count.textContent).not.toContain(t("profile.myRaids.servers", { count: 2 }));
+        await user.click(chip("all"));
+        expect(screen.getByText(new RegExp(t("profile.myRaids.servers", { count: 2 })))).toBeInTheDocument();
     });
 
     it("filters the past raids too and says so when none is left", async () => {

@@ -220,6 +220,18 @@ describe("/meineraids", () => {
             expect(en).toContain("No coming raids in which you stand in the setup.");
         });
 
+        it("only cancelled raids left: a neutral header instead of 'not signed up', in German and English", () => {
+            const left = result([], [raid({ id: "eh-bt", title: "Black Temple", kind: "cancelled" })]);
+            const de = cardText(command.view(left, { lang: "de", filter: "signedUp" }));
+            expect(de).toContain("Keine stattfindenden Raids – siehe unten.");
+            expect(de).not.toContain("Du bist für keinen kommenden Raid angemeldet.");
+            expect(de).toContain("Außerdem: **Black Temple** abgesagt");
+            expect(cardText(command.view(left, { lang: "en", filter: "inSetup" }))).toContain("No raids taking place - see below.");
+            // with an open raid still listed the old sentence stays true
+            const open = result([raid({ id: "eh-open", kind: "open", status: "", characters: [] })], [raid({ id: "eh-bt", kind: "cancelled" })]);
+            expect(cardText(view(open))).toContain("Du bist für keinen kommenden Raid angemeldet.");
+        });
+
         it("the web button opens the raids tab of the profile", () => {
             const btn = cardButtons(view(result([raid()]))).find((b) => b.label === "Im Web öffnen");
             expect(btn.url).toMatch(/\/profile\?view=raids$/);
