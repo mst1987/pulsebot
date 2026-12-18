@@ -36,11 +36,13 @@ import { isSupportedClass } from "../../lib/gearfinder/weights";
 
 // "Gear Finder" (WoW Forever only): its own chunk, loaded when the tab opens.
 const GearFinderTab = lazyWithReload(() => import("./gearfinder/GearFinderTab"));
+// "Meine Raids": its own chunk too, loaded when the tab opens.
+const MyRaidsTab = lazyWithReload(() => import("./MyRaidsTab"));
 
 // "Mein Profil": tabs instead of character chips — [Meine Infos] first (what
 // belongs to the person), then one tab per character of the menu's version in
 // the raider's own order (no main), [+], and "Alle Charaktere" for the orga.
-// The tab is in the URL: none = Meine Infos, `?char=<key>` a character,
+// The tab is in the URL: none = Meine Infos, `?view=raids` Meine Raids, `?char=<key>` a character,
 // `?view=all` the orga's list, `?view=gearfinder&gf=<key>` the Gear Finder (Forever only) — so every tab is a link.
 
 export default function ProfilePage() {
@@ -93,6 +95,7 @@ export default function ProfilePage() {
     const gearFinderOn = shownVersion === "forever";
     const tab: ProfileTab = orga && params.get("view") === "all" ? { kind: "all" }
         : gearFinderOn && params.get("view") === "gearfinder" ? { kind: "gearfinder" }
+        : params.get("view") === "raids" ? { kind: "raids" }
         : selected ? { kind: "char", key: selected.key } : { kind: "info" };
 
     // What the tabs read besides the profile, each asked for once its tab was open (and again for another version):
@@ -183,6 +186,7 @@ export default function ProfilePage() {
         p.delete("view");
         p.delete("gf");
         if (next.kind === "gearfinder") p.set("view", "gearfinder");
+        if (next.kind === "raids") p.set("view", "raids");
         if (next.kind === "char") p.set("char", next.key);
         if (next.kind === "all") p.set("view", "all");
         setParams(p, { replace: true });
@@ -274,6 +278,12 @@ export default function ProfilePage() {
             {tab.kind === "gearfinder" && (
                 <Suspense fallback={<RaidLoader compact text={t("profile.loading")} />}>
                     <GearFinderTab characters={tabChars} classOf={classOf} charKey={params.get("gf") || ""} onPick={openGearFinder} />
+                </Suspense>
+            )}
+
+            {tab.kind === "raids" && (
+                <Suspense fallback={<RaidLoader compact text={t("profile.loading")} />}>
+                    <MyRaidsTab version={shownVersion} />
                 </Suspense>
             )}
 

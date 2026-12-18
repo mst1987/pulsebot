@@ -572,3 +572,42 @@ describe("addUnplacedSignups", () => {
         expect(editor._internal.addUnplacedSignups(decorated, [{ userId: "x", spec: "Priest-Holy" }], table, {})).toBe(decorated);
     });
 });
+
+describe("groupPlacementFor (raid groups, #811)", () => {
+    const approved = (slots, bench = []) => ({ approved: { groups: [{ index: 1, slots }], bench } });
+    const seat = (userId, character) => ({ userId, character, spec: "Mage-Fire", role: "ranged" });
+
+    beforeEach(() => mockEvents.clear());
+
+    it("outside a group it is the approved placement", () => {
+        const ev = { id: "eh-solo", guildId: "g1", title: "Kara", setup: approved([seat("u1", "Ana")]) };
+        mockEvents.set(ev.id, ev);
+        expect(editor.groupPlacementFor(ev, "u1")).toEqual({ placement: { group: 1, character: "Ana", spec: "Mage-Fire", role: "ranged" }, setupApproved: true });
+        expect(editor.groupPlacementFor(ev, "u2")).toEqual({ placement: null, setupApproved: true });
+        expect(editor.groupPlacementFor({ id: "eh-x" }, "u1")).toEqual({ placement: null, setupApproved: false });
+    });
+
+    it("finds a seat in the second raid of the group, not 'not placed'", () => {
+        const primary = { id: "eh-za", guildId: "g1", title: "ZA", raidGroupId: "eh-za", raidGroupIndex: 1, setup: approved([seat("u1", "Ana")], [seat("u2", "Bob")]) };
+        const second = { id: "eh-za2", guildId: "g1", title: "ZA 2", raidGroupId: "eh-za", raidGroupIndex: 2, setup: approved([seat("u2", "Bob")]) };
+        mockEvents.set(primary.id, primary);
+        mockEvents.set(second.id, second);
+        // a seat in a group wins over the bench of the first raid
+        expect(editor.groupPlacementFor(primary, "u2")).toEqual({
+            placement: { group: 1, character: "Bob", spec: "Mage-Fire", role: "ranged", raidTitle: "ZA 2", raidIndex: 2 },
+            setupApproved: true,
+        });
+        expect(editor.groupPlacementFor(primary, "u1").placement).toMatchObject({ group: 1, raidIndex: 1 });
+        expect(editor.groupPlacementFor(primary, "u3")).toEqual({ placement: null, setupApproved: true });
+    });
+
+    it("'not placed' only once every live raid of the group is approved", () => {
+        const primary = { id: "eh-za", guildId: "g1", title: "ZA", raidGroupId: "eh-za", raidGroupIndex: 1, setup: approved([seat("u1", "Ana")]) };
+        const second = { id: "eh-za2", guildId: "g1", title: "ZA 2", raidGroupId: "eh-za", raidGroupIndex: 2, setup: null };
+        mockEvents.set(primary.id, primary);
+        mockEvents.set(second.id, second);
+        expect(editor.groupPlacementFor(primary, "u3")).toEqual({ placement: null, setupApproved: false });
+        mockEvents.set(second.id, { ...second, status: "cancelled" });
+        expect(editor.groupPlacementFor(primary, "u3")).toEqual({ placement: null, setupApproved: true });
+    });
+});

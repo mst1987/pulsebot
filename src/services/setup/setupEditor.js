@@ -48,7 +48,7 @@ const { suggestSearch } = require("./raidSearch");
 const { takenInRaidId, markLineup } = require("./raidIdConflicts");
 const { eventLang } = require("../discord/botLanguage");
 const signupStore = require("../../stores/events/signupStore");
-const { inRaidGroup, signupEventIdOf } = require("../../utils/raidGroup");
+const { inRaidGroup, signupEventIdOf, raidIndexOf } = require("../../utils/raidGroup");
 const { groupEvents, placedElsewhere, groupSummary, suggestedRaidTotal } = require("../events/raidGroup");
 
 
@@ -565,6 +565,25 @@ function approvedPlacementFor(event, userId) {
 }
 
 /**
+ * approvedPlacementFor across a raid group (#811): the raiders sign up at the
+ * primary, but the orga may seat them in raid 2 — then the primary alone says
+ * "not placed". A seat in a group wins over a bench place; with several raids
+ * the place names its raid (`raidTitle`, `raidIndex`). `setupApproved`: every
+ * live raid of the group has an approved setup (only then is "no place" final).
+ * @returns {{ placement: object|null, setupApproved: boolean }}
+ */
+function groupPlacementFor(event, userId) {
+    if (!event || !inRaidGroup(event)) return { placement: approvedPlacementFor(event, userId), setupApproved: !!approvedSetupOf(event) };
+    const raids = groupEvents(event);
+    const named = (e, p) => (raids.length > 1 ? { ...p, raidTitle: str(e.title), raidIndex: raidIndexOf(e) } : p);
+    const places = raids.map((e) => ({ e, p: approvedPlacementFor(e, userId) })).filter((x) => x.p);
+    const seat = places.find((x) => !x.p.bench) || places[0];
+    if (seat) return { placement: named(seat.e, seat.p), setupApproved: true };
+    const live = raids.filter((e) => e.status !== "cancelled");
+    return { placement: null, setupApproved: live.length > 0 && live.every((e) => !!approvedSetupOf(e)) };
+}
+
+/**
  * The approved lineup as Raid-Helper raidplan slots — for the readers built on
  * that shape (the bot's setup lookups, utils/setup/fillSetup.js). [] without approval.
  */
@@ -1036,7 +1055,7 @@ function moveToRaid(eventId, { target, userId: raider, character = "" } = {}, { 
 }
 
 module.exports = {
-    proposeEventSetup, saveEventSetup, moveToRaid, approveEventSetup, storeExplanation, approvedPlacementFor, raidHelperSlots, setupSummary, editorView,
+    proposeEventSetup, saveEventSetup, moveToRaid, approveEventSetup, storeExplanation, approvedPlacementFor, groupPlacementFor, raidHelperSlots, setupSummary, editorView,
     avoidPairCount,
     // only for the tests (#424): not part of the module's API
     _internal: {

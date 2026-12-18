@@ -320,7 +320,9 @@
         "more": "Show all tabs",
         "noSpec": "no spec yet",
         "gearFinder": "Gear Finder",
-        "gearFinderTip": "Which items improve your character – by your weighting, with caps."
+        "gearFinderTip": "Which items improve your character – by your weighting, with caps.",
+        "raids": "My raids",
+        "raidsTip": "Your raids on every server: where you are signed up and where the setup puts you"
     },
     "info": {
         "groupRaiding": "Raiding · for every character of the version",
@@ -563,5 +565,40 @@
     "gearFinder": {
         "open": "Find upgrades",
         "openTip": "Opens the Gear Finder with this character."
+    },
+    "myRaids": {
+        "loading": "Loading your raids…",
+        "failed": "Your raids could not be loaded.",
+        "empty": "No raid coming up for you right now.",
+        "count": {
+            "one": "{count} raid",
+            "other": "{count} raids"
+        },
+        "servers": {
+            "one": "on {count} server",
+            "other": "on {count} servers"
+        },
+        "when": "{day}, {date} at {time}",
+        "notSignedUp": "not signed up yet",
+        "noAnswer": "No answer",
+        "stage": {
+            "label": "Your next raid",
+            "playing": "You play",
+            "setup": "Setup",
+            "plan": "Raid plan",
+            "softres": "Softres"
+        },
+        "side": {
+            "title": "Needs your answer",
+            "none": "Everything answered.",
+            "deadline": "Signups close {when}",
+            "tentative": "You signed up as tentative.",
+            "change": "Change answer",
+            "all": "All raids and signups"
+        },
+        "pastSwitch": "Past raids",
+        "pastTip": "Shows your last raids with your signup and your setup place.",
+        "pastTitle": "Past raids",
+        "pastEmpty": "No past raids with your signup yet."
     }
 }

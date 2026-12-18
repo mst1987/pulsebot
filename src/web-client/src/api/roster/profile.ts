@@ -4,6 +4,7 @@ import type { CharLootPreview } from "../loot/history";
 import type { RosterStatus } from "./roster";
 import type { LeadVersion } from "./leaders";
 import type { ItemSearchResult } from "../system/settings";
+import type { PersonalRaid } from "../system/dashboard";
 
 // ---- Mein Profil (#255, src/web/apiRoutes/roster/profile.js) ----
 
@@ -286,6 +287,44 @@ export function searchProfileItems(q: string, version = ""): Promise<{ items: It
 /** The own characters' roster status and loot of one version ("" = the server's main version). */
 export function getProfileRaiding(version = ""): Promise<ProfileRaiding> {
     return get(version ? `/api/profile/raiding?version=${encodeURIComponent(version)}` : "/api/profile/raiding");
+}
+
+/** One named character of an own signup in "Meine Raids" - with its own status ("" = the signup's). */
+export type MyRaidCharacter = {
+    character: string;
+    classColor: string;
+    specKey: string;
+    spec: string;
+    specIcon: string;
+    status: string;
+};
+
+/** One raid of "Meine Raids": the start page's row plus its server, the class colour and every named character. */
+export type MyRaid = Omit<PersonalRaid, "placement"> & {
+    guildId: string;
+    serverName: string;
+    classColor: string;
+    characters: MyRaidCharacter[];
+    /** the approved setup's place; a raid group's further raids name the raid the person is in */
+    placement: { group?: number; bench?: boolean; character?: string; raidTitle?: string; raidIndex?: number } | null;
+};
+
+export type MyRaidsData = {
+    /** the coming raids of every server the person may enter, soonest first */
+    raids: MyRaid[];
+    /** with `past` only: the last raids of their own signups, newest first */
+    past: MyRaid[];
+    /** how many servers were read */
+    servers: number;
+};
+
+/** "Meine Raids": the own coming raids on every server ("" = every version), with `past` the last ones too. */
+export function getMyRaids(version = "", past = false): Promise<MyRaidsData> {
+    const query = new URLSearchParams();
+    if (version) query.set("version", version);
+    if (past) query.set("past", "1");
+    const qs = query.toString();
+    return get(`/api/profile/raids${qs ? `?${qs}` : ""}`);
 }
 
 // ---- Kalender-Abo (#312) ----

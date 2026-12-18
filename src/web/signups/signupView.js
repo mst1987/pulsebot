@@ -20,8 +20,7 @@ const { instanceById, VERSIONS, LEGACY_VERSION } = require("../../config/gameVer
 const { versionOfEvent } = require("../../services/versions/mainVersion");
 const { signupStatus } = require("../../utils/attendance");
 const { accountCount } = require("../../utils/signup/capacity");
-const { approvedPlacementFor } = require("../../services/setup/setupEditor");
-const { approvedSetupOf } = require("../../services/setup/setupCore");
+const { groupPlacementFor } = require("../../services/setup/setupEditor");
 const { migrateSignup, maxCharactersFor } = require("../../services/signups/signupCharacters");
 const { noteMode } = require("../../services/signups/signupNotes");
 
@@ -198,10 +197,10 @@ function memberEventList(groups, { userId, guildId = "", config = {}, roleIds = 
                 maxCharacters: maxCharactersFor(stored.categoryId || row.categoryId, config),
                 wishPartners: wishPartnersSignedUp(profile, signUps.filter((s) => String(s.userId) !== uid)),
                 mine: signupSummary(own),
-                // Where the *approved* setup puts the member (#263) — a draft is never shown.
-                placement: approvedPlacementFor(stored, uid),
-                // whether an approved setup exists at all: with it, no placement means "not placed", not "no setup yet"
-                setupApproved: !!approvedSetupOf(stored),
+                // Where the *approved* setup puts the member (#263) — a draft is never shown; in a raid
+                // group the seat may be in a further raid (groupPlacementFor). `setupApproved`: whether an
+                // approved setup exists at all - with it, no placement means "not placed", not "no setup yet".
+                ...groupPlacementFor(stored, uid),
                 // "Anmeldung nur für das Roster" (#658): true when this member may not sign up (no roster member
                 // with status core / trial / bench, no own signup, not exempt) - the dialog says so up front
                 // (the roster of the raid's version, #739). Only "Alle Kategorien" lists such a raid at all.

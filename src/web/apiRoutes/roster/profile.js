@@ -27,6 +27,8 @@ const { serverMemberIds } = require("../../../services/discord/members/serverMem
 const { withinVisible } = require("../../../services/characters/profileVisibility");
 const { visibleRaidersFor, raiderReachFor, outsideReach, membersUnavailable, MEMBERS_UNAVAILABLE } = require("../../http/serverQuery");
 const { ownLeads } = require("./leaderFlags");
+const { guildViewerOf } = require("../../http/auth");
+const { loadMyRaids, ownRaidGuilds } = require("../../signups/myRaids");
 
 const WEEKDAY_LABELS = { mo: "Mo", di: "Di", mi: "Mi", do: "Do", fr: "Fr", sa: "Sa", so: "So" };
 const GEAR_LABELS = { none: "keins", usable: "brauchbar", ready: "raidbereit" };
@@ -261,6 +263,19 @@ const getProfileRaiding = withUser({}, async ({ user, req, res, url }) => {
 });
 
 /**
+ * GET /api/profile/raids?version=&past=1 — "Meine Raids" (profile agenda, variant C): the caller's own
+ * raids on every server they may enter (signed up, in the approved setup, or still to answer),
+ * with `past=1` their last raids too. Session account only, the servers come from the real
+ * session (guildChoice) - "Ansicht als Rolle" changes nothing here (web/signups/myRaids.js).
+ */
+const getProfileRaids = withUser({}, async ({ user, req, res, url }) => {
+    const config = getConfig();
+    const { versionId } = resolveVersionQuery(url.searchParams.get("version"), { config });
+    const guilds = ownRaidGuilds(guildViewerOf(req), activeGuildFor(req));
+    ok(res, await loadMyRaids({ id: user.id }, { guilds, config, versionId, past: url.searchParams.get("past") === "1" }));
+});
+
+/**
  * GET /api/profile/item-search?q=&version= — Wowhead's items for a name on the
  * version's section, for a character's wish items (the same suggestions the
  * guild bank and softres use). Nothing without a Wowhead path for the version;
@@ -376,6 +391,7 @@ const routes = [
     { method: "POST", path: "/api/profile/calendar", handler: postCalendarToken, area: "signup", scope: "all" },
     { method: "GET", path: "/api/profile/raiders", handler: getRaiderSearch, area: "signup", scope: "all" },
     { method: "GET", path: "/api/profile/raiding", handler: getProfileRaiding, area: "signup", scope: "all" },
+    { method: "GET", path: "/api/profile/raids", handler: getProfileRaids, area: "signup", scope: "all" },
     { method: "GET", path: "/api/profile/item-search", handler: getItemSearch, area: "signup", scope: "all" },
     { method: "GET", path: "/api/profile/user", handler: getUserProfile, area: "roster", sharedData: true },
 ];

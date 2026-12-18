@@ -9,42 +9,24 @@
 //   MyRecentRaids   the last nights with the status and that night's evaluation
 //
 // The orga gets MyNextRaid compact (one line of badges) above its own block.
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { getRaidplanPublic, type DashboardPersonal, type PersonalNight, type PersonalRaid } from "../../api";
+import type { DashboardPersonal, PersonalNight, PersonalRaid } from "../../api";
 import { PartHead } from "../../components/ui/layout/PartHead";
 import { buttonClass } from "../../components/ui/Button";
 import Badge from "../../components/ui/Badge";
 import WowIcon from "../../components/ui/icons/WowIcon";
 import PugBadge from "../../components/signup/PugBadge";
-import { specLabel } from "../../lib/wow/wowNames";
-import { bossesWithMine } from "../../lib/raidplan/view/bossMine";
-import { rosterMap } from "../../lib/raidplan/board/players";
-import { sectionLabel } from "../../lib/raidplan/profiles";
 import { relativeDayLabel } from "../../lib/format";
 import { dayDate, raidWhen } from "../../lib/raids/overviewDates";
 import { useT } from "../../i18n";
+import { canSignUp, mySpec, planHref, signupHref, usePlanMine } from "./personalRaid";
 
 type Tone = "ok" | "mid" | "bad" | "accent" | undefined;
 
 // "signed" is only signed up ("Angemeldet", neutral); being in the raid is "placed" (green), read off the approved setup
 const STATUS_TONE: Record<string, Tone> = { signed: undefined, late: "mid", tentative: "mid", bench: undefined, benched: undefined, absence: undefined, placed: "ok", notPlaced: undefined };
 const NIGHT_TONE: Record<string, Tone> = { present: "ok", bench: undefined, vacation: undefined, absence: undefined, noSignup: "mid", noShow: "bad", tentative: undefined };
-
-/** Where the raider signs up for one raid: the "Anmeldungen" page opened on it. */
-function signupHref(eventId: string): string {
-    return `/signups?event=${encodeURIComponent(eventId)}`;
-}
-
-/** The raider's spec in the reader's language: from its key, the server's German label only when the key is unknown. */
-function mySpec(raid: PersonalRaid): string {
-    return raid.specKey ? specLabel(raid.specKey, raid.spec) : raid.spec;
-}
-
-/** Whether "Anmelden" still works for a raid without the raider's signup. */
-function canSignUp(raid: PersonalRaid): boolean {
-    return !raid.status && !raid.cancelled && !raid.signupsClosed && !raid.deadlinePassed && !raid.rosterOnly;
-}
 
 /**
  * What the badge says about a signed-up raider: the approved setup wins over the signup -
@@ -75,39 +57,6 @@ export function MyStatus({ raid }: { raid: PersonalRaid }) {
             {showSpec ? `${label} · ${spec}` : label}
         </Badge>
     );
-}
-
-type PlanMine = { state: "none" | "loading" | "error" | "done"; bosses: { key: string; label: string }[] };
-
-/**
- * The bosses the raider is personally assigned on in a published plan — the
- * read view's own rule (bossMine.ts), on the read view's own payload. Loaded
- * once the card is drawn; no token, no request.
- */
-function usePlanMine(token: string): PlanMine {
-    const [mine, setMine] = useState<PlanMine>({ state: token ? "loading" : "none", bosses: [] });
-    useEffect(() => {
-        if (!token) {
-            setMine({ state: "none", bosses: [] });
-            return undefined;
-        }
-        let live = true;
-        setMine({ state: "loading", bosses: [] });
-        getRaidplanPublic(token)
-            .then(({ data }) => {
-                if (!live) return;
-                const keys = bossesWithMine(data.bosses, rosterMap(data.roster), data.meIds || []);
-                const several = new Set(data.bosses.map((b) => b.instanceName).filter(Boolean)).size > 1;
-                setMine({ state: "done", bosses: data.bosses.filter((b) => keys.has(b.key)).map((b) => ({ key: b.key, label: sectionLabel(b, several) })) });
-            })
-            .catch(() => { if (live) setMine({ state: "error", bosses: [] }); });
-        return () => { live = false; };
-    }, [token]);
-    return mine;
-}
-
-function planHref(token: string, section = ""): string {
-    return `/p/${encodeURIComponent(token)}${section ? `?section=${encodeURIComponent(section)}` : ""}`;
 }
 
 /** "Deine Einteilung im Raidplan": one chip per boss the raider is assigned on, each opening that boss. */
