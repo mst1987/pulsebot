@@ -1,20 +1,12 @@
 // /meineraids: the member's coming raids of every server as one card (D3). The list itself is
-// services/signups/myRaids.js (own suite); here the card for every state, the limits, the slash command and the
-// "Antwort ändern" button.
+// services/signups/myRaids.js (own suite); here the card for every state, the limits and the slash command. Its buttons
+// are the event post's own (event-signup, event-btn): their handlers have their own suites.
 const { MessageFlags } = require("discord.js");
 
 jest.mock("../../../src/services/signups/myRaids", () => ({ loadMyRaids: jest.fn() }));
 jest.mock("../../../src/stores/settings/settingsStore", () => ({ ...jest.requireActual("../../../src/stores/settings/settingsStore"), getConfig: () => ({ guildId: "g1" }) }));
-jest.mock("../../../src/stores/events/eventStore", () => ({ ...jest.requireActual("../../../src/stores/events/eventStore"), getEvent: jest.fn() }));
-jest.mock("../../../src/services/events/eventArchive", () => ({ archivedNotice: jest.fn(() => "") }));
-jest.mock("../../../src/services/signups/signupService", () => ({ ...jest.requireActual("../../../src/services/signups/signupService"), checkRaiderRole: jest.fn(async () => ({})) }));
-jest.mock("../../../src/utils/signup/signupDialog", () => ({ buildSignupDialog: jest.fn(() => ({ content: "dialog", components: [] })) }));
 
 const { loadMyRaids } = require("../../../src/services/signups/myRaids");
-const { getEvent } = require("../../../src/stores/events/eventStore");
-const { archivedNotice } = require("../../../src/services/events/eventArchive");
-const { checkRaiderRole } = require("../../../src/services/signups/signupService");
-const { buildSignupDialog } = require("../../../src/utils/signup/signupDialog");
 const command = require("../../../src/commands/profile/meineraids");
 const { mockInteraction } = require("../../helpers/mockInteraction");
 const { cardText, cardButtons } = require("../../helpers/cardText");
@@ -93,7 +85,9 @@ describe("/meineraids", () => {
             })]));
             expect(cardText(payload)).toMatch(/Kelthira · .* · Vielleicht · Noch kein Setup/);
             const btn = cardButtons(payload).find((b) => b.label === "Antwort ändern");
-            expect(btn.custom_id).toBe("meineraids:answer:eh-kara");
+            // the event post's own "Anmelden / ändern" button: its handler opens the signup dialog as a new ephemeral reply
+            expect(btn.custom_id).toBe("event-signup:eh-kara");
+            expect(btn.custom_id.split(":")[0]).toBe(require("../../../src/commands/signup/eventSignup").name);
         });
 
         it("links a published raid plan", () => {
@@ -163,6 +157,21 @@ describe("/meineraids", () => {
             expect(shown).toBeGreaterThan(0);
             expect(text).toContain(`und ${30 - shown} weitere`);
         });
+
+        it("past 4000 characters with few components leaves whole raids out instead of cutting one off", () => {
+            const long = Array.from({ length: 6 }, (_, i) => raid({ id: `eh-${i}`, title: `Raid ${"y".repeat(900)} ${i}`, startTime: START + i }));
+            const payload = view(result(long));
+            expect(countComponents(payload.components)).toBeLessThanOrEqual(MAX_COMPONENTS);
+            const text = cardText(payload);
+            expect(text.length).toBeLessThanOrEqual(CARD_TEXT_LIMIT);
+            // card() would have cut the last raid to fit ("…"); the loop must not take that for a fit
+            expect(text).not.toContain("…");
+            const shown = (text.match(/\*\*Raid y+ \d+\*\*/g) || []).length;
+            expect(shown).toBeGreaterThan(0);
+            expect(shown).toBeLessThan(6);
+            expect(text).toContain(`und ${6 - shown} weitere`);
+            expect(text).toContain("-# TBC Anniversary · Server Pulse");
+        });
     });
 
     describe("execute", () => {
@@ -176,36 +185,6 @@ describe("/meineraids", () => {
             expect(interaction.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
             expect(loadMyRaids).toHaveBeenCalledWith(USER, { config: { guildId: "g1" } });
             expect(cardText(interaction.editReply.mock.calls[0][0])).toContain("**Karazhan**");
-        });
-
-        it("'Antwort ändern' opens the signup dialog right away", async () => {
-            const event = { id: "eh-kara", title: "Karazhan" };
-            getEvent.mockReturnValue(event);
-            const interaction = mockInteraction({ userId: USER, customId: "meineraids:answer:eh-kara" });
-            await command.execute(interaction);
-            expect(interaction.deferReply).not.toHaveBeenCalled();
-            expect(buildSignupDialog).toHaveBeenCalledWith(event, USER, expect.any(Object));
-            expect(interaction.reply).toHaveBeenCalledTimes(1);
-            expect(interaction.reply.mock.calls[0][0].flags & MessageFlags.Ephemeral).toBeTruthy();
-        });
-
-        it("'Antwort ändern' on a deleted, archived or closed raid answers why", async () => {
-            getEvent.mockReturnValue(null);
-            let interaction = mockInteraction({ userId: USER, customId: "meineraids:answer:eh-gone" });
-            await command.execute(interaction);
-            expect(cardText(interaction.reply.mock.calls[0][0])).toContain("Dieses Event gibt es nicht mehr.");
-
-            getEvent.mockReturnValue({ id: "eh-old" });
-            archivedNotice.mockReturnValueOnce("Archiviert.");
-            interaction = mockInteraction({ userId: USER, customId: "meineraids:answer:eh-old" });
-            await command.execute(interaction);
-            expect(cardText(interaction.reply.mock.calls[0][0])).toContain("Archiviert.");
-
-            checkRaiderRole.mockResolvedValueOnce({ error: "Nur mit Raider-Rolle." });
-            interaction = mockInteraction({ userId: USER, customId: "meineraids:answer:eh-old" });
-            await command.execute(interaction);
-            expect(cardText(interaction.reply.mock.calls[0][0])).toContain("Nur mit Raider-Rolle.");
-            expect(buildSignupDialog).not.toHaveBeenCalled();
         });
     });
 });

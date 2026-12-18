@@ -28,7 +28,7 @@ const { loadEventGroups } = require("../../../src/services/events/raidEventGroup
 const { signupAccess } = require("../../../src/services/signups/signupAccess");
 const { allowedStatuses } = require("../../../src/services/signups/signupService");
 const linkCheck = require("../../../src/services/discord/linkCheck");
-const { loadMyRaids, buildMyRaids, raidsOfServer, placesOf, RUNNING_MS } = require("../../../src/services/signups/myRaids");
+const { loadMyRaids, buildMyRaids, raidsOfServer, placesOf } = require("../../../src/services/signups/myRaids");
 
 const USER = "300000000000000001";
 const OTHER = "300000000000000002";
@@ -56,6 +56,8 @@ const run = (evs, opts = {}) => raidsOfServer(groups(...evs), { guildId: PULSE, 
 
 beforeEach(() => {
     jest.clearAllMocks();
+    // clearAllMocks keeps an implementation: one test puts the real signupAccess in
+    signupAccess.mockImplementation(() => ({ rule: "open", allowed: true, code: "" }));
     mockEvents.clear();
     mockSignups.clear();
     jest.spyOn(linkCheck, "messageLink").mockImplementation((g, c, m) => `https://discord.com/channels/${g}/${c}/${m}`);
@@ -121,16 +123,11 @@ describe("raidsOfServer", () => {
         expect(list[2].raidplanUrl).toBe("https://example.invalid/p/tok");
     });
 
-    it("leaves out raids long started and keeps a running one", () => {
-        const list = run([own("eh-old", { answer: "signed", startTime: T(-7) }), own("eh-now", { answer: "signed", startTime: T(-1) })]);
-        expect(list.map((e) => e.id)).toEqual(["eh-now"]);
-        expect(RUNNING_MS).toBe(6 * 3600 * 1000);
-    });
-
     it("a raid without an answer only where the member may sign up", () => {
         expect(run([own("eh-open")]).map((e) => e.kind)).toEqual(["open"]);
-        // not on the server
+        // not on the server, or not known (server not cached, lookup timed out)
         expect(run([own("eh-open")], { roleIds: false })).toEqual([]);
+        expect(run([own("eh-open")], { roleIds: null })).toEqual([]);
         // not allowed (raider role / roster only)
         signupAccess.mockReturnValueOnce({ rule: "roles", allowed: false, code: "raider_role" });
         expect(run([own("eh-open")])).toEqual([]);
@@ -140,6 +137,19 @@ describe("raidsOfServer", () => {
         expect(run([own("eh-closed", { signupsClosed: true })])).toEqual([]);
         // outside the event categories
         expect(run([own("eh-open")], { config: { categoryIds: ["cat-9"] } })).toEqual([]);
+    });
+
+    it("unknown roles count as no even where the REAL signupAccess lets everyone in (Projektfalle 31)", () => {
+        const real = jest.requireActual("../../../src/services/signups/signupAccess").signupAccess;
+        signupAccess.mockImplementation(real);
+        // an open category: signupAccess itself allows a member whose roles are unknown
+        expect(real("cat-1", { userId: USER, roleIds: null, config: {}, versionId: "tbc" }).allowed).toBe(true);
+        // no entry, so no one-click "Anmelden" for someone who may not be on the server at all
+        expect(run([own("eh-open")], { roleIds: null })).toEqual([]);
+        // a known member without roles: open category, offered
+        expect(run([own("eh-open")], { roleIds: [] }).map((e) => e.kind)).toEqual(["open"]);
+        // an answered raid stays even with unknown roles: the answer is the member's own
+        expect(run([own("eh-kara", { answer: "signed" })], { roleIds: null }).map((e) => e.kind)).toEqual(["raid"]);
     });
 
     it("a Raid-Helper raid: the answer only, with the link to its post", () => {

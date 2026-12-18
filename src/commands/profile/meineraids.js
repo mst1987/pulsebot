@@ -6,7 +6,7 @@
 //
 // The button of a raid:
 //   Raidplan            a link to the published raid plan (/p/<token>)
-//   Antwort ändern      for "Vielleicht"/"Später": meineraids:answer:<eventId> opens the signup dialog right here
+//   Antwort ändern      for "Vielleicht"/"Später": the signup dialog of the event post (event-signup:<eventId>), a new ephemeral reply
 //   Anmelden (green)    a raid without an answer: the one-click signup of the event post (event-btn:<id>:quick)
 //   Zum Raid / Anmelden a Raid-Helper raid: a link to its post (its setup is not known here)
 //
@@ -16,18 +16,14 @@ const { ButtonBuilder, ButtonStyle, SlashCommandBuilder, MessageFlags } = requir
 const { loadMyRaids } = require("../../services/signups/myRaids");
 const { getConfig } = require("../../stores/settings/settingsStore");
 const profiles = require("../../stores/roster/raiderProfileStore");
-const { getEvent } = require("../../stores/events/eventStore");
-const { archivedNotice } = require("../../services/events/eventArchive");
-const { checkRaiderRole } = require("../../services/signups/signupService");
-const { buildSignupDialog } = require("../../utils/signup/signupDialog");
-const { answerPayload } = require("../../utils/signup/signupReply");
+const { SIGNUP_BUTTON_PREFIX } = require("../../services/events/eventMessage");
 const { btnId } = require("../../utils/signup/signupButtons");
 const { versionShort } = require("../../services/versions/versionTag");
 const { rulesFor } = require("../../config/gameVersions");
 const { publicBaseUrl } = require("../../utils/publicUrl");
 const { langOfInteraction } = require("../../services/discord/botLanguage");
 const { tr, specLabel } = require("../../utils/i18n/botText");
-const { card, asEphemeral, countComponents, MAX_COMPONENTS, CARD_TEXT_LIMIT } = require("../../utils/discord/card");
+const { card, countComponents, MAX_COMPONENTS, CARD_TEXT_LIMIT } = require("../../utils/discord/card");
 const { appEmojiMap, loadAppEmojis, emojiText, specEmojiName } = require("../../services/discord/appEmojis");
 const { str } = require("../../utils/text");
 
@@ -86,7 +82,7 @@ function raidButton(raid, lang) {
         return new ButtonBuilder().setCustomId(btnId(raid.id, "quick")).setLabel(tr(lang, "Sign up")).setStyle(ButtonStyle.Success);
     }
     if (STATUS_WORDS[raid.status]) {
-        return new ButtonBuilder().setCustomId(`${NAME}:answer:${raid.id}`).setLabel(tr(lang, "Change answer")).setStyle(ButtonStyle.Secondary);
+        return new ButtonBuilder().setCustomId(`${SIGNUP_BUTTON_PREFIX}:${raid.id}`).setLabel(tr(lang, "Change answer")).setStyle(ButtonStyle.Secondary);
     }
     return link(tr(lang, "Raid plan"), raid.raidplanUrl) || link("Softres", raid.softresUrl);
 }
@@ -127,20 +123,10 @@ function footLine(result, lang) {
     return [versions.join(" · "), servers].filter(Boolean).join(" · ");
 }
 
-/** All text of a card's text displays. */
-function textLength(payload) {
-    let n = 0;
-    (function walk(node) {
-        if (!node || typeof node !== "object") return;
-        if (node.type === 10 && typeof node.content === "string") n += node.content.length;
-        for (const v of Object.values(node)) if (v && typeof v === "object") walk(v);
-    })(payload.components);
-    return n;
-}
-
 /**
  * The card of a loadMyRaids() result. Raids that would push it past 40 components or 4000 characters are left out
- * from the last on and named as "und n weitere".
+ * from the last on and named as "und n weitere". The characters are counted UNCUT: card() cuts to fit (and trims the
+ * end), so the cut card is always shorter than 4000 and would pass with a raid cut off mid-text.
  * @param {object} result loadMyRaids()
  * @param {{ lang?: string, emojis?: object }} [opts]
  */
@@ -153,38 +139,25 @@ function view(result, { lang = "de", emojis = {} } = {}) {
         for (const raid of result.raids.slice(0, shown)) parts.push("---", raidSection(raid, lang, emojis, spread));
         const tail = [rest > 0 ? `-# ${tr(lang, "and {n} more", { n: rest })}` : "", othersLine(result.others, lang)].filter(Boolean).join("\n");
         if (tail) parts.push("---", tail);
-        return card({
-            title: tr(lang, "Your raids"),
-            text: result.raids.length || result.others.length ? headLine(result, lang) : tr(lang, "No coming raids on your servers."),
-            parts,
-            buttons: [profile],
-            note: footLine(result, lang),
-            ephemeral: true,
-        });
+        const title = tr(lang, "Your raids");
+        const text = result.raids.length || result.others.length ? headLine(result, lang) : tr(lang, "No coming raids on your servers.");
+        const note = footLine(result, lang);
+        // the text card() would write before cutting: "## title\ntext", every section and the tail, "-# note"
+        const raw = `## ${title}\n${text}`.length + (note ? `-# ${note}`.length : 0)
+            + parts.reduce((n, p) => n + (p === "---" ? 0 : (typeof p === "string" ? p : p.section).length), 0);
+        return { raw, payload: card({ title, text, parts, buttons: [profile], note, ephemeral: true }) };
     };
     for (let shown = result.raids.length; shown > 0; shown -= 1) {
-        const payload = build(shown);
-        if (countComponents(payload.components) <= MAX_COMPONENTS && textLength(payload) < CARD_TEXT_LIMIT) return payload;
+        const { raw, payload } = build(shown);
+        if (countComponents(payload.components) <= MAX_COMPONENTS && raw <= CARD_TEXT_LIMIT) return payload;
     }
-    return build(0);
-}
-
-/** "Antwort ändern": the signup dialog of the raid, answered at once (no await before the reply). */
-async function changeAnswer(interaction, lang) {
-    const eventId = str(interaction.customId).split(":").slice(2).join(":");
-    const event = getEvent(eventId);
-    if (!event) return interaction.reply(answerPayload(tr(lang, "This event no longer exists."), { lang }));
-    const archived = archivedNotice(event, { lang });
-    if (archived) return interaction.reply(answerPayload(archived, { event, lang }));
-    const access = await checkRaiderRole(event, interaction.user.id);
-    if (access.error) return interaction.reply(answerPayload(access.error, { event, lang }));
-    return interaction.reply(asEphemeral(buildSignupDialog(event, interaction.user.id, { lang })));
+    return build(0).payload;
 }
 
 module.exports = {
     name: NAME,
     description: "Zeigt deine kommenden Raids aller Server: deine Antwort und wo du im Setup stehst.",
-    // Only one's own raids — the "meineraids:answer" button shares this name and therefore this access.
+    // Only one's own raids. Its buttons are the event post's own (event-signup, event-btn) with their own access.
     group: "signup",
     defaultAccess: "everyone",
     data: new SlashCommandBuilder()
@@ -194,7 +167,6 @@ module.exports = {
     view,
     async execute(interaction) {
         const lang = langOfInteraction(interaction);
-        if (interaction.customId) return changeAnswer(interaction, lang);
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         // never throws: without the application's emojis the card simply has no icons
         const emojis = interaction.client ? await loadAppEmojis(interaction.client) : appEmojiMap();

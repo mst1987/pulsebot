@@ -24,8 +24,6 @@ const { signupStatus } = require("../../utils/attendance");
 const { isRaidSibling, raidIndexOf } = require("../../utils/raidGroup");
 const linkCheck = require("../discord/linkCheck");
 
-/** A raid that started up to this long ago still counts as coming (it may be running) — as on the web. */
-const RUNNING_MS = 6 * 3600 * 1000;
 /** How long one server's member lookup may take before its roles count as unknown. */
 const ROLE_WAIT_MS = 2500;
 /** Answers that put a member into the raid list; "absence" goes to the "Außerdem" line. */
@@ -127,11 +125,15 @@ function attendingEntry(base, { own, row, stored, siblings, uid, answer, guildId
     };
 }
 
-/** A raid without an answer counts only where the member may sign up, never on a server they are not on. */
+/**
+ * A raid without an answer counts only where the member may sign up, never on a server they are not on. Unknown roles
+ * (null: server not cached, lookup timed out) count as no (Projektfalle 31, docs/signups.md): an open or PuG category
+ * would let anyone through, and the one-click signup does not check membership itself.
+ */
 function mayOpen({ own, row, ev, stored, categoryId, versionId, uid, roleIds, config, now }) {
-    if (roleIds === false) return false;
+    if (!Array.isArray(roleIds)) return false;
     if (!inEventCategories(row.categoryId, config)) return false;
-    const access = signupAccess(categoryId, { userId: uid, roleIds: roleIds || null, config, versionId });
+    const access = signupAccess(categoryId, { userId: uid, roleIds, config, versionId });
     if (access.allowed !== true) return false;
     if (!own) return (Number(row.startTime) || 0) * 1000 > now;
     return !stored.signupsClosed && allowedStatuses({ ...stored, ...ev }, { now }).includes("signed");
@@ -152,7 +154,6 @@ function raidsOfServer(groups, { guildId, serverName = "", userId, roleIds, conf
     for (const row of upcomingRows(groups)) {
         const ev = byId.get(row.id) || {};
         if (isRaidSibling(ev)) continue;
-        if ((Number(row.startTime) || 0) * 1000 <= now - RUNNING_MS) continue;
         const own = (row.source || "raidhelper") === "eventhelper";
         const stored = own ? (getEvent(row.id) || {}) : {};
         const categoryId = stored.categoryId || row.categoryId;
@@ -223,4 +224,4 @@ async function loadMyRaids(userId, { config = {}, now = Date.now() } = {}) {
     return buildMyRaids(lists.flat());
 }
 
-module.exports = { loadMyRaids, buildMyRaids, raidsOfServer, placesOf, RUNNING_MS };
+module.exports = { loadMyRaids, buildMyRaids, raidsOfServer, placesOf };
