@@ -7,7 +7,8 @@
 //
 // - parts: a body of its own between the facts and the buttons, in order — a string is a text display, "---" a thin
 //   divider, an action row (builder or JSON, a select menu say) stays a row. For cards that interleave headings and
-//   controls (the guild bank's request form: a heading and a select per group).
+//   controls (the guild bank's request form: a heading and a select per group). `{ section, button }` is a text with one
+//   button on its right (a section accessory; without a button just the text) — /meineraids, one per raid.
 // - kind: "info" (accent), "ok", "warn", "error", "raid" (pass the event's `color`); `color` overrides any kind.
 // - mentions: "<@1> <@2>" — the card's first line. A mention pings from a container as from a text message (tried on the
 //   dev server); without `mentions` nothing in the card pings (`allowedMentions: { parse: [] }`) unless the caller says so.
@@ -69,6 +70,27 @@ function addImage(c, image) {
     if (/^https:\/\/\S+$/i.test(big)) c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(big)));
 }
 
+/** A text with one button on its right (a section accessory): a list of items each with its own action. */
+function addSection(c, t, button) {
+    const json = button && typeof button.toJSON === "function" ? button.toJSON() : button;
+    if (json) {
+        c.addSectionComponents(new SectionBuilder()
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(t.trim() ? t : "\u200b"))
+            .setButtonAccessory(button instanceof ButtonBuilder ? button : new ButtonBuilder(json)));
+    } else if (t.trim()) c.addTextDisplayComponents(new TextDisplayBuilder().setContent(t));
+}
+
+/** The card's own body (`parts`, see the head comment), in order. */
+function addParts(c, parts, { add, take }) {
+    for (const part of Array.isArray(parts) ? parts : []) {
+        if (!part) continue;
+        if (part === "---") c.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+        else if (typeof part === "string") add(part);
+        else if (part.section !== undefined) addSection(c, take(part.section), part.button);
+        else c.addActionRowComponents(buttonRows([part]));
+    }
+}
+
 /**
  * The card as a message payload (see the head comment).
  * @returns {{ flags: number, components: object[], content: "", embeds: [], allowedMentions: object }}
@@ -104,12 +126,7 @@ function card({
     const line = factsLine([...(Array.isArray(facts) ? facts : []), ...inline]);
     if (line) add(line);
     for (const f of blocks) add(`**${str(f.name).trim()}**\n${str(f.value).trim()}`);
-    for (const part of Array.isArray(parts) ? parts : []) {
-        if (!part) continue;
-        if (part === "---") c.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
-        else if (typeof part === "string") add(part);
-        else c.addActionRowComponents(buttonRows([part]));
-    }
+    addParts(c, parts, { add, take });
 
     addImage(c, image);
 

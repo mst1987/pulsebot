@@ -61,6 +61,7 @@ Short answers in Discord, the big view one click away: every reply is **ephemera
 | `/loot ich · item <Item> · raider <Name>` | everyone | `lootStore.listByCharacter`, `lootStats.itemCatalog`, `services/characters/userCharacters.js` | `/history/char?name=`, `/history?tab=items` |
 | `/raids` | everyone | `services/events/eventLookup.js` → `loadEventGroups()` (so own events from #254 arrive too) | `/raids` |
 | `/raid <Event>` | everyone | same, with the lookback window | `/raids/detail?event=`, the Discord channel |
+| `/meineraids` | everyone | `services/signups/myRaids.js` → per server of the network `loadEventGroups()` (Raid-Helper only from the sync snapshot) + the approved setup per raid (`approvedSetupOf`); all versions, raids without an answer only where `signupAccess` allows and the member's roles are known (unknown = no); Components V2 card (`card()` with `section` parts), capped at 40 components / 4000 characters. The buttons are the event post's own: `event-signup:<id>` (signup dialog) for a tentative/late answer, `event-btn:<id>:quick` for a raid without an answer, so they run the post's handlers and gates | `/profile` |
 | `/anwesenheit [version]` | everyone | `services/characters/attendanceLookup.js` → `rosterAttendance` (own characters only), within the version of the channel's category or the picked `version` (#740) | `/roster/char?name=` |
 | `/anwesenheit-raider <Name> [version]` | admins | same, any character | `/roster/char?name=` |
 | `/report` | everyone | `reportStore.listReports` + `reportList.prepareReportList` | `/r/<id>` |
