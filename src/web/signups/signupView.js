@@ -235,4 +235,4 @@ function eventSignupList(signups, names = {}) {
         .sort((a, b) => (ROLE_RANK[a.role] ?? 4) - (ROLE_RANK[b.role] ?? 4) || a.at - b.at);
 }
 
-module.exports = { profileForSignup, signupSummary, memberEventList, memberEventRows, eventSignupList };
+module.exports = { profileForSignup, signupSummary, characterSummary, memberEventList, memberEventRows, eventSignupList };

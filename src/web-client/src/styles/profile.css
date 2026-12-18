@@ -428,3 +428,76 @@
 .pf-leads { display: flex; flex-direction: column; gap: 10px; }
 .pf-leads-row { display: flex; flex-direction: column; gap: 4px; }
 .pf-leads-version { padding-left: 2px; }
+
+/* "Meine Raids" (pages/profile/MyRaidsTab.tsx, canvas variant C "Agenda"): the next raid large,
+   the others as an agenda; hierarchy by size and weight, colour only for the setup place */
+.pf-mr { display: flex; flex-direction: column; gap: 14px; max-width: 1240px; }
+.pf-mr a:not([class~="btn"]) { color: var(--text); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.pf-mr a:not([class~="btn"]):hover { text-decoration-color: currentColor; }
+.pf-mr h3 { font-size: 14px; font-weight: 600; margin: 0 0 6px; }
+.pf-mr-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.pf-mr-count { color: var(--muted); font-size: 13px; }
+.pf-mr-head > :last-child { margin-left: auto; }
+.pf-mr-layout {
+    display: grid; grid-template-columns: minmax(0, 780px) minmax(220px, 1fr); column-gap: 56px; row-gap: 8px;
+    grid-template-areas: "stage side" "agenda side"; align-items: start;
+}
+.pf-mr-stage { grid-area: stage; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.pf-mr-side { grid-area: side; }
+.pf-mr-agenda { grid-area: agenda; list-style: none; margin: 0; padding: 0; }
+.pf-mr-stage-top { display: flex; align-items: center; gap: 16px; }
+.pf-mr-stage-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pf-mr-stage-line { display: flex; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 13px; }
+.pf-mr .pf-mr-stage-title { font-size: 30px; font-weight: 600; line-height: 1.1; }
+/* raid titles read as names, not as links: underlined only while pointed at or focused */
+.pf-mr a.pf-mr-title, .pf-mr a.pf-mr-stage-title { text-decoration: none; }
+.pf-mr a.pf-mr-title:hover, .pf-mr a.pf-mr-title:focus-visible,
+.pf-mr a.pf-mr-stage-title:hover, .pf-mr a.pf-mr-stage-title:focus-visible { text-decoration: underline; text-decoration-color: currentColor; }
+.pf-mr-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 40px; margin-top: 16px; }
+.pf-mr-field { display: flex; flex-direction: column; gap: 2px; }
+.pf-mr-label { color: var(--muted); font-size: 12px; }
+.pf-mr-value { font-size: 15px; display: inline-flex; flex-wrap: wrap; align-items: center; }
+.pf-mr-strong { font-weight: 600; }
+.pf-mr-row {
+    display: grid; grid-template-columns: 70px minmax(0, 1fr) 180px; gap: 16px; align-items: center;
+    padding: 12px 0; border-bottom: 1px solid var(--line-soft);
+}
+.pf-mr-day { display: flex; flex-direction: column; gap: 3px; }
+.pf-mr-wd { font-size: 20px; font-weight: 600; line-height: 1; }
+.pf-mr-dt { font-size: 12px; color: var(--muted); }
+.pf-mr-mid { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pf-mr-title-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.pf-mr .pf-mr-title { font-weight: 500; }
+.pf-mr-where { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.pf-mr-chars { display: flex; flex-wrap: wrap; align-items: center; font-size: 13px; }
+.pf-mr-char { display: inline-flex; align-items: center; gap: 6px; }
+.pf-mr-char .wi { border-radius: 3px; }
+/* "a · b · c": each dot belongs to the entry before it, so a wrapped line never starts with one;
+   the item is a centred flex box, so the dot sits mid-line beside a 16 px icon, not on its bottom edge */
+.pf-mr-sep-item { display: inline-flex; align-items: center; gap: 6px; }
+.pf-mr-sep-item:not(:last-child)::after { content: "\00b7"; color: var(--muted); margin-right: 6px; }
+.pf-mr-state { font-size: 17px; font-weight: 600; text-align: right; display: flex; flex-direction: column; }
+.pf-mr-hint { font-size: 12px; font-weight: 400; color: var(--muted); }
+.pf-mr-good { color: var(--good); }
+.pf-mr-bench { color: var(--sig-bench); }
+.pf-mr-medium { color: var(--medium); }
+.pf-mr-bad { color: var(--high); }
+.pf-mr-tentative { color: var(--sig-tentative); }
+.pf-mr-late { color: var(--sig-late); }
+.pf-mr-muted { color: var(--muted); }
+.pf-mr .pf-mr-cancelled .pf-mr-title, .pf-mr .pf-mr-cancelled .pf-mr-stage-title,
+.pf-mr .pf-mr-cancelled a.pf-mr-title:hover, .pf-mr .pf-mr-cancelled a.pf-mr-stage-title:hover { text-decoration: line-through; color: var(--muted); }
+.pf-mr-cancelled .pf-mr-wd { color: var(--muted); }
+.pf-mr-side-row { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 0; margin: 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
+.pf-mr-side-t { font-weight: 500; font-size: 14px; }
+.pf-mr-all { display: inline-block; margin-top: 12px; font-size: 13px; }
+.pf-mr-empty { margin: 0; color: var(--muted); }
+.pf-mr-past { max-width: 780px; margin-top: 12px; }
+@media (max-width: 900px) {
+    .pf-mr-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "side" "agenda"; }
+}
+@media (max-width: 640px) {
+    .pf-mr .pf-mr-stage-title { font-size: 24px; }
+    .pf-mr-row { grid-template-columns: 52px minmax(0, 1fr); }
+    .pf-mr-state { grid-column: 2; text-align: left; font-size: 15px; }
+}

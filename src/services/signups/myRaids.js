@@ -83,6 +83,8 @@ function baseEntry(row, { guildId, serverName, own, versionId, status }) {
         title: row.title || "",
         startTime: Number(row.startTime) || 0,
         channelId: row.channelId || "",
+        categoryId: row.categoryId || "",
+        categoryName: row.categoryName || "",
         versionId,
         status,
         softresUrl: (row.softres && linkCheck.externalLink(row.softres.url)) || "",
@@ -207,6 +209,17 @@ function buildMyRaids(entries) {
  * @param {{ config: object, now?: number }} opts
  */
 async function loadMyRaids(userId, { config = {}, now = Date.now() } = {}) {
+    return buildMyRaids(await loadEntries(userId, { config, now }));
+}
+
+/**
+ * The entries of every server of the network, unsorted (raidsOfServer per server): loadMyRaids' list before
+ * buildMyRaids splits it. The web's "Meine Raids" (web/signups/profileRaids.js) words the same entries for the profile.
+ * @param {string} userId
+ * @param {{ config: object, now?: number }} opts
+ * @returns {Promise<object[]>}
+ */
+async function loadEntries(userId, { config = {}, now = Date.now() } = {}) {
     const uid = str(userId);
     const lists = await Promise.all(serverIds(config).map(async (guildId) => {
         try {
@@ -221,7 +234,7 @@ async function loadMyRaids(userId, { config = {}, now = Date.now() } = {}) {
             return [];
         }
     }));
-    return buildMyRaids(lists.flat());
+    return lists.flat();
 }
 
-module.exports = { loadMyRaids, buildMyRaids, raidsOfServer, placesOf };
+module.exports = { loadMyRaids, loadEntries, buildMyRaids, raidsOfServer, placesOf, ownCharacters };

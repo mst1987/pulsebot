@@ -79,6 +79,7 @@
   "GET /api/profile/log-characters",
   "GET /api/profile/raiders",
   "GET /api/profile/raiding",
+  "GET /api/profile/raids",
   "GET /api/profile/user",
   "GET /api/raid-templates",
   "GET /api/raider-characters",

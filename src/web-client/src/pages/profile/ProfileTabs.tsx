@@ -8,18 +8,20 @@ import { belowEndPosition, type Placement } from "../../lib/ui/popoverPosition";
 import { classLabel, specLabel } from "../../lib/wow/wowNames";
 import { useT } from "../../i18n";
 
-// The tab row of "Mein Profil": [Meine Infos] first, then one tab per character
+// The tab row of "Mein Profil": [Meine Infos] first, [Meine Raids] next, then one tab per character
 // of the shown version in the raider's own order (there is no main), [+] to add
 // one, under WoW Forever the "Gear Finder", and for the orga "Alle Charaktere" at the end. On a desktop the row
 // wraps; on a phone it scrolls sideways, and from MORE_FROM characters on a
 // "⋯" button lists every tab (styles/profile.css .pf-tabbar).
 
-export type ProfileTab = { kind: "info" } | { kind: "char"; key: string } | { kind: "gearfinder" } | { kind: "all" };
+export type ProfileTab = { kind: "info" } | { kind: "raids" } | { kind: "char"; key: string } | { kind: "gearfinder" } | { kind: "all" };
 
 /** From this many characters a phone gets the "⋯" list next to the scrolling row. */
 export const MORE_FROM = 6;
 
 const INFO_ICON = "tasks";
+/** "Meine Raids": the app's own raid icon. */
+const RAIDS_ICON = "raids";
 /** A shield: the Gear Finder rates gear for tanks first (Prot Warrior). */
 const GEAR_FINDER_ICON = "inv_shield_06";
 
@@ -34,6 +36,15 @@ const TOAST_ROOM = 96;
 const MENU_PLACEMENT: Placement = (anchor, box, viewport) => {
     if (!anchor) return {};
     return { ...belowEndPosition(anchor, viewport, 6, box), maxHeight: Math.max(160, viewport.height - anchor.bottom - TOAST_ROOM) };
+};
+
+/** The label of a tab that is no character's, in the "⋯" list. */
+const MENU_LABEL: Record<ProfileTab["kind"], string> = {
+    char: "",
+    info: "profile.tabs.info",
+    raids: "profile.tabs.raids",
+    gearfinder: "profile.tabs.gearFinder",
+    all: "profile.tabs.all",
 };
 
 /** The icon a character's tab shows: its first spec's, else its class's. */
@@ -90,6 +101,7 @@ export function ProfileTabs({ characters, classOf, current, orga, gearFinder = f
 
     const tabs: { tab: ProfileTab; id: string }[] = [
         { tab: { kind: "info" }, id: "info" },
+        { tab: { kind: "raids" }, id: "raids" },
         ...characters.map((c) => ({ tab: { kind: "char", key: c.key } as ProfileTab, id: c.key })),
         ...(gearFinder ? [{ tab: { kind: "gearfinder" } as ProfileTab, id: "gearfinder" }] : []),
         ...(orga ? [{ tab: { kind: "all" } as ProfileTab, id: "all" }] : []),
@@ -103,6 +115,11 @@ export function ProfileTabs({ characters, classOf, current, orga, gearFinder = f
                     data-tip={t("profile.tabs.info")} data-tip-sub={t("profile.tabs.infoTip")} onClick={() => onSelect({ kind: "info" })}>
                     <WowIcon name={INFO_ICON} size={22} />
                     {t("profile.tabs.info")}
+                </button>
+                <button type="button" role="tab" aria-selected={is({ kind: "raids" })} className={`tab-btn pf-tab${is({ kind: "raids" }) ? " active" : ""}`}
+                    data-tip={t("profile.tabs.raids")} data-tip-sub={t("profile.tabs.raidsTip")} onClick={() => onSelect({ kind: "raids" })}>
+                    <WowIcon name={RAIDS_ICON} size={22} />
+                    {t("profile.tabs.raids")}
                 </button>
                 {characters.map((c) => {
                     const tab: ProfileTab = { kind: "char", key: c.key };
@@ -151,8 +168,9 @@ export function ProfileTabs({ characters, classOf, current, orga, gearFinder = f
                                 {c ? <CharTabLabel character={c} cls={classOf(c)} /> : (
                                     <>
                                         {tab.kind === "info" && <WowIcon name={INFO_ICON} size={22} />}
+                                        {tab.kind === "raids" && <WowIcon name={RAIDS_ICON} size={22} />}
                                         {tab.kind === "gearfinder" && <WowIcon name={GEAR_FINDER_ICON} size={22} />}
-                                        {t(tab.kind === "info" ? "profile.tabs.info" : tab.kind === "gearfinder" ? "profile.tabs.gearFinder" : "profile.tabs.all")}
+                                        {t(MENU_LABEL[tab.kind])}
                                     </>
                                 )}
                             </button>

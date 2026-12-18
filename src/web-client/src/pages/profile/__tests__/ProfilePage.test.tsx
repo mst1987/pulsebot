@@ -35,6 +35,7 @@ vi.mock("../../../api", async (orig) => ({
     getGearCheck: vi.fn(),
     getGearFinderItems: vi.fn(() => new Promise(() => undefined)),
     getGearFinderEquipped: vi.fn(() => new Promise(() => undefined)),
+    getMyRaids: vi.fn(),
 }));
 
 // ---- fixtures ----
@@ -141,13 +142,14 @@ function setup(p: RaiderProfile = profile(), calendar: CalendarTokens = NO_TOKEN
     vi.mocked(api.getLogCharacters).mockResolvedValue({ characters: [] });
     vi.mocked(api.getRaiderAttendance).mockResolvedValue(NO_ATTENDANCE);
     vi.mocked(api.getProfileRaiding).mockResolvedValue(NO_RAIDING);
+    vi.mocked(api.getMyRaids).mockResolvedValue({ raids: [], past: [], servers: 1 });
     return { user: userEvent.setup() };
 }
 
 const tabRow = () => screen.getByRole("tablist", { name: t("profile.tabs.aria") });
-/** The names of the character tabs, in order (Meine Infos and the orga's tab left out). */
+/** The names of the character tabs, in order (Meine Infos, Meine Raids and the orga's tab left out). */
 const charTabs = () => within(tabRow()).getAllByRole("tab").map((x) => x.textContent || "")
-    .filter((x) => x && x !== t("profile.tabs.info") && x !== t("profile.tabs.gearFinder") && !x.startsWith(t("profile.tabs.all")));
+    .filter((x) => x && x !== t("profile.tabs.info") && x !== t("profile.tabs.raids") && x !== t("profile.tabs.gearFinder") && !x.startsWith(t("profile.tabs.all")));
 
 async function renderProfile(route = "/profile") {
     renderPage(<ProfilePage />, { route });
@@ -165,6 +167,9 @@ describe("Reiter statt Chips", () => {
         const tabs = within(tabRow()).getAllByRole("tab");
         expect(tabs[0]).toHaveTextContent(t("profile.tabs.info"));
         expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+        // „Meine Raids“ right after „Meine Infos“
+        expect(tabs[1]).toHaveTextContent(t("profile.tabs.raids"));
+        expect(tabs[1]).toHaveAttribute("data-tip-sub", t("profile.tabs.raidsTip"));
         expect(charTabs()).toEqual(["Borka", "Frosti"]);
         expect(tabs[tabs.length - 1]).toHaveAccessibleName(t("profile.tabs.all"));
         expect(within(tabRow()).getByRole("tab", { name: t("profile.addCharacter"), selected: false })).toBeInTheDocument();
@@ -197,10 +202,24 @@ describe("Reiter statt Chips", () => {
         expect(charTabs()).toEqual(many.map((c) => c.name));
         await user.click(screen.getByRole("button", { name: t("profile.tabs.more") }));
         const menu = screen.getByRole("menu", { name: t("profile.tabs.more") });
-        expect(within(menu).getAllByRole("menuitemradio")).toHaveLength(1 + 8 + 1);
+        expect(within(menu).getAllByRole("menuitemradio")).toHaveLength(1 + 1 + 8 + 1);
         await user.click(within(menu).getByRole("menuitemradio", { name: /Char7/ }));
         expect(screen.getByRole("tab", { name: /Char7/, selected: true })).toBeInTheDocument();
         expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    });
+
+    it("opens „Meine Raids“ by link (?view=raids) and by click, and asks for the shown version without past raids", async () => {
+        const { user } = setup();
+        await renderProfile("/profile?view=raids");
+        expect(screen.getByRole("tab", { name: t("profile.tabs.raids"), selected: true })).toBeInTheDocument();
+        expect(await screen.findByText(t("profile.myRaids.empty"))).toBeInTheDocument();
+        expect(api.getMyRaids).toHaveBeenCalledWith("");
+        // no head button „Charakter hinzufügen“ here: the tab is about raids, not characters
+        expect(screen.queryByRole("button", { name: t("profile.addCharacter") })).not.toBeInTheDocument();
+        await user.click(screen.getByRole("tab", { name: t("profile.tabs.info") }));
+        expect(screen.queryByText(t("profile.myRaids.empty"))).not.toBeInTheDocument();
+        await user.click(screen.getByRole("tab", { name: t("profile.tabs.raids") }));
+        expect(await screen.findByText(t("profile.myRaids.empty"))).toBeInTheDocument();
     });
 
     it("has no „⋯“ with few characters", async () => {

@@ -320,7 +320,9 @@
         "more": "Alle Reiter zeigen",
         "noSpec": "noch kein Spec",
         "gearFinder": "Gear Finder",
-        "gearFinderTip": "Welche Gegenstände deinen Charakter verbessern – nach deiner Gewichtung, mit Caps."
+        "gearFinderTip": "Welche Gegenstände deinen Charakter verbessern – nach deiner Gewichtung, mit Caps.",
+        "raids": "Meine Raids",
+        "raidsTip": "Deine Raids auf allen Servern: wo du angemeldet bist und wo du im Setup stehst"
     },
     "info": {
         "groupRaiding": "Raiden · gilt für alle Charaktere der Version",
@@ -563,5 +565,45 @@
     "gearFinder": {
         "open": "Upgrades suchen",
         "openTip": "Öffnet den Gear Finder mit diesem Charakter."
+    },
+    "myRaids": {
+        "loading": "Lade deine Raids…",
+        "failed": "Deine Raids konnten nicht geladen werden.",
+        "empty": "Gerade steht kein Raid für dich an.",
+        "count": {
+            "one": "{count} Raid",
+            "other": "{count} Raids"
+        },
+        "servers": {
+            "one": "auf {count} Server",
+            "other": "auf {count} Servern"
+        },
+        "when": "{day}, {date} um {time}",
+        "notSignedUp": "noch nicht angemeldet",
+        "noAnswer": "Keine Antwort",
+        "raidOf": "Raid {n}",
+        "planBosses": {
+            "one": "Raidplan: {count} Boss",
+            "other": "Raidplan: {count} Bosse"
+        },
+        "stage": {
+            "label": "Dein nächster Raid",
+            "playing": "Du spielst",
+            "setup": "Setup",
+            "plan": "Raidplan",
+            "softres": "Softres"
+        },
+        "side": {
+            "title": "Braucht deine Antwort",
+            "none": "Alles beantwortet.",
+            "deadline": "Anmeldeschluss {when}",
+            "tentative": "Du bist mit Vielleicht angemeldet.",
+            "change": "Antwort ändern",
+            "all": "Alle Raids und Anmeldungen"
+        },
+        "pastSwitch": "Vergangene Raids",
+        "pastTip": "Zeigt deine letzten Raids mit deiner Anmeldung und deinem Setup-Platz.",
+        "pastTitle": "Vergangene Raids",
+        "pastEmpty": "Noch keine vergangenen Raids mit deiner Anmeldung."
     }
 }

@@ -28,7 +28,7 @@ const { loadEventGroups } = require("../../../src/services/events/raidEventGroup
 const { signupAccess } = require("../../../src/services/signups/signupAccess");
 const { allowedStatuses } = require("../../../src/services/signups/signupService");
 const linkCheck = require("../../../src/services/discord/linkCheck");
-const { loadMyRaids, buildMyRaids, raidsOfServer, placesOf } = require("../../../src/services/signups/myRaids");
+const { loadMyRaids, loadEntries, buildMyRaids, raidsOfServer, placesOf, ownCharacters } = require("../../../src/services/signups/myRaids");
 
 const USER = "300000000000000001";
 const OTHER = "300000000000000002";
@@ -193,5 +193,31 @@ describe("loadMyRaids", () => {
         expect(discord.memberRoleIds).toHaveBeenCalledWith(PULSE, USER, expect.objectContaining({ absentAs: false }));
         expect(loadEventGroups).toHaveBeenCalledTimes(2);
         expect(out.raids.map((e) => [e.id, e.serverName])).toEqual([["eh-kara", "Pulse"]]);
+    });
+});
+
+describe("loadEntries", () => {
+    it("is the unsorted list of every server with the category of each raid", async () => {
+        serverIds.mockReturnValue([PULSE]);
+        discord.memberRoleIds.mockResolvedValue(null);
+        own("eh-late", { answer: "signed", startTime: T(48) });
+        own("eh-soon", { answer: "bench", startTime: T(2) });
+        loadEventGroups.mockResolvedValue({ groups: [{ categoryId: "cat-1", categoryName: "Raids", events: [mockEvents.get("eh-late"), mockEvents.get("eh-soon")] }] });
+        const out = await loadEntries(USER, { config: {}, now: NOW });
+        expect(out.map((e) => [e.id, e.categoryId, e.status])).toEqual([["eh-late", "cat-1", "signed"], ["eh-soon", "cat-1", "bench"]]);
+    });
+});
+
+describe("ownCharacters", () => {
+    it("gives every character of the signup its own places", () => {
+        const raids = [{ id: "eh-two", setup: approved([{ userId: USER, character: "Kelthira" }], [{ userId: USER, character: "Malgorn" }]) }];
+        mockSignups.set(`eh-two|${USER}`, { characters: [
+            { character: "Kelthira", spec: "holy_paladin", status: "signed" },
+            { character: "Malgorn", spec: "arms_warrior", status: "tentative" },
+        ] });
+        expect(ownCharacters(raids, "eh-two", USER, "signed").map((c) => [c.name, c.status, c.setupState, c.places])).toEqual([
+            ["Kelthira", "signed", "group", [{ raidIndex: 1, group: 2, bench: false }]],
+            ["Malgorn", "tentative", "bench", [{ raidIndex: 1, group: 0, bench: true }]],
+        ]);
     });
 });

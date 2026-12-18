@@ -288,6 +288,79 @@ export function getProfileRaiding(version = ""): Promise<ProfileRaiding> {
     return get(version ? `/api/profile/raiding?version=${encodeURIComponent(version)}` : "/api/profile/raiding");
 }
 
+/** One place of a character in an approved setup: a group, or the bench (group 0), per raid of a raid group. */
+export type MyRaidPlace = { raidIndex: number; group: number; bench: boolean };
+
+/** One character of an own answer in "Meine Raids" - with its own answer and its own places. */
+export type MyRaidCharacter = {
+    /** "" for a Raid-Helper answer (only the spec name is known) */
+    character: string;
+    classColor: string;
+    specKey: string;
+    spec: string;
+    specIcon: string;
+    /** its own answer ("" = the raid's) */
+    status: string;
+    places: MyRaidPlace[];
+    /** group | bench | notPlaced (every setup approved, not in it) | noSetup | "" (Raid-Helper: unknown) */
+    setupState: string;
+};
+
+/** raid (answered) | notPlaced (answered, every setup approved without them) | open (no answer, may still sign up) | absent | cancelled */
+export type MyRaidKind = "raid" | "notPlaced" | "open" | "absent" | "cancelled";
+
+/** One raid of "Meine Raids" - the very list of the bot's /meineraids (services/signups/myRaids.js). */
+export type MyRaid = {
+    id: string;
+    source: string;
+    guildId: string;
+    serverName: string;
+    title: string;
+    startTime: number;
+    categoryName: string;
+    versionId: string;
+    icon: string;
+    kind: MyRaidKind;
+    /** the answer: signed | late | tentative | bench | absence; "" = none yet */
+    status: string;
+    cancelled: boolean;
+    /** a PuG raid (the "PuG" badge) */
+    openToAll: boolean;
+    /** signup deadline in seconds; 0 = none */
+    deadline: number;
+    deadlinePassed: boolean;
+    /** how many raids the raid group has: places name their raid only with more than one */
+    raids: number;
+    characters: MyRaidCharacter[];
+    softresUrl: string;
+    /** a published raid plan's token (/p/<token>); "" = none published */
+    planToken: string;
+    /** the bosses of that plan, in order */
+    planBosses: string[];
+};
+
+export type MyRaidsData = {
+    /** the coming raids of every server the person may enter, soonest first */
+    raids: MyRaid[];
+    /** with `past` only: the last raids of their own signups, newest first */
+    past: MyRaid[];
+    /** how many servers were read */
+    servers: number;
+};
+
+/**
+ * "Meine Raids": the own coming raids on every server ("" = the main version), with `past` the last ones too;
+ * `upcoming: false` asks the past ones alone (the switch "Vergangene Raids" - the coming ones stay on screen).
+ */
+export function getMyRaids(version = "", past = false, upcoming = true): Promise<MyRaidsData> {
+    const query = new URLSearchParams();
+    if (version) query.set("version", version);
+    if (past) query.set("past", "1");
+    if (!upcoming) query.set("upcoming", "0");
+    const qs = query.toString();
+    return get(`/api/profile/raids${qs ? `?${qs}` : ""}`);
+}
+
 // ---- Kalender-Abo (#312) ----
 // The subscription link comes back exactly once, in the answer that created it:
 // the server stores only a hash and can never hand it out again.
