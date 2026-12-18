@@ -28,6 +28,11 @@ const linkCheck = require("../discord/linkCheck");
 const ROLE_WAIT_MS = 2500;
 /** Answers that put a member into the raid list; "absence" goes to the "Außerdem" line. */
 const ATTENDING = new Set(["signed", "late", "tentative", "bench"]);
+/**
+ * The filters of "Meine Raids" (web chips and the bot's option `filter`): every raid, the ones the member signed up
+ * for, or the ones an APPROVED setup puts them in (group or bench).
+ */
+const MY_RAIDS_FILTERS = ["all", "signedUp", "inSetup"];
 
 const str = (v) => (v === null || v === undefined ? "" : String(v));
 
@@ -103,6 +108,11 @@ function siblingMap(events) {
     return out;
 }
 
+/** A raid and the further raids of its group, in order (their stored copies where there are). */
+function groupRaids(stored, siblings) {
+    return [stored, ...siblings.map((s) => getEvent(s.id) || s)].sort((a, b) => raidIndexOf(a) - raidIndexOf(b));
+}
+
 /** The entry of a raid the member is signed up for (signed / tentative / late). */
 function attendingEntry(base, { own, row, stored, siblings, uid, answer, guildId }) {
     if (!own) {
@@ -113,7 +123,7 @@ function attendingEntry(base, { own, row, stored, siblings, uid, answer, guildId
             messageUrl: linkCheck.messageLink(guildId, row.channelId, row.id),
         };
     }
-    const raids = [stored, ...siblings.map((s) => getEvent(s.id) || s)].sort((a, b) => raidIndexOf(a) - raidIndexOf(b));
+    const raids = groupRaids(stored, siblings);
     const characters = ownCharacters(raids, row.id, uid, base.status);
     const placed = characters.some((c) => c.places.length);
     const notPlaced = !placed && characters.every((c) => c.setupState === "notPlaced");
@@ -164,7 +174,9 @@ function raidsOfServer(groups, { guildId, serverName = "", userId, roleIds, conf
         const status = answer ? signupStatus(answer) : "";
         const base = baseEntry(row, { guildId, serverName, own, versionId, status });
         if (own && stored.status === "cancelled") {
-            if (answer) out.push({ ...base, kind: "cancelled" });
+            // the place it had stays known: the filter "Im Setup" keeps a cancelled raid the member stood in
+            const raids = groupRaids(stored, siblingsOf.get(str(row.id)) || []);
+            if (answer) out.push({ ...base, kind: "cancelled", inSetup: placesOf(raids, uid, "").length > 0 });
         } else if (status === "absence") {
             out.push({ ...base, kind: "absent" });
         } else if (answer && ATTENDING.has(status)) {
@@ -177,14 +189,42 @@ function raidsOfServer(groups, { guildId, serverName = "", userId, roleIds, conf
 }
 
 /**
- * The whole list over every server, soonest first.
+ * What a raid of "Meine Raids" is for the filters - the one rule of the web (as flags on each row) and the bot:
+ *   signedUp  the member's own answer is signed, late, tentative or bench (a cancelled raid keeps its answer)
+ *   inSetup   an approved setup puts at least one of their characters in a group or on the bench
+ * Raid-Helper raids have no known setup: never inSetup.
+ * @param {{ status?: string, inSetup?: boolean, characters?: { places?: object[] }[] }} entry
+ * @returns {{ signedUp: boolean, inSetup: boolean }}
+ */
+function raidFlags(entry) {
+    const e = entry || {};
+    return {
+        signedUp: ATTENDING.has(str(e.status)),
+        inSetup: e.inSetup === true || (e.characters || []).some((c) => c && Array.isArray(c.places) && c.places.length > 0),
+    };
+}
+
+/** A filter of MY_RAIDS_FILTERS; anything else is "all". */
+function normalizeFilter(filter) {
+    return MY_RAIDS_FILTERS.includes(filter) ? filter : "all";
+}
+
+/** Whether a raid passes a filter (see raidFlags). */
+function matchesFilter(entry, filter) {
+    const f = normalizeFilter(filter);
+    return f === "all" || raidFlags(entry)[f] === true;
+}
+
+/**
+ * The whole list over every server, soonest first; with a `filter` only the raids it keeps, so the counts and the
+ * line below the raids follow it.
  * @returns {{ raids: object[], others: object[], counts: { mine: number, inSetup: number, noAnswer: number },
  *   versions: string[], servers: string[] }}
  *   raids: the sections (kind "raid" with the member's answer, kind "open" without one); others: cancelled,
  *   signed off ("absent") and not placed raids for the line below them.
  */
-function buildMyRaids(entries) {
-    const all = (entries || []).slice().sort((a, b) => a.startTime - b.startTime);
+function buildMyRaids(entries, { filter = "all" } = {}) {
+    const all = (entries || []).filter((e) => matchesFilter(e, filter)).sort((a, b) => a.startTime - b.startTime);
     const raids = all.filter((e) => e.kind === "raid" || e.kind === "open");
     const others = all.filter((e) => ["cancelled", "absent", "notPlaced"].includes(e.kind));
     const mine = all.filter((e) => e.kind === "raid" || e.kind === "notPlaced");
@@ -206,10 +246,10 @@ function buildMyRaids(entries) {
  * Load "Meine Raids" of a member over every server of the network (see the head comment). Each server's member lookup
  * waits at most ROLE_WAIT_MS; a server whose raids cannot be read is left out.
  * @param {string} userId
- * @param {{ config: object, now?: number }} opts
+ * @param {{ config: object, now?: number, filter?: string }} opts  filter: one of MY_RAIDS_FILTERS (default "all")
  */
-async function loadMyRaids(userId, { config = {}, now = Date.now() } = {}) {
-    return buildMyRaids(await loadEntries(userId, { config, now }));
+async function loadMyRaids(userId, { config = {}, now = Date.now(), filter = "all" } = {}) {
+    return buildMyRaids(await loadEntries(userId, { config, now }), { filter });
 }
 
 /**
@@ -237,4 +277,7 @@ async function loadEntries(userId, { config = {}, now = Date.now() } = {}) {
     return lists.flat();
 }
 
-module.exports = { loadMyRaids, loadEntries, buildMyRaids, raidsOfServer, placesOf, ownCharacters };
+module.exports = {
+    loadMyRaids, loadEntries, buildMyRaids, raidsOfServer, placesOf, ownCharacters,
+    MY_RAIDS_FILTERS, raidFlags, matchesFilter, normalizeFilter,
+};

@@ -2,7 +2,8 @@
 // raids of every server of the network they are on, each with their answer and where the APPROVED setup puts each of
 // their characters (services/signups/myRaids.js). One Components V2 card: the count on top, one section per raid with
 // one button on its right, below them one line with the cancelled, signed off and not placed raids, at the foot the
-// web link and the versions and servers it covers.
+// web link and the versions and servers it covers. The option `filter` (alle / angemeldet / setup) narrows the list,
+// its counts and the line below to the raids the member signed up for or stands in the setup of; the header names it.
 //
 // The button of a raid:
 //   Raidplan            a link to the published raid plan (/p/<token>)
@@ -108,6 +109,14 @@ function othersLine(others, lang) {
     return tr(lang, "Also: {list}", { list: others.map((o) => tr(lang, word[o.kind], { title: `**${o.title || tr(lang, "Raid")}**` })).join(" · ") });
 }
 
+// The option `filter` (value → service filter of MY_RAIDS_FILTERS) and what the header adds for it, in English for tr().
+const FILTER_OF_CHOICE = { alle: "all", angemeldet: "signedUp", setup: "inSetup" };
+const FILTER_TITLE = { signedUp: "only signed up", inSetup: "only in the setup" };
+const FILTER_EMPTY = {
+    signedUp: "No coming raids you are signed up for.",
+    inSetup: "No coming raids in which you stand in the setup.",
+};
+
 function headLine(result, lang) {
     const { mine, inSetup, noAnswer } = result.counts;
     const parts = [
@@ -128,10 +137,10 @@ function footLine(result, lang) {
  * from the last on and named as "und n weitere". The characters are counted UNCUT: card() cuts to fit (and trims the
  * end), so the cut card is always shorter than 4000 and would pass with a raid cut off mid-text.
  * @param {object} result loadMyRaids()
- * @param {{ lang?: string, emojis?: object }} [opts]
+ * @param {{ lang?: string, emojis?: object, filter?: string }} [opts]  filter: the one loadMyRaids() applied, named in the header
  */
-function view(result, { lang = "de", emojis = {} } = {}) {
-    const profile = new ButtonBuilder().setLabel(tr(lang, "Open on the web")).setStyle(ButtonStyle.Link).setURL(`${publicBaseUrl()}/profile`);
+function view(result, { lang = "de", emojis = {}, filter = "all" } = {}) {
+    const profile = new ButtonBuilder().setLabel(tr(lang, "Open on the web")).setStyle(ButtonStyle.Link).setURL(`${publicBaseUrl()}/profile?view=raids`);
     const spread = { servers: result.servers.length, versions: result.versions.length };
     const build = (shown) => {
         const rest = result.raids.length - shown;
@@ -139,8 +148,10 @@ function view(result, { lang = "de", emojis = {} } = {}) {
         for (const raid of result.raids.slice(0, shown)) parts.push("---", raidSection(raid, lang, emojis, spread));
         const tail = [rest > 0 ? `-# ${tr(lang, "and {n} more", { n: rest })}` : "", othersLine(result.others, lang)].filter(Boolean).join("\n");
         if (tail) parts.push("---", tail);
-        const title = tr(lang, "Your raids");
-        const text = result.raids.length || result.others.length ? headLine(result, lang) : tr(lang, "No coming raids on your servers.");
+        const title = [tr(lang, "Your raids"), FILTER_TITLE[filter] ? tr(lang, FILTER_TITLE[filter]) : ""].filter(Boolean).join(" · ");
+        const text = result.raids.length || result.others.length
+            ? headLine(result, lang)
+            : tr(lang, FILTER_EMPTY[filter] || "No coming raids on your servers.");
         const note = footLine(result, lang);
         // the text card() would write before cutting: "## title\ntext", every section and the tail, "-# note"
         const raw = `## ${title}\n${text}`.length + (note ? `-# ${note}`.length : 0)
@@ -163,14 +174,26 @@ module.exports = {
     data: new SlashCommandBuilder()
         .setName(NAME)
         .setDescription("Shows your coming raids on all servers: your answer and where you stand in the setup")
-        .setDescriptionLocalizations({ de: "Zeigt deine kommenden Raids aller Server: deine Antwort und wo du im Setup stehst" }),
+        .setDescriptionLocalizations({ de: "Zeigt deine kommenden Raids aller Server: deine Antwort und wo du im Setup stehst" })
+        .addStringOption((o) => o
+            .setName("filter")
+            .setDescription("Which raids: all, only signed up or only those you stand in the setup of")
+            .setDescriptionLocalizations({ de: "Welche Raids: alle, nur angemeldete oder nur die, in denen du im Setup stehst" })
+            .setRequired(false)
+            .addChoices(
+                { name: "All", name_localizations: { de: "Alle" }, value: "alle" },
+                { name: "Signed up", name_localizations: { de: "Angemeldet" }, value: "angemeldet" },
+                { name: "In the setup", name_localizations: { de: "Im Setup" }, value: "setup" },
+            )),
     view,
     async execute(interaction) {
         const lang = langOfInteraction(interaction);
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         // never throws: without the application's emojis the card simply has no icons
         const emojis = interaction.client ? await loadAppEmojis(interaction.client) : appEmojiMap();
-        const result = await loadMyRaids(interaction.user.id, { config: getConfig() });
-        return interaction.editReply(view(result, { lang, emojis }));
+        // the rule of each filter is the service's (myRaids.matchesFilter), the same as the web's chips
+        const filter = FILTER_OF_CHOICE[str(interaction.options && interaction.options.getString("filter"))] || "all";
+        const result = await loadMyRaids(interaction.user.id, { config: getConfig(), filter });
+        return interaction.editReply(view(result, { lang, emojis, filter }));
     },
 };

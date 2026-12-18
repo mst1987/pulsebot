@@ -337,6 +337,10 @@ export type MyRaid = {
     planToken: string;
     /** the bosses of that plan, in order */
     planBosses: string[];
+    /** the filter "Angemeldet": signed, late, tentative or bench (server rule myRaids.raidFlags, also the bot's) */
+    signedUp: boolean;
+    /** the filter "Im Setup": a character stands in the approved setup, in a group or on the bench */
+    inSetup: boolean;
 };
 
 export type MyRaidsData = {

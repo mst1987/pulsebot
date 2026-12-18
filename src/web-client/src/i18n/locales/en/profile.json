@@ -604,6 +604,17 @@
         "pastSwitch": "Past raids",
         "pastTip": "Shows your last raids with your signup and your setup place.",
         "pastTitle": "Past raids",
-        "pastEmpty": "No past raids with your signup yet."
+        "pastEmpty": "No past raids with your signup yet.",
+        "filter": {
+            "label": "Which raids",
+            "all": "All",
+            "signedUp": "Signed up",
+            "inSetup": "In the setup",
+            "signedUpTip": "Only raids you are signed up for – Later, Maybe and Bench too.",
+            "inSetupTip": "Only raids whose setup has a character of yours – in a group or on the bench.",
+            "emptySignedUp": "No raids you are signed up for.",
+            "emptyInSetup": "No raids in which you stand in the setup.",
+            "showAll": "Show all"
+        }
     }
 }

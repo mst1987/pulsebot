@@ -84,6 +84,8 @@ function agendaRow(entry, { config, now }) {
         raids: Number(entry.raids) || 1,
         characters: (entry.characters || []).map(characterRow),
         softresUrl: entry.softresUrl || "",
+        // the filters "Angemeldet" / "Im Setup": one rule with the bot (myRaids.raidFlags), the client filters by them
+        ...myRaids.raidFlags(entry),
         ...(own ? planOf(entry.id, stored) : { planToken: "", planBosses: [] }),
     };
 }

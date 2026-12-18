@@ -5,7 +5,11 @@ const mockEvents = new Map();
 const mockPlans = new Map();
 
 jest.mock("../../../src/services/discord/discord", () => ({ listCategories: jest.fn(() => [{ id: "cat-1", name: "Raids" }]) }));
-jest.mock("../../../src/services/signups/myRaids", () => ({ loadEntries: jest.fn(async () => []), ownCharacters: jest.fn(() => []) }));
+jest.mock("../../../src/services/signups/myRaids", () => ({
+    loadEntries: jest.fn(async () => []),
+    ownCharacters: jest.fn(() => []),
+    raidFlags: jest.requireActual("../../../src/services/signups/myRaids").raidFlags,
+}));
 jest.mock("../../../src/services/discord/roles/guildRoles", () => ({ serverIds: jest.fn(() => ["100000000000000001"]) }));
 jest.mock("../../../src/services/signups/partnerJoinHint", () => ({ serverNameOf: jest.fn(() => "Pulse") }));
 jest.mock("../../../src/services/signups/signupAccess", () => ({ openToAll: jest.fn(() => false) }));
@@ -96,6 +100,7 @@ describe("loadProfileRaids", () => {
             ],
         })]);
         const [row] = (await loadProfileRaids(USER, { config: {}, now: NOW })).raids;
+        expect(row).toMatchObject({ signedUp: true, inSetup: true });
         expect(row).toMatchObject({
             id: "eh-bt", kind: "raid", cancelled: false, openToAll: true, deadline: 123, deadlinePassed: false, raids: 2,
             icon: "/zone/bt.png", categoryName: "Raids", planToken: "", planBosses: [],
@@ -126,6 +131,9 @@ describe("loadProfileRaids", () => {
         expect(byId["rh-1"].characters).toEqual([{ character: "", classColor: "", specKey: "Protection", spec: "Protection", specIcon: "", status: "signed", places: [], setupState: "" }]);
         expect(byId["eh-open"]).toMatchObject({ kind: "open", status: "" });
         expect(byId["eh-cancel"]).toMatchObject({ kind: "cancelled", cancelled: true });
+        // the flags of the filters
+        expect(byId["eh-plan"]).toMatchObject({ signedUp: true, inSetup: false });
+        expect(byId["eh-open"]).toMatchObject({ signedUp: false, inSetup: false });
     });
 
     it("caps the coming raids and counts the servers shown", async () => {
@@ -163,6 +171,10 @@ describe("loadProfileRaids", () => {
             ...Array.from({ length: PAST - 4 }, (_, i) => [`eh-p${i + 2}`, "notPlaced"]),
         ]);
         expect(out.past[1].characters).toEqual([]);
+        // past rows carry the flags too: a place counts, signed off does not
+        expect(out.past[2]).toMatchObject({ signedUp: true, inSetup: true });
+        expect(out.past[3]).toMatchObject({ signedUp: true, inSetup: false });
+        expect(out.past[1]).toMatchObject({ signedUp: false, inSetup: false });
         expect(out.past[2]).toMatchObject({ categoryName: "Raids", serverName: "Pulse", status: "signed" });
     });
 });

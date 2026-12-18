@@ -10,11 +10,15 @@
 //   side      "Braucht deine Antwort": raids without an answer that still take
 //             one, and the ones answered with "Vielleicht"
 //   past      behind the switch "Vergangene Raids" (off by default)
+//   filter    the chips "Alle / Angemeldet / Im Setup" (kept in localStorage) narrow
+//             stage, agenda and past by the server's flags of each row; the side
+//             "Braucht deine Antwort" always shows every raid that takes an answer
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { getMyRaids, type MyRaid, type MyRaidCharacter } from "../../api";
 import { useApi } from "../../hooks/useApi";
-import { RaidLoader, Switch } from "../../components/ui";
+import { usePersistedState } from "../../lib/ui/persistedState";
+import { RaidLoader, Segment, Switch } from "../../components/ui";
 import { buttonClass } from "../../components/ui/Button";
 import WowIcon from "../../components/ui/icons/WowIcon";
 import PugBadge from "../../components/signup/PugBadge";
@@ -23,7 +27,7 @@ import { specLabel } from "../../lib/wow/wowNames";
 import { formatDayMonth, formatTime, formatWeekday, formatWith, relativeDayLabel } from "../../lib/format";
 import { planHref, signupHref, usePlanMine } from "../dashboard/personalRaid";
 import { useT } from "../../i18n";
-import { canAnswer, placeWord, raidHint, stateOf, type T, type Tone } from "./myRaidsState";
+import { asFilter, canAnswer, filterRaids, placeWord, raidHint, stateOf, type MyRaidsFilter, type T, type Tone } from "./myRaidsState";
 
 const STATUS_TONE: Record<string, Tone> = { tentative: "tentative", late: "late", bench: "bench", signed: "muted", absence: "bad" };
 
@@ -244,22 +248,51 @@ function NeedsAnswer({ raids }: { raids: MyRaid[] }) {
     );
 }
 
+/** "Keine Raids, in denen du im Setup stehst. Alle zeigen" - a filter that left nothing, with the way back. */
+function FilterEmpty({ filter, onReset, className }: { filter: MyRaidsFilter; onReset: () => void; className: string }) {
+    const t = useT();
+    return (
+        <p className={className}>
+            {t(filter === "inSetup" ? "profile.myRaids.filter.emptyInSetup" : "profile.myRaids.filter.emptySignedUp")}{" "}
+            <button type="button" className="pf-mr-reset" onClick={onReset}>{t("profile.myRaids.filter.showAll")}</button>
+        </p>
+    );
+}
+
 export default function MyRaidsTab({ version }: { version: string }) {
     const t = useT();
     const [past, setPast] = useState(false);
+    const [storedFilter, setFilter] = usePersistedState<string>("profile-myraids-filter", "all");
+    const filter = asFilter(storedFilter);
+    const resetFilter = () => setFilter("all");
     // the coming raids load once per version; the switch asks the past ones on their own, so
     // turning it on or off never reloads (or blanks) what is already on screen
     const state = useApi(() => getMyRaids(version), [version]);
     const pastState = useApi(() => getMyRaids(version, true, false), [version], { enabled: past });
     const data = state.data;
-    const pastRaids = pastState.data?.past;
+    const pastAll = pastState.data?.past;
+    const pastRaids = pastAll && filterRaids(pastAll, filter);
+    const shown = data ? filterRaids(data.raids, filter) : [];
     const head = (
         <div className="pf-mr-head">
             <span className="pf-mr-count">
-                {data ? t("profile.myRaids.count", { count: data.raids.length }) : ""}
+                {data ? t("profile.myRaids.count", { count: shown.length }) : ""}
                 {data && data.servers > 1 ? ` ${t("profile.myRaids.servers", { count: data.servers })}` : ""}
             </span>
-            <Switch checked={past} onChange={setPast} label={t("profile.myRaids.pastSwitch")} tip={t("profile.myRaids.pastTip")} />
+            <span className="pf-mr-tools">
+                <Segment<MyRaidsFilter>
+                    ariaLabel={t("profile.myRaids.filter.label")}
+                    size="sm"
+                    value={filter}
+                    onChange={setFilter}
+                    options={[
+                        { value: "all", label: t("profile.myRaids.filter.all") },
+                        { value: "signedUp", label: t("profile.myRaids.filter.signedUp"), tip: t("profile.myRaids.filter.signedUpTip") },
+                        { value: "inSetup", label: t("profile.myRaids.filter.inSetup"), tip: t("profile.myRaids.filter.inSetupTip") },
+                    ]}
+                />
+                <Switch checked={past} onChange={setPast} label={t("profile.myRaids.pastSwitch")} tip={t("profile.myRaids.pastTip")} />
+            </span>
         </div>
     );
     if (!data) {
@@ -272,15 +305,18 @@ export default function MyRaidsTab({ version }: { version: string }) {
             </div>
         );
     }
-    const [next, ...rest] = data.raids;
+    const [next, ...rest] = shown;
     return (
         <div className="pf-mr">
             {head}
             {state.error && <p className="pf-mr-muted">{t("profile.myRaids.failed")}</p>}
-            {next
+            {data.raids.length > 0
                 ? (
                     <div className="pf-mr-layout">
-                        <Stage raid={next} />
+                        {next
+                            ? <Stage raid={next} />
+                            : <FilterEmpty filter={filter} onReset={resetFilter} className="pf-mr-empty pf-mr-filter-empty" />}
+                        {/* never filtered: what still takes an answer is the point of it */}
                         <NeedsAnswer raids={data.raids} />
                         {rest.length > 0 && <ul className="pf-mr-agenda">{rest.map((r) => <Row key={`${r.guildId}-${r.id}`} raid={r} />)}</ul>}
                     </div>
@@ -299,7 +335,9 @@ export default function MyRaidsTab({ version }: { version: string }) {
                             : <RaidLoader compact text={t("profile.myRaids.loading")} />)
                         : pastRaids.length
                             ? <ul className="pf-mr-agenda">{pastRaids.map((r) => <Row key={`${r.guildId}-${r.id}`} raid={r} past />)}</ul>
-                            : <p className="pf-mr-muted">{t("profile.myRaids.pastEmpty")}</p>}
+                            : pastAll?.length
+                                ? <FilterEmpty filter={filter} onReset={resetFilter} className="pf-mr-muted" />
+                                : <p className="pf-mr-muted">{t("profile.myRaids.pastEmpty")}</p>}
                 </section>
             )}
         </div>

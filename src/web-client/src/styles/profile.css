@@ -492,6 +492,14 @@
 .pf-mr-side-t { font-weight: 500; font-size: 14px; }
 .pf-mr-all { display: inline-block; margin-top: 12px; font-size: 13px; }
 .pf-mr-empty { margin: 0; color: var(--muted); }
+.pf-mr-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; }
+.pf-mr-filter-empty { grid-area: stage; padding-bottom: 18px; }
+/* "Alle zeigen" reads as a link inside the sentence, not as a button */
+.pf-mr-reset {
+    padding: 0; border: 0; background: none; font: inherit; color: var(--text); cursor: pointer;
+    text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px;
+}
+.pf-mr-reset:hover, .pf-mr-reset:focus-visible { text-decoration-color: currentColor; }
 .pf-mr-past { max-width: 780px; margin-top: 12px; }
 @media (max-width: 900px) {
     .pf-mr-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "side" "agenda"; }

@@ -21,4 +21,8 @@ module.exports = {
     "and {n} more": "und {n} weitere",
     "Server {names}": "Server {names}",
     "and": "und",
+    "only signed up": "nur angemeldet",
+    "only in the setup": "nur im Setup",
+    "No coming raids you are signed up for.": "Keine kommenden Raids, für die du angemeldet bist.",
+    "No coming raids in which you stand in the setup.": "Keine kommenden Raids, in denen du im Setup stehst.",
 };
