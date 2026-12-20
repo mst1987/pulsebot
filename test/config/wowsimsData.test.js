@@ -147,10 +147,10 @@ describe("config/wowsims — die erzeugten Daten", () => {
         });
 
         it("führt weiterhin keine Heiler-Listen, weil es sie bei WoWSims nicht gibt", () => {
-            // Geprüft gegen v0.0.127: alle Heil-Gear-Sets dort sind leer, und
-            // für Priester-Heilung gibt es überhaupt keinen Sim. Sobald hier
-            // etwas auftaucht, ist entweder WoWSims weiter — oder wir haben ein
-            // DPS-Set als Heil-BiS eingehängt.
+            // Bis v0.0.127 waren alle Heil-Gear-Sets leer; ab v0.0.15x gibt es
+            // nur ein T6-Set (p3) je Heiler, das die Wowhead-Listen für T4/T5/T6.5
+            // verdrängen würde — darum bindet das Skript sie bewusst nicht ein.
+            // Taucht hier etwas auf, hat jemand ein Set als Heil-BiS eingehängt.
             for (const spec of ["Druid-Restoration", "Shaman-Restoration", "Paladin-Holy"]) {
                 expect(bis.sets[spec]).toBeUndefined();
             }

@@ -318,7 +318,7 @@
  },
  "wowsimsVersions": [
   "v0.0.97",
-  "v0.0.126"
+  "v0.0.158"
  ],
  "wowsimsBis": {
   "items": [
@@ -331,7 +331,10 @@
     ]
    },
    {
-    "id": 30666
+    "id": 35319,
+    "gems": [
+     32196
+    ]
    },
    {
     "id": 31070,
@@ -404,7 +407,7 @@
     "enchant": 2672
    },
    {
-    "id": 29982
+    "id": 32343
    }
   ],
   "tier": "t6",
@@ -471,7 +474,7 @@
   "sourceLabel": "Wowhead"
  },
  "bisSource": "wowhead",
- "wowheadFetchedAt": "2026-09-03",
+ "wowheadFetchedAt": "2026-12-20",
  "mobChoicesCount": 9,
  "hashes": {
   "claData": "cf91b19e604072ea71ce36639cca51633a7bc80215d6208ed7e1908b753fc1ab",
