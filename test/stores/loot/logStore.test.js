@@ -53,6 +53,12 @@ describe("stores/loot/logStore", () => {
             expect(b.postedAt).toBe(1234);
         });
 
+        it("keeps the WCL entry that fetched a new log, never overwrites it on re-save", () => {
+            expect(saveLog(base({ wclEntryKey: "tbc|pulse|thunderstrike|EU" })).wclEntryKey).toBe("tbc|pulse|thunderstrike|EU");
+            expect(saveLog(base({ wclEntryKey: "tbc|other|x|EU" })).wclEntryKey).toBe("tbc|pulse|thunderstrike|EU");
+            expect(saveLog(base({ reportId: "RPT2" })).wclEntryKey).toBeUndefined();
+        });
+
         it("defaults postedAt to 0 when not provided", () => {
             expect(saveLog(base()).postedAt).toBe(0);
         });

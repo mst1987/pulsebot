@@ -42,6 +42,8 @@ jest.mock("../../../src/services/logcheck/logVersion", () => ({
 jest.mock("../../../src/services/logcheck/logAutoLink", () => ({ autoLinkLogs: jest.fn(async () => ({})) }));
 jest.mock("../../../src/services/logcheck/wclGuildPost", () => ({ postGuildLogs: jest.fn(async (g, e, logs) => ({ posted: logs.length, skipped: 0, error: "" })) }));
 const { postGuildLogs } = require("../../../src/services/logcheck/wclGuildPost");
+jest.mock("../../../src/services/discord/discord", () => ({ isOnline: jest.fn(() => true), isGuildAvailable: jest.fn(() => true), listGuilds: jest.fn(() => [{ id: "g1" }]) }));
+const discord = require("../../../src/services/discord/discord");
 
 const settingsStore = require("../../../src/stores/settings/settingsStore");
 const logStore = require("../../../src/stores/loot/logStore");
@@ -118,7 +120,7 @@ describe("services/logcheck/wclGuildSync (#922)", () => {
             expect(client.getGuildReports).toHaveBeenCalledWith("Pulse", "Thunderstrike", "EU", { start: expect.any(Number) });
             expect(logStore.saveLog).toHaveBeenCalledWith({
                 guildId: "g1", reportId: "AbC123", link: "https://fresh.warcraftlogs.com/reports/AbC123",
-                title: "Karazhan", source: "guild", postedAt: 1700000000000, channelVersionId: "tbc",
+                title: "Karazhan", source: "guild", postedAt: 1700000000000, channelVersionId: "tbc", wclEntryKey: "tbc|pulse|thunderstrike|EU",
             });
             expect(logStore.setReportStart).toHaveBeenCalledWith("log-AbC123", 1700000000000);
             expect(autoLinkLogs).toHaveBeenCalledWith("g1");
@@ -208,7 +210,7 @@ describe("services/logcheck/wclGuildSync (#922)", () => {
                 seen();
                 client.getGuildReports.mockResolvedValue([{ id: "New1", title: "Karazhan", start: Date.now() - 3 * HOUR }]);
                 const result = await sync.fetchEntry("g1", KEY);
-                expect(postGuildLogs).toHaveBeenCalledWith("g1", expect.objectContaining({ fallbackChannelId: "555555555555" }), [expect.objectContaining({ id: "log-New1" })]);
+                expect(postGuildLogs).toHaveBeenCalledWith("g1", expect.objectContaining({ fallbackChannelId: "555555555555" }), [expect.objectContaining({ id: "log-New1" })], { now: expect.any(Number) });
                 expect(autoLinkLogs.mock.invocationCallOrder[0]).toBeLessThan(postGuildLogs.mock.invocationCallOrder[0]);
                 expect(result).toMatchObject({ found: 1, posted: 1, postError: "" });
                 expect(stored()[0].lastResult).toMatchObject({ found: 1, posted: 1, postError: "" });
@@ -298,7 +300,7 @@ describe("services/logcheck/wclGuildSync (#922)", () => {
                 });
                 const back = await sync.fetchEntry("g1", KEY);
                 expect(back).toMatchObject({ found: 0, posted: 1, postError: "" });
-                expect(postGuildLogs).toHaveBeenLastCalledWith("g1", expect.objectContaining({ versionId: "tbc" }), [expect.objectContaining({ id: "log-New1" })]);
+                expect(postGuildLogs).toHaveBeenLastCalledWith("g1", expect.objectContaining({ versionId: "tbc" }), [expect.objectContaining({ id: "log-New1" })], { now: expect.any(Number) });
 
                 // posted once: a third fetch has nothing left to post
                 await sync.fetchEntry("g1", KEY);
@@ -443,6 +445,90 @@ describe("services/logcheck/wclGuildSync (#922)", () => {
             await a;
             expect(client.getGuildReports).toHaveBeenCalledTimes(1);
             expect(sync.isFetching("g1", KEY)).toBe(false);
+        });
+    });
+
+    describe("resortPendingLogs (the 10-minute re-sort)", () => {
+        const HOUR = 60 * MIN;
+        const intake = (id, over = {}) => ({ id, source: "listener", guildId: "g1", postGuildId: "g1", channelId: "in1", channelVersionId: "forever", postedAt: Date.now() - HOUR, buttonMessageId: "", postPending: true, ...over });
+        beforeEach(() => {
+            mockLogs.clear();
+            mockConfig.serverSettings.g1.logChannels.push({ channelId: "in1", versionId: "forever", intake: true });
+        });
+
+        it("posts the pending logs per version, with the Ausweichkanal of the version's guild entry", async () => {
+            mockConfig.serverSettings.g1.wclGuilds = [entry({ versionId: "forever" }), entry({ versionId: "forever", guildName: "B", fallbackChannelId: "123456789012345678" })];
+            mockLogs.set("a", intake("a"));
+            mockLogs.set("g", { id: "g", source: "guild", guildId: "g1", channelVersionId: "tbc", reportStart: Date.now() - HOUR, buttonMessageId: "", postPending: true });
+            mockLogs.set("done", intake("done", { postPending: false }));
+            await expect(sync.resortPendingLogs("g1")).resolves.toEqual({ posted: 2, skipped: 0 });
+            const calls = Object.fromEntries(postGuildLogs.mock.calls.map((c) => [c[1].versionId, c]));
+            expect(calls.forever[1]).toEqual({ versionId: "forever", fallbackChannelId: "123456789012345678" });
+            expect(calls.forever[2].map((l) => l.id)).toEqual(["a"]);
+            expect(calls.tbc[1]).toEqual({ versionId: "tbc", fallbackChannelId: "" });
+        });
+
+        it("a guild log takes the Ausweichkanal of the entry that fetched it, others the first of the version", async () => {
+            mockConfig.serverSettings.g1.wclGuilds = [
+                entry({ versionId: "forever", guildName: "A", fallbackChannelId: "111111111111111111" }),
+                entry({ versionId: "forever", guildName: "B", fallbackChannelId: "222222222222222222" }),
+                entry({ versionId: "forever", guildName: "C", fallbackChannelId: "" }),
+            ];
+            const guildLog = (id, key) => ({ id, source: "guild", guildId: "g1", channelVersionId: "forever", reportStart: Date.now() - HOUR, buttonMessageId: "", postPending: true, wclEntryKey: key });
+            mockLogs.set("fromB", guildLog("fromB", "forever|b|thunderstrike|EU"));
+            mockLogs.set("fromC", guildLog("fromC", "forever|c|thunderstrike|EU"));
+            mockLogs.set("a", intake("a"));
+            await sync.resortPendingLogs("g1");
+            const byFallback = Object.fromEntries(postGuildLogs.mock.calls.map((c) => [c[1].fallbackChannelId, c[2].map((l) => l.id).sort()]));
+            // B names its own channel; C names none and the intake log no entry: the first one that does
+            expect(byFallback).toEqual({ "222222222222222222": ["fromB"], "111111111111111111": ["a", "fromC"] });
+        });
+
+        it("needs no guild entry; an intake log without a WCL start counts from its post, past 48 h it loses the mark", async () => {
+            mockConfig.serverSettings.g1.wclGuilds = [];
+            mockLogs.set("fresh", intake("fresh"));
+            mockLogs.set("stale", intake("stale", { postedAt: Date.now() - sync.LOOKBACK_MS - MIN }));
+            mockLogs.set("posted", intake("posted", { buttonMessageId: "m1" }));
+            await sync.resortPendingLogs("g1");
+            expect(postGuildLogs).toHaveBeenCalledTimes(1);
+            expect(postGuildLogs.mock.calls[0][2].map((l) => l.id)).toEqual(["fresh"]);
+            expect(mockLogs.get("stale").postPending).toBeUndefined();
+            expect(mockLogs.get("posted").postPending).toBeUndefined();
+        });
+
+        it("does nothing while Discord is offline or the server unavailable, or with nothing pending", async () => {
+            mockLogs.set("a", intake("a"));
+            discord.isOnline.mockReturnValueOnce(false);
+            await expect(sync.resortPendingLogs("g1")).resolves.toEqual({ posted: 0, skipped: 0 });
+            discord.isGuildAvailable.mockReturnValueOnce(false);
+            await sync.resortPendingLogs("g1");
+            await sync.resortPendingLogs("");
+            expect(postGuildLogs).not.toHaveBeenCalled();
+            mockLogs.clear();
+            await sync.resortPendingLogs("g1");
+            expect(postGuildLogs).not.toHaveBeenCalled();
+        });
+
+        it("never throws: a failed post or a post error is only logged", async () => {
+            mockLogs.set("a", intake("a"));
+            postGuildLogs.mockRejectedValueOnce(new Error("boom"));
+            await expect(sync.resortPendingLogs("g1")).resolves.toEqual({ posted: 0, skipped: 0 });
+            postGuildLogs.mockResolvedValueOnce({ posted: 0, skipped: 1, error: "Kanal fehlt" });
+            await expect(sync.resortPendingLogs("g1")).resolves.toEqual({ posted: 0, skipped: 1 });
+        });
+
+        it("resortAllGuilds re-sorts every server the bot is in and sums the posts", async () => {
+            mockLogs.set("a", intake("a"));
+            discord.listGuilds.mockReturnValueOnce([{ id: "g1" }, { id: "g2" }]);
+            await expect(sync.resortAllGuilds()).resolves.toBe(1);
+            expect(postGuildLogs).toHaveBeenCalledTimes(1);
+            expect(postGuildLogs.mock.calls[0][0]).toBe("g1");
+        });
+
+        it("resortAllGuilds never throws: a failing server list is only logged", async () => {
+            discord.listGuilds.mockImplementationOnce(() => { throw new Error("offline"); });
+            await expect(sync.resortAllGuilds()).resolves.toBe(0);
+            expect(postGuildLogs).not.toHaveBeenCalled();
         });
     });
 

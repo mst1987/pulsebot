@@ -166,6 +166,9 @@ function saveLog(data) {
                 buttonChannelId: "", buttonMessageId: "", reportRefId: "", reportUrl: "" },
             fields,
             versionFieldsOf(fields.link || fields.reportId, data.channelVersionId),
+            // the wclGuilds entry (wclGuildSettings.entryKey) whose guild fetch created the log:
+            // the re-sort takes that entry's Ausweichkanal (wclGuildSync.resortPendingLogs)
+            data.wclEntryKey ? { wclEntryKey: String(data.wclEntryKey) } : {},
         );
         logs.push(saved);
     }

@@ -9,11 +9,11 @@ const discord = require("../discord/discord");
 const { extractWclLinks } = require("../../utils/logcheck/logLinks");
 const { buildReport, ReportError } = require("../../utils/logcheck/report");
 const { wclClientFor, recordVersion, linkVersion } = require("./logVersion");
+const { analyzeRaidProgress, raidSummary } = require("../../utils/logcheck/raid/raidProgress");
 const { autoLinkLogs } = require("./logAutoLink");
 // Re-exported: the pages ask logChannel for the titles; the code lives in logTitles.js.
 const { backfillLogTitles } = require("./logTitles");
 const { logChannelEntry, logChannelsOf, allLogChannels } = require("./logChannelSettings");
-const { wclGuildsOf } = require("./wclGuildSettings");
 const { candidatesFor, targetFor } = require("./wclGuildPost");
 const { loadMatchableEvents } = require("./matchableEvents");
 const postLock = require("./logPostLock");
@@ -46,7 +46,9 @@ function messageText(message) {
 /**
  * Read a log's report name and start from Warcraft Logs (report/fights, one
  * request, on the site of the log's version; a version without one is not
- * asked, #746) and store them on the log. Never throws.
+ * asked, #746) and store them on the log, with the raids its fights reached
+ * (log.raids, as logTitles stores them: raidSummary of the log's own version),
+ * so a report uploaded after the raid finds its channel by size right away. Never throws.
  * @returns {Promise<boolean>} whether WCL named a title or a start
  */
 async function readReportMeta(log, { client } = {}) {
@@ -56,6 +58,10 @@ async function readReportMeta(log, { client } = {}) {
         const report = await wcl.getFights(log.reportId);
         const title = String((report && report.title) || "").trim();
         const startMs = Number(report && report.start) || 0;
+        if (report && Array.isArray(report.fights)) {
+            // the raids of the log's own version only: Forever's Hyjal is not TBC's (#747)
+            logStore.setLogRaids(log.id, raidSummary(analyzeRaidProgress(report, { versionId: recordVersion(log) })));
+        }
         if (!title && !startMs) return false;
         if (title) logStore.setLogTitle(log.id, title);
         if (startMs) logStore.setReportStart(log.id, startMs);
@@ -246,16 +252,6 @@ async function handleLogMessage(message) {
 }
 
 /**
- * The fallback channel of a log intake for a version: the Ausweichkanal of the
- * first wclGuilds entry of the server with that version that names one, "" without.
- */
-function intakeFallback(guildId, versionId, { config } = {}) {
-    if (!versionId) return "";
-    const hit = wclGuildsOf(guildId, { config }).find((e) => e.versionId === versionId && e.fallbackChannelId);
-    return hit ? hit.fallbackChannelId : "";
-}
-
-/**
  * Whether a log already has its message with the buttons in a channel of
  * `guildId` (a guild fetch posts into the category's channel). A stored message
  * that is gone, or sits on another server, does not count (data per server).
@@ -271,10 +267,15 @@ async function hasLiveButton(log, guildId) {
  * becomes a log like in a normal log channel, but its buttons do not answer in
  * the intake: first the report's title and start (report/fights, one request),
  * then the raid match (autoLinkLogs), then the target of the guild fetch
- * (wclGuildPost.targetFor: raid category, raid size, else the Ausweichkanal of
- * the server's WCL guild of the same version). The version is the intake's,
- * "Nach Log-Seite" the link host's. Without a target, or when the post fails,
- * the buttons answer in the intake as in a normal log channel.
+ * (wclGuildPost.targetFor: the raid's category, the category all plausible raids
+ * of the time share, the raid size of the fights' instances or else of the
+ * title). Never the Ausweichkanal: the webhook fires when the report starts,
+ * before the first pull, so the size is not known yet; only the re-sort may
+ * take it later (wclGuildPost.fallbackAllowed).
+ * The version is the intake's, "Nach Log-Seite" the link host's.
+ * The intake itself never gets the buttons (no CLA/RPB in the collecting
+ * channel): without a target, or when the post fails, the log is marked
+ * postPending and stays in the web list until a target exists.
  *
  * No double post: a log whose message already exists in a channel of this
  * server (the guild fetch posted it) gets nothing; the guild fetch skips a report
@@ -282,10 +283,10 @@ async function hasLiveButton(log, guildId) {
  * the post. Each report is held under the shared post lock (logPostLock.js) from
  * the first check to the post: a guild fetch posting it right now, or the same
  * link arriving twice, makes this run skip it.
- * When both the target post and the reply in the intake fail, the log is marked
- * postPending: the next guild fetch of this server and version catches it up
- * (wclGuildSync.pendingLogs, 48 h); without a WCL guild entry there is no fetch
- * and so no catch-up.
+ * A postPending log is caught up by the re-sort run every 10 minutes
+ * (logAutoLink's sweep → wclGuildSync.resortPendingLogs, which re-reads the fights for
+ * the size first, see logTitles.needsRaids) and by the next guild fetch of this
+ * server and version (wclGuildSync.pendingLogs), both for 48 h.
  * No first-fetch and no 48-h rule: the webhook only posts new reports, and the
  * bot is online (it just read the message).
  */
@@ -326,9 +327,9 @@ async function intakeLinks(message, logChannel, locked) {
         fresh.push({ log, versionId });
     }
     if (!fresh.length) return;
-    // title and start first: the size of the title picks the channel
+    // title, start and fights first: the instances of the fights (else the title) pick the size
     for (const item of fresh) {
-        if (!item.log.title || !item.log.reportStart) await readReportMeta(item.log);
+        if (!item.log.title || !item.log.reportStart || !Array.isArray(item.log.raids)) await readReportMeta(item.log);
     }
     try {
         await autoLinkLogs(guildId);
@@ -336,14 +337,12 @@ async function intakeLinks(message, logChannel, locked) {
         console.error("autoLinkLogs after intake failed:", e.message);
     }
     const config = getConfig();
-    const needsEvents = fresh.some(({ log }) => (logStore.getLog(log.id) || log).eventId);
+    // always: an unlinked log still finds its channel through the raid category
     let events = [];
-    if (needsEvents) {
-        try {
-            events = (await loadMatchableEvents(guildId)).events || [];
-        } catch (e) {
-            console.error(`intake ${guildId}: raids not loaded: ${e.message}`);
-        }
+    try {
+        events = (await loadMatchableEvents(guildId)).events || [];
+    } catch (e) {
+        console.error(`intake ${guildId}: raids not loaded: ${e.message}`);
     }
     for (const { log: saved, versionId } of fresh) {
         // read again: the meta and the raids were awaited, a guild fetch may have posted meanwhile
@@ -353,7 +352,8 @@ async function intakeLinks(message, logChannel, locked) {
             if (log.postPending) logStore.setPostPending(log.id, false);
             continue;
         }
-        const entry = { versionId, fallbackChannelId: intakeFallback(guildId, versionId, { config }) };
+        // no fallbackChannelId: the intake never takes the Ausweichkanal (see above)
+        const entry = { versionId };
         const candidates = candidatesFor(guildId, versionId, { config });
         const target = targetFor(log, { guildId, entry, candidates, events, config });
         const payload = {
@@ -370,14 +370,9 @@ async function intakeLinks(message, logChannel, locked) {
             }
         }
         if (!sent) {
-            try {
-                sent = await discord.postLogButton(message, payload);
-            } catch (e) {
-                console.error("postLogButton failed:", e.message);
-                // nowhere posted: the next guild fetch of this server catches it up
-                logStore.setPostPending(log.id, true);
-                continue;
-            }
+            // never in the intake: the re-sort run or the next guild fetch catches it up
+            if (!log.postPending) logStore.setPostPending(log.id, true);
+            continue;
         }
         logStore.setButtonMessage(log.id, { buttonChannelId: sent.channelId, buttonMessageId: sent.messageId });
         if (log.postPending) logStore.setPostPending(log.id, false);

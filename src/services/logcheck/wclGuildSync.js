@@ -4,7 +4,9 @@
 // like a link posted in a log channel (logStore.saveLog + autoLinkLogs, no
 // evaluation); a report the bot already knows creates nothing. A new, recent
 // log is then posted into the server's matching log channel (wclGuildPost.js);
-// one it could not post (Discord down) stays marked and the next fetch retries.
+// one it could not post (Discord down, no target yet) stays marked and the next
+// fetch retries, as does the 10-minute re-sort (resortPendingLogs) for it and
+// for the marked logs of a log intake.
 //
 // One run at a time (a run still going when the next minute comes is joined,
 // not doubled), one fetch per entry at a time (the page's "Jetzt abrufen" joins
@@ -129,6 +131,7 @@ async function fetchAndStore(guildId, entry, now) {
             source: "guild",
             postedAt: Number(r.start) || now,
             channelVersionId: entry.versionId,
+            wclEntryKey: entryKey(entry),
         });
         if (!log) continue;
         const reportStart = Number(r.start) || 0;
@@ -163,25 +166,111 @@ function isPostable(entry, start, now) {
  * server unavailable). A mark older than LOOKBACK_MS is dropped instead - such a
  * late post would only be noise. Only marked logs, so logs fetched before the
  * post existed (or on a first fetch) are never posted afterwards.
- * Also the logs a log intake of this server marked because neither the target
- * post nor its reply in the intake went out (logChannel.handleIntakeMessage):
- * their version is the intake's, else their link's host.
+ * Also the logs a log intake of this server marked because it found no target
+ * or the post failed (logChannel.handleIntakeMessage, it never answers in the
+ * intake): their version is the intake's, else their link's host.
  */
 function pendingLogs(guildId, entry, now) {
-    const out = [];
+    return pendingByVersion(guildId, now).get(entry.versionId) || [];
+}
+
+/**
+ * Every log of `guildId` the post still owes, by the version it is posted
+ * under (pendingVersion; a log without one is left alone). Drops the mark of a
+ * log that got its message or started more than LOOKBACK_MS ago (an intake log
+ * WCL named no start for counts from its webhook post).
+ * @returns {Map<string, object[]>}
+ */
+function pendingByVersion(guildId, now) {
+    const out = new Map();
     const config = settingsStore().getConfig();
     for (const log of logStore.listLogs()) {
         if (!log || !log.postPending) continue;
         if ((log.postGuildId || log.guildId) !== guildId) continue;
-        if (pendingVersion(log, guildId, config) !== entry.versionId) continue;
-        const start = Number(log.reportStart) || 0;
+        const versionId = pendingVersion(log, guildId, config);
+        if (!versionId) continue;
+        const start = Number(log.reportStart) || (log.source === "guild" ? 0 : Number(log.postedAt) || 0);
         if (log.buttonMessageId || !(start > 0) || now - start > LOOKBACK_MS) {
             logStore.setPostPending(log.id, false);
             continue;
         }
-        out.push(log);
+        if (!out.has(versionId)) out.set(versionId, []);
+        out.get(versionId).push(log);
     }
     return out;
+}
+
+/**
+ * The re-sort (run by logAutoLink's 10-minute sweep, after the auto link and the
+ * fight lists): the logs of `guildId` the post still owes (pendingByVersion) get
+ * their target again (wclGuildPost.targetFor: raid, raid category, size of the
+ * instances their fights reached by now, of the title, Ausweichkanal once
+ * wclGuildPost.fallbackAllowed) and are posted on a hit; without one they keep
+ * the mark and wait in the log list (nothing in the intake). Needs no WCL guild
+ * entry: a log intake alone is enough. The Ausweichkanal (fallbackFor): of the
+ * entry whose fetch created the log (log.wclEntryKey) when it names one; else
+ * the first entry of the version that names one - an intake log (and a log from
+ * before the key was stored) shows no entry: the webhook posts no guild name.
+ * The same post as the guild fetch (wclGuildPost.postGuildLogs: post lock,
+ * the log read again before each post), so no double post. Discord offline or
+ * the server unavailable: nothing. Never throws.
+ * @returns {Promise<{ posted: number, skipped: number }>}
+ */
+async function resortPendingLogs(guildId, now = Date.now()) {
+    const out = { posted: 0, skipped: 0 };
+    try {
+        const discord = require("../discord/discord");
+        if (!guildId || !discord.isOnline() || !discord.isGuildAvailable(guildId)) return out;
+        const entries = wclGuildsOf(guildId, { config: settingsStore().getConfig() });
+        for (const [versionId, logs] of pendingByVersion(guildId, now)) {
+            // one post per Ausweichkanal: the logs of one entry share theirs
+            const byFallback = new Map();
+            for (const log of logs) {
+                const fb = fallbackFor(log, versionId, entries);
+                if (!byFallback.has(fb)) byFallback.set(fb, []);
+                byFallback.get(fb).push(log);
+            }
+            for (const [fallbackChannelId, group] of byFallback) {
+                const entry = { versionId, fallbackChannelId };
+                const r = await require("./wclGuildPost").postGuildLogs(guildId, entry, group, { now });
+                out.posted += r.posted;
+                out.skipped += r.skipped;
+                if (r.error) logger.warn(`server ${guildId}: re-sort (${versionId}): ${r.error}`);
+            }
+        }
+    } catch (e) {
+        logger.warn(`server ${guildId}: re-sort of the pending logs failed: ${e.message}`);
+    }
+    return out;
+}
+
+/**
+ * The Ausweichkanal a pending log of `versionId` may get: that of the wclGuilds
+ * entry that fetched it (log.wclEntryKey) when it names one, else that of the
+ * first entry of the version that names one, "" without.
+ */
+function fallbackFor(log, versionId, entries) {
+    const own = log.wclEntryKey && entries.find((e) => entryKey(e) === log.wclEntryKey && e.versionId === versionId);
+    if (own && own.fallbackChannelId) return own.fallbackChannelId;
+    const first = entries.find((e) => e.versionId === versionId && e.fallbackChannelId);
+    return first ? first.fallbackChannelId : "";
+}
+
+/**
+ * The re-sort of every server the bot is in (resortPendingLogs each), run as
+ * logAutoLink's `afterSweep` (wired in web/http/jobs.js, so logAutoLink needs no
+ * require back to this module). Never throws.
+ * @returns {Promise<number>} the logs posted
+ */
+async function resortAllGuilds(now = Date.now()) {
+    let posted = 0;
+    try {
+        const discord = require("../discord/discord");
+        for (const g of discord.listGuilds()) posted += (await resortPendingLogs(g.id, now)).posted;
+    } catch (e) {
+        logger.warn(`re-sort of the pending logs failed: ${(e && e.message) || e}`);
+    }
+    return posted;
 }
 
 /**
@@ -213,7 +302,7 @@ async function postNew(guildId, entry, fresh, now) {
     }
     if (!recent.length) return { posted: 0, postError: "" };
     try {
-        const r = await require("./wclGuildPost").postGuildLogs(guildId, entry, recent);
+        const r = await require("./wclGuildPost").postGuildLogs(guildId, entry, recent, { now });
         return { posted: r.posted, postError: r.error || "" };
     } catch (e) {
         logger.warn(`posting the guild logs failed for server ${guildId}: ${e.message}`);
@@ -302,5 +391,5 @@ function _resetForTests() {
 
 module.exports = {
     isDue, errorMessage, windowStart, fetchEntry, runDue, isFetching, startWclGuildSync, stopWclGuildSync,
-    RATE_LIMIT_PAUSE_MS, FIRST_LOOKBACK_MS, LOOKBACK_MS, _resetForTests,
+    resortPendingLogs, resortAllGuilds, RATE_LIMIT_PAUSE_MS, FIRST_LOOKBACK_MS, LOOKBACK_MS, _resetForTests,
 };

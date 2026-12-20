@@ -123,15 +123,114 @@ describe("services/logcheck/wclGuildPost", () => {
             expect(post.targetFor(log({ eventId: "ev1", title: "Karazhan" }), ctx({ candidates: two, events }))).toEqual({ channelId: "c10", why: "size" });
         });
 
-        it("3. the fallback when the size is not unique or two channels share it", () => {
+        it("3. the fallback when the fights are read and the size is not unique or two channels share it", () => {
             const fb = entry({ fallbackChannelId: "999999999999" });
-            expect(post.targetFor(log({ title: "Kara + Gruul" }), ctx({ entry: fb }))).toEqual({ channelId: "999999999999", why: "fallback" });
+            const both = [{ contentId: "kara" }, { contentId: "gruul" }];
+            expect(post.targetFor(log({ title: "Pulse", raids: both }), ctx({ entry: fb }))).toEqual({ channelId: "999999999999", why: "fallback" });
             const same = cands.map((c) => ({ ...c, categoryName: "10er Raids" }));
-            expect(post.targetFor(log({ title: "Karazhan" }), ctx({ entry: fb, candidates: same }))).toEqual({ channelId: "999999999999", why: "fallback" });
+            expect(post.targetFor(log({ title: "Karazhan", raids: [{ contentId: "kara" }] }), ctx({ entry: fb, candidates: same })))
+                .toEqual({ channelId: "999999999999", why: "fallback" });
+        });
+
+        describe("the fallback only once the fights tell (fallbackAllowed)", () => {
+            const H = 60 * 60 * 1000;
+            const now = Date.UTC(2026, 11, 20, 20, 0);
+            const fb = entry({ fallbackChannelId: "999999999999" });
+
+            it("fights not read yet: never, however old the log is", () => {
+                expect(post.fallbackAllowed(log({ postedAt: now - 48 * H }), now)).toBe(false);
+                expect(post.targetFor(log({ title: "Kara + Gruul", postedAt: now - 48 * H }), ctx({ entry: fb, now }))).toBeNull();
+                expect(post.fallbackAllowed(null, now)).toBe(false);
+            });
+
+            it("a boss is known: at once", () => {
+                expect(post.fallbackAllowed(log({ raids: [{ contentId: "kara" }], postedAt: now }), now)).toBe(true);
+            });
+
+            it("read without a boss: only when the read window is over", () => {
+                expect(post.fallbackAllowed(log({ raids: [], postedAt: now - H }), now)).toBe(false);
+                expect(post.fallbackAllowed(log({ raids: [], postedAt: now - 12 * H }), now)).toBe(true);
+                expect(post.fallbackAllowed(log({ raids: [], detectedAt: now - 13 * H }), now)).toBe(true);
+                expect(post.fallbackAllowed(log({ raids: [] }), now)).toBe(false);
+                expect(post.targetFor(log({ title: "Pulse", raids: [], postedAt: now - H }), ctx({ entry: fb, now }))).toBeNull();
+                expect(post.targetFor(log({ title: "Pulse", raids: [], postedAt: now - 13 * H }), ctx({ entry: fb, now })))
+                    .toEqual({ channelId: "999999999999", why: "fallback" });
+            });
         });
 
         it("null without a match and without a fallback channel", () => {
             expect(post.targetFor(log({ title: "Pulse Mittwoch" }), ctx())).toBeNull();
+        });
+
+        describe("raid category of an unlinked log (two raids, no link)", () => {
+            const H = 60 * 60 * 1000;
+            const posted = Date.UTC(2026, 11, 20, 13, 49);
+            // the prod case: webhook at 13:49, raids at 14:00 and 15:00 of one category
+            const raid = (id, categoryId, startMs) => ({ id, categoryId, startTime: startMs / 1000 });
+
+            it("both raids in one category: that category's channel", () => {
+                const events = [raid("a", "k25", posted + 11 * 60 * 1000), raid("b", "k25", posted + 71 * 60 * 1000)];
+                const l = log({ title: "Rehazentrum West", postedAt: posted });
+                expect(post.raidCategoryOf(l, events)).toBe("k25");
+                expect(post.targetFor(l, ctx({ events }))).toEqual({ channelId: "c25", why: "raidCategory" });
+            });
+
+            it("the raids in two categories: no category, the size decides or nothing", () => {
+                const events = [raid("a", "k10", posted + 11 * 60 * 1000), raid("b", "k25", posted + 71 * 60 * 1000)];
+                const l = log({ title: "Rehazentrum West", postedAt: posted });
+                expect(post.raidCategoryOf(l, events)).toBe("");
+                expect(post.targetFor(l, ctx({ events }))).toBeNull();
+                expect(post.targetFor({ ...l, raids: [{ contentId: "kara" }] }, ctx({ events }))).toEqual({ channelId: "c10", why: "size" });
+            });
+
+            it("a raid far behind the best one does not count against it", () => {
+                const events = [raid("a", "k25", posted + 11 * 60 * 1000), raid("b", "k10", posted + 5 * H)];
+                expect(post.raidCategoryOf(log({ postedAt: posted }), events)).toBe("k25");
+            });
+
+            it("no raid in the window, no events, or a raid without a category: none", () => {
+                const l = log({ postedAt: posted });
+                expect(post.raidCategoryOf(l, [raid("a", "k25", posted + 30 * H)])).toBe("");
+                expect(post.raidCategoryOf(l, [])).toBe("");
+                expect(post.raidCategoryOf(l, null)).toBe("");
+                expect(post.raidCategoryOf(l, [raid("a", "", posted)])).toBe("");
+            });
+
+            it("the category with two log channels gives no target there", () => {
+                const two = [...cands, { channelId: "c25b", categoryId: "k25", categoryName: "25er Raids", name: "logs-2" }];
+                const events = [raid("a", "k25", posted + 11 * 60 * 1000)];
+                expect(post.targetFor(log({ title: "Pulse", postedAt: posted }), ctx({ candidates: two, events }))).toBeNull();
+            });
+
+            it("a linked raid still wins over the category of the time", () => {
+                const events = [{ id: "ev1", categoryId: "k10" }, raid("a", "k25", posted)];
+                expect(post.targetFor(log({ eventId: "ev1", postedAt: posted }), ctx({ events }))).toEqual({ channelId: "c10", why: "raid" });
+            });
+        });
+
+        describe("size from the fights' instances", () => {
+            it("the instance beats the title", () => {
+                expect(post.logSize(log({ title: "Gruul + Mag", raids: [{ contentId: "kara" }] }), "tbc")).toBe(10);
+                expect(post.targetFor(log({ title: "Gruul + Mag", raids: [{ contentId: "kara" }] }), ctx())).toEqual({ channelId: "c10", why: "size" });
+            });
+
+            it("a title without a size and a forever instance", () => {
+                expect(post.logSize(log({ title: "Rehazentrum West", raids: [{ contentId: "forever-barrow" }] }), "forever")).toBe(10);
+                expect(post.logSize(log({ title: "Rehazentrum West", raids: [{ contentId: "forever-ony" }] }), "forever")).toBe(40);
+            });
+
+            it("instances of two sizes: the title may pick one of them, else none", () => {
+                const raids = [{ contentId: "kara" }, { contentId: "gruul" }];
+                expect(post.logSize(log({ title: "Pulse", raids }), "tbc")).toBe(0);
+                expect(post.logSize(log({ title: "25er Run", raids }), "tbc")).toBe(25);
+                expect(post.logSize(log({ title: "40 man", raids }), "tbc")).toBe(0);
+            });
+
+            it("no known instance: the title alone", () => {
+                expect(post.logSize(log({ title: "Karazhan", raids: [] }), "tbc")).toBe(10);
+                expect(post.logSize(log({ title: "Karazhan", raids: [{ contentId: "nope" }, null] }), "tbc")).toBe(10);
+                expect(post.logSize(null, "tbc")).toBe(0);
+            });
         });
     });
 
@@ -148,10 +247,10 @@ describe("services/logcheck/wclGuildPost", () => {
             expect(logStore.setPostPending).toHaveBeenCalledWith("L1", false);
         });
 
-        it("reads the log anew (the auto link set its raid) and loads the raids only then", async () => {
+        it("reads the log anew (the auto link set its raid) and always loads the raids", async () => {
             channels();
             await post.postGuildLogs("g1", entry(), [stored()]);
-            expect(loadMatchableEvents).not.toHaveBeenCalled();
+            expect(loadMatchableEvents).toHaveBeenCalledTimes(1);
 
             logStore.getLog.mockReturnValue(log({ eventId: "ev1" }));
             loadMatchableEvents.mockResolvedValue({ events: [{ id: "ev1", categoryId: "k25" }] });
@@ -257,9 +356,36 @@ describe("services/logcheck/wclGuildPost", () => {
         it("a broken category map counts as no categories", async () => {
             logChannelsOf.mockReturnValue([{ channelId: "c10", versionId: "tbc" }]);
             discord.getChannelCategoryMap.mockImplementation(() => { throw new Error("no cache"); });
-            const r = await post.postGuildLogs("g1", entry({ fallbackChannelId: "999999999999" }), [stored()]);
+            const r = await post.postGuildLogs("g1", entry({ fallbackChannelId: "999999999999" }), [stored({ raids: [{ contentId: "kara" }] })]);
             expect(r.posted).toBe(1);
             expect(discord.postPayload).toHaveBeenCalledWith("999999999999", expect.anything(), { guildId: "g1" });
+        });
+
+        it("the first boss sorts a waiting log into its size channel, a fight-less one keeps waiting", async () => {
+            channels();
+            const fb = entry({ fallbackChannelId: "999999999999" });
+            const now = Date.UTC(2026, 11, 20, 20, 0);
+            // started, no boss yet: neither size nor fallback, the mark stays
+            stored({ title: "Pulse", raids: [], postedAt: now - 60 * 1000, postPending: true });
+            await expect(post.postGuildLogs("g1", fb, [log()], { now })).resolves.toEqual({ posted: 0, skipped: 1, error: "" });
+            expect(discord.postPayload).not.toHaveBeenCalled();
+            // the first boss was Karazhan: the 10er channel, not the fallback
+            stored({ title: "Pulse", raids: [{ contentId: "kara" }], postedAt: now - 60 * 1000, postPending: true });
+            await expect(post.postGuildLogs("g1", fb, [log()], { now })).resolves.toMatchObject({ posted: 1 });
+            expect(discord.postPayload).toHaveBeenCalledWith("c10", expect.anything(), { guildId: "g1" });
+        });
+
+        it("the raid category comes from the log's own channel like the auto link computes it", () => {
+            const posted = Date.UTC(2026, 11, 20, 13, 49);
+            const events = [
+                { id: "a", categoryId: "k10", startTime: (posted + 11 * 60 * 1000) / 1000 },
+                { id: "b", categoryId: "k25", startTime: (posted + 41 * 60 * 1000) / 1000 },
+            ];
+            const l = log({ postedAt: posted, channelId: "chan-25", categoryId: "" });
+            // without the channel's category the two raids tie: no category
+            expect(post.raidCategoryOf(l, events, {})).toBe("");
+            // the log came in a channel of k25: the raid of that category wins, as in autoLinkLogs
+            expect(post.raidCategoryOf(l, events, { "chan-25": { categoryId: "k25" } })).toBe("k25");
         });
     });
 });

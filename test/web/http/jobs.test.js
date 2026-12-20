@@ -10,7 +10,10 @@ function mockJob(startName, stopName) {
 jest.mock("../../../src/services/discord/discord", () => ({ setClient: jest.fn() }));
 jest.mock("../../../src/utils/setup/sheetCleanup", () => mockJob("startSheetCleanup", "stopSheetCleanup"));
 jest.mock("../../../src/services/events/raidhelperSync", () => mockJob("startRaidhelperSync", "stopRaidhelperSync"));
-jest.mock("../../../src/services/logcheck/wclGuildSync", () => mockJob("startWclGuildSync", "stopWclGuildSync"));
+jest.mock("../../../src/services/logcheck/wclGuildSync", () => ({
+    ...mockJob("startWclGuildSync", "stopWclGuildSync"),
+    resortAllGuilds: jest.fn(async () => 0),
+}));
 jest.mock("../../../src/services/twitch/twitchJob", () => mockJob("startTwitchJob", "stopTwitchJob"));
 jest.mock("../../../src/services/logcheck/logAutoLink", () => mockJob("startLogAutoLink", "stopLogAutoLink"));
 jest.mock("../../../src/services/events/eventMessage", () => mockJob("startEventMessageSync", "stopEventMessageSync"));
@@ -84,6 +87,18 @@ describe("web/http/jobs", () => {
         expect(atStart).toBe(true);
         expect(inTimer).toBe(true);
         expect(isBackground()).toBe(false);
+    });
+
+    // logAutoLink ends each pass with the re-sort of the logs still owed a channel,
+    // injected here: wclGuildSync requires logAutoLink, a require back would be a cycle
+    it("hands the log re-sort to the auto-link sweep as its last step", async () => {
+        const logAutoLink = require("../../../src/services/logcheck/logAutoLink");
+        const wclGuildSync = require("../../../src/services/logcheck/wclGuildSync");
+        startJobs();
+        const { afterSweep } = logAutoLink.startLogAutoLink.mock.calls.at(-1)[0];
+        expect(wclGuildSync.resortAllGuilds).not.toHaveBeenCalled();
+        await afterSweep();
+        expect(wclGuildSync.resortAllGuilds).toHaveBeenCalledTimes(1);
     });
 
     it("is idempotent: a second call starts nothing", () => {

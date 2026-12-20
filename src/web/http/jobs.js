@@ -56,8 +56,14 @@ const JOBS = [
     { name: "raidhelperSync", start: () => raidhelperSync.startRaidhelperSync(), stop: () => raidhelperSync.stopRaidhelperSync() },
     // Assign detected Warcraft-Logs to their raid in the background, so a log the
     // listener could not place at detection time (Raid-Helper unreachable, event
-    // not yet known) still ends up linked without an admin clicking anything.
-    { name: "logAutoLink", start: () => logAutoLink.startLogAutoLink(), stop: () => logAutoLink.stopLogAutoLink() },
+    // not yet known) still ends up linked without an admin clicking anything. Each pass
+    // ends with the re-sort: logs a log intake or the guild fetch could not place yet
+    // get posted into their log channel once raid or first boss decide (wclGuildSync).
+    {
+        name: "logAutoLink",
+        start: () => logAutoLink.startLogAutoLink({ afterSweep: () => wclGuildSync.resortAllGuilds() }),
+        stop: () => logAutoLink.stopLogAutoLink(),
+    },
     // Every server's Warcraft Logs guild (#922): each minute the due entries ask
     // WCL for new reports, one after another; a new one becomes a log like a posted link.
     { name: "wclGuildSync", start: () => wclGuildSync.startWclGuildSync(), stop: () => wclGuildSync.stopWclGuildSync() },
