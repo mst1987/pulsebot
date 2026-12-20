@@ -131,6 +131,7 @@ async function fetchAndStore(guildId, entry, now) {
             source: "guild",
             postedAt: Number(r.start) || now,
             channelVersionId: entry.versionId,
+            wclEntryKey: entryKey(entry),
         });
         if (!log) continue;
         const reportStart = Number(r.start) || 0;
@@ -203,10 +204,13 @@ function pendingByVersion(guildId, now) {
  * The re-sort (run by logAutoLink's 10-minute sweep, after the auto link and the
  * fight lists): the logs of `guildId` the post still owes (pendingByVersion) get
  * their target again (wclGuildPost.targetFor: raid, raid category, size of the
- * instances their fights reached by now, of the title, Ausweichkanal) and are
- * posted on a hit; without one they keep the mark and wait in the log list
- * (nothing in the intake). Needs no WCL guild entry: a log intake alone is
- * enough; the Ausweichkanal is the first entry of the version that names one.
+ * instances their fights reached by now, of the title, Ausweichkanal once
+ * wclGuildPost.fallbackAllowed) and are posted on a hit; without one they keep
+ * the mark and wait in the log list (nothing in the intake). Needs no WCL guild
+ * entry: a log intake alone is enough. The Ausweichkanal (fallbackFor): of the
+ * entry whose fetch created the log (log.wclEntryKey) when it names one; else
+ * the first entry of the version that names one - an intake log (and a log from
+ * before the key was stored) shows no entry: the webhook posts no guild name.
  * The same post as the guild fetch (wclGuildPost.postGuildLogs: post lock,
  * the log read again before each post), so no double post. Discord offline or
  * the server unavailable: nothing. Never throws.
@@ -219,17 +223,37 @@ async function resortPendingLogs(guildId, now = Date.now()) {
         if (!guildId || !discord.isOnline() || !discord.isGuildAvailable(guildId)) return out;
         const entries = wclGuildsOf(guildId, { config: settingsStore().getConfig() });
         for (const [versionId, logs] of pendingByVersion(guildId, now)) {
-            const withFallback = entries.find((e) => e.versionId === versionId && e.fallbackChannelId);
-            const entry = { versionId, fallbackChannelId: withFallback ? withFallback.fallbackChannelId : "" };
-            const r = await require("./wclGuildPost").postGuildLogs(guildId, entry, logs);
-            out.posted += r.posted;
-            out.skipped += r.skipped;
-            if (r.error) logger.warn(`server ${guildId}: re-sort (${versionId}): ${r.error}`);
+            // one post per Ausweichkanal: the logs of one entry share theirs
+            const byFallback = new Map();
+            for (const log of logs) {
+                const fb = fallbackFor(log, versionId, entries);
+                if (!byFallback.has(fb)) byFallback.set(fb, []);
+                byFallback.get(fb).push(log);
+            }
+            for (const [fallbackChannelId, group] of byFallback) {
+                const entry = { versionId, fallbackChannelId };
+                const r = await require("./wclGuildPost").postGuildLogs(guildId, entry, group, { now });
+                out.posted += r.posted;
+                out.skipped += r.skipped;
+                if (r.error) logger.warn(`server ${guildId}: re-sort (${versionId}): ${r.error}`);
+            }
         }
     } catch (e) {
         logger.warn(`server ${guildId}: re-sort of the pending logs failed: ${e.message}`);
     }
     return out;
+}
+
+/**
+ * The Ausweichkanal a pending log of `versionId` may get: that of the wclGuilds
+ * entry that fetched it (log.wclEntryKey) when it names one, else that of the
+ * first entry of the version that names one, "" without.
+ */
+function fallbackFor(log, versionId, entries) {
+    const own = log.wclEntryKey && entries.find((e) => entryKey(e) === log.wclEntryKey && e.versionId === versionId);
+    if (own && own.fallbackChannelId) return own.fallbackChannelId;
+    const first = entries.find((e) => e.versionId === versionId && e.fallbackChannelId);
+    return first ? first.fallbackChannelId : "";
 }
 
 /**
@@ -278,7 +302,7 @@ async function postNew(guildId, entry, fresh, now) {
     }
     if (!recent.length) return { posted: 0, postError: "" };
     try {
-        const r = await require("./wclGuildPost").postGuildLogs(guildId, entry, recent);
+        const r = await require("./wclGuildPost").postGuildLogs(guildId, entry, recent, { now });
         return { posted: r.posted, postError: r.error || "" };
     } catch (e) {
         logger.warn(`posting the guild logs failed for server ${guildId}: ${e.message}`);

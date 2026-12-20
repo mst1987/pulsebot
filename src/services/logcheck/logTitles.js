@@ -124,5 +124,5 @@ function _resetBackfillForTests() {
 }
 
 module.exports = {
-    backfillLogTitles, backfillAllLogTitles, BACKFILL_PAGE_LIMIT, BACKFILL_SWEEP_LIMIT, BACKFILL_RETRY_MS, _resetBackfillForTests,
+    backfillLogTitles, backfillAllLogTitles, BACKFILL_PAGE_LIMIT, BACKFILL_SWEEP_LIMIT, BACKFILL_RETRY_MS, RAIDS_LIVE_WINDOW_MS, _resetBackfillForTests,
 };

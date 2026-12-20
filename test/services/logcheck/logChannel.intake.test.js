@@ -1,7 +1,7 @@
 // Log intake (Log-Eingang, intake: true): the channel a Warcraft-Logs webhook posts
 // every new guild report into. A link there becomes a log whose buttons go into the
 // matching log channel (raid category, raid size, else the WCL guild's fallback
-// channel), never twice. logChannelSettings, wclGuildSettings, wclGuildPost and
+// channel only in the later re-sort), never twice. logChannelSettings, wclGuildSettings, wclGuildPost and
 // logVersion are the real modules; the stores, Discord, WCL and the raid match are
 // stand-ins.
 let mockConfig;
@@ -15,6 +15,7 @@ jest.mock("../../../src/stores/loot/logStore", () => ({
     setPostPending: jest.fn(),
     setLogTitle: jest.fn(),
     setReportStart: jest.fn(),
+    setLogRaids: jest.fn(),
     evaluatedSections: jest.fn(() => []),
 }));
 jest.mock("../../../src/services/discord/discord", () => ({
@@ -45,6 +46,8 @@ const { autoLinkLogs } = require("../../../src/services/logcheck/logAutoLink");
 const { loadMatchableEvents } = require("../../../src/services/logcheck/matchableEvents");
 const { handleLogMessage } = require("../../../src/services/logcheck/logChannel");
 const postLock = require("../../../src/services/logcheck/logPostLock");
+const { postGuildLogs } = require("../../../src/services/logcheck/wclGuildPost");
+const { RAIDS_LIVE_WINDOW_MS } = require("../../../src/services/logcheck/logTitles");
 
 const CLIENT = { user: { id: "botself" } };
 const LINK = "https://fresh.warcraftlogs.com/reports/RPT1";
@@ -101,6 +104,7 @@ beforeEach(() => {
     });
     logStore.setLogTitle.mockImplementation((id, title) => { mockLogs.get(id).title = title; });
     logStore.setReportStart.mockImplementation((id, ms) => { mockLogs.get(id).reportStart = ms; });
+    logStore.setLogRaids.mockImplementation((id, raids) => { mockLogs.get(id).raids = raids; });
     logStore.setButtonMessage.mockImplementation((id, b) => Object.assign(mockLogs.get(id), b));
     logStore.setPostPending.mockImplementation((id, p) => {
         if (p) mockLogs.get(id).postPending = true;
@@ -170,20 +174,67 @@ describe("services/logcheck/logChannel - log intake", () => {
         expect(discord.postPayload.mock.calls[0][0]).toBe("c10");
     });
 
-    it("uses the fallback channel of the server's WCL guild of the same version", async () => {
+    it("never uses the Ausweichkanal: without raid, category or size the log waits (postPending)", async () => {
         setup({ fallback: "999999" });
-        mockGetFights.mockResolvedValue({ title: "Mittwoch", start: 1791000000000 });
+        mockGetFights.mockResolvedValue({ title: "Mittwoch", start: 1791000000000, fights: [] });
         await handleLogMessage(msg());
-        expect(discord.postPayload.mock.calls[0][0]).toBe("999999");
+        expect(discord.postPayload).not.toHaveBeenCalled();
         expect(discord.postLogButton).not.toHaveBeenCalled();
+        expect(mockLogs.get("L-RPT1")).toMatchObject({ postPending: true, raids: [] });
+        expect(mockLogs.get("L-RPT1").buttonMessageId).toBeUndefined();
     });
 
-    it("takes the version from the link host when the intake has none", async () => {
+    it("an intake without a version waits as well (the link host names the version)", async () => {
         setup({ intakeVersion: "", fallback: "999999" });
         mockGetFights.mockResolvedValue({ title: "Mittwoch", start: 1791000000000 });
         await handleLogMessage(msg());
-        // fresh.warcraftlogs.com is the TBC site: the fallback of the TBC guild applies
-        expect(discord.postPayload.mock.calls[0][0]).toBe("999999");
+        expect(discord.postPayload).not.toHaveBeenCalled();
+        expect(mockLogs.get("L-RPT1")).toMatchObject({ postPending: true });
+    });
+
+    describe("the re-sort after the intake (wclGuildPost with the guild's Ausweichkanal)", () => {
+        const fb = { versionId: "tbc", fallbackChannelId: "999999" };
+        const boss = (name) => ({ id: 1, boss: 1, name, kill: true });
+
+        it("the first boss sorts the waiting log into its size channel", async () => {
+            setup({ fallback: "999999" });
+            mockGetFights.mockResolvedValue({ title: "Mittwoch", start: 1791000000000, fights: [] });
+            await handleLogMessage(msg());
+            expect(discord.postPayload).not.toHaveBeenCalled();
+            // the re-sort read the fights again: Attumen, so Karazhan
+            logStore.setLogRaids("L-RPT1", [{ contentId: "kara" }]);
+            await expect(postGuildLogs("g1", fb, [mockLogs.get("L-RPT1")])).resolves.toMatchObject({ posted: 1 });
+            expect(discord.postPayload.mock.calls[0][0]).toBe("c10");
+        });
+
+        it("a report uploaded after the raid carries its fights: the intake sorts it at once", async () => {
+            setup({ fallback: "999999" });
+            mockGetFights.mockResolvedValue({ title: "Mittwoch", start: 1791000000000, fights: [boss("Gruul the Dragonkiller")] });
+            await handleLogMessage(msg());
+            expect(mockGetFights).toHaveBeenCalledTimes(1);
+            expect(mockLogs.get("L-RPT1").raids.map((r) => r.contentId)).toEqual(["gruul"]);
+            expect(discord.postPayload.mock.calls[0][0]).toBe("c25");
+        });
+
+        it("fights without a fitting size: the intake waits, the re-sort takes the Ausweichkanal", async () => {
+            setup({ fallback: "999999" });
+            mockGetFights.mockResolvedValue({ title: "Mittwoch", start: 1791000000000, fights: [boss("Attumen the Huntsman"), boss("Gruul the Dragonkiller")] });
+            await handleLogMessage(msg());
+            expect(discord.postPayload).not.toHaveBeenCalled();
+            await expect(postGuildLogs("g1", fb, [mockLogs.get("L-RPT1")])).resolves.toMatchObject({ posted: 1 });
+            expect(discord.postPayload.mock.calls[0][0]).toBe("999999");
+        });
+
+        it("no boss within the read window: the Ausweichkanal once the window is over", async () => {
+            setup({ fallback: "999999" });
+            mockGetFights.mockResolvedValue({ title: "Mittwoch", start: 1791000000000, fights: [] });
+            await handleLogMessage(msg());
+            const log = mockLogs.get("L-RPT1");
+            const since = Number(log.postedAt || log.detectedAt);
+            await expect(postGuildLogs("g1", fb, [log], { now: since + 60 * 1000 })).resolves.toMatchObject({ posted: 0 });
+            await expect(postGuildLogs("g1", fb, [log], { now: since + RAIDS_LIVE_WINDOW_MS })).resolves.toMatchObject({ posted: 1 });
+            expect(discord.postPayload.mock.calls[0][0]).toBe("999999");
+        });
     });
 
     it("finds the link in the webhook's embed", async () => {
@@ -204,7 +255,7 @@ describe("services/logcheck/logChannel - log intake", () => {
 
     it("posts a log of the guild fetch whose message is gone, keeps its source and clears postPending", async () => {
         setup();
-        mockLogs.set("L-RPT1", { id: "L-RPT1", reportId: "RPT1", link: LINK, source: "guild", title: "Karazhan", reportStart: 1, postPending: true });
+        mockLogs.set("L-RPT1", { id: "L-RPT1", reportId: "RPT1", link: LINK, source: "guild", title: "Karazhan", reportStart: 1, raids: [], postPending: true });
         await handleLogMessage(msg());
         expect(mockGetFights).not.toHaveBeenCalled();
         expect(discord.postPayload.mock.calls[0][0]).toBe("c10");

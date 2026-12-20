@@ -1,6 +1,6 @@
 const {
     candidatesFor, bestMatch, autoMatches, annotateMatches, isLinked, eventStartMs,
-    HOUR_MS,
+    HOUR_MS, withChannelCategory,
 } = require("../../../src/services/logcheck/logEventMatch");
 const { event: baseEvent } = require("../../factories/events");
 const { saveConfig } = require("../../../src/stores/settings/configStore");
@@ -130,6 +130,17 @@ describe("services/logcheck/logEventMatch", () => {
         it("reports no match when nothing is in the window", () => {
             const res = bestMatch(log({ postedAt: START + 30 * HOUR_MS }), [event()]);
             expect(res).toEqual({ match: null, candidates: [], ambiguous: false });
+        });
+    });
+
+    describe("withChannelCategory", () => {
+        it("the category of the log's own channel wins, else the log's own, else none", () => {
+            const map = { c1: { categoryId: "k1" }, c2: { categoryId: "" } };
+            expect(withChannelCategory({ id: "l", channelId: "c1", categoryId: "old" }, map)).toEqual({ id: "l", channelId: "c1", categoryId: "k1" });
+            expect(withChannelCategory({ channelId: "c2", categoryId: "old" }, map).categoryId).toBe("old");
+            expect(withChannelCategory({ channelId: "cx" }, map).categoryId).toBe("");
+            expect(withChannelCategory({ channelId: "c1" }, null).categoryId).toBe("");
+            expect(withChannelCategory(null, map)).toEqual({ categoryId: "" });
         });
     });
 

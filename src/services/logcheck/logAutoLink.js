@@ -14,7 +14,7 @@
 
 const logStore = require("../../stores/loot/logStore");
 const discord = require("../discord/discord");
-const { autoMatches } = require("./logEventMatch");
+const { autoMatches, withChannelCategory } = require("./logEventMatch");
 const { loadMatchableEvents, eventLinkFields } = require("./matchableEvents");
 const { backfillAllLogTitles } = require("./logTitles");
 
@@ -42,7 +42,7 @@ async function autoLinkLogs(guildId) {
     const catMap = categoryMap(guildId);
     const logs = logStore.listLogs()
         .filter((l) => l.guildId === guildId && !l.eventId)
-        .map((l) => ({ ...l, categoryId: (catMap[l.channelId] && catMap[l.channelId].categoryId) || l.categoryId || "" }));
+        .map((l) => withChannelCategory(l, catMap));
     if (!logs.length) return { linked: 0, remaining: 0, error: null };
 
     // A reported error is not fatal here: loadMatchableEvents falls back to the

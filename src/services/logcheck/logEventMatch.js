@@ -196,7 +196,18 @@ function autoMatches(logs, events, opts = {}) {
     return out;
 }
 
+/**
+ * A copy of a log with the Discord category of the channel it was posted in
+ * (the live channel -> category join), else the one it carries. The category
+ * ranks a log's raid candidates (candidatesFor): the auto link (logAutoLink) and
+ * the log channel's raid category (wclGuildPost.raidCategoryOf) rank alike.
+ */
+function withChannelCategory(log, catMap) {
+    const own = catMap && log && catMap[log.channelId];
+    return { ...log, categoryId: (own && own.categoryId) || (log && log.categoryId) || "" };
+}
+
 module.exports = {
-    candidatesFor, bestMatch, autoMatches, annotateMatches, isLinked, eventStartMs, siblingPick, raidNumberOf,
+    candidatesFor, withChannelCategory, bestMatch, autoMatches, annotateMatches, isLinked, eventStartMs, siblingPick, raidNumberOf,
     HOUR_MS, DEFAULT_BEFORE_MS, DEFAULT_AFTER_MS, DEFAULT_AMBIGUOUS_MS,
 };

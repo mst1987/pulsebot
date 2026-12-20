@@ -19,7 +19,15 @@
 //      none, against the size of each candidate's category (its default raid
 //      template's size, else the instances or the "10er" its name names);
 //      exactly one candidate of that size;
-//   4. else the entry's fallbackChannelId; without one the log is not posted.
+//   4. else the entry's fallbackChannelId (Ausweichkanal), but only once the
+//      fights could have decided (fallbackAllowed): they were read and reached
+//      at least one boss (an instance is known, yet no channel of its size), or
+//      they were read and the read window (logTitles RAIDS_LIVE_WINDOW_MS, 12 h
+//      from the post) is over. Before that the log keeps its postPending mark and
+//      the re-sort tries again after the next fight read. The log intake never
+//      takes the Ausweichkanal (logChannel.intakeLinks, its webhook fires before
+//      the first pull); the guild fetch and the re-sort (both postGuildLogs) do,
+//      under this rule. Without one the log is not posted.
 // A size that is not unique, raids in more than one category, or two candidates
 // in the raid's category or of the size, count as no match.
 //
@@ -39,6 +47,7 @@ const { loadMatchableEvents } = require("./matchableEvents");
 const { contentsForText } = require("../../config/data/raidContent");
 const { instanceById } = require("../../config/gameVersions");
 const logEventMatch = require("./logEventMatch");
+const { RAIDS_LIVE_WINDOW_MS } = require("./logTitles");
 const logger = require("../../logger").child("wclGuildPost");
 
 // a size written into a name: "10er", "25-man", "40 man", "20 Spieler"
@@ -108,11 +117,13 @@ function logSize(log, versionId) {
  * The one Discord category the raids a log may belong to share, "" when there
  * is none or more than one: the best time candidate and every candidate as
  * plausible as it (same category and version rank, start within bestMatch's
- * ambiguity gap). Only asked for a log without a raid.
+ * ambiguity gap). Only asked for a log without a raid. The log ranks with the
+ * category of the channel it was posted in, as in autoLinkLogs
+ * (withChannelCategory; `catMap` the live channel -> category join).
  */
-function raidCategoryOf(log, events) {
+function raidCategoryOf(log, events, catMap = {}) {
     if (!Array.isArray(events) || !events.length) return "";
-    const cands = logEventMatch.candidatesFor(log, events);
+    const cands = logEventMatch.candidatesFor(logEventMatch.withChannelCategory(log, catMap), events);
     if (!cands.length) return "";
     const [best] = cands;
     const plausible = cands.filter((c) => c.sameCategory === best.sameCategory && c.sameVersion === best.sameVersion
@@ -158,11 +169,29 @@ function candidatesFor(guildId, versionId, { config } = {}) {
 }
 
 /**
- * Where one log goes: { channelId, why: "raid"|"raidCategory"|"size"|"fallback" } or null.
- * @param {object} log
- * @param {{ guildId: string, entry: object, candidates: Array, events: Array, config: object }} ctx
+ * Whether a log without a raid, raid category or size channel may go to the
+ * Ausweichkanal yet: only once its fights were read (log.raids, logTitles or
+ * logChannel.readReportMeta) and either reached a boss (raidSummary lists only
+ * instances with an encounter, so an instance is known and still no channel
+ * fits) or the read window is over (RAIDS_LIVE_WINDOW_MS from the post, as in
+ * logTitles.needsRaids: no new fight will be read). Never before the first read,
+ * so a log is never parked in the Ausweichkanal only because WCL was not asked.
  */
-function targetFor(log, { guildId, entry, candidates, events, config }) {
+function fallbackAllowed(log, now = Date.now()) {
+    if (!log || !Array.isArray(log.raids)) return false;
+    if (log.raids.length) return true;
+    const posted = Number(log.postedAt || log.detectedAt) || 0;
+    return posted > 0 && now - posted >= RAIDS_LIVE_WINDOW_MS;
+}
+
+/**
+ * Where one log goes: { channelId, why: "raid"|"raidCategory"|"size"|"fallback" } or null.
+ * The fallback only with an entry that names one and fallbackAllowed.
+ * @param {object} log
+ * @param {{ guildId: string, entry: object, candidates: Array, events: Array, config: object,
+ *   catMap?: object, now?: number }} ctx
+ */
+function targetFor(log, { guildId, entry, candidates, events, config, catMap, now = Date.now() }) {
     const versionId = entry.versionId;
     if (log.eventId) {
         const ev = events.find((e) => String(e.id) === String(log.eventId));
@@ -170,7 +199,7 @@ function targetFor(log, { guildId, entry, candidates, events, config }) {
         const inCat = cat ? candidates.filter((c) => c.categoryId === cat) : [];
         if (inCat.length === 1) return { channelId: inCat[0].channelId, why: "raid" };
     } else {
-        const cat = raidCategoryOf(log, events);
+        const cat = raidCategoryOf(log, events, catMap || safeCategoryMap(guildId));
         const inCat = cat ? candidates.filter((c) => c.categoryId === cat) : [];
         if (inCat.length === 1) return { channelId: inCat[0].channelId, why: "raidCategory" };
     }
@@ -179,7 +208,7 @@ function targetFor(log, { guildId, entry, candidates, events, config }) {
         const same = candidates.filter((c) => channelSize(guildId, c, versionId, config) === size);
         if (same.length === 1) return { channelId: same[0].channelId, why: "size" };
     }
-    return entry.fallbackChannelId ? { channelId: entry.fallbackChannelId, why: "fallback" } : null;
+    return entry.fallbackChannelId && fallbackAllowed(log, now) ? { channelId: entry.fallbackChannelId, why: "fallback" } : null;
 }
 
 /**
@@ -188,14 +217,14 @@ function targetFor(log, { guildId, entry, candidates, events, config }) {
  * earlier post awaited Discord, meanwhile a link posted by hand or the log intake
  * may have stored its button message, or the log was deleted.
  */
-async function postOne(logId, { guildId, entry, candidates, events, config }) {
+async function postOne(logId, { guildId, entry, candidates, events, config, catMap, now }) {
     const log = logStore.getLog(logId);
     if (!log) return "skipped";
     if (log.buttonMessageId) {
         if (log.postPending) logStore.setPostPending(log.id, false);
         return "skipped";
     }
-    const target = targetFor(log, { guildId, entry, candidates, events, config });
+    const target = targetFor(log, { guildId, entry, candidates, events, config, catMap, now });
     if (!target) return "skipped";
     try {
         const sent = await discord.postPayload(target.channelId, discord.logButtonPayload({
@@ -220,9 +249,10 @@ async function postOne(logId, { guildId, entry, candidates, events, config }) {
  * @param {string} guildId the server the entry belongs to
  * @param {object} entry the wclGuilds entry (versionId, fallbackChannelId)
  * @param {Array<{ id: string }>} logs the logs to post
+ * @param {{ now?: number }} [opts] the time the fallback rule counts from (fallbackAllowed)
  * @returns {Promise<{ posted: number, skipped: number, error: string }>}
  */
-async function postGuildLogs(guildId, entry, logs) {
+async function postGuildLogs(guildId, entry, logs, { now = Date.now() } = {}) {
     const out = { posted: 0, skipped: 0, error: "" };
     const list = (Array.isArray(logs) ? logs : []).filter((l) => l && l.id);
     if (!guildId || !entry || !list.length) return out;
@@ -237,6 +267,7 @@ async function postGuildLogs(guildId, entry, logs) {
     }
     const config = settingsStore().getConfig();
     const candidates = candidatesFor(guildId, entry.versionId, { config });
+    const catMap = safeCategoryMap(guildId);
     const fresh = list.map((l) => logStore.getLog(l.id) || l);
     // a linked log's raid, and for a log without one the raids of its time (raid category)
     let events = [];
@@ -251,7 +282,7 @@ async function postGuildLogs(guildId, entry, logs) {
         const lockKey = loaded.reportId || loaded.id;
         if (!postLock.tryLock(lockKey)) { out.skipped++; continue; }
         try {
-            const r = await postOne(loaded.id, { guildId, entry, candidates, events, config });
+            const r = await postOne(loaded.id, { guildId, entry, candidates, events, config, catMap, now });
             if (r === "posted") out.posted++;
             else if (r === "skipped") out.skipped++;
             else errors.push(r.error);
@@ -263,4 +294,4 @@ async function postGuildLogs(guildId, entry, logs) {
     return out;
 }
 
-module.exports = { postGuildLogs, targetFor, candidatesFor, sizeOfText, channelSize, logSize, raidCategoryOf };
+module.exports = { postGuildLogs, targetFor, candidatesFor, sizeOfText, channelSize, logSize, raidCategoryOf, fallbackAllowed };

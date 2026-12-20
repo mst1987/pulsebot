@@ -120,7 +120,7 @@ describe("services/logcheck/wclGuildSync (#922)", () => {
             expect(client.getGuildReports).toHaveBeenCalledWith("Pulse", "Thunderstrike", "EU", { start: expect.any(Number) });
             expect(logStore.saveLog).toHaveBeenCalledWith({
                 guildId: "g1", reportId: "AbC123", link: "https://fresh.warcraftlogs.com/reports/AbC123",
-                title: "Karazhan", source: "guild", postedAt: 1700000000000, channelVersionId: "tbc",
+                title: "Karazhan", source: "guild", postedAt: 1700000000000, channelVersionId: "tbc", wclEntryKey: "tbc|pulse|thunderstrike|EU",
             });
             expect(logStore.setReportStart).toHaveBeenCalledWith("log-AbC123", 1700000000000);
             expect(autoLinkLogs).toHaveBeenCalledWith("g1");
@@ -210,7 +210,7 @@ describe("services/logcheck/wclGuildSync (#922)", () => {
                 seen();
                 client.getGuildReports.mockResolvedValue([{ id: "New1", title: "Karazhan", start: Date.now() - 3 * HOUR }]);
                 const result = await sync.fetchEntry("g1", KEY);
-                expect(postGuildLogs).toHaveBeenCalledWith("g1", expect.objectContaining({ fallbackChannelId: "555555555555" }), [expect.objectContaining({ id: "log-New1" })]);
+                expect(postGuildLogs).toHaveBeenCalledWith("g1", expect.objectContaining({ fallbackChannelId: "555555555555" }), [expect.objectContaining({ id: "log-New1" })], { now: expect.any(Number) });
                 expect(autoLinkLogs.mock.invocationCallOrder[0]).toBeLessThan(postGuildLogs.mock.invocationCallOrder[0]);
                 expect(result).toMatchObject({ found: 1, posted: 1, postError: "" });
                 expect(stored()[0].lastResult).toMatchObject({ found: 1, posted: 1, postError: "" });
@@ -300,7 +300,7 @@ describe("services/logcheck/wclGuildSync (#922)", () => {
                 });
                 const back = await sync.fetchEntry("g1", KEY);
                 expect(back).toMatchObject({ found: 0, posted: 1, postError: "" });
-                expect(postGuildLogs).toHaveBeenLastCalledWith("g1", expect.objectContaining({ versionId: "tbc" }), [expect.objectContaining({ id: "log-New1" })]);
+                expect(postGuildLogs).toHaveBeenLastCalledWith("g1", expect.objectContaining({ versionId: "tbc" }), [expect.objectContaining({ id: "log-New1" })], { now: expect.any(Number) });
 
                 // posted once: a third fetch has nothing left to post
                 await sync.fetchEntry("g1", KEY);
@@ -466,6 +466,22 @@ describe("services/logcheck/wclGuildSync (#922)", () => {
             expect(calls.forever[1]).toEqual({ versionId: "forever", fallbackChannelId: "123456789012345678" });
             expect(calls.forever[2].map((l) => l.id)).toEqual(["a"]);
             expect(calls.tbc[1]).toEqual({ versionId: "tbc", fallbackChannelId: "" });
+        });
+
+        it("a guild log takes the Ausweichkanal of the entry that fetched it, others the first of the version", async () => {
+            mockConfig.serverSettings.g1.wclGuilds = [
+                entry({ versionId: "forever", guildName: "A", fallbackChannelId: "111111111111111111" }),
+                entry({ versionId: "forever", guildName: "B", fallbackChannelId: "222222222222222222" }),
+                entry({ versionId: "forever", guildName: "C", fallbackChannelId: "" }),
+            ];
+            const guildLog = (id, key) => ({ id, source: "guild", guildId: "g1", channelVersionId: "forever", reportStart: Date.now() - HOUR, buttonMessageId: "", postPending: true, wclEntryKey: key });
+            mockLogs.set("fromB", guildLog("fromB", "forever|b|thunderstrike|EU"));
+            mockLogs.set("fromC", guildLog("fromC", "forever|c|thunderstrike|EU"));
+            mockLogs.set("a", intake("a"));
+            await sync.resortPendingLogs("g1");
+            const byFallback = Object.fromEntries(postGuildLogs.mock.calls.map((c) => [c[1].fallbackChannelId, c[2].map((l) => l.id).sort()]));
+            // B names its own channel; C names none and the intake log no entry: the first one that does
+            expect(byFallback).toEqual({ "222222222222222222": ["fromB"], "111111111111111111": ["a", "fromC"] });
         });
 
         it("needs no guild entry; an intake log without a WCL start counts from its post, past 48 h it loses the mark", async () => {

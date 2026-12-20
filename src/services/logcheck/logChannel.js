@@ -9,11 +9,11 @@ const discord = require("../discord/discord");
 const { extractWclLinks } = require("../../utils/logcheck/logLinks");
 const { buildReport, ReportError } = require("../../utils/logcheck/report");
 const { wclClientFor, recordVersion, linkVersion } = require("./logVersion");
+const { analyzeRaidProgress, raidSummary } = require("../../utils/logcheck/raid/raidProgress");
 const { autoLinkLogs } = require("./logAutoLink");
 // Re-exported: the pages ask logChannel for the titles; the code lives in logTitles.js.
 const { backfillLogTitles } = require("./logTitles");
 const { logChannelEntry, logChannelsOf, allLogChannels } = require("./logChannelSettings");
-const { wclGuildsOf } = require("./wclGuildSettings");
 const { candidatesFor, targetFor } = require("./wclGuildPost");
 const { loadMatchableEvents } = require("./matchableEvents");
 const postLock = require("./logPostLock");
@@ -46,7 +46,9 @@ function messageText(message) {
 /**
  * Read a log's report name and start from Warcraft Logs (report/fights, one
  * request, on the site of the log's version; a version without one is not
- * asked, #746) and store them on the log. Never throws.
+ * asked, #746) and store them on the log, with the raids its fights reached
+ * (log.raids, as logTitles stores them: raidSummary of the log's own version),
+ * so a report uploaded after the raid finds its channel by size right away. Never throws.
  * @returns {Promise<boolean>} whether WCL named a title or a start
  */
 async function readReportMeta(log, { client } = {}) {
@@ -56,6 +58,10 @@ async function readReportMeta(log, { client } = {}) {
         const report = await wcl.getFights(log.reportId);
         const title = String((report && report.title) || "").trim();
         const startMs = Number(report && report.start) || 0;
+        if (report && Array.isArray(report.fights)) {
+            // the raids of the log's own version only: Forever's Hyjal is not TBC's (#747)
+            logStore.setLogRaids(log.id, raidSummary(analyzeRaidProgress(report, { versionId: recordVersion(log) })));
+        }
         if (!title && !startMs) return false;
         if (title) logStore.setLogTitle(log.id, title);
         if (startMs) logStore.setReportStart(log.id, startMs);
@@ -246,16 +252,6 @@ async function handleLogMessage(message) {
 }
 
 /**
- * The fallback channel of a log intake for a version: the Ausweichkanal of the
- * first wclGuilds entry of the server with that version that names one, "" without.
- */
-function intakeFallback(guildId, versionId, { config } = {}) {
-    if (!versionId) return "";
-    const hit = wclGuildsOf(guildId, { config }).find((e) => e.versionId === versionId && e.fallbackChannelId);
-    return hit ? hit.fallbackChannelId : "";
-}
-
-/**
  * Whether a log already has its message with the buttons in a channel of
  * `guildId` (a guild fetch posts into the category's channel). A stored message
  * that is gone, or sits on another server, does not count (data per server).
@@ -273,7 +269,9 @@ async function hasLiveButton(log, guildId) {
  * then the raid match (autoLinkLogs), then the target of the guild fetch
  * (wclGuildPost.targetFor: the raid's category, the category all plausible raids
  * of the time share, the raid size of the fights' instances or else of the
- * title, else the Ausweichkanal of the server's WCL guild of the same version).
+ * title). Never the Ausweichkanal: the webhook fires when the report starts,
+ * before the first pull, so the size is not known yet; only the re-sort may
+ * take it later (wclGuildPost.fallbackAllowed).
  * The version is the intake's, "Nach Log-Seite" the link host's.
  * The intake itself never gets the buttons (no CLA/RPB in the collecting
  * channel): without a target, or when the post fails, the log is marked
@@ -329,9 +327,9 @@ async function intakeLinks(message, logChannel, locked) {
         fresh.push({ log, versionId });
     }
     if (!fresh.length) return;
-    // title and start first: the size of the title picks the channel
+    // title, start and fights first: the instances of the fights (else the title) pick the size
     for (const item of fresh) {
-        if (!item.log.title || !item.log.reportStart) await readReportMeta(item.log);
+        if (!item.log.title || !item.log.reportStart || !Array.isArray(item.log.raids)) await readReportMeta(item.log);
     }
     try {
         await autoLinkLogs(guildId);
@@ -354,7 +352,8 @@ async function intakeLinks(message, logChannel, locked) {
             if (log.postPending) logStore.setPostPending(log.id, false);
             continue;
         }
-        const entry = { versionId, fallbackChannelId: intakeFallback(guildId, versionId, { config }) };
+        // no fallbackChannelId: the intake never takes the Ausweichkanal (see above)
+        const entry = { versionId };
         const candidates = candidatesFor(guildId, versionId, { config });
         const target = targetFor(log, { guildId, entry, candidates, events, config });
         const payload = {
