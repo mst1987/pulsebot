@@ -283,6 +283,16 @@ describe("raidProgress — Classic Era", () => {
                 .toEqual(["Khalith the Dreadspinner", "Ravus and Darlissa", "Elder Tangleclaw"]);
         });
 
+        it("ends the Barrow Deeps at WCL's \"Sonya Darkhallow\" (the rule set writes Darkhollow)", () => {
+            const barrow = analyzeRaidProgress(report([
+                { name: "Del'lynar Songwood", kill: true }, { name: "Sonya Darkhallow", kill: true },
+            ], "Barrow Deeps"), { versionId: "forever" });
+            expect(barrow.raids.map((r) => r.contentId)).toEqual(["forever-barrow"]);
+            expect(barrow.complete).toBe(true);
+            expect(barrow.raids[0].done).toBe(true);
+            expect(barrow.raids[0].bosses.find((b) => b.name === "Sonya Darkhollow").killed).toBe(true);
+        });
+
         it("reads the same fights as the TBC Hyjal for a TBC log (default)", () => {
             const tbc = analyzeRaidProgress(report([{ name: "Archimonde", kill: true }], "Hyjal Summit"), { versionId: "tbc" });
             expect(tbc.raids.map((r) => r.contentId)).toEqual(["hyjal"]);

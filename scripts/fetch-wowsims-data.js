@@ -25,10 +25,13 @@
 const fs = require("fs");
 const path = require("path");
 const https = require("https");
+const { wowheadItemId } = require("../src/config/data/wowheadItemAliases");
 
 const REPO = "wowsims/tbc-new";
 const SIM_VERSION = "v0.0.97";
-const BIS_VERSION = "v0.0.126";
+// From v0.0.15x on the gear sets live under ui/specs/<class>/…, the APLs at
+// SIM_VERSION still under ui/<class>/… — keep the two path styles apart.
+const BIS_VERSION = "v0.0.158";
 
 // The tables land as JSON next to the module that reads them (index.js), not as
 // generated JavaScript: 3000 items are ~650 KB, which as a JS literal would be
@@ -47,58 +50,43 @@ const APL_DIR = path.join(OUT_DIR, "apls");
 // t6 = Hyjal/BT, t65 = Sunwell.
 const BIS_FILES = {
     "Priest-Shadow": [
-        { tier: "t4", file: "ui/priest/dps/gear_sets/p1.gear.json" },
-        { tier: "t5", file: "ui/priest/dps/gear_sets/p2.gear.json" },
-        { tier: "t6", file: "ui/priest/dps/gear_sets/p3.gear.json" },
+        { tier: "t4", file: "ui/specs/priest/dps/gear_sets/p1.gear.json" },
+        { tier: "t5", file: "ui/specs/priest/dps/gear_sets/p2.gear.json" },
+        { tier: "t6", file: "ui/specs/priest/dps/gear_sets/p3.gear.json" },
     ],
     "Mage-Arcane": [
-        { tier: "t4", file: "ui/mage/dps/gear_sets/p1Arcane.gear.json" },
-        { tier: "t5", file: "ui/mage/dps/gear_sets/p2Arcane.gear.json" },
-        { tier: "t6", file: "ui/mage/dps/gear_sets/p3ArcaneStaff.gear.json" },
+        { tier: "t4", file: "ui/specs/mage/dps/gear_sets/p1Arcane.gear.json" },
+        { tier: "t5", file: "ui/specs/mage/dps/gear_sets/p2Arcane.gear.json" },
+        { tier: "t6", file: "ui/specs/mage/dps/gear_sets/p3ArcaneStaff.gear.json" },
     ],
     "Warlock-Destruction": [
-        { tier: "t4", file: "ui/warlock/dps/gear_sets/t4.gear.json" },
-        { tier: "t5", file: "ui/warlock/dps/gear_sets/t5.gear.json" },
-        { tier: "t6", file: "ui/warlock/dps/gear_sets/t6.gear.json" },
-        { tier: "t65", file: "ui/warlock/dps/gear_sets/swp.gear.json" },
+        { tier: "t4", file: "ui/specs/warlock/dps/gear_sets/t4.gear.json" },
+        { tier: "t5", file: "ui/specs/warlock/dps/gear_sets/t5.gear.json" },
+        { tier: "t6", file: "ui/specs/warlock/dps/gear_sets/t6.gear.json" },
+        { tier: "t65", file: "ui/specs/warlock/dps/gear_sets/swp.gear.json" },
     ],
     "Druid-Balance": [
-        { tier: "t4", file: "ui/druid/balance/gear_sets/p1_a.gear.json" },
-        { tier: "t5", file: "ui/druid/balance/gear_sets/p2_a.gear.json" },
-        { tier: "t6", file: "ui/druid/balance/gear_sets/p3.gear.json" },
+        { tier: "t4", file: "ui/specs/druid/balance/gear_sets/p1_a.gear.json" },
+        { tier: "t5", file: "ui/specs/druid/balance/gear_sets/p2_a.gear.json" },
+        { tier: "t6", file: "ui/specs/druid/balance/gear_sets/p3.gear.json" },
         // p5, nicht p4: p4 ist die ZA-Phase (medianes Itemlevel 141), Sunwell
         // steht in p5 (154). Stand vorher falsch hier.
-        { tier: "t65", file: "ui/druid/balance/gear_sets/p5.gear.json" },
+        { tier: "t65", file: "ui/specs/druid/balance/gear_sets/p5.gear.json" },
     ],
     "Shaman-Elemental": [
-        { tier: "t4", file: "ui/shaman/elemental/gear_sets/p1_a.gear.json" },
-        { tier: "t5", file: "ui/shaman/elemental/gear_sets/p2.gear.json" },
-        { tier: "t6", file: "ui/shaman/elemental/gear_sets/p3.gear.json" },
+        { tier: "t4", file: "ui/specs/shaman/elemental/gear_sets/p1_a.gear.json" },
+        { tier: "t5", file: "ui/specs/shaman/elemental/gear_sets/p2.gear.json" },
+        { tier: "t6", file: "ui/specs/shaman/elemental/gear_sets/p3.gear.json" },
         // p5 aus demselben Grund wie beim Druiden oben.
-        { tier: "t65", file: "ui/shaman/elemental/gear_sets/p5.gear.json" },
+        { tier: "t65", file: "ui/specs/shaman/elemental/gear_sets/p5.gear.json" },
     ],
-    // ⚠️ The healing specs are listed but yield nothing, and that is WoWSims'
-    // state, not a bug here: ui/priest has no healing sim at all, and the resto
-    // druid/shaman and holy paladin files exist but are empty placeholders
-    // (`{"items": []}`) at both pinned versions — verified v0.0.97 and v0.0.126.
-    // Empty sets are dropped below, so a healer simply has no BiS list and the
-    // page says so, instead of being shown the DPS set of their class.
-    // Keep them listed: the day WoWSims fills them in, a re-run picks them up.
-    "Druid-Restoration": [
-        { tier: "t4", file: "ui/druid/restoration/gear_sets/p1.gear.json" },
-        { tier: "t5", file: "ui/druid/restoration/gear_sets/p2.gear.json" },
-        { tier: "t6", file: "ui/druid/restoration/gear_sets/p3.gear.json" },
-        { tier: "t65", file: "ui/druid/restoration/gear_sets/p4.gear.json" },
-    ],
-    "Shaman-Restoration": [
-        { tier: "t4", file: "ui/shaman/restoration/gear_sets/p1.gear.json" },
-        { tier: "t5", file: "ui/shaman/restoration/gear_sets/p2.gear.json" },
-        { tier: "t6", file: "ui/shaman/restoration/gear_sets/p3.gear.json" },
-        { tier: "t65", file: "ui/shaman/restoration/gear_sets/p4.gear.json" },
-    ],
-    "Paladin-Holy": [
-        { tier: "t4", file: "ui/paladin/holy/gear_sets/p1.gear.json" },
-    ],
+    // ⚠️ No healing specs here on purpose. Up to v0.0.126 their files were empty
+    // placeholders. Since v0.0.15x the resto druid/shaman, holy paladin and the
+    // new priest/healer folders carry only a filled `p3` (T6) plus `preraid` —
+    // p1/p2/p4 are gone. Listing p3 would make WoWSims the source for healers
+    // (config/data/bisSets.js prefers it wherever it has a set) and drop their
+    // Wowhead lists for t4/t5/t65, so Sunwell healers would see the T6 list.
+    // Healers stay on Wowhead until WoWSims covers every tier.
 };
 
 // ── Nahkampf und Tanks ───────────────────────────────────────────────────────
@@ -116,72 +104,72 @@ const BIS_FILES = {
 // vollem Setbonus, beim Bären das ausgewogene statt der Widerstandssets.
 const BIS_MELEE = {
     "Warrior-Arms": [
-        { tier: "t4", file: "ui/warrior/dps/gear_sets/p1_arms.gear.json" },
-        { tier: "t5", file: "ui/warrior/dps/gear_sets/p2_arms.gear.json" },
-        { tier: "t6", file: "ui/warrior/dps/gear_sets/p3_arms.gear.json" },
-        { tier: "t65", file: "ui/warrior/dps/gear_sets/p5_arms.gear.json" },
+        { tier: "t4", file: "ui/specs/warrior/dps/gear_sets/p1_arms.gear.json" },
+        { tier: "t5", file: "ui/specs/warrior/dps/gear_sets/p2_arms.gear.json" },
+        { tier: "t6", file: "ui/specs/warrior/dps/gear_sets/p3_arms.gear.json" },
+        { tier: "t65", file: "ui/specs/warrior/dps/gear_sets/p5_arms.gear.json" },
     ],
     "Warrior-Fury": [
-        { tier: "t4", file: "ui/warrior/dps/gear_sets/p1_fury.gear.json" },
-        { tier: "t5", file: "ui/warrior/dps/gear_sets/p2_fury.gear.json" },
-        { tier: "t6", file: "ui/warrior/dps/gear_sets/p3_fury.gear.json" },
-        { tier: "t65", file: "ui/warrior/dps/gear_sets/p5_fury.gear.json" },
+        { tier: "t4", file: "ui/specs/warrior/dps/gear_sets/p1_fury.gear.json" },
+        { tier: "t5", file: "ui/specs/warrior/dps/gear_sets/p2_fury.gear.json" },
+        { tier: "t6", file: "ui/specs/warrior/dps/gear_sets/p3_fury.gear.json" },
+        { tier: "t65", file: "ui/specs/warrior/dps/gear_sets/p5_fury.gear.json" },
     ],
     "Warrior-Protection": [
-        { tier: "t4", file: "ui/warrior/protection/gear_sets/p1_bis.gear.json" },
-        { tier: "t5", file: "ui/warrior/protection/gear_sets/p2_bis.gear.json" },
-        { tier: "t6", file: "ui/warrior/protection/gear_sets/p3_bis.gear.json" },
-        { tier: "t65", file: "ui/warrior/protection/gear_sets/p5_bis.gear.json" },
+        { tier: "t4", file: "ui/specs/warrior/protection/gear_sets/p1_bis.gear.json" },
+        { tier: "t5", file: "ui/specs/warrior/protection/gear_sets/p2_bis.gear.json" },
+        { tier: "t6", file: "ui/specs/warrior/protection/gear_sets/p3_bis.gear.json" },
+        { tier: "t65", file: "ui/specs/warrior/protection/gear_sets/p5_bis.gear.json" },
     ],
     "Rogue-Combat": [
-        { tier: "t4", file: "ui/rogue/dps/gear_sets/p1.gear.json" },
-        { tier: "t5", file: "ui/rogue/dps/gear_sets/p2.gear.json" },
-        { tier: "t6", file: "ui/rogue/dps/gear_sets/p3.gear.json" },
+        { tier: "t4", file: "ui/specs/rogue/dps/gear_sets/p1.gear.json" },
+        { tier: "t5", file: "ui/specs/rogue/dps/gear_sets/p2.gear.json" },
+        { tier: "t6", file: "ui/specs/rogue/dps/gear_sets/p3.gear.json" },
     ],
     "Druid-Feral": [
-        { tier: "t4", file: "ui/druid/feralcat/gear_sets/p1_bis_9p.gear.json" },
-        { tier: "t5", file: "ui/druid/feralcat/gear_sets/p2_alt_9p.gear.json" },
-        { tier: "t6", file: "ui/druid/feralcat/gear_sets/p3_9p.gear.json" },
-        { tier: "t65", file: "ui/druid/feralcat/gear_sets/p5.gear.json" },
+        { tier: "t4", file: "ui/specs/druid/feralcat/gear_sets/p1_bis_9p.gear.json" },
+        { tier: "t5", file: "ui/specs/druid/feralcat/gear_sets/p2_alt_9p.gear.json" },
+        { tier: "t6", file: "ui/specs/druid/feralcat/gear_sets/p3_9p.gear.json" },
+        { tier: "t65", file: "ui/specs/druid/feralcat/gear_sets/p5.gear.json" },
     ],
     "Druid-Guardian": [
-        { tier: "t4", file: "ui/druid/feralbear/gear_sets/p1.gear.json" },
-        { tier: "t5", file: "ui/druid/feralbear/gear_sets/p2_balanced.gear.json" },
-        { tier: "t6", file: "ui/druid/feralbear/gear_sets/p3.gear.json" },
-        { tier: "t65", file: "ui/druid/feralbear/gear_sets/p5.gear.json" },
+        { tier: "t4", file: "ui/specs/druid/feralbear/gear_sets/p1.gear.json" },
+        { tier: "t5", file: "ui/specs/druid/feralbear/gear_sets/p2_balanced.gear.json" },
+        { tier: "t6", file: "ui/specs/druid/feralbear/gear_sets/p3.gear.json" },
+        { tier: "t65", file: "ui/specs/druid/feralbear/gear_sets/p5.gear.json" },
     ],
     "Shaman-Enhancement": [
-        { tier: "t4", file: "ui/shaman/enhancement/gear_sets/p1.gear.json" },
-        { tier: "t5", file: "ui/shaman/enhancement/gear_sets/p2.gear.json" },
-        { tier: "t6", file: "ui/shaman/enhancement/gear_sets/p3.gear.json" },
-        { tier: "t65", file: "ui/shaman/enhancement/gear_sets/p5.gear.json" },
+        { tier: "t4", file: "ui/specs/shaman/enhancement/gear_sets/p1.gear.json" },
+        { tier: "t5", file: "ui/specs/shaman/enhancement/gear_sets/p2.gear.json" },
+        { tier: "t6", file: "ui/specs/shaman/enhancement/gear_sets/p3.gear.json" },
+        { tier: "t65", file: "ui/specs/shaman/enhancement/gear_sets/p5.gear.json" },
     ],
     "Paladin-Retribution": [
-        { tier: "t4", file: "ui/paladin/retribution/gear_sets/p1.gear.json" },
-        { tier: "t5", file: "ui/paladin/retribution/gear_sets/p2.gear.json" },
-        { tier: "t6", file: "ui/paladin/retribution/gear_sets/p3.gear.json" },
+        { tier: "t4", file: "ui/specs/paladin/retribution/gear_sets/p1.gear.json" },
+        { tier: "t5", file: "ui/specs/paladin/retribution/gear_sets/p2.gear.json" },
+        { tier: "t6", file: "ui/specs/paladin/retribution/gear_sets/p3.gear.json" },
     ],
     "Paladin-Protection": [
-        { tier: "t4", file: "ui/paladin/protection/gear_sets/p1.gear.json" },
-        { tier: "t5", file: "ui/paladin/protection/gear_sets/p2.gear.json" },
+        { tier: "t4", file: "ui/specs/paladin/protection/gear_sets/p1.gear.json" },
+        { tier: "t5", file: "ui/specs/paladin/protection/gear_sets/p2.gear.json" },
         // p5 statt p3: mit ilvl 146 gegen 141 ist es das bessere T6-Set — und
         // eben kein Sunwell-Set, dafür liegt es 8 Itemlevel zu niedrig. Für den
         // Schutz-Paladin gibt es bei WoWSims schlicht keine Sunwell-Liste.
-        { tier: "t6", file: "ui/paladin/protection/gear_sets/p5.gear.json" },
+        { tier: "t6", file: "ui/specs/paladin/protection/gear_sets/p5.gear.json" },
     ],
     // Der Jäger ordnet nach Phase *und* Spec; Beastmastery mit Zweihandwaffe und
     // vollem Setbonus ist die Liste, die als BiS gemeint ist.
     "Hunter-BeastMastery": [
-        { tier: "t4", file: "ui/hunter/dps/gear_sets/phase_1/bm/2h_9p.gear.json" },
-        { tier: "t5", file: "ui/hunter/dps/gear_sets/phase_2/bm/2h_9p.gear.json" },
-        { tier: "t6", file: "ui/hunter/dps/gear_sets/phase_3/bm/2h_9p.gear.json" },
+        { tier: "t4", file: "ui/specs/hunter/dps/gear_sets/phase_1/bm/2h_9p.gear.json" },
+        { tier: "t5", file: "ui/specs/hunter/dps/gear_sets/phase_2/bm/2h_9p.gear.json" },
+        { tier: "t6", file: "ui/specs/hunter/dps/gear_sets/phase_3/bm/2h_9p.gear.json" },
         // phase_4 liegt bei ilvl 141 und ist damit die ZA-Phase, kein Sunwell —
         // eine Sunwell-Liste führt WoWSims für Jäger nicht.
     ],
     "Hunter-Survival": [
-        { tier: "t4", file: "ui/hunter/dps/gear_sets/phase_1/sv/2h_6p.gear.json" },
-        { tier: "t5", file: "ui/hunter/dps/gear_sets/phase_2/sv/2h_6p.gear.json" },
-        { tier: "t6", file: "ui/hunter/dps/gear_sets/phase_3/sv/2h_9p.gear.json" },
+        { tier: "t4", file: "ui/specs/hunter/dps/gear_sets/phase_1/sv/2h_6p.gear.json" },
+        { tier: "t5", file: "ui/specs/hunter/dps/gear_sets/phase_2/sv/2h_6p.gear.json" },
+        { tier: "t6", file: "ui/specs/hunter/dps/gear_sets/phase_3/sv/2h_9p.gear.json" },
         // phase_4 wie beim Beastmastery-Jäger: ZA-Niveau, kein Sunwell.
     ],
 };
@@ -355,6 +343,15 @@ function isRaidItem(item, stats) {
     return Object.values(RELEVANT_STATS).some((keys) => keys.some((key) => stats[key]));
 }
 
+// A set may name a TBC Anniversary re-issue (281735 …) that the item DB at
+// SIM_VERSION does not carry. config/wowsims/index.js resolves such an id to
+// its original (config/data/wowheadItemAliases.js), so the original has to
+// survive the item filter — Balebrew Charm, say, has no stat it would keep.
+function addWithOriginal(ids, itemId) {
+    ids.add(Number(itemId));
+    ids.add(Number(wowheadItemId(itemId)));
+}
+
 async function main() {
     fs.mkdirSync(APL_DIR, { recursive: true });
 
@@ -397,7 +394,7 @@ async function main() {
                 console.warn(`  ! ${specKey} ${tier}: ${file} ist leer (WoWSims-Platzhalter) — übersprungen`);
                 continue;
             }
-            for (const it of items) if (it) bisItemIds.add(it.id);
+            for (const it of items) if (it) addWithOriginal(bisItemIds, it.id);
             bySets[tier] = items;
             const median = medianIlvl(items.filter(Boolean).map((it) => ilvlById.get(it.id) || 0));
             const expected = TIER_ILVL_HINT[tier] || 0;
@@ -418,10 +415,10 @@ async function main() {
         const wowhead = require(path.join(OUT_DIR, "..", "wowhead", "bisSets.json"));
         for (const tiers of Object.values(wowhead.sets || {})) {
             for (const set of Object.values(tiers)) {
-                for (const entry of set) if (entry) wowheadIds.add(Number(entry.id));
+                for (const entry of set) if (entry) addWithOriginal(wowheadIds, entry.id);
             }
         }
-        for (const id of wowhead.pending || []) wowheadIds.add(Number(id));
+        for (const id of wowhead.pending || []) addWithOriginal(wowheadIds, id);
         console.log(`Wowhead-Heilerlisten: ${wowheadIds.size} Items mitgenommen`);
     } catch {
         console.warn("  ! keine Wowhead-Heilerlisten gefunden — `node scripts/fetch-wowhead-bis.js` erzeugt sie");
@@ -527,6 +524,7 @@ module.exports = {
     medianIlvl,
     statsOf,
     isRaidItem,
+    addWithOriginal,
     BIS_FILES,
     BIS_MELEE,
     APL_FILES,

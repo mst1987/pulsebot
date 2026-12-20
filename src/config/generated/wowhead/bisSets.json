@@ -2,7 +2,7 @@
  "_generated": "scripts/fetch-wowhead-bis.js — nicht von Hand bearbeiten",
  "_source": "https://www.wowhead.com/tbc/guides/classes/best-in-slot-guides-burning-crusade-classic",
  "_note": "Wowhead nennt nur Items: keine Sockel, keine Verzauberungen.",
- "fetchedAt": "2026-09-03",
+ "fetchedAt": "2026-12-20",
  "pending": [
   25295,
   25634
@@ -370,7 +370,7 @@
      "id": 29376
     },
     {
-     "id": 32496
+     "id": 281748
     },
     {
      "id": 32500
@@ -584,7 +584,7 @@
      "id": 32496
     },
     {
-     "id": 29376
+     "id": 281748
     },
     {
      "id": 32500
