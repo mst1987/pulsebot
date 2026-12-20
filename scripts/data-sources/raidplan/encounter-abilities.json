@@ -164,13 +164,14 @@
         "duration": null,
         "action": "other",
         "icon": "spell_warlock_soulburn",
-        "note": "ca. 328 Natur alle 2 s raidweit, solange ein Horror lebt.",
+        "note": "ca. 328 Natur alle 3 s raidweit (Hotfix 16.12., vorher alle 2 s), solange ein Horror lebt.",
         "sources": [
           "https://talentsforever.com/raids/hyjal-summit/old-gloomlurker",
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1271867",
           "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1271867",
           "https://www.foreverdb.net/data/spells/59.json",
-          "https://www.method.gg/wow-forever/raids/hyjal-summit/old-gloomlurker"
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/old-gloomlurker",
+          "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
         ],
         "confirmed": true,
         "confirmedBy": [
@@ -595,22 +596,24 @@
         "radius": null,
         "length": null,
         "angle": null,
-        "duration": 10,
+        "duration": 15,
         "action": "other",
         "icon": "ability_creature_cursed_03",
-        "note": "Fluch auf 8 Spieler, 10 s.",
+        "note": "Fluch auf 5 Spieler, 15 s, alle 30-35 s (Hotfix 16.12., vorher 8 Spieler, 10 s).",
         "sources": [
           "https://talentsforever.com/raids/hyjal-summit/sylvestris-dusksong",
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1272973",
           "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1272973",
           "https://www.foreverdb.net/data/spells/13.json",
-          "https://www.method.gg/wow-forever/raids/hyjal-summit/sylvestris-dusksong"
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/sylvestris-dusksong",
+          "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
         ],
         "confirmed": true,
         "confirmedBy": [
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1272973",
           "https://www.foreverdb.net/data/spells/13.json",
-          "https://www.method.gg/wow-forever/raids/hyjal-summit/sylvestris-dusksong"
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/sylvestris-dusksong",
+          "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
         ]
       },
       {
@@ -777,13 +780,14 @@
         "duration": null,
         "action": "other",
         "icon": "spell_nature_moonglow",
-        "note": "5 Spieler; hinterlaesst Collapsing Star, 10 % Verlangsamung.",
+        "note": "3 Spieler (Hotfix 16.12., vorher 6, dann 5 und 4); hinterlaesst Collapsing Star, 10 % Verlangsamung.",
         "sources": [
           "https://talentsforever.com/raids/hyjal-summit/anara-chillwind",
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1271351",
           "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1271351",
           "https://www.foreverdb.net/data/spells/55.json",
-          "https://www.method.gg/wow-forever/raids/hyjal-summit/anara-chillwind"
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/anara-chillwind",
+          "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
         ],
         "confirmed": true,
         "confirmedBy": [
@@ -828,22 +832,24 @@
         "radius": 3,
         "length": null,
         "angle": null,
-        "duration": 3,
+        "duration": 3.5,
         "action": "dodge",
         "icon": "ability_druid_starfall",
-        "note": "landet ca. 3 s spaeter, 3 yd, ca. 3000.",
+        "note": "landet ca. 3,5 s spaeter (Hotfix 10.12.: +0,5 s), 3 yd; Schaden seit 11. und 16.12. um 35 % und 30 % gesenkt, widerstehbar.",
         "sources": [
           "https://talentsforever.com/raids/hyjal-summit/anara-chillwind",
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1286114",
           "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1286114",
           "https://www.foreverdb.net/data/spells/34.json",
-          "https://www.method.gg/wow-forever/raids/hyjal-summit/anara-chillwind"
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/anara-chillwind",
+          "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
         ],
         "confirmed": true,
         "confirmedBy": [
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1286114",
           "https://www.foreverdb.net/data/spells/34.json",
-          "https://www.method.gg/wow-forever/raids/hyjal-summit/anara-chillwind"
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/anara-chillwind",
+          "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
         ]
       },
       {
@@ -885,12 +891,13 @@
         "duration": 15,
         "action": "other",
         "icon": "ability_priest_cascade_shadow",
-        "note": "15 s Sog.",
+        "note": "15 s Sog, tickt jede Sekunde (Hotfix 16.12., vorher alle 0,5 s); seit 11.12. widerstehbar.",
         "sources": [
           "https://talentsforever.com/raids/hyjal-summit/anara-chillwind",
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1293989",
           "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1293989",
-          "https://www.foreverdb.net/data/spells/37.json"
+          "https://www.foreverdb.net/data/spells/37.json",
+          "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
         ],
         "confirmed": true,
         "confirmedBy": [
@@ -1065,13 +1072,14 @@
         "duration": null,
         "action": "other",
         "icon": "spell_nature_nullifypoison",
-        "note": "",
+        "note": "4 Spieler (Hotfix 16.12., vorher 5).",
         "sources": [
           "https://talentsforever.com/raids/hyjal-summit/elder-minderel",
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1288559",
           "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1288559",
           "https://www.foreverdb.net/data/spells/47.json",
-          "https://www.method.gg/wow-forever/raids/hyjal-summit/elder-minderel"
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/elder-minderel",
+          "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
         ],
         "confirmed": true,
         "confirmedBy": [
@@ -1213,13 +1221,14 @@
         "duration": null,
         "action": "tank",
         "icon": "ability_hunter_barbedshot",
-        "note": "",
+        "note": "5 Spieler (Hotfix 16.12., vorher 6).",
         "sources": [
           "https://talentsforever.com/raids/hyjal-summit/tracker-stillwind",
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1287976",
           "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1287976",
           "https://www.foreverdb.net/data/spells/40.json",
-          "https://www.method.gg/wow-forever/raids/hyjal-summit/tracker-stillwind"
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/tracker-stillwind",
+          "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
         ],
         "confirmed": true,
         "confirmedBy": [
@@ -1366,11 +1375,12 @@
         "duration": 5,
         "action": "run-out",
         "icon": "inv_helm_armor_fungarian_d_01_red",
-        "note": "Pilz unter jedem Spieler 5 s, ca. 3000 (wago 5).",
+        "note": "Pilz unter jedem Spieler 5 s, ca. 1200 (Hotfix 16.12.: -60 %, vorher ca. 3000), Schaden hoechstens alle 3 s (wago 5).",
         "sources": [
           "https://talentsforever.com/raids/hyjal-summit/ancient-of-decay",
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1315458",
-          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1315458"
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1315458",
+          "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
         ],
         "confirmed": true,
         "confirmedBy": [
@@ -1510,11 +1520,12 @@
         "duration": null,
         "action": "spread",
         "icon": "ability_creature_poison_01",
-        "note": "8 yd, 3 Spieler (Text; wago 100 = ungenau).",
+        "note": "8 yd, 3 Spieler (Text; wago 100 = ungenau); tickt alle 2 s (Hotfix 16.12., vorher 1,5 s).",
         "sources": [
           "https://talentsforever.com/raids/hyjal-summit/gharalis-the-abyssal",
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1298627",
-          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1298627"
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1298627",
+          "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
         ],
         "confirmed": false
       },
@@ -1728,22 +1739,24 @@
         "radius": null,
         "length": null,
         "angle": null,
-        "duration": null,
+        "duration": 15,
         "action": "other",
         "icon": "spell_shadow_shadowbolt",
-        "note": "trifft auch 2 Spieler nahe dem Tank.",
+        "note": "trifft auch 2 Spieler nahe dem Tank; haelt 15 s (Hotfix 16.12., vorher 25 s).",
         "sources": [
           "https://talentsforever.com/raids/hyjal-summit/kathris-the-haunted",
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269404",
           "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1269404",
           "https://www.foreverdb.net/data/spells/28.json",
-          "https://www.method.gg/wow-forever/raids/hyjal-summit/kathris-the-haunted"
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/kathris-the-haunted",
+          "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
         ],
         "confirmed": true,
         "confirmedBy": [
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269404",
           "https://www.foreverdb.net/data/spells/28.json",
-          "https://www.method.gg/wow-forever/raids/hyjal-summit/kathris-the-haunted"
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/kathris-the-haunted",
+          "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
         ]
       },
       {
@@ -1810,13 +1823,14 @@
         "duration": null,
         "action": "other",
         "icon": "spell_shadow_possession",
-        "note": "",
+        "note": "5 Spieler (Hotfix 16.12., vorher 7).",
         "sources": [
           "https://talentsforever.com/raids/hyjal-summit/kathris-the-haunted",
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1289435",
           "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1289435",
           "https://www.foreverdb.net/data/spells/27.json",
-          "https://www.method.gg/wow-forever/raids/hyjal-summit/kathris-the-haunted"
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/kathris-the-haunted",
+          "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
         ],
         "confirmed": true,
         "confirmedBy": [
@@ -1896,11 +1910,12 @@
         "duration": 30,
         "action": "run-out",
         "icon": "spell_nature_cyclone",
-        "note": "30 s, 50 % Verlangsamung. Id-Split 1289129.",
+        "note": "30 s; Verlangsamung seit Hotfix 16.12. halbiert (vorher 50 %), tickt alle 3 s, Schaden -40 %. Id-Split 1289129.",
         "sources": [
           "https://talentsforever.com/raids/hyjal-summit/council-of-thorns",
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1289130",
-          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1289130"
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1289130",
+          "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
         ],
         "confirmed": false
       },
@@ -1916,13 +1931,14 @@
         "duration": null,
         "action": "dispel",
         "icon": "spell_nature_insectswarm",
-        "note": "10 Spieler.",
+        "note": "5 Spieler (Hotfix 16.12., vorher 10).",
         "sources": [
           "https://talentsforever.com/raids/hyjal-summit/council-of-thorns",
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1289133",
           "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1289133",
           "https://www.foreverdb.net/data/spells/45.json",
-          "https://www.method.gg/wow-forever/raids/hyjal-summit/council-of-thorns"
+          "https://www.method.gg/wow-forever/raids/hyjal-summit/council-of-thorns",
+          "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
         ],
         "confirmed": true,
         "confirmedBy": [
@@ -2236,12 +2252,13 @@
         "duration": null,
         "action": "other",
         "icon": "spell_nature_stranglevines",
-        "note": "",
+        "note": "Wirkzeit 25 s (Hotfix 16.12., vorher 20 s).",
         "sources": [
           "https://talentsforever.com/raids/hyjal-summit/nythus-the-dreambound",
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1331365",
           "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1331365",
-          "https://www.foreverdb.net/data/spells/37.json"
+          "https://www.foreverdb.net/data/spells/37.json",
+          "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
         ],
         "confirmed": true,
         "confirmedBy": [
@@ -3499,11 +3516,12 @@
         "duration": null,
         "action": "dodge",
         "icon": "spell_mage_nethertempest",
-        "note": "5 yd (Text).",
+        "note": "5 yd (Text); pulst seit Hotfix 16.12. 1,5 s spaeter.",
         "sources": [
           "https://talentsforever.com/raids/barrow-deeps/dellynar-songwood",
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1295651",
-          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1295651"
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1295651",
+          "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
         ],
         "confirmed": false
       },
@@ -3669,11 +3687,12 @@
         "duration": null,
         "action": "dodge",
         "icon": "ability_rogue_fanofknives",
-        "note": "wago 13.",
+        "note": "wago 13; Radius seit Hotfix 16.12. kleiner (neuer Wert unbekannt), kommt 5 s seltener.",
         "sources": [
           "https://talentsforever.com/raids/barrow-deeps/sonya-darkhallow",
           "https://nether.wowhead.com/forever-ptr/tooltip/spell/1292396",
-          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1292396"
+          "https://wago.tools/db2/SpellEffect?build=1.60.1.71427&spell=1292396",
+          "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
         ],
         "confirmed": false
       },

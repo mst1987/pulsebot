@@ -311,6 +311,9 @@ const WCL_ALIASES = new Map([
     ["Daakara", "Zul'jin"],
     ["Ravus & Darlissa", "Ravus and Darlissa"],
     ["Bandalar", "Bandalar, Summit Guardian"],
+    // Blizzard's hotfix notes and forever.warcraftlogs.com (3490) both write "Darkhallow"; the
+    // rule set keeps "Darkhollow" because stored raid plan boards are keyed by it.
+    ["Sonya Darkhallow", "Sonya Darkhollow"],
 ].map(([wcl, own]) => [normalizeBoss(wcl), normalizeBoss(own)]));
 
 /** A boss name folded onto the encounter it counts as (an opera boss → "Opera Event", a WCL name → ours). */
