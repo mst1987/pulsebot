@@ -24,18 +24,23 @@ const AREAS = ["raidplan", "raidprep", "gearfinder", "enchants", "phase", "logch
 const TBC_RAIDS = ["Karazhan", "Gruul's Lair", "Magtheridon's Lair", "Serpentshrine Cavern", "Tempest Keep", "The Eye",
     "Zul'Aman", "Hyjal Summit", "Black Temple", "Sunwell Plateau"];
 
-// Boss spellings the hotfix notes use that differ from our data (the 16 Dec
-// 2026 notes write "Sonya Darkhallow", forever.js "Sonya Darkhollow").
-const EXTRA_BOSS_NAMES = ["Sonya Darkhallow"];
-
 const TBC_CONTEXT = /burning crusade|\btbc\b|anniversary/i;
 const RAID_CATEGORY = /\braids?\b/i;
 const PREP_LABELS = /^(alchemy|cooking)$/i;
-const ENCHANT_LABELS = /^enchanting$/i;
+// Developer notes explain a change; the change itself is its own line.
+const DEV_NOTE = /^developers?'? notes?:/;
+// Crafting economy (reagents, recipes, prices, binding) is not raid preparation.
+const CRAFT_NOISE = /(?<![a-z])(?:requires?|required|reagents?|recipes?|formula|sells?|sell value|bind-on-pickup|craft(?:ed|ing)?)(?![a-z])/;
+// Under Alchemy/Cooking a line counts by its effect, not by the label alone.
+const PREP_EFFECT = /(?<![a-z])(?:lasts?|duration|well[- ]fed|buffs?)(?![a-z])/;
+const ENCHANT_NOISE = /(?<![a-z])(?:formula|disenchant\w*|bind-on-pickup)(?![a-z])/;
+const QUEST = /(?<![a-z])quests?(?![a-z])/;
+const QUEST_OR_ENEMY_CATEGORY = /^(?:quests?|enemies)$/i;
+const GHOST = /(?<![a-z])(?:ghost\w*|spirits?|teleport\w*|graveyards?|corpses?)(?![a-z])/;
 
 const GENERIC = {
     raidprep: ["elixirs?", "flasks?", "potions?", "consumables?", "weapon oils?", "sharpening stones?", "weightstones?", "food buffs?", "feasts?"],
-    gearfinder: ["gear", "item level", "set bonus(?:es)?", "loot tables?", "drop (?:rates?|chances?)", "weapon damage", "armor values?"],
+    gearfinder: ["gear rewards?", "item levels?", "set bonus(?:es)?", "loot tables?", "drop (?:rates?|chances?)", "armor values?"],
     enchants: ["enchants?", "enchanted", "enchantments?"],
     phase: ["phase \\d+", "next phase", "now open", "now available", "world bosses?"],
 };
@@ -76,10 +81,12 @@ function foreverRaidNames() {
     return names;
 }
 
+/** Bosses of the Forever rule set, with the spellings it already lists (finalBossNames, bossHints). */
 function foreverBossNames() {
-    const names = [...EXTRA_BOSS_NAMES];
+    const names = [];
     for (const inst of forever.instances || []) {
-        for (const boss of inst.bosses || []) names.push(...bossNames(typeof boss === "string" ? boss : boss.name));
+        const all = [...(inst.bosses || []), ...(inst.finalBossNames || []), ...(inst.bossHints || [])];
+        for (const boss of all) names.push(...bossNames(typeof boss === "string" ? boss : boss.name));
     }
     return names;
 }
@@ -123,28 +130,45 @@ function isTbcLine(line) {
 }
 
 /**
+ * Raid plan: a boss or raid in the headings, or a boss/ability named in a
+ * line under a raid category ("Dungeons and Raids") without a dungeon label.
+ * Quest lines and ghost/teleport lines without a boss reference stay out.
+ */
+function raidplanMatch(idx, line, text, quest) {
+    const labels = line.labels || [];
+    const heads = [line.category, ...labels].filter(Boolean).join(" | ");
+    const bossHeading = test(idx.bosses, heads);
+    const raidHeading = bossHeading || test(idx.raids, heads);
+    const raidCategory = RAID_CATEGORY.test(line.category || "") && (raidHeading || !labels.length);
+    const bossText = test(idx.bosses, text) || test(idx.abilities, text);
+    const ghost = GHOST.test(text) && !bossHeading && !bossText;
+    return { raidHeading, raidplan: (raidHeading || (raidCategory && bossText)) && !quest && !ghost };
+}
+
+/**
  * The areas a parsed hotfix line touches, in AREAS order; [] means "other".
  * `line` is a parser line ({ text, category, labels, game }).
  */
 function matchAreas(line) {
     const idx = buildIndex();
     const labels = line.labels || [];
-    const heads = [line.category, ...labels].filter(Boolean).join(" | ");
+    const text = normalize(line.text);
     const areas = new Set();
+    const tbc = isTbcLine(line);
+    if (DEV_NOTE.test(text)) return tbc ? ["tbc"] : [];
+    const quest = QUEST.test(text) || QUEST_OR_ENEMY_CATEGORY.test(line.category || "");
 
-    // Raid plan: a boss or raid in the headings, or a boss/ability named in a
-    // line under a raid category ("Dungeons and Raids").
-    const raidHeading = test(idx.bosses, heads) || test(idx.raids, heads);
-    const raidCategory = RAID_CATEGORY.test(line.category || "");
-    if (raidHeading || (raidCategory && (test(idx.bosses, line.text) || test(idx.abilities, line.text)))) areas.add("raidplan");
+    const { raidHeading, raidplan } = raidplanMatch(idx, line, text, quest);
+    if (raidplan) areas.add("raidplan");
 
-    if (test(idx.raidprep, line.text) || labels.some((l) => PREP_LABELS.test(l))) areas.add("raidprep");
-    if (test(idx.gearfinder, line.text)) areas.add("gearfinder");
-    if (test(idx.enchants, line.text) || [line.category, ...labels].some((l) => ENCHANT_LABELS.test(String(l || "")))) areas.add("enchants");
+    const prepLabel = labels.some((l) => PREP_LABELS.test(l));
+    if ((test(idx.raidprep, text) || (prepLabel && PREP_EFFECT.test(text))) && !CRAFT_NOISE.test(text) && !quest) areas.add("raidprep");
+    if (test(idx.gearfinder, text) && !quest) areas.add("gearfinder");
+    if (test(idx.enchants, text) && !ENCHANT_NOISE.test(text)) areas.add("enchants");
     if (test(idx.phase, line.text)) areas.add("phase");
     // Boss abilities often share a buff's name (Thorns, Insect Swarm): no log check under a raid heading.
     if (!raidHeading && test(idx.logcheck, line.text)) areas.add("logcheck");
-    if (isTbcLine(line)) areas.add("tbc");
+    if (tbc) areas.add("tbc");
     return AREAS.filter((a) => areas.has(a));
 }
 

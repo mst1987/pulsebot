@@ -6,6 +6,7 @@
 //
 //   forever-hotfixes  Blizzard's running Forever hotfix article (dated sections)
 //   classic-hotfixes  the Classic hotfix article, only the Burning Crusade part
+//                     (a page without any game heading answers with a warning)
 //   wowsims           latest release of wowsims/tbc-new against our generated version
 //   wowhead-bis       dateModified of the Wowhead healer BiS guides against our fetch date
 //   data-prs          open pull requests of this repo with the label "spieldaten"
@@ -96,7 +97,13 @@ async function fetchHotfixes(id) {
     const options = id === "classic-hotfixes" ? { gameHeadings: CLASSIC_GAME_HEADINGS } : {};
     const sections = parseHotfixes(html, options);
     if (!sections.length) throw new Error("Keine datierten Abschnitte gefunden (Seitenaufbau geändert?)");
-    return { id, url, kind: "hotfixes", sections };
+    const result = { id, url, kind: "hotfixes", sections };
+    // The Burning Crusade part is only found under a game heading; lines without
+    // any game heading mean the page no longer splits by game (or is another page).
+    if (options.gameHeadings && sections.some((s) => s.lines.length) && !sections.some((s) => s.lines.some((l) => l.game))) {
+        result.warning = "Artikel hat Einträge, aber keine Spiel-Überschrift erkannt: Burning-Crusade-Teil nicht prüfbar";
+    }
+    return result;
 }
 
 async function fetchWowsims() {
@@ -114,17 +121,11 @@ function dateModifiedOf(html) {
 
 /** Every guide on its own: an unreadable guide is `modified: null`, never an error of the source. */
 async function fetchWowhead() {
-    const guides = [];
-    for (const slug of WOWHEAD_GUIDES) {
+    const guides = await Promise.all(WOWHEAD_GUIDES.map(async (slug) => {
         const url = wowheadGuideUrl(slug);
-        let modified;
-        try {
-            modified = dateModifiedOf(await fetchHtml(url));
-        } catch {
-            modified = null;
-        }
-        guides.push({ slug, url, modified });
-    }
+        const modified = await fetchHtml(url).then(dateModifiedOf, () => null);
+        return { slug, url, modified };
+    }));
     return { id: "wowhead-bis", kind: "wowhead", url: SOURCE_URLS["wowhead-bis"], ours: String(wowheadBis.fetchedAt || ""), guides };
 }
 
@@ -151,17 +152,12 @@ function shortError(e) {
     return text.length > 160 ? `${text.slice(0, 159)}…` : text;
 }
 
-/** All sources one after the other; a failing one becomes `{ id, url, error }`. */
+/** All sources at once, answered in SOURCE_IDS order; a failing one becomes `{ id, url, error }`. */
 async function fetchAll() {
-    const out = [];
-    for (const id of SOURCE_IDS) {
-        try {
-            out.push(await FETCHERS[id]());
-        } catch (e) {
-            out.push({ id, url: SOURCE_URLS[id], error: shortError(e) });
-        }
-    }
-    return out;
+    const settled = await Promise.allSettled(SOURCE_IDS.map((id) => FETCHERS[id]()));
+    return settled.map((r, i) => (r.status === "fulfilled"
+        ? r.value
+        : { id: SOURCE_IDS[i], url: SOURCE_URLS[SOURCE_IDS[i]], error: shortError(r.reason) }));
 }
 
 module.exports = {

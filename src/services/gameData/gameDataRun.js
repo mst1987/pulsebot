@@ -32,6 +32,27 @@ class BusyError extends Error {
 const isoDay = (date) => DateTime.fromJSDate(date, { zone: "utc" }).toISODate();
 const daysBefore = (date, days) => isoDay(new Date(date.getTime() - days * 24 * 3600 * 1000));
 
+/**
+ * The raid-plan lines counted per instance and boss (the first two headings of a line, the category without
+ * any): `[{ raid, count, bosses: [{ boss, count }] }]`, the boss "" for lines under the instance itself. The
+ * Discord card shows these counts instead of single lines; the web page shows the lines.
+ */
+function raidGroups(lines) {
+    const raids = new Map();
+    for (const line of lines) {
+        const raid = (line.labels && line.labels[0]) || line.category || "";
+        const boss = (line.labels && line.labels[1]) || "";
+        if (!raids.has(raid)) raids.set(raid, new Map());
+        const bosses = raids.get(raid);
+        bosses.set(boss, (bosses.get(boss) || 0) + 1);
+    }
+    return [...raids].map(([raid, bosses]) => ({
+        raid,
+        count: [...bosses.values()].reduce((n, c) => n + c, 0),
+        bosses: [...bosses].map(([boss, count]) => ({ boss, count })),
+    }));
+}
+
 /** Lines of a new item grouped by area (AREAS order); lines without an area are only counted. */
 function groupLines(lines) {
     const byArea = new Map();
@@ -41,10 +62,35 @@ function groupLines(lines) {
         if (!areas.length) { otherCount += 1; continue; }
         for (const area of areas) {
             if (!byArea.has(area)) byArea.set(area, []);
-            byArea.get(area).push(line.display);
+            byArea.get(area).push(line);
         }
     }
-    return { areas: AREAS.filter((a) => byArea.has(a)).map((area) => ({ area, lines: byArea.get(area) })), otherCount };
+    const areas = AREAS.filter((a) => byArea.has(a)).map((area) => {
+        const matched = byArea.get(area);
+        const entry = { area, lines: matched.map((l) => l.display) };
+        if (area === "raidplan") entry.groups = raidGroups(matched);
+        return entry;
+    });
+    return { areas, otherCount };
+}
+
+/**
+ * Sections merged by date: Blizzard sometimes writes two blocks under the same
+ * date, and the seen state is kept per date - so their lines are one day, their
+ * hashes joined in page order.
+ */
+function sectionsByDate(list) {
+    const byDate = new Map();
+    for (const section of list) {
+        if (!section.date) continue;
+        const day = byDate.get(section.date);
+        if (!day) byDate.set(section.date, { ...section, lines: [...section.lines] });
+        else {
+            day.lines.push(...section.lines);
+            day.hash = `${day.hash}+${section.hash}`;
+        }
+    }
+    return [...byDate.values()];
 }
 
 /** Compares one hotfix source with its seen state. @returns {{ status, detail, items, seen }} */
@@ -57,8 +103,8 @@ function diffHotfixes(result, prevSeen, now) {
     const sections = {};
     const items = [];
     let newLines = 0;
-    for (const section of result.sections) {
-        if (!section.date || section.date < keepFrom) continue;
+    for (const section of sectionsByDate(result.sections)) {
+        if (section.date < keepFrom) continue;
         const lines = onlyTbc ? section.lines.filter(isTbcLine) : section.lines;
         const before = known[section.date];
         sections[section.date] = { hash: section.hash, lines: lines.map((l) => l.hash) };
@@ -121,6 +167,8 @@ function buildReport(results, seenBefore, { now, trigger }) {
         } else if (result.kind === "hotfixes") {
             const diff = diffHotfixes(result, seenBefore[result.id], now);
             Object.assign(entry, { status: diff.status, detail: diff.detail });
+            // The page could not be read as expected (no game heading): never a silent "ok".
+            if (result.warning && diff.status !== "changed") Object.assign(entry, { status: "unchecked", detail: result.warning });
             report.items.push(...diff.items);
             seen[result.id] = diff.seen;
         } else if (result.kind === "version") {
@@ -159,19 +207,48 @@ async function runGameDataCheck({ trigger = "manual", now = new Date(), fetchAll
         const results = await fetchAll();
         const data = store.readAll();
         const { report, seen } = buildReport(results, data.seen || {}, { now, trigger });
+        report.posted = false;
         store.writeAll({ seen, reports: [report, ...(data.reports || [])].slice(0, store.MAX_REPORTS), lastRun: report.at });
         const errors = report.sources.filter((s) => s.status === "error").map((s) => s.id);
         logger.info(`run (${trigger}): ${report.items.length} items, ${report.quiet ? "quiet" : "news"}${errors.length ? `, errors: ${errors.join(", ")}` : ""}`);
-        const send = post || require("./gameDataCard").postReport;
-        try {
-            await send(report);
-        } catch (e) {
-            logger.warn("posting the report failed:", (e && e.message) || e);
-        }
+        await sendReport(report, post);
         return report;
     } finally {
         running = false;
     }
 }
 
-module.exports = { runGameDataCheck, buildReport, isRunning, BusyError, FIRST_RUN_DAYS, KEEP_DAYS };
+/**
+ * Posts one report and keeps the outcome on it (and in the store): `posted` true when Discord took it, null
+ * without a channel (nothing to catch up on), false when posting failed - postPending tries that one again.
+ */
+async function sendReport(report, post) {
+    const send = post || require("./gameDataCard").postReport;
+    try {
+        report.posted = (await send(report)) ? true : null;
+    } catch (e) {
+        report.posted = false;
+        logger.warn("posting the report failed:", (e && e.message) || e);
+    }
+    store.setPosted(report.id, report.posted);
+    return report.posted;
+}
+
+/** How old an unposted report may be and still be posted late: a day's report, not last week's. */
+const CATCH_UP_MS = 24 * 3600 * 1000;
+
+/**
+ * Posts the newest report again when its post failed (`posted: false`) and it is younger than CATCH_UP_MS.
+ * Called by the job on every tick. @returns {Promise<boolean|null|undefined>} the new `posted`, undefined when nothing was due
+ */
+async function postPending({ now = new Date(), post = null } = {}) {
+    if (running) return undefined;
+    const latest = (store.readAll().reports || [])[0];
+    if (!latest || latest.posted !== false) return undefined;
+    const age = now.getTime() - new Date(latest.at).getTime();
+    if (!(age >= 0 && age < CATCH_UP_MS)) return undefined;
+    logger.info(`posting report ${latest.id} late`);
+    return sendReport(latest, post);
+}
+
+module.exports = { runGameDataCheck, postPending, buildReport, isRunning, BusyError, FIRST_RUN_DAYS, KEEP_DAYS, CATCH_UP_MS };

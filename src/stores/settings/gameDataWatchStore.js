@@ -21,9 +21,20 @@ const store = createJsonStore({
     },
 });
 
+/** Keeps whether report `id` reached Discord (true / null without a channel / false when posting failed). */
+function setPosted(id, posted) {
+    const data = store.read();
+    const report = data.reports.find((r) => r.id === id);
+    if (!report) return false;
+    report.posted = posted;
+    store.write(data);
+    return true;
+}
+
 module.exports = {
     MAX_REPORTS,
     readAll: () => store.read(),
     writeAll: (data) => store.write(data),
+    setPosted,
     useFile: (file) => store.useFile(file),
 };

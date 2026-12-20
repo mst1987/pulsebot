@@ -6,12 +6,12 @@
 // data/game-data-watch.json) lies before today's 07:00; if so and it is 07:00 or later, it runs. Like the backup jobs it
 // looks at the store, not at its own memory, so a restart neither runs it twice nor skips the day; a manual run after
 // 07:00 counts as the day's run. Only on the live instance (isLiveInstance) - a dev instance has "Jetzt prüfen" only.
-// Timers are unref'd.
+// Timers are unref'd. On the ticks in between it posts the newest report late if posting it failed (postPending).
 const { DateTime } = require("luxon");
 const { TIMEZONE } = require("../../config/timezone");
 const { isLiveInstance } = require("../../config/runMode");
 const store = require("../../stores/settings/gameDataWatchStore");
-const { runGameDataCheck } = require("./gameDataRun");
+const { runGameDataCheck, postPending } = require("./gameDataRun");
 const logger = require("../../logger").child("gameDataWatch");
 
 /** The time of day of the daily run, in TIMEZONE. */
@@ -55,7 +55,11 @@ async function tick() {
     running = true;
     try {
         const now = (options.now || Date.now)();
-        if (!isDue(now, store.readAll().lastRun)) return null;
+        if (!isDue(now, store.readAll().lastRun)) {
+            // A report whose post failed (Discord away, bot not logged in yet) is posted on a later tick.
+            await (options.postPending || postPending)({ now: new Date(now) });
+            return null;
+        }
         logger.info("daily game-data check starts");
         return await (options.run || runGameDataCheck)({ trigger: "schedule" });
     } catch (e) {
@@ -73,6 +77,7 @@ async function tick() {
  * @param {object} [o.env]          process.env
  * @param {Function} [o.now]        clock (ms)
  * @param {Function} [o.run]        instead of runGameDataCheck
+ * @param {Function} [o.postPending] instead of postPending
  * @param {number} [o.checkMs]      CHECK_MS
  * @param {number} [o.firstDelayMs] FIRST_DELAY_MS
  */

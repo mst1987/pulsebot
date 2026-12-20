@@ -67,11 +67,38 @@ describe("a known section changes", () => {
         const report = await runWith([hotfixes([fresh, grown])]);
         expect(report.items.map((i) => i.date)).toEqual(["2026-12-19", "2026-12-10"]);
         const changed = report.items[1];
-        expect(changed.areas).toEqual([{ area: "raidplan", lines: ["Ruination now deals less damage."] }]);
+        expect(changed.areas).toEqual([{
+            area: "raidplan",
+            lines: ["Ruination now deals less damage."],
+            groups: [{ raid: "Hyjal Summit", count: 1, bosses: [{ boss: "", count: 1 }] }],
+        }]);
         expect(changed.otherCount).toBe(0);
         expect(report.items[0].otherCount).toBe(1);
         expect(report.sources[0].status).toBe("changed");
         expect(store.readAll().seen["forever-hotfixes"].sections["2026-12-10"]).toEqual({ hash: "h2", lines: ["l1", "l2"] });
+    });
+
+    it("two sections with the same date are one: their lines are seen together", async () => {
+        const a = section("2026-12-10", [line("Lunar Mark hits 3 targets.", "l1")], "h1");
+        const b = section("2026-12-10", [line("Ruination now deals less damage.", "l2")], "h2");
+        const first = await runWith([hotfixes([a, b])]);
+        expect(first.items).toHaveLength(1);
+        expect(first.items[0].areas[0].lines).toEqual(["Lunar Mark hits 3 targets.", "Ruination now deals less damage."]);
+        expect(store.readAll().seen["forever-hotfixes"].sections["2026-12-10"]).toEqual({ hash: "h1+h2", lines: ["l1", "l2"] });
+        const again = await runWith([hotfixes([a, b])], { now: new Date("2026-12-21T06:00:00Z") });
+        expect(again.items).toEqual([]);
+    });
+
+    it("groups the raid plan per instance and boss", async () => {
+        const lines = [
+            line("Lunar Mark hits 3 targets.", "g1", { labels: ["Hyjal Summit", "Anara Chillwind"] }),
+            line("Lunar Mark cooldown increased.", "g2", { labels: ["Hyjal Summit", "Anara Chillwind"] }),
+            line("Ruination now deals less damage.", "g3", { labels: ["Hyjal Summit", "Sylvestris Dusksong"] }),
+        ];
+        const report = await runWith([hotfixes([section("2026-12-19", lines, "g")])]);
+        expect(report.items[0].areas[0].groups).toEqual([
+            { raid: "Hyjal Summit", count: 3, bosses: [{ boss: "Anara Chillwind", count: 2 }, { boss: "Sylvestris Dusksong", count: 1 }] },
+        ]);
     });
 
     it("new lines without any area are counted but keep the source ok", async () => {
@@ -107,6 +134,12 @@ describe("errors and other sources", () => {
         expect(store.readAll().seen["classic-hotfixes"].sections["2026-12-19"].lines).toEqual(["c1"]);
     });
 
+    it("a page with lines but no recognised game heading is unchecked, not ok", async () => {
+        const result = { ...hotfixes([section("2026-12-19", [line("Fixed a bug.", "w1", { category: "Classes", labels: [] })], "w")], "classic-hotfixes"), warning: "keine Spielüberschrift" };
+        const report = await runWith([result]);
+        expect(report.sources[0]).toMatchObject({ id: "classic-hotfixes", status: "unchecked", detail: "keine Spielüberschrift" });
+    });
+
     it("a new wowsims release is changed once, then ok; versions are always filled", async () => {
         const first = await runWith([wowsims("v0.0.130")]);
         expect(first.sources[0]).toMatchObject({ status: "changed", detail: "Neues Release v0.0.130 (wir: v0.0.126)" });
@@ -132,7 +165,7 @@ describe("store and post", () => {
         expect(data.reports).toHaveLength(30);
         expect(data.lastRun).toBe(new Date(NOW.getTime() + 31 * 60000).toISOString());
         expect(data.reports[0].at).toBe(data.lastRun);
-        expect(Object.keys(data.reports[0]).sort()).toEqual(["at", "id", "items", "openPrs", "quiet", "sources", "trigger", "versions"]);
+        expect(Object.keys(data.reports[0]).sort()).toEqual(["at", "id", "items", "openPrs", "posted", "quiet", "sources", "trigger", "versions"]);
         expect(data.reports[0]).toMatchObject({ id: "gd-20261220063100", trigger: "schedule" });
     });
 
@@ -141,6 +174,38 @@ describe("store and post", () => {
         const report = await runWith([prs()], { post });
         expect(post).toHaveBeenCalledWith(report);
         expect(store.readAll().reports[0].id).toBe(report.id);
+    });
+
+    it("keeps whether the post went out: true, null without a channel, false on an error", async () => {
+        expect((await runWith([prs()], { post: jest.fn().mockResolvedValue({ id: "m1" }) })).posted).toBe(true);
+        expect(store.readAll().reports[0].posted).toBe(true);
+        expect((await runWith([prs()], { post: jest.fn().mockResolvedValue(null) })).posted).toBeNull();
+        expect(store.readAll().reports[0].posted).toBeNull();
+        expect((await runWith([prs()], { post: jest.fn().mockRejectedValue(new Error("Missing Access")) })).posted).toBe(false);
+        expect(store.readAll().reports[0].posted).toBe(false);
+    });
+
+    it("postPending posts a failed report of the last 24 hours once more", async () => {
+        const report = await runWith([prs()], { post: jest.fn().mockRejectedValue(new Error("down")) });
+        const post = jest.fn().mockResolvedValue({ id: "m2" });
+        expect(await run.postPending({ now: new Date(NOW.getTime() + 10 * 60000), post })).toBe(true);
+        expect(post).toHaveBeenCalledWith(expect.objectContaining({ id: report.id }));
+        expect(store.readAll().reports[0].posted).toBe(true);
+        expect(await run.postPending({ now: new Date(NOW.getTime() + 20 * 60000), post })).toBeUndefined();
+        expect(post).toHaveBeenCalledTimes(1);
+    });
+
+    it("postPending leaves old, posted and channel-less reports alone", async () => {
+        const post = jest.fn().mockResolvedValue({ id: "m2" });
+        await runWith([prs()], { post: jest.fn().mockRejectedValue(new Error("down")) });
+        expect(await run.postPending({ now: new Date(NOW.getTime() + run.CATCH_UP_MS), post })).toBeUndefined();
+        await runWith([prs()], { post: jest.fn().mockResolvedValue(null) });
+        expect(await run.postPending({ now: NOW, post })).toBeUndefined();
+        await runWith([prs()], { post: jest.fn().mockResolvedValue({ id: "m1" }) });
+        expect(await run.postPending({ now: NOW, post })).toBeUndefined();
+        store.writeAll({ ...store.readAll(), reports: [{ id: "gd-old", at: NOW.toISOString(), sources: [], items: [] }] });
+        expect(await run.postPending({ now: NOW, post })).toBeUndefined();
+        expect(post).not.toHaveBeenCalled();
     });
 
     it("refuses a second run while one is going on", async () => {

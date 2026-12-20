@@ -31,4 +31,11 @@ describe("gameDataWatchStore", () => {
         expect(data.reports).toHaveLength(store.MAX_REPORTS);
         expect(data.reports[0].id).toBe("gd-0");
     });
+
+    it("marks a report as posted and answers false for an unknown id", () => {
+        store.writeAll({ seen: {}, reports: [{ id: "gd-1", posted: false }, { id: "gd-2", posted: false }], lastRun: null });
+        expect(store.setPosted("gd-2", true)).toBe(true);
+        expect(store.setPosted("gd-9", true)).toBe(false);
+        expect(store.readAll().reports.map((r) => r.posted)).toEqual([false, true]);
+    });
 });

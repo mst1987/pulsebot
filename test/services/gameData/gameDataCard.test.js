@@ -1,11 +1,12 @@
-// The daily Discord card of the game-data watch: per area the first three lines and "... und N weitere", the
-// sources with their state, "Keine neuen ..." on a quiet day, link buttons to the web page and the open data PRs,
-// and no post without a channel.
+// The daily Discord card of the game-data watch: the sources first with their state (a failed one in the title,
+// never cut off), per area the first three lines and "... und N weitere", the raid plan bundled per instance and
+// boss, Blizzard's text escaped, "Keine neuen ..." on a quiet day, link buttons to the web page and the open data
+// PRs, and no post without a channel.
 jest.mock("../../../src/stores/settings/configStore", () => ({ getConfig: jest.fn(() => ({ gameDataChannelId: "" })) }));
 jest.mock("../../../src/services/discord/discord", () => ({ postPayload: jest.fn(async () => ({ id: "m1" })) }));
 const { getConfig } = require("../../../src/stores/settings/configStore");
 const discord = require("../../../src/services/discord/discord");
-const { buildCard, postReport } = require("../../../src/services/gameData/gameDataCard");
+const { buildCard, postReport, AREA_LABELS, LINE_MAX } = require("../../../src/services/gameData/gameDataCard");
 const { asEmbed, cardTexts, cardButtons } = require("../../helpers/card");
 
 const BASE = "https://bot.example";
@@ -55,14 +56,63 @@ describe("buildCard", () => {
     it("shortens very long lines", () => {
         const long = "A".repeat(400);
         const text = cardTexts(buildCard(report({ quiet: false, items: [{ areas: [{ area: "gearfinder", lines: [long] }], otherCount: 0 }] }), { baseUrl: BASE })).join("\n");
-        expect(text).toContain(`- ${"A".repeat(219)}…`);
-        expect(text).not.toContain("A".repeat(221));
+        expect(text).toContain(`- ${"A".repeat(LINE_MAX - 1)}…`);
+        expect(text).not.toContain("A".repeat(LINE_MAX + 1));
     });
 
-    it("titles a day with errors and no news", () => {
+    it("names the failed source in the title of a day without news", () => {
         const payload = buildCard(report({ quiet: false, sources: [{ id: "classic-hotfixes", status: "error", detail: "timeout", url: "u" }] }), { baseUrl: BASE });
-        expect(asEmbed(payload).title).toBe("Spieldaten-Prüfung mit Fehlern");
+        expect(asEmbed(payload).title).toBe("Spieldaten-Prüfung: Quelle ausgefallen (Classic-Hotfixes (TBC))");
         expect(asEmbed(payload).text).toContain("Classic-Hotfixes (TBC): Fehler – timeout");
+    });
+
+    it("keeps a failed source in the card on a day with seven full areas", () => {
+        const areas = Object.keys(AREA_LABELS).map((area) => ({ area, lines: Array.from({ length: 30 }, (_, i) => `${area} change ${i} ${"x".repeat(300)}`) }));
+        const payload = buildCard(report({
+            quiet: false,
+            sources: [
+                { id: "forever-hotfixes", status: "changed", detail: "3 Abschnitte mit 210 neuen Zeilen", url: "u" },
+                { id: "classic-hotfixes", status: "error", detail: `HTTP 503 ${"y".repeat(500)}`, url: "u" },
+            ],
+            items: [{ source: "forever-hotfixes", date: "2026-12-18", areas, otherCount: 9 }],
+        }), { baseUrl: BASE });
+        const e = asEmbed(payload);
+        const text = cardTexts(payload).join("\n");
+        expect(e.title).toBe("Neue Spieldaten-Änderungen, Quelle ausgefallen (Classic-Hotfixes (TBC))");
+        expect(text).toContain("Classic-Hotfixes (TBC): Fehler – HTTP 503");
+        expect(text.indexOf("**Quellen**")).toBeLessThan(text.indexOf("**Raidplan**"));
+        for (const label of Object.values(AREA_LABELS)) expect(text).toContain(`**${label}** · 30 Treffer`);
+        expect(text.length).toBeLessThan(4000);
+    });
+
+    it("bundles the raid plan per instance and boss", () => {
+        const groups = [
+            { raid: "Hyjal Summit", count: 7, bosses: [{ boss: "Sylvestris", count: 3 }, { boss: "Anara Chillwind", count: 4 }] },
+            { raid: "Karazhan", count: 1, bosses: [{ boss: "", count: 1 }] },
+        ];
+        const more = [{ raid: "Hyjal Summit", count: 2, bosses: [{ boss: "Anara Chillwind", count: 2 }] }];
+        const lines = (n) => Array.from({ length: n }, (_, i) => `line ${i}`);
+        const text = cardTexts(buildCard(report({
+            quiet: false,
+            items: [
+                { areas: [{ area: "raidplan", lines: lines(8), groups }], otherCount: 0 },
+                { areas: [{ area: "raidplan", lines: lines(2), groups: more }], otherCount: 0 },
+            ],
+        }), { baseUrl: BASE })).join("\n");
+        expect(text).toContain("**Raidplan** · 10 Treffer\n- Hyjal Summit: Anara Chillwind 6, Sylvestris 3\n- Karazhan: allgemein 1");
+        expect(text).not.toContain("line 0");
+    });
+
+    it("escapes Discord markdown in Blizzard's text", () => {
+        const text = cardTexts(buildCard(report({
+            quiet: false,
+            sources: [{ id: "forever-hotfixes", status: "error", detail: "bad *html*", url: "u" }],
+            items: [{ areas: [{ area: "raidprep", lines: ["Flask_of_Fortification now *stacks*", "# Heading", "[x](https://evil.example)"] }], otherCount: 0 }],
+        }), { baseUrl: BASE })).join("\n");
+        expect(text).toContain("- Flask\\_of\\_Fortification now \\*stacks\\*");
+        expect(text).toContain("bad \\*html\\*");
+        expect(text).toContain("- \\# Heading");
+        expect(text).toContain("- \\[x](https://evil.example)");
     });
 
     it("leaves out the web button without a public URL and PR buttons without an https link", () => {

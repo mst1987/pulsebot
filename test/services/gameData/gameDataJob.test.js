@@ -67,6 +67,17 @@ describe("start and tick", () => {
         expect(run).toHaveBeenCalledTimes(1);
     });
 
+    it("posts a pending report on a tick that is not due, and survives a failing post", async () => {
+        store.writeAll({ seen: {}, reports: [], lastRun: iso("2026-12-20T07:05") });
+        const run = jest.fn();
+        const postPending = jest.fn(async () => true);
+        expect(await job._tickForTests({ now: () => at("2026-12-20T09:00"), run, postPending })).toBeNull();
+        expect(postPending).toHaveBeenCalledWith({ now: new Date(at("2026-12-20T09:00")) });
+        expect(run).not.toHaveBeenCalled();
+        const failing = jest.fn().mockRejectedValue(new Error("discord away"));
+        expect(await job._tickForTests({ now: () => at("2026-12-20T09:10"), run, postPending: failing })).toBeNull();
+    });
+
     it("skips quietly while a manual run is busy and survives a failing run", async () => {
         const busy = Object.assign(new Error("busy"), { code: "busy" });
         expect(await job._tickForTests({ now: () => at("2026-12-20T07:10"), run: jest.fn().mockRejectedValue(busy) })).toBeNull();

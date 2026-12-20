@@ -90,6 +90,38 @@ describe("fetchAll", () => {
         const results = await sources.fetchAll();
         expect(results[4].error).toBe("Unerwartete Antwort von GitHub");
     });
+
+    it("asks every source at once and keeps the order of SOURCE_IDS", async () => {
+        let open;
+        const gate = new Promise((resolve) => { open = resolve; });
+        route(happy);
+        const answer = transport.getMockImplementation();
+        transport.mockImplementation((config) => gate.then(() => answer(config)));
+        const pending = sources.fetchAll();
+        await new Promise((resolve) => setImmediate(resolve));
+        // 2 hotfix pages + wowsims + 4 Wowhead guides + PRs, all asked before any answer came back
+        expect(transport).toHaveBeenCalledTimes(8);
+        open();
+        expect((await pending).map((r) => r.id)).toEqual(sources.SOURCE_IDS);
+    });
+
+    it("warns when the Classic page has entries but no game heading (real page, trimmed)", async () => {
+        const classic = fs.readFileSync(path.join(__dirname, "../../fixtures/gameData/classic-hotfixes.html"), "utf8");
+        route({ ...happy, "news/24315749": reply(200, classic) });
+        const results = await sources.fetchAll();
+        const result = results[1];
+        expect(result.id).toBe("classic-hotfixes");
+        expect(result.sections.map((s) => s.date)).toEqual(["2026-12-15", "2026-12-11"]);
+        expect(result.sections.every((s) => s.lines.length && s.lines.every((l) => !l.game))).toBe(true);
+        expect(result.warning).toMatch(/keine Spiel-Überschrift erkannt/);
+    });
+
+    it("has no warning when the Classic page names a game", async () => {
+        route(happy);
+        const results = await sources.fetchAll();
+        expect(results[1].warning).toBeUndefined();
+        expect(results[0].warning).toBeUndefined();
+    });
 });
 
 describe("dateModifiedOf", () => {
