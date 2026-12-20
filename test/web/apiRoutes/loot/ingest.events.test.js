@@ -31,11 +31,16 @@ jest.mock("../../../../src/services/discord/discord", () => ({
     resolveUserNames: jest.fn(async () => ({})),
     listGuilds: jest.fn(() => []),
 }));
+jest.mock("../../../../src/stores/events/eventStore", () => ({
+    ...jest.requireActual("../../../../src/stores/events/eventStore"),
+    listEvents: jest.fn(() => []),
+}));
 
 const { verifyToken, touchToken } = require("../../../../src/stores/loot/ingestTokenStore");
 const { loadEventGroups } = require("../../../../src/services/events/raidEventGroups");
 const { serversOfToken } = require("../../../../src/services/discord/servers/ingestServers");
 const { resolveUserNames } = require("../../../../src/services/discord/discord");
+const eventStore = require("../../../../src/stores/events/eventStore");
 const { handle } = require("../../../../src/web/http/apiRouter");
 
 const PATH = "/api/ingest/events";
@@ -43,10 +48,10 @@ const HOUR = 3600;
 const DAY = 86400;
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-async function request(authorization = "Bearer ehl_good") {
-    const req = jsonRequest("GET", PATH, undefined, authorization ? { authorization } : {});
+async function request(authorization = "Bearer ehl_good", query = "") {
+    const req = jsonRequest("GET", PATH + query, undefined, authorization ? { authorization } : {});
     const res = mockRes();
-    await handle(PATH, req, res);
+    await handle(PATH, req, res, new URL(PATH + query, "http://localhost"));
     return res;
 }
 
@@ -60,6 +65,7 @@ beforeEach(() => {
     verifyToken.mockReturnValue({ id: "t1", name: "Raidlead-PC" });
     loadEventGroups.mockImplementation(async () => ({ groups: [] }));
     resolveUserNames.mockImplementation(async () => ({}));
+    eventStore.listEvents.mockImplementation(() => []);
 });
 
 describe("GET /api/ingest/events auth", () => {
@@ -211,6 +217,130 @@ describe("GET /api/ingest/events payload", () => {
         expect(ev).toMatchObject({ id: "rh-1234", title: "SSC", endTime: null, cancelled: false, url: "" });
     });
 
+    describe("setup invites", () => {
+        const slot = (userId, character, classId) => ({ userId, character, classId, spec: "", role: "" });
+        const approved = (groups, bench = []) => ({ approved: { groups, bench } });
+        // A raid group of two raids: the first led by lead1, the second by lead2. Size 10 = groups 1-2 are invited.
+        const first = {
+            id: "eh-za", guildId: "gFirst", raidGroupId: "eh-za", raidGroupIndex: 1, leaderId: "lead1", size: 10,
+            setup: approved([
+                { index: 1, slots: [slot("lead1", "Lead Eins", "Paladin"), slot("a", "Devi Res", "Mage"),
+                    slot("b", "Bors Eisen", "Warrior"), slot("d", "Dora Fremd", "Hunter")] },
+                { index: 3, slots: [slot("c", "Spaet Rein", "Priest")] },
+            ], [slot("z", "Zed Bank", "Rogue")]),
+        };
+        const second = {
+            id: "eh-zb", guildId: "gFirst", raidGroupId: "eh-za", raidGroupIndex: 2, leaderId: "lead2", size: 10,
+            setup: approved([{ index: 1, slots: [slot("x", "Xan Tor", "DK")] }]),
+        };
+        const single = {
+            id: "eh-kara", guildId: "gFirst", leaderId: "lead1", size: 10,
+            setup: approved([{ index: 1, slots: [slot("a", "Devi Res", "Mage")] }]),
+        };
+        let stored;
+        // Further raids of a raid group are their own rows and carry the first raid's signups.
+        const groupSignUps = [
+            { userId: "lead1", className: "Paladin" }, { userId: "a", className: "Mage" },
+            { userId: "b", className: "Absence", status: "absence" }, { userId: "c", className: "Priest" },
+            { userId: "x", className: "DK" }, { userId: "z", className: "Rogue" },
+        ];
+        const rows = (start, siblingStatus = "") => [
+            { id: "eh-za", source: "eventhelper", title: "ZA", startTime: start, leaderId: "lead1",
+                raidGroupId: "eh-za", signUps: groupSignUps },
+            { id: "eh-zb", source: "eventhelper", title: "ZA", startTime: start, leaderId: "lead2",
+                raidGroupId: "eh-za", status: siblingStatus, signUps: groupSignUps },
+            { id: "eh-kara", source: "eventhelper", title: "Kara", startTime: start + HOUR, leaderId: "lead1",
+                signUps: [{ userId: "a", className: "Mage" }] },
+            { id: "eh-nosetup", source: "eventhelper", title: "Gruul", startTime: start + 2 * HOUR, leaderId: "lead1" },
+            { id: "77", title: "RH", startTime: start + 3 * HOUR, leaderId: "lead1", signUps: [] },
+        ];
+
+        beforeEach(() => {
+            stored = [first, second, single];
+            eventStore.listEvents.mockImplementation((guildId, opts = {}) => stored.filter((e) => !opts.where || opts.where(e)));
+            serveEvents(rows(nowSeconds() + DAY));
+        });
+
+        const asOwner = (ownerId) => {
+            verifyToken.mockReturnValue({ id: "p1", name: "Laptop", ownerId, guildId: "" });
+            serversOfToken.mockResolvedValueOnce(["gFirst"]);
+        };
+        const V2 = "?v=2";
+        const invitesById = async (query = V2) =>
+            Object.fromEntries(json(await request("Bearer ehl_good", query)).data.events.map((e) => [e.id, e.invites]));
+
+        it("stays version 1 without invites when the reader does not ask for v2", async () => {
+            asOwner("lead1");
+            const data = json(await request()).data;
+            expect(data.version).toBe(1);
+            expect(data.events).toHaveLength(5);
+            expect(data.events.some((e) => "invites" in e)).toBe(false);
+            expect(eventStore.listEvents).not.toHaveBeenCalled();
+        });
+
+        it("answers version 2 when the reader asks for it", async () => {
+            asOwner("lead1");
+            expect(json(await request("Bearer ehl_good", V2)).data.version).toBe(2);
+        });
+
+        it("gives the leader their raid's signed-up setup, without own char, bench, absences or uninvited groups", async () => {
+            asOwner("lead1");
+            const invites = await invitesById();
+            expect(invites["eh-za"]).toEqual({ group: "Raid 1", chars: [{ name: "Devi Res", class: "MAGE" }] });
+            expect(invites["eh-zb"]).toBeUndefined();
+            expect(invites["eh-kara"]).toEqual({ group: "", chars: [{ name: "Devi Res", class: "MAGE" }] });
+            expect(invites["eh-nosetup"]).toBeUndefined();
+            expect(invites["rh-77"]).toBeUndefined();
+        });
+
+        it("puts the second raid's list on its own row for its leader", async () => {
+            asOwner("lead2");
+            const invites = await invitesById();
+            expect(invites["eh-zb"]).toEqual({ group: "Raid 2", chars: [{ name: "Xan Tor", class: "DEATHKNIGHT" }] });
+            expect(invites["eh-za"]).toBeUndefined();
+            expect(invites["eh-kara"]).toBeUndefined();
+        });
+
+        it("reads only the raids the owner leads", async () => {
+            asOwner("lead2");
+            await invitesById();
+            const where = eventStore.listEvents.mock.calls[0][1].where;
+            expect(stored.filter(where).map((e) => e.id)).toEqual(["eh-zb"]);
+        });
+
+        it("hands nothing out for a cancelled further raid", async () => {
+            serveEvents(rows(nowSeconds() + DAY, "cancelled"));
+            stored = [first, { ...second, status: "cancelled" }, single];
+            asOwner("lead2");
+            const invites = await invitesById();
+            expect(Object.values(invites).every((v) => v === undefined)).toBe(true);
+        });
+
+        it("gives another personal key nothing and does not read the setups", async () => {
+            asOwner("someone");
+            const events = json(await request("Bearer ehl_good", V2)).data.events;
+            expect(events).toHaveLength(5);
+            expect(events.some((e) => "invites" in e)).toBe(false);
+            expect(eventStore.listEvents).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ["a server key", { id: "t1", name: "Raidlead-PC", guildId: "gFirst" }],
+            ["an old key", { id: "t1", name: "Raidlead-PC" }],
+        ])("gives %s nothing and does not read the setups", async (_, token) => {
+            verifyToken.mockReturnValue(token);
+            const events = json(await request("Bearer ehl_good", V2)).data.events;
+            expect(events).toHaveLength(5);
+            expect(events.some((e) => "invites" in e)).toBe(false);
+            expect(eventStore.listEvents).not.toHaveBeenCalled();
+        });
+
+        it("never ships a user id", async () => {
+            asOwner("lead1");
+            const body = JSON.stringify(json(await request("Bearer ehl_good", V2)).data);
+            for (const id of ["lead1", "\"a\"", "\"b\"", "\"z\""]) expect(body).not.toContain(id);
+        });
+    });
     it("still answers when the leader names cannot be fetched", async () => {
         resolveUserNames.mockImplementation(async () => { throw new Error("discord down"); });
         serveEvents([{ id: "eh-x", source: "eventhelper", title: "BT", startTime: nowSeconds() + DAY, leaderId: "u9" }]);
