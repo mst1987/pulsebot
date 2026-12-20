@@ -1,10 +1,10 @@
-// web/loot/eventsSync.js — the "eventhelper-events" v2 payload the sync tool
-// writes into EventsData.lua for the in-game calendar. Pure, so the mapping is
-// read against plain object literals; the route itself is driven in
-// test/web/apiRoutes/loot/ingest.events.test.js.
+// web/loot/eventsSync.js — the "eventhelper-events" payload (version 1, version 2
+// with `invites` on request) the sync tool writes into EventsData.lua for the
+// in-game calendar. Pure, so the mapping is read against plain object literals;
+// the route itself is driven in test/web/apiRoutes/loot/ingest.events.test.js.
 const {
     eventsSyncPayload, setupInvites, classTokenOf, plainTitle, syncEventId, activeSignups, isCancelled, categoryOf, inWindow,
-    FORMAT, VERSION, PAST_SECONDS, AHEAD_SECONDS,
+    FORMAT, VERSION, INVITES_VERSION, PAST_SECONDS, AHEAD_SECONDS,
 } = require("../../../src/web/loot/eventsSync");
 
 const NOW_MS = Date.UTC(2026, 11, 20, 18, 0, 0);
@@ -98,7 +98,8 @@ describe("eventsSync", () => {
             const out = eventsSyncPayload([], lookups);
             expect(out).toEqual({ format: FORMAT, version: VERSION, generatedAt: "2026-12-20T18:00:00.000Z", events: [] });
             expect(FORMAT).toBe("eventhelper-events");
-            expect(VERSION).toBe(2);
+            expect(VERSION).toBe(1);
+            expect(INVITES_VERSION).toBe(2);
         });
 
         it("maps an own event field by field", () => {
@@ -177,7 +178,7 @@ describe("eventsSync", () => {
             [{ classId: "Mage" }, "MAGE"],
             [{ classId: "DK" }, "DEATHKNIGHT"],
             [{ classId: "", spec: "Druid-Guardian" }, "DRUID"],
-            [{ classId: "Monk" }, ""],
+            [{ classId: "", spec: "DK-Blood" }, "DEATHKNIGHT"],
             [{}, ""],
             [null, ""],
         ])("maps %j to %s", (slot, token) => {
@@ -197,8 +198,15 @@ describe("eventsSync", () => {
             ...over,
         });
 
+        // the row with an active signup for every slot raider
+        const ev = (over = {}) => own({
+            leaderId: "lead1",
+            signUps: ["a", "b", "c", "z", "x", "lead1"].map((userId) => ({ userId, specName: "Fire", status: "signed" })),
+            ...over,
+        });
+
         it("lists the leader's approved setup in group order, without the bench", () => {
-            expect(setupInvites(own(), [raid()], { ownerId: "lead1" })).toEqual({
+            expect(setupInvites(ev(), raid(), { ownerId: "lead1" })).toEqual({
                 group: "",
                 chars: [
                     { name: "Devi Res", class: "MAGE" },
@@ -208,72 +216,114 @@ describe("eventsSync", () => {
             });
         });
 
-        it("answers null for anyone but the leader, without owner and without raids", () => {
-            expect(setupInvites(own(), [raid()], { ownerId: "other" })).toBeNull();
-            expect(setupInvites(own(), [raid()], { ownerId: "" })).toBeNull();
-            expect(setupInvites(own(), [], { ownerId: "lead1" })).toBeNull();
-            expect(setupInvites(own(), null, { ownerId: "lead1" })).toBeNull();
+        it("answers null for anyone but the raid's leader, without owner and without the raid", () => {
+            expect(setupInvites(ev(), raid(), { ownerId: "other" })).toBeNull();
+            expect(setupInvites(ev(), raid(), { ownerId: "" })).toBeNull();
+            expect(setupInvites(ev(), null, { ownerId: "lead1" })).toBeNull();
+        });
+
+        it("answers null for a cancelled raid", () => {
+            expect(setupInvites(ev(), raid({ status: "cancelled" }), { ownerId: "lead1" })).toBeNull();
         });
 
         it("answers null without an approved setup (a draft is never handed out)", () => {
-            expect(setupInvites(own(), [raid({ setup: null })], { ownerId: "lead1" })).toBeNull();
-            expect(setupInvites(own(), [raid({ setup: { groups: [{ index: 1, slots: [slot("a", "Devi Res")] }] } })], { ownerId: "lead1" })).toBeNull();
-            expect(setupInvites(own(), [raid({ setup: approved([]) })], { ownerId: "lead1" })).toBeNull();
+            expect(setupInvites(ev(), raid({ setup: null }), { ownerId: "lead1" })).toBeNull();
+            expect(setupInvites(ev(), raid({ setup: { groups: [{ index: 1, slots: [slot("a", "Devi Res")] }] } }), { ownerId: "lead1" })).toBeNull();
+            expect(setupInvites(ev(), raid({ setup: approved([]) }), { ownerId: "lead1" })).toBeNull();
         });
 
-        it("leaves out signed-off raiders, empty names and doubles", () => {
-            const ev = own({ signUps: [{ userId: "b", status: "absence", className: "Absence" }, { userId: "a", status: "signed" }] });
-            const r = raid({ setup: approved([{ index: 1, slots: [slot("a", "Devi Res"), slot("b", "Bors Eisen"), slot("d", ""), slot("e", "devi res")] }]) });
-            expect(setupInvites(ev, [r], { ownerId: "lead1" }).chars).toEqual([{ name: "Devi Res", class: "MAGE" }]);
+        it("keeps only raiders with an active signup, without empty names and doubles", () => {
+            const row1 = own({ signUps: [{ userId: "b", status: "absence", className: "Absence" }, { userId: "a", status: "signed" }, { userId: "e", status: "signed" }] });
+            const r = raid({
+                setup: approved([{ index: 1, slots: [slot("a", "Devi Res"), slot("b", "Bors Eisen"), slot("d", "Dana Weg"), slot("e", ""), slot("e", "devi res"), slot("", "Ohne Konto")] }]),
+            });
+            expect(setupInvites(row1, r, { ownerId: "lead1" }).chars).toEqual([{ name: "Devi Res", class: "MAGE" }]);
+        });
+
+        it("leaves out the leader's own characters (the calendar event has its creator)", () => {
+            const r = raid({ setup: approved([{ index: 1, slots: [slot("lead1", "Lea Lead", "Paladin"), slot("a", "Devi Res")] }]) });
+            expect(setupInvites(ev(), r, { ownerId: "lead1" }).chars).toEqual([{ name: "Devi Res", class: "MAGE" }]);
+            const onlyLeader = raid({ setup: approved([{ index: 1, slots: [slot("lead1", "Lea Lead", "Paladin")] }]) });
+            expect(setupInvites(ev(), onlyLeader, { ownerId: "lead1" })).toBeNull();
         });
 
         it("keeps to the invited groups", () => {
-            const out = setupInvites(own(), [raid()], { ownerId: "lead1", groupsOf: () => 1 });
+            const out = setupInvites(ev(), raid(), { ownerId: "lead1", groupsOf: () => 1 });
             expect(out.chars.map((c) => c.name)).toEqual(["Devi Res", "Bors Eisen"]);
-            const failing = setupInvites(own(), [raid()], { ownerId: "lead1", groupsOf: () => { throw new Error("x"); } });
+            const failing = setupInvites(ev(), raid(), { ownerId: "lead1", groupsOf: () => { throw new Error("x"); } });
             expect(failing.chars).toHaveLength(3);
         });
 
-        it("gives each leader of a raid group only their own raid", () => {
-            const first = raid({ raidGroupId: "eh-abc", raidGroupIndex: 1 });
+        it("names the raid's place in its raid group", () => {
+            expect(setupInvites(ev(), raid({ raidGroupId: "eh-abc", raidGroupIndex: 1 }), { ownerId: "lead1" }).group).toBe("Raid 1");
             const second = raid({
                 id: "eh-def", raidGroupId: "eh-abc", raidGroupIndex: 2, leaderId: "lead2",
                 setup: approved([{ index: 1, slots: [slot("x", "Xan Tor", "DK")] }]),
             });
-            expect(setupInvites(own(), [first, second], { ownerId: "lead1" }).group).toBe("Raid 1");
-            expect(setupInvites(own(), [first, second], { ownerId: "lead2" })).toEqual({
+            expect(setupInvites(ev(), second, { ownerId: "lead2" })).toEqual({
                 group: "Raid 2",
                 chars: [{ name: "Xan Tor", class: "DEATHKNIGHT" }],
             });
-            expect(setupInvites(own(), [second, first], { ownerId: "lead9" })).toBeNull();
-        });
-
-        it("takes the lowest raid when one leader leads two", () => {
-            const first = raid({ raidGroupId: "eh-abc", raidGroupIndex: 1 });
-            const second = raid({ id: "eh-def", raidGroupId: "eh-abc", raidGroupIndex: 2, setup: approved([{ index: 1, slots: [slot("x", "Xan Tor")] }]) });
-            expect(setupInvites(own(), [second, first], { ownerId: "lead1" }).group).toBe("Raid 1");
         });
     });
 
     describe("eventsSyncPayload invites", () => {
-        const setupRaid = { id: "eh-abc", leaderId: "u1", setup: { approved: { groups: [{ index: 1, slots: [{ userId: "a", character: "Devi Res", classId: "Mage" }] }], bench: [] } } };
-        const base = { now: NOW_MS, raidsOf: (ev) => (ev.id === "eh-abc" ? [setupRaid] : []) };
+        const slotA = { userId: "a", character: "Devi Res", classId: "Mage" };
+        const slotX = { userId: "x", character: "Xan Tor", classId: "Rogue" };
+        const setupOf = (s) => ({ approved: { groups: [{ index: 1, slots: [s] }], bench: [] } });
+        const signUps = [{ userId: "a", specName: "Fire", status: "signed" }, { userId: "x", specName: "Combat", status: "signed" }];
+        // the reviewer's case: a raid group whose further raid is a row of its own
+        const stored = {
+            p: { id: "p", raidGroupId: "p", raidGroupIndex: 1, leaderId: "lead1", status: "active", setup: setupOf(slotA) },
+            s: { id: "s", raidGroupId: "p", raidGroupIndex: 2, leaderId: "lead2", status: "active", setup: setupOf(slotX) },
+        };
+        const groupRow = (raid, over = {}) => row(own({ id: raid.id, leaderId: raid.leaderId, raidGroupId: raid.raidGroupId, status: raid.status, signUps, ...over }));
+        const base = (rows) => ({ now: NOW_MS, version: 2, raidOf: (ev) => rows[ev.id] || null });
 
-        it("adds invites for the owner's own raid only", () => {
-            const { events } = eventsSyncPayload([row(own()), row(rh())], { ...base, ownerId: "u1" });
-            expect(events.find((e) => e.id === "eh-abc").invites).toEqual({ group: "", chars: [{ name: "Devi Res", class: "MAGE" }] });
-            expect(events.find((e) => e.id === "rh-1234567890")).not.toHaveProperty("invites");
+        it("answers version 1 without invites unless version 2 is asked for", () => {
+            const found = [groupRow(stored.p)];
+            const v1 = eventsSyncPayload(found, { ...base(stored), version: undefined, ownerId: "lead1" });
+            expect(v1.version).toBe(1);
+            expect(v1.events[0]).not.toHaveProperty("invites");
+            expect(eventsSyncPayload(found, { ...base(stored), version: 1, ownerId: "lead1" }).events[0]).not.toHaveProperty("invites");
+            const v2 = eventsSyncPayload(found, { ...base(stored), ownerId: "lead1" });
+            expect(v2.version).toBe(INVITES_VERSION);
+            expect(v2.events[0].invites).toEqual({ group: "Raid 1", chars: [{ name: "Devi Res", class: "MAGE" }] });
         });
 
-        it("leaves the field out without owner, for another owner, for a cancelled raid or a failing lookup", () => {
+        it("puts each raid's list on its own row", () => {
+            const found = [groupRow(stored.p), groupRow(stored.s)];
+            const byId = (out) => Object.fromEntries(out.events.map((e) => [e.id, e.invites]));
+            expect(byId(eventsSyncPayload(found, { ...base(stored), ownerId: "lead2" }))).toEqual({
+                p: undefined,
+                s: { group: "Raid 2", chars: [{ name: "Xan Tor", class: "ROGUE" }] },
+            });
+            const both = { p: stored.p, s: { ...stored.s, leaderId: "lead1" } };
+            const twice = byId(eventsSyncPayload([groupRow(both.p), groupRow(both.s)], { ...base(both), ownerId: "lead1" }));
+            expect([twice.p.group, twice.s.group]).toEqual(["Raid 1", "Raid 2"]);
+        });
+
+        it("hands nothing out for a cancelled further raid, not even on the first raid's row", () => {
+            const cancelled = { ...stored, s: { ...stored.s, status: "cancelled" } };
+            const out = eventsSyncPayload([groupRow(cancelled.p), groupRow(cancelled.s)], { ...base(cancelled), ownerId: "lead2" });
+            for (const e of out.events) expect(e).not.toHaveProperty("invites");
+        });
+
+        it("leaves the field out without owner, for another owner, for a Raid-Helper event or a failing lookup", () => {
+            const rows = { "eh-abc": { ...stored.p, id: "eh-abc", raidGroupId: "", leaderId: "u1" } };
+            const ownRow = row(own({ signUps }));
             const cases = [
-                eventsSyncPayload([row(own())], base),
-                eventsSyncPayload([row(own())], { ...base, ownerId: "u2" }),
-                eventsSyncPayload([row(own({ status: "cancelled" }))], { ...base, ownerId: "u1" }),
-                eventsSyncPayload([row(own())], { ...base, ownerId: "u1", raidsOf: () => { throw new Error("x"); } }),
-                eventsSyncPayload([row(own())], { now: NOW_MS, ownerId: "u1" }),
+                eventsSyncPayload([ownRow], base(rows)),
+                eventsSyncPayload([ownRow], { ...base(rows), ownerId: "u2" }),
+                eventsSyncPayload([row(own({ signUps, status: "cancelled" }))], { ...base(rows), ownerId: "u1" }),
+                eventsSyncPayload([ownRow], { ...base(rows), ownerId: "u1", raidOf: () => { throw new Error("x"); } }),
+                eventsSyncPayload([ownRow], { now: NOW_MS, version: 2, ownerId: "u1" }),
+                eventsSyncPayload([row(rh({ leaderId: "u1" }))], { ...base(rows), ownerId: "u1" }),
             ];
             for (const { events } of cases) expect(events[0]).not.toHaveProperty("invites");
+            expect(eventsSyncPayload([ownRow], { ...base(rows), ownerId: "u1" }).events[0].invites).toEqual({
+                group: "", chars: [{ name: "Devi Res", class: "MAGE" }],
+            });
         });
     });
 });

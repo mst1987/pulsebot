@@ -41,10 +41,9 @@ const { queueItemEmojiSync } = require("../../../services/guildbank/itemEmojis")
 const { GuildBankParseError } = require("../../../utils/guildbank/guildBankScan");
 const { handoutList, reportHandouts, HandoutReportError } = require("../../../services/guildbank/handouts");
 const { advanceWaitlist } = require("../../../services/signups/guildBank");
-const { eventsSyncPayload, inWindow } = require("../../loot/eventsSync");
+const { eventsSyncPayload, inWindow, INVITES_VERSION } = require("../../loot/eventsSync");
 const { publicEventUrl } = require("../../../services/events/icsFeed");
 const eventStore = require("../../../stores/events/eventStore");
-const { raidGroupIdOf } = require("../../../utils/raidGroup");
 const { inviteGroupsOf } = require("../../../services/setup/inviteCall");
 
 // How long GET /api/ingest/events waits for Discord to name the raid leaders.
@@ -464,7 +463,7 @@ async function leaderNamesOf(found) {
  * from 6 h ago to 28 days ahead, soonest first, cancelled raids flagged
  * (web/loot/eventsSync.js, docs/loot-import.md).
  */
-async function ingestEvents(req, res) {
+async function ingestEvents(req, res, url) {
     const token = requireToken(req, res);
     if (!token) return;
     const servers = await requireServers(token, res);
@@ -476,40 +475,42 @@ async function ingestEvents(req, res) {
     const found = (await eventsOfServers(servers || [serverWithoutSession()]))
         .filter(({ ev }) => inWindow(ev.startTime, nowSeconds));
     const config = getConfig();
-    // The setup's invite list goes only to a personal key, for the raids its owner leads.
-    const ownerId = isPersonToken(token) ? String(token.ownerId).trim() : "";
-    const raidGroups = ownerId ? storedRaidGroupsOf(found) : new Map();
+    // Version 2 (the setup's invite list) only for a reader asking for it: a
+    // published sync tool knowing version 1 rejects any higher one. The list goes
+    // only to a personal key, for the raids its owner leads.
+    const params = url ? url.searchParams : new URLSearchParams();
+    const version = Number(params.get("v")) >= INVITES_VERSION ? INVITES_VERSION : 1;
+    const ownerId = version >= INVITES_VERSION && isPersonToken(token) ? String(token.ownerId).trim() : "";
+    const ownRaids = ownerId ? storedRaidsLedBy(found, ownerId) : new Map();
     ok(res, eventsSyncPayload(found, {
         now,
         leaderNames: await leaderNamesOf(found),
         versionOf: (ev) => versionOfEvent(ev, { config }),
         labelOf: (guildId) => serverLabel(guildId, config),
         urlOf: (ev) => publicEventUrl(ev.id),
+        version,
         ownerId,
-        raidsOf: (ev) => raidGroups.get(String(ev.id)) || [],
+        raidOf: (ev) => ownRaids.get(String(ev.id)) || null,
         groupsOf: inviteGroupsOf,
     }));
 }
 
 /**
- * The stored raids of each own row, keyed by the row's id: the raid itself and,
- * for the first raid of a raid group (#811), its further raids — each with its
- * own leader and approved setup. One pass over the event store for all rows.
+ * The stored raids of the own rows `ownerId` leads, keyed by the raid's id — a
+ * further raid of a raid group (#811) is a row of its own with its own leader
+ * and setup. The rows carry no setup, hence one pass over the event store, and
+ * none when the owner leads no row.
  */
-function storedRaidGroupsOf(found) {
-    const ids = new Set(found.filter(({ ev }) => ev.source === "eventhelper").map(({ ev }) => String(ev.id)));
-    const byRow = new Map();
-    if (!ids.size) return byRow;
-    const raids = eventStore.listEvents("", {
-        siblings: true,
-        where: (e) => ids.has(String(e.id)) || ids.has(raidGroupIdOf(e)),
-    });
-    for (const raid of raids) {
-        const key = ids.has(raidGroupIdOf(raid)) ? raidGroupIdOf(raid) : String(raid.id);
-        if (!byRow.has(key)) byRow.set(key, []);
-        byRow.get(key).push(raid);
+function storedRaidsLedBy(found, ownerId) {
+    const ids = new Set(found
+        .filter(({ ev }) => ev.source === "eventhelper" && String(ev.leaderId || "").trim() === ownerId)
+        .map(({ ev }) => String(ev.id)));
+    const byId = new Map();
+    if (!ids.size) return byId;
+    for (const raid of eventStore.listEvents("", { siblings: true, where: (e) => ids.has(String(e.id)) })) {
+        byId.set(String(raid.id), raid);
     }
-    return byRow;
+    return byId;
 }
 
 /**

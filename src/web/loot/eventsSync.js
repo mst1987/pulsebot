@@ -2,29 +2,37 @@
 // writes into EventsData.lua, from which the EventHelperSync addon creates
 // guild signup events in the in-game calendar.
 //
-// Format "eventhelper-events" version 2. The sync tool (repo eventhelper-addon)
-// and its addon read the same shape: when a field changes, the version grows on
-// both sides (docs/loot-import.md, "Events für den Spielkalender").
+// Format "eventhelper-events". The sync tool (repo eventhelper-addon) and its
+// addon read the same shape: when a field changes, the version grows on both
+// sides (docs/loot-import.md, "Events für den Spielkalender"). The reader asks
+// for its version (`?v=2`); without it the answer stays exactly version 1 — a
+// published tool that knows version 1 rejects any higher one.
 //
 // Both sources, as loadEventGroups() lists them: own events keep their id
 // ("eh-…"), Raid-Helper ids get the prefix "rh-" so an id never stands for two
 // raids. Only what the event channel shows anyway goes out: no signup names,
 // no user ids — the leader's display name and the number of signups.
 //
-// Version 2 (additive): an own event may carry `invites` — the characters of the
-// approved setup of the raid the key's owner leads, so the addon can invite them
-// with one button. Only for a personal key whose owner leads the raid (or one
-// raid of its raid group, #811); never for a server key, an old key or a
-// Raid-Helper event. Character names and class tokens only, no user ids.
+// Version 2 (only on `?v=2`): an own event may carry `invites` — the characters
+// of the raid's approved setup, so the addon can add them to the calendar event
+// with one button. Only for a personal key whose owner leads that very raid (a
+// further raid of a raid group, #811, is a row of its own); never for a server
+// key, an old key or a Raid-Helper event. Character names and class tokens
+// only, no user ids.
 //
 // Pure: the rows come in, the lookups that read stores or Discord (leader
 // names, version, server label, public link) are passed in, so the mapping is
 // tested with plain object literals.
 const { signupStatus } = require("../../utils/attendance");
 const { eventEndTime } = require("../../utils/time");
+const { inRaidGroup, raidIndexOf } = require("../../utils/raidGroup");
+const { classFileOf } = require("../../services/guildbank/handouts");
 
 const FORMAT = "eventhelper-events";
-const VERSION = 2;
+/** The version a reader gets without asking for more. */
+const VERSION = 1;
+/** The version with `invites`, sent only to a reader asking for it (`?v=2`). */
+const INVITES_VERSION = 2;
 /** The window: raids that started up to 6 h ago (still running) … */
 const PAST_SECONDS = 6 * 3600;
 /** … up to 28 days ahead. */
@@ -78,24 +86,11 @@ function inWindow(startTime, nowSeconds) {
     return start > 0 && start >= nowSeconds - PAST_SECONDS && start <= nowSeconds + AHEAD_SECONDS;
 }
 
-/** The profile's class ids ("DK" for the Death Knight) as the game's class tokens. */
-const CLASS_TOKENS = {
-    Warrior: "WARRIOR", Paladin: "PALADIN", Hunter: "HUNTER", Rogue: "ROGUE", Priest: "PRIEST",
-    Shaman: "SHAMAN", Mage: "MAGE", Warlock: "WARLOCK", Druid: "DRUID", DK: "DEATHKNIGHT",
-};
-
 const text = (v) => (v === null || v === undefined ? "" : String(v)).trim();
 
 /** A setup slot's class as the game's token ("MAGE"); from the spec key ("Mage-Fire") without a class id; "" when unknown. */
 function classTokenOf(slot) {
-    const id = text(slot && slot.classId) || text(slot && slot.spec).split("-")[0];
-    return CLASS_TOKENS[id] || "";
-}
-
-/** The raid's place in its raid group: 1 for the first raid (or none), 2, 3 … for the further ones. */
-function raidIndex(raid) {
-    const n = Number(raid && raid.raidGroupIndex);
-    return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1;
+    return classFileOf(text(slot && slot.classId) || text(slot && slot.spec).split("-")[0]);
 }
 
 /** How many setup groups are invited: `groupsOf(raid)`, every group without the lookup or when it fails. */
@@ -108,40 +103,37 @@ function invitedGroups(raid, groupsOf) {
     }
 }
 
-/** The user ids the row marks as signed off (an absence or a declined signup). */
-function absentUsers(ev) {
+/** The user ids that still count as signed up at the row (an absence or a declined signup does not). */
+function signedUpUsers(ev) {
     return new Set((Array.isArray(ev && ev.signUps) ? ev.signUps : [])
-        .filter((s) => s && s.userId && signupStatus(s) === "absence")
+        .filter((s) => s && s.userId && signupStatus(s) !== "absence")
         .map((s) => String(s.userId)));
 }
 
 /**
  * The invite list of one raid row for the key's owner, or null.
  *
- * `raids` are the stored records of the row's raid group (just the event outside
- * one), each with its own leader and approved setup. The owner's raid is the one
- * they lead (the lowest place when they lead several); its approved setup's
+ * `raid` is the stored record of the row itself (a further raid of a raid
+ * group, #811, is a row of its own with its own leader and setup). Only when
+ * the owner leads that raid and it is not cancelled: its approved setup's
  * groups 1 … `groupsOf(raid)` (all without the lookup) give the characters in
- * order — the bench is never part of it, a signup the row marks as absence is
- * left out. null without owner, without a raid the owner leads, without an
+ * order. Left out: the bench, a slot whose raider has no active signup at the
+ * row (signed off or gone), and the owner's own characters — the in-game
+ * calendar event already has its creator. null without owner, without an
  * approved setup or when no character is left.
  *
- * @param {object} ev  the row (the group's first raid; its signUps are the group's)
- * @param {object[]} raids  the group's stored raids
+ * @param {object} ev  the row; its signUps are the raid group's
+ * @param {object|null} raid  the row's stored raid
  * @param {{ ownerId?: string, groupsOf?: (raid: object) => number }} [opts]
  * @returns {{ group: string, chars: { name: string, class: string }[] } | null}
  */
-function setupInvites(ev, raids, { ownerId = "", groupsOf } = {}) {
+function setupInvites(ev, raid, { ownerId = "", groupsOf } = {}) {
     const owner = text(ownerId);
-    const list = Array.isArray(raids) ? raids.filter(Boolean) : [];
-    if (!owner || !list.length) return null;
-    const raid = list
-        .filter((r) => text(r.leaderId) === owner)
-        .sort((a, b) => raidIndex(a) - raidIndex(b))[0];
-    const approved = raid && raid.setup && raid.setup.approved;
+    if (!owner || !raid || text(raid.leaderId) !== owner || raid.status === "cancelled") return null;
+    const approved = raid.setup && raid.setup.approved;
     if (!approved || !Array.isArray(approved.groups)) return null;
     const upTo = invitedGroups(raid, groupsOf);
-    const absent = absentUsers(ev);
+    const signedUp = signedUpUsers(ev);
     const seen = new Set();
     const chars = [];
     const groups = approved.groups
@@ -150,20 +142,22 @@ function setupInvites(ev, raids, { ownerId = "", groupsOf } = {}) {
     for (const g of groups) {
         for (const slot of Array.isArray(g.slots) ? g.slots : []) {
             const name = text(slot && slot.character);
-            if (!name || absent.has(String(slot.userId)) || seen.has(name.toLowerCase())) continue;
+            const userId = text(slot && slot.userId);
+            if (!name || userId === owner || !signedUp.has(userId) || seen.has(name.toLowerCase())) continue;
             seen.add(name.toLowerCase());
             chars.push({ name, class: classTokenOf(slot) });
         }
     }
     if (!chars.length) return null;
-    return { group: list.length > 1 ? `Raid ${raidIndex(raid)}` : "", chars };
+    return { group: inRaidGroup(raid) ? `Raid ${raidIndexOf(raid)}` : "", chars };
 }
 
 /** `invites` of a row: own, not cancelled events of a personal key only; a failing lookup costs only the field. */
-function invitesOfRow(ev, { ownerId, raidsOf, groupsOf }) {
-    if (!text(ownerId) || typeof raidsOf !== "function" || ev.source !== "eventhelper" || isCancelled(ev)) return null;
+function invitesOfRow(ev, { ownerId, raidOf, groupsOf }) {
+    if (!text(ownerId) || typeof raidOf !== "function" || ev.source !== "eventhelper" || isCancelled(ev)) return null;
+    if (text(ev.leaderId) !== text(ownerId)) return null;
     try {
-        return setupInvites(ev, raidsOf(ev), { ownerId, groupsOf });
+        return setupInvites(ev, raidOf(ev), { ownerId, groupsOf });
     } catch {
         return null;
     }
@@ -179,12 +173,14 @@ function invitesOfRow(ev, { ownerId, raidsOf, groupsOf }) {
  * @param {(row: object, guildId: string) => string} [opts.versionOf]  the raid's game version id
  * @param {(guildId: string) => string} [opts.labelOf]  the server label
  * @param {(row: object) => string} [opts.urlOf]  the public page of the raid
+ * @param {number} [opts.version]  the version the reader asked for (`?v=`); below 2 the answer is version 1
  * @param {string} [opts.ownerId]  the personal key's owner; "" (server or old key) = no `invites`
- * @param {(row: object) => object[]} [opts.raidsOf]  the stored raids of an own row's raid group
+ * @param {(row: object) => object|null} [opts.raidOf]  the stored raid of an own row
  * @param {(raid: object) => number} [opts.groupsOf]  how many setup groups are invited
  */
-function eventsSyncPayload(found, { now = Date.now(), leaderNames = {}, versionOf, labelOf, urlOf, ownerId = "", raidsOf, groupsOf } = {}) {
+function eventsSyncPayload(found, { now = Date.now(), leaderNames = {}, versionOf, labelOf, urlOf, version = VERSION, ownerId = "", raidOf, groupsOf } = {}) {
     const nowSeconds = Math.floor(now / 1000);
+    const withInvites = Number(version) >= INVITES_VERSION;
     const call = (fn, ...args) => {
         if (typeof fn !== "function") return "";
         try {
@@ -197,7 +193,7 @@ function eventsSyncPayload(found, { now = Date.now(), leaderNames = {}, versionO
         .filter((f) => f && f.ev && f.ev.id && inWindow(f.ev.startTime, nowSeconds))
         .map(({ ev, g, guildId }) => {
             const end = ev.source === "eventhelper" ? eventEndTime(ev) : 0;
-            const invites = invitesOfRow(ev, { ownerId, raidsOf, groupsOf });
+            const invites = withInvites ? invitesOfRow(ev, { ownerId, raidOf, groupsOf }) : null;
             return {
                 id: syncEventId(ev),
                 title: plainTitle(ev.title),
@@ -214,10 +210,10 @@ function eventsSyncPayload(found, { now = Date.now(), leaderNames = {}, versionO
             };
         })
         .sort((a, b) => a.startTime - b.startTime || a.id.localeCompare(b.id));
-    return { format: FORMAT, version: VERSION, generatedAt: new Date(now).toISOString(), events };
+    return { format: FORMAT, version: withInvites ? INVITES_VERSION : VERSION, generatedAt: new Date(now).toISOString(), events };
 }
 
 module.exports = {
     eventsSyncPayload, setupInvites, classTokenOf, plainTitle, syncEventId, activeSignups, isCancelled, categoryOf, inWindow,
-    FORMAT, VERSION, PAST_SECONDS, AHEAD_SECONDS,
+    FORMAT, VERSION, INVITES_VERSION, PAST_SECONDS, AHEAD_SECONDS,
 };
