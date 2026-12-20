@@ -52,6 +52,7 @@
   "GET /api/history/loot-awards",
   "GET /api/history/loot-picker",
   "GET /api/history/loot-stats",
+  "GET /api/ingest/events",
   "GET /api/ingest/council",
   "GET /api/ingest/guildbank/handouts",
   "GET /api/kader",
