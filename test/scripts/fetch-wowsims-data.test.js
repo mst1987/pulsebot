@@ -5,6 +5,7 @@ const {
     medianIlvl,
     statsOf,
     isRaidItem,
+    addWithOriginal,
     BIS_FILES,
     BIS_MELEE,
     APL_FILES,
@@ -83,13 +84,37 @@ describe("scripts/fetch-wowsims-data", () => {
             for (const sets of Object.values({ ...BIS_FILES, ...BIS_MELEE })) {
                 for (const { tier, file } of sets) {
                     expect(Object.keys(TIER_ILVL_HINT)).toContain(tier);
-                    expect(file).toMatch(/^ui\/.+\.gear\.json$/);
+                    // Ab v0.0.15x liegen die Gear-Sets unter ui/specs/.
+                    expect(file).toMatch(/^ui\/specs\/.+\.gear\.json$/);
                 }
             }
         });
 
-        it("führt jede Rotation als apl.json", () => {
-            for (const file of Object.values(APL_FILES)) expect(file).toMatch(/^ui\/.+\.apl\.json$/);
+        it("führt keine Heiler-Sets, solange WoWSims nur T6 dafür hat", () => {
+            for (const spec of ["Priest-Holy", "Druid-Restoration", "Shaman-Restoration", "Paladin-Holy"]) {
+                expect(BIS_FILES[spec]).toBeUndefined();
+            }
+        });
+
+        it("führt jede Rotation als apl.json (Pfade der SIM_VERSION, ohne specs/)", () => {
+            for (const file of Object.values(APL_FILES)) {
+                expect(file).toMatch(/^ui\/.+\.apl\.json$/);
+                expect(file).not.toMatch(/^ui\/specs\//);
+            }
+        });
+    });
+
+    describe("addWithOriginal", () => {
+        it("nimmt zur Neuausgabe auch die Original-Id mit, damit die Item-Tabelle sie trägt", () => {
+            const ids = new Set();
+            addWithOriginal(ids, "281893"); // Balebrew Charm -> 37128
+            expect([...ids]).toEqual([281893, 37128]);
+        });
+
+        it("lässt eine gewöhnliche Id einfach stehen", () => {
+            const ids = new Set();
+            addWithOriginal(ids, 30666);
+            expect([...ids]).toEqual([30666]);
         });
     });
 });

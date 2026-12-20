@@ -83,7 +83,9 @@ const instances = [
             "Chillhowl", "Khalith the Dreadspinner", "Amethrax", "Ravus and Darlissa",
             "Elder Tangleclaw", "Well of Sorrow", "Del'lynar Songwood", "Sonya Darkhollow",
         ],
-        finalBoss: "Sonya Darkhollow", finalBossNames: ["Sonya Darkhollow"],
+        // WCL logs the end boss as "Sonya Darkhallow" (Blizzard's spelling too); a kill under that name must
+        // end the raid night (raidProgress compares final bosses by name, not by encounterKey).
+        finalBoss: "Sonya Darkhollow", finalBossNames: ["Sonya Darkhollow", "Sonya Darkhallow"],
         composition: { 10: { tanks: 2, healers: 3 } },
         status: "complete",
     },

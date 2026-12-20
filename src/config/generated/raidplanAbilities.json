@@ -317,13 +317,14 @@
       "radius": null,
       "length": null,
       "angle": null,
-      "duration": 10,
+      "duration": 15,
       "action": "other",
       "icon": "ability_creature_cursed_03",
       "sources": [
         "https://nether.wowhead.com/forever-ptr/tooltip/spell/1272973",
         "https://www.foreverdb.net/data/spells/13.json",
-        "https://www.method.gg/wow-forever/raids/hyjal-summit/sylvestris-dusksong"
+        "https://www.method.gg/wow-forever/raids/hyjal-summit/sylvestris-dusksong",
+        "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
       ],
       "bossKey": "forever-hyjal/sylvestris-dusksong",
       "versions": ["forever"]
@@ -463,13 +464,14 @@
       "radius": 3,
       "length": null,
       "angle": null,
-      "duration": 3,
+      "duration": 3.5,
       "action": "dodge",
       "icon": "ability_druid_starfall",
       "sources": [
         "https://nether.wowhead.com/forever-ptr/tooltip/spell/1286114",
         "https://www.foreverdb.net/data/spells/34.json",
-        "https://www.method.gg/wow-forever/raids/hyjal-summit/anara-chillwind"
+        "https://www.method.gg/wow-forever/raids/hyjal-summit/anara-chillwind",
+        "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
       ],
       "bossKey": "forever-hyjal/anara-chillwind",
       "versions": ["forever"]
@@ -1001,13 +1003,14 @@
       "radius": null,
       "length": null,
       "angle": null,
-      "duration": null,
+      "duration": 15,
       "action": "other",
       "icon": "spell_shadow_shadowbolt",
       "sources": [
         "https://nether.wowhead.com/forever-ptr/tooltip/spell/1269404",
         "https://www.foreverdb.net/data/spells/28.json",
-        "https://www.method.gg/wow-forever/raids/hyjal-summit/kathris-the-haunted"
+        "https://www.method.gg/wow-forever/raids/hyjal-summit/kathris-the-haunted",
+        "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-18-2026"
       ],
       "bossKey": "forever-hyjal/kathris-the-haunted",
       "versions": ["forever"]
