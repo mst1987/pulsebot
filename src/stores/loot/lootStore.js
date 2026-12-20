@@ -108,8 +108,9 @@ function addImport(eventId, items, meta = {}) {
  * re-import.
  *
  * `opts.versionId` names the game version when the caller knows it (an inbox
- * upload); without it the version of the event the row is filed under
- * (services/loot/lootVersion). A number (an index from `.map`) is ignored.
+ * upload); without it the version stored for the row's event, else TBC
+ * (rowVersion - never the live main or category version). A number (an index
+ * from `.map`) is ignored.
  */
 function decorate(it, opts) {
     const given = opts && typeof opts === "object" && typeof opts.versionId === "string" ? opts.versionId : null;
@@ -118,18 +119,24 @@ function decorate(it, opts) {
     return { ...it, ...describeReason(it), contentId, boss, tokenTier: tokenTier(it.itemName) };
 }
 
-/** The game version of a stored row: the one of the event (or category) it is filed under. */
+/**
+ * The game version of a stored row, by the same rule every loot view filters
+ * with (characterVersions.eventVersion): the version stored for its event,
+ * else LEGACY_VERSION (TBC). Never the live main or category version - a row
+ * shown under TBC must get TBC's table even when the server now plays Forever.
+ */
 function rowVersion(it) {
-    // Lazy: lootVersion reads the event store, which must not load with this store.
-    const { versionOfImport } = require("../../services/loot/lootVersion");
-    return versionOfImport({ eventId: it && it.eventId, categoryId: it && it.categoryId });
+    // Lazy: storedVersion reads the event store, which must not load with this store.
+    const { storedVersionOf } = require("../../services/versions/storedVersion");
+    const { LEGACY_VERSION } = require("../../config/gameVersions");
+    return storedVersionOf(it && it.eventId) || LEGACY_VERSION;
 }
 
 /** decorate for a whole list, asking each event's version once. */
 function decorateAll(rows) {
     const versions = new Map();
     return rows.map((it) => {
-        const key = `${it.eventId || ""}|${it.categoryId || ""}`;
+        const key = String(it.eventId || "");
         if (!versions.has(key)) versions.set(key, rowVersion(it));
         return decorate(it, { versionId: versions.get(key) });
     });

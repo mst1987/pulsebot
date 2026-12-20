@@ -159,9 +159,11 @@
 //     second start finds nothing to do.
 //
 //   - config.json, topItems.forever (once, mark "foreverTopItems"): every
-//     server that plays WoW Forever and has an empty Forever list gets the
-//     researched BiS weapons and trinkets (config/data/forever/foreverTopItems.json).
-//     Deleting migrations.json seeds an emptied list again.
+//     server with a category explicitly set to WoW Forever (categoryVersion,
+//     never the main version) and an empty Forever list gets the researched BiS
+//     weapons and trinkets (config/data/forever/foreverTopItems.json). No such
+//     server yet: no mark, a later start looks again. Deleting migrations.json
+//     seeds an emptied list again.
 //
 // migrateSettings() is idempotent: it writes only when something changed, so
 // the second start finds nothing to do and writes nothing.
@@ -1041,23 +1043,20 @@ function tbcServers(stored, config) {
 }
 
 /**
- * The servers of the list that play `versionId`: one of their categories has
- * it as its version, or a server without known categories runs on it as the
- * main version (the same rule as the sync app's versionsOfServer).
+ * The servers of the list that play `versionId` by an explicit category version
+ * (config.categoryVersion, like tbcServers): a category set to it whose server
+ * the category snapshot knows. Never the main version as a fallback - every
+ * category without its own entry (and every server without categories)
+ * inherits mainVersion, which would count all servers for it.
  * @returns {string[]}
  */
-function serversPlaying(versionId, config) {
+function serversPlaying(versionId, stored, config) {
     const known = serverSettingGuildIds(config.discordServers, config.guildId);
     const categoryGuilds = categoryGuildIndex(categoryNameSnapshot());
-    const withCategories = new Set();
     const out = new Set();
-    for (const [categoryId, guildId] of categoryGuilds) {
-        if (!known.has(guildId)) continue;
-        withCategories.add(guildId);
-        if (mainVersionFor({ categoryId, config }) === versionId) out.add(guildId);
-    }
-    if (mainVersionFor({ config }) === versionId) {
-        for (const guildId of known) if (!withCategories.has(guildId)) out.add(guildId);
+    for (const [categoryId, categoryVersion] of Object.entries(normalizeCategoryVersion(stored.categoryVersion))) {
+        const guildId = categoryGuilds.get(categoryId);
+        if (categoryVersion === versionId && guildId && known.has(guildId)) out.add(guildId);
     }
     return [...known].filter((guildId) => out.has(guildId));
 }
@@ -1075,21 +1074,34 @@ function foreverTopItemSeed() {
 
 /**
  * config.json, once (mark "foreverTopItems"): every server that plays WoW Forever
- * and has no Forever top items yet gets the researched BiS weapons and trinkets
- * (foreverTopItems.json). A filled list stays as it is, TBC lists are never
- * touched, and the mark keeps a later start from re-adding items the orga
- * switched off. One line, or none.
+ * (serversPlaying: an explicit category version) and has no Forever top items
+ * yet gets the researched BiS weapons and trinkets (foreverTopItems.json). A
+ * filled list stays as it is, TBC lists are never touched, and the mark keeps a
+ * later start from re-adding items the orga switched off. No Forever server
+ * found: no mark, a later start looks again. An error stays here (warning, no
+ * mark), so the migrations after it still run. One line, or none.
  */
-function migrateForeverTopItems() {
+function migrateForeverTopItems(warn = console.error) {
+    try {
+        return seedForeverTopItems();
+    } catch (error) {
+        warn(`[settings] Migration Forever-Top-Items fehlgeschlagen (${error.message}) - nächster Start versucht es erneut`);
+        return [];
+    }
+}
+
+function seedForeverTopItems() {
     if (migrationMarkStore.isDone("foreverTopItems")) return [];
     const stored = configStore.readStored();
     const config = configStore.getConfig();
+    const servers = serversPlaying("forever", stored, config);
+    if (!servers.length) return [];
     const blocks = stored.serverSettings && typeof stored.serverSettings === "object" && !Array.isArray(stored.serverSettings)
         ? stored.serverSettings : {};
     const next = { ...blocks };
     const seeded = [];
     let seed = null;
-    for (const guildId of serversPlaying("forever", config)) {
+    for (const guildId of servers) {
         const own = next[guildId] && typeof next[guildId] === "object" ? next[guildId] : {};
         const lists = own.topItems && typeof own.topItems === "object" && !Array.isArray(own.topItems) ? own.topItems : {};
         if (Array.isArray(lists.forever) && lists.forever.length) continue;
@@ -1266,7 +1278,7 @@ function migrateSettings({ log = console.log, warn = console.error } = {}) {
         // #952: as early as it can - it needs the server list (federation step) and the
         // category versions of migrateCategoryVersions to find the TBC servers.
         changes.push(...migrateTopItems());
-        changes.push(...migrateForeverTopItems());
+        changes.push(...migrateForeverTopItems(warn));
         changes.push(...migrateCouncilProfiles());
         changes.push(...migrateLogGuilds());
         changes.push(...migrateReportGuilds());
