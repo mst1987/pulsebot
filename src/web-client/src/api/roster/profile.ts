@@ -320,6 +320,10 @@ export type MyRaid = {
     categoryName: string;
     versionId: string;
     icon: string;
+    /** the raid picture Discord shows (own upload /raid-art/..., else Blizzard's zone art); "" = none, the icon stands */
+    image?: string;
+    /** the instance's name - the picture's alt text */
+    imageName?: string;
     kind: MyRaidKind;
     /** the answer: signed | late | tentative | bench | absence; "" = none yet */
     status: string;
