@@ -43,6 +43,8 @@ describe("one menu for both front ends", () => {
                 ...(entry.id === "settingsAll" ? { area: "settings" } : {}),
                 // the command statistics (Befehle) wear the colour of Systemstatus
                 ...(entry.id === "commandStats" ? { area: "system" } : {}),
+                // the game data check (Spieldaten) as well
+                ...(entry.id === "gameData" ? { area: "system" } : {}),
                 // Gilde › Twitch moved out of the server settings and keeps their colour (its right is settings)
                 ...(entry.id === "twitch" ? { area: "settings" } : {}),
                 // an adminOnly entry (Systemstatus) belongs to no area: full admins only
@@ -96,8 +98,8 @@ describe("one menu for both front ends", () => {
     it("marks exactly the pages without a server as \"Alle Server\" (#918)", () => {
         // the own profile, the addon downloads and the bot's system status belong to no Discord server
         // Einstellungen (#957): what the whole bot shares - full admins only, like Systemstatus
-        expect(MENU.filter((e) => e.scope === "all").map((e) => e.id)).toEqual(["profile", "addon", "settingsAll", "system", "commandStats"]);
-        expect(MENU.filter((e) => e.scope === "all" && e.adminOnly).map((e) => e.id)).toEqual(["settingsAll", "system", "commandStats"]);
+        expect(MENU.filter((e) => e.scope === "all").map((e) => e.id)).toEqual(["profile", "addon", "settingsAll", "system", "commandStats", "gameData"]);
+        expect(MENU.filter((e) => e.scope === "all" && e.adminOnly).map((e) => e.id)).toEqual(["settingsAll", "system", "commandStats", "gameData"]);
     });
 
     it("uses the icons of the approved set (#951)", () => {
@@ -132,6 +134,7 @@ describe("one menu for both front ends", () => {
             settingsAll: "settings",
             system: "system",
             commandStats: "commands",
+            gameData: "catalog",
         });
     });
 

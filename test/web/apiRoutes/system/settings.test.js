@@ -2866,6 +2866,10 @@ describe("web/apiRoutes/settings", () => {
                 expect(FULL_ADMIN_KEYS).toContain("raidhelper");
             });
 
+            it("keeps the game-data channel full-admin-only", () => {
+                expect(FULL_ADMIN_KEYS).toContain("gameDataChannelId");
+            });
+
             it("shows the active server's block masked: whether there is a key and its last 4 characters", async () => {
                 settingsStore.getConfig.mockReturnValue(stored({ enabled: true, serverId: "", apiKey: KEY }));
                 const res = mockRes();

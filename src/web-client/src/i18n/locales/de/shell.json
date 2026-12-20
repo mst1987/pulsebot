@@ -43,6 +43,7 @@
         "absences": "Abwesenheiten",
         "system": "Systemstatus",
         "commandStats": "Befehle",
+        "gameData": "Spieldaten",
         "discordOverview": "Übersicht"
     },
     "group": {

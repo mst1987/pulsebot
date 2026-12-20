@@ -100,7 +100,7 @@ describe("one game version per page (#741)", () => {
     });
 
     it("keeps the one list of neutral pages in menu.json: Discord-Übersicht, Kanäle, Rollen, Mitglieder, Rollen-Nachrichten, Einstellungen (beide), Systemstatus, Befehle, Twitch, Vermerke", () => {
-        expect(MENU.filter((e) => e.neutral === true).map((e) => e.id).sort()).toEqual(["channels", "commandStats", "discordOverview", "members", "roleMessages", "serverRoles", "settings", "settingsAll", "system", "twitch", "vermerke"]);
+        expect(MENU.filter((e) => e.neutral === true).map((e) => e.id).sort()).toEqual(["channels", "commandStats", "discordOverview", "gameData", "members", "roleMessages", "serverRoles", "settings", "settingsAll", "system", "twitch", "vermerke"]);
     });
 
     it("lets every other page follow the content switch", () => {

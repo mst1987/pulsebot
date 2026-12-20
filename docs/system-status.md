@@ -76,6 +76,11 @@ Fehlt die Datei: grau („noch nie“); die Deploy-Zeile fehlt dann ganz, und ei
 - **Übersicht-Aufgabe** (nur Voll-Admins, nur wo Schnappschüsse an sind): `backupTask` in `src/web/dashboard/dashboardOverview.js`, gelb/rot nach Ampel, „Letzte Sicherung vor 3 Tagen“ bzw. „Sicherung fehlgeschlagen“ (bei der Kopie außer Haus / der Probe mit deren Namen), Ziel `/system`; gleich hinter der Deploy-Aufgabe.
 - **Discord-DM** (`src/services/backup/backupAlerts.js`, Job `backupAlerts` alle 30 Minuten, nur mit `BACKUP_ENABLED`): an die erste ID aus `ADMIN_USER_ID`, wenn ein Teil **rot** ist (Fehlschlag oder zu alt). Je Teil höchstens eine Nachricht pro Tag; sofort wieder, wenn sich der Zustand ändert (zu alt → fehlgeschlagen) oder das Teil zwischendurch wieder in Ordnung war. Der Drossel-Zustand steht in `settings/backup-alerts.json` (`backupAlertStore.js`). Ist der Bot noch nicht verbunden, wird nichts vermerkt (nächster Versuch in 30 Minuten); eine abgelehnte DM zählt für den Tag als gesendet und steht im Log.
 
+## Spieldaten-Wächter
+
+Täglicher Abgleich von Hotfixes, Sim-Version und BiS-Guides mit Bericht im Admin-Kanal (`/api/system/game-data`,
+Job `gameDataWatch`): [game-data-watch.md](game-data-watch.md).
+
 ## Tests
 
 Jest: `test/services/system/*.test.js` (Stichprobe mit falschem os/`/proc`/Histogramm/Uhr, Ringpuffer und Minutenpunkte, Pfad-Normalisierung, p95, Einschätzungsregeln, `/proc`- und `ps`-Parser, Datenträger gegen ein Scratch-Verzeichnis), `test/web/apiRoutes/system/system.test.js` (über `routerClient`: 200 für Admins, 403 für eine Rolle mit allen Bereichen, 401 ohne Login), `test/services/backup/backupStatus.test.js` (Ampel-Grenzen, „noch nie“, Deploy-Schnappschuss, Format der Probe), `backupAlerts.test.js` (DM-Drossel), `test/web/apiRoutes/system/system.backup.test.js`, `test/web/dashboard/backupTask.test.js`, `test/web/http/compression.test.js` (zählt in die Statistik, kein Querystring), `jobs.test.js`, Befehlsstatistik: `test/stores/discord/commandUsageStore.test.js`, `test/services/discord/commandUsage.test.js`, `test/bot.test.js` (Hook). Vitest: `pages/system/__tests__/SystemPage.test.tsx`, `pages/system/__tests__/BackupSection.test.tsx`, `lib/system/__tests__/systemFormat.test.ts`, `pages/system/__tests__/CommandStatsPage.test.tsx`, `lib/system/__tests__/commandFormat.test.ts`, `lib/app/__tests__/menu.test.ts`.

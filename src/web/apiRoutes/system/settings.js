@@ -256,8 +256,12 @@ const REMINDER_KEYS = ["categoryReminders"];
 // list opens to the server-admin rank one day (#1073 part B), and a sent list never changes the mark.
 const TRUSTED_KEYS = ["trustedServers"];
 
+// The admin channel of the game-data watch (docs/game-data-watch.md): set on its own page
+// (/api/system/game-data, full admins), never through the general settings.
+const GAME_DATA_KEYS = ["gameDataChannelId"];
+
 // Everything a non-admin settings user may neither read nor write.
-const FULL_ADMIN_KEYS = [...ACCESS_KEYS, ...CREDENTIAL_KEYS, ...GUILD_KEYS, ...TRUSTED_KEYS, ...ROLE_SYNC_KEYS, ...ADDON_KEYS, ...RAIDHELPER_KEYS];
+const FULL_ADMIN_KEYS = [...ACCESS_KEYS, ...CREDENTIAL_KEYS, ...GUILD_KEYS, ...TRUSTED_KEYS, ...ROLE_SYNC_KEYS, ...ADDON_KEYS, ...RAIDHELPER_KEYS, ...GAME_DATA_KEYS];
 
 // #957: what every server shares and only Bot & Verbund (/settings/all) edits - the
 // Battle.net connection, the main version (and hiding the others), the settings
