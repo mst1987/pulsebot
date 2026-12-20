@@ -55,6 +55,11 @@ jest.mock("../../../../src/services/events/raidEventGroups", () => ({
 }));
 jest.mock("../../../../src/web/http/activeGuild", () => ({ activeGuildFor: jest.fn(() => "g1") }));
 // No session behind the token: the first server, never the session's (#919).
+// An old key lists every configured server (as /api/ingest/me); none configured in a test by default.
+jest.mock("../../../../src/services/discord/roles/guildRoles", () => {
+    const actual = jest.requireActual("../../../../src/services/discord/roles/guildRoles");
+    return { ...actual, serverIds: jest.fn(() => []) };
+});
 jest.mock("../../../../src/services/loot/lootServer", () => ({
     ...jest.requireActual("../../../../src/services/loot/lootServer"),
     serverWithoutSession: jest.fn(() => "gFirst"),
@@ -70,6 +75,7 @@ const { eventsWithLoot } = require("../../../../src/stores/loot/lootStore");
 const { event: baseEvent } = require("../../../factories/events");
 const { loadEventGroups } = require("../../../../src/services/events/raidEventGroups");
 const { serversOfToken } = require("../../../../src/services/discord/servers/ingestServers");
+const { serverIds } = require("../../../../src/services/discord/roles/guildRoles");
 const { handle } = require("../../../../src/web/http/apiRouter");
 const { computeRaidStatus } = require("../../../../src/web/apiRoutes/loot/ingest");
 
@@ -93,6 +99,7 @@ const SSC_SESSION = {
 
 beforeEach(() => {
     jest.clearAllMocks();
+    serverIds.mockImplementation(() => []);
     verifyToken.mockReturnValue({ id: "t1", name: "Raidlead-PC" });
     resolutionFor.mockReturnValue(null);
     listPending.mockReturnValue([]);
@@ -171,6 +178,12 @@ describe("POST /api/ingest/raids", () => {
         loadEventGroups.mockResolvedValue({ groups: [] });
         await request({ sessions: [SSC_SESSION] });
         expect(loadEventGroups).toHaveBeenCalledWith("gFirst", { sinceSeconds: 0 });
+    });
+
+    it("lists every configured server's raids for a key without server, as /me shows them", async () => {
+        serverIds.mockImplementation(() => ["gA", "gB"]);
+        await request({ sessions: [SSC_SESSION] });
+        expect(loadEventGroups.mock.calls.map(([gid]) => gid).sort()).toEqual(["gA", "gB"]);
     });
 
     // #994: a key with a server lists only that server's raids, never the first server's.
