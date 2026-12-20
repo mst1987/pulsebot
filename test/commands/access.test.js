@@ -50,7 +50,7 @@ describe("bot command access declarations", () => {
 
     it("opens the lookups about oneself and loot to everyone, keeps the rest for admins (#265, #259)", () => {
         const access = (name) => normalizeRule(byName.get(name).defaultAccess).mode;
-        for (const name of ["loot", "raids", "raid", "anwesenheit", "report"]) {
+        for (const name of ["loot", "raid", "meineraids", "anwesenheit", "report"]) {
             expect({ name, mode: access(name) }).toEqual({ name, mode: "everyone" });
         }
         for (const name of ["anwesenheit-raider", "council", "kanal"]) {
@@ -86,9 +86,11 @@ describe("bot command access declarations", () => {
     it("registers every lookup command, with descriptions Discord accepts", () => {
         const commands = commandDefinitions();
         const registered = new Set(commands.map((c) => c.name));
-        for (const name of ["loot", "raids", "raid", "anwesenheit", "anwesenheit-raider", "report", "council", "kanal"]) {
+        for (const name of ["loot", "raid", "meineraids", "anwesenheit", "anwesenheit-raider", "report", "council", "kanal"]) {
             expect({ name, registered: registered.has(name) }).toEqual({ name, registered: true });
         }
+        // /raids is gone: it read only the first server; /meineraids lists the own raids of all servers.
+        expect(registered.has("raids")).toBe(false);
         const check = (options = []) => {
             for (const opt of options) {
                 expect({ name: opt.name, ok: String(opt.description || "").length <= 100 }).toEqual({ name: opt.name, ok: true });

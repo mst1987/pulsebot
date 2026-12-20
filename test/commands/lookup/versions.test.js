@@ -14,7 +14,6 @@ jest.mock("../../../src/stores/loot/logStore", () => ({ listLogs: jest.fn(() => 
 jest.mock("../../../src/services/versions/storedVersion", () => ({ storedVersionOf: (id) => (String(id).startsWith("f") ? "forever" : "tbc") }));
 jest.mock("../../../src/stores/settings/configStore", () => ({ getConfig: jest.fn(() => ({ categoryVersion: { catF: "forever" } })) }));
 
-const raids = require("../../../src/commands/lookup/raids");
 const raid = require("../../../src/commands/lookup/raid");
 const loot = require("../../../src/commands/lookup/loot");
 const report = require("../../../src/commands/lookup/report");
@@ -39,7 +38,7 @@ beforeEach(() => {
 });
 
 describe("the version option of every lookup command", () => {
-    it.each([[raids], [raid], [report], [council], [loot]])("%# has an optional version choice", (command) => {
+    it.each([[raid],[report], [council], [loot]])("%# has an optional version choice", (command) => {
         const json = command.data.toJSON();
         const holders = json.options.some((o) => o.type === 1) ? json.options.filter((o) => o.type === 1) : [json];
         for (const holder of holders) {
@@ -50,31 +49,20 @@ describe("the version option of every lookup command", () => {
     });
 });
 
-describe("/raids", () => {
-    it("lists the version of the channel's category and names it", async () => {
-        const i = mockInteraction({ channel: inForever });
-        await raids.execute(i);
-        expect(sent(i).description).toContain("Barrow");
-        expect(sent(i).description).not.toContain("SSC");
-        expect(footer(i)).toBe("Version: WoW Forever");
-    });
-
+describe("/raid", () => {
     it("uses the main version outside a raid category", async () => {
-        const i = mockInteraction({ channel: inTbc });
-        await raids.execute(i);
-        expect(sent(i).description).toContain("SSC");
+        const i = mockInteraction({ channel: inTbc, options: { event: "SSC" } });
+        await raid.execute(i);
+        expect(sent(i).title).toBe("SSC");
         expect(footer(i)).toContain("TBC");
     });
 
     it("lets the version option decide", async () => {
-        const i = mockInteraction({ channel: inForever, options: { version: "tbc" } });
-        await raids.execute(i);
-        expect(sent(i).description).toContain("SSC");
-        expect(sent(i).description).not.toContain("Barrow");
+        const i = mockInteraction({ channel: inForever, options: { event: "SSC", version: "tbc" } });
+        await raid.execute(i);
+        expect(sent(i).title).toBe("SSC");
     });
-});
 
-describe("/raid", () => {
     it("finds a raid of the channel's version only", async () => {
         const i = mockInteraction({ channel: inForever, options: { event: "SSC" } });
         await raid.execute(i);

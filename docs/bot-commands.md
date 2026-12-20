@@ -59,8 +59,7 @@ Short answers in Discord, the big view one click away: every reply is **ephemera
 | Command | Default | Reads | Links to |
 |---|---|---|---|
 | `/loot ich · item <Item> · raider <Name>` | everyone | `lootStore.listByCharacter`, `lootStats.itemCatalog`, `services/characters/userCharacters.js` | `/history/char?name=`, `/history?tab=items` |
-| `/raids` | everyone | `services/events/eventLookup.js` → `loadEventGroups()` (so own events from #254 arrive too) | `/raids` |
-| `/raid <Event>` | everyone | same, with the lookback window | `/raids/detail?event=`, the Discord channel |
+| `/raid <Event>` | everyone | `services/events/eventLookup.js` → `loadEventGroups()` with the lookback window (so own events from #254 arrive too) | `/raids/detail?event=`, the Discord channel |
 | `/meineraids` | everyone | `services/signups/myRaids.js` → per server of the network `loadEventGroups()` (Raid-Helper only from the sync snapshot) + the approved setup per raid (`approvedSetupOf`); all versions, raids without an answer only where `signupAccess` allows and the member's roles are known (unknown = no); Components V2 card (`card()` with `section` parts), capped at 40 components / 4000 characters. The buttons are the event post's own: `event-signup:<id>` (signup dialog) for a tentative/late answer, `event-btn:<id>:quick` for a raid without an answer, so they run the post's handlers and gates. Optional `filter` (`alle` / `angemeldet` / `setup`) filters in the service (`matchesFilter`, the same rule as the profile tab), so counts and „Außerdem“ come filtered; the header names it („Deine Raids · nur im Setup“) | `/profile` |
 | `/anwesenheit [version]` | everyone | `services/characters/attendanceLookup.js` → `rosterAttendance` (own characters only), within the version of the channel's category or the picked `version` (#740) | `/roster/char?name=` |
 | `/anwesenheit-raider <Name> [version]` | admins | same, any character | `/roster/char?name=` |
@@ -159,7 +158,7 @@ In tests, `test/helpers/axiosMock.js` replaces only axios' adapter (`jest.mock("
 
 ### Lookup commands and the game version (#743)
 
-`/raid`, `/raids`, `/loot`, `/council`, `/report` and `/anwesenheit`, `/anwesenheit-raider` (#740: attendance counts only raids of that version) answer for one game version (`services/versions/commandVersion.js`): the optional `version` choice (`addVersionOption`), else the version of the category of the channel the command runs in (a thread counts as its parent channel's category), else the main version. A hidden version falls back to the main version. Every reply names the version in its footer ("Version: WoW Forever"). Adding or changing the option needs `npm run register`.
+`/raid`, `/loot`, `/council`, `/report` and `/anwesenheit`, `/anwesenheit-raider` (#740: attendance counts only raids of that version) answer for one game version (`services/versions/commandVersion.js`): the optional `version` choice (`addVersionOption`), else the version of the category of the channel the command runs in (a thread counts as its parent channel's category), else the main version. A hidden version falls back to the main version. Every reply names the version in its footer ("Version: WoW Forever"). Adding or changing the option needs `npm run register`.
 
 ### Deferred replies for slow operations
 ```javascript

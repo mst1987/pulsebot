@@ -66,7 +66,7 @@ Technik: [bot-commands.md](bot-commands.md)
 
 Diese Befehle antworten privat (nur für dich sichtbar) und verlinken meist auf die passende Seite im Web:
 
-- `/raids` — Liste der kommenden Raids. `/raid <Event>` — Details zu einem einzelnen Raid.
+- `/raid <Event>` — Details zu einem einzelnen Raid. Deine kommenden Raids zeigt `/meineraids`.
 - `/meineraids` — deine kommenden Raids auf allen Servern, auf denen du bist, und alle Spielversionen: je Raid deine Antwort, dein Charakter und wo du im freigegebenen Setup stehst (Gruppe, Bank, „noch kein Setup“; bei mehreren Raids eines Abends mit Raid-Nummer). Oben steht, in wie vielen Raids du im Setup bist und wie viele noch auf deine Antwort warten. Je Raid ein Knopf: **Anmelden** (grün), wenn du noch nicht geantwortet hast, **Antwort ändern** bei „Vielleicht“ oder „Später“, sonst der Raidplan, sobald er freigegeben ist. Abgesagte Raids, Abmeldungen und Raids, in deren Setup du nicht stehst, sammelt die Zeile „Außerdem“. „Im Web öffnen“ führt zu „Meine Raids“ in deinem Profil. Mit der Option **`filter`** siehst du nur die Raids, für die du angemeldet bist (`Angemeldet`), oder nur die, in deren Setup du in einer Gruppe oder auf der Bank stehst (`Im Setup`).
 - `/anwesenheit` — eigene Anwesenheit. `/anwesenheit-raider <Name>` — Anwesenheit eines anderen Raiders (Orga). Gezählt wird immer nur eine Spielversion: die der Kategorie des Kanals (sonst die Hauptversion); mit der Option `version` wählst du eine andere. Ausführlicher im Web unter **Abwesenheiten → Meine Anwesenheit**: deine Quote je Raid-Kategorie, jeder der letzten Raids mit Grund, deine nächsten Raids mit Status und deine eingetragenen Abwesenheiten.
 - `/report` — Liste der vorhandenen Log-Auswertungen.
