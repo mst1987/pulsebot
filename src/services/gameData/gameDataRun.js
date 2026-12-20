@@ -20,6 +20,7 @@ const store = require("../../stores/settings/gameDataWatchStore");
 const sources = require("./gameDataSources");
 const { matchAreas, AREAS } = require("./keywordIndex");
 const { isRelevantTitle } = require("./blueTrackerFeed");
+const { resolveRaidBoss } = require("./raidNames");
 const processedFile = require("../../config/data/gameDataProcessed.json");
 const logger = require("../../logger").child("gameDataWatch");
 
@@ -46,8 +47,8 @@ const daysBefore = (date, days) => isoDay(new Date(date.getTime() - days * 24 * 
 function raidGroups(lines) {
     const raids = new Map();
     for (const line of lines) {
-        const raid = (line.labels && line.labels[0]) || line.category || "";
-        const boss = (line.labels && line.labels[1]) || "";
+        const labels = line.labels || [];
+        const { raid, boss } = resolveRaidBoss(labels[0] || line.category || "", labels[1] || "");
         if (!raids.has(raid)) raids.set(raid, new Map());
         const bosses = raids.get(raid);
         bosses.set(boss, (bosses.get(boss) || 0) + 1);

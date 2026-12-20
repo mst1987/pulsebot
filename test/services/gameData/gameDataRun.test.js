@@ -104,6 +104,40 @@ describe("a known section changes", () => {
         ]);
     });
 
+    it("folds the raid plan groups of the real page onto our instance and boss names", async () => {
+        const report = await runWith([hotfixes(parseHotfixes(HTML))]);
+        const groups = report.items.flatMap((i) => i.areas).filter((a) => a.area === "raidplan").flatMap((a) => a.groups);
+        const raids = new Set(groups.map((g) => g.raid));
+        expect(raids.has("The Barrow Deeps")).toBe(false);
+        expect(raids.has("Barrow Deeps")).toBe(true);
+        expect(raids.has("Onyxia's Lair")).toBe(true);
+        const bossesOf = (raid) => groups.filter((g) => g.raid === raid).flatMap((g) => g.bosses.map((b) => b.boss));
+        expect(bossesOf("Barrow Deeps")).toEqual(expect.arrayContaining(["Khalith the Dreadspinner", "Del'lynar Songwood", "Sonya Darkhollow"]));
+        expect(bossesOf("Barrow Deeps")).not.toContain("Khalith");
+        expect(bossesOf("Hyjal Summit")).toEqual(expect.arrayContaining(["Kathris the Haunted"]));
+        expect(bossesOf("Hyjal Summit")).not.toContain("Kathris");
+        expect(bossesOf("Hyjal Summit")).not.toContain("Onyxia");
+        expect(bossesOf("Onyxia's Lair")).toEqual(["Onyxia"]);
+    });
+
+    it("merges the spellings of one instance and boss into one group", async () => {
+        const lines = [
+            line("Web Spray hits harder.", "n1", { labels: ["The Barrow Deeps", "Khalith"] }),
+            line("Web Spray cooldown increased.", "n2", { labels: ["Barrow Deeps", "Khalith the Dreadspinner"] }),
+            line("Moonfire deals less damage.", "n3", { labels: ["The Barrow Deeps", "Del’lynar Songwood"] }),
+            line("Moonfire range reduced.", "n4", { labels: ["Barrow Deeps", "Del'lynar Songwood"] }),
+            line("Haunt lasts longer.", "n5", { labels: ["Hyjal Summit", "Kathris"] }),
+            line("Haunt now ticks faster.", "n6", { labels: ["Hyjal Summit", "Kathris the Haunted"] }),
+            line("Deep Breath deals less damage.", "n7", { labels: ["Hyjal Summit", "Onyxia"] }),
+        ];
+        const report = await runWith([hotfixes([section("2026-12-19", lines, "n")])]);
+        expect(report.items[0].areas.find((a) => a.area === "raidplan").groups).toEqual([
+            { raid: "Barrow Deeps", count: 4, bosses: [{ boss: "Khalith the Dreadspinner", count: 2 }, { boss: "Del'lynar Songwood", count: 2 }] },
+            { raid: "Hyjal Summit", count: 2, bosses: [{ boss: "Kathris the Haunted", count: 2 }] },
+            { raid: "Onyxia's Lair", count: 1, bosses: [{ boss: "Onyxia", count: 1 }] },
+        ]);
+    });
+
     it("new lines without any area are counted but keep the source ok", async () => {
         await runWith([hotfixes([section("2026-12-10", [line("x", "l1")], "h1")])]);
         const report = await runWith([hotfixes([section("2026-12-10", [line("x", "l1"), line("Fixed a typo.", "l2", { category: "General", labels: [] })], "h2")])]);
