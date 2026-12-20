@@ -43,6 +43,9 @@ const { handoutList, reportHandouts, HandoutReportError } = require("../../../se
 const { advanceWaitlist } = require("../../../services/signups/guildBank");
 const { eventsSyncPayload, inWindow } = require("../../loot/eventsSync");
 const { publicEventUrl } = require("../../../services/events/icsFeed");
+const eventStore = require("../../../stores/events/eventStore");
+const { raidGroupIdOf } = require("../../../utils/raidGroup");
+const { inviteGroupsOf } = require("../../../services/setup/inviteCall");
 
 // How long GET /api/ingest/events waits for Discord to name the raid leaders.
 const LEADER_NAME_WAIT_MS = 1500;
@@ -473,13 +476,40 @@ async function ingestEvents(req, res) {
     const found = (await eventsOfServers(servers || [serverWithoutSession()]))
         .filter(({ ev }) => inWindow(ev.startTime, nowSeconds));
     const config = getConfig();
+    // The setup's invite list goes only to a personal key, for the raids its owner leads.
+    const ownerId = isPersonToken(token) ? String(token.ownerId).trim() : "";
+    const raidGroups = ownerId ? storedRaidGroupsOf(found) : new Map();
     ok(res, eventsSyncPayload(found, {
         now,
         leaderNames: await leaderNamesOf(found),
         versionOf: (ev) => versionOfEvent(ev, { config }),
         labelOf: (guildId) => serverLabel(guildId, config),
         urlOf: (ev) => publicEventUrl(ev.id),
+        ownerId,
+        raidsOf: (ev) => raidGroups.get(String(ev.id)) || [],
+        groupsOf: inviteGroupsOf,
     }));
+}
+
+/**
+ * The stored raids of each own row, keyed by the row's id: the raid itself and,
+ * for the first raid of a raid group (#811), its further raids — each with its
+ * own leader and approved setup. One pass over the event store for all rows.
+ */
+function storedRaidGroupsOf(found) {
+    const ids = new Set(found.filter(({ ev }) => ev.source === "eventhelper").map(({ ev }) => String(ev.id)));
+    const byRow = new Map();
+    if (!ids.size) return byRow;
+    const raids = eventStore.listEvents("", {
+        siblings: true,
+        where: (e) => ids.has(String(e.id)) || ids.has(raidGroupIdOf(e)),
+    });
+    for (const raid of raids) {
+        const key = ids.has(raidGroupIdOf(raid)) ? raidGroupIdOf(raid) : String(raid.id);
+        if (!byRow.has(key)) byRow.set(key, []);
+        byRow.get(key).push(raid);
+    }
+    return byRow;
 }
 
 /**
