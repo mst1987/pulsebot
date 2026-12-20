@@ -509,15 +509,6 @@
               "boss": "Illidan Stormrage",
               "bisSpecs": [
                 {
-                  "specKey": "Druid-Restoration",
-                  "label": "Wiederherstellungs-Druide",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_nature_healingtouch.jpg",
-                  "classColor": "#FF7D0A",
-                  "role": "healer",
-                  "tier": "t6",
-                  "alsoFor": []
-                },
-                {
                   "specKey": "Shaman-Restoration",
                   "label": "Wiederherstellungs-Schamane",
                   "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_nature_magicimmunity.jpg",
@@ -568,15 +559,6 @@
                   "label": "Wiederherstellungs-Druide",
                   "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_nature_healingtouch.jpg",
                   "classColor": "#FF7D0A",
-                  "role": "healer",
-                  "tier": "t6",
-                  "alsoFor": []
-                },
-                {
-                  "specKey": "Shaman-Restoration",
-                  "label": "Wiederherstellungs-Schamane",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_nature_magicimmunity.jpg",
-                  "classColor": "#0070DE",
                   "role": "healer",
                   "tier": "t6",
                   "alsoFor": []
@@ -1572,15 +1554,6 @@
               "boss": "High Astromancer Solarian",
               "bisSpecs": [
                 {
-                  "specKey": "Priest-Shadow",
-                  "label": "Schattenpriester",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_shadow_shadowwordpain.jpg",
-                  "classColor": "#FFFFFF",
-                  "role": "caster",
-                  "tier": "t6",
-                  "alsoFor": []
-                },
-                {
                   "specKey": "Warlock-Destruction",
                   "label": "Zerstörungs-Hexer",
                   "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_shadow_rainoffire.jpg",
@@ -2364,18 +2337,22 @@
               "owned": true
             },
             {
-              "id": 30666,
-              "name": "Ritssyn's Lost Pendant",
-              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_jewelry_necklace_30naxxramas.jpg",
-              "ilvl": 115,
+              "id": 35319,
+              "name": "Vindicator's Pendant of Subjugation",
+              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_jewelry_necklace_36.jpg",
+              "ilvl": 141,
               "quality": 4,
               "stats": {
-                "stamina": 24,
-                "shadowPower": 51
+                "stamina": 31,
+                "intellect": 15,
+                "healingPower": 25,
+                "spellPower": 25,
+                "spellHaste": 21,
+                "resilience": 18
               },
               "setName": "",
-              "contentId": "kara",
-              "boss": "Trash",
+              "contentId": "",
+              "boss": "",
               "bisSpecs": [
                 {
                   "specKey": "Priest-Shadow",
@@ -3030,20 +3007,20 @@
               "owned": false
             },
             {
-              "id": 29982,
-              "name": "Wand of the Forgotten Star",
-              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_15.jpg",
-              "ilvl": 134,
+              "id": 32343,
+              "name": "Wand of Prismatic Focus",
+              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_16.jpg",
+              "ilvl": 141,
               "quality": 4,
               "stats": {
-                "healingPower": 23,
-                "spellPower": 23,
-                "spellHit": 11,
-                "spellCrit": 14
+                "stamina": 21,
+                "healingPower": 25,
+                "spellPower": 25,
+                "spellHit": 13
               },
               "setName": "",
-              "contentId": "tk",
-              "boss": "High Astromancer Solarian",
+              "contentId": "bt",
+              "boss": "Gurtogg Bloodboil",
               "bisSpecs": [
                 {
                   "specKey": "Priest-Shadow",
@@ -3053,18 +3030,6 @@
                   "role": "caster",
                   "tier": "t6",
                   "alsoFor": []
-                },
-                {
-                  "specKey": "Warlock-Destruction",
-                  "label": "Zerstörungs-Hexer",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_shadow_rainoffire.jpg",
-                  "classColor": "#9482C9",
-                  "role": "caster",
-                  "tier": "t6",
-                  "alsoFor": [
-                    "Gebrechen-Hexer",
-                    "Dämonologie-Hexer"
-                  ]
                 }
               ],
               "owned": false
@@ -3264,17 +3229,21 @@
                 }
               ],
               "slot": 4,
-              "itemId": 30666,
-              "itemName": "Item 30666",
+              "itemId": 35319,
+              "itemName": "Item 35319",
               "iconUrl": "",
               "quality": 4,
               "itemLevel": 141,
               "stats": {
-                "stamina": 24,
-                "shadowPower": 51
+                "stamina": 31,
+                "intellect": 15,
+                "healingPower": 25,
+                "spellPower": 25,
+                "spellHaste": 21,
+                "resilience": 18
               },
-              "contentId": "kara",
-              "boss": "Trash",
+              "contentId": "",
+              "boss": "",
               "gemCount": 0,
               "gemIds": [],
               "enchantId": 0,
@@ -3381,18 +3350,22 @@
               "owned": true
             },
             {
-              "id": 30666,
-              "name": "Ritssyn's Lost Pendant",
-              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_jewelry_necklace_30naxxramas.jpg",
-              "ilvl": 115,
+              "id": 35319,
+              "name": "Vindicator's Pendant of Subjugation",
+              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_jewelry_necklace_36.jpg",
+              "ilvl": 141,
               "quality": 4,
               "stats": {
-                "stamina": 24,
-                "shadowPower": 51
+                "stamina": 31,
+                "intellect": 15,
+                "healingPower": 25,
+                "spellPower": 25,
+                "spellHaste": 21,
+                "resilience": 18
               },
               "setName": "",
-              "contentId": "kara",
-              "boss": "Trash",
+              "contentId": "",
+              "boss": "",
               "bisSpecs": [
                 {
                   "specKey": "Priest-Shadow",
@@ -4047,20 +4020,20 @@
               "owned": false
             },
             {
-              "id": 29982,
-              "name": "Wand of the Forgotten Star",
-              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_15.jpg",
-              "ilvl": 134,
+              "id": 32343,
+              "name": "Wand of Prismatic Focus",
+              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_16.jpg",
+              "ilvl": 141,
               "quality": 4,
               "stats": {
-                "healingPower": 23,
-                "spellPower": 23,
-                "spellHit": 11,
-                "spellCrit": 14
+                "stamina": 21,
+                "healingPower": 25,
+                "spellPower": 25,
+                "spellHit": 13
               },
               "setName": "",
-              "contentId": "tk",
-              "boss": "High Astromancer Solarian",
+              "contentId": "bt",
+              "boss": "Gurtogg Bloodboil",
               "bisSpecs": [
                 {
                   "specKey": "Priest-Shadow",
@@ -4070,18 +4043,6 @@
                   "role": "caster",
                   "tier": "t6",
                   "alsoFor": []
-                },
-                {
-                  "specKey": "Warlock-Destruction",
-                  "label": "Zerstörungs-Hexer",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_shadow_rainoffire.jpg",
-                  "classColor": "#9482C9",
-                  "role": "caster",
-                  "tier": "t6",
-                  "alsoFor": [
-                    "Gebrechen-Hexer",
-                    "Dämonologie-Hexer"
-                  ]
                 }
               ],
               "owned": false
@@ -5820,21 +5781,21 @@
               "owned": false
             },
             {
-              "id": 32363,
-              "name": "Naaru-Blessed Life Rod",
-              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_15.jpg",
-              "ilvl": 141,
+              "id": 28783,
+              "name": "Eredar Wand of Obliteration",
+              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_20.jpg",
+              "ilvl": 125,
               "quality": 4,
               "stats": {
-                "stamina": 12,
-                "intellect": 12,
-                "healingPower": 37,
-                "spellPower": 13,
-                "spirit": 16
+                "stamina": 10,
+                "intellect": 11,
+                "healingPower": 16,
+                "spellPower": 16,
+                "spellCrit": 14
               },
               "setName": "",
-              "contentId": "bt",
-              "boss": "Reliquary of the Lost",
+              "contentId": "mag",
+              "boss": "Magtheridon",
               "bisSpecs": [
                 {
                   "specKey": "Mage-Arcane",
@@ -5846,17 +5807,6 @@
                   "alsoFor": [
                     "Feuer-Magier",
                     "Frost-Magier"
-                  ]
-                },
-                {
-                  "specKey": "Priest-Holy",
-                  "label": "Heilig-Priester",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_holy_guardianspirit.jpg",
-                  "classColor": "#FFFFFF",
-                  "role": "healer",
-                  "tier": "t6",
-                  "alsoFor": [
-                    "Disziplin-Priester"
                   ]
                 }
               ],
@@ -6779,15 +6729,6 @@
               "boss": "High Astromancer Solarian",
               "bisSpecs": [
                 {
-                  "specKey": "Priest-Shadow",
-                  "label": "Schattenpriester",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_shadow_shadowwordpain.jpg",
-                  "classColor": "#FFFFFF",
-                  "role": "caster",
-                  "tier": "t6",
-                  "alsoFor": []
-                },
-                {
                   "specKey": "Warlock-Destruction",
                   "label": "Zerstörungs-Hexer",
                   "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_shadow_rainoffire.jpg",
@@ -6965,18 +6906,22 @@
               "owned": true
             },
             {
-              "id": 30666,
-              "name": "Ritssyn's Lost Pendant",
-              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_jewelry_necklace_30naxxramas.jpg",
-              "ilvl": 115,
+              "id": 35319,
+              "name": "Vindicator's Pendant of Subjugation",
+              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_jewelry_necklace_36.jpg",
+              "ilvl": 141,
               "quality": 4,
               "stats": {
-                "stamina": 24,
-                "shadowPower": 51
+                "stamina": 31,
+                "intellect": 15,
+                "healingPower": 25,
+                "spellPower": 25,
+                "spellHaste": 21,
+                "resilience": 18
               },
               "setName": "",
-              "contentId": "kara",
-              "boss": "Trash",
+              "contentId": "",
+              "boss": "",
               "bisSpecs": [
                 {
                   "specKey": "Priest-Shadow",
@@ -7631,20 +7576,20 @@
               "owned": false
             },
             {
-              "id": 29982,
-              "name": "Wand of the Forgotten Star",
-              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_15.jpg",
-              "ilvl": 134,
+              "id": 32343,
+              "name": "Wand of Prismatic Focus",
+              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_16.jpg",
+              "ilvl": 141,
               "quality": 4,
               "stats": {
-                "healingPower": 23,
-                "spellPower": 23,
-                "spellHit": 11,
-                "spellCrit": 14
+                "stamina": 21,
+                "healingPower": 25,
+                "spellPower": 25,
+                "spellHit": 13
               },
               "setName": "",
-              "contentId": "tk",
-              "boss": "High Astromancer Solarian",
+              "contentId": "bt",
+              "boss": "Gurtogg Bloodboil",
               "bisSpecs": [
                 {
                   "specKey": "Priest-Shadow",
@@ -7654,18 +7599,6 @@
                   "role": "caster",
                   "tier": "t6",
                   "alsoFor": []
-                },
-                {
-                  "specKey": "Warlock-Destruction",
-                  "label": "Zerstörungs-Hexer",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_shadow_rainoffire.jpg",
-                  "classColor": "#9482C9",
-                  "role": "caster",
-                  "tier": "t6",
-                  "alsoFor": [
-                    "Gebrechen-Hexer",
-                    "Dämonologie-Hexer"
-                  ]
                 }
               ],
               "owned": false
@@ -8424,21 +8357,21 @@
               "owned": false
             },
             {
-              "id": 32363,
-              "name": "Naaru-Blessed Life Rod",
-              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_15.jpg",
-              "ilvl": 141,
+              "id": 28783,
+              "name": "Eredar Wand of Obliteration",
+              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_20.jpg",
+              "ilvl": 125,
               "quality": 4,
               "stats": {
-                "stamina": 12,
-                "intellect": 12,
-                "healingPower": 37,
-                "spellPower": 13,
-                "spirit": 16
+                "stamina": 10,
+                "intellect": 11,
+                "healingPower": 16,
+                "spellPower": 16,
+                "spellCrit": 14
               },
               "setName": "",
-              "contentId": "bt",
-              "boss": "Reliquary of the Lost",
+              "contentId": "mag",
+              "boss": "Magtheridon",
               "bisSpecs": [
                 {
                   "specKey": "Mage-Arcane",
@@ -8450,17 +8383,6 @@
                   "alsoFor": [
                     "Feuer-Magier",
                     "Frost-Magier"
-                  ]
-                },
-                {
-                  "specKey": "Priest-Holy",
-                  "label": "Heilig-Priester",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_holy_guardianspirit.jpg",
-                  "classColor": "#FFFFFF",
-                  "role": "healer",
-                  "tier": "t6",
-                  "alsoFor": [
-                    "Disziplin-Priester"
                   ]
                 }
               ],
@@ -8661,17 +8583,21 @@
                 }
               ],
               "slot": 4,
-              "itemId": 30666,
-              "itemName": "Item 30666",
+              "itemId": 35319,
+              "itemName": "Item 35319",
               "iconUrl": "",
               "quality": 4,
               "itemLevel": 141,
               "stats": {
-                "stamina": 24,
-                "shadowPower": 51
+                "stamina": 31,
+                "intellect": 15,
+                "healingPower": 25,
+                "spellPower": 25,
+                "spellHaste": 21,
+                "resilience": 18
               },
-              "contentId": "kara",
-              "boss": "Trash",
+              "contentId": "",
+              "boss": "",
               "gemCount": 0,
               "gemIds": [],
               "enchantId": 0,
@@ -8778,18 +8704,22 @@
               "owned": true
             },
             {
-              "id": 30666,
-              "name": "Ritssyn's Lost Pendant",
-              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_jewelry_necklace_30naxxramas.jpg",
-              "ilvl": 115,
+              "id": 35319,
+              "name": "Vindicator's Pendant of Subjugation",
+              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_jewelry_necklace_36.jpg",
+              "ilvl": 141,
               "quality": 4,
               "stats": {
-                "stamina": 24,
-                "shadowPower": 51
+                "stamina": 31,
+                "intellect": 15,
+                "healingPower": 25,
+                "spellPower": 25,
+                "spellHaste": 21,
+                "resilience": 18
               },
               "setName": "",
-              "contentId": "kara",
-              "boss": "Trash",
+              "contentId": "",
+              "boss": "",
               "bisSpecs": [
                 {
                   "specKey": "Priest-Shadow",
@@ -9444,20 +9374,20 @@
               "owned": false
             },
             {
-              "id": 29982,
-              "name": "Wand of the Forgotten Star",
-              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_15.jpg",
-              "ilvl": 134,
+              "id": 32343,
+              "name": "Wand of Prismatic Focus",
+              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_16.jpg",
+              "ilvl": 141,
               "quality": 4,
               "stats": {
-                "healingPower": 23,
-                "spellPower": 23,
-                "spellHit": 11,
-                "spellCrit": 14
+                "stamina": 21,
+                "healingPower": 25,
+                "spellPower": 25,
+                "spellHit": 13
               },
               "setName": "",
-              "contentId": "tk",
-              "boss": "High Astromancer Solarian",
+              "contentId": "bt",
+              "boss": "Gurtogg Bloodboil",
               "bisSpecs": [
                 {
                   "specKey": "Priest-Shadow",
@@ -9467,18 +9397,6 @@
                   "role": "caster",
                   "tier": "t6",
                   "alsoFor": []
-                },
-                {
-                  "specKey": "Warlock-Destruction",
-                  "label": "Zerstörungs-Hexer",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_shadow_rainoffire.jpg",
-                  "classColor": "#9482C9",
-                  "role": "caster",
-                  "tier": "t6",
-                  "alsoFor": [
-                    "Gebrechen-Hexer",
-                    "Dämonologie-Hexer"
-                  ]
                 }
               ],
               "owned": false
@@ -10052,15 +9970,6 @@
               "boss": "Illidan Stormrage",
               "bisSpecs": [
                 {
-                  "specKey": "Druid-Restoration",
-                  "label": "Wiederherstellungs-Druide",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_nature_healingtouch.jpg",
-                  "classColor": "#FF7D0A",
-                  "role": "healer",
-                  "tier": "t6",
-                  "alsoFor": []
-                },
-                {
                   "specKey": "Shaman-Restoration",
                   "label": "Wiederherstellungs-Schamane",
                   "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_nature_magicimmunity.jpg",
@@ -10111,15 +10020,6 @@
                   "label": "Wiederherstellungs-Druide",
                   "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_nature_healingtouch.jpg",
                   "classColor": "#FF7D0A",
-                  "role": "healer",
-                  "tier": "t6",
-                  "alsoFor": []
-                },
-                {
-                  "specKey": "Shaman-Restoration",
-                  "label": "Wiederherstellungs-Schamane",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_nature_magicimmunity.jpg",
-                  "classColor": "#0070DE",
                   "role": "healer",
                   "tier": "t6",
                   "alsoFor": []
@@ -12503,15 +12403,6 @@
               "boss": "Illidan Stormrage",
               "bisSpecs": [
                 {
-                  "specKey": "Druid-Restoration",
-                  "label": "Wiederherstellungs-Druide",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_nature_healingtouch.jpg",
-                  "classColor": "#FF7D0A",
-                  "role": "healer",
-                  "tier": "t6",
-                  "alsoFor": []
-                },
-                {
                   "specKey": "Shaman-Restoration",
                   "label": "Wiederherstellungs-Schamane",
                   "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_nature_magicimmunity.jpg",
@@ -12562,15 +12453,6 @@
                   "label": "Wiederherstellungs-Druide",
                   "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_nature_healingtouch.jpg",
                   "classColor": "#FF7D0A",
-                  "role": "healer",
-                  "tier": "t6",
-                  "alsoFor": []
-                },
-                {
-                  "specKey": "Shaman-Restoration",
-                  "label": "Wiederherstellungs-Schamane",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_nature_magicimmunity.jpg",
-                  "classColor": "#0070DE",
                   "role": "healer",
                   "tier": "t6",
                   "alsoFor": []
@@ -13566,15 +13448,6 @@
               "boss": "High Astromancer Solarian",
               "bisSpecs": [
                 {
-                  "specKey": "Priest-Shadow",
-                  "label": "Schattenpriester",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_shadow_shadowwordpain.jpg",
-                  "classColor": "#FFFFFF",
-                  "role": "caster",
-                  "tier": "t6",
-                  "alsoFor": []
-                },
-                {
                   "specKey": "Warlock-Destruction",
                   "label": "Zerstörungs-Hexer",
                   "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_shadow_rainoffire.jpg",
@@ -13766,17 +13639,21 @@
                 }
               ],
               "slot": 4,
-              "itemId": 30666,
-              "itemName": "Item 30666",
+              "itemId": 35319,
+              "itemName": "Item 35319",
               "iconUrl": "",
               "quality": 4,
               "itemLevel": 141,
               "stats": {
-                "stamina": 24,
-                "shadowPower": 51
+                "stamina": 31,
+                "intellect": 15,
+                "healingPower": 25,
+                "spellPower": 25,
+                "spellHaste": 21,
+                "resilience": 18
               },
-              "contentId": "kara",
-              "boss": "Trash",
+              "contentId": "",
+              "boss": "",
               "gemCount": 0,
               "gemIds": [],
               "enchantId": 0,
@@ -13883,18 +13760,22 @@
               "owned": true
             },
             {
-              "id": 30666,
-              "name": "Ritssyn's Lost Pendant",
-              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_jewelry_necklace_30naxxramas.jpg",
-              "ilvl": 115,
+              "id": 35319,
+              "name": "Vindicator's Pendant of Subjugation",
+              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_jewelry_necklace_36.jpg",
+              "ilvl": 141,
               "quality": 4,
               "stats": {
-                "stamina": 24,
-                "shadowPower": 51
+                "stamina": 31,
+                "intellect": 15,
+                "healingPower": 25,
+                "spellPower": 25,
+                "spellHaste": 21,
+                "resilience": 18
               },
               "setName": "",
-              "contentId": "kara",
-              "boss": "Trash",
+              "contentId": "",
+              "boss": "",
               "bisSpecs": [
                 {
                   "specKey": "Priest-Shadow",
@@ -14549,20 +14430,20 @@
               "owned": false
             },
             {
-              "id": 29982,
-              "name": "Wand of the Forgotten Star",
-              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_15.jpg",
-              "ilvl": 134,
+              "id": 32343,
+              "name": "Wand of Prismatic Focus",
+              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_16.jpg",
+              "ilvl": 141,
               "quality": 4,
               "stats": {
-                "healingPower": 23,
-                "spellPower": 23,
-                "spellHit": 11,
-                "spellCrit": 14
+                "stamina": 21,
+                "healingPower": 25,
+                "spellPower": 25,
+                "spellHit": 13
               },
               "setName": "",
-              "contentId": "tk",
-              "boss": "High Astromancer Solarian",
+              "contentId": "bt",
+              "boss": "Gurtogg Bloodboil",
               "bisSpecs": [
                 {
                   "specKey": "Priest-Shadow",
@@ -14572,18 +14453,6 @@
                   "role": "caster",
                   "tier": "t6",
                   "alsoFor": []
-                },
-                {
-                  "specKey": "Warlock-Destruction",
-                  "label": "Zerstörungs-Hexer",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_shadow_rainoffire.jpg",
-                  "classColor": "#9482C9",
-                  "role": "caster",
-                  "tier": "t6",
-                  "alsoFor": [
-                    "Gebrechen-Hexer",
-                    "Dämonologie-Hexer"
-                  ]
                 }
               ],
               "owned": false
@@ -16322,21 +16191,21 @@
               "owned": false
             },
             {
-              "id": 32363,
-              "name": "Naaru-Blessed Life Rod",
-              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_15.jpg",
-              "ilvl": 141,
+              "id": 28783,
+              "name": "Eredar Wand of Obliteration",
+              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_20.jpg",
+              "ilvl": 125,
               "quality": 4,
               "stats": {
-                "stamina": 12,
-                "intellect": 12,
-                "healingPower": 37,
-                "spellPower": 13,
-                "spirit": 16
+                "stamina": 10,
+                "intellect": 11,
+                "healingPower": 16,
+                "spellPower": 16,
+                "spellCrit": 14
               },
               "setName": "",
-              "contentId": "bt",
-              "boss": "Reliquary of the Lost",
+              "contentId": "mag",
+              "boss": "Magtheridon",
               "bisSpecs": [
                 {
                   "specKey": "Mage-Arcane",
@@ -16348,17 +16217,6 @@
                   "alsoFor": [
                     "Feuer-Magier",
                     "Frost-Magier"
-                  ]
-                },
-                {
-                  "specKey": "Priest-Holy",
-                  "label": "Heilig-Priester",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_holy_guardianspirit.jpg",
-                  "classColor": "#FFFFFF",
-                  "role": "healer",
-                  "tier": "t6",
-                  "alsoFor": [
-                    "Disziplin-Priester"
                   ]
                 }
               ],
@@ -16937,15 +16795,6 @@
               "boss": "Illidan Stormrage",
               "bisSpecs": [
                 {
-                  "specKey": "Druid-Restoration",
-                  "label": "Wiederherstellungs-Druide",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_nature_healingtouch.jpg",
-                  "classColor": "#FF7D0A",
-                  "role": "healer",
-                  "tier": "t6",
-                  "alsoFor": []
-                },
-                {
                   "specKey": "Shaman-Restoration",
                   "label": "Wiederherstellungs-Schamane",
                   "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_nature_magicimmunity.jpg",
@@ -16996,15 +16845,6 @@
                   "label": "Wiederherstellungs-Druide",
                   "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_nature_healingtouch.jpg",
                   "classColor": "#FF7D0A",
-                  "role": "healer",
-                  "tier": "t6",
-                  "alsoFor": []
-                },
-                {
-                  "specKey": "Shaman-Restoration",
-                  "label": "Wiederherstellungs-Schamane",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_nature_magicimmunity.jpg",
-                  "classColor": "#0070DE",
                   "role": "healer",
                   "tier": "t6",
                   "alsoFor": []
@@ -18000,15 +17840,6 @@
               "boss": "High Astromancer Solarian",
               "bisSpecs": [
                 {
-                  "specKey": "Priest-Shadow",
-                  "label": "Schattenpriester",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_shadow_shadowwordpain.jpg",
-                  "classColor": "#FFFFFF",
-                  "role": "caster",
-                  "tier": "t6",
-                  "alsoFor": []
-                },
-                {
                   "specKey": "Warlock-Destruction",
                   "label": "Zerstörungs-Hexer",
                   "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_shadow_rainoffire.jpg",
@@ -18792,18 +18623,22 @@
               "owned": true
             },
             {
-              "id": 30666,
-              "name": "Ritssyn's Lost Pendant",
-              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_jewelry_necklace_30naxxramas.jpg",
-              "ilvl": 115,
+              "id": 35319,
+              "name": "Vindicator's Pendant of Subjugation",
+              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_jewelry_necklace_36.jpg",
+              "ilvl": 141,
               "quality": 4,
               "stats": {
-                "stamina": 24,
-                "shadowPower": 51
+                "stamina": 31,
+                "intellect": 15,
+                "healingPower": 25,
+                "spellPower": 25,
+                "spellHaste": 21,
+                "resilience": 18
               },
               "setName": "",
-              "contentId": "kara",
-              "boss": "Trash",
+              "contentId": "",
+              "boss": "",
               "bisSpecs": [
                 {
                   "specKey": "Priest-Shadow",
@@ -19458,20 +19293,20 @@
               "owned": false
             },
             {
-              "id": 29982,
-              "name": "Wand of the Forgotten Star",
-              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_15.jpg",
-              "ilvl": 134,
+              "id": 32343,
+              "name": "Wand of Prismatic Focus",
+              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_16.jpg",
+              "ilvl": 141,
               "quality": 4,
               "stats": {
-                "healingPower": 23,
-                "spellPower": 23,
-                "spellHit": 11,
-                "spellCrit": 14
+                "stamina": 21,
+                "healingPower": 25,
+                "spellPower": 25,
+                "spellHit": 13
               },
               "setName": "",
-              "contentId": "tk",
-              "boss": "High Astromancer Solarian",
+              "contentId": "bt",
+              "boss": "Gurtogg Bloodboil",
               "bisSpecs": [
                 {
                   "specKey": "Priest-Shadow",
@@ -19481,18 +19316,6 @@
                   "role": "caster",
                   "tier": "t6",
                   "alsoFor": []
-                },
-                {
-                  "specKey": "Warlock-Destruction",
-                  "label": "Zerstörungs-Hexer",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_shadow_rainoffire.jpg",
-                  "classColor": "#9482C9",
-                  "role": "caster",
-                  "tier": "t6",
-                  "alsoFor": [
-                    "Gebrechen-Hexer",
-                    "Dämonologie-Hexer"
-                  ]
                 }
               ],
               "owned": false
@@ -19674,17 +19497,21 @@
                 }
               ],
               "slot": 4,
-              "itemId": 30666,
-              "itemName": "Item 30666",
+              "itemId": 35319,
+              "itemName": "Item 35319",
               "iconUrl": "",
               "quality": 4,
               "itemLevel": 141,
               "stats": {
-                "stamina": 24,
-                "shadowPower": 51
+                "stamina": 31,
+                "intellect": 15,
+                "healingPower": 25,
+                "spellPower": 25,
+                "spellHaste": 21,
+                "resilience": 18
               },
-              "contentId": "kara",
-              "boss": "Trash",
+              "contentId": "",
+              "boss": "",
               "gemCount": 0,
               "gemIds": [],
               "enchantId": 0,
@@ -19791,18 +19618,22 @@
               "owned": true
             },
             {
-              "id": 30666,
-              "name": "Ritssyn's Lost Pendant",
-              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_jewelry_necklace_30naxxramas.jpg",
-              "ilvl": 115,
+              "id": 35319,
+              "name": "Vindicator's Pendant of Subjugation",
+              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_jewelry_necklace_36.jpg",
+              "ilvl": 141,
               "quality": 4,
               "stats": {
-                "stamina": 24,
-                "shadowPower": 51
+                "stamina": 31,
+                "intellect": 15,
+                "healingPower": 25,
+                "spellPower": 25,
+                "spellHaste": 21,
+                "resilience": 18
               },
               "setName": "",
-              "contentId": "kara",
-              "boss": "Trash",
+              "contentId": "",
+              "boss": "",
               "bisSpecs": [
                 {
                   "specKey": "Priest-Shadow",
@@ -20457,20 +20288,20 @@
               "owned": false
             },
             {
-              "id": 29982,
-              "name": "Wand of the Forgotten Star",
-              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_15.jpg",
-              "ilvl": 134,
+              "id": 32343,
+              "name": "Wand of Prismatic Focus",
+              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_16.jpg",
+              "ilvl": 141,
               "quality": 4,
               "stats": {
-                "healingPower": 23,
-                "spellPower": 23,
-                "spellHit": 11,
-                "spellCrit": 14
+                "stamina": 21,
+                "healingPower": 25,
+                "spellPower": 25,
+                "spellHit": 13
               },
               "setName": "",
-              "contentId": "tk",
-              "boss": "High Astromancer Solarian",
+              "contentId": "bt",
+              "boss": "Gurtogg Bloodboil",
               "bisSpecs": [
                 {
                   "specKey": "Priest-Shadow",
@@ -20480,18 +20311,6 @@
                   "role": "caster",
                   "tier": "t6",
                   "alsoFor": []
-                },
-                {
-                  "specKey": "Warlock-Destruction",
-                  "label": "Zerstörungs-Hexer",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_shadow_rainoffire.jpg",
-                  "classColor": "#9482C9",
-                  "role": "caster",
-                  "tier": "t6",
-                  "alsoFor": [
-                    "Gebrechen-Hexer",
-                    "Dämonologie-Hexer"
-                  ]
                 }
               ],
               "owned": false
@@ -22230,21 +22049,21 @@
               "owned": false
             },
             {
-              "id": 32363,
-              "name": "Naaru-Blessed Life Rod",
-              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_15.jpg",
-              "ilvl": 141,
+              "id": 28783,
+              "name": "Eredar Wand of Obliteration",
+              "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_wand_20.jpg",
+              "ilvl": 125,
               "quality": 4,
               "stats": {
-                "stamina": 12,
-                "intellect": 12,
-                "healingPower": 37,
-                "spellPower": 13,
-                "spirit": 16
+                "stamina": 10,
+                "intellect": 11,
+                "healingPower": 16,
+                "spellPower": 16,
+                "spellCrit": 14
               },
               "setName": "",
-              "contentId": "bt",
-              "boss": "Reliquary of the Lost",
+              "contentId": "mag",
+              "boss": "Magtheridon",
               "bisSpecs": [
                 {
                   "specKey": "Mage-Arcane",
@@ -22256,17 +22075,6 @@
                   "alsoFor": [
                     "Feuer-Magier",
                     "Frost-Magier"
-                  ]
-                },
-                {
-                  "specKey": "Priest-Holy",
-                  "label": "Heilig-Priester",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_holy_guardianspirit.jpg",
-                  "classColor": "#FFFFFF",
-                  "role": "healer",
-                  "tier": "t6",
-                  "alsoFor": [
-                    "Disziplin-Priester"
                   ]
                 }
               ],
@@ -24060,33 +23868,27 @@
               "replacedSituational": null
             },
             {
-              "bisSpecs": [
-                {
-                  "specKey": "Priest-Shadow",
-                  "label": "Schattenpriester",
-                  "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/spell_shadow_shadowwordpain.jpg",
-                  "classColor": "#FFFFFF",
-                  "role": "caster",
-                  "tier": "t5",
-                  "alsoFor": []
-                }
-              ],
+              "bisSpecs": [],
               "slot": 4,
-              "itemId": 30666,
-              "itemName": "Item 30666",
+              "itemId": 35319,
+              "itemName": "Item 35319",
               "iconUrl": "",
               "quality": 4,
               "itemLevel": 141,
               "stats": {
-                "stamina": 24,
-                "shadowPower": 51
+                "stamina": 31,
+                "intellect": 15,
+                "healingPower": 25,
+                "spellPower": 25,
+                "spellHaste": 21,
+                "resilience": 18
               },
-              "contentId": "kara",
-              "boss": "Trash",
+              "contentId": "",
+              "boss": "",
               "gemCount": 0,
               "gemIds": [],
               "enchantId": 0,
-              "isBis": true,
+              "isBis": false,
               "situational": true,
               "replacedSituational": null
             },
@@ -24144,7 +23946,7 @@
           "source": "wowsims",
           "sourceLabel": "WoWSims",
           "total": 17,
-          "owned": 1,
+          "owned": 0,
           "items": [
             {
               "id": 30161,
@@ -24201,7 +24003,7 @@
                   "alsoFor": []
                 }
               ],
-              "owned": true
+              "owned": false
             },
             {
               "id": 30163,
@@ -24590,7 +24392,7 @@
               "owned": false
             },
             {
-              "id": 38290,
+              "id": 281735,
               "name": "Dark Iron Smoking Pipe",
               "iconUrl": "https://wow.zamimg.com/images/wow/icons/large/inv_misc_pipe_01.jpg",
               "ilvl": 110,
@@ -24790,11 +24592,11 @@
           ]
         },
         "simSupported": true,
-        "needScore": 0.206,
+        "needScore": 0.212,
         "needParts": {
           "drought": 0.1,
           "share": 0,
-          "need": 0.941,
+          "need": 1,
           "tenure": 0.444
         }
       },
