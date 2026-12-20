@@ -102,6 +102,22 @@ describe("services/logcheck/logTitles — backfillLogTitles", () => {
         expect(mockGetFights.mock.calls.map((c) => c[0])).toEqual(["A"]);
     });
 
+    it("re-reads a log still waiting for its channel even with no fights yet, every five minutes", async () => {
+        const now = 100 * 60 * 60 * 1000;
+        const fresh = now - 60 * 60 * 1000;
+        mockGetFights.mockResolvedValue({ title: "x", fights: [] });
+        await backfillLogTitles([
+            { id: "empty", reportId: "A", title: "t", raids: [], postPending: true, postedAt: fresh, raidsAt: now - 6 * 60 * 1000 },
+            { id: "justRead", reportId: "B", title: "t", raids: [], postPending: true, postedAt: fresh, raidsAt: now - 60 * 1000 },
+            { id: "notPending", reportId: "C", title: "t", raids: [], postedAt: fresh, raidsAt: 0 },
+            { id: "posted", reportId: "D", title: "t", raids: [], postPending: true, buttonMessageId: "m", postedAt: fresh, raidsAt: 0 },
+            { id: "finished", reportId: "E", title: "t", raids: [{ contentId: "kara", finalKilled: true }], postPending: true, postedAt: fresh, raidsAt: 0 },
+            { id: "unfinished", reportId: "F", title: "t", raids: [{ contentId: "kara", finalKilled: false }], postPending: true, postedAt: fresh, raidsAt: now - 6 * 60 * 1000 },
+            { id: "old", reportId: "G", title: "t", raids: [], postPending: true, postedAt: now - 13 * 60 * 60 * 1000, raidsAt: 0 },
+        ], now);
+        expect(mockGetFights.mock.calls.map((c) => c[0])).toEqual(["A", "F"]);
+    });
+
     it("skips silently when the WCL API key is missing", async () => {
         delete process.env.WARCRAFTLOGS_API_KEY;
         WarcraftLogs.mockImplementationOnce(() => { throw new Error("WARCRAFTLOGS_API_KEY is not set"); });

@@ -136,14 +136,38 @@ describe("services/logcheck/logChannel - log intake", () => {
         expect(discord.postPayload.mock.calls[0][0]).toBe("c25");
     });
 
-    it("answers in the intake when nothing matches and the server has no fallback channel", async () => {
+    it("never answers in the intake: no target and no fallback channel marks the log postPending", async () => {
         setup();
         mockGetFights.mockResolvedValue({ title: "Mittwoch", start: 1791000000000 });
-        const m = msg();
-        await handleLogMessage(m);
+        await handleLogMessage(msg());
         expect(discord.postPayload).not.toHaveBeenCalled();
-        expect(discord.postLogButton).toHaveBeenCalledWith(m, expect.objectContaining({ logId: "L-RPT1", title: "Mittwoch" }));
-        expect(mockLogs.get("L-RPT1")).toMatchObject({ buttonChannelId: "intake", buttonMessageId: "reply1" });
+        expect(discord.postLogButton).not.toHaveBeenCalled();
+        expect(mockLogs.get("L-RPT1").postPending).toBe(true);
+        expect(mockLogs.get("L-RPT1").buttonMessageId).toBeUndefined();
+        expect(postLock.isLocked("RPT1")).toBe(false);
+    });
+
+    it("an unlinked log goes to the category both raids of the time share (two raids, no link)", async () => {
+        setup();
+        mockGetFights.mockResolvedValue({ title: "Rehazentrum West", start: 1791000000000 });
+        // webhook at 111 s, raids 11 and 71 minutes later in the 25er category
+        loadMatchableEvents.mockResolvedValue({ events: [
+            { id: "a", categoryId: "k25", startTime: 111 + 11 * 60 },
+            { id: "b", categoryId: "k25", startTime: 111 + 71 * 60 },
+        ] });
+        await handleLogMessage(msg());
+        expect(loadMatchableEvents).toHaveBeenCalledWith("g1");
+        expect(discord.postPayload.mock.calls[0][0]).toBe("c25");
+        expect(discord.postLogButton).not.toHaveBeenCalled();
+    });
+
+    it("raids that do not load leave the size to decide", async () => {
+        setup();
+        loadMatchableEvents.mockRejectedValue(new Error("down"));
+        const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+        await handleLogMessage(msg());
+        spy.mockRestore();
+        expect(discord.postPayload.mock.calls[0][0]).toBe("c10");
     });
 
     it("uses the fallback channel of the server's WCL guild of the same version", async () => {
@@ -188,23 +212,13 @@ describe("services/logcheck/logChannel - log intake", () => {
         expect(mockLogs.get("L-RPT1").postPending).toBeUndefined();
     });
 
-    it("answers in the intake when the post into the target fails", async () => {
+    it("a failed post into the target marks the log postPending and posts nothing in the intake", async () => {
         setup();
         discord.postPayload.mockRejectedValueOnce(new Error("Missing Access"));
         const spy = jest.spyOn(console, "error").mockImplementation(() => {});
         await handleLogMessage(msg());
         spy.mockRestore();
-        expect(discord.postLogButton).toHaveBeenCalledTimes(1);
-        expect(mockLogs.get("L-RPT1").buttonChannelId).toBe("intake");
-    });
-
-    it("marks the log postPending when neither the target post nor the reply in the intake goes out", async () => {
-        setup();
-        discord.postPayload.mockRejectedValueOnce(new Error("Missing Access"));
-        discord.postLogButton.mockRejectedValueOnce(new Error("Missing Access"));
-        const spy = jest.spyOn(console, "error").mockImplementation(() => {});
-        await handleLogMessage(msg());
-        spy.mockRestore();
+        expect(discord.postLogButton).not.toHaveBeenCalled();
         expect(mockLogs.get("L-RPT1").postPending).toBe(true);
         expect(mockLogs.get("L-RPT1").buttonMessageId).toBeUndefined();
         expect(postLock.isLocked("RPT1")).toBe(false);

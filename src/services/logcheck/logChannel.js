@@ -271,10 +271,13 @@ async function hasLiveButton(log, guildId) {
  * becomes a log like in a normal log channel, but its buttons do not answer in
  * the intake: first the report's title and start (report/fights, one request),
  * then the raid match (autoLinkLogs), then the target of the guild fetch
- * (wclGuildPost.targetFor: raid category, raid size, else the Ausweichkanal of
- * the server's WCL guild of the same version). The version is the intake's,
- * "Nach Log-Seite" the link host's. Without a target, or when the post fails,
- * the buttons answer in the intake as in a normal log channel.
+ * (wclGuildPost.targetFor: the raid's category, the category all plausible raids
+ * of the time share, the raid size of the fights' instances or else of the
+ * title, else the Ausweichkanal of the server's WCL guild of the same version).
+ * The version is the intake's, "Nach Log-Seite" the link host's.
+ * The intake itself never gets the buttons (no CLA/RPB in the collecting
+ * channel): without a target, or when the post fails, the log is marked
+ * postPending and stays in the web list until a target exists.
  *
  * No double post: a log whose message already exists in a channel of this
  * server (the guild fetch posted it) gets nothing; the guild fetch skips a report
@@ -282,10 +285,10 @@ async function hasLiveButton(log, guildId) {
  * the post. Each report is held under the shared post lock (logPostLock.js) from
  * the first check to the post: a guild fetch posting it right now, or the same
  * link arriving twice, makes this run skip it.
- * When both the target post and the reply in the intake fail, the log is marked
- * postPending: the next guild fetch of this server and version catches it up
- * (wclGuildSync.pendingLogs, 48 h); without a WCL guild entry there is no fetch
- * and so no catch-up.
+ * A postPending log is caught up by the re-sort run every 10 minutes
+ * (logAutoLink's sweep → wclGuildSync.resortPendingLogs, which re-reads the fights for
+ * the size first, see logTitles.needsRaids) and by the next guild fetch of this
+ * server and version (wclGuildSync.pendingLogs), both for 48 h.
  * No first-fetch and no 48-h rule: the webhook only posts new reports, and the
  * bot is online (it just read the message).
  */
@@ -336,14 +339,12 @@ async function intakeLinks(message, logChannel, locked) {
         console.error("autoLinkLogs after intake failed:", e.message);
     }
     const config = getConfig();
-    const needsEvents = fresh.some(({ log }) => (logStore.getLog(log.id) || log).eventId);
+    // always: an unlinked log still finds its channel through the raid category
     let events = [];
-    if (needsEvents) {
-        try {
-            events = (await loadMatchableEvents(guildId)).events || [];
-        } catch (e) {
-            console.error(`intake ${guildId}: raids not loaded: ${e.message}`);
-        }
+    try {
+        events = (await loadMatchableEvents(guildId)).events || [];
+    } catch (e) {
+        console.error(`intake ${guildId}: raids not loaded: ${e.message}`);
     }
     for (const { log: saved, versionId } of fresh) {
         // read again: the meta and the raids were awaited, a guild fetch may have posted meanwhile
@@ -370,14 +371,9 @@ async function intakeLinks(message, logChannel, locked) {
             }
         }
         if (!sent) {
-            try {
-                sent = await discord.postLogButton(message, payload);
-            } catch (e) {
-                console.error("postLogButton failed:", e.message);
-                // nowhere posted: the next guild fetch of this server catches it up
-                logStore.setPostPending(log.id, true);
-                continue;
-            }
+            // never in the intake: the re-sort run or the next guild fetch catches it up
+            if (!log.postPending) logStore.setPostPending(log.id, true);
+            continue;
         }
         logStore.setButtonMessage(log.id, { buttonChannelId: sent.channelId, buttonMessageId: sent.messageId });
         if (log.postPending) logStore.setPostPending(log.id, false);

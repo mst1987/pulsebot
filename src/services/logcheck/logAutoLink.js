@@ -74,13 +74,19 @@ let timer = null;
  * an interval, so a log whose event could not be resolved at detection time
  * (Raid-Helper hiccup) still ends up assigned without anyone clicking anything.
  * The timer is unref'd so it never keeps the process alive on its own.
+ * `afterSweep` runs last in each pass, with the raid links and fight lists
+ * fresh — web/http/jobs.js hands in wclGuildSync.resortAllGuilds (the logs
+ * still owed a log channel); injected, because wclGuildSync requires this
+ * module and a require back would close a cycle (test/web/noCycles.test.js).
  */
-function startLogAutoLink({ intervalMs = 10 * 60 * 1000 } = {}) {
+function startLogAutoLink({ intervalMs = 10 * 60 * 1000, afterSweep = null } = {}) {
     if (timer) return timer;
     const run = () => autoLinkAllGuilds()
         .catch((e) => console.error("[logAutoLink]", e.message))
         // The log titles a page did not wait for (logTitles.backfillLogTitles reads only a few per view). Never throws.
-        .then(() => backfillAllLogTitles());
+        .then(() => backfillAllLogTitles())
+        .then(() => (afterSweep ? afterSweep() : null))
+        .catch((e) => console.error("[logAutoLink] after the sweep:", (e && e.message) || e));
     run();
     timer = setInterval(run, intervalMs);
     if (timer.unref) timer.unref();

@@ -180,5 +180,27 @@ describe("services/logcheck/logAutoLink", () => {
             error.mockRestore();
             _resetTimerForTests();
         });
+
+        // jobs.js hands in wclGuildSync.resortAllGuilds: the logs still owed a log channel
+        it("runs afterSweep last, once the fight lists are read", async () => {
+            _resetTimerForTests();
+            const order = [];
+            mockBackfillAll.mockImplementationOnce(async () => { order.push("titles"); return 0; });
+            mockListGuilds.mockReturnValue([{ id: "g1" }]);
+            startLogAutoLink({ intervalMs: 60 * 60 * 1000, afterSweep: async () => { order.push("resort"); } });
+            for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve));
+            expect(order).toEqual(["titles", "resort"]);
+            _resetTimerForTests();
+        });
+
+        it("a failing afterSweep only logs", async () => {
+            _resetTimerForTests();
+            const error = jest.spyOn(console, "error").mockImplementation(() => {});
+            startLogAutoLink({ intervalMs: 60 * 60 * 1000, afterSweep: () => Promise.reject(new Error("boom")) });
+            for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve));
+            expect(error).toHaveBeenCalledWith("[logAutoLink] after the sweep:", "boom");
+            error.mockRestore();
+            _resetTimerForTests();
+        });
     });
 });

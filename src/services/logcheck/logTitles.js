@@ -28,12 +28,21 @@ function recentlyFailed(reportId, now) {
     return false;
 }
 
+// A log still owed its log channel (postPending, wclGuildSync.resortPendingLogs)
+// waits for the instance of its first boss: read again on every sweep (10 min)
+// while it is fresh, also when the last read found no fight at all (a log intake's
+// webhook fires when the report starts, before the first pull).
+const RAIDS_PENDING_REFRESH_MS = 5 * 60 * 1000;
+
 function needsRaids(l, now) {
     if (!Array.isArray(l.raids)) return true;
     if (logStore.evaluatedSections(l).length) return false; // the report's own progress takes over
-    const unfinished = l.raids.some((r) => !r.finalKilled);
     const posted = l.postedAt || l.detectedAt || 0;
-    return unfinished && now - posted < RAIDS_LIVE_WINDOW_MS && now - (l.raidsAt || 0) > RAIDS_REFRESH_MS;
+    if (now - posted >= RAIDS_LIVE_WINDOW_MS) return false;
+    const since = now - (l.raidsAt || 0);
+    const unfinished = l.raids.some((r) => !r.finalKilled);
+    if (l.postPending && !l.buttonMessageId) return (unfinished || !l.raids.length) && since >= RAIDS_PENDING_REFRESH_MS;
+    return unfinished && since > RAIDS_REFRESH_MS;
 }
 
 /**

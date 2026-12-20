@@ -5,16 +5,23 @@
 //
 // Which channel (the candidates: the server's log channels of the entry's
 // version or "Nach Log-Seite", logChannelsOf, without the log intakes:
-// candidatesFor; the log intake of logChannel.js picks its target the same way):
+// candidatesFor; the log intake of logChannel.js and the re-sort of
+// wclGuildSync.resortPendingLogs pick their target the same way):
 //   1. the raid: a log autoLinkLogs linked goes to the one candidate in the raid's
 //      Discord category (the category of the matchableEvents row);
-//   2. the raid size: else the size of the report (its title names instances —
-//      config/gameVersions sizes — or a "25er") against the size of each
-//      candidate's category (its default raid template's size, else the
-//      instances or the "10er" its name names); exactly one candidate of that size;
-//   3. else the entry's fallbackChannelId; without one the log is not posted.
-// A size that is not unique, or two candidates in the raid's category or of the
-// size, count as no match.
+//   2. the raid category: a log without a raid (two raids the same evening make
+//      the match a coin flip, never linked automatically) goes to the one
+//      candidate of the category that all equally plausible raids of its time
+//      share (logEventMatch.candidatesFor, within bestMatch's ambiguity gap);
+//   3. the raid size: else the size of the instances its fights reached
+//      (log.raids, there from the first boss on; config/gameVersions sizes), the
+//      size its title names (instances or a "25er") only when the fights name
+//      none, against the size of each candidate's category (its default raid
+//      template's size, else the instances or the "10er" its name names);
+//      exactly one candidate of that size;
+//   4. else the entry's fallbackChannelId; without one the log is not posted.
+// A size that is not unique, raids in more than one category, or two candidates
+// in the raid's category or of the size, count as no match.
 //
 // A log whose message is already stored (buttonMessageId) is never posted again
 // (read again right before each post, under the post lock it shares with the log
@@ -31,6 +38,7 @@ const postLock = require("./logPostLock");
 const { loadMatchableEvents } = require("./matchableEvents");
 const { contentsForText } = require("../../config/data/raidContent");
 const { instanceById } = require("../../config/gameVersions");
+const logEventMatch = require("./logEventMatch");
 const logger = require("../../logger").child("wclGuildPost");
 
 // a size written into a name: "10er", "25-man", "40 man", "20 Spieler"
@@ -72,6 +80,47 @@ function sizeOfText(text, versionId) {
     return sizes.size === 1 ? [...sizes][0] : 0;
 }
 
+/** The sizes of the instances a log's fights reached (log.raids, raidProgress.raidSummary). */
+function raidSizesOf(log) {
+    const sizes = new Set();
+    for (const r of (Array.isArray(log && log.raids) ? log.raids : [])) {
+        const inst = r && r.contentId ? instanceById(r.contentId) : null;
+        for (const n of (inst && Array.isArray(inst.sizes) ? inst.sizes : [])) sizes.add(Number(n));
+    }
+    return sizes;
+}
+
+/**
+ * The one raid size of a log, 0 when unknown or not unique: the instances its
+ * fights reached first (a report's title is free text and often names nothing);
+ * when they allow several sizes the title may pick one of them; without a fight
+ * in a known instance the title alone.
+ */
+function logSize(log, versionId) {
+    const fromRaids = raidSizesOf(log);
+    if (fromRaids.size === 1) return [...fromRaids][0];
+    const fromTitle = sizeOfText(log && log.title, versionId);
+    if (!fromRaids.size) return fromTitle;
+    return fromRaids.has(fromTitle) ? fromTitle : 0;
+}
+
+/**
+ * The one Discord category the raids a log may belong to share, "" when there
+ * is none or more than one: the best time candidate and every candidate as
+ * plausible as it (same category and version rank, start within bestMatch's
+ * ambiguity gap). Only asked for a log without a raid.
+ */
+function raidCategoryOf(log, events) {
+    if (!Array.isArray(events) || !events.length) return "";
+    const cands = logEventMatch.candidatesFor(log, events);
+    if (!cands.length) return "";
+    const [best] = cands;
+    const plausible = cands.filter((c) => c.sameCategory === best.sameCategory && c.sameVersion === best.sameVersion
+        && Math.abs(c.diffMs) - Math.abs(best.diffMs) < logEventMatch.DEFAULT_AMBIGUOUS_MS);
+    const cats = new Set(plausible.map((c) => String((c.event && c.event.categoryId) || "")));
+    return cats.size === 1 && !cats.has("") ? [...cats][0] : "";
+}
+
 /** The size of a category's default raid template (config.categoryRaidTemplate), 0 without one. */
 function templateSizeOf(guildId, categoryId, config) {
     const id = categoryId && ((config && config.categoryRaidTemplate) || {})[categoryId];
@@ -109,7 +158,7 @@ function candidatesFor(guildId, versionId, { config } = {}) {
 }
 
 /**
- * Where one log goes: { channelId, why: "raid"|"size"|"fallback" } or null.
+ * Where one log goes: { channelId, why: "raid"|"raidCategory"|"size"|"fallback" } or null.
  * @param {object} log
  * @param {{ guildId: string, entry: object, candidates: Array, events: Array, config: object }} ctx
  */
@@ -120,8 +169,12 @@ function targetFor(log, { guildId, entry, candidates, events, config }) {
         const cat = ev && ev.categoryId;
         const inCat = cat ? candidates.filter((c) => c.categoryId === cat) : [];
         if (inCat.length === 1) return { channelId: inCat[0].channelId, why: "raid" };
+    } else {
+        const cat = raidCategoryOf(log, events);
+        const inCat = cat ? candidates.filter((c) => c.categoryId === cat) : [];
+        if (inCat.length === 1) return { channelId: inCat[0].channelId, why: "raidCategory" };
     }
-    const size = sizeOfText(log.title, versionId);
+    const size = logSize(log, versionId);
     if (size) {
         const same = candidates.filter((c) => channelSize(guildId, c, versionId, config) === size);
         if (same.length === 1) return { channelId: same[0].channelId, why: "size" };
@@ -185,13 +238,12 @@ async function postGuildLogs(guildId, entry, logs) {
     const config = settingsStore().getConfig();
     const candidates = candidatesFor(guildId, entry.versionId, { config });
     const fresh = list.map((l) => logStore.getLog(l.id) || l);
+    // a linked log's raid, and for a log without one the raids of its time (raid category)
     let events = [];
-    if (fresh.some((l) => l.eventId)) {
-        try {
-            events = (await loadMatchableEvents(guildId)).events || [];
-        } catch (e) {
-            logger.warn(`server ${guildId}: raids for the log channel not loaded: ${e.message}`);
-        }
+    try {
+        events = (await loadMatchableEvents(guildId)).events || [];
+    } catch (e) {
+        logger.warn(`server ${guildId}: raids for the log channel not loaded: ${e.message}`);
     }
     const errors = [];
     for (const loaded of fresh) {
@@ -211,4 +263,4 @@ async function postGuildLogs(guildId, entry, logs) {
     return out;
 }
 
-module.exports = { postGuildLogs, targetFor, candidatesFor, sizeOfText, channelSize };
+module.exports = { postGuildLogs, targetFor, candidatesFor, sizeOfText, channelSize, logSize, raidCategoryOf };
