@@ -453,13 +453,33 @@
 .pf-mr a.pf-mr-title, .pf-mr a.pf-mr-stage-title { text-decoration: none; }
 .pf-mr a.pf-mr-title:hover, .pf-mr a.pf-mr-title:focus-visible,
 .pf-mr a.pf-mr-stage-title:hover, .pf-mr a.pf-mr-stage-title:focus-visible { text-decoration: underline; text-decoration-color: currentColor; }
+/* the raid picture as a wide banner (the one Discord shows): a fixed box, so nothing jumps while it loads; when,
+   where and the title on a flat dark band along its bottom edge - no gradient, the same in both themes */
+.pf-mr-banner {
+    position: relative; height: 180px; overflow: hidden; border-radius: var(--ctl-radius);
+    background: var(--panel2);
+}
+.pf-mr-banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pf-mr-banner .pf-mr-stage-text {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 16px 12px; background: var(--shade-60);
+}
+.pf-mr-banner .pf-mr-stage-line, .pf-mr-banner .pf-mr-sep-item::after { color: var(--on-fill); }
+.pf-mr .pf-mr-banner a.pf-mr-stage-title, .pf-mr .pf-mr-cancelled .pf-mr-banner a.pf-mr-stage-title { color: var(--on-fill); }
+/* the agenda's picture: a fixed 16:9 box; without a picture the raid's icon in the same box keeps the columns */
+.pf-mr-thumb {
+    width: 96px; height: 54px; border-radius: var(--ctl-radius); overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+}
+.pf-mr-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* a cancelled raid: its picture fades out of colour beside the struck-through title */
+.pf-mr-cancelled .pf-mr-banner img, .pf-mr-cancelled .pf-mr-thumb img, .pf-mr-cancelled .pf-mr-thumb .wi { filter: grayscale(1); opacity: .55; }
 .pf-mr-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 40px; margin-top: 16px; }
 .pf-mr-field { display: flex; flex-direction: column; gap: 2px; }
 .pf-mr-label { color: var(--muted); font-size: 12px; }
 .pf-mr-value { font-size: 15px; display: inline-flex; flex-wrap: wrap; align-items: center; }
 .pf-mr-strong { font-weight: 600; }
 .pf-mr-row {
-    display: grid; grid-template-columns: 70px minmax(0, 1fr) 180px; gap: 16px; align-items: center;
+    display: grid; grid-template-columns: 70px 96px minmax(0, 1fr) 180px; gap: 16px; align-items: center;
     padding: 12px 0; border-bottom: 1px solid var(--line-soft);
 }
 .pf-mr-day { display: flex; flex-direction: column; gap: 3px; }
@@ -506,6 +526,9 @@
 }
 @media (max-width: 640px) {
     .pf-mr .pf-mr-stage-title { font-size: 24px; }
-    .pf-mr-row { grid-template-columns: 52px minmax(0, 1fr); }
-    .pf-mr-state { grid-column: 2; text-align: left; font-size: 15px; }
+    .pf-mr-row { grid-template-columns: 52px 64px minmax(0, 1fr); column-gap: 12px; }
+    .pf-mr-state { grid-column: 3; text-align: left; font-size: 15px; }
+    .pf-mr-thumb { width: 64px; height: 36px; }
+    .pf-mr-banner { height: 140px; }
+    .pf-mr-banner .pf-mr-stage-text { padding: 8px 12px 10px; }
 }

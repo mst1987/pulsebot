@@ -5,8 +5,9 @@
 //
 //   stage     the next raid: when, where, which character, setup place, own
 //             bosses in the published raid plan, softres list
-//   agenda    the raids after it, one line each - day, raid, character, and the
-//             setup place as one big word coloured by its meaning
+//             - with the raid picture (the one Discord shows) as a wide banner
+//   agenda    the raids after it, one line each - day, picture, raid, character,
+//             and the setup place as one big word coloured by its meaning
 //   side      "Braucht deine Antwort": raids without an answer that still take
 //             one, and the ones answered with "Vielleicht"
 //   past      behind the switch "Vergangene Raids" (off by default)
@@ -131,24 +132,59 @@ function PlanLink({ raid }: { raid: MyRaid }) {
     );
 }
 
-/** The next raid, large. */
+/**
+ * The raid picture Discord shows, or "" - also once it failed to load (a zone Blizzard has no art for): then the
+ * raid's icon stands where the picture would.
+ */
+function usePicture(raid: MyRaid): { src: string; onError: () => void } {
+    const [failed, setFailed] = useState("");
+    const src = raid.image && raid.image !== failed ? raid.image : "";
+    return { src, onError: () => setFailed(raid.image || "") };
+}
+
+/** The agenda's picture: a fixed 16:9 box with the raid picture, or the raid's icon in the same box. */
+function Thumb({ raid }: { raid: MyRaid }) {
+    const pic = usePicture(raid);
+    return (
+        <span className="pf-mr-thumb">
+            {pic.src
+                ? <img src={pic.src} alt={raid.imageName || raid.title} loading="lazy" decoding="async" onError={pic.onError} />
+                : <WowIcon name={raid.icon || "raids"} size={32} />}
+        </span>
+    );
+}
+
+/** The next raid, large: with a picture a wide banner carrying when, where and the title; without one the icon. */
 function Stage({ raid }: { raid: MyRaid }) {
     const t = useT();
     const state = stateOf(raid, t);
     const where = whereOf(raid);
+    const pic = usePicture(raid);
+    const text = (
+        <div className="pf-mr-stage-text">
+            <span className="pf-mr-stage-line">
+                <span className="pf-mr-sep-item">{stageWhen(raid, t)}</span>
+                {/* the badge wraps together with the place, never alone onto a line */}
+                {(where || raid.openToAll) && <span className="pf-mr-sep-item">{where}<PugBadge open={raid.openToAll} /></span>}
+            </span>
+            <Link className="pf-mr-stage-title" to={signupHref(raid.id)}>{raid.title}</Link>
+        </div>
+    );
     return (
         <section className={`pf-mr-stage${raid.cancelled ? " pf-mr-cancelled" : ""}`} aria-label={t("profile.myRaids.stage.label")}>
-            <div className="pf-mr-stage-top">
-                <WowIcon name={raid.icon || "raids"} size={56} />
-                <div className="pf-mr-stage-text">
-                    <span className="pf-mr-stage-line">
-                        <span className="pf-mr-sep-item">{stageWhen(raid, t)}</span>
-                        {/* the badge wraps together with the place, never alone onto a line */}
-                        {(where || raid.openToAll) && <span className="pf-mr-sep-item">{where}<PugBadge open={raid.openToAll} /></span>}
-                    </span>
-                    <Link className="pf-mr-stage-title" to={signupHref(raid.id)}>{raid.title}</Link>
-                </div>
-            </div>
+            {pic.src
+                ? (
+                    <div className="pf-mr-banner">
+                        <img src={pic.src} alt={raid.imageName || raid.title} loading="lazy" decoding="async" onError={pic.onError} />
+                        {text}
+                    </div>
+                )
+                : (
+                    <div className="pf-mr-stage-top">
+                        <WowIcon name={raid.icon || "raids"} size={56} />
+                        {text}
+                    </div>
+                )}
             <div className="pf-mr-fields">
                 <Field label={t("profile.myRaids.stage.playing")}>
                     {raid.status
@@ -183,6 +219,7 @@ function Row({ raid, past = false }: { raid: MyRaid; past?: boolean }) {
                 <span className="pf-mr-wd">{formatWeekday(ms)}</span>
                 <span className="pf-mr-dt">{`${formatDayMonth(ms)} ${formatTime(ms)}`}</span>
             </span>
+            <Thumb raid={raid} />
             <span className="pf-mr-mid">
                 <span className="pf-mr-title-line">
                     {past

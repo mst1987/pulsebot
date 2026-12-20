@@ -24,11 +24,15 @@ jest.mock("../../../src/web/signups/signupView", () => ({
     characterSummary: jest.fn((c) => ({ character: c.character, className: "Paladin", classColor: "#f58cba", spec: c.spec, specLabel: "Holy", specIcon: "/i/holy.png", role: "heal" })),
 }));
 jest.mock("../../../src/web/dashboard/dashboardOverview", () => ({
-    zoneFor: jest.fn(() => ({ icon: "/zone/rh.png" })),
-    zoneForEvent: jest.fn(() => ({ icon: "/zone/bt.png" })),
+    zoneFor: jest.fn(() => ({ contentId: "", icon: "/zone/rh.png" })),
+    zoneForEvent: jest.fn(() => ({ contentId: "", icon: "/zone/bt.png" })),
 }));
+// the uploaded pictures under System: none unless a test sets one (embedLook itself stays real - one logic with Discord)
+jest.mock("../../../src/stores/events/raidArtStore", () => ({ artVersion: jest.fn(() => 0) }));
 
 const myRaids = require("../../../src/services/signups/myRaids");
+const { artVersion } = require("../../../src/stores/events/raidArtStore");
+const { zoneFor, zoneForEvent } = require("../../../src/web/dashboard/dashboardOverview");
 const signupStore = require("../../../src/stores/events/signupStore");
 const { openToAll } = require("../../../src/services/signups/signupAccess");
 const { loadProfileRaids, UPCOMING, PAST } = require("../../../src/web/signups/profileRaids");
@@ -134,6 +138,36 @@ describe("loadProfileRaids", () => {
         // the flags of the filters
         expect(byId["eh-plan"]).toMatchObject({ signedUp: true, inSetup: false });
         expect(byId["eh-open"]).toMatchObject({ signedUp: false, inSetup: false });
+    });
+
+    it("the raid picture Discord shows: the own upload, else Blizzard's zone art, else none", async () => {
+        artVersion.mockImplementation((id) => (id === "hyjal" ? 1700 : 0));
+        mockEvents.set("eh-own", { id: "eh-own", instanceIds: ["hyjal"] });
+        mockEvents.set("eh-zone", { id: "eh-zone", instanceIds: ["bt"] });
+        mockEvents.set("eh-title", { id: "eh-title", instanceIds: [] });
+        mockEvents.set("eh-none", { id: "eh-none" });
+        mockEvents.set("eh-cancel", { id: "eh-cancel", instanceIds: ["bt"] });
+        // an own event naming no raid falls back to the raid its title names
+        zoneForEvent.mockImplementation((ev) => ({ contentId: ev.id === "eh-title" ? "bt" : "", icon: "/zone/bt.png" }));
+        zoneFor.mockReturnValue({ contentId: "hyjal", icon: "/zone/rh.png" });
+        myRaids.loadEntries.mockResolvedValue([
+            entry("eh-own", { startTime: T(1) }),
+            entry("eh-zone", { startTime: T(2) }),
+            entry("eh-title", { startTime: T(3) }),
+            entry("eh-none", { startTime: T(4) }),
+            entry("eh-cancel", { startTime: T(5), kind: "cancelled" }),
+            entry("rh-hyjal", { source: "raidhelper", startTime: T(6) }),
+        ]);
+        const byId = Object.fromEntries((await loadProfileRaids(USER, { config: {}, now: NOW })).raids.map((r) => [r.id, r]));
+        expect(byId["eh-own"]).toMatchObject({ image: "/raid-art/hyjal?v=1700", imageName: "Hyjalgipfel" });
+        expect(byId["eh-zone"]).toMatchObject({ image: "https://render.worldofwarcraft.com/eu/zones/black-temple-small.jpg", imageName: "Der Schwarze Tempel" });
+        expect(byId["eh-title"]).toMatchObject({ image: "https://render.worldofwarcraft.com/eu/zones/black-temple-small.jpg", imageName: "Der Schwarze Tempel" });
+        expect(byId["eh-none"]).toMatchObject({ image: "", imageName: "", icon: "/zone/bt.png" });
+        // a cancelled raid keeps its picture - the client mutes it
+        expect(byId["eh-cancel"]).toMatchObject({ cancelled: true, imageName: "Der Schwarze Tempel" });
+        // a Raid-Helper raid by its title, within its version
+        expect(zoneFor).toHaveBeenCalledWith("rh-hyjal", "tbc");
+        expect(byId["rh-hyjal"]).toMatchObject({ image: "/raid-art/hyjal?v=1700", imageName: "Hyjalgipfel" });
     });
 
     it("caps the coming raids and counts the servers shown", async () => {

@@ -3,7 +3,7 @@
 // place as one coloured word, "Braucht deine Antwort" beside it, and the past
 // raids behind a switch that is off by default. The list is the one of the
 // bot's /meineraids (services/signups/myRaids.js).
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../../api";
@@ -342,6 +342,39 @@ describe("Meine Raids: filter", () => {
         const past = await screen.findByRole("region", { name: t("profile.myRaids.pastTitle") });
         expect(await within(past).findByText(t("profile.myRaids.filter.emptySignedUp"))).toBeInTheDocument();
         expect(within(past).queryByText("Gruul abgemeldet")).not.toBeInTheDocument();
+    });
+
+    it("shows the raid picture: a banner on the stage, a fixed box in each row, the icon where there is none", async () => {
+        await show(data({ raids: [
+            raid({ id: "next", title: "Hyjal", image: "/raid-art/hyjal?v=1", imageName: "Hyjalgipfel" }),
+            raid({ id: "bt", title: "Tempel", image: "https://render.worldofwarcraft.com/eu/zones/black-temple-small.jpg", imageName: "Der Schwarze Tempel" }),
+            raid({ id: "none", title: "Ohne Bild", icon: "/zone/x.png", image: "", imageName: "" }),
+            raid({ id: "off", title: "Gruul faellt aus", kind: "cancelled", cancelled: true, image: "/raid-art/bt?v=2", imageName: "Der Schwarze Tempel" }),
+        ] }));
+        const stage = screen.getByRole("region", { name: t("profile.myRaids.stage.label") });
+        const banner = within(stage).getByRole("img", { name: "Hyjalgipfel" });
+        expect(banner).toHaveAttribute("src", "/raid-art/hyjal?v=1");
+        expect(banner).toHaveAttribute("loading", "lazy");
+        expect(banner.closest(".pf-mr-banner")).not.toBeNull();
+        // the title and when/where sit on the picture
+        expect(within(banner.closest(".pf-mr-banner") as HTMLElement).getByRole("link", { name: "Hyjal" })).toBeInTheDocument();
+        const thumb = within(rowOf("Tempel")).getByRole("img", { name: "Der Schwarze Tempel" });
+        expect(thumb.closest(".pf-mr-thumb")).not.toBeNull();
+        expect(thumb).toHaveAttribute("loading", "lazy");
+        // no picture: the icon in the same box, so the columns stay
+        const box = rowOf("Ohne Bild").querySelector(".pf-mr-thumb") as HTMLElement;
+        expect(box.querySelector("img")).toHaveAttribute("src", "/zone/x.png");
+        expect(rowOf("Gruul faellt aus")).toHaveClass("pf-mr-cancelled");
+        expect(within(rowOf("Gruul faellt aus")).getByRole("img", { name: "Der Schwarze Tempel" }).closest(".pf-mr-thumb")).not.toBeNull();
+    });
+
+    it("falls back to the icon when the picture does not load", async () => {
+        await show(data({ raids: [raid({ title: "Kaputt", icon: "/zone/k.png", image: "/raid-art/gone?v=1", imageName: "Karazhan" })] }));
+        const stage = screen.getByRole("region", { name: t("profile.myRaids.stage.label") });
+        fireEvent.error(within(stage).getByRole("img", { name: "Karazhan" }));
+        expect(within(stage).queryByRole("img", { name: "Karazhan" })).not.toBeInTheDocument();
+        expect(stage.querySelector(".pf-mr-banner")).toBeNull();
+        expect(stage.querySelector(".pf-mr-stage-top img")).toHaveAttribute("src", "/zone/k.png");
     });
 });
 

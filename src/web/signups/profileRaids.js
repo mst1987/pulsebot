@@ -24,6 +24,7 @@ const { getPlan } = require("../../stores/raidplan/raidplanStore");
 const { signupStatus } = require("../../utils/attendance");
 const { characterSummary } = require("./signupView");
 const { zoneFor, zoneForEvent } = require("../dashboard/dashboardOverview");
+const { leadInstance, webRaidArt } = require("../../services/events/embedLook");
 
 // the agenda lists every coming raid; a cap against a runaway list
 const UPCOMING = 40;
@@ -58,11 +59,24 @@ function planOf(id, stored) {
     return { planToken: plan.publicToken, planBosses: planBosses(stored).map((b) => b.name) };
 }
 
+/**
+ * The raid picture of a row - the very picture Discord shows (embedLook: the leading instance's own upload under
+ * System, else Blizzard's zone art): an own event by the raids it names, else - and for a Raid-Helper raid - by
+ * the instance its title names. `image` is "" where no instance is known; `imageName` is the instance's name (alt text).
+ */
+function pictureOf(own, stored, zone) {
+    const named = own && Array.isArray(stored.instanceIds) ? stored.instanceIds : [];
+    const ids = leadInstance(named) ? named : [zone.contentId].filter(Boolean);
+    const inst = leadInstance(ids);
+    return { image: inst ? webRaidArt(ids) : "", imageName: inst ? str(inst.name) : "" };
+}
+
 /** One service entry as a row of the agenda. */
 function agendaRow(entry, { config, now }) {
     const own = entry.source === "eventhelper";
     const stored = own ? (getEvent(entry.id) || {}) : {};
     const win = own ? signupWindow(stored, now) : { deadline: 0, deadlinePassed: false };
+    const zone = own ? zoneForEvent({ ...stored, source: "eventhelper" }) : zoneFor(entry.title, entry.versionId);
     return {
         id: entry.id,
         source: entry.source,
@@ -72,7 +86,8 @@ function agendaRow(entry, { config, now }) {
         startTime: entry.startTime,
         categoryName: entry.categoryName || "",
         versionId: entry.versionId || "",
-        icon: own ? zoneForEvent({ ...stored, source: "eventhelper" }).icon : zoneFor(entry.title, entry.versionId).icon,
+        icon: zone.icon,
+        ...pictureOf(own, stored, zone),
         // raid | notPlaced | open (no answer yet, may still sign up) | absent | cancelled
         kind: entry.kind,
         status: entry.status || "",
