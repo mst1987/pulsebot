@@ -89,7 +89,10 @@ jeden Tag. Aufbau, damit nichts Wichtiges dem Längenlimit zum Opfer fällt:
    Karte gelb (`warn`) und der Titel nennt sie („Spieldaten-Prüfung: Quelle ausgefallen (…)“).
 2. **Neue Zeilen je Bereich**, jeder Bereich mit festem Budget: höchstens drei Zeilen, Zeilen über 140 Zeichen
    gekürzt, Rest als „… und n weitere“. `raidplan` zeigt keine Einzelzeilen, sondern je Instanz die Bosse mit
-   Anzahl („Hyjal Summit: Anara Chillwind 6, Sylvestris 3“).
+   Anzahl („Hyjal Summit: Anara Chillwind 6, Sylvestris 3“). Die Namen faltet `raidNames.js` auf unsere aus
+   `forever.js`: führendes „The“ und Klammerzusätze zählen nicht („The Barrow Deeps“ = „Barrow Deeps“), Kurzformen
+   werden zum vollen Bossnamen („Kathris“ → „Kathris the Haunted“), Apostrophe werden gerade, und der Boss bestimmt
+   die Instanz (Onyxia unter „Hyjal Summit“ landet bei „Onyxia's Lair“). Unbekannte Namen bleiben, wie sie sind.
 3. Knöpfe „Im Web öffnen“ (`/system/spieldaten`) und bis zu vier offene Daten-PRs.
 
 Blizzards Text wird für Discord-Markdown maskiert (`escapeMarkdown`), damit Sterne, Unterstriche, Überschriften
