@@ -369,5 +369,103 @@
         "failed": "Fehlgeschlagen: {error}",
         "loadFailed": "Modelle nicht abrufbar: {error}",
         "empty": "Noch keine Modelle hochgeladen."
+    },
+    "gameData": {
+        "title": "Spieldaten",
+        "loading": "Lade die Spieldaten-Berichte …",
+        "schedule": "Täglich {schedule}",
+        "missing": "Die Spieldaten-Prüfung ist auf diesem Server noch nicht eingerichtet.",
+        "loadFailed": "Spieldaten nicht abrufbar: {error}",
+        "lastRun": "Letzter Lauf",
+        "nextRun": "Nächster Lauf",
+        "never": "noch nie",
+        "noSchedule": "kein Takt",
+        "noScheduleTip": "Auf dieser Instanz läuft die Prüfung nicht von selbst (sonst {schedule}); „Jetzt prüfen“ geht trotzdem.",
+        "run": "Jetzt prüfen",
+        "runTip": "Prüft alle Quellen sofort und schickt den Bericht in den Kanal",
+        "running": "läuft …",
+        "done": "fertig",
+        "busy": "läuft schon",
+        "runFailed": "Fehlgeschlagen: {error}",
+        "channel": "Bericht in",
+        "noChannel": "nur hier im Web",
+        "saving": "speichere …",
+        "saved": "gespeichert",
+        "saveFailed": "Nicht gespeichert: {error}",
+        "empty": "Noch kein Lauf. „Jetzt prüfen“ startet den ersten.",
+        "reportOf": "Bericht vom {date}",
+        "scheduled": "geplant",
+        "manual": "von Hand",
+        "older": {
+            "one": "{count} älterer Bericht",
+            "other": "{count} ältere Berichte"
+        },
+        "noSources": "Der Lauf hat keine Quelle geprüft.",
+        "col": {
+            "source": "Quelle",
+            "status": "Stand",
+            "detail": "Hinweis"
+        },
+        "status": {
+            "ok": "unverändert",
+            "changed": "neu",
+            "error": "Fehler",
+            "unchecked": "nicht prüfbar"
+        },
+        "source": {
+            "forever-hotfixes": "Forever-Hotfixes",
+            "classic-hotfixes": "Classic-Hotfixes (TBC)",
+            "wowsims": "wowsims",
+            "wowhead-bis": "Wowhead-BiS",
+            "data-prs": "Daten-PRs"
+        },
+        "area": {
+            "raidplan": "Raidplan-Katalog",
+            "raidprep": "Raidvorbereitung / Gearcheck",
+            "gearfinder": "Gear Finder (Items neu erzeugen)",
+            "enchants": "Enchant-Prüfung",
+            "phase": "Phasenfilter",
+            "logcheck": "Logcheck",
+            "tbc": "TBC-Daten",
+            "other": "Sonstiges"
+        },
+        "lines": {
+            "one": "{count} Treffer",
+            "other": "{count} Treffer"
+        },
+        "other": {
+            "one": "Sonstiges: {count} Punkt ohne Bezug zu unseren Daten",
+            "other": "Sonstiges: {count} Punkte ohne Bezug zu unseren Daten"
+        },
+        "versions": "Versionen",
+        "versionNew": "neuer",
+        "versionSame": "aktuell",
+        "prs": {
+            "one": "{count} offener Daten-PR",
+            "other": "{count} offene Daten-PRs"
+        },
+        "sum": {
+            "quiet": "nichts Neues",
+            "errors": {
+                "one": "{count} Fehler",
+                "other": "{count} Fehler"
+            },
+            "hits": {
+                "one": "{count} Treffer",
+                "other": "{count} Treffer"
+            },
+            "other": {
+                "one": "{count} Punkt ohne Bezug",
+                "other": "{count} Punkte ohne Bezug"
+            },
+            "versions": {
+                "one": "{count} neue Version",
+                "other": "{count} neue Versionen"
+            },
+            "prs": {
+                "one": "{count} offener PR",
+                "other": "{count} offene PRs"
+            }
+        }
     }
 }

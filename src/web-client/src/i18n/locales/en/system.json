@@ -369,5 +369,103 @@
         "failed": "Failed: {error}",
         "loadFailed": "Models not available: {error}",
         "empty": "No models uploaded yet."
+    },
+    "gameData": {
+        "title": "Game data",
+        "loading": "Loading the game data reports …",
+        "schedule": "Daily {schedule}",
+        "missing": "The game data check is not set up on this server yet.",
+        "loadFailed": "Game data not available: {error}",
+        "lastRun": "Last run",
+        "nextRun": "Next run",
+        "never": "never",
+        "noSchedule": "no schedule",
+        "noScheduleTip": "On this instance the check does not run by itself (otherwise {schedule}); \"Check now\" still works.",
+        "run": "Check now",
+        "runTip": "Checks every source right away and posts the report to the channel",
+        "running": "running …",
+        "done": "done",
+        "busy": "already running",
+        "runFailed": "Failed: {error}",
+        "channel": "Report to",
+        "noChannel": "only here on the web",
+        "saving": "saving …",
+        "saved": "saved",
+        "saveFailed": "Not saved: {error}",
+        "empty": "No run yet. \"Check now\" starts the first one.",
+        "reportOf": "Report of {date}",
+        "scheduled": "scheduled",
+        "manual": "by hand",
+        "older": {
+            "one": "{count} older report",
+            "other": "{count} older reports"
+        },
+        "noSources": "The run checked no source.",
+        "col": {
+            "source": "Source",
+            "status": "State",
+            "detail": "Note"
+        },
+        "status": {
+            "ok": "unchanged",
+            "changed": "new",
+            "error": "error",
+            "unchecked": "not checkable"
+        },
+        "source": {
+            "forever-hotfixes": "Forever hotfixes",
+            "classic-hotfixes": "Classic hotfixes (TBC)",
+            "wowsims": "wowsims",
+            "wowhead-bis": "Wowhead BiS",
+            "data-prs": "Data PRs"
+        },
+        "area": {
+            "raidplan": "Raid plan catalog",
+            "raidprep": "Raid prep / gear check",
+            "gearfinder": "Gear Finder (regenerate items)",
+            "enchants": "Enchant check",
+            "phase": "Phase filter",
+            "logcheck": "Log check",
+            "tbc": "TBC data",
+            "other": "Other"
+        },
+        "lines": {
+            "one": "{count} hit",
+            "other": "{count} hits"
+        },
+        "other": {
+            "one": "Other: {count} point without a link to our data",
+            "other": "Other: {count} points without a link to our data"
+        },
+        "versions": "Versions",
+        "versionNew": "newer",
+        "versionSame": "current",
+        "prs": {
+            "one": "{count} open data PR",
+            "other": "{count} open data PRs"
+        },
+        "sum": {
+            "quiet": "nothing new",
+            "errors": {
+                "one": "{count} error",
+                "other": "{count} errors"
+            },
+            "hits": {
+                "one": "{count} hit",
+                "other": "{count} hits"
+            },
+            "other": {
+                "one": "{count} point without a link",
+                "other": "{count} points without a link"
+            },
+            "versions": {
+                "one": "{count} new version",
+                "other": "{count} new versions"
+            },
+            "prs": {
+                "one": "{count} open PR",
+                "other": "{count} open PRs"
+            }
+        }
     }
 }
