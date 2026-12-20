@@ -61,4 +61,20 @@ describe("helpers", () => {
         expect(isRelevantTitle("Mob armor values incorrect?")).toBe(false);
         expect(isRelevantTitle(undefined)).toBe(false);
     });
+
+    it("isRelevantTitle drops shop posts unless they also name a hotfix or patch notes", () => {
+        for (const title of [
+            "Save 25% on Burning Crusade Classic Anniversary Upgrades",
+            "Burning Crusade Anniversary Sale",
+            "Dark Portal Bundle for Burning Crusade Anniversary",
+            "Burning Crusade Anniversary Mount Packs",
+            "Anniversary Pack now available",
+        ]) {
+            expect(isRelevantTitle(title)).toBe(false);
+        }
+        expect(isRelevantTitle("Burning Crusade Hotfixes - Bundle of fixes")).toBe(true);
+        expect(isRelevantTitle("Patch Notes: Sale vendor changes for Anniversary")).toBe(true);
+        // "Phase"/"Packet" do not count as "Pack(s)".
+        expect(isRelevantTitle("Anniversary Packet loss investigation")).toBe(true);
+    });
 });

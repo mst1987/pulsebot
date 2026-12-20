@@ -15,7 +15,16 @@ const { decodeEntities } = require("./hotfixParser");
 /** Titles worth a look; everything else (PvP seasons, single bug threads) is only counted. */
 const RELEVANT_TITLE = /hotfix|burning crusade|anniversary|sunwell|phase|patch notes|class changes/i;
 
-const isRelevantTitle = (title) => RELEVANT_TITLE.test(String(title || ""));
+/** Shop and sale posts ("Save 25% on …", "… Bundle", "Packs") — dropped unless the title also names a hotfix or patch notes. */
+const PROMO_TITLE = /\bsave\b|\bsale\b|%|\bbundles?\b|\bpacks?\b/i;
+const CHANGE_TITLE = /hotfix|patch notes/i;
+
+const isPromoTitle = (title) => PROMO_TITLE.test(title) && !CHANGE_TITLE.test(title);
+
+const isRelevantTitle = (title) => {
+    const text = String(title || "");
+    return RELEVANT_TITLE.test(text) && !isPromoTitle(text);
+};
 
 /** The text of one tag inside an item, CDATA unwrapped; "" when missing. */
 function tagText(xml, tag) {
@@ -57,4 +66,4 @@ function parseFeed(xml) {
     }).filter((e) => e.guid);
 }
 
-module.exports = { parseFeed, isRelevantTitle, RELEVANT_TITLE, _shortDescription: shortDescription, _feedDate: feedDate };
+module.exports = { parseFeed, isRelevantTitle, RELEVANT_TITLE, PROMO_TITLE, _shortDescription: shortDescription, _feedDate: feedDate };

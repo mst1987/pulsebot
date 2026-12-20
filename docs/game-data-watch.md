@@ -25,8 +25,9 @@ nicht als „nichts Neues“.
 eingetragene `news/24315749` ist ein Retail-Artikel). Stattdessen liest `blueTrackerFeed.js` den RSS-Feed des
 Wowhead-Blue-Trackers für TBC: je Eintrag guid, Link, Titel, Tag des `pubDate` (in der Zeitzone des Posts) und
 die Kurzbeschreibung ohne Wowheads „By … on …“. Gemeldet werden nur neue guids mit relevantem Titel (Hotfix,
-Burning Crusade, Anniversary, Sunwell, Phase, Patch Notes, Class Changes); andere neue Einträge werden nur
-gezählt. Gleicher Titel am selben Tag (US- und EU-Post) erscheint einmal. Die Links werden nicht verfolgt. Jeder
+Burning Crusade, Anniversary, Sunwell, Phase, Patch Notes, Class Changes), außer Shop-Posts (Titel mit „Save“,
+„Sale“, „%“, „Bundle(s)“ oder „Pack(s)“, die nicht zugleich „Hotfix“ oder „Patch Notes“ nennen); andere neue
+Einträge werden nur gezählt. Gleicher Titel am selben Tag (US- und EU-Post) erscheint einmal. Die Links werden nicht verfolgt. Jeder
 Eintrag gilt als TBC (Bereich `tbc`) und läuft mit Titel und Beschreibung zusätzlich durch den Stichwort-Abgleich.
 Ein Feed ohne Einträge ist ein Fehler (Aufbau geändert?). Fixture: `test/fixtures/gameData/tbc-blue-tracker.xml`
 (echter Feed, auf vier Einträge gekürzt). Der Forever-Feed (`wowhead.com/forever/blue-tracker?rss`) hat dieselbe
