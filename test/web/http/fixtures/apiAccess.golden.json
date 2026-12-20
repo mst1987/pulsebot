@@ -364,6 +364,7 @@
   "tokenAuth": [
     "/api/ingest/loot",
     "/api/ingest/raids",
+    "/api/ingest/events",
     "/api/ingest/council",
     "/api/ingest/guildbank",
     "/api/ingest/guildbank/handouts",
