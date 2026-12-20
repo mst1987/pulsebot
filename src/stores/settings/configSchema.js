@@ -51,6 +51,9 @@ const CONFIG_DEFAULTS = {
     // Raid-Helper server id (raid-helper.xyz), used for all Raid-Helper API calls.
     // RAIDHELPER_API_KEY stays in .env — it's a real secret, this id isn't.
     raidhelperServerId: raidhelperServerId || "",
+    // The channel of the daily game-data report (services/gameData, docs/game-data-watch.md):
+    // one channel for the whole install, set by full admins on the system page. Empty = no post.
+    gameDataChannelId: "",
     // Discord category IDs that contain the event channels.
     categoryIds: Array.isArray(categoryIds) ? categoryIds : [],
     // Per-category expected raider roles: { [categoryId]: [roleId, ...] }. Used to
@@ -1172,6 +1175,7 @@ function normalizeConfig(raw) {
         roleSync: normalizeRoleSync(stored.roleSync, roleSyncContext(discordServers, (stored.discordServers || {}).talkGuildId)),
         categoryReminders: normalizeCategoryReminders(stored.categoryReminders),
         backup: normalizeBackupSettings(stored.backup),
+        gameDataChannelId: isSnowflake(String(stored.gameDataChannelId || "").trim()) ? String(stored.gameDataChannelId).trim() : "",
     };
 }
 

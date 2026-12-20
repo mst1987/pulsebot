@@ -42,6 +42,7 @@ const backupSnapshots = require("../../services/backup/snapshotJob");
 const backupAlerts = require("../../services/backup/backupAlerts");
 const backupRestoreTest = require("../../services/backup/restoreTestJob");
 const tempVoiceJob = require("../../services/voice/tempVoiceJob");
+const gameDataJob = require("../../services/gameData/gameDataJob");
 const { versionInfo } = require("./version");
 
 const JOBS = [
@@ -111,6 +112,9 @@ const JOBS = [
     // Every minute (and right after an event changes): the raids' temporary voice channels are opened ahead of the
     // start and closed when empty after the end or at the latest close (docs/channels.md); the state survives restarts.
     { name: "tempVoice", start: () => tempVoiceJob.startTempVoice(), stop: () => tempVoiceJob.stopTempVoice() },
+    // Daily at 07:00 Berlin, live instance only: the game-data watch checks the hotfix pages, the simulator release,
+    // the BiS guides and the open data PRs and posts its report to the admin channel (docs/game-data-watch.md).
+    { name: "gameDataWatch", start: () => gameDataJob.startGameDataJob(), stop: () => gameDataJob.stopGameDataJob() },
 ];
 
 let running = false;

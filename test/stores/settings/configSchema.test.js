@@ -245,7 +245,9 @@ function afterForeverRaids(config, stored) {
     if (!forever || forever.wclUrlTemplate || own) return config;
     return { ...config, versionSettings: { ...config.versionSettings, forever: { ...forever, wclUrlTemplate: FOREVER_WCL } } };
 }
-const schemaOnly = frozen.map((g, i) => ({ ...g, config: afterForeverRaids(afterForeverArmory(afterTwitch(after952(after925(after921(after924(after917(after897(after896(after894(after890(afterAddons(afterTempVoice(afterSignupCharacters(afterVisuals(afterLaunch(afterEras(afterOrgaRoles(after691(after542(g.config))))))))))))))), cases[i].config), cases[i].config)))), cases[i].config) }));
+// The game-data watch (docs/game-data-watch.md): the channel of its daily report, empty until a full admin sets it.
+const afterGameData = (config) => ({ ...config, gameDataChannelId: "" });
+const schemaOnly = frozen.map((g, i) => ({ ...g, config: afterGameData(afterForeverRaids(afterForeverArmory(afterTwitch(after952(after925(after921(after924(after917(after897(after896(after894(after890(afterAddons(afterTempVoice(afterSignupCharacters(afterVisuals(afterLaunch(afterEras(afterOrgaRoles(after691(after542(g.config))))))))))))))), cases[i].config), cases[i].config)))), cases[i].config)) }));
 // #927: the start hands Raid-Helper to the server it ran for (the stored raidhelperServerId, else the first
 // server) with the old switch and the .env key (`envKey`, the key itself is never copied) - only for a
 // stored file naming that id; every other server keeps no block and so has Raid-Helper off.
@@ -690,5 +692,12 @@ describe("stores/settings/configSchema server settings (#917)", () => {
         expect(out.raidhelperServerId).toBe("x");
         expect(schema.normalizeConfig(out)).toEqual(out);
         expect(schema.normalizeConfig({}).serverSettings).toEqual({});
+    });
+
+    it("normalizeConfig keeps a valid game-data channel and drops anything else", () => {
+        expect(schema.normalizeConfig({ gameDataChannelId: " 1139509316387344395 " }).gameDataChannelId).toBe("1139509316387344395");
+        expect(schema.normalizeConfig({ gameDataChannelId: "abc" }).gameDataChannelId).toBe("");
+        expect(schema.normalizeConfig({ gameDataChannelId: 5 }).gameDataChannelId).toBe("");
+        expect(schema.normalizeConfig({}).gameDataChannelId).toBe("");
     });
 });
