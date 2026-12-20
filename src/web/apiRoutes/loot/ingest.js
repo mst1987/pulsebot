@@ -86,6 +86,16 @@ function searchServers(servers) {
 }
 
 /**
+ * The servers whose raids a key lists (raid list, in-game calendar): its list, else (old key)
+ * every configured one, as /api/ingest/me shows it; the first server only when none is configured.
+ * The old key once got just the first server, so the tool showed a second server without raids.
+ */
+function listServers(servers) {
+    const list = searchServers(servers);
+    return list.length ? list : [serverWithoutSession()];
+}
+
+/**
  * When a session started, in ms. The addon's own session start is the honest
  * answer; the earliest award is the fallback for a payload that didn't carry one.
  */
@@ -406,8 +416,8 @@ async function ingestRaidStatus(req, res) {
     const sessions = Array.isArray(body.sessions) ? body.sessions : [];
 
     // No session behind the token: the key's servers (#994; a personal key every orga server of
-    // its owner together, #1000), else the first server (#919), never a guess.
-    const found = await eventsOfServers(servers || [serverWithoutSession()]);
+    // its owner together, #1000), an old key every configured server, as /api/ingest/me lists them.
+    const found = await eventsOfServers(listServers(servers));
     const config = getConfig();
     const events = found.map(({ ev, g, guildId }) => {
         const categoryId = g.categoryId || "";
@@ -472,7 +482,7 @@ async function ingestEvents(req, res, url) {
 
     const now = Date.now();
     const nowSeconds = Math.floor(now / 1000);
-    const found = (await eventsOfServers(servers || [serverWithoutSession()]))
+    const found = (await eventsOfServers(listServers(servers)))
         .filter(({ ev }) => inWindow(ev.startTime, nowSeconds));
     const config = getConfig();
     // Version 2 (the setup's invite list) only for a reader asking for it: a

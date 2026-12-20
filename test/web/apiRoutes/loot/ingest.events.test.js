@@ -23,6 +23,11 @@ jest.mock("../../../../src/services/events/raidEventGroups", () => ({
     eventLookbackSince: jest.fn(() => 0),
     EVENT_LOOKBACK_DAYS: 60,
 }));
+// An old key lists every configured server (as /api/ingest/me); none configured in a test by default.
+jest.mock("../../../../src/services/discord/roles/guildRoles", () => {
+    const actual = jest.requireActual("../../../../src/services/discord/roles/guildRoles");
+    return { ...actual, serverIds: jest.fn(() => []) };
+});
 jest.mock("../../../../src/services/loot/lootServer", () => ({
     ...jest.requireActual("../../../../src/services/loot/lootServer"),
     serverWithoutSession: jest.fn(() => "gFirst"),
@@ -41,6 +46,7 @@ const { loadEventGroups } = require("../../../../src/services/events/raidEventGr
 const { serversOfToken } = require("../../../../src/services/discord/servers/ingestServers");
 const { resolveUserNames } = require("../../../../src/services/discord/discord");
 const eventStore = require("../../../../src/stores/events/eventStore");
+const { serverIds } = require("../../../../src/services/discord/roles/guildRoles");
 const { handle } = require("../../../../src/web/http/apiRouter");
 
 const PATH = "/api/ingest/events";
@@ -62,6 +68,7 @@ function serveEvents(events, category = { categoryId: "cat1", categoryName: "Rai
 
 beforeEach(() => {
     jest.clearAllMocks();
+    serverIds.mockImplementation(() => []);
     verifyToken.mockReturnValue({ id: "t1", name: "Raidlead-PC" });
     loadEventGroups.mockImplementation(async () => ({ groups: [] }));
     resolveUserNames.mockImplementation(async () => ({}));
@@ -90,6 +97,12 @@ describe("GET /api/ingest/events server scoping", () => {
     it("lists the first server's raids for a key without server", async () => {
         await request();
         expect(loadEventGroups.mock.calls.map(([gid]) => gid)).toEqual(["gFirst"]);
+    });
+
+    it("lists every configured server's raids for a key without server, as /me shows them", async () => {
+        serverIds.mockImplementation(() => ["gA", "gB"]);
+        await request();
+        expect(loadEventGroups.mock.calls.map(([gid]) => gid).sort()).toEqual(["gA", "gB"]);
     });
 
     it("lists only the raids of the key's server", async () => {
