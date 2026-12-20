@@ -1,0 +1,156 @@
+// One run of the game-data watch: the first run remembers everything but reports the last 14 days, a known
+// section whose hash changed reports only its new lines, a failing source is an "error" entry and keeps its seen
+// state, the Classic page only reports TBC lines, the store keeps 30 reports, and a second run at the same time
+// is refused with a BusyError.
+const fs = require("fs");
+const path = require("path");
+const store = require("../../../src/stores/settings/gameDataWatchStore");
+const { parseHotfixes } = require("../../../src/services/gameData/hotfixParser");
+const run = require("../../../src/services/gameData/gameDataRun");
+const { tempStoreFile } = require("../../helpers/tempStore");
+
+const HTML = fs.readFileSync(path.join(__dirname, "../../fixtures/gameData/forever-hotfixes.html"), "utf8");
+const NOW = new Date("2026-12-20T06:00:00Z");
+const URL = "https://worldofwarcraft.blizzard.com/en-us/news/24315281";
+
+const hotfixes = (sections, id = "forever-hotfixes") => ({ id, url: URL, kind: "hotfixes", sections });
+const wowsims = (latest = "v0.0.126") => ({ id: "wowsims", kind: "version", url: "https://github.com/wowsims/tbc-new/releases", ours: "v0.0.126", latest });
+const wowhead = (modified = "2026-08-01") => ({ id: "wowhead-bis", kind: "wowhead", url: "https://www.wowhead.com/tbc/guides/x", ours: "2026-09-03", guides: [{ slug: "x", url: "u", modified }] });
+const prs = (list = []) => ({ id: "data-prs", kind: "prs", url: "https://github.com/x/pulls", prs: list });
+
+const line = (text, hash, extra = {}) => ({ text, display: text, category: "Dungeons and Raids", labels: ["Hyjal Summit"], game: "", hash, ...extra });
+const section = (date, lines, hash) => ({ date, title: `Hotfixes ${date}`, lines, hash });
+
+beforeEach(() => {
+    store.useFile(tempStoreFile("game-data-watch.json"));
+});
+afterAll(() => store.useFile(null));
+
+const runWith = (results, opts = {}) => run.runGameDataCheck({ now: NOW, fetchAll: async () => results, post: jest.fn(), ...opts });
+
+describe("first run", () => {
+    it("remembers every section but reports only the last 14 days", async () => {
+        const sections = parseHotfixes(HTML);
+        const report = await runWith([hotfixes(sections), wowsims(), wowhead(), prs()]);
+        const dates = [...new Set(report.items.map((i) => i.date))];
+        expect(dates).toEqual(["2026-12-18", "2026-12-17", "2026-12-16", "2026-12-14", "2026-12-11"]);
+        expect(report.items.some((i) => i.date === "2026-11-05")).toBe(false);
+        expect(report.sources[0]).toMatchObject({ id: "forever-hotfixes", status: "changed", url: URL });
+        expect(report.sources[0].detail).toContain("erster Lauf");
+        expect(report.quiet).toBe(false);
+        const seen = store.readAll().seen["forever-hotfixes"].sections;
+        expect(Object.keys(seen).sort()).toEqual(["2026-11-05", "2026-12-11", "2026-12-14", "2026-12-16", "2026-12-17", "2026-12-18"]);
+
+        const raid = report.items.flatMap((i) => i.areas).filter((a) => a.area === "raidplan").flatMap((a) => a.lines);
+        expect(raid.some((l) => /Lunar Mark/.test(l))).toBe(true);
+
+        // the second run finds nothing new
+        const again = await runWith([hotfixes(sections), wowsims(), wowhead(), prs()], { now: new Date("2026-12-21T06:00:00Z") });
+        expect(again.items).toEqual([]);
+        expect(again.quiet).toBe(true);
+        expect(again.sources[0].detail).toBe("Keine Änderung");
+    });
+
+    it("an empty first window is quiet and says so", async () => {
+        const report = await runWith([hotfixes([section("2026-10-01", [line("Lunar Mark fix", "a")], "s1")])]);
+        expect(report.items).toEqual([]);
+        expect(report.sources[0]).toMatchObject({ status: "ok", detail: "Erster Lauf, Stand gemerkt" });
+    });
+});
+
+describe("a known section changes", () => {
+    it("reports only the lines with a new hash; a new date reports all its lines", async () => {
+        const old = section("2026-12-10", [line("Lunar Mark hits 3 targets.", "l1")], "h1");
+        await runWith([hotfixes([old])]);
+        const grown = section("2026-12-10", [line("Lunar Mark hits 3 targets.", "l1"), line("Ruination now deals less damage.", "l2")], "h2");
+        const fresh = section("2026-12-19", [line("Hyjal Summit trash respawns slower.", "l3"), line("Fixed a typo.", "l4", { category: "General", labels: [] })], "h3");
+        const report = await runWith([hotfixes([fresh, grown])]);
+        expect(report.items.map((i) => i.date)).toEqual(["2026-12-19", "2026-12-10"]);
+        const changed = report.items[1];
+        expect(changed.areas).toEqual([{ area: "raidplan", lines: ["Ruination now deals less damage."] }]);
+        expect(changed.otherCount).toBe(0);
+        expect(report.items[0].otherCount).toBe(1);
+        expect(report.sources[0].status).toBe("changed");
+        expect(store.readAll().seen["forever-hotfixes"].sections["2026-12-10"]).toEqual({ hash: "h2", lines: ["l1", "l2"] });
+    });
+
+    it("new lines without any area are counted but keep the source ok", async () => {
+        await runWith([hotfixes([section("2026-12-10", [line("x", "l1")], "h1")])]);
+        const report = await runWith([hotfixes([section("2026-12-10", [line("x", "l1"), line("Fixed a typo.", "l2", { category: "General", labels: [] })], "h2")])]);
+        expect(report.items[0]).toMatchObject({ areas: [], otherCount: 1 });
+        expect(report.sources[0]).toMatchObject({ status: "ok", detail: "1 neue Zeilen, keine betrifft uns" });
+        expect(report.quiet).toBe(true);
+    });
+});
+
+describe("errors and other sources", () => {
+    it("a failing source is an error entry, keeps its seen state, and the others still run", async () => {
+        await runWith([hotfixes([section("2026-12-10", [line("x", "l1")], "h1")])]);
+        const before = store.readAll().seen["forever-hotfixes"];
+        const report = await runWith([{ id: "forever-hotfixes", url: URL, error: "timeout of 20000ms exceeded" }, wowsims(), prs([{ number: 7, title: "Daten", url: "https://github.com/x/pull/7" }])]);
+        expect(report.sources[0]).toEqual({ id: "forever-hotfixes", status: "error", detail: "timeout of 20000ms exceeded", url: URL });
+        expect(report.sources[1].status).toBe("ok");
+        expect(report.openPrs).toEqual([{ number: 7, title: "Daten", url: "https://github.com/x/pull/7" }]);
+        expect(report.quiet).toBe(false);
+        expect(store.readAll().seen["forever-hotfixes"]).toEqual(before);
+    });
+
+    it("the Classic page reports only TBC lines", async () => {
+        const lines = [
+            line("Karazhan: Prince Malchezaar fix.", "c1", { category: "Dungeons and Raids", labels: [], game: "The Burning Crusade Anniversary" }),
+            line("Molten Core fix.", "c2", { category: "Dungeons and Raids", labels: [], game: "Classic Era" }),
+        ];
+        const report = await runWith([hotfixes([section("2026-12-19", lines, "c")], "classic-hotfixes")]);
+        const texts = report.items.flatMap((i) => i.areas).flatMap((a) => a.lines);
+        expect(texts.some((t) => /Karazhan/.test(t))).toBe(true);
+        expect(texts.some((t) => /Molten Core/.test(t))).toBe(false);
+        expect(store.readAll().seen["classic-hotfixes"].sections["2026-12-19"].lines).toEqual(["c1"]);
+    });
+
+    it("a new wowsims release is changed once, then ok; versions are always filled", async () => {
+        const first = await runWith([wowsims("v0.0.130")]);
+        expect(first.sources[0]).toMatchObject({ status: "changed", detail: "Neues Release v0.0.130 (wir: v0.0.126)" });
+        expect(first.versions).toEqual([{ source: "wowsims", ours: "v0.0.126", latest: "v0.0.130", url: "https://github.com/wowsims/tbc-new/releases" }]);
+        const second = await runWith([wowsims("v0.0.130")]);
+        expect(second.sources[0].status).toBe("ok");
+        expect(second.versions[0].latest).toBe("v0.0.130");
+    });
+
+    it("Wowhead: newer guide changed once; nothing readable is unchecked", async () => {
+        expect((await runWith([wowhead("2026-10-02")])).sources[0].status).toBe("changed");
+        expect((await runWith([wowhead("2026-10-02")])).sources[0].status).toBe("ok");
+        const unread = await runWith([wowhead(null)]);
+        expect(unread.sources[0]).toMatchObject({ status: "unchecked", detail: "Guides nicht lesbar" });
+        expect(unread.quiet).toBe(true);
+    });
+});
+
+describe("store and post", () => {
+    it("keeps the newest 30 reports, sets lastRun and the report form", async () => {
+        for (let i = 0; i < 32; i++) await runWith([prs()], { now: new Date(NOW.getTime() + i * 60000), trigger: "schedule" });
+        const data = store.readAll();
+        expect(data.reports).toHaveLength(30);
+        expect(data.lastRun).toBe(new Date(NOW.getTime() + 31 * 60000).toISOString());
+        expect(data.reports[0].at).toBe(data.lastRun);
+        expect(Object.keys(data.reports[0]).sort()).toEqual(["at", "id", "items", "openPrs", "quiet", "sources", "trigger", "versions"]);
+        expect(data.reports[0]).toMatchObject({ id: "gd-20261220063100", trigger: "schedule" });
+    });
+
+    it("posts the report; a failing post does not fail the run", async () => {
+        const post = jest.fn().mockRejectedValue(new Error("Missing Access"));
+        const report = await runWith([prs()], { post });
+        expect(post).toHaveBeenCalledWith(report);
+        expect(store.readAll().reports[0].id).toBe(report.id);
+    });
+
+    it("refuses a second run while one is going on", async () => {
+        let release;
+        const slow = new Promise((resolve) => { release = resolve; });
+        const first = run.runGameDataCheck({ now: NOW, fetchAll: () => slow, post: jest.fn() });
+        expect(run.isRunning()).toBe(true);
+        await expect(runWith([prs()])).rejects.toMatchObject({ code: "busy" });
+        release([prs()]);
+        await first;
+        expect(run.isRunning()).toBe(false);
+    });
+});
