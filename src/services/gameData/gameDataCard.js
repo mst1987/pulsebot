@@ -30,7 +30,7 @@ const AREA_LABELS = {
 };
 const SOURCE_LABELS = {
     "forever-hotfixes": "Forever-Hotfixes",
-    "classic-hotfixes": "Classic-Hotfixes (TBC)",
+    "classic-hotfixes": "TBC-Blue-Tracker",
     wowsims: "wowsims",
     "wowhead-bis": "Wowhead-BiS",
     "data-prs": "Daten-PRs",
@@ -107,11 +107,19 @@ function areaBlock({ area, lines, groups }) {
     return budgetBlock(head, lines.map((l) => safe(l, LINE_MAX)), AREA_BUDGET);
 }
 
+/** "18.12.2026" from an ISO day, "" when it is not one. */
+function dayLabel(iso) {
+    const day = DateTime.fromISO(String(iso || ""));
+    return day.isValid ? day.toFormat("dd.LL.yyyy") : "";
+}
+
 function sourcesBlock(report) {
+    const processed = report.processedThrough || {};
     const lines = (report.sources || []).map((s) => {
         const label = SOURCE_LABELS[s.id] || s.id;
         const state = STATUS_LABELS[s.status] || s.status;
-        return `- ${label}: ${state}${s.detail ? ` – ${safe(s.detail, LINE_MAX)}` : ""}`;
+        const through = dayLabel(processed[s.id]);
+        return `- ${label}: ${state}${s.detail ? ` – ${safe(s.detail, LINE_MAX)}` : ""}${through ? `, eingearbeitet bis ${through}` : ""}`;
     });
     return shorten(["**Quellen**", ...lines].join("\n"), SOURCES_BUDGET);
 }

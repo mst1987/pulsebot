@@ -1,5 +1,0 @@
-{
-    "forever-hotfixes": "2026-12-18",
-    "classic-hotfixes": "2026-12-20",
-    "note": "Arbeitsstand der täglichen Claude-Routine (docs/game-data-watch.md): je Hotfix-Quelle das letzte Datum, bis zu dem Spieldaten eingearbeitet sind. Die Routine setzt es im selben Daten-PR weiter. Nicht im Docker-Image, der Bot liest die Datei nicht."
-}

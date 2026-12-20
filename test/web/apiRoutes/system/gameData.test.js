@@ -2,7 +2,7 @@
 // PUT, 409 while a run is going on, the channel validated and saved.
 jest.mock("../../../../src/web/http/apiMiddleware", () => require("../../../helpers/http").apiMiddlewareMock({ user: () => mockUser, fullAdmin: () => mockFull, csrf: () => mockCsrf }));
 jest.mock("../../../../src/web/http/auth", () => ({ getUser: () => mockUser }));
-jest.mock("../../../../src/services/gameData/gameDataRun", () => ({ runGameDataCheck: jest.fn() }));
+jest.mock("../../../../src/services/gameData/gameDataRun", () => ({ runGameDataCheck: jest.fn(), processedThrough: jest.fn(() => ({ "forever-hotfixes": "2026-12-18" })) }));
 jest.mock("../../../../src/services/gameData/gameDataJob", () => ({ nextRun: jest.fn(() => null) }));
 jest.mock("../../../../src/stores/settings/configStore", () => ({ getConfig: jest.fn(() => mockConfig), saveConfig: jest.fn((partial) => { mockConfig = { ...mockConfig, ...partial }; }) }));
 
@@ -44,7 +44,7 @@ describe("GET /api/system/game-data", () => {
     it("answers the empty state before the first run", async () => {
         const res = await get("/api/system/game-data");
         expect(status(res)).toBe(200);
-        expect(body(res)).toEqual({ lastRun: null, nextRun: null, channelId: null, schedule: "07:00 Europe/Berlin", reports: [] });
+        expect(body(res)).toEqual({ lastRun: null, nextRun: null, channelId: null, schedule: "07:00 Europe/Berlin", processedThrough: { "forever-hotfixes": "2026-12-18" }, reports: [] });
     });
 
     it("answers the stored reports newest first, the channel and the next run in UTC", async () => {

@@ -117,34 +117,30 @@ function isoDate(text) {
     return `${m[3]}-${String(month).padStart(2, "0")}-${String(Number(m[2])).padStart(2, "0")}`;
 }
 
-function makeLine({ text, category, labels, game, notes }) {
+function makeLine({ text, category, labels, notes }) {
     const prefix = labels.length ? labels.join(" – ") : category;
     const display = prefix ? `${prefix}: ${text}` : text;
     return {
         text,
         category,
         labels: [...labels],
-        game,
         display,
-        hash: hash([game, category, labels.join("|"), text, ...(notes || [])].join("\n")),
+        // The leading "" was a game context once; kept so the hashes of known lines stay the same.
+        hash: hash(["", category, labels.join("|"), text, ...(notes || [])].join("\n")),
     };
 }
 
 /**
  * Splits the article into { date, title, hash, lines } sections, newest first
- * (the order of the page). `gameHeadings` are category names that switch the
- * game context (the Classic page mixes several games); null keeps it empty.
+ * (the order of the page).
  */
-function parseHotfixes(html, { gameHeadings = null } = {}) {
+function parseHotfixes(html) {
     const article = extractArticle(html);
     if (article === null) return [];
     const tree = parseTree(article);
     const sections = [];
     let section = null;
     let category = "";
-    let game = "";
-
-    const isGameHeading = (text) => Array.isArray(gameHeadings) && gameHeadings.some((re) => re.test(text));
 
     function walkList(list, labels) {
         for (const li of list.children) {
@@ -157,7 +153,7 @@ function parseHotfixes(html, { gameHeadings = null } = {}) {
                 for (const sub of lists) walkList(sub, [...labels, text]);
             } else {
                 const notes = lists.map((sub) => cleanText(textOf(sub))).filter(Boolean);
-                section.lines.push(makeLine({ text, category, labels, game, notes }));
+                section.lines.push(makeLine({ text, category, labels, notes }));
             }
         }
     }
@@ -172,20 +168,14 @@ function parseHotfixes(html, { gameHeadings = null } = {}) {
                 section = { date, title: `Hotfixes ${text}`, lines: [] };
                 sections.push(section);
                 category = "";
-                game = "";
                 continue;
             }
             if (!section) continue;
             if (isOnlyStrong(node)) {
-                if (isGameHeading(text)) {
-                    game = text;
-                    category = "";
-                } else {
-                    category = text;
-                }
+                category = text;
                 continue;
             }
-            section.lines.push(makeLine({ text, category, labels: [], game }));
+            section.lines.push(makeLine({ text, category, labels: [] }));
         } else if ((node.tag === "ul" || node.tag === "ol") && section) {
             walkList(node, []);
         }

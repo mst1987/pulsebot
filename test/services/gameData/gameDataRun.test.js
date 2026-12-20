@@ -1,21 +1,24 @@
 // One run of the game-data watch: the first run remembers everything but reports the last 14 days, a known
 // section whose hash changed reports only its new lines, a failing source is an "error" entry and keeps its seen
-// state, the Classic page only reports TBC lines, the store keeps 30 reports, and a second run at the same time
+// state, the TBC Blue Tracker feed reports new relevant entries once (US and EU as one), the store keeps 30 reports, and a second run at the same time
 // is refused with a BusyError.
 const fs = require("fs");
 const path = require("path");
 const store = require("../../../src/stores/settings/gameDataWatchStore");
 const { parseHotfixes } = require("../../../src/services/gameData/hotfixParser");
+const { parseFeed } = require("../../../src/services/gameData/blueTrackerFeed");
 const run = require("../../../src/services/gameData/gameDataRun");
 const { tempStoreFile } = require("../../helpers/tempStore");
 
 const HTML = fs.readFileSync(path.join(__dirname, "../../fixtures/gameData/forever-hotfixes.html"), "utf8");
 const NOW = new Date("2026-12-20T06:00:00Z");
 const URL = "https://worldofwarcraft.blizzard.com/en-us/news/24315281";
+const TBC_FEED = fs.readFileSync(path.join(__dirname, "../../fixtures/gameData/tbc-blue-tracker.xml"), "utf8");
 
 const hotfixes = (sections, id = "forever-hotfixes") => ({ id, url: URL, kind: "hotfixes", sections });
 const wowsims = (latest = "v0.0.126") => ({ id: "wowsims", kind: "version", url: "https://github.com/wowsims/tbc-new/releases", ours: "v0.0.126", latest });
 const wowhead = (modified = "2026-08-01") => ({ id: "wowhead-bis", kind: "wowhead", url: "https://www.wowhead.com/tbc/guides/x", ours: "2026-09-03", guides: [{ slug: "x", url: "u", modified }] });
+const feed = (entries) => ({ id: "classic-hotfixes", url: "https://www.wowhead.com/tbc/blue-tracker", kind: "feed", entries });
 const prs = (list = []) => ({ id: "data-prs", kind: "prs", url: "https://github.com/x/pulls", prs: list });
 
 const line = (text, hash, extra = {}) => ({ text, display: text, category: "Dungeons and Raids", labels: ["Hyjal Summit"], game: "", hash, ...extra });
@@ -122,22 +125,48 @@ describe("errors and other sources", () => {
         expect(store.readAll().seen["forever-hotfixes"]).toEqual(before);
     });
 
-    it("the Classic page reports only TBC lines", async () => {
-        const lines = [
-            line("Karazhan: Prince Malchezaar fix.", "c1", { category: "Dungeons and Raids", labels: [], game: "The Burning Crusade Anniversary" }),
-            line("Molten Core fix.", "c2", { category: "Dungeons and Raids", labels: [], game: "Classic Era" }),
-        ];
-        const report = await runWith([hotfixes([section("2026-12-19", lines, "c")], "classic-hotfixes")]);
-        const texts = report.items.flatMap((i) => i.areas).flatMap((a) => a.lines);
-        expect(texts.some((t) => /Karazhan/.test(t))).toBe(true);
-        expect(texts.some((t) => /Molten Core/.test(t))).toBe(false);
-        expect(store.readAll().seen["classic-hotfixes"].sections["2026-12-19"].lines).toEqual(["c1"]);
+    it("the TBC feed: first run reports the relevant entries of 14 days, US and EU as one, then only new guids", async () => {
+        const entries = parseFeed(TBC_FEED);
+        const report = await runWith([feed(entries)]);
+        expect(report.items).toHaveLength(1);
+        expect(report.items[0]).toMatchObject({
+            source: "classic-hotfixes",
+            date: "2026-12-14",
+            title: "Fury of the Sunwell PTR Testing is now Underway",
+            url: "https://www.wowhead.com/tbc/blue-tracker/topic/us/2450837",
+            description: "Burning Crusade Classic - Fury of the Sunwell PTR",
+        });
+        expect(report.items[0].areas.map((a) => a.area)).toContain("tbc");
+        expect(report.sources[0]).toMatchObject({ id: "classic-hotfixes", status: "changed", detail: "1 neuer Eintrag (erster Lauf: letzte 14 Tage)" });
+        // everything inside 180 days is remembered, the October hotfix post too, the February thread is not
+        expect(Object.keys(store.readAll().seen["classic-hotfixes"].entries)).toHaveLength(3);
+
+        const again = await runWith([feed(entries)], { now: new Date("2026-12-21T06:00:00Z") });
+        expect(again.items).toEqual([]);
+        expect(again.sources[0]).toMatchObject({ status: "ok", detail: "Keine Änderung" });
+
+        const hotfix = { guid: "g-new", link: "https://www.wowhead.com/tbc/blue-tracker/topic/us/1", title: "The Burning Crusade Hotfixes - Updated December 20", date: "2026-12-20", description: "Kael'thas now casts Pyroblast less often." };
+        const chatter = { guid: "g-chat", link: "https://www.wowhead.com/tbc/blue-tracker/topic/us/2", title: "Mob armor values incorrect?", date: "2026-12-20", description: "" };
+        const third = await runWith([feed([hotfix, chatter, ...entries])], { now: new Date("2026-12-21T06:00:00Z") });
+        expect(third.items.map((i) => i.title)).toEqual([hotfix.title]);
+        expect(third.items[0].areas.find((a) => a.area === "tbc").lines).toEqual([`${hotfix.title} – ${hotfix.description}`]);
+        expect(third.sources[0].detail).toBe("1 neuer Eintrag");
     });
 
-    it("a page with lines but no recognised game heading is unchecked, not ok", async () => {
-        const result = { ...hotfixes([section("2026-12-19", [line("Fixed a bug.", "w1", { category: "Classes", labels: [] })], "w")], "classic-hotfixes"), warning: "keine Spielüberschrift" };
-        const report = await runWith([result]);
-        expect(report.sources[0]).toMatchObject({ id: "classic-hotfixes", status: "unchecked", detail: "keine Spielüberschrift" });
+    it("new feed entries without a relevant title are only counted", async () => {
+        await runWith([feed([])]);
+        const chatter = { guid: "g1", link: "l", title: "Mob armor values incorrect?", date: "2026-12-19", description: "" };
+        const report = await runWith([feed([chatter])]);
+        expect(report.items).toEqual([]);
+        expect(report.sources[0]).toMatchObject({ status: "ok", detail: "1 neuer Eintrag, keiner betrifft uns" });
+    });
+
+    it("carries how far the data is worked in (processedThrough), only source ids with a day", async () => {
+        const report = await runWith([wowsims()]);
+        expect(report.processedThrough).toEqual(run.processedThrough());
+        expect(report.processedThrough["forever-hotfixes"]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(run.processedThrough({ "forever-hotfixes": "2026-12-18", "classic-hotfixes": "bald", note: "x", other: "2026-01-01" })).toEqual({ "forever-hotfixes": "2026-12-18" });
+        expect(run.processedThrough(null)).toEqual({});
     });
 
     it("a new wowsims release is changed once, then ok; versions are always filled", async () => {
@@ -165,7 +194,7 @@ describe("store and post", () => {
         expect(data.reports).toHaveLength(30);
         expect(data.lastRun).toBe(new Date(NOW.getTime() + 31 * 60000).toISOString());
         expect(data.reports[0].at).toBe(data.lastRun);
-        expect(Object.keys(data.reports[0]).sort()).toEqual(["at", "id", "items", "openPrs", "posted", "quiet", "sources", "trigger", "versions"]);
+        expect(Object.keys(data.reports[0]).sort()).toEqual(["at", "id", "items", "openPrs", "posted", "processedThrough", "quiet", "sources", "trigger", "versions"]);
         expect(data.reports[0]).toMatchObject({ id: "gd-20261220063100", trigger: "schedule" });
     });
 

@@ -124,7 +124,7 @@ function buildIndex() {
 
 const test = (re, text) => Boolean(re && re.test(normalize(text)));
 
-/** True when the line belongs to Burning Crusade (Classic page: game heading, category or label). */
+/** True when the line belongs to Burning Crusade (game set by the source, e.g. the TBC Blue Tracker; category or label). */
 function isTbcLine(line) {
     return [line.game, line.category, ...(line.labels || [])].some((t) => TBC_CONTEXT.test(String(t || "")));
 }
@@ -147,7 +147,7 @@ function raidplanMatch(idx, line, text, quest) {
 
 /**
  * The areas a parsed hotfix line touches, in AREAS order; [] means "other".
- * `line` is a parser line ({ text, category, labels, game }).
+ * `line` is a parser line ({ text, category, labels }) or a feed entry with `game` set.
  */
 function matchAreas(line) {
     const idx = buildIndex();

@@ -1,5 +1,5 @@
-// The sources of the game-data watch: hotfix pages parsed into sections, a page without dated sections and a
-// timeout as errors of that source only, the wowsims release against our version, Wowhead's dateModified per
+// The sources of the game-data watch: the Forever hotfix page parsed into sections, the TBC Blue Tracker feed
+// into entries, a page without dated sections, an empty feed and a timeout as errors of that source only, the wowsims release against our version, Wowhead's dateModified per
 // guide (unreadable guides are null), and only the open PRs with the "spieldaten" label.
 jest.mock("axios", () => require("../../helpers/axiosMock").mockAxios());
 const fs = require("fs");
@@ -10,6 +10,7 @@ const wowsimsBis = require("../../../src/config/generated/wowsims/bisSets.json")
 const wowheadBis = require("../../../src/config/generated/wowhead/bisSets.json");
 
 const HOTFIX_HTML = fs.readFileSync(path.join(__dirname, "../../fixtures/gameData/forever-hotfixes.html"), "utf8");
+const TBC_FEED = fs.readFileSync(path.join(__dirname, "../../fixtures/gameData/tbc-blue-tracker.xml"), "utf8");
 
 /** Answers by URL: the first matching key wins; anything else is a network failure. */
 function route(table) {
@@ -24,7 +25,7 @@ const PR = (number, labels) => ({ number, title: `PR ${number}`, html_url: `http
 
 const happy = {
     "news/24315281": reply(200, HOTFIX_HTML),
-    "news/24315749": reply(200, HOTFIX_HTML.replace(/Classes/g, "The Burning Crusade Anniversary")),
+    "tbc/blue-tracker?rss": reply(200, TBC_FEED),
     "releases/latest": reply(200, { tag_name: "v0.0.130", html_url: "https://github.com/wowsims/tbc-new/releases/tag/v0.0.130" }),
     "wowhead.com": reply(200, "<script>{\"dateModified\":\"2026-10-01T10:00:00-06:00\"}</script>"),
     "/pulls": reply(200, [PR(1, ["spieldaten"]), PR(2, ["bug"]), PR(3, ["Spieldaten", "web"])]),
@@ -44,6 +45,8 @@ describe("fetchAll", () => {
         expect(forever.kind).toBe("hotfixes");
         expect(forever.sections.length).toBe(6);
         expect(forever.sections[0].date).toBe("2026-12-18");
+        expect(results[1]).toMatchObject({ id: "classic-hotfixes", kind: "feed", url: "https://www.wowhead.com/tbc/blue-tracker" });
+        expect(results[1].entries).toHaveLength(4);
         expect(results[2]).toEqual({ id: "wowsims", kind: "version", url: "https://github.com/wowsims/tbc-new/releases/tag/v0.0.130", ours: wowsimsBis.version, latest: "v0.0.130" });
         expect(results[3].ours).toBe(wowheadBis.fetchedAt);
         expect(results[3].guides).toHaveLength(4);
@@ -66,12 +69,12 @@ describe("fetchAll", () => {
         route({ ...happy, "news/24315281": reply(200, "<html><body><p>Nichts</p></body></html>") });
         const results = await sources.fetchAll();
         expect(results[0]).toEqual({ id: "forever-hotfixes", url: sources.SOURCE_URLS["forever-hotfixes"], error: expect.stringContaining("Keine datierten Abschnitte") });
-        expect(results[1].kind).toBe("hotfixes");
+        expect(results[1].kind).toBe("feed");
         expect(results[4].kind).toBe("prs");
     });
 
     it("turns a timeout and an HTTP error into errors of their sources", async () => {
-        route({ ...happy, "news/24315749": timeout(), "releases/latest": reply(404, { message: "Not Found" }) });
+        route({ ...happy, "tbc/blue-tracker?rss": timeout(), "releases/latest": reply(404, { message: "Not Found" }) });
         const results = await sources.fetchAll();
         expect(results[1].error).toBeTruthy();
         expect(results[2].error).toBeTruthy();
@@ -105,22 +108,12 @@ describe("fetchAll", () => {
         expect((await pending).map((r) => r.id)).toEqual(sources.SOURCE_IDS);
     });
 
-    it("warns when the Classic page has entries but no game heading (real page, trimmed)", async () => {
-        const classic = fs.readFileSync(path.join(__dirname, "../../fixtures/gameData/classic-hotfixes.html"), "utf8");
-        route({ ...happy, "news/24315749": reply(200, classic) });
+    it("asks the feed for XML and turns a feed without items into an error of that source", async () => {
+        route({ ...happy, "tbc/blue-tracker?rss": reply(200, "<rss><channel><title>x</title></channel></rss>") });
         const results = await sources.fetchAll();
-        const result = results[1];
-        expect(result.id).toBe("classic-hotfixes");
-        expect(result.sections.map((s) => s.date)).toEqual(["2026-12-15", "2026-12-11"]);
-        expect(result.sections.every((s) => s.lines.length && s.lines.every((l) => !l.game))).toBe(true);
-        expect(result.warning).toMatch(/keine Spiel-Überschrift erkannt/);
-    });
-
-    it("has no warning when the Classic page names a game", async () => {
-        route(happy);
-        const results = await sources.fetchAll();
-        expect(results[1].warning).toBeUndefined();
-        expect(results[0].warning).toBeUndefined();
+        expect(results[1]).toEqual({ id: "classic-hotfixes", url: "https://www.wowhead.com/tbc/blue-tracker", error: expect.stringContaining("Keine Eintr") });
+        const feed = transport.mock.calls.map((c) => c[0]).find((c) => c.url.includes("blue-tracker?rss"));
+        expect(feed.headers.Accept).toMatch(/application\/rss\+xml/);
     });
 });
 

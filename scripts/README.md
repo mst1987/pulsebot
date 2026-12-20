@@ -51,5 +51,3 @@ Eingaben der Generatoren, keine Laufzeitdaten: `data-sources/cla/` für `build-c
 `data-sources/rpb/` für `build-rpb-data.js` (CSV-Exporte der CLA-/RPB-Sheets, Herkunft in den READMEs dort),
 `data-sources/raidplan/` für `build-raidplan-abilities.js` (recherchierte Boss-Fähigkeiten mit Belegen je Eintrag).
 Die Apps-Script-Klone (`data-sources/*/appsscript/`) sind git-ignoriert.
-`data-sources/game-data-processed.json` ist der Arbeitsstand der täglichen Claude-Routine: je Hotfix-Quelle das
-letzte eingearbeitete Datum (docs/game-data-watch.md, „Claude-Routine“); der Bot liest die Datei nicht.

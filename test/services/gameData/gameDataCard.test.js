@@ -20,6 +20,13 @@ const report = (over = {}) => ({
 });
 
 describe("buildCard", () => {
+    it("adds 'eingearbeitet bis' to the sources the routine has worked in", () => {
+        const payload = buildCard(report({ processedThrough: { "forever-hotfixes": "2026-12-18", "wowhead-bis": "kaputt" } }), { baseUrl: BASE });
+        const e = asEmbed(payload);
+        expect(e.text).toContain("Forever-Hotfixes: ok – Keine Änderung, eingearbeitet bis 18.12.2026");
+        expect(e.text).toContain("Wowhead-BiS: nicht prüfbar – Guides nicht lesbar\n");
+    });
+
     it("says 'Keine neuen ...' on a quiet day and still lists the sources", () => {
         const payload = buildCard(report(), { baseUrl: BASE });
         const e = asEmbed(payload);
@@ -62,8 +69,8 @@ describe("buildCard", () => {
 
     it("names the failed source in the title of a day without news", () => {
         const payload = buildCard(report({ quiet: false, sources: [{ id: "classic-hotfixes", status: "error", detail: "timeout", url: "u" }] }), { baseUrl: BASE });
-        expect(asEmbed(payload).title).toBe("Spieldaten-Prüfung: Quelle ausgefallen (Classic-Hotfixes (TBC))");
-        expect(asEmbed(payload).text).toContain("Classic-Hotfixes (TBC): Fehler – timeout");
+        expect(asEmbed(payload).title).toBe("Spieldaten-Prüfung: Quelle ausgefallen (TBC-Blue-Tracker)");
+        expect(asEmbed(payload).text).toContain("TBC-Blue-Tracker: Fehler – timeout");
     });
 
     it("keeps a failed source in the card on a day with seven full areas", () => {
@@ -78,8 +85,8 @@ describe("buildCard", () => {
         }), { baseUrl: BASE });
         const e = asEmbed(payload);
         const text = cardTexts(payload).join("\n");
-        expect(e.title).toBe("Neue Spieldaten-Änderungen, Quelle ausgefallen (Classic-Hotfixes (TBC))");
-        expect(text).toContain("Classic-Hotfixes (TBC): Fehler – HTTP 503");
+        expect(e.title).toBe("Neue Spieldaten-Änderungen, Quelle ausgefallen (TBC-Blue-Tracker)");
+        expect(text).toContain("TBC-Blue-Tracker: Fehler – HTTP 503");
         expect(text.indexOf("**Quellen**")).toBeLessThan(text.indexOf("**Raidplan**"));
         for (const label of Object.values(AREA_LABELS)) expect(text).toContain(`**${label}** · 30 Treffer`);
         expect(text.length).toBeLessThan(4000);

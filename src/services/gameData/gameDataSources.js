@@ -5,8 +5,8 @@
 // `{ id, url, error }` so one broken source never stops the others.
 //
 //   forever-hotfixes  Blizzard's running Forever hotfix article (dated sections)
-//   classic-hotfixes  the Classic hotfix article, only the Burning Crusade part
-//                     (a page without any game heading answers with a warning)
+//   classic-hotfixes  Wowhead's TBC Blue Tracker RSS (Blizzard has no running hotfix
+//                     article for TBC Anniversary); the feed entries, filtered later
 //   wowsims           latest release of wowsims/tbc-new against our generated version
 //   wowhead-bis       dateModified of the Wowhead healer BiS guides against our fetch date
 //   data-prs          open pull requests of this repo with the label "spieldaten"
@@ -16,6 +16,7 @@
 
 const { createClient } = require("../../classes/httpClient");
 const { parseHotfixes } = require("./hotfixParser");
+const { parseFeed } = require("./blueTrackerFeed");
 const wowsimsBis = require("../../config/generated/wowsims/bisSets.json");
 const wowheadBis = require("../../config/generated/wowhead/bisSets.json");
 
@@ -23,21 +24,8 @@ const REPO = "mst1987/pulsebot";
 const DATA_PR_LABEL = "spieldaten";
 const WOWSIMS_REPO = "wowsims/tbc-new";
 
-const HOTFIX_SOURCES = {
-    "forever-hotfixes": { url: "https://worldofwarcraft.blizzard.com/en-us/news/24315281" },
-    "classic-hotfixes": { url: "https://worldofwarcraft.blizzard.com/en-us/news/24315749" },
-};
-
-// Category paragraphs on the Classic page that name a game, not a topic.
-const CLASSIC_GAME_HEADINGS = [
-    /^midnight$/i,
-    /mists of pandaria/i,
-    /season of discovery/i,
-    /burning crusade/i,
-    /anniversary/i,
-    /^(wow )?classic( era)?$/i,
-    /hardcore/i,
-];
+const FOREVER_HOTFIXES_URL = "https://worldofwarcraft.blizzard.com/en-us/news/24315281";
+const TBC_BLUE_TRACKER = { page: "https://www.wowhead.com/tbc/blue-tracker", feed: "https://www.wowhead.com/tbc/blue-tracker?rss" };
 
 const WOWHEAD_GUIDES = [
     "priest-healer-gear-bis-burning-crusade-classic-wow",
@@ -49,7 +37,8 @@ const wowheadGuideUrl = (slug) => `https://www.wowhead.com/tbc/guides/${slug}`;
 
 const SOURCE_IDS = ["forever-hotfixes", "classic-hotfixes", "wowsims", "wowhead-bis", "data-prs"];
 const SOURCE_URLS = {
-    ...Object.fromEntries(Object.entries(HOTFIX_SOURCES).map(([id, s]) => [id, s.url])),
+    "forever-hotfixes": FOREVER_HOTFIXES_URL,
+    "classic-hotfixes": TBC_BLUE_TRACKER.page,
     wowsims: `https://github.com/${WOWSIMS_REPO}/releases`,
     "wowhead-bis": wowheadGuideUrl(WOWHEAD_GUIDES[0]),
     "data-prs": `https://github.com/${REPO}/pulls?q=is%3Aopen+label%3A${DATA_PR_LABEL}`,
@@ -85,25 +74,25 @@ function github() {
     return githubClient;
 }
 
-async function fetchHtml(url) {
-    const { data } = await pages().get(url, { responseType: "text", transformResponse: (d) => d });
+async function fetchHtml(url, accept = "text/html") {
+    const { data } = await pages().get(url, { responseType: "text", transformResponse: (d) => d, headers: { Accept: accept } });
     return typeof data === "string" ? data : String(data || "");
 }
 
-/** Dated sections of a hotfix article; no dated section at all is an error (layout changed or page empty). */
-async function fetchHotfixes(id) {
-    const { url } = HOTFIX_SOURCES[id];
-    const html = await fetchHtml(url);
-    const options = id === "classic-hotfixes" ? { gameHeadings: CLASSIC_GAME_HEADINGS } : {};
-    const sections = parseHotfixes(html, options);
+/** Dated sections of the Forever hotfix article; no dated section at all is an error (layout changed or page empty). */
+async function fetchHotfixes() {
+    const html = await fetchHtml(FOREVER_HOTFIXES_URL);
+    const sections = parseHotfixes(html);
     if (!sections.length) throw new Error("Keine datierten Abschnitte gefunden (Seitenaufbau geändert?)");
-    const result = { id, url, kind: "hotfixes", sections };
-    // The Burning Crusade part is only found under a game heading; lines without
-    // any game heading mean the page no longer splits by game (or is another page).
-    if (options.gameHeadings && sections.some((s) => s.lines.length) && !sections.some((s) => s.lines.some((l) => l.game))) {
-        result.warning = "Artikel hat Einträge, aber keine Spiel-Überschrift erkannt: Burning-Crusade-Teil nicht prüfbar";
-    }
-    return result;
+    return { id: "forever-hotfixes", url: FOREVER_HOTFIXES_URL, kind: "hotfixes", sections };
+}
+
+/** The entries of the TBC Blue Tracker feed; a feed without any item is an error (layout changed or blocked). */
+async function fetchBlueTracker() {
+    const xml = await fetchHtml(TBC_BLUE_TRACKER.feed, "application/rss+xml, application/xml;q=0.9, */*;q=0.8");
+    const entries = parseFeed(xml);
+    if (!entries.length) throw new Error("Keine Einträge im Feed (Aufbau geändert?)");
+    return { id: "classic-hotfixes", url: TBC_BLUE_TRACKER.page, kind: "feed", entries };
 }
 
 async function fetchWowsims() {
@@ -139,8 +128,8 @@ async function fetchDataPrs() {
 }
 
 const FETCHERS = {
-    "forever-hotfixes": () => fetchHotfixes("forever-hotfixes"),
-    "classic-hotfixes": () => fetchHotfixes("classic-hotfixes"),
+    "forever-hotfixes": fetchHotfixes,
+    "classic-hotfixes": fetchBlueTracker,
     wowsims: fetchWowsims,
     "wowhead-bis": fetchWowhead,
     "data-prs": fetchDataPrs,
@@ -164,7 +153,6 @@ module.exports = {
     SOURCE_IDS,
     SOURCE_URLS,
     WOWHEAD_GUIDES,
-    CLASSIC_GAME_HEADINGS,
     fetchAll,
     dateModifiedOf,
     _resetForTests: () => { pageClient = null; githubClient = null; },

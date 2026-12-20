@@ -10,7 +10,7 @@ eine Claude-Routine) per PR nach, mit dem Label `spieldaten`.
 | Quelle | Was | Abgleich |
 |---|---|---|
 | `forever-hotfixes` | Blizzards laufender Hotfix-Artikel für WoW Forever (`news/24315281`) | Abschnitte je Datum, Zeilen mit Kategorie-Etiketten |
-| `classic-hotfixes` | Hotfix-Artikel für Classic (`news/24315749`), **nur der Burning-Crusade-Teil** | wie oben |
+| `classic-hotfixes` | Wowhead-Blue-Tracker für TBC als RSS (`wowhead.com/tbc/blue-tracker?rss`) | neue Einträge seit dem letzten Lauf (per guid), nur relevante Titel |
 | `wowsims` | GitHub `releases/latest` von `wowsims/tbc-new` | gegen `BIS_VERSION` der erzeugten BiS-Daten |
 | `wowhead-bis` | `dateModified` der vier Heiler-BiS-Hubs auf Wowhead | gegen das Abrufdatum unserer Wowhead-Daten; nicht lesbar = `unchecked` |
 | `data-prs` | offene PRs dieses Repos mit dem Label `spieldaten` | nur gezählt und verlinkt, ändert `quiet` nicht |
@@ -21,12 +21,16 @@ werden gleichzeitig abgefragt (`Promise.allSettled`), das Ergebnis steht trotzde
 weiter. Eine Hotfix-Seite ohne erkennbaren Abschnitt gilt als Fehler (die Seite hat sich vermutlich umgebaut),
 nicht als „nichts Neues“.
 
-**Classic-Seite ohne Spiel-Überschrift:** Der Burning-Crusade-Teil wird nur unter einer Spiel-Überschrift
-(„Burning Crusade Classic“, „Anniversary“ …) erkannt. Hat der Artikel Einträge, aber keine einzige solche
-Überschrift, meldet die Quelle `unchecked` mit dem Hinweis „keine Spiel-Überschrift erkannt“ statt still `ok`.
-Der heute eingetragene Artikel `news/24315749` ist so ein Fall: Er ist ein Retail-Artikel (Midnight), keine
-Classic-Seite (Fixture `test/fixtures/gameData/classic-hotfixes.html`, gekürzt). Die richtige Classic-URL ist
-noch offen; bis dahin bleibt die Quelle `unchecked`.
+**TBC über den Blue Tracker:** Für TBC Anniversary gibt es keinen festen Blizzard-Hotfix-Artikel (der früher
+eingetragene `news/24315749` ist ein Retail-Artikel). Stattdessen liest `blueTrackerFeed.js` den RSS-Feed des
+Wowhead-Blue-Trackers für TBC: je Eintrag guid, Link, Titel, Tag des `pubDate` (in der Zeitzone des Posts) und
+die Kurzbeschreibung ohne Wowheads „By … on …“. Gemeldet werden nur neue guids mit relevantem Titel (Hotfix,
+Burning Crusade, Anniversary, Sunwell, Phase, Patch Notes, Class Changes); andere neue Einträge werden nur
+gezählt. Gleicher Titel am selben Tag (US- und EU-Post) erscheint einmal. Die Links werden nicht verfolgt. Jeder
+Eintrag gilt als TBC (Bereich `tbc`) und läuft mit Titel und Beschreibung zusätzlich durch den Stichwort-Abgleich.
+Ein Feed ohne Einträge ist ein Fehler (Aufbau geändert?). Fixture: `test/fixtures/gameData/tbc-blue-tracker.xml`
+(echter Feed, auf vier Einträge gekürzt). Der Forever-Feed (`wowhead.com/forever/blue-tracker?rss`) hat dieselbe
+Form und wäre eine mögliche Zusatzquelle.
 
 **Wowhead nur grob:** `dateModified` eines Guide-Hubs ändert sich auch bei Textkorrekturen, Bildern oder
 Kommentar-Umbauten. `changed` heißt dort nur „mal ansehen“, nicht „BiS-Liste geändert“.
@@ -58,6 +62,7 @@ Forever fixture“ hält Ober- und Untergrenzen je Bereich und Pflicht-Treffer f
   Zeilen mit neuem Hash in den Bericht (Blizzard ergänzt Tage nachträglich).
 - **Erster Lauf je Quelle:** alles wird als gesehen gemerkt, die letzten **14 Tage** stehen trotzdem im Bericht.
 - Abschnitte älter als 180 Tage werden weder gemerkt noch berichtet.
+- Feed-Quellen (`classic-hotfixes`) merken sich die guids der letzten 180 Tage; erster Lauf wie oben (14 Tage).
 - `wowsims` und `wowhead-bis` melden `changed` einmal je neuem Stand, danach `ok` mit dem Unterschied im Detail.
 - `quiet` = keine Quelle mit `changed` oder `error`.
 - Läuft schon ein Lauf, wirft ein zweiter `BusyError` (`code: "busy"`, die API antwortet 409).
@@ -98,10 +103,12 @@ also vor dem Bot-Bericht. Sie liest die Hotfix-Artikel, arbeitet betroffene Spie
 Consumables, Gear-Daten …) und öffnet dafür PRs mit dem Label **`spieldaten`**. Der Bot-Bericht um 07:00 listet
 diese PRs (`data-prs`), Mergen bleibt Sache eines Menschen.
 
-Wie weit die Routine gekommen ist, steht in `scripts/data-sources/game-data-processed.json`: je Hotfix-Quelle
-das letzte eingearbeitete Datum (`"forever-hotfixes": "2026-12-18"`). Die Routine liest es zu Beginn, arbeitet
-nur neuere Abschnitte ab und setzt es im selben PR weiter. Die Datei ist nur Arbeitsstand der Routine; der Bot
-liest sie nicht (sie liegt nicht im Docker-Image).
+Wie weit die Routine gekommen ist, steht in `src/config/data/gameDataProcessed.json`: je Quelle das letzte
+eingearbeitete Datum (`"forever-hotfixes": "2026-12-18"`). Die Routine liest es zu Beginn, arbeitet nur neuere
+Abschnitte bzw. Einträge ab und setzt es im selben PR weiter. Die Datei liegt im Docker-Image; der Bot zeigt den
+Stand als „eingearbeitet bis TT.MM.JJJJ“ im Quellenblock der Karte und liefert ihn als `processedThrough` im
+Bericht und in der GET-Antwort (nur Quellen-IDs mit einem Datum `YYYY-MM-DD`, andere Schlüssel wie `note` fallen
+weg). Er gilt erst nach dem Deploy des PRs.
 
 ## Store
 
@@ -115,11 +122,12 @@ Form eines Berichts (`id` = `gd-` plus Zeitpunkt des Laufs in UTC als `YYYYMMDDh
 ```
 { id, at, trigger: "schedule"|"manual", quiet, posted: true|false|null,
   sources: [{ id, status: "ok"|"changed"|"error"|"unchecked", detail, url }],
-  items:   [{ source, date, title, url, otherCount,
+  items:   [{ source, date, title, url, description?, otherCount,   // description nur bei Feed-Einträgen
               areas: [{ area, lines, groups? }] }],   // groups nur bei raidplan:
                                                       // [{ raid, count, bosses: [{ boss, count }] }]
   versions:[{ source: "wowsims", ours, latest, url }],
-  openPrs: [{ number, title, url }] }
+  openPrs: [{ number, title, url }],
+  processedThrough: { "forever-hotfixes": "2026-12-18", … } }
 ```
 
 ## API (`src/web/apiRoutes/system/gameData.js`)
@@ -128,7 +136,7 @@ Nur Super-Admins (`adminOnly`, `full`); POST und PUT mit CSRF.
 
 | Route | Antwort |
 |---|---|
-| `GET /api/system/game-data` | `{ lastRun, nextRun, channelId, schedule: "07:00 Europe/Berlin", reports }` |
+| `GET /api/system/game-data` | `{ lastRun, nextRun, channelId, schedule: "07:00 Europe/Berlin", processedThrough, reports }` |
 | `POST /api/system/game-data/run` | wie GET nach einem Lauf mit `trigger: "manual"`; läuft schon einer: 409 `busy` |
 | `PUT /api/system/game-data/settings` | Body `{ channelId: string\|null }`; `null`/`""` leert, sonst Snowflake, sonst 400 `invalid_channel`; Antwort wie GET |
 
@@ -137,7 +145,8 @@ Format, nicht ob der Bot den Kanal sieht.
 
 ## Tests
 
-`test/services/gameData/*.test.js` (Parser gegen `test/fixtures/gameData/forever-hotfixes.html`, Wortgrenzen,
+`test/services/gameData/*.test.js` (Parser gegen `test/fixtures/gameData/forever-hotfixes.html`, Feed gegen
+`tbc-blue-tracker.xml`, Wortgrenzen,
 erster Lauf, Hash-Änderung, Quellenfehler, Doppellauf, Karte mit Kürzung und „Nichts Neues“, Zeitplan),
 `test/stores/settings/gameDataWatchStore.test.js`, `test/web/apiRoutes/system/gameData.test.js` (Rechte, CSRF,
 409, Einstellung), `test/web/http/jobs.test.js`.

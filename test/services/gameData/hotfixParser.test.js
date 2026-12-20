@@ -78,17 +78,4 @@ describe("hotfixParser", () => {
         expect(isoDate("May 3, 2026")).toBe("2026-05-03");
         expect(isoDate("Patch notes")).toBeNull();
     });
-
-    test("game headings set the game of the lines below (Classic page)", () => {
-        const html = wrap(`<p><strong>December 3, 2026</strong></p>
-            <p><strong>Mists of Pandaria Classic</strong></p><p><strong>Classes</strong></p><ul><li>Monk fix.</li></ul>
-            <p><strong>Burning Crusade Classic Anniversary</strong></p><p><strong>Dungeons and Raids</strong></p>
-            <ul><li><strong>Karazhan</strong><ul><li>Attumen fix.</li></ul></li></ul>`);
-        const [section] = parseHotfixes(html, { gameHeadings: [/mists of pandaria/i, /burning crusade/i] });
-        expect(section.lines.map((l) => [l.game, l.text])).toEqual([
-            ["Mists of Pandaria Classic", "Monk fix."],
-            ["Burning Crusade Classic Anniversary", "Attumen fix."],
-        ]);
-        expect(section.lines[1].display).toBe("Karazhan: Attumen fix.");
-    });
 });

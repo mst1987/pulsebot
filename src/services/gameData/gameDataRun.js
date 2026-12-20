@@ -10,11 +10,17 @@
 // time is remembered completely, but its last 14 days still go into the report,
 // so the first report is not empty. Sections older than 180 days are neither
 // kept nor reported.
+//
+// Feed sources (TBC Blue Tracker): an entry whose guid the store does not know
+// is new; only titles that look like hotfixes or patch news are reported, the
+// rest is counted. The same post on US and EU (same title, same day) is one item.
 
 const { DateTime } = require("luxon");
 const store = require("../../stores/settings/gameDataWatchStore");
 const sources = require("./gameDataSources");
-const { matchAreas, isTbcLine, AREAS } = require("./keywordIndex");
+const { matchAreas, AREAS } = require("./keywordIndex");
+const { isRelevantTitle } = require("./blueTrackerFeed");
+const processedFile = require("../../config/data/gameDataProcessed.json");
 const logger = require("../../logger").child("gameDataWatch");
 
 const FIRST_RUN_DAYS = 14;
@@ -99,13 +105,12 @@ function diffHotfixes(result, prevSeen, now) {
     const known = first ? {} : prevSeen.sections;
     const keepFrom = daysBefore(now, KEEP_DAYS);
     const firstFrom = daysBefore(now, FIRST_RUN_DAYS);
-    const onlyTbc = result.id === "classic-hotfixes";
     const sections = {};
     const items = [];
     let newLines = 0;
     for (const section of sectionsByDate(result.sections)) {
         if (section.date < keepFrom) continue;
-        const lines = onlyTbc ? section.lines.filter(isTbcLine) : section.lines;
+        const lines = section.lines;
         const before = known[section.date];
         sections[section.date] = { hash: section.hash, lines: lines.map((l) => l.hash) };
         let fresh;
@@ -123,6 +128,54 @@ function diffHotfixes(result, prevSeen, now) {
     else if (!relevant) detail = `${newLines} neue Zeilen, keine betrifft uns`;
     else detail = `${items.length} ${items.length === 1 ? "Abschnitt" : "Abschnitte"} mit ${newLines} neuen Zeilen${first ? " (erster Lauf: letzte 14 Tage)" : ""}`;
     return { status: relevant ? "changed" : "ok", detail, items, seen: { sections } };
+}
+
+/** One feed entry as a report item: title and short description are matched as one Burning Crusade line. */
+function feedItem(result, entry) {
+    const display = entry.description ? `${entry.title} – ${entry.description}` : entry.title;
+    const line = { text: `${entry.title} ${entry.description || ""}`, display, category: "", labels: [], game: "Burning Crusade" };
+    return { source: result.id, date: entry.date, title: entry.title, url: entry.link, description: entry.description || "", ...groupLines([line]) };
+}
+
+/** Compares one feed source with its seen state (guid -> date). @returns {{ status, detail, items, seen }} */
+function diffFeed(result, prevSeen, now) {
+    const first = !prevSeen || !prevSeen.entries;
+    const known = first ? {} : prevSeen.entries;
+    const keepFrom = daysBefore(now, KEEP_DAYS);
+    const firstFrom = daysBefore(now, FIRST_RUN_DAYS);
+    const entries = {};
+    const items = [];
+    const reported = new Set();
+    let fresh = 0;
+    for (const entry of result.entries) {
+        if (!entry.date || entry.date < keepFrom) continue;
+        entries[entry.guid] = entry.date;
+        if (known[entry.guid] || (first && entry.date < firstFrom)) continue;
+        fresh += 1;
+        if (!isRelevantTitle(entry.title)) continue;
+        const key = `${entry.date}|${entry.title.toLowerCase()}`;
+        if (reported.has(key)) continue;
+        reported.add(key);
+        items.push(feedItem(result, entry));
+    }
+    let detail;
+    if (!fresh) detail = first ? "Erster Lauf, Stand gemerkt" : "Keine Änderung";
+    else if (!items.length) detail = `${fresh} ${fresh === 1 ? "neuer Eintrag" : "neue Einträge"}, keiner betrifft uns`;
+    else detail = `${items.length} ${items.length === 1 ? "neuer Eintrag" : "neue Einträge"}${first ? " (erster Lauf: letzte 14 Tage)" : ""}`;
+    return { status: items.length ? "changed" : "ok", detail, items, seen: { entries } };
+}
+
+/**
+ * How far the Claude routine has worked each source into the data ("eingearbeitet bis"), from
+ * src/config/data/gameDataProcessed.json: `{ [sourceId]: "YYYY-MM-DD" }`, other keys and values left out.
+ */
+function processedThrough(data = processedFile) {
+    const out = {};
+    for (const id of sources.SOURCE_IDS) {
+        const value = data && data[id];
+        if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) out[id] = value;
+    }
+    return out;
 }
 
 /** wowsims: "changed" once per new release tag, afterwards "ok" with the difference in the detail. */
@@ -158,7 +211,7 @@ function diffWowhead(result, prevSeen) {
 /** Builds the report from the fetched results and the seen state. Pure. @returns {{ report, seen }} */
 function buildReport(results, seenBefore, { now, trigger }) {
     const seen = { ...seenBefore };
-    const report = { id: "", at: now.toISOString(), trigger, quiet: true, sources: [], items: [], versions: [], openPrs: [] };
+    const report = { id: "", at: now.toISOString(), trigger, quiet: true, sources: [], items: [], versions: [], openPrs: [], processedThrough: processedThrough() };
     report.id = `gd-${report.at.replace(/[^0-9]/g, "").slice(0, 14)}`;
     for (const result of results) {
         const entry = { id: result.id, status: "ok", detail: "", url: result.url || sources.SOURCE_URLS[result.id] || "" };
@@ -167,8 +220,11 @@ function buildReport(results, seenBefore, { now, trigger }) {
         } else if (result.kind === "hotfixes") {
             const diff = diffHotfixes(result, seenBefore[result.id], now);
             Object.assign(entry, { status: diff.status, detail: diff.detail });
-            // The page could not be read as expected (no game heading): never a silent "ok".
-            if (result.warning && diff.status !== "changed") Object.assign(entry, { status: "unchecked", detail: result.warning });
+            report.items.push(...diff.items);
+            seen[result.id] = diff.seen;
+        } else if (result.kind === "feed") {
+            const diff = diffFeed(result, seenBefore[result.id], now);
+            Object.assign(entry, { status: diff.status, detail: diff.detail });
             report.items.push(...diff.items);
             seen[result.id] = diff.seen;
         } else if (result.kind === "version") {
@@ -251,4 +307,4 @@ async function postPending({ now = new Date(), post = null } = {}) {
     return sendReport(latest, post);
 }
 
-module.exports = { runGameDataCheck, postPending, buildReport, isRunning, BusyError, FIRST_RUN_DAYS, KEEP_DAYS, CATCH_UP_MS };
+module.exports = { runGameDataCheck, postPending, buildReport, processedThrough, isRunning, BusyError, FIRST_RUN_DAYS, KEEP_DAYS, CATCH_UP_MS };
