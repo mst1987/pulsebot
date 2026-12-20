@@ -404,8 +404,14 @@
         "col": {
             "source": "Quelle",
             "status": "Stand",
-            "detail": "Hinweis"
+            "detail": "Hinweis",
+            "processed": "Eingearbeitet bis"
         },
+        "notPosted": "nicht in Discord angekommen",
+        "notPostedTip": "Der Post in den Kanal ist fehlgeschlagen; der nächste Lauf versucht es innerhalb von 24 Stunden noch einmal.",
+        "general": "allgemein",
+        "noGroup": "ohne Instanz",
+        "bossTip": "Zeilen zu diesem Boss ein- oder ausklappen",
         "status": {
             "ok": "unverändert",
             "changed": "neu",
@@ -414,7 +420,7 @@
         },
         "source": {
             "forever-hotfixes": "Forever-Hotfixes",
-            "classic-hotfixes": "Classic-Hotfixes (TBC)",
+            "classic-hotfixes": "TBC-Blue-Tracker",
             "wowsims": "wowsims",
             "wowhead-bis": "Wowhead-BiS",
             "data-prs": "Daten-PRs"

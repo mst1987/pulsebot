@@ -19,14 +19,15 @@ import PageHead from "../../components/ui/layout/PageHead";
 import RaidLoader from "../../components/ui/layout/RaidLoader";
 import DataTable, { type Column } from "../../components/ui/table/DataTable";
 import { Button } from "../../components/ui/Button";
-import { ExternalIcon, RefreshIcon } from "../../components/ui/icons/icons";
+import { ChevronDownIcon, ChevronRightIcon, ExternalIcon, RefreshIcon } from "../../components/ui/icons/icons";
 import { ChannelPicker } from "../../components/settings/settingsUi";
 import { useToast } from "../../components/shell/Jobs";
 import { useT } from "../../i18n";
 import { formatDate, formatDateTime } from "../../lib/format";
 import { backupAgo } from "../../lib/system/backupFormat";
 import {
-    STATUS_RANK, areaGroups, errorCount, hitCount, otherCount, sourceRank, staleVersions, toMs, type AreaGroup,
+    STATUS_RANK, areaGroups, errorCount, hitCount, lineParts, otherCount, processedDays, raidplanTree, sourceRank,
+    staleVersions, toMs, type AreaGroup, type AreaHit,
 } from "../../lib/system/gameDataFormat";
 import "../../styles/system.css";
 
@@ -74,20 +75,32 @@ function Summary({ report }: { report: GameDataReport }) {
     if (other) rest.push(t("system.gameData.sum.other", { count: other }));
     if (stale) rest.push(t("system.gameData.sum.versions", { count: stale }));
     if (report.openPrs?.length) rest.push(t("system.gameData.sum.prs", { count: report.openPrs.length }));
-    if (!errors && !rest.length) return <span className="sy-gd-quiet">{t("system.gameData.sum.quiet")}</span>;
+    // posted: false = the post to the channel failed (null = no channel, not a fault)
+    const notPosted = report.posted === false && (
+        <span className="sy-gd-bad" data-tip={t("system.gameData.notPostedTip")}>{t("system.gameData.notPosted")}</span>
+    );
+    if (!errors && !rest.length) {
+        return (
+            <span>
+                <span className="sy-gd-quiet">{t("system.gameData.sum.quiet")}</span>
+                {notPosted && <> · {notPosted}</>}
+            </span>
+        );
+    }
     return (
         <span>
             {errors > 0 && <span className="sy-gd-bad">{t("system.gameData.sum.errors", { count: errors })}</span>}
             {errors > 0 && rest.length > 0 && " · "}
             {rest.join(" · ")}
+            {notPosted && <> · {notPosted}</>}
         </span>
     );
 }
 
-type SourceKey = "source" | "status";
-const SOURCE_SORTS: Record<SourceKey, "asc" | "desc"> = { source: "asc", status: "asc" };
+type SourceKey = "source" | "status" | "processed";
+const SOURCE_SORTS: Record<SourceKey, "asc" | "desc"> = { source: "asc", status: "asc", processed: "desc" };
 
-function SourceTable({ report }: { report: GameDataReport }) {
+function SourceTable({ report, processed }: { report: GameDataReport; processed: Record<string, string> }) {
     const t = useT();
     const sort = useTableSort<SourceKey>("system-gamedata-sources-sort", SOURCE_SORTS, "source");
     const columns: Column<GameDataSource, SourceKey>[] = [
@@ -98,20 +111,104 @@ function SourceTable({ report }: { report: GameDataReport }) {
         { id: "status", label: t("system.gameData.col.status"), sortKey: "status", className: "sy-gd-status", cell: (s) => <Status status={s.status} /> },
         { id: "detail", label: t("system.gameData.col.detail"), className: "sy-gd-detail", cell: (s) => s.detail || <span className="sy-gd-quiet">–</span> },
     ];
+    // Only a source the data routine works on has a day; without any the column is left out.
+    if (Object.keys(processed).length) {
+        columns.push({
+            id: "processed", label: t("system.gameData.col.processed"), sortKey: "processed", className: "sy-gd-processed",
+            // On a phone the table stacks without its head, so the cell names itself there.
+            cell: (s) => (processed[s.id]
+                ? <><span className="sy-gd-cell-label">{t("system.gameData.col.processed")} </span>{formatDate(toMs(processed[s.id]))}</>
+                : <span className="sy-gd-quiet">–</span>),
+        });
+    }
     return (
         <DataTable
             rows={report.sources || []}
             columns={columns}
             rowKey={(s) => s.id}
             sort={sort}
-            sortValue={(s, key) => (key === "source" ? sourceRank(s.id) : STATUS_RANK[s.status] ?? 9)}
+            sortValue={(s, key) => (key === "source" ? sourceRank(s.id) : key === "processed" ? processed[s.id] || "" : STATUS_RANK[s.status] ?? 9)}
             className="idx sy-gd-sources"
             empty={<p className="hint sy-empty">{t("system.gameData.noSources")}</p>}
         />
     );
 }
 
-function AreaList({ group }: { group: AreaGroup }) {
+/** One hit: the line (a feed entry's description below it) and where it came from. */
+function HitLines({ hits }: { hits: AreaHit[] }) {
+    const t = useT();
+    return (
+        <ul className="sy-gd-lines">
+            {hits.map((h, i) => {
+                const { main, sub } = lineParts(h.line, h.item);
+                return (
+                    <li key={`${h.item.source}-${h.item.date}-${i}`}>
+                        <span className="sy-gd-line">
+                            {main}
+                            {sub && <span className="sy-gd-desc">{sub}</span>}
+                        </span>
+                        <Ext href={h.item.url} className="sy-gd-origin">
+                            {formatDate(toMs(h.item.date))} · {sourceName(t, h.item.source)}
+                        </Ext>
+                    </li>
+                );
+            })}
+        </ul>
+    );
+}
+
+/** Up to this many raid-plan hits every boss starts open; above it all start closed. */
+const RAIDPLAN_OPEN_MAX = 8;
+
+/** The raid-plan hits by instance, each boss a row with its count that opens its lines. */
+function RaidplanTree({ report }: { report: GameDataReport }) {
+    const t = useT();
+    const tree = raidplanTree(report);
+    const total = tree.reduce((n, r) => n + r.count, 0);
+    const [open, setOpen] = useState<Set<string>>(() => new Set(total <= RAIDPLAN_OPEN_MAX
+        ? tree.flatMap((r) => r.bosses.map((b) => `${r.raid}\n${b.boss}`)) : []));
+    const toggle = (key: string) => setOpen((prev) => {
+        const next = new Set(prev);
+        if (next.has(key)) next.delete(key); else next.add(key);
+        return next;
+    });
+    return (
+        <div className="sy-gd-tree">
+            {tree.map((r) => (
+                <div key={r.raid} className="sy-gd-raid">
+                    <h5 className="sy-gd-raid-head">
+                        {r.raid || t("system.gameData.noGroup")}
+                        <span className="sy-gd-fig">{t("system.gameData.lines", { count: r.count })}</span>
+                    </h5>
+                    <ul className="sy-gd-bosses">
+                        {r.bosses.map((b) => {
+                            const key = `${r.raid}\n${b.boss}`;
+                            const isOpen = open.has(key);
+                            return (
+                                <li key={key} className={isOpen ? "is-open" : ""}>
+                                    <button
+                                        type="button"
+                                        className="sy-gd-boss"
+                                        aria-expanded={isOpen}
+                                        data-tip={t("system.gameData.bossTip")}
+                                        onClick={() => toggle(key)}
+                                    >
+                                        {isOpen ? <ChevronDownIcon /> : <ChevronRightIcon />}
+                                        <span className="sy-gd-boss-name">{b.boss || t("system.gameData.general")}</span>
+                                        <span className="sy-gd-fig">{t("system.gameData.lines", { count: b.hits.length })}</span>
+                                    </button>
+                                    {isOpen && <HitLines hits={b.hits} />}
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </div>
+            ))}
+        </div>
+    );
+}
+
+function AreaList({ group, report }: { group: AreaGroup; report: GameDataReport }) {
     const t = useT();
     return (
         <section className="sy-gd-area">
@@ -119,22 +216,13 @@ function AreaList({ group }: { group: AreaGroup }) {
                 {areaName(t, group.area)}
                 <span className="sy-gd-fig">{t("system.gameData.lines", { count: group.hits.length })}</span>
             </h4>
-            <ul className="sy-gd-lines">
-                {group.hits.map((h, i) => (
-                    <li key={`${h.item.source}-${h.item.date}-${i}`}>
-                        <span className="sy-gd-line">{h.line}</span>
-                        <Ext href={h.item.url} className="sy-gd-origin">
-                            {formatDate(toMs(h.item.date))} · {sourceName(t, h.item.source)}
-                        </Ext>
-                    </li>
-                ))}
-            </ul>
+            {group.area === "raidplan" ? <RaidplanTree report={report} /> : <HitLines hits={group.hits} />}
         </section>
     );
 }
 
 /** The body of one report: sources, hits by area, "Sonstiges", versions and open PRs. */
-function ReportBody({ report }: { report: GameDataReport }) {
+function ReportBody({ report, current }: { report: GameDataReport; current?: Record<string, string> }) {
     const t = useT();
     const groups = areaGroups(report);
     const other = otherCount(report);
@@ -142,10 +230,10 @@ function ReportBody({ report }: { report: GameDataReport }) {
     const prs = report.openPrs || [];
     return (
         <div className="sy-gd-body">
-            <SourceTable report={report} />
+            <SourceTable report={report} processed={processedDays(report, current)} />
             {groups.length > 0 && (
                 <div className="sy-gd-areas">
-                    {groups.map((g) => <AreaList key={g.area} group={g} />)}
+                    {groups.map((g) => <AreaList key={g.area} group={g} report={report} />)}
                 </div>
             )}
             {other > 0 && <p className="sy-gd-other">{t("system.gameData.other", { count: other })}</p>}
@@ -332,7 +420,7 @@ function ViewBody({ view, onView }: { view: GameDataView; onView: (next: GameDat
                         {t("system.gameData.reportOf", { date: formatDateTime(toMs(newest.at)) })}
                         <span className="sy-gd-fig">{trigger(t, newest)} · <Summary report={newest} /></span>
                     </h3>
-                    <ReportBody report={newest} />
+                    <ReportBody report={newest} current={view.processedThrough} />
                 </section>
             ) : (
                 <p className="hint sy-empty">{t("system.gameData.empty")}</p>

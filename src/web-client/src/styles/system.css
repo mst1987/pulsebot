@@ -210,7 +210,7 @@
 }
 
 /* ---- Spieldaten (GameDataPage.tsx): one line with the runs and the channel, the newest report as the main element,
-   older reports as a quiet list. Colour only for an error (--high) and for something new (--accent). ---- */
+   older reports as a quiet list. Colour only for an error (--high) and for something new (--accent-2). ---- */
 .sy-gd { max-width: 1080px; }
 .sy-gd-bad { color: var(--high); font-weight: 600; }
 .sy-gd-new { color: var(--accent-2); font-weight: 600; }
@@ -241,11 +241,32 @@
 .sy-gd-areas { display: flex; flex-direction: column; gap: 0; border-top: 1px solid var(--line); }
 .sy-gd-area { padding: 10px 0; border-bottom: 1px solid var(--line-soft); min-width: 0; }
 .sy-gd-area-head { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
-.sy-gd-area-head .sy-gd-fig { color: var(--accent); font-weight: 600; }
+.sy-gd-area-head .sy-gd-fig { color: var(--accent-2); font-weight: 600; }
 .sy-gd-lines { list-style: none; margin: 0; padding: 0; }
 .sy-gd-lines li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 3px 0; min-width: 0; }
 .sy-gd-line { flex: 1 1 420px; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
 .sy-gd-origin { flex: 0 0 auto; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* a feed entry: the title, its teaser below in the quiet colour */
+.sy-gd-desc { display: block; margin-top: 1px; font-size: 13px; color: var(--muted); }
+/* raid plan: instance heading, one row per boss with its count, the lines open below it */
+.sy-gd-tree { display: flex; flex-direction: column; gap: 8px; }
+.sy-gd-raid-head { margin: 4px 0 2px; font-size: 14px; font-weight: 700; }
+.sy-gd-bosses { list-style: none; margin: 0; padding: 0; }
+.sy-gd-bosses > li { border-bottom: 1px solid var(--line-soft); }
+.sy-gd-bosses > li:last-child { border-bottom: 0; }
+.sy-gd-bosses > li.is-open { padding-bottom: 6px; }
+.sy-gd-bosses .sy-gd-lines { padding-left: 22px; }
+.sy-gd-boss {
+    display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 2px; border: 0; background: none;
+    color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.sy-gd-boss:hover, .sy-gd-boss:focus-visible { background: var(--panel2); }
+.sy-gd-boss svg { flex: 0 0 auto; width: 14px; height: 14px; color: var(--muted); }
+.sy-gd-boss-name { min-width: 0; overflow-wrap: anywhere; }
+.sy-gd-boss .sy-gd-fig { margin-left: auto; padding-left: 10px; white-space: nowrap; }
+.sy-gd-sources td.sy-gd-processed { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sy-gd-cell-label { display: none; }
+.sy-gd-bosses { max-width: 46rem; }
 .sy-gd-other { margin: 0; font-size: 13.5px; color: var(--muted); }
 .sy-gd-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 18px; margin: 0; font-size: 14px; }
 .sy-gd-facts dt { font-size: 12px; font-weight: 600; color: var(--muted); padding-top: 2px; }
@@ -274,8 +295,22 @@
     .sy-gd-top { gap: 10px 16px; }
     .sy-gd-channel { width: 100%; }
     .sy-gd-channel select { flex: 1 1 0; max-width: none; }
-    .sy-gd-sources th, .sy-gd-sources td { padding: 8px 6px; }
-    .sy-gd-sources td.sy-gd-src { white-space: normal; }
+    /* the sources stack: name and status on one line, the note and the day below */
+    table.sy-gd-sources thead { display: none; }
+    table.sy-gd-sources, table.sy-gd-sources tbody { display: block; }
+    table.sy-gd-sources tr {
+        display: grid; grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: "src status" "detail detail" "processed processed";
+        column-gap: 10px; row-gap: 2px; padding: 8px 10px; border-bottom: 1px solid var(--line-soft);
+    }
+    table.sy-gd-sources tr:last-child { border-bottom: 0; }
+    table.sy-gd-sources td { display: block; width: auto; padding: 0; border: 0; min-width: 0; }
+    table.sy-gd-sources td.sy-gd-src { grid-area: src; white-space: normal; font-weight: 600; }
+    table.sy-gd-sources td.sy-gd-status { grid-area: status; }
+    table.sy-gd-sources td.sy-gd-detail { grid-area: detail; font-size: 13.5px; overflow-wrap: break-word; }
+    table.sy-gd-sources td.sy-gd-processed { grid-area: processed; font-size: 13px; color: var(--muted); white-space: normal; }
+    table.sy-gd-sources td.sy-gd-processed:has(> .sy-gd-quiet) { display: none; }
+    .sy-gd-cell-label { display: inline; }
     .sy-gd-facts { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }
     .sy-gd-facts dd + dt { margin-top: 8px; }
     .sy-gd-older-at { min-width: 0; }

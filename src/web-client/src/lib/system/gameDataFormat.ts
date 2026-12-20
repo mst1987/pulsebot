@@ -71,6 +71,83 @@ export function areaGroups(report: GameDataReport): AreaGroup[] {
         .map(([area, hits]) => ({ area, hits }));
 }
 
+export type BossHits = { boss: string; hits: AreaHit[] };
+export type RaidHits = { raid: string; count: number; bosses: BossHits[] };
+
+/** The label separator of a hotfix line ("<Instance> – <Boss>: <text>"), as the backend joins it. */
+const LABEL_SEP = " – ";
+
+/**
+ * The raid-plan hits of a report as instance → boss → lines, so 200 lines stay
+ * readable: the backend's `groups` name the instances and bosses, a line belongs
+ * to the longest "<Instance> – <Boss>" it starts with, and that prefix is cut off
+ * (the boss stands above it). A line no group claims goes under instance "" and
+ * keeps its full text. Instances and bosses with the most lines first.
+ */
+export function raidplanTree(report: GameDataReport): RaidHits[] {
+    const raids = new Map<string, Map<string, AreaHit[]>>();
+    const add = (raid: string, boss: string, hit: AreaHit) => {
+        if (!raids.has(raid)) raids.set(raid, new Map());
+        const bosses = raids.get(raid)!;
+        bosses.set(boss, [...(bosses.get(boss) || []), hit]);
+    };
+    for (const item of report.items || []) {
+        for (const a of item.areas || []) {
+            if (a.area !== "raidplan") continue;
+            const prefixes = (a.groups || [])
+                .flatMap((g) => (g.bosses || []).map((b) => ({
+                    raid: g.raid, boss: b.boss, prefix: b.boss ? `${g.raid}${LABEL_SEP}${b.boss}` : g.raid,
+                })))
+                .filter((p) => p.prefix)
+                .sort((x, y) => y.prefix.length - x.prefix.length);
+            for (const line of a.lines || []) {
+                const hit = prefixes.find((p) => line.startsWith(`${p.prefix}: `) || line.startsWith(`${p.prefix}${LABEL_SEP}`));
+                if (!hit) {
+                    add("", "", { line, item });
+                    continue;
+                }
+                const sep = line.startsWith(`${hit.prefix}: `) ? 2 : LABEL_SEP.length;
+                add(hit.raid, hit.boss, { line: line.slice(hit.prefix.length + sep), item });
+            }
+        }
+    }
+    const byCount = <T extends { count: number }>(name: (x: T) => string) => (x: T, y: T) =>
+        y.count - x.count || name(x).localeCompare(name(y));
+    return [...raids.entries()]
+        .map(([raid, bosses]) => {
+            const list = [...bosses.entries()]
+                .map(([boss, hits]) => ({ boss, hits, count: hits.length }))
+                .sort(byCount((b) => b.boss));
+            return { raid, count: list.reduce((n, b) => n + b.count, 0), bosses: list.map(({ boss, hits }) => ({ boss, hits })) };
+        })
+        .sort(byCount((r) => r.raid));
+}
+
+/**
+ * A line of a feed entry ("<title> – <description>") split into its title and
+ * the description below it; any other line stays whole.
+ */
+export function lineParts(line: string, item: GameDataItem): { main: string; sub: string } {
+    const description = (item.description || "").trim();
+    if (description && line === `${item.title}${LABEL_SEP}${description}`) return { main: item.title, sub: description };
+    if (description && line === item.title) return { main: line, sub: description };
+    return { main: line, sub: "" };
+}
+
+/** The routine's worked-in day of every source that has one; the view's (deployed now) before the report's. */
+export function processedDays(
+    report: GameDataReport,
+    current?: Record<string, string>,
+): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const src of [report.processedThrough, current]) {
+        for (const [id, day] of Object.entries(src || {})) {
+            if (/^\d{4}-\d{2}-\d{2}$/.test(day)) out[id] = day;
+        }
+    }
+    return out;
+}
+
 /** A source's place in SOURCE_ORDER, for the default order of the source table. */
 export function sourceRank(id: string): number {
     const i = (SOURCE_ORDER as readonly string[]).indexOf(id);

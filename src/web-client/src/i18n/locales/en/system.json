@@ -404,8 +404,14 @@
         "col": {
             "source": "Source",
             "status": "State",
-            "detail": "Note"
+            "detail": "Note",
+            "processed": "Worked in up to"
         },
+        "notPosted": "did not reach Discord",
+        "notPostedTip": "Posting to the channel failed; the next run tries again within 24 hours.",
+        "general": "general",
+        "noGroup": "without instance",
+        "bossTip": "Show or hide the lines of this boss",
         "status": {
             "ok": "unchanged",
             "changed": "new",
@@ -414,7 +420,7 @@
         },
         "source": {
             "forever-hotfixes": "Forever hotfixes",
-            "classic-hotfixes": "Classic hotfixes (TBC)",
+            "classic-hotfixes": "TBC blue tracker",
             "wowsims": "wowsims",
             "wowhead-bis": "Wowhead BiS",
             "data-prs": "Data PRs"

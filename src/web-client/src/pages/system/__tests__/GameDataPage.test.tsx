@@ -47,9 +47,10 @@ describe("Spieldaten: der neueste Bericht", () => {
         expect(await screen.findByRole("heading", { name: /Bericht vom/ })).toBeInTheDocument();
         // summary next to the heading: every figure with its word
         const fig = document.querySelector(".sy-gd-main .sy-gd-fig") as HTMLElement;
-        expect(fig.textContent).toContain("1 Fehler · 4 Treffer · 4 Punkte ohne Bezug · 1 neue Version · 1 offener PR");
-        // only the error figure is red, the rest stays neutral
+        expect(fig.textContent).toContain("1 Fehler · 7 Treffer · 4 Punkte ohne Bezug · 1 neue Version · 1 offener PR");
+        // only the error figure is red, the rest stays neutral; the post reached Discord
         expect(fig.querySelector(".sy-gd-bad")?.textContent).toBe("1 Fehler");
+        expect(fig.textContent).not.toContain("nicht in Discord angekommen");
 
         const table = document.querySelector(".sy-gd-sources") as HTMLElement;
         const rows = within(table).getAllByRole("row").slice(1).map((r) => r.textContent);
@@ -61,17 +62,14 @@ describe("Spieldaten: der neueste Bericht", () => {
         expect(within(table).getByText("Fehler")).toHaveClass("sy-gd-bad");
 
         const areas = [...document.querySelectorAll(".sy-gd-area-head")].map((h) => h.textContent);
-        expect(areas).toEqual([
-            "Raidplan-Katalog2 Treffer",
-            "Raidvorbereitung / Gearcheck1 Treffer",
-            "Gear Finder (Items neu erzeugen)1 Treffer",
-            "Logcheck1 Treffer",
-        ]);
+        expect(areas).toHaveLength(5);
+        expect(areas[0]).toBe("Raidplan-Katalog4 Treffer");
+        expect(areas[1]).toBe("Raidvorbereitung / Gearcheck1 Treffer");
         expect(screen.getByText("Lunar Mark trifft jetzt nur noch drei Spieler.")).toBeInTheDocument();
-        expect(screen.getByText("Elixiere halten jetzt 2 Stunden statt 1 Stunde.")).toBeInTheDocument();
-        expect(screen.getByText("Die Beute von Tier 6 wurde verbessert.")).toBeInTheDocument();
+        expect(screen.getByText("Items: Elixiere halten jetzt 2 Stunden statt 1 Stunde.")).toBeInTheDocument();
+        expect(screen.getByText("Items: Die Beute von Tier 6 wurde verbessert.")).toBeInTheDocument();
         // the "other" lines are only counted, never listed
-        expect(screen.queryByText("Ein Questtext wurde korrigiert.")).not.toBeInTheDocument();
+        expect(screen.queryByText("Quests: Ein Questtext wurde korrigiert.")).not.toBeInTheDocument();
         expect(screen.getByText("Sonstiges: 4 Punkte ohne Bezug zu unseren Daten")).toBeInTheDocument();
         // each hit links its hotfix day
         const origin = screen.getAllByText(/Forever-Hotfixes/, { selector: ".sy-gd-origin" })[0];
@@ -100,6 +98,72 @@ describe("Spieldaten: der neueste Bericht", () => {
         expect(first).toHaveTextContent("Wowhead-BiS");
     });
 
+    it("names the worked-in day of each source, the current one before the report's", async () => {
+        vi.mocked(api.getGameData).mockResolvedValue(gameDataView());
+        render();
+        await screen.findByRole("heading", { name: /Bericht vom/ });
+        const table = document.querySelector(".sy-gd-sources") as HTMLElement;
+        expect(within(table).getByRole("button", { name: /Eingearbeitet bis/ })).toBeInTheDocument();
+        const rows = within(table).getAllByRole("row").slice(1);
+        expect(rows[0]).toHaveTextContent("18.12.2026");
+        expect(rows[1]).toHaveTextContent("TBC-Blue-Tracker");
+        expect(rows[1]).toHaveTextContent("16.12.2026");
+        expect(rows[2].querySelector(".sy-gd-processed")).toHaveTextContent("–");
+    });
+
+    it("leaves the worked-in column out when no source has a day", async () => {
+        vi.mocked(api.getGameData).mockResolvedValue(gameDataView({
+            processedThrough: {}, reports: [gameDataReport({ processedThrough: undefined })],
+        }));
+        render();
+        await screen.findByRole("heading", { name: /Bericht vom/ });
+        expect(screen.queryByText("Eingearbeitet bis")).not.toBeInTheDocument();
+    });
+
+    it("says when the report did not reach Discord", async () => {
+        vi.mocked(api.getGameData).mockResolvedValue(gameDataView({ reports: [gameDataReport({ posted: false })] }));
+        render();
+        await screen.findByRole("heading", { name: /Bericht vom/ });
+        const hint = screen.getByText("nicht in Discord angekommen");
+        expect(hint).toHaveClass("sy-gd-bad");
+        expect(hint.getAttribute("data-tip")).toMatch(/fehlgeschlagen/);
+    });
+
+    it("shows the description of a blue post under its title", async () => {
+        vi.mocked(api.getGameData).mockResolvedValue(gameDataView());
+        render();
+        expect(await screen.findByText("Sunwell Plateau Gates Open")).toBeInTheDocument();
+        expect(screen.getByText("The first wing opens with the weekly reset.")).toHaveClass("sy-gd-desc");
+    });
+
+    it("lists the raid plan hits by instance and boss, all open when few", async () => {
+        vi.mocked(api.getGameData).mockResolvedValue(gameDataView());
+        render();
+        expect(await screen.findByRole("heading", { name: /Black Temple/ })).toHaveTextContent("Black Temple4 Treffer");
+        const bosses = [...document.querySelectorAll<HTMLButtonElement>(".sy-gd-boss")];
+        expect(bosses.map((b) => b.textContent)).toEqual(["Illidan Stormrage2 Treffer", "allgemein1 Treffer", "Gurtogg Bloodboil1 Treffer"]);
+        expect(bosses.every((b) => b.getAttribute("aria-expanded") === "true")).toBe(true);
+        expect(screen.getByText("Trash vor dem Rat respawnt nicht mehr.")).toBeInTheDocument();
+    });
+
+    it("folds the bosses away when there are many hits, one click opens one", async () => {
+        const lines = Array.from({ length: 12 }, (_, i) => `Black Temple – Illidan Stormrage: Zeile ${i + 1}.`);
+        const report = gameDataReport({
+            items: [{
+                source: "forever-hotfixes", date: "2026-12-18", title: "Hotfixes", url: "", otherCount: 0,
+                areas: [{ area: "raidplan", lines, groups: [{ raid: "Black Temple", count: 12, bosses: [{ boss: "Illidan Stormrage", count: 12 }] }] }],
+            }],
+        });
+        vi.mocked(api.getGameData).mockResolvedValue(gameDataView({ reports: [report] }));
+        render();
+        const boss = await screen.findByRole("button", { name: /Illidan Stormrage/ });
+        expect(boss).toHaveAttribute("aria-expanded", "false");
+        expect(screen.queryByText("Zeile 1.")).not.toBeInTheDocument();
+        await userEvent.click(boss);
+        expect(boss).toHaveAttribute("aria-expanded", "true");
+        expect(screen.getByText("Zeile 12.")).toBeInTheDocument();
+    });
+
     it("shows the last and the next run, and the schedule in the head", async () => {
         vi.mocked(api.getGameData).mockResolvedValue(gameDataView());
         render();
@@ -120,7 +184,7 @@ describe("Spieldaten: der neueste Bericht", () => {
 describe("Spieldaten: ältere Berichte", () => {
     it("lists them in one line each and opens one at a time", async () => {
         vi.mocked(api.getGameData).mockResolvedValue(gameDataView({
-            reports: [gameDataReport(), quietReport("r-2", "2026-12-18T06:00:00Z"), gameDataReport({ id: "r-3", at: "2026-12-17T06:00:00Z", trigger: "manual" })],
+            reports: [gameDataReport(), quietReport("gd-20261218060000", "2026-12-18T06:00:00Z"), gameDataReport({ id: "gd-20261217060000", at: "2026-12-17T06:00:00Z", trigger: "manual" })],
         }));
         render();
         expect(await screen.findByRole("heading", { name: "2 ältere Berichte" })).toBeInTheDocument();

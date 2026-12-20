@@ -16,29 +16,45 @@ export type GameDataSource = {
     url: string;
 };
 
+/** The raid-plan lines of one item counted per instance and boss; boss "" = under the instance itself. */
+export type GameDataRaidGroup = { raid: string; count: number; bosses: { boss: string; count: number }[] };
+
 export type GameDataItem = {
     source: string;
     /** The hotfix day, "YYYY-MM-DD". */
     date: string;
     title: string;
     url: string;
-    /** The lines that touch our data, by area; a line may stand in several areas. */
-    areas: { area: string; lines: string[] }[];
+    /** Feed entries only (the TBC blue tracker): the teaser below the title. */
+    description?: string;
+    /**
+     * The lines that touch our data, by area; a line may stand in several areas.
+     * A hotfix line reads "<Instance> – <Boss>: <text>" (or "<Category>: <text>");
+     * a feed line "<title> – <description>". Only raidplan carries `groups`.
+     */
+    areas: { area: string; lines: string[]; groups?: GameDataRaidGroup[] }[];
     /** Lines without a match to our data: only counted. */
     otherCount: number;
 };
 
+/** Per source the last day the data routine worked in, "YYYY-MM-DD". */
+export type GameDataProcessed = Record<string, string>;
+
 export type GameDataReport = {
+    /** "gd-" plus the UTC time of the run, "gd-YYYYMMDDhhmmss". */
     id: string;
     /** ISO time of the run. */
     at: string;
     trigger: "schedule" | "manual";
     /** Nothing new and no source failed. */
     quiet: boolean;
+    /** true = reached Discord, null = no channel set, false = the post failed. */
+    posted?: boolean | null;
     sources: GameDataSource[];
     items: GameDataItem[];
     versions: { source: string; ours: string; latest: string; url: string }[];
     openPrs: { number: number; title: string; url: string }[];
+    processedThrough?: GameDataProcessed;
 };
 
 export type GameDataView = {
@@ -50,6 +66,8 @@ export type GameDataView = {
     channelId: string | null;
     /** The schedule in words, "07:00 Europe/Berlin". */
     schedule: string;
+    /** The routine's state as deployed now (it may be newer than the newest report's). */
+    processedThrough?: GameDataProcessed;
     /** Newest first, at most 30. */
     reports: GameDataReport[];
 };
