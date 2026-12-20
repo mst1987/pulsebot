@@ -13,9 +13,11 @@
 // version to be read back (`gameVersions.instanceById`).
 
 const tbcContent = require("./tbcContent");
+const foreverLoot = require("./forever/foreverLoot");
 const gameVersions = require("../gameVersions");
 
 const TBC = "tbc";
+const FOREVER = "forever";
 
 function versionFor(opts, text) {
     const id = opts && opts.versionId;
@@ -69,20 +71,26 @@ function contentForBoss(bossName, opts) {
 }
 
 /**
- * Where a loot row came from. Only TBC has an item table; another version is
- * placed by the export's instance string alone.
+ * Where a loot row came from. TBC and Forever have an item table, each read
+ * only for its own version (tbcContent / forever/foreverLoot: the table names
+ * the raid and, where it is sure, the boss); another version, or an item the
+ * table does not know, is placed by the export's instance string and boss.
  * @returns {{ contentId: string, boss: string }}
  */
 function contentForLoot(item, opts) {
     const it = item || {};
     const versionId = versionFor(opts, it.instance);
     if (versionId === TBC) return tbcContent.contentForLoot(it);
-    return { contentId: contentForInstance(it.instance, { versionId }), boss: String(it.boss || "").trim() };
+    const instanceContent = contentForInstance(it.instance, { versionId });
+    const fromTable = versionId === FOREVER ? foreverLoot.contentForLoot(it, { instanceContent }) : null;
+    return fromTable || { contentId: instanceContent, boss: String(it.boss || "").trim() };
 }
 
-/** The drop-table entry of an item ({ content, boss }); only TBC has a table, else null. */
+/** The drop-table entry of an item ({ content, boss }) in the version's table; null without one. */
 function sourceForItem(itemId, opts) {
-    return versionFor(opts, "") === TBC ? tbcContent.sourceForItem(itemId) : null;
+    const versionId = versionFor(opts, "");
+    if (versionId === TBC) return tbcContent.sourceForItem(itemId);
+    return versionId === FOREVER ? foreverLoot.sourceForItem(itemId) : null;
 }
 
 /** { id, label, short } of a content of any version, or null. */

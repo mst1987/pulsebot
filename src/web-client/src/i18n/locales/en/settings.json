@@ -1791,6 +1791,7 @@
         "bosses": "Raid and boss",
         "other": "Other",
         "unassigned": "Not assigned",
+        "unknownBoss": "Boss unknown",
         "unassignedHint": "Items no boss of this version drops – added through the search.",
         "noTable": "There is no loot table for {version} yet. Top items land here through the search.",
         "noneUnassigned": "No unassigned items yet.",

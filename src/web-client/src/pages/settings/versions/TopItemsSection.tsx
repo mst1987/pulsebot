@@ -97,7 +97,9 @@ export default function TopItemsSection({ guildId }: { guildId: string }) {
     const raid = raids.find((r) => r.bosses.some((b) => bossKey(r.id, b.name) === current));
     const boss = raid?.bosses.find((b) => bossKey(raid.id, b.name) === current);
     const rows = boss ? boss.items : loose;
-    const title = boss ? boss.name : t("settings.topItems.unassigned");
+    // Forever's table keeps drops without a confirmed boss under the name ""
+    const bossName = (name: string) => name || t("settings.topItems.unknownBoss");
+    const title = boss ? bossName(boss.name) : t("settings.topItems.unassigned");
     const countText = (n: number) => t("settings.topItems.picked", { count: n });
 
     const row = (item: TopItem) => {
@@ -164,7 +166,7 @@ export default function TopItemsSection({ guildId }: { guildId: string }) {
                                 const n = counts.get(key) || 0;
                                 return (
                                     <button key={key} type="button" className={`tis-boss${key === current ? " tis-current" : ""}`} aria-current={key === current || undefined} onClick={() => setView(key)}>
-                                        <span className="tis-boss-name">{b.name}</span>
+                                        <span className="tis-boss-name">{bossName(b.name)}</span>
                                         {n > 0 && <span className="tis-count">{countText(n)}</span>}
                                     </button>
                                 );
@@ -187,7 +189,7 @@ export default function TopItemsSection({ guildId }: { guildId: string }) {
                             {r.bosses.map((b) => {
                                 const key = bossKey(r.id, b.name);
                                 const n = counts.get(key) || 0;
-                                return <option key={key} value={key}>{n ? `${b.name} · ${countText(n)}` : b.name}</option>;
+                                return <option key={key} value={key}>{n ? `${bossName(b.name)} · ${countText(n)}` : bossName(b.name)}</option>;
                             })}
                         </optgroup>
                     ))}

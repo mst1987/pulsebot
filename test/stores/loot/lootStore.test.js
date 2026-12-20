@@ -10,6 +10,12 @@ jest.mock("../../../src/utils/loot/wowhead", () => ({
         : null)),
 }));
 
+// The event "fe" is a WoW Forever raid; every other row keeps the real lookup.
+jest.mock("../../../src/services/loot/lootVersion", () => {
+    const actual = jest.requireActual("../../../src/services/loot/lootVersion");
+    return { ...actual, versionOfImport: jest.fn((target) => (target && target.eventId === "fe" ? "forever" : actual.versionOfImport(target))) };
+});
+
 const fs = require("fs");
 const {
     addImport, listAll, itemsBetween, listByEvent, listByCharacter, eventsWithLoot, characters, setEventCategory, removeItems, clearEvent, repairItemNames,
@@ -68,6 +74,23 @@ describe("stores/loot/lootStore", () => {
             addImport("e1", [item({ itemId: 30105 })]);
             expect(listAll()[0].contentId).toBe("ssc");
             expect(listByCharacter("Foo")[0].reason).toBe("bis");
+        });
+
+        // RCLC files every Hyjal (Forever) drop under its last boss, "The Wild King";
+        // Forever's table knows 278206 drops from Bandalar alone, so the read fixes it.
+        it("reads a Forever event's rows with Forever's table and fixes a wrong exporter boss", () => {
+            addImport("fe", [item({ itemId: 278206, boss: "The Wild King" })]);
+            expect(listByEvent("fe")[0]).toMatchObject({ contentId: "forever-hyjal", boss: "Bandalar, Summit Guardian" });
+            expect(listAll()[0]).toMatchObject({ contentId: "forever-hyjal", boss: "Bandalar, Summit Guardian" });
+            expect(listByCharacter("Foo")[0].boss).toBe("Bandalar, Summit Guardian");
+        });
+
+        it("keeps a TBC event's rows on the TBC table", () => {
+            addImport("e1", [item({ itemId: 30105, boss: "" }), item({ rawId: "r2", itemId: 278206, boss: "The Wild King" })]);
+            const rows = listByEvent("e1");
+            expect(rows[0]).toMatchObject({ contentId: "ssc", boss: "Lady Vashj" });
+            expect(rows[1].contentId).not.toBe("forever-hyjal");
+            expect(rows[1].boss).toBe("The Wild King");
         });
 
         it("carries the reason into the per-character preview items", () => {

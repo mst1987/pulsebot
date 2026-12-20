@@ -71,11 +71,24 @@ describe("config/raidContent", () => {
     });
 
     describe("contentForLoot / sourceForItem", () => {
-        it("uses the item table for TBC only", () => {
+        it("reads TBC's item table for TBC only", () => {
             const item = { itemId: 30280, instance: "Hyjal Summit" };
             expect(raidContent.contentForLoot(item, { versionId: "tbc" })).toEqual(tbcContent.contentForLoot(item));
+            // a TBC item in a Forever raid: Forever's table does not know it, the instance string decides
             expect(raidContent.contentForLoot(item, { versionId: "forever" }).contentId).toBe("forever-hyjal");
             expect(raidContent.sourceForItem(30280, { versionId: "forever" })).toBeNull();
+        });
+
+        it("reads Forever's item table for Forever only", () => {
+            // Dreamcaller's Visage: Bandalar's alone - RCLC's "The Wild King" for the whole night is corrected
+            const row = { itemId: 278206, instance: "Hyjal Summit", boss: "The Wild King" };
+            expect(raidContent.contentForLoot(row, { versionId: "forever" })).toEqual({ contentId: "forever-hyjal", boss: "Bandalar, Summit Guardian" });
+            expect(raidContent.contentForLoot({ itemId: 278206, boss: "" }, { versionId: "forever" })).toEqual({ contentId: "forever-hyjal", boss: "Bandalar, Summit Guardian" });
+            expect(raidContent.sourceForItem(278206, { versionId: "forever" })).toEqual({ content: "forever-hyjal", boss: "Bandalar, Summit Guardian" });
+            // never in TBC
+            expect(raidContent.sourceForItem(278206, { versionId: "tbc" })).toBeNull();
+            expect(raidContent.contentForLoot({ itemId: 278206, boss: "X" }, { versionId: "tbc" })).toEqual(tbcContent.contentForLoot({ itemId: 278206, boss: "X" }));
+            expect(raidContent.sourceForItem(278206, { versionId: "classic" })).toBeNull();
         });
     });
 

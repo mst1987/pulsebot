@@ -97,13 +97,15 @@ The "big" drops a server cares about. They feed the dashboard ("Neuer Loot" / "T
   - left, the raids and bosses of the version's loot table with "n gewählt";
   - right, the whole loot of one boss, each item with a switch that saves at once (no save bar, `standalone` in `settingsSections.ts`), its icon in quality colour and the Wowhead tooltip;
   - the item search adds items no boss drops. They gather under "Sonstige › Ohne Zuordnung", and a switched-off one stays listed for the visit so a slip can be undone.
-  - **Classic Era and Forever have no loot table yet** (#760/#765), so they show the search and "Ohne Zuordnung" only.
+  - **Forever** reads its own table (`config/data/forever/foreverRaidLoot.json`): Barrow Deeps, Hyjal (Forever), Onyxia, bosses in kill order, then "Trash" and "Boss unbekannt" (items no source ties to a boss). Icons only with a Gear Finder upload.
+  - **Classic Era has no loot table yet** (#760), so it shows the search and "Ohne Zuordnung" only.
   - On a phone the boss list becomes one select above the list.
 - **API** (`web/apiRoutes/loot/topItems.js`, area `settings`):
   - `GET /api/settings/top-items?version=` returns `{ guildId, versionId, mainVersion, versions[{ id, label, short, count }], raids[{ id, label, short, tierLabel, bosses[{ name, items }] }], items, max, wowheadPath }`.
   - `PUT /api/settings/top-items { versionId, item, on, serverSettingsGuildId }` switches one item for the **active** server.
   - Errors: 400 `no_active_server` / `bad_version` / `bad_item` / `too_many`; 403 without `settings` write; 409 `server_switched` when the session moved to another server in another tab. The page then locks its switches and says so.
 - **Migration** (`settingsMigration.js`, once): the old global `config.topItems` becomes the TBC list of every server whose categories play TBC, else of the first server. The old list stays as `topItemsLegacy` for one release, then goes. Log line "… (#952)".
+- **Forever seed** (`migrateForeverTopItems`, once, mark `foreverTopItems`): every server that plays Forever (a category on `forever`, or no category and main version `forever`) whose Forever list is empty gets the BiS weapons and trinkets of `config/data/forever/foreverTopItems.json` (45 items from external BiS guides, sources and uncertain ones in the file), icon from the Gear Finder upload else `""`. A filled list stays, TBC lists are never touched, and the mark keeps a later start from re-adding items the orga switched off (deleting `migrations.json` seeds an emptied list again).
 - **Tests:** `test/services/loot/topItems.test.js`, `test/web/apiRoutes/loot/topItems.test.js` (real router), the migration cases in `test/stores/settingsMigration*.test.js`, client `lib/settings/__tests__/topItems.test.ts` and `pages/settings/versions/__tests__/TopItemsSection.test.tsx`.
 
 ## Profile je Roster (#676)
