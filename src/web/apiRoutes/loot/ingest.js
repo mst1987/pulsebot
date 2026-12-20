@@ -1,5 +1,5 @@
 // POST /api/ingest/loot — the main endpoint the loot-sync companion tool talks to
-// (plus /api/ingest/raids for its raid list, /api/ingest/guildbank for guild
+// (plus /api/ingest/raids for its raid list, /api/ingest/events for the in-game calendar, /api/ingest/guildbank for guild
 // bank scans, /api/ingest/guildbank/handouts for the in-game hand-out list and
 // /api/ingest/levelhelper, a silent placeholder since the dungeon best times are gone).
 //
@@ -41,6 +41,11 @@ const { queueItemEmojiSync } = require("../../../services/guildbank/itemEmojis")
 const { GuildBankParseError } = require("../../../utils/guildbank/guildBankScan");
 const { handoutList, reportHandouts, HandoutReportError } = require("../../../services/guildbank/handouts");
 const { advanceWaitlist } = require("../../../services/signups/guildBank");
+const { eventsSyncPayload, inWindow } = require("../../loot/eventsSync");
+const { publicEventUrl } = require("../../../services/events/icsFeed");
+
+// How long GET /api/ingest/events waits for Discord to name the raid leaders.
+const LEADER_NAME_WAIT_MS = 1500;
 
 /** The token behind the request, or null after sending the 401. */
 function requireToken(req, res) {
@@ -423,6 +428,61 @@ async function ingestRaidStatus(req, res) {
 }
 
 /**
+ * The leaders' display names of the raids, keyed "guildId:userId" — best
+ * effort: a leader Discord does not answer for within the wait stays out ("").
+ */
+async function leaderNamesOf(found) {
+    const idsByGuild = new Map();
+    for (const { ev, guildId } of found) {
+        if (!ev.leaderId) continue;
+        if (!idsByGuild.has(guildId)) idsByGuild.set(guildId, new Set());
+        idsByGuild.get(guildId).add(String(ev.leaderId));
+    }
+    // Every server at once, so the answer waits at most one LEADER_NAME_WAIT_MS.
+    const answers = await Promise.all([...idsByGuild].map(async ([guildId, ids]) => {
+        try {
+            return [guildId, (await discord.resolveUserNames(guildId, [...ids], { waitMs: LEADER_NAME_WAIT_MS })) || {}];
+        } catch {
+            return [guildId, {}];
+        }
+    }));
+    const names = {};
+    for (const [guildId, answer] of answers) {
+        for (const [id, name] of Object.entries(answer)) if (name) names[`${guildId}:${id}`] = String(name);
+    }
+    return names;
+}
+
+/**
+ * GET /api/ingest/events — the upcoming raids of the key's servers for the sync
+ * tool, which writes them into EventsData.lua; the EventHelperSync addon creates
+ * guild signup events in the in-game calendar from them. Same bearer-token auth
+ * and server scoping as /api/ingest/raids, both sources (own + Raid-Helper),
+ * from 6 h ago to 28 days ahead, soonest first, cancelled raids flagged
+ * (web/loot/eventsSync.js, docs/loot-import.md).
+ */
+async function ingestEvents(req, res) {
+    const token = requireToken(req, res);
+    if (!token) return;
+    const servers = await requireServers(token, res);
+    if (servers === undefined) return;
+    touchToken(token.id);
+
+    const now = Date.now();
+    const nowSeconds = Math.floor(now / 1000);
+    const found = (await eventsOfServers(servers || [serverWithoutSession()]))
+        .filter(({ ev }) => inWindow(ev.startTime, nowSeconds));
+    const config = getConfig();
+    ok(res, eventsSyncPayload(found, {
+        now,
+        leaderNames: await leaderNamesOf(found),
+        versionOf: (ev) => versionOfEvent(ev, { config }),
+        labelOf: (guildId) => serverLabel(guildId, config),
+        urlOf: (ev) => publicEventUrl(ev.id),
+    }));
+}
+
+/**
  * GET /api/ingest/council - the slim loot-council roster for the sync tool,
  * same bearer-token auth as the uploads. The tool writes it into a Lua file the
  * in-game addon reads: each raider's need weighting and what they received.
@@ -702,6 +762,7 @@ const routes = [
     { method: "GET", path: "/api/ingest/me", handler: ingestMe, auth: "token" },
     { method: "POST", path: "/api/ingest/loot", handler: ingestLoot, auth: "token" },
     { method: "POST", path: "/api/ingest/raids", handler: ingestRaidStatus, auth: "token" },
+    { method: "GET", path: "/api/ingest/events", handler: ingestEvents, auth: "token" },
     { method: "GET", path: "/api/ingest/council", handler: ingestCouncil, auth: "token" },
     { method: "POST", path: "/api/ingest/guildbank", handler: ingestGuildBank, auth: "token" },
     { method: "GET", path: "/api/ingest/guildbank/handouts", handler: ingestHandoutList, auth: "token" },
@@ -710,6 +771,6 @@ const routes = [
 ];
 
 module.exports = {
-    ingestMe, ingestLoot, ingestRaidStatus, ingestCouncil, ingestGuildBank, ingestHandoutList, ingestHandoutReport, ingestLevelHelperRuns,
+    ingestMe, ingestLoot, ingestRaidStatus, ingestEvents, ingestCouncil, ingestGuildBank, ingestHandoutList, ingestHandoutReport, ingestLevelHelperRuns,
     computeRaidStatus, routes,
 };
