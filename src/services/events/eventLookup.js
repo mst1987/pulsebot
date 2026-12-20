@@ -1,4 +1,4 @@
-// Raid events for the bot's lookups (/raids, /raid — issue #265), read through
+// Raid events for the bot's lookup /raid (issue #265; /raids is gone, /meineraids lists the own raids), read through
 // loadEventGroups() like every page of the web menu, so whatever feeds that
 // (Raid-Helper today, EventHelper's own events later) reaches the bot too.
 const { loadEventGroups, eventLookbackSince } = require("./raidEventGroups");

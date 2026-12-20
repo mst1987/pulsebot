@@ -1,12 +1,10 @@
+// /raid <Event> - one raid with the asking user's status. (/raids is gone: /meineraids lists the own raids of all servers.)
 jest.mock("../../../src/services/events/raidEventGroups", () => ({ loadEventGroups: jest.fn(), eventLookbackSince: jest.fn(() => 0) }));
 jest.mock("../../../src/services/discord/roles/guildRoles", () => ({ serverIds: jest.fn(() => ["event-guild"]) }));
 
 const { MessageFlags } = require("discord.js");
-const raids = require("../../../src/commands/lookup/raids");
 const raid = require("../../../src/commands/lookup/raid");
 const { loadEventGroups } = require("../../../src/services/events/raidEventGroups");
-const { EMBED_LIMITS } = require("../../../src/utils/discord/botLookup");
-const { embedSize } = require("../../helpers/embed");
 const { mockInteraction } = require("../../helpers/mockInteraction");
 const { memberMayRun } = require("../../helpers/botCommandAccess");
 const { event: baseEvent } = require("../../factories/events");
@@ -26,53 +24,9 @@ const editButtons = (i) => i.editReply.mock.calls[0][0].components[0].components
 
 beforeEach(() => jest.clearAllMocks());
 
-describe("/raids", () => {
-    it("is open to every member", () => {
-        expect(raids.group).toBe("raids");
-        expect(memberMayRun(raids)).toBe(true);
-    });
-
-    it("lists the next raids with the user's own status", async () => {
-        loadEventGroups.mockResolvedValue(groups([
-            event({ signUps: [{ userId: "u1", specName: "Fire" }] }),
-            event({ id: "e2", title: "Hyjal", startTime: now + 2 * 86400 }),
-            event({ id: "old", title: "Vorbei", startTime: now - 5 * 86400 }),
-        ]));
-        const i = mockInteraction({ userId: "u1" });
-        await raids.execute(i);
-        expect(i.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
-        const e = editEmbed(i);
-        expect(e.description).toContain("**1 ohne Antwort von dir**");
-        expect(e.description).toContain("✅ angemeldet");
-        expect(e.description).toContain("⚪ nicht reagiert");
-        expect(e.description).not.toContain("Vorbei");
-        expect(editButtons(i)[0].url).toMatch(/\/raids$/);
-    });
-
-    it("says when nothing is planned, and when Raid-Helper failed", async () => {
-        loadEventGroups.mockResolvedValue(groups([]));
-        const i = mockInteraction();
-        await raids.execute(i);
-        expect(editEmbed(i).description).toBe("Keine Raids geplant.");
-
-        loadEventGroups.mockResolvedValue({ groups: [], error: "Raid-Helper nicht erreichbar" });
-        const j = mockInteraction();
-        await raids.execute(j);
-        expect(editEmbed(j).description).toContain("nicht geladen werden");
-    });
-
-    it("caps the list and stays within the embed limits", async () => {
-        loadEventGroups.mockResolvedValue(groups(Array.from({ length: 40 }, (_, n) => event({ id: `e${n}`, title: "T".repeat(300), startTime: now + n * 3600 }))));
-        const i = mockInteraction();
-        await raids.execute(i);
-        const e = editEmbed(i);
-        expect(e.description).toContain(`… und ${40 - raids.MAX_RAIDS} weitere`);
-        expect(embedSize(e)).toBeLessThanOrEqual(EMBED_LIMITS.total);
-    });
-});
-
 describe("/raid", () => {
     it("is open to every member", () => {
+        expect(raid.group).toBe("raids");
         expect(memberMayRun(raid)).toBe(true);
     });
 
@@ -85,6 +39,7 @@ describe("/raid", () => {
         })]));
         const i = mockInteraction({ userId: "u3", options: { event: "e1" } });
         await raid.execute(i);
+        expect(i.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
         const e = editEmbed(i);
         expect(e.title).toBe("SSC/TK");
         expect(e.description).toContain(`<t:${now + 86400}:d> <t:${now + 86400}:t>`);

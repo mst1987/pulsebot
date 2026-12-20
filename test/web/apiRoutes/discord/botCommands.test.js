@@ -48,6 +48,13 @@ describe("buildBotCommandList", () => {
         });
         expect(list[0]).toMatchObject({ kind: "button", access: { mode: "admins", roleIds: [] }, effective: { mode: "admins" } });
     });
+
+    // A stored rule of a removed command (/raids, gone for /meineraids) stays in the
+    // settings but is simply not listed - no error, no ghost row.
+    it("ignores a stored rule of a command that no longer exists", () => {
+        const list = buildBotCommandList(commands, { botCommandAccess: { raids: { mode: "roles", roleIds: [ORGA] } } });
+        expect(list.map((c) => c.name)).toEqual(["apply", "event"]);
+    });
 });
 
 describe("GET /api/bot-commands", () => {
