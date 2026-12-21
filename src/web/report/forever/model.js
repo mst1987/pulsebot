@@ -98,6 +98,7 @@ function consumableCell(c, col, fightIds, picked) {
             const fights = (u.fights || []).filter(inScope);
             return {
                 auraId: u.id, itemId: itemOfAura(u.id, u.name), label, icon: u.icon, fights: fights.length,
+                stat: (consTable.auras[String(u.id)] || {}).stat || "",
                 better: wrong.has(label) ? wrong.get(label) : "",
             };
         })
@@ -135,16 +136,21 @@ function weaponCell(c, armory) {
     };
 }
 
-/** The potions the raider drank over the whole report, most first. */
+/**
+ * The potions the raider drank over the whole report, most first. The report stores one
+ * icon per potion group, so two mana potions look alike; the item's own icon tells them apart.
+ */
 function potionCell(p, types) {
     if (!p) return { items: [], total: 0 };
-    const byKey = new Map((types || []).map((t) => [t.key, t]));
+    const byKey = new Map((types || []).map((t) => [t.key, { ...t, icon: (prep.items[t.itemId] || {}).icon || t.icon }]));
     const items = Object.entries(p.byType || {})
         .filter(([, n]) => n > 0)
         .map(([key, n]) => ({ key, count: n, ...(byKey.get(key) || { label: key, icon: "" }) }))
         .sort((a, b) => b.count - a.count);
     return { items, total: Number(p.total) || items.reduce((s, i) => s + i.count, 0) };
 }
+
+const GAP_WORD = { noItem: "leer", noEnchant: "fehlt", badEnchant: "schwach" };
 
 /** The gear cell's short text and tone from the raider's gear issues. */
 function gearCell(issues, armory) {
@@ -167,6 +173,11 @@ function gearCell(issues, armory) {
         text: parts.join(" · "), tone, count: list.length,
         // the slots whose item is worn but weak or unenchanted, for the item icons
         slots: [...new Set(list.filter((i) => i.kind !== "noItem").map((i) => Number(i.slot)).filter(Number.isFinite))],
+        // one gap per slot for the grid; the worse one wins
+        gaps: list.filter((i) => i.slot !== null && i.slot !== undefined && Number.isFinite(Number(i.slot)))
+            .sort((a, b) => (b.severity === "high") - (a.severity === "high"))
+            .filter((i, at, all) => all.findIndex((x) => Number(x.slot) === Number(i.slot)) === at)
+            .map((i) => ({ slot: Number(i.slot), slotName: slotName(i.slot), word: GAP_WORD[i.kind] || "Lücke", tone: i.severity === "high" ? "bad" : "mid", label: i.label })),
         lines: list.map((i) => `${slotName(i.slot)}: ${i.itemName ? `${i.itemName}, ` : ""}${i.label}`),
     };
 }

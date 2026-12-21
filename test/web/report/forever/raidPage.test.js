@@ -78,6 +78,27 @@ describe("forever/raidPage", () => {
         expect(html).toContain(">Holyone</a>");
     });
 
+    test("the preparation tab switches between list and grid by link", () => {
+        const list = page();
+        expect(list).toContain("<nav class=\"views\" aria-label=\"Darstellung\">");
+        expect(list).toContain("href=\"?darstellung=raster\">Raster</a>");
+        expect(list).toContain("<table class=\"g prep\"");
+        const grid = page({ darstellung: "raster", rolle: "healer" });
+        expect(grid).toContain("<div class=\"fa wide\">");
+        expect(grid).toContain("<table class=\"g grid\">");
+        expect(grid).toContain("href=\"?rolle=healer\">Liste</a>");
+        // the pickers and tabs keep the drawing
+        expect(grid).toContain("<input type=\"hidden\" name=\"darstellung\" value=\"raster\">");
+        expect(grid).toContain("bereich=debuffs&amp;darstellung=raster");
+    });
+
+    test("an unknown drawing falls back; the other tabs have no switch", () => {
+        expect(page({ darstellung: "quatsch" })).toContain("<table class=\"g prep\"");
+        const other = page({ darstellung: "raster", bereich: "fehler" });
+        expect(other).not.toContain("class=\"views\"");
+        expect(other).not.toContain("fa wide");
+    });
+
     test("a picked fight keeps the picker on it", () => {
         expect(page({ kampf: "3" })).toContain("<option value=\"3\" selected>");
     });

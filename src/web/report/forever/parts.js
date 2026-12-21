@@ -49,7 +49,7 @@ function dayOf(date) {
 function query(state, change = {}) {
     const next = { ...state, ...change };
     const parts = [];
-    for (const key of ["kampf", "rolle", "bereich"]) if (next[key]) parts.push(`${key}=${encodeURIComponent(next[key])}`);
+    for (const key of ["kampf", "rolle", "bereich", "darstellung"]) if (next[key]) parts.push(`${key}=${encodeURIComponent(next[key])}`);
     return parts.length ? `?${parts.join("&")}` : "";
 }
 

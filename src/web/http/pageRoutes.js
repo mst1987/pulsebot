@@ -333,11 +333,11 @@ function docs({ req, res }) {
     return send(res, 200, renderDocsPage(auth.getUser(req)));
 }
 
-/** The view options of a report page from its query string (?kampf=&rolle=&bereich=&ansicht=). */
+/** The view options of a report page from its query string (?kampf=&rolle=&bereich=&darstellung=&ansicht=). */
 function viewOpts(url) {
     const q = url && url.searchParams;
     const get = (k) => (q && q.get(k)) || "";
-    return { kampf: get("kampf"), rolle: get("rolle"), bereich: get("bereich"), ansicht: get("ansicht") };
+    return { kampf: get("kampf"), rolle: get("rolle"), bereich: get("bereich"), darstellung: get("darstellung"), ansicht: get("ansicht") };
 }
 
 // per-raider detail page: /r/<id>/p/<idx>

@@ -80,6 +80,8 @@
 /* a check mark in the corner: the weapon carries oil, stone or poison */
 .fa .ii.ok::after { content:"\2713"; position:absolute; right:-3px; bottom:-4px; font-size:11px; line-height:1; font-weight:700;
   color:var(--good); background:var(--bg); padding:0 1px; border-radius:2px; }
+/* .sub is also a text class of report.css with its own margin */
+.fa .ii.sub { margin:0; }
 .fa .ii.sub::after { content:""; position:absolute; right:-1px; top:-1px; border-style:solid; border-width:0 7px 7px 0;
   border-color:transparent var(--medium) transparent transparent; }
 
@@ -156,3 +158,46 @@
     radial-gradient(farthest-side at 0 50%, var(--line), transparent) left / 10px 100% no-repeat scroll,
     radial-gradient(farthest-side at 100% 50%, var(--line), transparent) right / 10px 100% no-repeat scroll; }
 }
+
+/*
+ * The grid ("Raster") of the preparation tab, prepGrid.js: wider page, one fixed
+ * column per item kind, 28 px icons with their word below, a line between groups.
+ */
+.fa.wide { max-width:1640px; }
+/* the admin chrome holds its pages at 1080 px; the grid needs the room */
+.content:has(> .fa.wide) { max-width:1688px; }
+.fa .views { display:flex; margin-left:auto; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+.fa .views a { padding:6px 12px; color:var(--muted); text-decoration:none; }
+.fa .views a + a { border-left:1px solid var(--line); }
+.fa .views a:hover { color:var(--text); }
+.fa .views a.on { background:var(--panel2); color:var(--text); font-weight:600; }
+
+.fa table.grid th, .fa table.grid td { text-align:center; padding:6px 5px; }
+.fa table.grid tr > :first-child:not([colspan]) { text-align:left; padding-left:10px; padding-right:14px; }
+.fa table.grid thead th { white-space:normal; vertical-align:bottom; line-height:1.25; font-weight:500; min-width:40px; }
+.fa table.grid thead th[rowspan], .fa table.grid thead th.gh { font-weight:600; color:var(--text); }
+.fa table.grid thead th.gh { border-bottom:0; padding-bottom:0; }
+.fa table.grid .gl { border-left:1px solid var(--line); }
+.fa table.grid.enchants tbody td { height:40px; }
+.fa table.grid tbody td { font-size:13px; white-space:nowrap; }
+.fa table.grid tbody td.gl > .mid, .fa table.grid tbody td.gl > .bad { font-weight:600; }
+.fa table.grid tr.grp th { text-align:left; padding:12px 10px 4px; font-size:12px; font-weight:600; color:var(--muted); }
+.fa table.grid tbody tr.grp:hover { background:none; }
+.fa table.grid tfoot td { padding-top:8px; font-size:12px; }
+
+.fa .tls { display:inline-flex; justify-content:center; gap:4px; vertical-align:middle; }
+.fa .tl { display:inline-flex; flex-direction:column; align-items:center; gap:2px; min-width:30px; }
+.fa .tl .ii { width:28px; height:28px; }
+.fa .tl small { font-size:11px; line-height:13px; min-height:13px; color:var(--muted); white-space:nowrap; }
+.fa .tl small.bad { color:var(--high); }
+.fa .tl small.mid { color:var(--medium); }
+.fa .okc { color:var(--muted); }
+
+/* a shade on the right edge while the grid has more to scroll */
+.fa.wide .scroll { background:linear-gradient(to left, var(--bg) 30%, transparent) right / 24px 100% no-repeat local,
+  radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--muted) 45%, transparent), transparent) right / 10px 100% no-repeat scroll; }
+
+/* the raider names stay in view when the grid is wider than the screen */
+.fa table.grid tr > :first-child:not([colspan]) { position:sticky; left:0; z-index:1; background:var(--bg); }
+.fa table.grid tbody tr:hover > :first-child:not([colspan]) { background:var(--panel); }
+.fa table.grid tr.grp th span { position:sticky; left:10px; }

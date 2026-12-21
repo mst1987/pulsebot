@@ -160,11 +160,12 @@ reports without version keep the old pages and their goldens. `?ansicht=klassisc
 Forever report too — the recommendations live only there.
 
 - **Files:** `model.js` (pure data: one row per raider, one cell per column, tones), `prepTable.js` (the
-  preparation table), `areas.js` (tabs Fehler, Debuffs, Kämpfe), `raidPage.js`, `raiderPage.js`, `icons.js`
+  preparation table, "Liste"), `prepGrid.js` (the same rows as a grid, "Raster"), `areas.js` (tabs Fehler, Debuffs, Kämpfe), `raidPage.js`, `raiderPage.js`, `icons.js`
   (22-px game icons), `parts.js`; styles in `static/report-forever.css` (`layout.js` `extraCss`), behaviour
   in `static/report.js` (`th[data-sort-key]` sorting, `select[data-autosubmit]`, `[data-copy]`).
 - **Query string** (`pageRoutes.viewOpts`): `kampf=<fight id>`, `rolle=tank|healer|melee|ranged|dps`,
-  `bereich=fehler|debuffs|kaempfe` (empty = Vorbereitung), `ansicht=klassisch`. Unknown values fall back to
+  `bereich=fehler|debuffs|kaempfe` (empty = Vorbereitung), `darstellung=raster` (empty = the default drawing,
+  `DEFAULT_VIEW` in `raidPage.js`, today "liste"), `ansicht=klassisch`. Unknown values fall back to
   the default (`rolle` too: only `ROLE_ORDER`), so every view is a link to share. The picker writes only filled
   fields into the URL (`pickHref` in `report.js`).
 - **Preparation table:** flask and food are required, elixirs recommended; each counted as "x von N" over the
@@ -185,6 +186,15 @@ Forever report too — the recommendations live only there.
   Log."; with a fight picked he counts as present through an aura fight, a death in that fight, or no data. A
   report from before the icon lists shows its percentages. Under 520 px the table rows become a grid (name on
   its own line, all columns below it, gear as "N Lücken"); the other tables get a scroll shadow.
+- **The grid ("Raster", `prepGrid.js`, Dec 2026):** second drawing of the preparation tab, switched next to the
+  pickers. Every thing has a fixed column: flask, food, weapon, the judged elixir sum, then **one column per elixir
+  stat** (the aura's `stat` in `foreverConsumables.json`; elixirs stack and only the strongest per stat counts)
+  under Angriff / Zauber / Mana / Schutz, then the potions by `group`. Only columns someone fills are drawn; a stat
+  missing in `ELIXIR_GROUPS` lands in "Andere", and a test fails so it gets a place. Below an icon stands "11/13"
+  when it was not up in every fight (nothing = all), "fehlt" or "Ersatz". Raiders stand by role. The second table,
+  "Verzauberungen", has one column per judged slot: a check mark, or the item with "fehlt" / "schwach" / "leer"
+  (`gear.gaps` in `model.js`). The page is up to 1640 px wide (`.fa.wide`), narrower screens scroll inside with
+  the names sticky. The grid has no sorting; the "Liste" keeps it.
 - **Boss uptimes** rows carry `fightId`; `areas.js` matches them to the picked fight by id, by index only when the
   counts agree, and says so below the table when a row has no fight.
 - **Recommendations link** on the raider page follows `playerPage.js`: reviewers (`canReview`) see it for every
