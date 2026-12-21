@@ -181,6 +181,18 @@ describe("flask bands from buff events (Flask of Natural Precision)", () => {
         expect(bandsOf([ev(0, "applybuff"), ev(later, "applybuff")]).bands).toEqual([{ startTime: 0, endTime: HOURS2 }, { startTime: later, endTime: later + HOURS2 }]);
     });
 
+    it("counts a first refresh back two hours (drunk before the log), an apply or a later refresh not", () => {
+        const t = HOURS2 + 5000;
+        expect(bandsOf([ev(t, "refreshbuff")]).bands).toEqual([{ startTime: 5000, endTime: t + HOURS2 }]);
+        expect(bandsOf([ev(3000, "refreshbuff")]).bands).toEqual([{ startTime: 0, endTime: 3000 + HOURS2 }]);
+        expect(bandsOf([ev(t, "applybuff")]).bands).toEqual([{ startTime: t, endTime: t + HOURS2 }]);
+        // the flask ran out after an earlier event, so the next refresh is a new flask from t on
+        const late = 3 * HOURS2;
+        expect(bandsOf([ev(1000, "removebuff"), ev(late, "refreshbuff")]).bands).toEqual([{ startTime: 0, endTime: 1000 }, { startTime: late, endTime: late + HOURS2 }]);
+        // first per raider and flask: another raider's or another flask's events do not count
+        expect(bandsOf([ev(1000, "applybuff", 7), ev(1000, "applybuff", 6, 1293741), ev(t, "refreshbuff")]).bands).toEqual([{ startTime: 5000, endTime: t + HOURS2 }]);
+    });
+
     it("ignores auras without a duration and keeps raiders and flasks apart", () => {
         const map = bandsFromEvents(table, [ev(0, "applybuff", 6, 17626), ev(0, "applybuff", 7), ev(10, "applybuff", 6, 1293741), {}], 99999999);
         expect([...map.keys()]).toEqual([7, 6]);
@@ -218,9 +230,9 @@ describe("flask bands against real buff events (test/fixtures/wcl/forever-flask-
     it("finds the flask after a lone refresh (a warrior's refresh with its cast, no apply)", () => {
         const { row, before } = flaskFights("nLdHNr3CDqzvp8Vf", 6);
         expect(before.flask).toBe(0);
-        // 7083550 + 2 h reaches the boss fights 10 to 18 of 20; the refresh says nothing on when it was drunk
-        expect(row.used.flask).toEqual([expect.objectContaining({ id: 1293742, name: "Flask of Natural Precision", fights: [10, 11, 12, 13, 14, 15, 16, 17, 18] })]);
-        expect(row.flask).toBe(45);
+        // a first refresh at 7083550 ran before it, so the band spans 0 to 7083550 + 2 h: boss fights 1 to 18 of 20
+        expect(row.used.flask).toEqual([expect.objectContaining({ id: 1293742, name: "Flask of Natural Precision", fights: [...Array(18).keys()].map((i) => i + 1) })]);
+        expect(row.flask).toBe(90);
     });
 
     it("finds the flask before a lone removal as the two hours it ran", () => {

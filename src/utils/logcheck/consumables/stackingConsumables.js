@@ -81,19 +81,22 @@ function timedAuraIds(table) {
  * Bands of the timed auras rebuilt from their buff events, per player id. WCL's buffs
  * table misses a flask that combatantinfo does not list (Forever's Flask of Natural
  * Precision): there a refresh or a removal is all the log shows. An apply or refresh at
- * t holds the aura until t + lastsMs (a later one extends it), a removal ends it; a
- * removal without an open band means the aura ran out, so it was up for the lastsMs
- * before. No band reaches past the report's end. A flask drunk before the log that
- * neither runs out nor is renewed in it stays unseen.
+ * t holds the aura until t + lastsMs (a later one extends it), a removal ends it. A
+ * refresh that is the raider's first event of that aura proves it ran right before t:
+ * it was drunk before the log, so its band also counts back to t - lastsMs (an apply
+ * does not). A removal without an open band means the aura ran out, so it was up for
+ * the lastsMs before. No band reaches before 0 or past the report's end. A flask drunk
+ * before the log that neither runs out nor is renewed in it stays unseen.
  * @param {object} table  the version's consumables (auras with lastsMs)
  * @param {Array} events  WCL buff events (applybuff, refreshbuff, removebuff ...)
- * @param {number} end  the report's end
+ * @param {number} end  the report's end, relative like the events (the last fight's end_time)
  * @returns {Map<number, Map<string, {guid, name, abilityIcon, bands}>>}
  */
 function bandsFromEvents(table, events, end) {
     const byPlayer = new Map();
     const sorted = [...(events || [])].filter((e) => e && e.ability).sort((a, b) => a.timestamp - b.timestamp);
     const open = new Map(); // "player:guid" -> the band being built
+    const seen = new Set(); // "player:guid" with an earlier event
     for (const e of sorted) {
         const guid = String(e.ability.guid);
         const lasts = Number((table.auras[guid] || {}).lastsMs) || 0;
@@ -102,13 +105,16 @@ function bandsFromEvents(table, events, end) {
         const auras = byPlayer.get(e.targetID);
         if (!auras.has(guid)) auras.set(guid, { guid: Number(guid), name: e.ability.name || "", abilityIcon: e.ability.abilityIcon || "", bands: [] });
         const key = `${e.targetID}:${guid}`;
+        const first = !seen.has(key);
+        seen.add(key);
         const band = open.get(key);
         const live = band && band.endTime >= e.timestamp ? band : null; // else it ran out before
         if (!live) open.delete(key);
         if (/^(applybuff|refreshbuff|applybuffstack)$/.test(e.type)) {
             if (live) live.endTime = Math.min(end, e.timestamp + lasts);
             else {
-                const fresh = { startTime: e.timestamp, endTime: Math.min(end, e.timestamp + lasts) };
+                const before = first && e.type === "refreshbuff" ? lasts : 0; // refreshed before any apply: drunk before the log
+                const fresh = { startTime: Math.max(0, e.timestamp - before), endTime: Math.min(end, e.timestamp + lasts) };
                 auras.get(guid).bands.push(fresh);
                 open.set(key, fresh);
             }

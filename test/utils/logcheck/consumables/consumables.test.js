@@ -1,4 +1,10 @@
+// the real stacking module, with bandsFromEvents watched to see which report end caps the bands
+jest.mock("../../../../src/utils/logcheck/consumables/stackingConsumables", () => {
+    const actual = jest.requireActual("../../../../src/utils/logcheck/consumables/stackingConsumables");
+    return { ...actual, bandsFromEvents: jest.fn(actual.bandsFromEvents) };
+});
 const { analyzeConsumables } = require("../../../../src/utils/logcheck/consumables/consumables");
+const { bandsFromEvents } = require("../../../../src/utils/logcheck/consumables/stackingConsumables");
 const { makeWcl: wclDouble } = require("../../../factories/wcl");
 
 // GUIDs taken from src/config/generated/claData.json CONSUMABLES.
@@ -146,12 +152,39 @@ describe("logcheck/consumables with a version whose elixirs stack", () => {
         expect(opts.filter).toBe("ability.id IN (1293740,1293741,1293742,1293743)");
     });
 
-    it("judges by WCL's table alone when the buff events fail", async () => {
+    it("caps the rebuilt bands at the last fight's end, not at v1's epoch report end", async () => {
+        // v1's fights.end is epoch ms, the events and end_times are relative to the report start
+        const epoch = { end: 1734800000000, fights: fights.fights };
+        const wcl = makeWcl({ 1: { auras: [{ guid: 1243, bands: [band(0, 100)] }] } });
+        wcl.getAllEvents = jest.fn(async () => [precision("applybuff", 10)]);
+        bandsFromEvents.mockClear();
+        await analyzeConsumables(wcl, "rep", epoch, [{ id: 1, name: "Brokk", type: "Warrior", icon: "Warrior-Fury", gear: [] }], logcheckRules("forever"));
+        expect(wcl.getAllEvents.mock.calls[0][3]).toBe(1734800000000);
+        expect(bandsFromEvents).toHaveBeenCalledTimes(1);
+        expect(bandsFromEvents.mock.calls[0][2]).toBe(150);
+        expect(bandsFromEvents.mock.results[0].value.get(1).get("1293742").bands).toEqual([{ startTime: 10, endTime: 150 }]);
+    });
+
+    it("judges by WCL's table alone when the buff events fail, and says so in the log", async () => {
+        const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
         const wcl = makeWcl({ 1: { auras: [] } });
         wcl.getAllEvents = jest.fn(async () => { throw new Error("WCL down"); });
         const entry = { id: 1, name: "Brokk", type: "Warrior", icon: "Warrior-Fury", gear: [] };
         const result = await analyzeConsumables(wcl, "rep", fights, [entry], logcheckRules("forever"));
         expect(result.players[0]).toMatchObject({ name: "Brokk", flask: 0 });
+        expect(warn).toHaveBeenCalledWith("[warn] [logcheck/consumables]", "flask events of rep failed: WCL down");
+        warn.mockRestore();
+    });
+
+    it("warns when the buff events were cut short but still uses them", async () => {
+        const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+        const wcl = makeWcl({ 1: { auras: [{ guid: 1243, bands: [band(0, 100)] }] } });
+        wcl.getAllEvents = jest.fn(async () => Object.assign([precision("applybuff", 10)], { truncated: true }));
+        const entry = { id: 1, name: "Brokk", type: "Warrior", icon: "Warrior-Fury", gear: [] };
+        const result = await analyzeConsumables(wcl, "rep", fights, [entry], logcheckRules("forever"));
+        expect(result.players[0]).toMatchObject({ flask: 100 });
+        expect(warn).toHaveBeenCalledWith("[warn] [logcheck/consumables]", expect.stringContaining("flask events of rep cut short after 1 events"));
+        warn.mockRestore();
     });
 
     it("never asks for buff events on TBC", async () => {

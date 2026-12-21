@@ -1,5 +1,6 @@
 const data = require("../../../config/data/claData");
 const { stackingPlayer, timedAuraIds, bandsFromEvents, withInferredBands } = require("./stackingConsumables");
+const logger = require("../../../logger.js").child("logcheck/consumables");
 
 const FLASK = new Set(data.CONSUMABLES.flask);
 const BATTLE = new Set(data.CONSUMABLES.battleElixir);
@@ -19,19 +20,29 @@ function overlapsAnyFight(bands, fights) {
     return covered;
 }
 
+/** The last fight's end_time, relative like the events (as raidBuffs' logEnd); `fallback` without fights. */
+function lastFightEnd(fights, fallback) {
+    const ends = (fights.fights || []).map((f) => Number(f.end_time)).filter(Number.isFinite);
+    return ends.length ? Math.max(...ends) : fallback;
+}
+
 /**
  * The bands of the table's timed auras (Forever's natural flasks) rebuilt from their
  * buff events, per player id: one paged events query over the whole report, since WCL
  * leaves a flask out of its buffs table when combatantinfo does not list it (Flask of
- * Natural Precision). Empty when the client cannot or the query fails.
+ * Natural Precision). `end` bounds the query, `logEnd` (the last fight's end_time,
+ * relative like the events - v1's `fights.end` is epoch ms) caps the bands. Empty when
+ * the client cannot or the query fails; a failure or a cut-short answer is logged.
  */
-async function flaskEvents(wcl, reportId, table, end) {
+async function flaskEvents(wcl, reportId, table, end, logEnd) {
     const ids = timedAuraIds(table);
     if (!ids.length || typeof wcl.getAllEvents !== "function") return new Map();
     try {
         const events = await wcl.getAllEvents(reportId, "buffs", 0, end, { filter: `ability.id IN (${ids.join(",")})` }, { maxPages: 10 });
-        return bandsFromEvents(table, events, end);
-    } catch {
+        if (events && events.truncated) logger.warn(`flask events of ${reportId} cut short after ${events.length} events, later flasks may be missing`);
+        return bandsFromEvents(table, events, logEnd);
+    } catch (e) {
+        logger.warn(`flask events of ${reportId} failed: ${e && e.message}`);
         return new Map();
     }
 }
@@ -63,7 +74,7 @@ async function analyzeConsumables(wcl, reportId, fights, players, rules) {
 
     const results = [];
     const icons = {};
-    const inferred = own ? await flaskEvents(wcl, reportId, own, end) : new Map();
+    const inferred = own ? await flaskEvents(wcl, reportId, own, end, lastFightEnd(fights, end)) : new Map();
     for (const p of players) {
         let buffs;
         try {
