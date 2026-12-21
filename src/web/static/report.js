@@ -129,32 +129,6 @@
     }
 
     /**
-     * The order of a sortable table's rows: values are the clicked column's
-     * data-v (or text) per row; numbers compare as numbers when num is set,
-     * the rest by German collation. Equal values keep their order.
-     */
-    function sortOrder(values, num, dir) {
-        var sign = dir === "desc" ? -1 : 1;
-        var keyed = values.map(function (v, i) {
-            return { i: i, v: num ? Number(v) || 0 : String(v === null || v === undefined ? "" : v).toLowerCase() };
-        });
-        keyed.sort(function (a, b) {
-            var c = num ? a.v - b.v : a.v.localeCompare(b.v, "de");
-            return c ? c * sign : a.i - b.i;
-        });
-        return keyed.map(function (k) {
-            return k.i;
-        });
-    }
-
-    /** The next direction of a sort header: numbers start high, text starts at A. */
-    function nextSortDir(current, num) {
-        if (current === "ascending") return "desc";
-        if (current === "descending") return "asc";
-        return num ? "desc" : "asc";
-    }
-
-    /**
      * The link of a picker form: only the fields with a value, so a reset picker
      * leaves no empty "?kampf=&rolle=" behind.
      * @param {string} path
@@ -170,7 +144,7 @@
         csrfFrom: csrfFrom, errorText: errorText, reportIdOf: reportIdOf, reviewState: reviewState, reviewBody: reviewBody,
         phraseBody: phraseBody, phraseDoneText: phraseDoneText, mappingLabel: mappingLabel, statusLine: statusLine,
         previewText: previewText, progressText: progressText, sendResult: sendResult, viewTarget: viewTarget, cardVisible: cardVisible, rowVisible: rowVisible,
-        sortOrder: sortOrder, nextSortDir: nextSortDir, pickHref: pickHref,
+        pickHref: pickHref,
         STATE_LABEL: STATE_LABEL, STATE_TONE: STATE_TONE,
     };
     if (typeof module !== "undefined" && module.exports) module.exports = helpers;
@@ -214,30 +188,7 @@
         });
     }
 
-    // ---- Forever view: sortable tables, pickers that submit, copy the link ------------
-    document.addEventListener("click", function (e) {
-        var th = e.target.closest("th[data-sort-key]");
-        if (!th || e.target.closest("a")) return;
-        var table = th.closest("table[data-sort]");
-        var body = table && table.querySelector("tbody");
-        if (!body) return;
-        var col = Array.prototype.indexOf.call(th.parentElement.children, th);
-        var num = th.hasAttribute("data-num");
-        var dir = nextSortDir(th.getAttribute("aria-sort"), num);
-        var rows = Array.prototype.slice.call(body.children);
-        var values = rows.map(function (r) {
-            var td = r.children[col];
-            if (!td) return "";
-            var v = td.getAttribute("data-v");
-            return v === null || v === undefined ? td.textContent : v;
-        });
-        sortOrder(values, num, dir).forEach(function (i) {
-            body.appendChild(rows[i]);
-        });
-        var heads = th.parentElement.querySelectorAll("th[data-sort-key]");
-        for (var i = 0; i < heads.length; i++) heads[i].removeAttribute("aria-sort");
-        th.setAttribute("aria-sort", dir === "desc" ? "descending" : "ascending");
-    });
+    // ---- Forever view: pickers that submit, copy the link -----------------------------
     document.addEventListener("change", function (e) {
         var sel = e.target.closest && e.target.closest("select[data-autosubmit]");
         if (!sel || !sel.form) return;
@@ -868,6 +819,9 @@
             var box = document.createElement("div");
             box.className = "wh";
             whCopy(new DOMParser().parseFromString(html, "text/html").body, box);
+            // our title already says the name when it is the English one (bosses' spells, debuffs)
+            var name = box.querySelector(".whtt-name");
+            if (name && name.textContent === t.getAttribute("data-tip")) name.parentNode.removeChild(name);
             b.appendChild(box);
             tipPlace(t);
         });

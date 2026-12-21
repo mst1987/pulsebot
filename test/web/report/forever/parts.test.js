@@ -1,4 +1,4 @@
-const { clock, hoursMinutes, outcome, fightName, triesOf, dayOf, query, th } = require("../../../../src/web/report/forever/parts");
+const { clock, hoursMinutes, outcome, fightName, triesOf, dayOf, query } = require("../../../../src/web/report/forever/parts");
 
 describe("forever/parts", () => {
     test("clock", () => {
@@ -36,11 +36,5 @@ describe("forever/parts", () => {
         expect(query({ kampf: "", rolle: "", bereich: "" })).toBe("");
         expect(query({ kampf: "3", rolle: "", bereich: "" }, { bereich: "fehler" })).toBe("?kampf=3&bereich=fehler");
         expect(query({ kampf: "3", rolle: "healer" }, { kampf: "" })).toBe("?rolle=healer");
-    });
-
-    test("th: sortable heads, numbers, tooltips", () => {
-        expect(th("Raider")).toBe("<th data-sort-key>Raider</th>");
-        expect(th("Tode", { num: true, tip: "Alle" })).toBe("<th class=\"num\" data-sort-key data-num data-tip=\"Alle\">Tode</th>");
-        expect(th("Zeit", { sort: false })).toBe("<th>Zeit</th>");
     });
 });

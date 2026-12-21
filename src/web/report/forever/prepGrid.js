@@ -1,15 +1,21 @@
-// The preparation tab at a glance ("Überblick"): one list, one row per raider and
+// The preparation tab: one list, one row per raider and
 // nothing but icons. A mark in the icon's corner judges it (green check, orange !, red
 // cross), a grey icon was recommended and not used, and every word (names, fights,
 // what would be better) stands in the tooltip. The raiders stand by role, told apart by
 // the colour of the row: tanks grey, healers green, physical damage red, casters blue.
-// The same rows as prepTable.js (the "Details"), over all fights or for a picked one.
+// Counted over the raider's own boss fights, or judged for a picked one. The raider page
+// shows the same row for its one raider (`solo`).
 
-const { esc } = require("../layout");
-const { classIconUrl, iconUrl } = require("../widgets");
 const { icon, missing, gearIcon } = require("./icons");
-const { YELLOW, classLabel, classColor, betterEnchant, recommended } = require("./model");
-const { FALLBACK_ICON, LABEL, LEGACY_SUB, WEAPON_ICON, NONE, NO_DATA } = require("./prepTable");
+const { YELLOW, betterEnchant, recommended } = require("./model");
+const { NONE, td, icons, head, scroll, bandBodies, raider } = require("./grid");
+
+const FALLBACK_ICON = { flask: "inv_potion_97", food: "inv_misc_food_01", elixir: "inv_potion_168" };
+const LABEL = { flask: "Fläschchen", food: "Essen", elixir: "Elixier" };
+const LEGACY_SUB = "Vor dem Update ausgewertet, die einzelnen Items fehlen. Erneut auswerten zeigt jedes mit Tooltip.";
+/** The weapon column's icon when the log names no main hand: an oil flask. */
+const WEAPON_ICON = "inv_potion_105";
+const NO_DATA = "<span class=\"none\" data-tip=\"Keine Daten\" data-tip-sub=\"Zu diesem Raider stehen keine Verbrauchsgüter im Log.\">–</span>";
 
 /** The order of the elixirs in a row, so that raiders of one role read alike; one icon per stat, only the strongest counts. */
 const STAT_ORDER = [
@@ -23,40 +29,13 @@ const POTION_ORDER = ["combat", "mana", "healing", "protection"];
 const SLOT_ORDER = [0, 1, 2, 14, 4, 8, 9, 5, 6, 7, 10, 11, 12, 13, 15, 16, 17];
 const GAP_TIP = { fehlt: "Verzauberung fehlt", schwach: "schwache Verzauberung", leer: "kein Gegenstand" };
 
-/** The bands of the list, in order. */
-const BANDS = [
-    { key: "tank", label: "Tanks" }, { key: "healer", label: "Heiler" },
-    { key: "physical", label: "Physischer Schaden" }, { key: "caster", label: "Zauberer" },
-];
-/** Elixirs only a physical damage dealer drinks, for a log without the spec (agility is no sign: casters take it for crit). */
-const PHYSICAL_STATS = new Set(["strength", "attackPower", "physicalDamage"]);
-
 const at = (order, key) => (order.includes(key) ? order.indexOf(key) : order.length);
 const cellOf = (r, key) => r.cells.find((c) => c.key === key);
-const icons = (list) => (list.length ? `<span class="ics">${list.join("")}</span>` : "");
-const td = (content) => `<td>${content}</td>`;
 const also = (more) => ["m", more.length ? `Auch: ${more.map((m) => m.label).join(", ")}` : ""];
-
-/** Hunters stand with the physical damage, whatever their range. */
-function bandOf(r) {
-    if (r.role === "tank" || r.role === "healer") return r.role;
-    if (r.role === "melee" || r.type === "Hunter") return "physical";
-    if (r.role === "ranged") return "caster";
-    return cellOf(r, "elixir").items.some((it) => PHYSICAL_STATS.has(it.stat)) ? "physical" : "caster";
-}
 
 /** "In allen 14 Kämpfen", "In 11 von 14 Kämpfen"; nothing for a picked fight. */
 function scope(have, of, picked, rare) {
     return [rare ? "mid" : "ok", picked ? "" : have >= of ? `In allen ${of} Kämpfen` : `In ${have} von ${of} Kämpfen`];
-}
-
-/** The spec icon and the name; class and spec are the tooltip. */
-function raiderTd(r, reportId) {
-    const img = r.info && r.info.icon ? iconUrl(r.info.icon) : classIconUrl(r.type);
-    const color = `style="--cc:${esc(classColor(r.type) || "currentColor")}"`;
-    const name = r.idx >= 0 ? `<a class="rn" href="/r/${esc(reportId)}/p/${r.idx}" ${color}>${esc(r.name)}</a>` : `<span class="rn" ${color}>${esc(r.name)}</span>`;
-    const spec = [r.info ? r.info.label : "", classLabel(r.type)].filter(Boolean).join(" ");
-    return td(`<span class="rd"><img src="${esc(img)}" alt="" data-tip="${esc(spec)}">${name}</span>`);
 }
 
 /** A worn consumable with its mark: "ok", "sub" (orange) or "" (not judged). */
@@ -164,22 +143,20 @@ function enchantTd(r) {
 }
 
 /**
- * The preparation tab at a glance.
+ * The preparation tab.
  * @param {object} report
  * @param {Array} rows  model.raiders(), already filtered by role and fight
  * @param {number|null} picked
+ * @param {{ solo?: boolean }} [o]  solo: the row on the raider's own page, without the name and the
+ *   enchants (the gear stands below it with both)
  */
-function renderPrepGrid(report, rows, picked) {
+function renderPrepGrid(report, rows, picked, { solo = false } = {}) {
     if (!rows.length) return "<p class=\"note\">Niemand passt zur Auswahl.</p>";
     // the potions are only counted over the whole report
     const potions = !picked && rows.some((r) => r.potions.items.length);
-    const heads = ["", "Fläschchen", "Essen", "Waffe", "Elixiere", ...(potions ? ["Tränke"] : []), "Verzauberungen"];
-    const line = (r) => `<tr>${raiderTd(r, report.id)}${requiredTd(r, "flask", report, picked)}${requiredTd(r, "food", report, picked)}${weaponTd(r)}${elixirTd(r, report, picked)}${potions ? potionTd(r) : ""}${enchantTd(r)}</tr>`;
-    const bands = BANDS.map((b) => {
-        const list = rows.filter((r) => bandOf(r) === b.key).sort((x, y) => (x.type + x.spec).localeCompare(y.type + y.spec));
-        return list.length ? `<tbody class="band ${b.key}" aria-label="${esc(b.label)}">${list.map(line).join("")}</tbody>` : "";
-    });
-    return `<div class="scroll"><table class="grid"><thead><tr>${heads.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead>${bands.join("")}</table></div>`;
+    const heads = [...(solo ? [] : [""]), "Fläschchen", "Essen", "Waffe", "Elixiere", ...(potions ? ["Tränke"] : []), ...(solo ? [] : ["Verzauberungen"])];
+    const line = (r) => `<tr>${solo ? "" : td(raider(r, report.id))}${requiredTd(r, "flask", report, picked)}${requiredTd(r, "food", report, picked)}${weaponTd(r)}${elixirTd(r, report, picked)}${potions ? potionTd(r) : ""}${solo ? "" : enchantTd(r)}</tr>`;
+    return scroll(`<table class="grid${solo ? " solo" : ""}">${head(heads)}${bandBodies(rows, line)}</table>`);
 }
 
-module.exports = { renderPrepGrid, STAT_ORDER };
+module.exports = { renderPrepGrid, gapIcon, absent, FALLBACK_ICON, LABEL, NO_DATA, SLOT_ORDER, STAT_ORDER };

@@ -1,32 +1,34 @@
 /*
- * The Forever report view (variant A, "one table like Warcraft Logs"), served as
- * /r-assets/report-forever.css next to report.css; only the pages under
- * src/web/report/forever/ link it. Tables and lines instead of cards, colour only
- * where it means something: red (required, missing), amber (recommended or
- * weaker), green (kill), the class colours and the item qualities of the game.
- * Every rule sits under .fa so it never reaches the classic pages.
+ * The Forever report view, served as /r-assets/report-forever.css next to report.css; only the pages
+ * under src/web/report/forever/ link it. Every tab is one list of icons (.grid): rows on a tinted ground
+ * with small gaps instead of lines, colour only where it means something: the roles, red (missing, a wipe),
+ * orange (weak), green (fine, a kill), the class colours and the item qualities of the game. The words are
+ * in the tooltips. Every rule sits under .fa so it never reaches the classic pages.
  */
 @font-face { font-family:"Philosopher"; font-weight:700; font-display:swap;
   src:url("philosopher-bold.woff2?v=1f486411fd52") format("woff2"); }
-.fa { max-width:1120px; margin:0 auto; padding:16px 16px 48px; font-size:14px; }
-.fa h1 { font-size:22px; margin:0; line-height:1.25; }
-.fa .h2 { font-size:15px; font-weight:650; margin:22px 0 8px; }
+/* the headlines wear a font close to the game's own (Friz Quadrata) */
+.fa { max-width:1200px; margin:0 auto; padding:16px 16px 48px; font-size:14px;
+  --hl:"Philosopher", Georgia, serif; --mark-mid:#e8912d; --mark-bad:#cf3b32; --mark-ok:#2f8f46; }
+/* the admin chrome holds its pages at 1080 px */
+.content:has(> .fa) { max-width:1248px; }
+.fa h1 { font-family:var(--hl); font-size:32px; margin:0; line-height:1.15; }
+.fa .h2 { font:700 19px/1.2 var(--hl); margin:22px 0 4px; }
 .fa .meta { color:var(--muted); margin:4px 0 0; }
 .fa .lead { margin:10px 0 0; }
 .fa .note { margin:10px 0 0; }
 .fa .muted { color:var(--muted); }
 .fa .bad { color:var(--high); }
 .fa .mid { color:var(--medium); }
-.fa .good { color:var(--good); }
-.fa .okt { color:var(--muted); }
 .fa .none { color:var(--muted); opacity:.6; }
 
 /* head: title and facts left, the two links right */
-.fa-head { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:10px 16px;
-  padding-bottom:12px; border-bottom:1px solid var(--line); }
+.fa-head { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:10px 16px; padding-bottom:4px; }
 .fa-head .acts { display:flex; gap:8px; flex-wrap:wrap; }
 .fa-nav { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
 .fa-nav .sp { flex:1; }
+/* "Link kopieren" keeps its width while it says "Kopiert" */
+.fa [data-copy] { min-width:8.5em; justify-content:center; }
 
 /* the pickers and the tabs */
 .fa .pick { display:flex; gap:8px; flex-wrap:wrap; margin:12px 0 0; }
@@ -37,149 +39,17 @@
 .fa .tabs a:hover { color:var(--text); }
 .fa .tabs a.on { color:var(--text); border-bottom-color:var(--accent); font-weight:600; }
 
-/* the table */
+/* the list: neutral rows, a wipe red, a raider in the colour of the role */
 .fa .scroll { overflow-x:auto; margin-top:4px; }
-.fa table.g { width:100%; border-collapse:collapse; }
-.fa table.g th, .fa table.g td { padding:6px 10px; text-align:left; border-bottom:1px solid var(--line-soft); vertical-align:middle; }
-.fa table.g thead th { font-size:12px; font-weight:600; color:var(--muted); border-bottom:1px solid var(--line); white-space:nowrap; }
-.fa table.g th[data-sort-key] { cursor:pointer; user-select:none; }
-.fa table.g th[data-sort-key]:hover { color:var(--text); }
-.fa table.g th[aria-sort="ascending"]::after { content:" ▲"; font-size:9px; }
-.fa table.g th[aria-sort="descending"]::after { content:" ▼"; font-size:9px; }
-.fa table.g tbody tr:hover { background:var(--panel); }
-.fa table.g tr.on { background:var(--panel2); }
-.fa table.g tr.wipe td:first-child { color:var(--muted); }
-.fa table.g .num { white-space:nowrap; }
-.fa table.g tfoot td { color:var(--muted); font-size:12.5px; border-bottom:0; border-top:1px solid var(--line); }
-.fa table.kv th { width:110px; font-weight:500; color:var(--muted); font-size:13px; vertical-align:top; }
-
-/* raider name with the spec icon */
-.fa .who { display:inline-flex; align-items:center; gap:8px; }
-.fa .si { width:20px; height:20px; border-radius:3px; vertical-align:middle; flex:none; }
-.fa .si.big { width:32px; height:32px; }
-.fa .rn { color:var(--cc, currentColor); font-weight:600; text-decoration:none; white-space:nowrap; }
-/* class colours are made for a dark ground: priest white and rogue yellow vanish on light, so darken them there */
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .fa .rn { color:color-mix(in srgb, var(--cc, currentColor) 52%, #000); } }
-:root[data-theme="light"] .fa .rn { color:color-mix(in srgb, var(--cc, currentColor) 52%, #000); }
-.fa a.rn:hover { text-decoration:underline; }
-
-/* icons: 22 px like the action bar, a count in the corner */
-.fa .cc { display:inline-flex; align-items:center; gap:4px; flex-wrap:nowrap; }
-.fa .cc.many { flex-wrap:wrap; max-width:236px; }
-.fa .gt { display:inline-block; max-width:220px; }
-.fa table.g tfoot td { white-space:nowrap; }
-.fa .stack { display:flex; flex-direction:column; gap:4px; }
-.fa .stack .cc { gap:8px; }
-.fa .ii { position:relative; display:inline-block; width:22px; height:22px; border:1px solid var(--line); border-radius:3px;
-  line-height:0; flex:none; }
-.fa .ii img { width:100%; height:100%; border-radius:2px; }
-.fa .ii b { position:absolute; right:-2px; bottom:-3px; font-size:10px; line-height:1; font-weight:700; color:var(--text);
-  background:var(--bg); padding:1px 2px; border-radius:2px; }
-.fa .ii.miss { border-style:dashed; opacity:.45; }
-.fa .ii.miss img { filter:grayscale(1); }
-.fa .ii.miss.bad { border-color:var(--high); opacity:.6; }
-.fa .ii.miss.mid { border-color:var(--medium); }
-/* a check mark in the corner: the weapon carries oil, stone or poison */
-.fa .ii.ok::after { content:"\2713"; position:absolute; right:-3px; bottom:-4px; font-size:11px; line-height:1; font-weight:700;
-  color:var(--good); background:var(--bg); padding:0 1px; border-radius:2px; }
-/* .sub is also a text class of report.css with its own margin */
-.fa .ii.sub { margin:0; }
-.fa .ii.sub::after { content:""; position:absolute; right:-1px; top:-1px; border-style:solid; border-width:0 7px 7px 0;
-  border-color:transparent var(--medium) transparent transparent; }
-
-/* item qualities of the game, as the frame of a gear icon and the item name */
-.fa .gi.q2 { border-color:#1eff00; }
-.fa .gi.q3 { border-color:#0070dd; }
-.fa .gi.q4 { border-color:#a335ee; }
-.fa .gi.q5 { border-color:#ff8000; }
-.fa .qn.q2 { color:#1eff00; }
-.fa .qn.q3 { color:#0070dd; }
-.fa .qn.q4 { color:#a335ee; }
-.fa .qn.q5 { color:#ff8000; }
-:root[data-theme="light"] .fa .qn.q2 { color:#138a00; }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .fa .qn.q2 { color:#138a00; } }
-
-/* gaps: "8 von 17" beside the icons */
-.fa .gap { font-size:12.5px; white-space:nowrap; }
-.fa .gap.bad { color:var(--high); }
-.fa .gap.mid { color:var(--medium); }
-.fa .gt { font-size:13px; }
-.fa .gt.bad { color:var(--high); }
-.fa .gt.mid { color:var(--medium); }
-
-/* raider page: two columns, the gear narrow on the right */
-.fa .cols { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.15fr); gap:28px; }
-.fa table.gear td { white-space:nowrap; }
-.fa table.gear .qn { display:inline-block; max-width:220px; overflow:hidden; text-overflow:ellipsis; vertical-align:middle; }
-.fa table.fights td:nth-child(-n+2) { white-space:nowrap; }
-@media (max-width: 860px) {
-  .fa .cols { grid-template-columns:minmax(0, 1fr); gap:0; }
-}
-@media (max-width: 520px) {
-  .fa { padding:12px 10px 40px; }
-  .fa table.g th, .fa table.g td { padding:5px 6px; }
-  .fa .pick select { flex:1 1 140px; }
-  .fa table.gear td { white-space:normal; }
-  .fa table.gear .cc { flex-wrap:wrap; }
-  .fa table.gear .qn { max-width:170px; }
-}
-.fa .stack .cc { flex-wrap:wrap; white-space:normal; }
-.fa .stack .muted { white-space:nowrap; }
-
-/* "Link kopieren" keeps its width while it says "Kopiert" */
-.fa [data-copy] { min-width:8.5em; justify-content:center; }
-
-/* gear: the long text on a wide screen, the count on a narrow one */
-.fa .gear .sh { display:none; }
-.fa .cc.gear { flex-wrap:wrap; }
-
-/*
- * Narrow screens: the preparation table keeps its columns, but each raider takes
- * two lines: the name across the full width, the values below in one grid of
- * --n equal columns (set by prepTable.js). So weapon and potions stay in view
- * without swiping; the head and the raid footer follow the same grid.
- */
-@media (max-width: 520px) {
-  .fa table.prep, .fa table.prep thead, .fa table.prep tbody, .fa table.prep tfoot { display:block; }
-  .fa table.prep tr { display:grid; grid-template-columns:repeat(var(--n), minmax(0, 1fr)); border-bottom:1px solid var(--line-soft); }
-  .fa table.prep th, .fa table.prep td { border-bottom:0; padding:4px 3px; min-width:0; }
-  .fa table.prep tr > :first-child { grid-column:1 / -1; padding-bottom:0; }
-  .fa table.prep thead tr { border-bottom:1px solid var(--line); }
-  .fa table.prep.g thead th, .fa table.prep.g thead .num { white-space:normal; font-size:11px; line-height:1.2; }
-  .fa table.prep .okt { font-size:11px; white-space:normal; }
-  .fa table.prep tfoot tr { border-bottom:0; border-top:1px solid var(--line); }
-  .fa table.prep tfoot td { border-top:0; white-space:normal; font-size:11.5px; }
-  .fa table.prep .cc { flex-wrap:wrap; gap:3px; }
-  .fa table.prep .cc.many { max-width:none; }
-  .fa table.prep .gap, .fa table.prep .gt { font-size:11.5px; white-space:normal; }
-  .fa .gear .lg { display:none; }
-  .fa .gear .sh { display:inline; }
-  /* the other wide tables scroll inside; a shade on the cut edge says there is more */
-  .fa .scroll { background:linear-gradient(to right, var(--bg) 30%, transparent) left / 24px 100% no-repeat local,
-    linear-gradient(to left, var(--bg) 30%, transparent) right / 24px 100% no-repeat local,
-    radial-gradient(farthest-side at 0 50%, var(--line), transparent) left / 10px 100% no-repeat scroll,
-    radial-gradient(farthest-side at 100% 50%, var(--line), transparent) right / 10px 100% no-repeat scroll; }
-}
-
-/*
- * The preparation tab at a glance ("Überblick", prepGrid.js): one list of icons. The rows carry the colour of
- * their role, small gaps instead of lines; the headline wears a font close to the game's own (Friz Quadrata).
- */
-.fa.wide { max-width:1200px; --hl:"Philosopher", Georgia, serif; --mark-mid:#e8912d; --mark-bad:#cf3b32; --mark-ok:#2f8f46; }
-/* the admin chrome holds its pages at 1080 px */
-.content:has(> .fa.wide) { max-width:1248px; }
-.fa .views { display:flex; margin-left:auto; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
-.fa .views a { padding:6px 12px; color:var(--muted); text-decoration:none; }
-.fa .views a:hover { color:var(--text); }
-.fa .views a.on { background:var(--panel2); color:var(--text); font-weight:600; }
-.fa.wide h1 { font-family:var(--hl); font-size:32px; line-height:1.15; }
-.fa.wide .fa-head { border-bottom:0; padding-bottom:4px; }
-
-.fa table.grid { width:100%; border-collapse:separate; border-spacing:0 2px; }
+.fa table.grid { width:100%; border-collapse:separate; border-spacing:0 2px; --row:color-mix(in srgb, #98a0ad 11%, var(--bg)); }
 .fa table.grid th { text-align:left; padding:10px 14px 4px 0; font:700 15px/1.2 var(--hl); color:var(--muted); white-space:nowrap; }
 .fa table.grid td { padding:7px 14px 5px 0; vertical-align:middle; background:var(--row); }
-.fa table.grid td:first-child { padding-left:10px; width:1%; position:sticky; left:0; z-index:1; }
-.fa table.grid .band { --row:color-mix(in srgb, var(--role) 17%, var(--bg)); }
+.fa table.grid :is(th, td):first-child { padding-left:10px; }
+.fa table.grid td:first-child { width:1%; position:sticky; left:0; z-index:1; }
+.fa table.grid tr:hover { --row:color-mix(in srgb, #98a0ad 20%, var(--bg)); }
+.fa table.grid tr.wipe { --row:color-mix(in srgb, #c4453a 17%, var(--bg)); }
+.fa table.grid tr.wipe:hover { --row:color-mix(in srgb, #c4453a 28%, var(--bg)); }
+.fa table.grid .band tr { --row:color-mix(in srgb, var(--role) 17%, var(--bg)); }
 .fa table.grid .band tr:hover { --row:color-mix(in srgb, var(--role) 28%, var(--bg)); }
 .fa table.grid .tank { --role:#98a0ad; }
 .fa table.grid .healer { --role:#3fa45c; }
@@ -188,29 +58,113 @@
 /* a wider gap between two roles */
 .fa table.grid .band + .band::before { content:""; display:block; height:7px; }
 
+/* the raider with the spec icon, the boss with its picture */
 .fa .rd { display:flex; align-items:center; gap:9px; }
-.fa .rd img { width:26px; height:26px; border-radius:4px; flex:none; }
-.fa .rd .rn { font-size:15px; }
+.fa .rd > img { width:26px; height:26px; border-radius:4px; flex:none; }
+.fa h1.rd > img { width:38px; height:38px; }
+.fa .rn { color:var(--cc, currentColor); font-weight:600; font-size:15px; text-decoration:none; white-space:nowrap; }
+.fa h1 .rn { font-size:inherit; }
+/* class colours are made for a dark ground: priest white and rogue yellow vanish on light, so darken them there */
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .fa .rn { color:color-mix(in srgb, var(--cc, currentColor) 52%, #000); } }
+:root[data-theme="light"] .fa .rn { color:color-mix(in srgb, var(--cc, currentColor) 52%, #000); }
+.fa a.rn:hover { text-decoration:underline; }
+.fa .rd.boss { gap:12px; }
+.fa .rd.boss .ii { width:34px; height:34px; }
+.fa .rd.boss a { color:inherit; text-decoration:none; }
+.fa .rd.boss a:hover .bn { text-decoration:underline; }
+.fa .bn { font-size:15px; font-weight:600; line-height:1.25; white-space:nowrap; }
+.fa .bn small { display:block; font-size:12.5px; font-weight:400; color:var(--muted); }
+.fa .bn small.bad { color:var(--high); }
+.fa .bn small.mid { color:var(--medium); }
+
+/* a cell: the number, then its icons */
 .fa .ics { display:flex; gap:9px; }
-/* a raider with many gaps takes a second line rather than widening the list */
-.fa table.grid td:last-child .ics { flex-wrap:wrap; min-width:176px; }
-.fa table.grid .ii { width:28px; height:28px; border-radius:4px; border-color:transparent; vertical-align:middle; }
-.fa table.grid .ii img { border-radius:3px; }
-.fa table.grid .ii b { font-size:11px; }
-/* not used: the picture in grey, without a frame */
-.fa table.grid .ii.miss { opacity:1; border-color:transparent; }
-.fa table.grid .ii.miss img { opacity:.38; filter:grayscale(1); }
-/* the state as a mark on the icon: green check fine, orange "!" weak or a substitute, red cross missing */
-.fa table.grid .ii:where(.ok, .gap-bad, .gap-mid, .miss.bad, .sub)::after { content:"!"; position:absolute; top:-5px; right:-6px;
-  left:auto; bottom:auto; width:14px; height:14px; border:0; border-radius:50%; background:var(--mark-mid); color:#1b1206;
-  font:800 10px/14px system-ui, sans-serif; text-align:center; box-shadow:0 0 0 1.5px var(--row); }
-.fa table.grid .ii:is(.gap-bad, .miss.bad)::after { content:"\2715"; background:var(--mark-bad); color:#fff; font-size:8px; }
-.fa table.grid .ii.ok::after { content:"\2713"; background:var(--mark-ok); color:#fff; font-size:9px; }
+.fa .nr { display:flex; align-items:center; gap:11px; }
+.fa .n { font:700 18px/1 var(--hl); min-width:1.2em; white-space:nowrap; }
+/* many icons take a second line rather than widening the list */
+.fa table.grid td:last-child .ics, .fa .errors .ics { flex-wrap:wrap; row-gap:10px; }
+.fa table.grid td:last-child .ics { min-width:176px; }
+.fa .ii { position:relative; display:inline-block; width:28px; height:28px; border:1px solid transparent; border-radius:4px;
+  line-height:0; vertical-align:middle; flex:none; }
+.fa .ii img { width:100%; height:100%; border-radius:3px; }
+.fa .ii b { position:absolute; right:-2px; bottom:-3px; font-size:11px; line-height:1; font-weight:700; color:var(--text);
+  background:var(--bg); padding:1px 2px; border-radius:2px; }
+/* not used: the picture in grey */
+.fa .ii.miss img { opacity:.38; filter:grayscale(1); }
+/* .sub is also a text class of report.css with its own margin */
+.fa .ii.sub { margin:0; }
+/* the state as a mark on the icon: green check fine (a kill), orange "!" weak or a substitute, red cross missing (a wipe) */
+.fa .ii:where(.ok, .gap-bad, .gap-mid, .miss.bad, .sub)::after { content:"!"; position:absolute; top:-5px; right:-6px;
+  width:14px; height:14px; border-radius:50%; background:var(--mark-mid); color:#1b1206;
+  font:800 10px/14px system-ui, sans-serif; text-align:center; box-shadow:0 0 0 1.5px var(--row, var(--bg)); }
+.fa .ii:is(.gap-bad, .miss.bad)::after { content:"\2715"; background:var(--mark-bad); color:#fff; font-size:8px; }
+.fa .ii.ok::after { content:"\2713"; background:var(--mark-ok); color:#fff; font-size:9px; }
+
+/* a share as a bar: green fine, orange weak, red poor */
+.fa .dh { display:inline-flex; align-items:center; gap:9px; }
+.fa .up { position:relative; display:block; width:100%; min-width:96px; height:22px; border-radius:3px; overflow:hidden;
+  background:color-mix(in srgb, var(--text) 9%, transparent); --fill:var(--mark-mid); }
+.fa .up.ok { --fill:var(--mark-ok); }
+.fa .up.bad { --fill:var(--mark-bad); background:color-mix(in srgb, var(--fill) 24%, transparent); }
+.fa .up i { position:absolute; inset:0 auto 0 0; background:color-mix(in srgb, var(--fill) 62%, transparent); }
+.fa .up b { position:relative; display:block; padding-left:8px; font-size:13px; line-height:22px; color:var(--text); }
+.fa .fights .up { width:130px; }
+/* the columns of the debuffs alike, whatever their heading */
+.fa .uptimes th + th { width:26%; }
+.fa .sun { display:flex; flex:1; height:22px; }
+.fa .sun i { background:#a5764a; }
+.fa .sun i:first-child { border-radius:3px 0 0 3px; }
+.fa .sun i.re { opacity:.42; border-radius:0 3px 3px 0; }
+.fa .sunder { margin-top:22px; }
+.fa .sunder .n { min-width:2.2em; }
+
+/* a fight opened: its deaths in order, in columns */
+.fa .fights tr { scroll-margin-top:80px; }
+.fa table.grid tr.more td { position:static; padding:2px 14px 12px 56px; }
+.fa table.grid tr.on:has(+ .more) td { padding-bottom:9px; }
+.fa .dl { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(270px, 1fr)); gap:9px 18px; }
+.fa .dl li { display:flex; align-items:center; gap:10px; }
+.fa .dl .n { font-size:16px; min-width:2.4em; }
+
+/* item qualities of the game (.iq3, not .q3: Wowhead's script paints that one with !important) */
+.fa .qn.iq2 { color:#1eff00; }
+.fa .qn.iq3 { color:#3d95ff; }
+.fa .qn.iq4 { color:#b45cf5; }
+.fa .qn.iq5 { color:#ff8000; }
+:root[data-theme="light"] .fa .qn.iq2 { color:#138a00; }
+:root[data-theme="light"] .fa .qn.iq3 { color:#0060bd; }
+:root[data-theme="light"] .fa .qn.iq4 { color:#8a2bcf; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .fa .qn.iq2 { color:#138a00; }
+  :root:not([data-theme="dark"]) .fa .qn.iq3 { color:#0060bd; }
+  :root:not([data-theme="dark"]) .fa .qn.iq4 { color:#8a2bcf; }
+}
+
+/* raider page: the fights, and the gear narrow on the right */
+.fa table.grid:is(.solo, .gear) td:first-child { width:auto; }
+.fa .cols { display:grid; grid-template-columns:minmax(0, 1.6fr) minmax(0, 1fr); gap:28px; }
+.fa .perfight td:last-child .ics { min-width:0; }
+.fa .gear .bn { font-size:14px; white-space:normal; }
+.fa .gear td { white-space:nowrap; font-size:13px; }
+.fa .gear td + td { width:1%; }
+@media (max-width: 1100px) {
+  .fa .cols { grid-template-columns:minmax(0, 1fr); gap:0; }
+}
 @media (max-width: 700px) {
-  .fa.wide h1 { font-size:26px; }
-  .fa .rd img { width:22px; height:22px; }
-  .fa .rd .rn { font-size:14px; white-space:normal; }
+  .fa { padding:12px 10px 40px; }
+  .fa h1 { font-size:26px; }
+  .fa .pick select { flex:1 1 140px; }
+  .fa .rd > img { width:22px; height:22px; }
+  .fa .rn, .fa .bn { font-size:14px; white-space:normal; }
+  .fa .rd.boss .ii { width:30px; height:30px; }
+  .fa .fights .up { width:64px; min-width:0; }
   .fa .ics { gap:8px; }
+  .fa table.grid tr.more td { padding-left:12px; }
+  /* a wide list scrolls inside; a shade on the cut edge says there is more */
+  .fa .scroll { background:linear-gradient(to right, var(--bg) 30%, transparent) left / 24px 100% no-repeat local,
+    linear-gradient(to left, var(--bg) 30%, transparent) right / 24px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, var(--line), transparent) left / 10px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, var(--line), transparent) right / 10px 100% no-repeat scroll; }
 }
 
 /*

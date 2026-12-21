@@ -1,7 +1,5 @@
-// Small pieces shared by the Forever report pages: times, fight names, the query
-// string of the page's pickers and sortable table heads.
-
-const { esc } = require("../layout");
+// Small pieces shared by the Forever report pages: times, fight names and the query
+// string of the page's pickers.
 
 /** "2:31" for a fight. */
 function clock(ms) {
@@ -49,16 +47,8 @@ function dayOf(date) {
 function query(state, change = {}) {
     const next = { ...state, ...change };
     const parts = [];
-    for (const key of ["kampf", "rolle", "bereich", "darstellung"]) if (next[key]) parts.push(`${key}=${encodeURIComponent(next[key])}`);
+    for (const key of ["kampf", "rolle", "bereich"]) if (next[key]) parts.push(`${key}=${encodeURIComponent(next[key])}`);
     return parts.length ? `?${parts.join("&")}` : "";
 }
 
-/** A sortable column head; `num` sorts numbers, `dir` "desc" starts high. */
-function th(label, o = {}) {
-    const cls = [o.num ? "num" : "", o.cls || ""].filter(Boolean).join(" ");
-    const tip = o.tip ? ` data-tip="${esc(o.tip)}"` : "";
-    const sort = o.sort === false ? "" : ` data-sort-key${o.num ? " data-num" : ""}`;
-    return `<th${cls ? ` class="${cls}"` : ""}${sort}${tip}>${esc(label)}</th>`;
-}
-
-module.exports = { clock, hoursMinutes, outcome, fightName, triesOf, dayOf, query, th, WEEKDAYS };
+module.exports = { clock, hoursMinutes, outcome, fightName, triesOf, dayOf, query, WEEKDAYS };

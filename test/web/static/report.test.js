@@ -645,72 +645,15 @@ describe("static/report.js — wiring", () => {
     });
 });
 
-// ---- Forever view: sortable tables, pickers, copy the link --------------------------
+// ---- Forever view: pickers, copy the link --------------------------------------------
 describe("static/report.js — Forever view", () => {
     const h = require(FILE);
-
-    it("sorts numbers as numbers and text by German collation, keeping ties in order", () => {
-        expect(h.sortOrder(["10", "9", "x", "100"], true, "asc")).toEqual([2, 1, 0, 3]);
-        expect(h.sortOrder(["10", "9", "100"], true, "desc")).toEqual([2, 0, 1]);
-        expect(h.sortOrder(["Öl", "Zorn", "Apfel"], false, "asc")).toEqual([2, 0, 1]);
-        expect(h.sortOrder(["b", "a", "b"], false, "desc")).toEqual([0, 2, 1]);
-        expect(h.sortOrder([null, "a"], false, "asc")).toEqual([0, 1]);
-    });
 
     it("builds a picker link without empty fields", () => {
         expect(h.pickHref("/r/a", [{ name: "kampf", value: "" }, { name: "rolle", value: "" }])).toBe("/r/a");
         expect(h.pickHref("/r/a", [{ name: "kampf", value: "12" }, { name: "rolle", value: "tank" }])).toBe("/r/a?kampf=12&rolle=tank");
         expect(h.pickHref("/r/a", [{ name: "x y", value: "a&b" }, null])).toBe("/r/a?x%20y=a%26b");
         expect(h.pickHref("/r/a")).toBe("/r/a");
-    });
-
-    it("starts a number column high and a text column at A, then flips", () => {
-        expect(h.nextSortDir(null, true)).toBe("desc");
-        expect(h.nextSortDir(null, false)).toBe("asc");
-        expect(h.nextSortDir("ascending", false)).toBe("desc");
-        expect(h.nextSortDir("descending", true)).toBe("asc");
-    });
-
-    /** A table with one sortable number column; returns the pieces the click handler walks. */
-    function table(values) {
-        const withRemove = () => ({ removeAttribute(n) { delete this.attrs[n]; } });
-        const tr = el();
-        const th = el({ "data-sort-key": "", "data-num": "" }, withRemove());
-        const other = el({ "data-sort-key": "", "aria-sort": "ascending" }, withRemove());
-        tr.children = [other, th];
-        tr.links.all["th[data-sort-key]"] = [other, th];
-        th.parentElement = tr;
-        const tbody = el();
-        tbody.children = values.map((v) => {
-            const row = el({}, { name: `row${v}` });
-            row.children = [el({}, { textContent: "x" }), el(v === null ? {} : { "data-v": String(v) }, { textContent: "7" })];
-            return row;
-        });
-        const tableEl = el();
-        tableEl.links.one.tbody = tbody;
-        th.links.closest["th[data-sort-key]"] = th;
-        th.links.closest["table[data-sort]"] = tableEl;
-        return { th, other, tbody };
-    }
-
-    it("sorts the rows on a click on a sortable head and marks the direction", () => {
-        const { fire } = load();
-        const { th, other, tbody } = table([3, 12, null]);
-        fire("click", { target: th });
-        expect(tbody.children.slice(3).map((r) => r.name)).toEqual(["row12", "rownull", "row3"]);
-        expect(th.getAttribute("aria-sort")).toBe("descending");
-        expect(other.hasAttribute("aria-sort")).toBe(false);
-        fire("click", { target: th });
-        expect(th.getAttribute("aria-sort")).toBe("ascending");
-    });
-
-    it("leaves a click on a link inside a head alone", () => {
-        const { fire } = load();
-        const { th, tbody } = table([1, 2]);
-        th.links.closest.a = el();
-        fire("click", { target: th });
-        expect(tbody.children).toHaveLength(2);
-        expect(th.hasAttribute("aria-sort")).toBe(false);
     });
 
     it("opens the picker link with only the filled fields when a fight or role is chosen", () => {

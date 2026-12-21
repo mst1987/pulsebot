@@ -7,6 +7,8 @@ function page(idx, over, user = null) {
     const report = foreverReport(over);
     return withReportVersion(report, () => renderForeverRaider(report, idx, user));
 }
+/** The rows of "Je Kampf". */
+const perFight = (html) => html.split("perfight")[1].split("</table>")[0].split("<tr").slice(2);
 const LEAD = { isAdmin: false, access: { cla: { read: true, write: true } } };
 const READER = { isAdmin: false, access: { cla: { read: true, write: false } } };
 
@@ -15,9 +17,10 @@ describe("forever/raiderPage", () => {
         const report = foreverReport();
         const chest = report.roster[0].armory[1];
         const page = () => renderForeverRaider(report, 0, {});
-        expect(page()).not.toContain("Empfohlen:");
+        expect(page()).not.toContain("<small class=\"bad\">Empfohlen:");
         chest.enchant = { status: "missing", enchantId: null, reason: "", better: "1891" };
-        expect(page()).toMatch(/fehlt<\/span><a class="ii" href="[^"]*spell=\d+"[^>]*data-tip="Empfohlen: [^"]+"/);
+        expect(page()).toMatch(/<a class="ii gap-bad" href="[^"]*spell=\d+"/);
+        expect(page()).toMatch(/Brustplatte<\/span><small class="bad">Empfohlen: [^<]+<\/small>/);
     });
 
     test("the head names class, spec, role and fights and sums up the gaps", () => {
@@ -36,30 +39,44 @@ describe("forever/raiderPage", () => {
         expect(page(2)).not.toContain("rel=\"next\"");
     });
 
-    test("used consumables with Wowhead links and the substitute's corner", () => {
-        const html = page(0);
-        expect(html).toContain("<h2 class=\"h2\">Benutzt</h2>");
-        expect(html).toContain("item=274275");
-        expect(html).toContain("class=\"ii sub\"");
-        expect(html).toContain("in 1 von 3 Kämpfen");
-        expect(html).toContain("3-mal");
+    test("the raider's row of the preparation tab, without name and enchants", () => {
+        const row = page(0).split("grid solo")[1].split("</table>")[0];
+        expect([...row.matchAll(/<th>([^<]*)<\/th>/g)].map((m) => m[1])).toEqual(["Fläschchen", "Essen", "Waffe", "Elixiere", "Tränke"]);
+        expect(row).toContain("item=274275");
+        expect(row).toContain("class=\"ii sub\"");
+        expect(row).toContain("In 1 von 3 Kämpfen");
+        expect(row).toContain("3-mal getrunken");
+        expect(row).not.toContain(">Armsy<");
+    });
+
+    test("an elixir keeps its place, grey in the fights it was not up", () => {
+        const rows = perFight(page(1));
+        const elixir = (r) => r.split("<td>")[4];
+        expect(elixir(rows[1])).toContain("class=\"ii\"");
+        expect(elixir(rows[2])).toContain("class=\"ii miss\"");
+        expect(elixir(rows[2])).toContain("data-tip=\"Elixier fehlt\"");
     });
 
     test("gear per slot with quality and enchant state", () => {
         const html = page(0);
-        expect(html).toContain("class=\"ii gi q4\" href=\"https://www.wowhead.com/forever/item=28773?ench=2667\"");
-        expect(html).toContain(">fehlt</span>");
-        expect(html).toContain(">schwach</span>");
-        expect(html).toContain("Glyphe zu schwach");
-        expect(html).toContain("<span class=\"okt\">ok</span>");
-        expect(html).toContain("Stufe 115");
+        expect(html).toContain("class=\"ii gi q4 ok\" href=\"https://www.wowhead.com/forever/item=28773?ench=2667\"");
+        expect(html).toContain("class=\"ii gi q4 gap-bad\"");
+        expect(html).toContain("<small class=\"bad\">Verzauberung fehlt</small>");
+        expect(html).toContain("class=\"ii gi q3 gap-mid\"");
+        expect(html).toContain("<small class=\"mid\">Glyphe zu schwach</small>");
+        expect(html).toContain("<span class=\"qn iq4\">Gorehowl</span></span>");
+        expect(html).toContain("<span data-tip=\"Gegenstandsstufe\">115</span>");
     });
 
     test("a table per fight", () => {
         const html = page(0);
         expect(html).toContain("<h2 class=\"h2\">Je Kampf</h2>");
-        expect(html).toContain("Rage Winterchill, Versuch 1");
-        expect(html).toContain("data-tip=\"Kein Essen\"");
+        const rows = perFight(html);
+        expect(rows).toHaveLength(3);
+        expect(rows[0]).toContain("<small>Versuch 1</small>");
+        // the weaker food in the first fight, none in the second
+        expect(rows[0]).toContain("class=\"ii sub\"");
+        expect(rows[1]).toContain("data-tip=\"Essen fehlt\"");
     });
 
     test("unreleased recommendations show only to a lead, released ones to everyone", () => {
@@ -89,7 +106,7 @@ describe("forever/raiderPage", () => {
         const html = page(2);
         expect(html).toContain("Keine Verbrauchsgüter im Log.");
         expect(html).not.toContain("Alles vollständig.");
-        expect(html).toContain("<span class=\"muted\">keine Daten</span>");
+        expect(html).toContain("data-tip=\"Keine Daten\"");
     });
 
     test("a raider with empty aura lists counts as no data, not as missing everything", () => {
@@ -99,33 +116,20 @@ describe("forever/raiderPage", () => {
         holy.used = { flask: [], food: [], elixir: [] };
         const html = withReportVersion(report, () => renderForeverRaider(report, 1, null));
         expect(html).toContain("<p class=\"lead\">Keine Verbrauchsgüter im Log.</p>");
-        expect(html).not.toContain("in keinem Kampf");
+        expect(html).not.toContain("fehlt");
         // the death in fight 1 still gives that fight a row
-        expect(html).toContain("Rage Winterchill, Versuch 1");
+        expect(html).toContain("<small>Versuch 1</small>");
+        expect(html).toContain("Gestorben nach 1:01");
     });
 
-    test("the weapon shows the main hand's icon with a check mark, linked to Wowhead only in the gear table", () => {
-        const html = page(0);
-        expect(html).toMatch(/<span class="ii ok" aria-label="Waffe behandelt"><img src="[^"]+"/);
-        expect(html).toContain("<span class=\"\">Öl, Stein oder Gift</span><span class=\"muted\">auf Gorehowl</span>");
-        expect(html.match(/item=28773/g)).toHaveLength(1);
-    });
-
-    test("the weapon names the stone or oil the log shows", () => {
-        const report = foreverReport();
-        report.consumables.players.find((p) => p.name === report.roster[0].name).weaponEnchant = 2506;
-        const html = withReportVersion(report, () => renderForeverRaider(report, 0, null));
-        expect(html).toContain("<span class=\"\">Elementarwetzstein</span><span class=\"muted\">auf Gorehowl</span>");
-        expect(html).toContain("item=18262");
-    });
-
-    test("a report from before the icon lists says how to get the items", () => {
+    test("a report from before the icon lists shows its shares and no items per fight", () => {
         const report = foreverReport();
         const p = report.consumables.players.find((x) => x.name === report.roster[0].name);
         delete p.used;
         p.flask = 80;
         const html = withReportVersion(report, () => renderForeverRaider(report, 0, null));
-        expect(html).toContain("80 % der Kämpfe <span class=\"muted\">(vor dem Update ausgewertet, erneut auswerten zeigt die Items)</span>");
+        expect(html).toContain("data-tip=\"Fläschchen: 80 % der Kämpfe\"");
+        for (const row of perFight(html)) expect(row.match(/class="none"/g)).toHaveLength(3);
     });
 
     test("an unknown raider is not found", () => {

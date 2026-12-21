@@ -1,18 +1,12 @@
-// The Forever report page /r/<id> (variant A, "one table like Warcraft Logs"):
-// a plain head with the raid's facts, the two pickers (fight, role), the tabs of
-// the areas that ran and the one table of the open tab. Picker and tab sit in the
-// query string (?kampf=&rolle=&bereich=&darstellung=), so every view is a link to share.
+// The Forever report page /r/<id>: a plain head with the raid's facts, the two pickers
+// (fight, role), the tabs of the areas that ran and the one list of the open tab. Picker
+// and tab sit in the query string (?kampf=&rolle=&bereich=), so every view is a link to share.
 
 const { esc, shellPage } = require("../layout");
-const { raiders, rolesPresent, fightList, RED, YELLOW, ROLE_ORDER } = require("./model");
-const { renderPrepTable } = require("./prepTable");
+const { raiders, rolesPresent, fightList, ROLE_ORDER } = require("./model");
 const { renderPrepGrid } = require("./prepGrid");
 const { areasOf, renderErrors, renderDebuffs, renderFights } = require("./areas");
 const { hoursMinutes, outcome, fightName, triesOf, dayOf, query } = require("./parts");
-
-/** The two drawings of the preparation tab; the default one stays out of the URL. */
-const VIEWS = [{ key: "raster", label: "Überblick" }, { key: "liste", label: "Details" }];
-const DEFAULT_VIEW = "raster";
 
 /** The picker state from the query options, checked against the report. */
 function stateOf(report, opts = {}) {
@@ -20,8 +14,7 @@ function stateOf(report, opts = {}) {
     const kampf = fights.some((f) => String(f.id) === String(opts.kampf || "")) ? String(opts.kampf) : "";
     const areas = areasOf(report);
     const bereich = areas.some((a) => a.key === opts.bereich) ? opts.bereich : "";
-    const view = VIEWS.some((v) => v.key === opts.darstellung) ? opts.darstellung : DEFAULT_VIEW;
-    return { kampf, view, darstellung: view === DEFAULT_VIEW ? "" : view, rolle: ROLE_ORDER.includes(String(opts.rolle || "")) ? String(opts.rolle) : "", bereich, picked: kampf ? Number(kampf) : null, areas, fights };
+    return { kampf, rolle: ROLE_ORDER.includes(String(opts.rolle || "")) ? String(opts.rolle) : "", bereich, picked: kampf ? Number(kampf) : null, areas, fights };
 }
 
 /** The raid name for the heading: the raids the log covered, else the log's title (report.zone is only an id). */
@@ -31,15 +24,16 @@ function raidName(report) {
 }
 
 function headLine(report, fights, people) {
-    const rp = report.raidProgress || {};
     const wipes = fights.filter((f) => !f.kill).length;
-    const kills = rp.bossCount ? `${rp.killCount || 0} von ${rp.bossCount} Bossen` : `${fights.filter((f) => f.kill).length} Kills`;
+    // bosses, not pulls (raidProgress.bossCount counts every pull)
+    const bosses = new Set(fights.map((f) => f.boss)).size;
+    const kills = `${new Set(fights.filter((f) => f.kill).map((f) => f.boss)).size} von ${bosses} ${bosses === 1 ? "Boss" : "Bossen"} gelegt`;
     const span = fights.length ? fights[fights.length - 1].endTime - fights[0].startTime : 0;
     return [
         report.title && report.title !== raidName(report) ? `„${report.title}“` : "",
         report.date ? dayOf(report.date) : "",
         `${people} Raider`,
-        `${kills}${wipes ? `, ${wipes} ${wipes === 1 ? "Wipe" : "Wipes"}` : ""}`,
+        !fights.length ? "" : `${kills}${wipes ? `, ${wipes} ${wipes === 1 ? "Wipe" : "Wipes"}` : ""}`,
         span > 0 ? hoursMinutes(span) : "",
     ].filter(Boolean).map(esc).join(" · ");
 }
@@ -66,16 +60,10 @@ function tabs(state, open) {
     return `<nav class="tabs" aria-label="Bereiche">${state.areas.map((a) => `<a href="${esc(query(state, { bereich: a.key === "vorbereitung" ? "" : a.key }))}"${a.key === open ? " class=\"on\" aria-current=\"page\"" : ""}>${esc(a.label)}</a>`).join("")}</nav>`;
 }
 
-/** Which drawing of the preparation tab: two links, right in the row of the pickers. */
-function viewSwitch(state) {
-    const link = (v) => `<a href="${esc(query(state, { darstellung: v.key === DEFAULT_VIEW ? "" : v.key }) || "?")}"${v.key === state.view ? " class=\"on\" aria-current=\"page\"" : ""}>${esc(v.label)}</a>`;
-    return `<nav class="views" aria-label="Darstellung">${VIEWS.map(link).join("")}</nav>`;
-}
-
 /**
  * @param {object} report  the stored Forever report (with .id)
  * @param {object} user
- * @param {object} opts    {kampf, rolle, bereich, darstellung} from the query string
+ * @param {object} opts    {kampf, rolle, bereich} from the query string
  */
 function renderForeverReport(report, user, opts = {}) {
     const state = stateOf(report, opts);
@@ -83,31 +71,23 @@ function renderForeverReport(report, user, opts = {}) {
     const roles = rolesPresent(all);
     const rows = all.filter((r) => (!state.rolle || r.role === state.rolle) && (!state.picked || r.present));
     const open = state.bereich || (state.areas[0] && state.areas[0].key) || "vorbereitung";
-    const idxBy = new Map(all.filter((r) => r.idx >= 0).map((r) => [r.name, r.idx]));
-    const linkFor = (name) => (idxBy.has(name) ? `/r/${report.id}/p/${idxBy.get(name)}` : "");
-    const names = rows.map((r) => r.name);
+    const people = new Map(all.map((r) => [r.name, r]));
 
-    let table = "";
-    const grid = open === "vorbereitung" && state.view === "raster";
-    if (grid) table = renderPrepGrid(report, rows, state.picked);
-    else if (open === "vorbereitung") table = renderPrepTable(report, rows, state.picked);
-    else if (open === "fehler") table = renderErrors(report, { picked: state.picked, names, linkFor });
-    else if (open === "debuffs") table = renderDebuffs(report, { picked: state.picked });
-    else if (open === "kaempfe") table = renderFights(report, { picked: state.picked, state, linkFor });
+    let list = "";
+    if (open === "vorbereitung") list = renderPrepGrid(report, rows, state.picked);
+    else if (open === "fehler") list = renderErrors(report, { picked: state.picked, rows });
+    else if (open === "debuffs") list = renderDebuffs(report, { picked: state.picked, people });
+    else if (open === "kaempfe") list = renderFights(report, { picked: state.picked, state, people });
 
     const wcl = report.reportUrl ? `<a class="btn btn-ghost btn-sm" href="${esc(report.reportUrl)}" target="_blank" rel="noopener">Auf Warcraft Logs öffnen</a>` : "";
-    const legend = open === "vorbereitung" && !grid
-        ? `<p class="note">Rot unter ${RED} %, gelb unter ${YELLOW} % der Kämpfe des Raiders. Ein Ersatz mit gelber Ecke wirkt schwächer als das Beste seiner Spezialisierung. Tränke ohne Wertung, nur über alle Kämpfe.</p>`
-        : "";
-    const body = `<div class="fa${grid ? " wide" : ""}">
+    const body = `<div class="fa">
 <header class="fa-head">
 <div><h1>${esc(raidName(report))}</h1><p class="meta">${headLine(report, state.fights, all.length)}</p></div>
 <div class="acts">${wcl}<button type="button" class="btn btn-ghost btn-sm" data-copy>Link kopieren</button></div>
 </header>
-<form class="pick" method="get">${state.fights.length ? fightSelect(state.fights, state) : ""}${roles.length > 1 ? roleSelect(roles, state) : ""}${state.bereich ? `<input type="hidden" name="bereich" value="${esc(state.bereich)}">` : ""}${state.darstellung ? `<input type="hidden" name="darstellung" value="${esc(state.darstellung)}">` : ""}<noscript><button class="btn btn-sm" type="submit">Zeigen</button></noscript>${open === "vorbereitung" ? viewSwitch(state) : ""}</form>
+<form class="pick" method="get">${state.fights.length ? fightSelect(state.fights, state) : ""}${roles.length > 1 ? roleSelect(roles, state) : ""}${state.bereich ? `<input type="hidden" name="bereich" value="${esc(state.bereich)}">` : ""}<noscript><button class="btn btn-sm" type="submit">Zeigen</button></noscript></form>
 ${tabs(state, open)}
-${grid ? table : `<div class="scroll">${table}</div>`}
-${legend}
+${list}
 <p class="note"><a class="mlink" href="/r/${esc(report.id)}?ansicht=klassisch">Klassische Ansicht mit Empfehlungen</a></p>
 </div>`;
     return shellPage(report.title ? `Log-Check: ${report.title}` : "Log-Check", {
