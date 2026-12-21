@@ -9,7 +9,7 @@ import { Link } from "react-router-dom";
 import type { BisSpec, CouncilLootItem } from "../../api";
 import { Badge, Expand, RichTip, WowIcon } from "../../components/ui";
 import { classColorProps } from "../../components/character/ClassSpec";
-import { ReasonBadge } from "../../components/loot/LootBadges";
+import { ItemIcon, ReasonBadge } from "../../components/loot/LootBadges";
 import { tParts, useT } from "../../i18n";
 import { fmtMs } from "../../lib/format";
 import { itemQualityProps } from "../../lib/wow/itemQuality";
@@ -23,13 +23,16 @@ import { useWowheadPath } from "../../lib/settings/versionLinks";
  * same identity in the list, the dialog and the drop check. With `to` the name
  * is a link (into the raider's details).
  */
-export function RaiderIdent({ name, classColor, specIconUrl, className, sub, size = 34, to, big = false }: {
+export function RaiderIdent({ name, classColor, specIconUrl, className, sub, tip, tipSub, size = 34, to, big = false }: {
     name: string;
     classColor: string;
     specIconUrl?: string;
     /** The WoW class ("Warlock"), for the class icon when no spec icon is known. */
     className?: string;
     sub?: ReactNode;
+    /** The spec in words, for a dense row where the icon stands alone. */
+    tip?: string;
+    tipSub?: string;
     size?: number;
     to?: string;
     big?: boolean;
@@ -39,7 +42,7 @@ export function RaiderIdent({ name, classColor, specIconUrl, className, sub, siz
         ? <Link to={to} className={`lc-id-name ${colored.className || ""}`} style={colored.style}>{name}</Link>
         : <span className={`lc-id-name ${colored.className || ""}`} style={colored.style}>{name}</span>;
     return (
-        <span className={`lc-id${big ? " big" : ""}`}>
+        <span className={`lc-id${big ? " big" : ""}`} data-tip={tip} data-tip-sub={tip ? tipSub : undefined}>
             <span className="lc-id-tile" style={{ "--cc": classColor || "var(--muted)", "--lc-tile": `${size}px`, "--lc-tile-img": `${Math.round(size * 0.7)}px` } as CSSProperties}>
                 {specIconUrl
                     ? <img className="lc-id-spec" src={specIconUrl} alt="" loading="lazy" />
@@ -146,6 +149,8 @@ export function BisSpecs({ specs }: { specs: BisSpec[] }) {
 // How many awards the loot tooltip shows. A peek, not the full history — the
 // raider's details carry the complete list.
 const TIP_ITEMS = 6;
+// How many of them stand in the row as icons; the rest is "+n".
+const ROW_ITEMS = 4;
 
 /**
  * What one award counts as (#668): its loot points, with the class in the
@@ -164,8 +169,10 @@ export function WeightChip({ item }: { item: CouncilLootItem }) {
 }
 
 /**
- * A loot count, with the newest items behind it in the tooltip. `total` is the
- * real count; off-spec rolls, shards and bank items are named, never counted.
+ * The loot a raider got: the newest pieces as icons in their quality frame,
+ * "+n" for the rest. The count, the loot points and every piece with its reason
+ * and date are the tooltip. `total` is the real count; off-spec rolls, shards
+ * and bank items are named there, never counted.
  */
 export function LootCount({ items, total, other = 0, points }: { items: CouncilLootItem[]; total: number; other?: number; points?: number }) {
     const t = useT();
@@ -176,17 +183,18 @@ export function LootCount({ items, total, other = 0, points }: { items: CouncilL
     }
     const shown = items.slice(0, TIP_ITEMS);
     const weighed = points !== undefined;
+    const icons = items.slice(0, Math.min(ROW_ITEMS, total));
     return (
         <RichTip
             className="lc-rtip"
             width={480}
             label={weighed ? lootLabel(t, total, points) : t("lootcouncil.word.itemCount", { count: total })}
-            trigger={weighed ? (
-                <span className="lc-lootn">
-                    <span className="lc-num">{total}</span>
-                    <small>{t("lootcouncil.items.points", { count: points, points: fmtPoints(points) })}</small>
+            trigger={(
+                <span className="lc-looticons">
+                    {icons.map((item, i) => <ItemIcon key={`${item.itemId}-${item.awardedAt}-${i}`} url={item.itemIconUrl} quality={item.itemQuality} />)}
+                    {total > icons.length ? <span className="lc-num">{icons.length ? `+${total - icons.length}` : total}</span> : null}
                 </span>
-            ) : <span className="lc-num">{total}</span>}
+            )}
         >
             <b>{weighed ? lootLabel(t, total, points) : t("lootcouncil.items.recent")}</b>
             <span className="lc-loot-list">

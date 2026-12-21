@@ -56,7 +56,6 @@
         "need": "Bedarf",
         "last": "Zuletzt",
         "items": "Items",
-        "days": "Tage",
         "daysUnit": "Tage",
         "replaces": "Ersetzt",
         "never": "nie",
@@ -180,10 +179,11 @@
         "emptyRoster": "Im Roster {name} steht niemand, den der Council mit diesen Filtern zeigt. Fehlt jemand, steht er vielleicht auf Ersatz oder Pause, oder der Council kennt seine Spec noch nicht."
     },
     "list": {
-        "characterTipSub": "Spec-Icon, Name und Spec.",
+        "characterTipSub": "Spec-Icon und Name – die Spec steht im Tooltip.",
         "needTipSub": "Wartezeit, Loot-Anteil und BiS-Lücke, gewichtet 50 / 40 / 10. Wer am längsten nichts bekommen hat, steht oben.",
         "lastTipSub": "Seit dem letzten Item.",
-        "lootTipSub": "Im aktuellen Content-Filter — die letzten stehen im Tooltip.",
+        "specAssumedSub": "Aus der Klasse angenommen.",
+        "lootTipSub": "Die neuesten Items im aktuellen Content-Filter – Anzahl, Punkte, Grund und Datum stehen im Tooltip.",
         "bisTipSub": "Getragene Teile der BiS-Liste.",
         "dpsTipSub": "Simuliert mit WoWSims — leer, solange nicht gerechnet wurde.",
         "hints": "Hinweise",
@@ -211,7 +211,7 @@
         "bisBorrowed": "Liste von {from} (für diese Spec gibt es keine eigene).",
         "bisOlder": "Neueste verfügbare Liste: {tier}.",
         "bisTip": "BiS {owned} von {total}",
-        "bisBar": "BiS {owned} von {total}",
+        "bisBar": "{owned} von {total}",
         "lastItem": "Letztes Item",
         "ago": {
             "one": "vor {count} Tag",
@@ -392,7 +392,6 @@
         "bisGapNone": "BiS-Lücke · keine Liste",
         "score": "Bedarf {score} von 100",
         "weighted": "Gewichtet {drought} / {share} / {need} / {tenure}: Wartezeit, Loot-Anteil, BiS-Lücke, Zugehörigkeit.",
-        "bar": "Bedarf {score}",
         "waitCounted": {
             "one": "Wartezeit · {count} Tag, zählt wie {counted}",
             "other": "Wartezeit · {count} Tage, zählt wie {counted}"
@@ -562,7 +561,6 @@
         "itemsTipSub": "Im Content-Filter · insgesamt. Offspec, Entzaubern und Bank zählen nicht.",
         "itemsSub": "im Filter · {total} gesamt",
         "dpsTipSub": "Simuliert mit WoWSims, gleicher Seed für alle.",
-        "noSim": "keine Simulation",
         "sections": "Abschnitte",
         "section": {
             "gear": "Gear",

@@ -2,9 +2,12 @@
 // the raider's block at once (the gear band with sixteen icons, the source
 // pill, the log panel, the export) lives in the raider's details now; the line
 // keeps what a council compares down the list: need, wait, loot, BiS, DPS, and
-// a few badges for what makes a raider's numbers special.
+// a few marks for what makes a raider's numbers special. What an icon already
+// says is not written beside it (the spec, the loot), and a column nobody in the
+// list has a value for is left out (BiS without lists, DPS without a sim).
+import type { CSSProperties, MouseEvent } from "react";
 import type { CouncilRaider, SimResult } from "../../../api";
-import { Badge, Bar, Button } from "../../../components/ui";
+import { Badge, Bar, IconButton } from "../../../components/ui";
 import { ChevronRightIcon } from "../../../components/ui/icons/icons";
 import { SortLabel, ariaSort } from "../../../components/ui/table/SortTh";
 import { tParts, useT } from "../../../i18n";
@@ -57,9 +60,9 @@ export function RaiderHints({ raider }: { raider: CouncilRaider }) {
         out.push(<Badge key="nogear" tip={t("lootcouncil.candidates.noGearTip")} tipSub={t("lootcouncil.list.noGearTipSub")}>{t("lootcouncil.candidates.noGear")}</Badge>);
     } else {
         if (g.source === "armory") {
-            out.push(<Badge key="src" tone="accent" icon="armory" tip={t("lootcouncil.list.armoryTip")} tipSub={t("lootcouncil.list.armoryTipSub", { date: fmtMs(g.armoryAt, true) })}>Armory</Badge>);
+            out.push(<Badge key="src" tone="accent" icon="armory" tip={t("lootcouncil.list.armoryTip")} tipSub={t("lootcouncil.list.armoryTipSub", { date: fmtMs(g.armoryAt, true) })}><span className="sr-only">Armory</span></Badge>);
         } else if (g.source === "wcl") {
-            out.push(<Badge key="src" tone="accent" icon="warcraftLogs" tip={t("lootcouncil.list.logTip")} tipSub={t("lootcouncil.list.logTipSub", { title: t("common.quoted", { text: g.reportTitle }), date: fmtMs(g.wclAt, true) })}>Log</Badge>);
+            out.push(<Badge key="src" tone="accent" icon="warcraftLogs" tip={t("lootcouncil.list.logTip")} tipSub={t("lootcouncil.list.logTipSub", { title: t("common.quoted", { text: g.reportTitle }), date: fmtMs(g.wclAt, true) })}><span className="sr-only">Log</span></Badge>);
         }
         if (g.pvpGear) {
             out.push(<Badge key="pvp" tone="bad" tip={t("lootcouncil.gear.pvpGear")} tipSub={t("lootcouncil.list.pvpTipSub")}>{t("lootcouncil.gear.pvpGear")}</Badge>);
@@ -70,7 +73,7 @@ export function RaiderHints({ raider }: { raider: CouncilRaider }) {
         }
         const { noench } = gearCounts(g.items);
         if (noench) {
-            out.push(<Badge key="noench" tone="mid" tip={t("lootcouncil.gear.noEnchTip")} tipSub={t("lootcouncil.list.noEnchTipSub", { count: noench })}>{tParts("lootcouncil.gear.noEnchCount", { count: noench })}</Badge>);
+            out.push(<Badge key="noench" tone="mid" icon="trade_engraving" tip={t("lootcouncil.gear.noEnchTip")} tipSub={t("lootcouncil.list.noEnchTipSub", { count: noench })}>{noench}<span className="sr-only"> {t("lootcouncil.gear.noEnchTip")}</span></Badge>);
         }
         if (g.situational) {
             out.push(<Badge key="sit" tone="mid" tip={t("lootcouncil.list.sitTip")} tipSub={t("lootcouncil.list.sitTipSub", { count: g.situational })}>{tParts("lootcouncil.gear.situationalCount", { count: g.situational })}</Badge>);
@@ -111,6 +114,14 @@ export function BisBar({ raider }: { raider: CouncilRaider }) {
     );
 }
 
+/** The list's columns; BiS only while somebody has a list, DPS once somebody was simulated. */
+function listColumns(hasBis: boolean, hasDps: boolean): string {
+    return [
+        "28px", "minmax(170px, 1.2fr)", "140px", "112px", "minmax(150px, 1fr)",
+        ...(hasBis ? ["136px"] : []), ...(hasDps ? ["64px"] : []), "minmax(110px, .8fr)", "auto",
+    ].join(" ");
+}
+
 export default function RosterList({ rows, sim, sort, openKey, onOpen }: {
     /** The roster in display order; the rank is the position. */
     rows: CouncilRaider[];
@@ -121,45 +132,55 @@ export default function RosterList({ rows, sim, sort, openKey, onOpen }: {
     onOpen: (character: string) => void;
 }) {
     const t = useT();
+    const hasBis = rows.some((r) => r.bis.total > 0);
+    const hasDps = !!sim && rows.some((r) => sim[r.key]);
+    // The whole row opens the details; its links and the button keep their own click.
+    const openRow = (e: MouseEvent, character: string) => {
+        if (!(e.target as HTMLElement).closest("a, button")) onOpen(character);
+    };
     return (
-        <div className="lc-list" role="table" aria-label={t("lootcouncil.word.raider")}>
+        <div className="lc-list" role="table" aria-label={t("lootcouncil.word.raider")} style={{ "--lc-cols": listColumns(hasBis, hasDps) } as CSSProperties}>
             <div className="lc-lrow lc-lhead" role="row">
                 <span role="columnheader">#</span>
                 <Head sortKey="character" label={t("lootcouncil.word.raider")} tipSub={t("lootcouncil.list.characterTipSub")} sort={sort} />
                 <Head sortKey="need" label={t("lootcouncil.word.need")} tipSub={t("lootcouncil.list.needTipSub")} sort={sort} />
                 <Head sortKey="last" label={t("lootcouncil.list.lastItem")} tipSub={t("lootcouncil.list.lastTipSub")} sort={sort} />
                 <Head sortKey="loot" label={t("lootcouncil.word.items")} tipSub={t("lootcouncil.list.lootTipSub")} sort={sort} />
-                <Head sortKey="bis" label="BiS" tipSub={t("lootcouncil.list.bisTipSub")} sort={sort} />
-                <Head sortKey="dps" label="DPS" tipSub={t("lootcouncil.list.dpsTipSub")} sort={sort} />
+                {hasBis ? <Head sortKey="bis" label="BiS" tipSub={t("lootcouncil.list.bisTipSub")} sort={sort} /> : null}
+                {hasDps ? <Head sortKey="dps" label="DPS" tipSub={t("lootcouncil.list.dpsTipSub")} sort={sort} /> : null}
                 <span role="columnheader">{t("lootcouncil.list.hints")}</span>
                 <span role="columnheader" aria-label={t("lootcouncil.list.action")} />
             </div>
             {rows.map((r, i) => (
-                <div key={r.key} className={`lc-lrow${r.key === openKey ? " open" : ""}`} role="row">
+                <div key={r.key} className={`lc-lrow lc-lrow-click${r.key === openKey ? " open" : ""}`} role="row" onClick={(e) => openRow(e, r.character)}>
                     <span className={`lc-rank${i === 0 ? " top" : ""}`}>{i + 1}</span>
                     <RaiderIdent
                         name={r.character}
                         classColor={r.classColor}
                         specIconUrl={r.specIconUrl}
                         className={r.className}
-                        sub={`${r.specLabel}${r.className ? ` · ${r.className}` : ""}${r.specAssumed ? " *" : ""}`}
+                        tip={r.specLabel}
+                        tipSub={r.specAssumed ? t("lootcouncil.list.specAssumedSub") : undefined}
+                        size={30}
                         to={raiderHref(r.character)}
                     />
-                    <NeedBar subject={needSubject(r)} />
+                    <NeedBar subject={needSubject(r)} width={132} />
                     <span
-                        className="lc-num"
+                        className={r.lastAwardAt ? "lc-ago" : "lc-ago lc-muted"}
                         data-tip={r.lastAwardAt ? t("lootcouncil.waited.lastAward", { date: fmtMs(r.lastAwardAt, false) }) : waitedTip(null)}
                     >
                         {r.lastAwardAt ? t("lootcouncil.list.ago", { count: r.daysSinceLoot ?? 0 }) : t("lootcouncil.word.never")}
                     </span>
                     <LootCount items={r.items} total={r.lootCount} other={r.otherCount} points={r.lootPoints} />
-                    <BisBar raider={r} />
-                    <DpsCell raider={r} sim={sim} />
+                    {hasBis ? <BisBar raider={r} /> : null}
+                    {hasDps ? <DpsCell raider={r} sim={sim} /> : null}
                     <RaiderHints raider={r} />
                     <span className="lc-lrow-act">
-                        <Button variant="ghost" size="sm" onClick={() => onOpen(r.character)} aria-label={t("lootcouncil.list.detailsAria", { character: r.character })}>
-                            {t("lootcouncil.list.details")} <ChevronRightIcon />
-                        </Button>
+                        <IconButton
+                            icon={<ChevronRightIcon />} size="sm" tip={t("lootcouncil.list.details")}
+                            aria-label={t("lootcouncil.list.detailsAria", { character: r.character })}
+                            onClick={() => onOpen(r.character)}
+                        />
                     </span>
                 </div>
             ))}

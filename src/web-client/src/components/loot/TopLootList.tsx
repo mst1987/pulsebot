@@ -2,9 +2,10 @@
 // the same name render it identically, the tab just feeds it a filtered page
 // instead of the newest five (see web/lootAwards.js on the server).
 //
-// One row per award: the item icon in its quality frame, the name, one grey
-// line "Boss · Datum", and the winner with class icon, class colour and the
-// award reason. The whole row leads to that raid's loot: the link is an overlay
+// One row per award, two lines on both sides: the item icon in its quality
+// frame, the name over "Boss · Datum", and right of it the winner (class icon,
+// class colour) over the award reason as a coloured word. Both sides shrink and
+// cut with "…", so a long Forever name never pushes the reason out of the card. The whole row leads to that raid's loot: the link is an overlay
 // stretched across the row (.toploot-hit) instead of a wrapper, so the item link
 // and the character link stay real links inside it instead of nested anchors.
 // Who won it in which spec, and what they answered in the loot addon, is the
@@ -74,7 +75,7 @@ export default function TopLootList({ items }: { items: TopLootAward[] }) {
                                 {it.className && <WowIcon name={classIcon(it.className)} size={18} />}
                                 <CharacterLink character={it.character} classColor={it.classColor} />
                             </span>
-                            <LootResponseBadge response={it.response} offspec={it.offspec} reasonLabel={it.reasonLabel} reasonTone={it.reasonTone} />
+                            <LootResponseBadge plain response={it.response} offspec={it.offspec} reasonLabel={it.reasonLabel} reasonTone={it.reasonTone} />
                         </span>
                     </li>
                 );

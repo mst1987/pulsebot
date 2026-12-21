@@ -46,17 +46,22 @@ function sortValue(it: LootItem, key: SortKey): string | number {
 // that wording belongs to, and that picks the colour (utils/lootReasons.js).
 // Shared with the Charaktere tab's Items hover and the raid-detail loot tab, so
 // a response reads the same everywhere.
-export function LootResponseBadge({ response, offspec, reasonLabel, reasonTone }: {
+export function LootResponseBadge({ response, offspec, reasonLabel, reasonTone, plain = false }: {
     response?: string;
     offspec?: boolean;
     reasonLabel?: string;
     reasonTone?: string;
+    /** Only the coloured word, no box — for a second line under a name. */
+    plain?: boolean;
 }) {
-    const label = response || reasonLabel || (offspec ? "Off Spec" : "Main Spec");
+    // RCLootcouncil writes "Button5" for an answer without a name: the bucket says more.
+    const unnamed = !!reasonLabel && /^button\s*\d+$/i.test(response || "");
+    const label = (unnamed ? "" : response) || reasonLabel || (offspec ? "Off Spec" : "Main Spec");
+    const other = unnamed ? response : reasonLabel;
     return (
         <span
-            className={reasonToneClass(reasonTone)}
-            data-tip={reasonLabel && reasonLabel !== label ? reasonLabel : undefined}
+            className={`${reasonToneClass(reasonTone)}${plain ? " plain" : ""}`}
+            data-tip={other && other !== label ? other : undefined}
         >
             {label}
         </span>

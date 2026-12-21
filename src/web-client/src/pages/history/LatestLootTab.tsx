@@ -150,13 +150,19 @@ export function LatestLootTab({ categories, lead }: { categories: Category[]; le
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {data.items.map((it) => {
+                                    {data.items.map((it, i) => {
+                                        // By date the awards of one raid night stand together: the night is
+                                        // named on its first row only, a line sets the next one apart.
+                                        const prev = i > 0 ? data.items[i - 1] : null;
+                                        const sameNight = sort === "date" && !!prev && prev.eventId === it.eventId
+                                            && prev.contentId === it.contentId && awardDate(prev.awardedAt) === awardDate(it.awardedAt);
+                                        const nightStart = sort === "date" && !!prev && !sameNight;
                                         const name = it.itemName || t("dashboard.topLoot.item", { id: it.itemId });
                                         const raid = contentLabel.get(it.contentId) || it.eventLabel || "";
                                         const who = [it.spec, it.className].filter(Boolean).join(" ");
                                         return (
-                                            <tr key={`${it.eventId}-${it.itemId}-${it.character}-${it.awardedAt}`}>
-                                                <td className="hl-when">{awardDate(it.awardedAt)}</td>
+                                            <tr key={`${it.eventId}-${it.itemId}-${it.character}-${it.awardedAt}`} className={nightStart ? "hl-night" : undefined}>
+                                                <td className="hl-when">{sameNight ? <span className="sr-only">{awardDate(it.awardedAt)}</span> : awardDate(it.awardedAt)}</td>
                                                 <td>
                                                     <div className="hl-item">
                                                         {it.itemIconUrl
@@ -179,12 +185,13 @@ export function LatestLootTab({ categories, lead }: { categories: Category[]; le
                                                 <td><LootResponseBadge response={it.response} offspec={it.offspec} reasonLabel={it.reasonLabel} reasonTone={it.reasonTone} /></td>
                                                 <td>
                                                     <Link
-                                                        className="hl-raidlink"
+                                                        className={`hl-raidlink${sameNight ? " is-same" : ""}`}
+                                                        data-tip={sameNight ? raid || t("history.shared.raidUnknown") : undefined}
                                                         to={it.eventId ? `/history/event?event=${encodeURIComponent(it.eventId)}` : "/history"}
                                                         aria-label={it.eventLabel ? t("dashboard.topLoot.openLoot", { event: it.eventLabel }) : t("dashboard.topLoot.openLootThis")}
                                                     >
                                                         <WowIcon name={contentIcon(it.contentId)} size={20} />
-                                                        {raid || t("history.shared.raidUnknown")}
+                                                        <span className={sameNight ? "sr-only" : undefined}>{raid || t("history.shared.raidUnknown")}</span>
                                                     </Link>
                                                 </td>
                                             </tr>

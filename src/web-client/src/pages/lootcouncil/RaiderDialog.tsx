@@ -7,7 +7,7 @@
 // A local dialog rather than the shared <Modal>: its head carries the raider's
 // name in class colour and the role switch, which the shared head (a string
 // title) has no place for. Same `.dlg` classes, same native <dialog> behaviour.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import type { CouncilExport, CouncilLog, CouncilRaider, CouncilRole, SimResult, WornItem } from "../../api";
 import { Badge, Button, IconButton, Modal, PartHead, Segment, WowIcon, buttonClass } from "../../components/ui";
@@ -252,7 +252,7 @@ export default function RaiderDialog({
                         big
                         sub={<span className="kicker">{tParts("lootcouncil.dialog.kicker", { rank, total })}</span>}
                     />
-                    <span className="lc-dlg-spec">{r.specLabel}{r.className ? ` ${r.className}` : ""}</span>
+                    <span className="lc-dlg-spec">{r.specLabel}</span>
                     <StatusBadge status={r.status} />
                     <span className="lc-grow" />
                     {canWrite && r.roleOptions.length > 1 ? (
@@ -275,7 +275,7 @@ export default function RaiderDialog({
                 </div>
 
                 <div className="dlg-body lc-dlg-body">
-                    <div className="lc-stats">
+                    <div className="lc-stats" style={{ "--lc-stats": 4 + (r.bis.total ? 1 : 0) + (r.simSupported ? 1 : 0) } as CSSProperties}>
                         <div className="lc-stat2">
                             <span className="lc-th tipped" data-tip={t("lootcouncil.word.need")} data-tip-sub={t("lootcouncil.dialog.needTipSub")}>{t("lootcouncil.word.need")}</span>
                             <NeedBar width={118} subject={needSubject(r)} />
@@ -301,16 +301,21 @@ export default function RaiderDialog({
                                 {r.joinedAt ? <>{r.tenureDays} <small>{t("lootcouncil.word.daysUnit")}</small></> : <small>{t("lootcouncil.dialog.tenureUnknown")}</small>}
                             </span>
                         </div>
-                        <div className="lc-stat2">
-                            <span className="lc-th">BiS</span>
-                            <span className="lc-stat2-v">{r.bis.total ? <>{r.bis.owned}<small>/{r.bis.total}</small></> : <small>{t("lootcouncil.word.noList")}</small>}</span>
-                        </div>
-                        <div className="lc-stat2">
-                            <span className="lc-th tipped" data-tip="DPS" data-tip-sub={t("lootcouncil.dialog.dpsTipSub")}>DPS</span>
-                            <span className="lc-stat2-v">
-                                {entry && entry.baseline !== null ? <>{Math.round(entry.baseline)} <small>WoWSims</small></> : <small>{r.simSupported ? t("lootcouncil.sim.notSimulated") : t("lootcouncil.dialog.noSim")}</small>}
-                            </span>
-                        </div>
+                        {/* a field without a list or a sim behind it would only say so */}
+                        {r.bis.total ? (
+                            <div className="lc-stat2">
+                                <span className="lc-th">BiS</span>
+                                <span className="lc-stat2-v">{r.bis.owned}<small>/{r.bis.total}</small></span>
+                            </div>
+                        ) : null}
+                        {r.simSupported ? (
+                            <div className="lc-stat2">
+                                <span className="lc-th tipped" data-tip="DPS" data-tip-sub={t("lootcouncil.dialog.dpsTipSub")}>DPS</span>
+                                <span className="lc-stat2-v">
+                                    {entry && entry.baseline !== null ? <>{Math.round(entry.baseline)} <small>WoWSims</small></> : <small>{t("lootcouncil.sim.notSimulated")}</small>}
+                                </span>
+                            </div>
+                        ) : null}
                     </div>
 
                     <div className="lc-secs" role="tablist" aria-label={t("lootcouncil.dialog.sections")}>

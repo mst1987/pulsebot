@@ -56,7 +56,6 @@
         "need": "Need",
         "last": "Last",
         "items": "Items",
-        "days": "Days",
         "daysUnit": "days",
         "replaces": "Replaces",
         "never": "never",
@@ -180,10 +179,11 @@
         "emptyRoster": "Nobody in the roster {name} matches these filters. If someone is missing, they may be on the bench or on pause, or the council does not know their spec yet."
     },
     "list": {
-        "characterTipSub": "Spec icon, name and spec.",
+        "characterTipSub": "Spec icon and name – the spec is in the tooltip.",
         "needTipSub": "Waiting time, loot share and BiS gap, weighted 50 / 40 / 10. Whoever has gone longest without anything is at the top.",
         "lastTipSub": "Since the last item.",
-        "lootTipSub": "In the current content filter — the latest are in the tooltip.",
+        "specAssumedSub": "Assumed from the class.",
+        "lootTipSub": "The newest items in the current content filter – count, points, reason and date are in the tooltip.",
         "bisTipSub": "Worn pieces of the BiS list.",
         "dpsTipSub": "Simulated with WoWSims — empty until calculated.",
         "hints": "Notes",
@@ -211,7 +211,7 @@
         "bisBorrowed": "List of {from} (this spec has none of its own).",
         "bisOlder": "Newest available list: {tier}.",
         "bisTip": "BiS {owned} of {total}",
-        "bisBar": "BiS {owned} of {total}",
+        "bisBar": "{owned} of {total}",
         "lastItem": "Last item",
         "ago": {
             "one": "{count} day ago",
@@ -392,7 +392,6 @@
         "bisGapNone": "BiS gap · no list",
         "score": "Need {score} of 100",
         "weighted": "Weighted {drought} / {share} / {need} / {tenure}: wait, loot share, BiS gap, belonging.",
-        "bar": "Need {score}",
         "waitCounted": {
             "one": "Wait · {count} day, counts as {counted}",
             "other": "Wait · {count} days, counts as {counted}"
@@ -562,7 +561,6 @@
         "itemsTipSub": "In the content filter · in total. Off-spec, disenchant and bank do not count.",
         "itemsSub": "in filter · {total} total",
         "dpsTipSub": "Simulated with WoWSims, same seed for everyone.",
-        "noSim": "no simulation",
         "sections": "Sections",
         "section": {
             "gear": "Gear",

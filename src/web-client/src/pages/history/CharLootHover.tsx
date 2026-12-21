@@ -10,20 +10,35 @@ import { fmtMs } from "../../lib/format";
 import { itemQualityProps } from "../../lib/wow/itemQuality";
 import { HoverPanel } from "../../components/ui/overlay/HoverPanel";
 import { LootResponseBadge } from "../../components/loot/LootTable";
+import { ItemIcon } from "../../components/loot/LootBadges";
 import { useT } from "../../i18n";
 
-export function CharLootHover({ items, count, categoryNameById, showCategory }: {
+// How many pieces stand in the row as icons; the rest is "+n".
+const ROW_ICONS = 6;
+
+export function CharLootHover({ items, count, categoryNameById, showCategory, icons = false }: {
     items: CharLootPreview[];
     count: number;
     categoryNameById: Map<string, string>;
     /** Only shown for characters raiding under more than one category, where
      *  the count alone wouldn't say which raid a piece came from. */
     showCategory: boolean;
+    /** The newest pieces as icons after the count, instead of the count alone. */
+    icons?: boolean;
 }) {
     const t = useT();
     if (!items.length) return <>{count}</>;
     return (
-        <HoverPanel trigger={count} head={t("history.shared.itemCount", { count: items.length })}>
+        <HoverPanel
+            trigger={icons ? (
+                <span className="hl-looticons">
+                    <b>{count}</b>
+                    {items.slice(0, ROW_ICONS).map((it, i) => <ItemIcon key={`${it.itemId}-${it.awardedAt}-${i}`} url={it.itemIconUrl} quality={it.itemQuality} />)}
+                    {items.length > ROW_ICONS && <small>+{items.length - ROW_ICONS}</small>}
+                </span>
+            ) : count}
+            className={icons ? "hl-looticons-btn" : undefined}
+            head={t("history.shared.itemCount", { count: items.length })}>
             {items.map((it, i) => (
                 <div className="loot-pop-row" key={`${it.itemId}-${it.awardedAt}-${i}`}>
                     {it.itemIconUrl

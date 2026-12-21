@@ -67,6 +67,17 @@ describe("Latest-Loot list", () => {
         expect(tip).toHaveAttribute("data-tip-sub", t("dashboard.topLoot.noResponse"));
     });
 
+    it("writes the reason as a plain coloured word, without a box that could stick out of the card", () => {
+        const { container } = show([award({ response: "Mainspec/Need", reasonTone: "mainspec" })]);
+        expect(container.querySelector(".toploot-who .rbadge.plain")).toHaveTextContent("Mainspec/Need");
+    });
+
+    it("names the reason instead of an unnamed addon button", () => {
+        show([award({ response: "Button5", reasonLabel: "Sonstiges", reasonTone: "other" })]);
+        expect(screen.getByText("Sonstiges")).toBeInTheDocument();
+        expect(screen.queryByText("Button5")).not.toBeInTheDocument();
+    });
+
     it("leads the whole row to that raid's loot and keeps the item and character links", () => {
         const { container } = show([award({ eventId: "14 00" })]);
         expect(screen.getByRole("link", { name: t("dashboard.topLoot.openLoot", { event: "Black Temple" }) }))

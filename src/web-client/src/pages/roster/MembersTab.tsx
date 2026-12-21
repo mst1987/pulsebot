@@ -2,11 +2,12 @@
 // filtered by the square status fields, the role and a search, sorted by the
 // column heads within each group. A name opens the member drawer for everyone
 // (read only without the right to manage); a manager gets "Bearbeiten" per row
-// and "Rolle geben" where the Discord role is missing.
+// and "Rolle geben" where the Discord role is missing. The normal case is an
+// icon (role, "hat die Rolle"), only what is off is written out.
 import { useMemo } from "react";
 import type { RosterDetail, RosterMember, RosterStatus } from "../../api";
 import { useT } from "../../i18n";
-import { Button, Segment } from "../../components/ui";
+import { Button, IconButton, Segment, WowIcon } from "../../components/ui";
 import { SortTh } from "../../components/ui/table/SortTh";
 import { AlertIcon, CheckIcon, EditIcon, SearchIcon } from "../../components/ui/icons/icons";
 import { AttendanceBar, RoleBadge } from "../../components/roster/RosterCommon";
@@ -33,7 +34,7 @@ type RowActions = {
 /** Whether the person holds the roster's Discord role; a manager can give a missing one right here. */
 function DiscordRoleCell({ member, hasRoles, actions }: { member: RosterMember; hasRoles: boolean; actions: RowActions }) {
     const t = useT();
-    if (member.hasRole === true) return <span className="rn-ok"><CheckIcon />{t("roster.detail.hasRole")}</span>;
+    if (member.hasRole === true) return <span className="rn-ok" data-tip={t("roster.detail.hasRole")}><CheckIcon /><span className="sr-only">{t("roster.detail.hasRole")}</span></span>;
     if (member.hasRole === false && member.onServer === false) {
         return <span className="rn-warn" data-tip={t("roster.detail.notOnServer")} data-tip-sub={t("roster.detail.notOnServerSub")}><AlertIcon />{t("roster.detail.notOnServer")}</span>;
     }
@@ -81,18 +82,22 @@ function MemberRow({ member, data, actions }: { member: RosterMember; data: Rost
                     {!member.chars.length && !member.planned && <span className="rn-warn"><AlertIcon />{t("roster.detail.noChar")}</span>}
                 </div>
             </td>
-            <td><RoleBadge role={member.role} /></td>
+            <td>
+                {member.role
+                    ? <span className="rn-role-ico" data-tip={roleLabel(member.role)}><WowIcon name={ROLE_ICONS[member.role]} size={22} /><span className="sr-only">{roleLabel(member.role)}</span></span>
+                    : <RoleBadge role={member.role} />}
+            </td>
             <td><DiscordRoleCell member={member} hasRoles={!!data.roster.discordRoles.length} actions={actions} /></td>
             <td><AttendanceBar attendance={member.attendance ?? undefined} categoryName={data.roster.categoryName || data.roster.name} /></td>
             <td>
-                {since && <span className="rn-sub">{t("roster.detail.sinceDate", { date: since })}</span>}
+                {since && <span className="rn-sub">{since}</span>}
                 {member.status === "trial" && member.trialUntil && (
                     <span className="rn-sub rn-until">{t("roster.detail.trialUntil", { date: formatDate(Date.parse(member.trialUntil)) })}</span>
                 )}
             </td>
             {actions.canManage && (
                 <td className="rn-act-cell">
-                    <Button size="sm" variant="ghost" icon={<EditIcon />} onClick={() => actions.onOpen(member.userId)}>{t("roster.detail.edit")}</Button>
+                    <IconButton size="sm" icon={<EditIcon />} tip={t("roster.detail.edit")} onClick={() => actions.onOpen(member.userId)} />
                 </td>
             )}
         </tr>

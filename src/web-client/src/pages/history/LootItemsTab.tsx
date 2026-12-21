@@ -7,7 +7,7 @@
 // nothing but that id — filters exactly like an RCLootcouncil one, and by raid
 // category (Mainraid, Twinkraid, …) like the Gründe view. What was only ever
 // sharded is out of the table by default (see DISENCHANT).
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { Category, LootAward, LootCatalogItem, LootContent, LootReason, LootTier } from "../../api";
 import { itemQualityProps } from "../../lib/wow/itemQuality";
 import { contentName } from "../../lib/wow/wowNames";
@@ -15,7 +15,6 @@ import { usePersistedState } from "../../lib/ui/persistedState";
 import { sortRows, type Dir } from "../../lib/ui/tableSort";
 import { SortLabel, ariaSort } from "../../components/ui/table/SortTh";
 import Badge from "../../components/ui/Badge";
-import Bar from "../../components/ui/table/Bar";
 import WowIcon from "../../components/ui/icons/WowIcon";
 import { IconButton } from "../../components/ui/Button";
 import { ChevronRightIcon } from "../../components/ui/icons/icons";
@@ -258,9 +257,8 @@ export function LootItemsTab({ items, contents, tiers, reasons, categories, unkn
                                 <SortLabel sortKey="item" label={t("history.shared.colItem")} sort={sort} dir={dir} onSort={onSort} tip={t("history.shared.colItem")} tipSub={t("history.items.itemSub")} />
                             </span>
                             <span role="columnheader" aria-sort={ariaSort("count", sort, dir)} className="hl-col-opt">
-                                <SortLabel sortKey="count" label={t("history.page.view.awards")} sort={sort} dir={dir} onSort={onSort} tip={t("history.page.view.awards")} tipSub={t("history.items.awardsSub")} />
+                                <SortLabel sortKey="count" label={t("history.page.view.awards")} sort={sort} dir={dir} onSort={onSort} tip={t("history.page.view.awards")} tipSub={`${t("history.items.awardsSub")} ${t("history.items.reasonsSub")}`} />
                             </span>
-                            <span role="columnheader" className="hl-col-opt tipped" data-tip={t("history.shared.colReasons")} data-tip-sub={t("history.items.reasonsSub")}>{t("history.shared.colReasons")}</span>
                             <span role="columnheader" aria-sort={ariaSort("recipients", sort, dir)} className="hl-col-opt">
                                 <SortLabel sortKey="recipients" label={t("history.items.colRecipients")} sort={sort} dir={dir} onSort={onSort} tip={t("history.items.colRecipients")} tipSub={t("history.items.recipientsSub")} />
                             </span>
@@ -269,6 +267,7 @@ export function LootItemsTab({ items, contents, tiers, reasons, categories, unkn
                         {pageRows.map((it) => {
                             const content = contentById.get(it.contentId);
                             const name = it.itemName || t("history.shared.itemFallback", { id: it.itemId });
+                            const raidName = (content && contentName(content.id, content.label)) || t("history.shared.raidUnknown");
                             const people = recipients(it.awards);
                             const open = () => setOpenItemId(it.itemId);
                             return (
@@ -286,14 +285,19 @@ export function LootItemsTab({ items, contents, tiers, reasons, categories, unkn
                                         <div className="hl-item-text">
                                             <span {...itemQualityProps(it.itemQuality, "hl-item-name")}>{name}</span>
                                             <span className="hl-item-sub">
-                                                <WowIcon name={contentIcon(it.contentId)} size={14} />
-                                                {[it.boss, (content && contentName(content.id, content.label)) || t("history.shared.raidUnknown")].filter(Boolean).join(" · ")}
+                                                {/* the raid is its icon, in words only when no boss is known */}
+                                                <span className="hl-raidico" data-tip={raidName}><WowIcon name={contentIcon(it.contentId)} size={14} /></span>
+                                                {it.boss ? <>{it.boss}<span className="sr-only"> · {raidName}</span></> : raidName}
                                                 {!!it.tokenTier && <Badge tone="accent">Token</Badge>}
                                             </span>
                                         </div>
                                     </div>
-                                    <span className="hl-col-opt"><Bar value={it.count} max={maxCount} label={it.count} /></span>
-                                    <span className="hl-col-opt"><StackBar parts={tallyReasons(it.awards, reasons)} /></span>
+                                    <span className="hl-col-opt hl-awardbar">
+                                        <b>{it.count}</b>
+                                        <span className="hl-awardbar-len" style={{ "--hl-len": `${(it.count / maxCount) * 100}%` } as CSSProperties}>
+                                            <StackBar size="wide" parts={tallyReasons(it.awards, reasons)} />
+                                        </span>
+                                    </span>
                                     <div className="hl-recips hl-col-opt">
                                         {people.slice(0, NAMED_RECIPIENTS).map((a) => (
                                             <RaiderChip key={a.characterKey} character={a.character} classColor={a.classColor} iconUrl={a.iconUrl} />

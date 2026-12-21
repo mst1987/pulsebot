@@ -21,8 +21,9 @@ export type NeedSubject = {
 /**
  * The need score as a bar stacked in the weights the score itself uses (the
  * council's, default 45 / 30 / 10 / 15 — they come with the council answer,
- * needWeights.ts), with the number on it — the bar orders the list, the number
- * lets two raiders be compared out loud. What drives it sits in the tooltip.
+ * needWeights.ts), with the bare number on it: the column head or the label
+ * above says "Bedarf". The bar orders the list, the number lets two raiders be
+ * compared out loud. What drives it sits in the tooltip.
  */
 export function NeedBar({ subject, width = 150 }: { subject: NeedSubject; width?: number }) {
     const t = useT();
@@ -54,7 +55,7 @@ export function NeedBar({ subject, width = 150 }: { subject: NeedSubject; width?
             trigger={
                 <span className="lc-needbar" style={{ "--lc-nb": `${width}px` } as CSSProperties}>
                     {parts.map((s) => <i key={s.cls} className={s.cls} style={{ "--fill": `${s.w}%` } as CSSProperties} />)}
-                    <b>{t("lootcouncil.need.bar", { score })}</b>
+                    <b>{score}</b>
                 </span>
             }
         >
