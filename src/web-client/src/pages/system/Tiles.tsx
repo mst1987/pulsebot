@@ -1,16 +1,15 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { SystemStatus } from "../../api";
 import { useT } from "../../i18n";
 import Segment from "../../components/ui/form/Segment";
-import Expand from "../../components/ui/layout/Expand";
 import {
-    TILE_LIMITS, bytes, millis, num, pct, seriesOf, sparkPath, toneHigh, toneLow, uptime, within,
+    TILE_LIMITS, bytes, millis, num, pct, seriesOf, sparkPath, toneHigh, toneLow, within,
     type FigureTone, type Point, type Range,
 } from "../../lib/system/systemFormat";
 
 // The five tiles: one large figure, a small label, a sparkline of the last
 // hour or 24 hours. What sits behind a figure is its tooltip; the rest of the
-// host's details (cores, load, swap, heap, Node, uptimes) is one fold below.
+// host's details (cores, load, swap, heap, Node, uptimes) is on the "Server" tab.
 
 /** A small inline line chart; decorative (the figure next to it says the value). */
 export function Sparkline({ points, max, floor }: { points: Point[]; max?: number; floor?: number }) {
@@ -110,40 +109,5 @@ export function Tiles({ status, range, onRange }: { status: SystemStatus; range:
                 </Tile>
             </div>
         </section>
-    );
-}
-
-/** The fold with everything else about host and process. */
-export function HostDetails({ status }: { status: SystemStatus }) {
-    const t = useT();
-    const [open, setOpen] = useState(false);
-    const c = status.current;
-    const i = status.info;
-    const rows: [string, string][] = [
-        [t("system.details.cpu"), `${i.cpuModel || "–"} · ${t("system.tiles.cores", { count: i.cores })}`],
-        [t("system.details.load"), i.loadSupported && c ? `${num(c.load1, 2)} · ${num(c.load5, 2)} · ${num(c.load15, 2)}` : t("system.details.na")],
-        [t("system.details.swap"), c && c.swapKnown ? t("system.tiles.swap", { used: bytes(c.swapUsed), total: bytes(c.swapTotal) }) : t("system.details.na")],
-        [t("system.details.rss"), c ? bytes(c.rss) : "–"],
-        [t("system.details.heap"), c ? t("system.details.heapValue", { used: bytes(c.heapUsed), total: bytes(c.heapTotal), external: bytes(c.external) }) : "–"],
-        [t("system.details.loop"), c ? t("system.details.loopValue", { p50: millis(c.loopP50), p99: millis(c.loopP99), max: millis(c.loopMax) }) : "–"],
-        [t("system.details.node"), `${i.nodeVersion} · ${i.platform}`],
-        [t("system.details.runtime"), i.runtime.kind === "pm2" ? t("system.details.pm2", { id: i.runtime.pmId || "?" }) : i.runtime.kind === "docker" ? t("system.meta.docker") : t("system.details.plain")],
-        [t("system.details.processUptime"), uptime(i.processUptime)],
-        [t("system.details.hostUptime"), uptime(i.hostUptime)],
-    ];
-    return (
-        <div className="sy-details">
-            <Expand open={open} onToggle={() => setOpen(!open)} label={t("system.details.toggle")} />
-            {open && (
-                <dl className="sy-dl">
-                    {rows.map(([k, v]) => (
-                        <div key={k} className="sy-dl-row">
-                            <dt className="sy-label">{k}</dt>
-                            <dd>{v}</dd>
-                        </div>
-                    ))}
-                </dl>
-            )}
-        </div>
     );
 }

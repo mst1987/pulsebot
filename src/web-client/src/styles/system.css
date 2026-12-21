@@ -7,6 +7,12 @@
 /* small labels, the page's quiet layer */
 .sy-label { font-size: 12px; color: var(--muted); font-weight: 600; }
 
+/* ---- the tab row (SystemTabs.tsx) ---- */
+.sy-tab-mark { display: inline-flex; color: var(--medium); }
+.sy-tab-mark.sy-bad { color: var(--high); }
+.sy-tab-mark svg { width: 15px; height: 15px; }
+.sy-parts { margin: 0 0 16px; }
+
 /* ---- the verdict ---- */
 .sy-verdict {
     display: flex; gap: 16px; align-items: flex-start;
@@ -48,9 +54,9 @@
 .sy-spark-line { fill: none; stroke: var(--sy-ink); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .sy-spark-area { fill: var(--sy-ink); opacity: .12; stroke: none; }
 
-/* ---- details fold ---- */
-.sy-details { margin: 6px 0 22px; }
-.sy-dl { margin: 10px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 24px; background: var(--panel); border: 1px solid var(--line); padding: 14px 18px; }
+/* ---- the "Server" tab: processes and disk side by side where there is room, the details below ---- */
+.sy-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 0 24px; align-items: start; }
+.sy-dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 24px; background: var(--panel); border: 1px solid var(--line); padding: 14px 18px; }
 .sy-dl-row { min-width: 0; }
 .sy-dl dt { margin: 0 0 2px; }
 .sy-dl dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
@@ -69,12 +75,13 @@
 
 /* process and disk rows: name | bar | figure */
 .sy-rows { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); background: var(--panel); }
-.sy-rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px 16px; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); }
+.sy-rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-auto-flow: column; grid-auto-columns: auto; align-items: center; gap: 8px 16px; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); }
 .sy-rows li:last-child { border-bottom: 0; }
 .sy-rows li.sy-self { background: var(--accent-soft); }
 .sy-row-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
 .sy-row-name code { overflow-wrap: anywhere; }
-.sy-row-fig { font-size: 13px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* one width in every row, so the bars line up */
+.sy-row-fig { min-width: 132px; text-align: right; font-size: 13px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 640px) {
     .sy-verdict { padding: 14px; gap: 12px; }
@@ -88,8 +95,11 @@
     /* the mean (3rd) and the maximum (5th) column give way; p95 says enough on a phone */
     .sy-table th:nth-child(3), .sy-table td:nth-child(3), .sy-table th:nth-child(5), .sy-table td:nth-child(5) { display: none; }
     .sy-table th, .sy-table td { padding: 8px 6px; }
-    .sy-rows li { grid-template-columns: minmax(0, 1fr); }
-    .sy-rows .bar { width: 100%; }
+    /* the bar stays beside the name, a process's memory goes below it */
+    .sy-rows li { grid-template-columns: minmax(0, 1fr) 116px; grid-auto-flow: row; gap: 2px 12px; }
+    .sy-rows .bar { width: 100%; min-width: 0; }
+    .sy-row-fig { min-width: 0; text-align: left; }
+    .sy-dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; padding: 12px; }
 }
 
 /* ---- Datensicherung (BackupSection.tsx) ---- */

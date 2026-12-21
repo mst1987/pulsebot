@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../../api";
 import type { BackupPart, BackupStatus } from "../../../api";
 import BackupSection from "../BackupSection";
+import { useApi } from "../../../hooks/useApi";
 import { renderPage } from "../../../test/render";
 import { switchLang } from "../../../test/i18n";
 import { t } from "../../../i18n";
@@ -44,8 +45,13 @@ beforeEach(() => {
     vi.mocked(api.runBackupNow).mockReset();
 });
 
+/** The page owns the request (its tab row shows the light too). */
+function Section() {
+    return <BackupSection status={useApi(() => api.getBackupStatus(), [])} />;
+}
+
 async function open() {
-    renderPage(<BackupSection />, { route: "/system" });
+    renderPage(<Section />, { route: "/system" });
     await screen.findByText(t("system.backup.parts.snapshot"));
 }
 
@@ -171,7 +177,7 @@ describe("BackupSection", () => {
         afterEach(() => switchLang("de"));
 
         it("reads in English too", async () => {
-            renderPage(<BackupSection />, { route: "/system" });
+            renderPage(<Section />, { route: "/system" });
             expect(await screen.findByText("Off-site copy")).toBeInTheDocument();
             expect(screen.getByRole("button", { name: "Back up now" })).toBeInTheDocument();
             expect(screen.getByText("3 hr ago")).toBeInTheDocument();
