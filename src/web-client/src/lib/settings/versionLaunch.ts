@@ -143,7 +143,7 @@ export function itemTip(item: LaunchItem, list: LaunchChecklist): string {
 export function itemLink(item: LaunchItem, { canExport = false }: { canExport?: boolean } = {}): LaunchLink | null {
     const route = (to: string): LaunchLink => ({ kind: "route", to, label: t(`${K}.links.${item.id}`) });
     switch (item.id) {
-        case "backup": return item.kind === "auto" ? route("/system") : null;
+        case "backup": return item.kind === "auto" ? route("/system?tab=backup") : null;
         case "export": return canExport ? { kind: "download", href: "/api/settings/archive-export?format=csv", label: t(`${K}.links.export`) } : null;
         case "categories": return route("/settings?section=kategorien");
         case "mainVersion": return { kind: "jump", target: "gv-main" };

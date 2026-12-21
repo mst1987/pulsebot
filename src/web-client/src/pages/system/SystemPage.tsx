@@ -2,14 +2,14 @@
 // from, and whether the server is too small. Full admins only - the menu
 // entry, the route guard in App.tsx and, for real, the API (adminOnly).
 //
-// From the top: the verdict in one to three sentences, five tiles (server CPU,
-// bot CPU, memory, event-loop delay, disk) with a sparkline of the last hour or
-// 24 hours, then the slowest requests, the busiest processes of the host (only
-// where the server could measure them) and what takes the space under data/.
-// Refreshes every 15 s while the tab is visible; the processes and the disk
-// walk are measured anew only on opening and on the refresh button.
-import { Suspense, useState } from "react";
-import { getSystemStatus } from "../../api";
+// One subject per tab (SystemTabs.tsx): the verdict with the five tiles, the
+// slowest requests, the server itself (its busiest processes, the space under
+// data/, the details), the backup, and the files an admin uploads by hand.
+// Refreshes every 15 s while the browser tab is visible; the processes and the
+// disk walk are measured anew only on opening and on the refresh button.
+import { useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
+import { getBackupStatus, getSystemStatus, type SystemStatus } from "../../api";
 import { useApi } from "../../hooks/useApi";
 import { useVisiblePoll } from "../../hooks/useVisiblePoll";
 import { usePersistedState } from "../../lib/ui/persistedState";
@@ -21,22 +21,23 @@ import { RefreshIcon } from "../../components/ui/icons/icons";
 import RaidLoader from "../../components/ui/layout/RaidLoader";
 import { useT } from "../../i18n";
 import { POLL_MS, mergePoll, uptime, type Range } from "../../lib/system/systemFormat";
-import { lazyWithReload } from "../../lib/app/chunkReload";
+import { tabOf, type SystemTab } from "../../lib/system/systemTabs";
 import Verdict from "./Verdict";
-import { Tiles, HostDetails } from "./Tiles";
+import { Tiles } from "./Tiles";
 import BackupSection from "./BackupSection";
-import ForeverItemsSection from "./ForeverItemsSection";
-import RaidArtSection from "./RaidArtSection";
 import RoutesSection from "./RoutesSection";
-import { DiskSection, ProcessesSection } from "./HostSections";
+import UploadsTab from "./UploadsTab";
+import { DiskSection, HostDetails, ProcessesSection } from "./HostSections";
+import { KeptPanel, SystemTabs } from "./SystemTabs";
 import "../../styles/system.css";
-
-// the model upload is rarely used: its code (folder checks, upload loop) stays out of this page's chunk
-const RaidplanModelsSection = lazyWithReload(() => import("./RaidplanModelsSection"));
 
 export default function SystemPage() {
     const t = useT();
     const status = useApi(() => getSystemStatus({ processes: true }), []);
+    // loaded here, not in its tab: the tab row marks a backup that needs a look
+    const backup = useApi(() => getBackupStatus(), []);
+    const [params, setParams] = useSearchParams();
+    const tab = tabOf(params.get("tab"));
     const [range, setRange] = usePersistedState<Range>("system-range", "hour");
     const [refreshing, setRefreshing] = useState(false);
 
@@ -54,6 +55,15 @@ export default function SystemPage() {
             .catch(() => status.reload())
             .finally(() => setRefreshing(false));
     };
+
+    const select = (next: SystemTab) => setParams(next === "overview" ? {} : { tab: next }, { replace: true });
+
+    const panel = (id: SystemTab, children: ReactNode) => (
+        <KeptPanel active={tab === id} id={`sy-panel-${id}`} labelledBy={`sy-tab-${id}`}>{children}</KeptPanel>
+    );
+    const measured = (render: (d: SystemStatus) => ReactNode) => (
+        <AsyncView state={status} loading={<RaidLoader text={t("system.loading")} />}>{render}</AsyncView>
+    );
 
     const data = status.data;
     const runtime = data?.info.runtime;
@@ -75,30 +85,31 @@ export default function SystemPage() {
                         <Badge tip={t("system.meta.liveTip")}>{t("system.meta.live")}</Badge>
                     </>
                 )}
-                action={(
+                action={tab !== "backup" && tab !== "uploads" && (
                     <Button variant="ghost" icon={<RefreshIcon />} running={refreshing} disabled={refreshing || !data} onClick={refresh} data-tip={t("system.refreshTip")}>
                         {t("system.refresh")}
                     </Button>
                 )}
             />
-            <AsyncView state={status} loading={<RaidLoader text={t("system.loading")} />}>
-                {(d) => (
-                    <>
-                        <Verdict status={d} />
-                        <Tiles status={d} range={range} onRange={setRange} />
-                        <HostDetails status={d} />
-                        <BackupSection />
-                        <ForeverItemsSection />
-                        <RaidArtSection />
-                        <Suspense fallback={<RaidLoader />}>
-                            <RaidplanModelsSection />
-                        </Suspense>
-                        <RoutesSection requests={d.requests} />
+            <SystemTabs current={tab} backup={backup.data?.light} onSelect={select} />
+            {panel("overview", measured((d) => (
+                <>
+                    <Verdict status={d} />
+                    <Tiles status={d} range={range} onRange={setRange} />
+                </>
+            )))}
+            {panel("requests", measured((d) => <RoutesSection requests={d.requests} />))}
+            {panel("server", measured((d) => (
+                <>
+                    <div className="sy-cols">
                         {d.processes && d.processes.list.length > 0 && <ProcessesSection processes={d.processes} />}
                         {d.disk && <DiskSection disk={d.disk} />}
-                    </>
-                )}
-            </AsyncView>
+                    </div>
+                    <HostDetails status={d} />
+                </>
+            )))}
+            {panel("backup", <BackupSection status={backup} />)}
+            {panel("uploads", <UploadsTab />)}
         </div>
     );
 }

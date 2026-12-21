@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { getBackupStatus, runBackupNow, type BackupDeploySnapshot, type BackupLight, type BackupPart, type BackupStatus } from "../../api";
-import { useApi } from "../../hooks/useApi";
+import { runBackupNow, type BackupDeploySnapshot, type BackupLight, type BackupPart, type BackupStatus } from "../../api";
+import type { UseApi } from "../../hooks/useApi";
 import { useT } from "../../i18n";
 import { PartHead } from "../../components/ui/layout/PartHead";
 import Badge from "../../components/ui/Badge";
@@ -96,9 +96,9 @@ function SnapshotList({ status }: { status: BackupStatus }) {
     );
 }
 
-export default function BackupSection() {
+/** `status` is the page's request: its tab row shows the light too. */
+export default function BackupSection({ status }: { status: UseApi<BackupStatus> }) {
     const t = useT();
-    const status = useApi(() => getBackupStatus(), []);
     const [running, setRunning] = useState(false);
     const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
 

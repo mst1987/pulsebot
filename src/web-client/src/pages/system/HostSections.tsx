@@ -6,12 +6,12 @@ import Badge from "../../components/ui/Badge";
 import Bar from "../../components/ui/table/Bar";
 import Expand from "../../components/ui/layout/Expand";
 import { formatTime } from "../../lib/format";
-import { bytes, pct } from "../../lib/system/systemFormat";
+import { bytes, millis, num, pct, uptime } from "../../lib/system/systemFormat";
 import PathText from "./PathText";
 
-// "Prozesse auf dem Server" and "Speicherplatz": what else runs on the host
-// (only where the server could measure it - Linux), and what takes the space
-// under data/.
+// The "Server" tab: "Prozesse auf dem Server" - what else runs on the host (only
+// where the server could measure it, Linux) -, "Speicherplatz" - what takes the
+// space under data/ - and the details of host and bot.
 
 type Processes = NonNullable<SystemStatus["processes"]>;
 type Disk = NonNullable<SystemStatus["disk"]>;
@@ -92,6 +92,38 @@ export function DiskSection({ disk }: { disk: Disk }) {
                 </div>
             )}
             {!disk.known && <p className="hint">{t("system.disk.noSpace")}</p>}
+        </section>
+    );
+}
+
+/** Everything else about host and process: cores, load, swap, heap, Node, uptimes. */
+export function HostDetails({ status }: { status: SystemStatus }) {
+    const t = useT();
+    const c = status.current;
+    const i = status.info;
+    const rows: [string, string][] = [
+        [t("system.details.cpu"), `${i.cpuModel || "–"} · ${t("system.tiles.cores", { count: i.cores })}`],
+        [t("system.details.load"), i.loadSupported && c ? `${num(c.load1, 2)} · ${num(c.load5, 2)} · ${num(c.load15, 2)}` : t("system.details.na")],
+        [t("system.details.swap"), c && c.swapKnown ? t("system.tiles.swap", { used: bytes(c.swapUsed), total: bytes(c.swapTotal) }) : t("system.details.na")],
+        [t("system.details.rss"), c ? bytes(c.rss) : "–"],
+        [t("system.details.heap"), c ? t("system.details.heapValue", { used: bytes(c.heapUsed), total: bytes(c.heapTotal), external: bytes(c.external) }) : "–"],
+        [t("system.details.loop"), c ? t("system.details.loopValue", { p50: millis(c.loopP50), p99: millis(c.loopP99), max: millis(c.loopMax) }) : "–"],
+        [t("system.details.node"), `${i.nodeVersion} · ${i.platform}`],
+        [t("system.details.runtime"), i.runtime.kind === "pm2" ? t("system.details.pm2", { id: i.runtime.pmId || "?" }) : i.runtime.kind === "docker" ? t("system.meta.docker") : t("system.details.plain")],
+        [t("system.details.processUptime"), uptime(i.processUptime)],
+        [t("system.details.hostUptime"), uptime(i.hostUptime)],
+    ];
+    return (
+        <section className="sy-section">
+            <PartHead icon="system" tone="system" title={t("system.details.title")} />
+            <dl className="sy-dl">
+                {rows.map(([k, v]) => (
+                    <div key={k} className="sy-dl-row">
+                        <dt className="sy-label">{k}</dt>
+                        <dd>{v}</dd>
+                    </div>
+                ))}
+            </dl>
         </section>
     );
 }

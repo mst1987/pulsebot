@@ -100,7 +100,7 @@ at later timestamps, moves the model.
 
 ## Upload to an instance
 
-**In the web (the way to prod):** Systemstatus → "Modell-Figuren" (full admins only, the System page). The
+**In the web (the way to prod):** Systemstatus → Uploads → "Modell-Figuren" (full admins only, the System page). The
 button "Ordner hochladen" picks a folder — the script's output folder with many `<key>/` folders, or one of them.
 The browser checks every folder like the script (`lib/system/modelUpload.ts`, a port of `parseMeta` and the size
 limits) and sends per folder the PNGs `0..dirs-1` first and `meta.json` last through the upload route below, with

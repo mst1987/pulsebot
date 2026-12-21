@@ -518,7 +518,7 @@ function backupTask(backup, now = Date.now()) {
         id: "backup", tone: worst.light === "bad" ? "bad" : "mid", tile: "settings", icon: "system",
         title,
         ref: { text: "Systemstatus" },
-        href: "/system",
+        href: "/system?tab=backup",
         tip: "Die Datensicherung braucht einen Blick",
         tipSub: worst.error || "Öffnet die Systemstatus-Seite: Zeitpunkt, Größe und Ergebnis jeder Sicherung, dort auch „Jetzt sichern“.",
     };
