@@ -162,104 +162,55 @@
 }
 
 /*
- * The grid ("Raster") of the preparation tab, prepGrid.js: three tables without
- * lines. Rows are told apart by a faint band, groups by space; the headlines wear
- * a font close to the game's own (Friz Quadrata).
+ * The preparation tab at a glance ("Überblick", prepGrid.js): one list of icons. The rows carry the colour of
+ * their role, small gaps instead of lines; the headline wears a font close to the game's own (Friz Quadrata).
  */
-.fa.wide { max-width:1400px; --mark-mid:#e8912d; --mark-bad:#cf3b32; --mark-ok:#2f8f46; --hl:"Philosopher", Georgia, serif; --band:color-mix(in srgb, var(--panel) 55%, var(--bg)); }
-/* the admin chrome holds its pages at 1080 px; the grid needs the room */
-.content:has(> .fa.wide) { max-width:1448px; }
+.fa.wide { max-width:1200px; --hl:"Philosopher", Georgia, serif; --mark-mid:#e8912d; --mark-bad:#cf3b32; --mark-ok:#2f8f46; }
+/* the admin chrome holds its pages at 1080 px */
+.content:has(> .fa.wide) { max-width:1248px; }
 .fa .views { display:flex; margin-left:auto; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
 .fa .views a { padding:6px 12px; color:var(--muted); text-decoration:none; }
 .fa .views a:hover { color:var(--text); }
 .fa .views a.on { background:var(--panel2); color:var(--text); font-weight:600; }
-
-.fa.wide h1 { font-family:var(--hl); font-size:34px; line-height:1.15; }
+.fa.wide h1 { font-family:var(--hl); font-size:32px; line-height:1.15; }
 .fa.wide .fa-head { border-bottom:0; padding-bottom:4px; }
-.fa .gsec { display:flex; align-items:center; gap:12px; font:700 25px/1.2 var(--hl); margin:44px 0 10px; }
-.fa .gsec:first-of-type { margin-top:30px; }
-.fa .gsec img { width:36px; height:36px; border-radius:5px; }
 
-.fa table.grid { width:100%; border-collapse:collapse; }
-.fa table.grid th, .fa table.grid td { text-align:center; padding:9px 4px; vertical-align:middle; }
-.fa table.grid .gl { padding-left:20px; }
-.fa table.grid :is(tbody, tfoot) tr:not(.grp) > :first-child { text-align:left; padding-left:12px; padding-right:16px; width:1%; }
-.fa table.grid thead th { vertical-align:bottom; font-size:12.5px; line-height:1.2; font-weight:500; color:var(--muted); }
-.fa table.grid thead th.gh { font:700 17px/1.2 var(--hl); color:var(--text); padding-bottom:4px; }
-.fa table.grid .hi { display:block; width:26px; height:26px; margin:0 auto 5px; border-radius:4px; }
+.fa table.grid { width:100%; border-collapse:separate; border-spacing:0 2px; }
+.fa table.grid th { text-align:left; padding:10px 14px 4px 0; font:700 15px/1.2 var(--hl); color:var(--muted); white-space:nowrap; }
+.fa table.grid td { padding:7px 14px 5px 0; vertical-align:middle; background:var(--row); }
+.fa table.grid td:first-child { padding-left:10px; width:1%; position:sticky; left:0; z-index:1; }
+.fa table.grid .band { --row:color-mix(in srgb, var(--role) 17%, var(--bg)); }
+.fa table.grid .band tr:hover { --row:color-mix(in srgb, var(--role) 28%, var(--bg)); }
+.fa table.grid .tank { --role:#98a0ad; }
+.fa table.grid .healer { --role:#3fa45c; }
+.fa table.grid .physical { --role:#c4453a; }
+.fa table.grid .caster { --role:#3d7fd0; }
+/* a wider gap between two roles */
+.fa table.grid .band + .band::before { content:""; display:block; height:7px; }
 
-.fa table.grid tr.grp th { text-align:left; padding:26px 12px 8px; }
-.fa table.grid tr.grp span { position:sticky; left:12px; display:inline-flex; align-items:center; gap:10px; font:700 19px/1 var(--hl); color:var(--text); }
-.fa table.grid tr.grp img { width:26px; height:26px; border-radius:4px; }
-.fa table.grid tr.grp i { font:500 14px/1 inherit; font-style:normal; color:var(--muted); }
-.fa table.grid tbody tr.odd { background:var(--band); }
-.fa table.grid tbody tr:not(.grp):hover { background:var(--panel2); }
-.fa table.grid tfoot td { padding-top:16px; font-size:13px; color:var(--muted); }
-
-/* the raider: a large spec icon, the name, the spec small below */
-.fa .rd { display:flex; align-items:center; gap:12px; min-width:176px; }
-.fa .rd img { width:38px; height:38px; border-radius:5px; flex:none; }
-.fa .rd .rn { display:block; font-size:16px; line-height:1.25; }
-.fa .rd small { display:block; font-size:12.5px; line-height:1.25; color:var(--muted); white-space:nowrap; }
-
-/* an icon with its word below, or (.nt) its name beside it */
-.fa table.grid .ii { width:38px; height:38px; border-radius:5px; }
-.fa table.grid .ii img { border-radius:4px; }
-.fa .tls { display:inline-flex; justify-content:center; gap:8px; vertical-align:middle; }
-.fa .tl { display:inline-flex; flex-direction:column; align-items:center; gap:4px; min-width:38px; }
-.fa .tl small { font-size:12.5px; line-height:1; color:var(--muted); white-space:nowrap; }
-.fa .tl small.bad, .fa .tl small.mid { font-weight:600; }
-.fa .tl.n small { font-size:15px; font-weight:600; color:var(--text); }
-.fa table.grid td.nc, .fa table.grid th.nc { text-align:left; }
-.fa table.grid th.nc .hi { margin-left:0; }
-.fa .nt { display:flex; align-items:center; gap:11px; min-width:150px; }
-.fa .nt + .nt { margin-top:8px; }
-.fa .nt b { display:block; font-size:14px; line-height:1.25; font-weight:500; }
-.fa .nt small { display:block; margin-top:2px; font-size:12.5px; line-height:1.25; color:var(--muted); }
-.fa .nt .bad, .fa .nt .mid { font-weight:600; }
-.fa .tl small.bad, .fa .nt .bad { color:var(--high); }
-.fa .tl small.mid, .fa .nt .mid { color:var(--medium); }
-.fa .sum { font-size:16px; font-weight:600; }
-
-/* the state as a mark on the icon: green check fine, orange "!" weak or a substitute, red cross missing; the words
-   are in the tooltip */
-.fa table.grid .ii:where(.ok, .gap-bad, .gap-mid, .miss.bad, .miss.mid, .sub)::after { content:"!"; position:absolute; top:-8px; right:-8px;
-  left:auto; bottom:auto; width:18px; height:18px; border:2px solid var(--bg); border-radius:50%; background:var(--mark-mid); color:#1b1206;
-  font:800 12px/14px system-ui, sans-serif; text-align:center; box-sizing:border-box; }
-.fa table.grid .ii:is(.gap-bad, .miss.bad)::after { content:"\2715"; background:var(--mark-bad); color:#fff; font-size:10px; }
-.fa table.grid .ii.ok::after { content:"\2713"; background:var(--mark-ok); color:#fff; font-size:11px; }
-/* the pale tile fades its picture only, not its mark */
-.fa table.grid .ii.miss { opacity:1; }
-.fa table.grid .ii.miss img { opacity:.4; }
-/* room for the mark at the table's edge */
-.fa table.grid tr > :last-child { padding-right:12px; }
-/* the enchant to take, smaller beside the item */
-.fa .pair { display:inline-flex; align-items:flex-end; gap:3px; }
-.fa table.grid .ii.fix { width:26px; height:26px; border-color:var(--good); }
-.fa .ii.gap-bad { border-color:var(--high); box-shadow:0 0 0 1px var(--high); }
-.fa .ii.gap-mid { border-color:var(--medium); box-shadow:0 0 0 1px var(--medium); }
-
-/* the raider names stay in view when a table is wider than the screen */
-.fa table.grid :is(tbody, tfoot) tr:not(.grp) > :first-child { position:sticky; left:0; z-index:1; background:var(--bg); }
-.fa table.grid tbody tr.odd > :first-child { background:var(--band); }
-.fa table.grid tbody tr:not(.grp):hover > :first-child { background:var(--panel2); }
-/* a laptop: the elixirs still fit beside the menu */
-@media (max-width: 1560px) {
-  .fa table.grid th, .fa table.grid td { padding-left:2px; padding-right:2px; }
-  .fa table.grid .gl { padding-left:10px; }
-  .fa table.grid thead th { font-size:11.5px; }
-  .fa .rd { min-width:0; gap:9px; }
-  .fa .rd .rn { font-size:15px; }
-  .fa .tls { gap:5px; }
-}
+.fa .rd { display:flex; align-items:center; gap:9px; }
+.fa .rd img { width:26px; height:26px; border-radius:4px; flex:none; }
+.fa .rd .rn { font-size:15px; }
+.fa .ics { display:flex; gap:9px; }
+/* a raider with many gaps takes a second line rather than widening the list */
+.fa table.grid td:last-child .ics { flex-wrap:wrap; min-width:176px; }
+.fa table.grid .ii { width:28px; height:28px; border-radius:4px; border-color:transparent; vertical-align:middle; }
+.fa table.grid .ii img { border-radius:3px; }
+.fa table.grid .ii b { font-size:11px; }
+/* not used: the picture in grey, without a frame */
+.fa table.grid .ii.miss { opacity:1; border-color:transparent; }
+.fa table.grid .ii.miss img { opacity:.38; filter:grayscale(1); }
+/* the state as a mark on the icon: green check fine, orange "!" weak or a substitute, red cross missing */
+.fa table.grid .ii:where(.ok, .gap-bad, .gap-mid, .miss.bad, .sub)::after { content:"!"; position:absolute; top:-5px; right:-6px;
+  left:auto; bottom:auto; width:14px; height:14px; border:0; border-radius:50%; background:var(--mark-mid); color:#1b1206;
+  font:800 10px/14px system-ui, sans-serif; text-align:center; box-shadow:0 0 0 1.5px var(--row); }
+.fa table.grid .ii:is(.gap-bad, .miss.bad)::after { content:"\2715"; background:var(--mark-bad); color:#fff; font-size:8px; }
+.fa table.grid .ii.ok::after { content:"\2713"; background:var(--mark-ok); color:#fff; font-size:9px; }
 @media (max-width: 700px) {
-  .fa.wide h1 { font-size:27px; }
-  .fa .gsec { font-size:21px; margin-top:32px; }
-  .fa .rd { min-width:0; gap:8px; }
-  .fa .rd img { width:28px; height:28px; }
+  .fa.wide h1 { font-size:26px; }
+  .fa .rd img { width:22px; height:22px; }
   .fa .rd .rn { font-size:14px; white-space:normal; }
-  .fa .nt { min-width:0; }
-  .fa .nt b:not(.bad) { display:none; }
+  .fa .ics { gap:8px; }
 }
 
 /* our short text stands above the tooltip of Wowhead (z-index 100000) */

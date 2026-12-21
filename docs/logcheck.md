@@ -160,7 +160,7 @@ reports without version keep the old pages and their goldens. `?ansicht=klassisc
 Forever report too — the recommendations live only there.
 
 - **Files:** `model.js` (pure data: one row per raider, one cell per column, tones), `prepTable.js` (the
-  preparation table, "Liste"), `prepGrid.js` (the same rows as a grid, "Raster"), `areas.js` (tabs Fehler, Debuffs, Kämpfe), `raidPage.js`, `raiderPage.js`, `icons.js`
+  preparation table, "Details"), `prepGrid.js` (the same rows as icons only, "Überblick"), `areas.js` (tabs Fehler, Debuffs, Kämpfe), `raidPage.js`, `raiderPage.js`, `icons.js`
   (22-px game icons), `parts.js`; styles in `static/report-forever.css` (`layout.js` `extraCss`), behaviour
   in `static/report.js` (`th[data-sort-key]` sorting, `select[data-autosubmit]`, `[data-copy]`).
 - **Query string** (`pageRoutes.viewOpts`): `kampf=<fight id>`, `rolle=tank|healer|melee|ranged|dps`,
@@ -186,24 +186,24 @@ Forever report too — the recommendations live only there.
   Log."; with a fight picked he counts as present through an aura fight, a death in that fight, or no data. A
   report from before the icon lists shows its percentages. Under 520 px the table rows become a grid (name on
   its own line, all columns below it, gear as "N Lücken"); the other tables get a scroll shadow.
-- **The grid ("Raster", `prepGrid.js`, Dec 2026):** second drawing of the preparation tab, switched next to the
-  pickers: three tables without lines (a faint band per row, headlines in Philosopher, a free font close to the
-  game's Friz Quadrata, `static/philosopher-bold.woff2`; its hash in the stylesheet's `@font-face` is checked by a test).
-  - **Verbrauchsgüter:** flask, food and weapon with the name beside the icon, then the potions by `group` with counts.
-  - **Elixiere:** the judged sum, then **one column per elixir stat** (the aura's `stat` in
-    `foreverConsumables.json`; elixirs stack and only the strongest per stat counts) under Angriff / Zauber / Mana /
-    Schutz. Only columns someone fills are drawn; a stat missing in `ELIXIR_GROUPS` lands in "Andere", and a test
-    fails so it gets a place. "11/13" stands below when it was not up in every fight.
-  - **Verzauberungen:** one column per judged slot. Beside a gap stands the enchant to take, smaller and framed green.
-  - **Marks instead of words:** a corner mark on the icon says the state, green check = fine, orange "!" = weak, a
-    substitute or not worn in every fight, red cross = missing (whatever the severity); the words are in the tooltip.
-    Potions are not judged and carry none.
+- **At a glance ("Überblick", `prepGrid.js`, `darstellung=raster`, Dec 2026):** second drawing of the preparation tab,
+  switched next to the pickers (the table above is "Details"). **One list, one row per raider, icons only; every
+  word is in the tooltip** (the raid lead's wish: the list is the first look, not the evaluation).
+  - **Marks:** green check = fine, orange "!" = weak, a substitute or under 90 % of the fights, red cross = missing.
+    Grey = recommended and not used: flask, food and weapon with a cross (required), elixirs without one.
+  - **Elixirs:** one icon per stat (`stat` in `foreverConsumables.json`; they stack and only the strongest per stat
+    counts) in the order of `STAT_ORDER` (a test fails for a stat without a place). What a raider should have used
+    comes from the spec's `elixirs.best` in `foreverRaidPrep.json` (`recommended` in `model.js`, only those the log can
+    show). An elixir the guide does not ask for has no mark. Specs without elixirs in the guide (arms, fury): used = fine.
+  - **Enchants:** only the gaps; the tooltip is Wowhead's of the enchant to take plus our text. No gap = one check.
+    The enchant's source is `foreverEnchantSources.json` (enchant id → the enchanter's spell or the item, per slot where
+    one id has several) through `enchantSource`; the id is `enchant.better` in the armory (reports since Dec 2026,
+    older ones show the item's tooltip).
+  - **Rows** carry the colour of their role instead of a headline: tanks grey, healers green, physical damage red
+    (hunters too), casters blue. A damage dealer without a spec goes by the elixirs (strength, attack power).
   - **Two tooltips:** an icon with a Wowhead link and own text shows both, Wowhead's above and ours below
-    (`data-tip-below`, `report.js`). The enchant's tooltip comes from `foreverEnchantSources.json` (enchant id → the
-    enchanter's spell or the item, per slot where one id has several) through `enchantSource`; the id to take is
-    `enchant.better` in the armory (reports since Dec 2026; for older ones the icon is left out).
-  - Raiders stand by role. The page is up to 1400 px wide (`.fa.wide`), narrower screens scroll inside with the names
-    sticky. The grid has no sorting; the "Liste" keeps it.
+    (`data-tip-below`, `report.js`). The headline font is Philosopher (free, close to the game's Friz Quadrata,
+    `static/philosopher-bold.woff2`; a test checks its hash in the stylesheet's `@font-face`).
 - **Which gear is judged (`gear/mainGear.js`):** WCL's casts table lists everything a raider wore in the whole raid, swap
   pieces and second sets included. For versions with an enchant table (Forever) `report.js` therefore keeps per slot
   only the item of most **boss fights** (`combatantinfo` events, one request, only when somebody swapped; at a tie the

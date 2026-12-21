@@ -11,9 +11,8 @@ const { areasOf, renderErrors, renderDebuffs, renderFights } = require("./areas"
 const { hoursMinutes, outcome, fightName, triesOf, dayOf, query } = require("./parts");
 
 /** The two drawings of the preparation tab; the default one stays out of the URL. */
-const VIEWS = [{ key: "liste", label: "Liste" }, { key: "raster", label: "Raster" }];
+const VIEWS = [{ key: "liste", label: "Details" }, { key: "raster", label: "Überblick" }];
 const DEFAULT_VIEW = "liste";
-const LEGEND_GRID = "Haken: passt. Oranges Ausrufezeichen: schwächer als empfohlen oder nicht in jedem Kampf. Rotes Kreuz: fehlt. Einzelheiten stehen im Tooltip.";
 
 /** The picker state from the query options, checked against the report. */
 function stateOf(report, opts = {}) {
@@ -97,8 +96,8 @@ function renderForeverReport(report, user, opts = {}) {
     else if (open === "kaempfe") table = renderFights(report, { picked: state.picked, state, linkFor });
 
     const wcl = report.reportUrl ? `<a class="btn btn-ghost btn-sm" href="${esc(report.reportUrl)}" target="_blank" rel="noopener">Auf Warcraft Logs öffnen</a>` : "";
-    const legend = open === "vorbereitung"
-        ? `<p class="note">${grid ? LEGEND_GRID : `Rot unter ${RED} %, gelb unter ${YELLOW} % der Kämpfe des Raiders. Ein Ersatz mit gelber Ecke wirkt schwächer als das Beste seiner Spezialisierung. Tränke ohne Wertung, nur über alle Kämpfe.`}</p>`
+    const legend = open === "vorbereitung" && !grid
+        ? `<p class="note">Rot unter ${RED} %, gelb unter ${YELLOW} % der Kämpfe des Raiders. Ein Ersatz mit gelber Ecke wirkt schwächer als das Beste seiner Spezialisierung. Tränke ohne Wertung, nur über alle Kämpfe.</p>`
         : "";
     const body = `<div class="fa${grid ? " wide" : ""}">
 <header class="fa-head">

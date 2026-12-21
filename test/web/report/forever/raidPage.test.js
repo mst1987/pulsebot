@@ -81,12 +81,12 @@ describe("forever/raidPage", () => {
     test("the preparation tab switches between list and grid by link", () => {
         const list = page();
         expect(list).toContain("<nav class=\"views\" aria-label=\"Darstellung\">");
-        expect(list).toContain("href=\"?darstellung=raster\">Raster</a>");
+        expect(list).toContain("href=\"?darstellung=raster\">Überblick</a>");
         expect(list).toContain("<table class=\"g prep\"");
         const grid = page({ darstellung: "raster", rolle: "healer" });
         expect(grid).toContain("<div class=\"fa wide\">");
         expect(grid).toContain("<table class=\"grid\">");
-        expect(grid).toContain("href=\"?rolle=healer\">Liste</a>");
+        expect(grid).toContain("href=\"?rolle=healer\">Details</a>");
         // the pickers and tabs keep the drawing
         expect(grid).toContain("<input type=\"hidden\" name=\"darstellung\" value=\"raster\">");
         expect(grid).toContain("bereich=debuffs&amp;darstellung=raster");

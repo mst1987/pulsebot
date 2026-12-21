@@ -1,142 +1,181 @@
-const { renderPrepGrid, KNOWN_STATS } = require("../../../../src/web/report/forever/prepGrid");
-const { raiders } = require("../../../../src/web/report/forever/model");
+const { renderPrepGrid, STAT_ORDER } = require("../../../../src/web/report/forever/prepGrid");
+const { raiders, recommended } = require("../../../../src/web/report/forever/model");
 const { withReportVersion } = require("../../../../src/web/report/widgets");
 const consTable = require("../../../../src/config/data/foreverConsumables.json");
 const { foreverReport } = require("../../../helpers/foreverReport");
 
-const CONSUMABLES = 0;
-const ELIXIRS = 1;
-const ENCHANTS = 2;
+const [FLASK, FOOD, WEAPON, ELIXIRS, POTIONS, ENCHANTS] = [1, 2, 3, 4, 5, 6];
 
 function render({ picked = null, report = foreverReport(), filter = () => true } = {}) {
     return withReportVersion(report, () => renderPrepGrid(report, raiders(report, picked).filter(filter), picked));
 }
 
-const tableOf = (html, table) => html.split("<table")[table + 1].split("</table>")[0];
-
-/** The cells of one raider's row in one of the three tables; [0] is the raider. */
-function rowOf(html, name, table) {
-    return tableOf(html, table).split("<tr").find((r) => r.includes(`>${name}<`)).split("</tr>")[0].split("<td").slice(1);
+/** The cells of one raider's row; [0] is the raider. */
+function rowOf(html, name) {
+    return html.split("<tr").find((r) => r.includes(`>${name}<`)).split("</tr>")[0].split("<td").slice(1);
 }
 
-/** The words of a table's column heads, without soft hyphens. */
-function headsOf(html, table) {
-    const head = tableOf(html, table).split("</thead>")[0];
-    return [...head.matchAll(/>([^<>]+)<\/th>/g)].map((m) => m[1].replace(/\u00ad/g, ""));
+/** The icons of a cell: { cls, item, spell, tip, sub, count }. */
+function iconsOf(cell) {
+    return cell.split(/<(?=(?:a|span) class="ii)/).slice(1).map((s) => {
+        const attr = (re) => (s.match(re) || [])[1];
+        return {
+            cls: attr(/class="ii ?([^"]*)"/), item: Number(attr(/item=(\d+)/)) || 0, spell: Number(attr(/spell=(\d+)/)) || 0,
+            tip: attr(/data-tip="([^"]*)"/), sub: attr(/data-tip-sub="([^"]*)"/) || "", count: attr(/<b>(\d+)<\/b>/) || "",
+        };
+    });
 }
 
-const armsyOf = (report) => report.consumables.players.find((p) => p.name === "Armsy");
+const consOf = (report, name) => report.consumables.players.find((p) => p.name === name);
 
-function withElixirs(list) {
+/** The report with Armsy as a protection warrior (the guide names seven elixirs) who drank these. */
+function tankWith(list) {
     const report = foreverReport();
-    armsyOf(report).used.elixir = list;
+    const armsy = consOf(report, "Armsy");
+    armsy.spec = "Warrior-Protection";
+    armsy.used.elixir = list;
     return report;
 }
 
-const agility = { id: "17538", name: "Elixir of the Mongoose", icon: "inv_potion_32", fights: [1, 2, 3] };
-const strength = { id: "11405", name: "Elixir of Greater Strength", icon: "inv_potion_59", fights: [1, 2] };
+const aura = (id, name, fights) => ({ id, name, icon: "x", fights });
+const MONGOOSE = aura("17538", "Elixir of the Mongoose", [1, 2, 3]);
+const JUJU_POWER = aura("16323", "Juju Power", [1, 2, 3]);
 
-describe("forever/prepGrid: elixirs", () => {
-    test("every elixir stat of the table has its column", () => {
-        const stats = Object.values(consTable.auras).filter((a) => a.kind === "elixir").map((a) => a.stat);
-        expect(stats.filter((s) => !KNOWN_STATS.has(s))).toEqual([]);
-    });
-
-    test("one column per elixir stat that was used, grouped", () => {
-        const html = render({ report: withElixirs([strength, agility]) });
-        expect(headsOf(html, ELIXIRS)).toEqual(["Kämpfe", "Angriff", "Schutz", "Beweglichkeit", "Stärke", "Lebensregen."]);
-        expect(html).toContain("colspan=\"2\" class=\"gl gh\">Angriff</th>");
-    });
-
-    test("the same elixir stands in its column whatever the log's order; other cells stay empty", () => {
-        const html = render({ report: withElixirs([strength, agility]) });
-        const armsy = rowOf(html, "Armsy", ELIXIRS);
-        // raider, fights, agility, strength, health regen
-        expect(armsy).toHaveLength(5);
-        expect(armsy[2]).toContain("item=13452");
-        expect(armsy[3]).toContain("item=9206");
-        expect(armsy[4]).toBe(" class=\"gl\"></td>");
-        const holy = rowOf(html, "Holyone", ELIXIRS);
-        expect(holy[2]).toBe(" class=\"gl\"></td>");
-        expect(holy[4]).toContain("item=3826");
-    });
-
-    test("a worn elixir has the check, the count stands below only when it was not up in every fight", () => {
-        const armsy = rowOf(render({ report: withElixirs([strength, agility]) }), "Armsy", ELIXIRS);
-        expect(armsy[1]).toContain(">alle<");
-        expect(armsy[2]).toContain("class=\"ii ok\"");
-        expect(armsy[2]).not.toContain("<small");
-        expect(armsy[3]).toContain("<small data-tip=\"in 2 von 3 Kämpfen\">2/3</small>");
-    });
-
-    test("an elixir without a known stat goes to its own column", () => {
-        const html = render({ report: withElixirs([{ id: "999999", name: "New Elixir", icon: "x", fights: [1] }]) });
-        expect(headsOf(html, ELIXIRS)).toContain("Andere");
-        expect(html).toContain("aria-label=\"New Elixir\"");
-    });
-
-    test("none at all, no data and an old report's percentages", () => {
+describe("forever/prepGrid: one list of icons", () => {
+    test("one row per raider, one head line, no words but the names", () => {
         const html = render();
-        expect(rowOf(html, "Armsy", ELIXIRS)[1]).toContain("<span class=\"sum mid\">keins</span>");
-        expect(rowOf(html, "Lurker", ELIXIRS)[1]).toContain("data-tip=\"Keine Daten\"");
-        const old = rowOf(html, "Oldlog", ELIXIRS)[1];
-        expect(old).toContain("0 %");
-        expect(old).toContain("Vor dem Update ausgewertet");
+        expect(html.match(/<table/g)).toHaveLength(1);
+        expect([...html.matchAll(/<th>([^<]*)<\/th>/g)].map((m) => m[1])).toEqual(["", "Fläschchen", "Essen", "Waffe", "Elixiere", "Tränke", "Verzauberungen"]);
+        const words = html.split("</thead>")[1].replace(/<[^>]*>/g, " ").trim().split(/\s+/).filter((w) => !/^[\d–]+$/.test(w));
+        expect(words.sort()).toEqual(["Armsy", "Holyone", "Lurker", "Oldlog"]);
     });
 
-    test("the raid's foot row counts raiders per elixir", () => {
-        const foot = tableOf(render({ report: withElixirs([agility]) }), ELIXIRS).split("<tfoot>")[1];
-        expect(foot).toContain("data-tip=\"Raider mit diesem Elixier\">1/4</td>");
+    test("the bands: tank, healer, physical, caster; hunters stand with the physical damage", () => {
+        const report = tankWith([]);
+        consOf(report, "Oldlog").type = "Hunter";
+        report.roster.push({ name: "Magus", type: "Mage", armory: [] });
+        const bands = render({ report }).split("<tbody").slice(1);
+        expect(bands.map((b) => [b.match(/class="band (\w+)"/)[1], (b.match(/class="rn"[^>]*>([^<]+)</g) || []).map((m) => m.split(">")[1].slice(0, -1))])).toEqual([
+            ["tank", ["Armsy"]], ["healer", ["Holyone"]], ["physical", ["Oldlog", "Lurker"]], ["caster", ["Magus"]],
+        ]);
+    });
+
+    test("a damage dealer without a spec goes by what the raider drank", () => {
+        const bandOf = (elixirs) => {
+            const report = foreverReport();
+            const c = consOf(report, "Armsy");
+            Object.assign(c, { type: "Shaman", spec: "" });
+            report.roster[0].type = "Shaman";
+            c.used.elixir = elixirs;
+            return render({ report, filter: (r) => r.name === "Armsy" }).match(/class="band (\w+)"/)[1];
+        };
+        expect(bandOf([JUJU_POWER])).toBe("physical");
+        expect(bandOf([MONGOOSE])).toBe("caster");
+    });
+
+    test("a picked fight drops the potions and the counts", () => {
+        const html = render({ picked: 2, report: tankWith([aura("17538", "Elixir of the Mongoose", [2])]) });
+        expect(html).not.toContain("Tränke");
+        expect(html).not.toContain("Kämpfen");
+        expect(iconsOf(rowOf(html, "Armsy")[ELIXIRS])[0]).toMatchObject({ cls: "ok", item: 13452, sub: "" });
+        expect(iconsOf(rowOf(html, "Armsy")[FOOD])[0]).toMatchObject({ cls: "miss bad", tip: "Essen fehlt" });
+    });
+
+    test("nobody left after the filter", () => {
+        expect(render({ filter: () => false })).toContain("Niemand passt zur Auswahl.");
     });
 });
 
-describe("forever/prepGrid: consumables", () => {
-    test("name beside the icon; check, orange mark and count say how it was", () => {
-        const armsy = rowOf(render(), "Armsy", CONSUMABLES);
-        expect(armsy[1]).toContain("class=\"ii ok\"");
-        expect(armsy[1]).toMatch(/<b>[^<]+<\/b><\/span>/);
-        expect(armsy[2]).toContain("class=\"ii sub\"");
-        expect(armsy[2]).toContain("<small class=\"bad\">in 1 von 3 Kämpfen</small>");
-        expect(armsy[3]).toContain("class=\"ii ok\"");
+describe("forever/prepGrid: flask, food, weapon", () => {
+    test("worn: checked, with name and fights in the tooltip", () => {
+        const [flask] = iconsOf(rowOf(render(), "Armsy")[FLASK]);
+        expect(flask).toMatchObject({ cls: "ok", item: 274275, sub: "in allen 3 Kämpfen" });
+        expect(flask.tip).toMatch(/^Fläschchen/);
+        expect(iconsOf(rowOf(render(), "Armsy")[WEAPON])[0].cls).toBe("ok");
     });
 
-    test("a substitute says so in the tooltip only", () => {
+    test("a substitute or one worn too rarely is orange", () => {
+        expect(iconsOf(rowOf(render(), "Armsy")[FOOD])[0]).toMatchObject({ cls: "sub", sub: "in 1 von 3 Kämpfen · Ersatz, besser: Machtfischsteak" });
         const report = foreverReport();
-        armsyOf(report).used.food[0].fights = [1, 2, 3];
-        const food = rowOf(render({ report }), "Armsy", CONSUMABLES)[2];
-        expect(food).toContain("class=\"ii sub\"");
-        expect(food).toContain("data-tip-sub=\"Ersatz, besser: Machtfischsteak");
-        expect(food).not.toContain("<small");
+        consOf(report, "Armsy").used.flask[0].fights = [1];
+        expect(iconsOf(rowOf(render({ report }), "Armsy")[FLASK])[0]).toMatchObject({ cls: "sub", sub: "in 1 von 3 Kämpfen" });
     });
 
-    test("the right item worn too rarely is no check", () => {
+    test("two foods are one icon, the second is named", () => {
         const report = foreverReport();
-        armsyOf(report).used.flask[0].fights = [1];
-        const flask = rowOf(render({ report }), "Armsy", CONSUMABLES)[1];
-        expect(flask).toContain("class=\"ii sub\"");
-        expect(flask).toContain("data-tip=\"Nicht in jedem Kampf\" data-tip-sub=\"in 1 von 3 Kämpfen\"");
+        consOf(report, "Holyone").used.food.push(aura("1248422", "Steaming Stag Steak", [1]));
+        const food = iconsOf(rowOf(render({ report }), "Holyone")[FOOD]);
+        expect(food).toHaveLength(1);
+        expect(food[0].sub).toBe("in allen 3 Kämpfen · auch: Dampfendes Hirschsteak");
     });
 
-    test("nothing worn is a pale tile with its mark, the words are in the tooltip", () => {
+    test("missing: the recommended one in grey with a cross; without a guide the plain icon", () => {
         const report = foreverReport();
-        armsyOf(report).used.flask = [];
-        const html = render({ report });
-        const flask = rowOf(html, "Armsy", CONSUMABLES)[1];
-        expect(flask).toContain("ii miss bad");
-        expect(flask).toContain("in keinem von 3 Kämpfen");
-        expect(flask).not.toContain("fehlt");
-        const weapon = rowOf(html, "Oldlog", CONSUMABLES)[3];
-        expect(weapon).toContain("ii miss bad");
-        expect(weapon).toContain("Waffe ohne Öl, Stein oder Gift");
+        consOf(report, "Armsy").used.flask = [];
+        const armsy = iconsOf(rowOf(render({ report }), "Armsy")[FLASK])[0];
+        expect(armsy).toMatchObject({ cls: "miss bad", item: 274275, tip: "Fläschchen fehlt" });
+        expect(armsy.sub).toMatch(/^Empfohlen: Fläschchen .* · in keinem von 3 Kämpfen$/);
+        expect(iconsOf(rowOf(render(), "Oldlog")[WEAPON])[0]).toMatchObject({ cls: "miss bad", item: 0, tip: "Waffe ohne Öl, Stein oder Gift" });
     });
 
-    test("no aura data stays neutral, an old report shows its percentages", () => {
+    test("no aura data stays neutral, an old report judges its percentages", () => {
         const html = render();
-        for (const i of [1, 2]) expect(rowOf(html, "Lurker", CONSUMABLES)[i]).toContain("data-tip=\"Keine Daten\"");
-        expect(rowOf(html, "Oldlog", CONSUMABLES)[1]).toContain("<b class=\"bad\">50 %</b>");
+        for (const i of [FLASK, FOOD, ELIXIRS]) expect(rowOf(html, "Lurker")[i]).toContain("data-tip=\"Keine Daten\"");
+        const old = rowOf(html, "Oldlog");
+        expect(iconsOf(old[FLASK])[0]).toMatchObject({ cls: "sub", tip: "Fläschchen: 50 % der Kämpfe" });
+        expect(iconsOf(old[FOOD])[0].cls).toBe("ok");
+        expect(iconsOf(old[ELIXIRS])[0]).toMatchObject({ cls: "miss", tip: "Elixiere: 0 % der Kämpfe" });
+        expect(old[ELIXIRS]).toContain("Vor dem Update ausgewertet");
+    });
+});
+
+describe("forever/prepGrid: elixirs", () => {
+    test("every elixir stat of the table has its place in the row", () => {
+        const stats = Object.values(consTable.auras).filter((a) => a.kind === "elixir").map((a) => a.stat);
+        expect(stats.filter((s) => !STAT_ORDER.includes(s))).toEqual([]);
     });
 
-    test("the potions stand by their group with the count below", () => {
+    test("one icon per stat of the guide in a fixed order, what was not used is grey without a cross", () => {
+        const list = iconsOf(rowOf(render({ report: tankWith([JUJU_POWER, MONGOOSE]) }), "Armsy")[ELIXIRS]);
+        const stats = new Set(recommended("Warrior-Protection", "elixirs").map((g) => g.stat));
+        expect(list).toHaveLength(stats.size);
+        expect(list.slice(0, 2)).toMatchObject([{ cls: "ok", item: 13452 }, { cls: "ok", item: 12451 }]);
+        for (const i of list.slice(2)) {
+            expect(i).toMatchObject({ cls: "miss", tip: "Elixier fehlt" });
+            expect(i.sub).toMatch(/^Empfohlen: \S/);
+            expect(i.item).toBeGreaterThan(0);
+        }
+    });
+
+    test("two of one stat are one icon that counts both; a weaker or a rare one is orange", () => {
+        const both = [aura("17538", "Elixir of the Mongoose", [1, 2]), aura("11334", "Elixir of Greater Agility", [3])];
+        const [agility] = iconsOf(rowOf(render({ report: tankWith(both) }), "Armsy")[ELIXIRS]);
+        expect(agility).toMatchObject({ cls: "ok", item: 13452 });
+        expect(agility.sub).toMatch(/^in allen 3 Kämpfen · auch: \S/);
+        const [rare] = iconsOf(rowOf(render({ report: tankWith([aura("17538", "Elixir of the Mongoose", [1])]) }), "Armsy")[ELIXIRS]);
+        expect(rare).toMatchObject({ cls: "sub", sub: "in 1 von 3 Kämpfen" });
+        const [weak] = iconsOf(rowOf(render({ report: tankWith([aura("11328", "Elixir of Agility", [1, 2, 3])]) }), "Armsy")[ELIXIRS]);
+        expect(weak.cls).toBe("sub");
+        expect(weak.sub).toMatch(/besser: \S/);
+    });
+
+    test("an elixir the guide does not ask for has no mark and says so", () => {
+        const report = tankWith([aura("17539", "Greater Arcane Elixir", [1, 2, 3])]);
+        const arcane = iconsOf(rowOf(render({ report }), "Armsy")[ELIXIRS]).find((i) => i.item === 13454);
+        expect(arcane).toMatchObject({ cls: "", sub: "in allen 3 Kämpfen · für die Spezialisierung nicht empfohlen" });
+    });
+
+    test("a spec without elixirs in the guide: what was used is fine, nothing used is one grey icon", () => {
+        expect(iconsOf(rowOf(render(), "Armsy")[ELIXIRS])).toMatchObject([{ cls: "miss", tip: "Kein Elixier", sub: "in keinem von 3 Kämpfen" }]);
+        const report = foreverReport();
+        consOf(report, "Armsy").used.elixir = [MONGOOSE, aura("999999", "New Elixir", [1, 2, 3])];
+        const list = iconsOf(rowOf(render({ report }), "Armsy")[ELIXIRS]);
+        expect(list.map((i) => [i.cls, i.item, i.spell])).toEqual([["ok", 13452, 0], ["ok", 0, 999999]]);
+    });
+});
+
+describe("forever/prepGrid: potions", () => {
+    test("the potions by group with their number in the corner", () => {
         const report = foreverReport();
         report.potions.types = [
             { key: "mana", group: "mana", label: "Erheblicher Manatrank", icon: "inv_potion_76", itemId: 13444 },
@@ -144,25 +183,10 @@ describe("forever/prepGrid: consumables", () => {
             { key: "rage", group: "combat", label: "Mächtiger Wuttrank", icon: "inv_potion_125", itemId: 13442 },
         ];
         report.potions.players = [{ name: "Armsy", total: 6, byType: { mana: 3, rune: 1, rage: 2 } }];
-        const html = render({ report });
-        expect(html).toContain("colspan=\"2\" class=\"gl gh\">Tränke</th>");
-        const [kampf, mana] = rowOf(html, "Armsy", CONSUMABLES).slice(-2);
-        expect(kampf).toContain("2×");
-        // two mana potions, each with its own item icon instead of the group's
-        expect(mana).toContain("inv_misc_rune_04");
-        expect(mana.match(/class="tl n"/g)).toHaveLength(2);
-    });
-
-    test("a potion of an unknown group goes to \"Andere\"", () => {
-        const html = render();
-        expect(headsOf(html, CONSUMABLES)).toContain("Andere");
-        expect(rowOf(html, "Armsy", CONSUMABLES).at(-1)).toContain("aria-label=\"3 × Hasttrank\"");
-    });
-
-    test("the foot row sums up the raid", () => {
-        const foot = tableOf(render(), CONSUMABLES).split("<tfoot>")[1];
-        expect(foot).toContain("1 von 2 behandelt");
-        expect(foot).toContain(">3×</td>");
+        const cell = rowOf(render({ report }), "Armsy")[POTIONS];
+        expect(iconsOf(cell).map((i) => [i.item, i.count, i.sub])).toEqual([[13442, "2", "2-mal getrunken"], [13444, "3", "3-mal getrunken"], [12662, "", "1-mal getrunken"]]);
+        // the rune has its own item icon instead of the group's
+        expect(cell).toContain("inv_misc_rune_04");
     });
 });
 
@@ -176,74 +200,38 @@ describe("forever/prepGrid: enchants", () => {
         return report;
     }
 
-    test("a column per judged slot in the window's order: check, orange mark, red cross and no words", () => {
-        const html = render();
-        expect(headsOf(html, ENCHANTS)).toEqual(["Kopf", "Brust", "Waffenhand"]);
-        const armsy = rowOf(html, "Armsy", ENCHANTS);
-        expect(armsy[1]).toContain("class=\"ii gi q3 gap-mid\"");
-        expect(armsy[1]).toContain("data-tip=\"Schwache Verzauberung\" data-tip-sub=\"schwach verzaubert\"");
-        expect(armsy[2]).toContain("class=\"ii gi q4 gap-bad\"");
-        expect(armsy[2]).toContain("data-tip=\"Verzauberung fehlt\"");
-        expect(armsy[3]).toContain("class=\"ii gi q4 ok\"");
-        for (const c of armsy.slice(1)) expect(c).not.toContain("<small");
-        expect(html).toContain(">1 Lücke</td>");
-    });
-
-    test("a missing enchant is red whatever its severity", () => {
+    test("only the gaps, in the window's order: orange weak, red missing whatever its severity", () => {
         const report = foreverReport();
         report.players[0].issues[0].severity = "medium";
-        expect(rowOf(render({ report }), "Armsy", ENCHANTS)[2]).toContain("gap-bad");
+        expect(iconsOf(rowOf(render({ report }), "Armsy")[ENCHANTS])).toMatchObject([
+            { cls: "gi q3 gap-mid", item: 30115, tip: "Kopf: schwache Verzauberung" },
+            { cls: "gi q4 gap-bad", item: 30120, tip: "Brust: Verzauberung fehlt" },
+        ]);
     });
 
-    test("beside a gap stands the enchant to take, with Wowhead's tooltip and our short text", () => {
-        const armsy = rowOf(render({ report: withBetter() }), "Armsy", ENCHANTS);
-        expect(armsy[2]).toMatch(/<a class="ii fix" href="[^"]*spell=\d+"[^>]*data-tip="Empfohlen: [^"]+" data-tip-sub="Jetzt: keine Verzauberung"/);
-        expect(armsy[2]).toContain("data-tip-below");
-        expect(armsy[1]).toMatch(/<a class="ii fix" href="[^"]*(spell|item)=\d+"[^>]*data-tip="Besser: [^"]+" data-tip-sub="Jetzt: [^"]+"/);
-        // the item itself names it too
-        expect(armsy[2]).toMatch(/data-tip="Verzauberung fehlt" data-tip-sub="Empfohlen: /);
+    test("the tooltip is the enchant to take with our short text", () => {
+        const [head, chest] = iconsOf(rowOf(render({ report: withBetter() }), "Armsy")[ENCHANTS]);
+        expect(chest).toMatchObject({ cls: "gap-bad", item: 0, tip: "Brust: Verzauberung fehlt" });
+        expect(chest.spell).toBeGreaterThan(0);
+        expect(chest.sub).toMatch(/^Empfohlen: .+ · Brustplatte$/);
+        expect(head.cls).toBe("gap-mid");
+        expect(head.item + head.spell).toBeGreaterThan(0);
+        expect(head.sub).toMatch(/^Besser: .+ · Helm$/);
     });
 
-    test("an older report without the recommended id has the item only", () => {
-        expect(rowOf(render(), "Armsy", ENCHANTS).join("")).not.toContain("ii fix");
-    });
-
-    test("an empty slot is a gap without an item, a slot without enchant is not judged", () => {
+    test("an empty slot is a gap without an item", () => {
         const report = foreverReport();
-        report.players[0].issues.push({ kind: "noItem", slot: 7, severity: "high", label: "kein Gegenstand" });
+        report.players[0].issues = [{ kind: "noItem", slot: 7, severity: "high", label: "kein Gegenstand" }];
+        expect(iconsOf(rowOf(render({ report }), "Armsy")[ENCHANTS])).toMatchObject([{ cls: "miss bad", tip: "Platz 8: kein Gegenstand" }]);
+    });
+
+    test("no gap is one checked icon; no gear and nothing judged stay neutral", () => {
+        const report = foreverReport();
+        report.players = [];
         report.roster[1].armory = [{ slot: 0, slotName: "Kopf", itemId: 1, itemName: "Hut", enchant: { status: "na" } }];
         const html = render({ report });
-        expect(rowOf(html, "Armsy", ENCHANTS).join("")).toContain("class=\"ii miss bad\" data-tip=\"Kein Gegenstand\"");
-        for (const c of rowOf(html, "Holyone", ENCHANTS).slice(1)) expect(c).toBe("></td>");
-    });
-
-    test("a raider without gear says so; without any gear there is no table", () => {
-        expect(rowOf(render(), "Holyone", ENCHANTS)[1]).toContain("keine Ausrüstung im Log");
-        const report = foreverReport();
-        for (const r of report.roster) r.armory = [];
-        report.players = [];
-        expect(render({ report })).not.toContain("Verzauberungen");
-    });
-});
-
-describe("forever/prepGrid: the page", () => {
-    test("raiders stand by role, with a headline per role; one role needs none", () => {
-        const html = tableOf(render(), CONSUMABLES);
-        const at = ["Heiler", "Nahkampf", "Fernkampf"].map((w) => html.indexOf(`>${w} <i>`));
-        expect(at[0]).toBeGreaterThan(-1);
-        expect([...at].sort((a, b) => a - b)).toEqual(at);
-        expect(render({ filter: (r) => r.role === "healer" })).not.toContain("class=\"grp\"");
-    });
-
-    test("a picked fight drops the potions and the counts", () => {
-        const html = render({ picked: 2, report: withElixirs([strength, agility]) });
-        expect(html).not.toContain("Tränke</th>");
-        expect(html).not.toContain("/3<");
-        expect(rowOf(html, "Armsy", ELIXIRS)[1]).toContain(">2</span>");
-        expect(rowOf(html, "Armsy", CONSUMABLES)[2]).toContain("in diesem Kampf");
-    });
-
-    test("nobody left after the filter", () => {
-        expect(render({ filter: () => false })).toContain("Niemand passt zur Auswahl.");
+        expect(iconsOf(rowOf(html, "Armsy")[ENCHANTS])).toMatchObject([{ cls: "ok", tip: "Alle Verzauberungen passen" }]);
+        expect(iconsOf(rowOf(html, "Holyone")[ENCHANTS])).toEqual([]);
+        expect(rowOf(html, "Lurker")[ENCHANTS]).toContain("Keine Ausrüstung im Log");
     });
 });

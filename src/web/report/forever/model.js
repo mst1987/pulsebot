@@ -107,7 +107,7 @@ function consumableCell(c, col, fightIds, picked) {
             const itemId = itemOfAura(u.id, u.name);
             return {
                 // every food shares one "Well Fed" aura icon, so the item's own comes first
-                auraId: u.id, itemId, label, icon: ownIcon(itemId, u.icon), fights: fights.length,
+                auraId: u.id, itemId, label, icon: ownIcon(itemId, u.icon), fights: fights.length, fightIds: fights,
                 stat: (consTable.auras[String(u.id)] || {}).stat || "",
                 better: wrong.has(label) ? wrong.get(label) : "",
             };
@@ -265,6 +265,25 @@ function rolesPresent(list) {
     return ROLE_ORDER.filter((r) => have.has(r)).map((r) => ({ key: r, label: ROLE_NAME[r] }));
 }
 
+/** The aura of each prep item by its English name, for the stat of a recommended elixir. */
+const AURA_BY_EN = new Map(Object.values(consTable.auras).filter((a) => a.en).map((a) => [a.en.toLowerCase(), a]));
+
+/**
+ * What the spec's guide recommends (foreverRaidPrep.json): [{ itemId, label, icon, stat }], the best first.
+ * Of the elixirs only those the log can show (their aura and stat are known), so none is called missing by mistake.
+ * @param {string} spec  "Warrior-Protection"
+ * @param {string} kind  flask | food | weapon | elixirs
+ * @param {string} [rank]  best | ok
+ */
+function recommended(spec, kind, rank = "best") {
+    const rule = (prep.specs[spec] || {})[kind];
+    return ((rule && rule[rank]) || [])
+        .map((id) => ({ id, it: prep.items[id] }))
+        .filter(({ it }) => it)
+        .map(({ id, it }) => ({ itemId: Number(id), label: it.de, icon: it.icon, stat: (AURA_BY_EN.get(String(it.en).toLowerCase()) || {}).stat || "" }))
+        .filter((r) => kind !== "elixirs" || r.stat);
+}
+
 /** The best flask and food of the spec's guide, as aura labels. */
 function guideFor(spec) {
     const rule = consTable.specs[spec];
@@ -277,5 +296,5 @@ function guideFor(spec) {
 
 module.exports = {
     RED, YELLOW, COLUMNS, ROLE_NAME, ROLE_ORDER,
-    itemOfAura, auraLabel, classLabel, classColor, roleOf, toneOf, fightList, raiders, rolesPresent, betterEnchant, guideFor, gearCell, potionCell,
+    itemOfAura, auraLabel, classLabel, classColor, roleOf, toneOf, fightList, raiders, rolesPresent, betterEnchant, recommended, guideFor, gearCell, potionCell,
 };

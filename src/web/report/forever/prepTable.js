@@ -1,5 +1,5 @@
-// The preparation table of the Forever report (variant A, the "Liste"; prepGrid.js draws
-// the same rows as a grid with a fixed place per item): one row per raider,
+// The preparation table of the Forever report (variant A, the "Details"; prepGrid.js draws
+// the same rows as icons only, for the first look): one row per raider,
 // the gear in a short text, then flask, food, elixirs, weapon and potions as the
 // icons of what was worn. Counted over the raider's own boss fights; with a fight
 // picked only "there" or "missing" is shown and the potions (totals only) leave.
@@ -126,4 +126,4 @@ function renderPrepTable(report, rows, picked) {
     return `<table class="g prep" data-sort style="--n:${n}">${head}<tbody>${body}</tbody>${footRow(rows, picked)}</table>`;
 }
 
-module.exports = { renderPrepTable, raiderCell, FALLBACK_ICON, LABEL, LEGACY_SUB, WEAPON_ICON, NO_DATA };
+module.exports = { renderPrepTable, raiderCell, FALLBACK_ICON, LABEL, LEGACY_SUB, WEAPON_ICON, NONE, NO_DATA };
