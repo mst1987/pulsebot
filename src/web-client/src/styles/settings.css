@@ -244,15 +244,12 @@ table.idx td.cell-act .ibtn { vertical-align: middle; }
 .topitem-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-width: 520px; }
 .topitem { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 6px 5px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); }
 .logchan-list { max-width: 640px; margin: 0 0 10px; }
-.logchan-name { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.logchan-name small { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
-.logchan-version { flex: 0 1 190px; min-width: 0; }
-.logchan-intake { flex: none; white-space: nowrap; }
-@media (max-width: 560px) {
-    .logchan { flex-wrap: wrap; }
-    .logchan-name { flex-basis: 100%; }
-    .logchan-version { flex: 1 1 0; }
-}
+/* channel and category on a line of their own, never cut: the category is what tells two "logs" apart */
+.logchan { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 12px; padding: 8px 6px 8px 10px; }
+.logchan-name { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; overflow-wrap: anywhere; }
+.logchan-name small { font-size: 13px; font-weight: 600; }
+.logchan-version { min-width: 0; width: 100%; }
+.logchan-intake { white-space: nowrap; }
 /* #952 Top-Items je Server und Spielversion: Bosse links, Beute des Bosses rechts, ein Schalter je Item */
 .tis { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
 .tis-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
