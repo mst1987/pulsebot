@@ -9,7 +9,7 @@ import type { LogChannelInput, TextChannel } from "../../../api";
 import { LogChannelsField } from "../SettingsFields";
 
 const versions = [{ id: "tbc", label: "TBC Anniversary" }, { id: "forever", label: "WoW Forever" }];
-const channels: TextChannel[] = [{ id: "c1", name: "logs", category: "Raids TBC" }, { id: "c2", name: "forever-logs", category: "" }];
+const channels: TextChannel[] = [{ id: "c1", name: "logs", category: "╭ ・ Raids TBC" }, { id: "c2", name: "forever-logs", category: "" }];
 
 function Harness({ start, chans = channels, spy }: { start: LogChannelInput[]; chans?: TextChannel[]; spy: (e: LogChannelInput[]) => void }) {
     const [entries, setEntries] = useState(start);
@@ -21,10 +21,19 @@ describe("LogChannelsField", () => {
         render(<Harness start={[{ channelId: "c1", versionId: "tbc" }, { channelId: "c2", versionId: "" }]} spy={vi.fn()} />);
         expect(screen.getByText("#logs")).toBeInTheDocument();
         expect(screen.getByText("Raids TBC")).toBeInTheDocument();
-        expect(screen.getByRole("combobox", { name: "Spielversion für #logs" })).toHaveValue("tbc");
+        expect(screen.getByRole("combobox", { name: "Spielversion für #logs (Raids TBC)" })).toHaveValue("tbc");
         expect(screen.getByRole("combobox", { name: "Spielversion für #forever-logs" })).toHaveValue("");
         // a saved channel always has a version, so "Aus der Kategorie" is not offered
         expect(screen.queryByRole("option", { name: "Aus der Kategorie" })).not.toBeInTheDocument();
+    });
+
+    it("tells two channels of the same name apart by their category", () => {
+        const twins: TextChannel[] = [{ id: "a", name: "logs", category: "╭ ・ PUG Raids" }, { id: "b", name: "logs", category: "╭ ・ Forever Donnerstag" }];
+        render(<Harness start={[{ channelId: "a", versionId: "tbc" }, { channelId: "b", versionId: "forever" }]} chans={twins} spy={vi.fn()} />);
+        expect(screen.getByText("PUG Raids")).toBeInTheDocument();
+        expect(screen.getByText("Forever Donnerstag")).toBeInTheDocument();
+        expect(screen.getByRole("combobox", { name: "Spielversion für #logs (PUG Raids)" })).toHaveValue("tbc");
+        expect(screen.getByRole("combobox", { name: "Spielversion für #logs (Forever Donnerstag)" })).toHaveValue("forever");
     });
 
     it("adds a picked channel without a version, which can then get one", async () => {
@@ -64,7 +73,7 @@ describe("LogChannelsField", () => {
         expect(switches[1]).toBeChecked();
         await user.click(switches[0]);
         expect(spy).toHaveBeenLastCalledWith([{ channelId: "c1", versionId: "tbc", intake: true }, { channelId: "c2", versionId: "", intake: true }]);
-        await user.selectOptions(screen.getByRole("combobox", { name: "Spielversion für #logs" }), "forever");
+        await user.selectOptions(screen.getByRole("combobox", { name: "Spielversion für #logs (Raids TBC)" }), "forever");
         expect(spy).toHaveBeenLastCalledWith([{ channelId: "c1", versionId: "forever", intake: true }, { channelId: "c2", versionId: "", intake: true }]);
         await user.click(screen.getAllByRole("switch", { name: "Log-Eingang" })[1]);
         expect(spy).toHaveBeenLastCalledWith([{ channelId: "c1", versionId: "forever", intake: true }, { channelId: "c2", versionId: "", intake: false }]);
