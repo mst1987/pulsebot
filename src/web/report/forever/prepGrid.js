@@ -35,8 +35,7 @@ const at = (order, key) => (order.includes(key) ? order.indexOf(key) : order.len
 const cellOf = (r, key) => r.cells.find((c) => c.key === key);
 const icons = (list) => (list.length ? `<span class="ics">${list.join("")}</span>` : "");
 const td = (content) => `<td>${content}</td>`;
-const text = (...parts) => parts.filter(Boolean).join(" · ");
-const also = (more) => (more.length ? `auch: ${more.map((m) => m.label).join(", ")}` : "");
+const also = (more) => ["m", more.length ? `Auch: ${more.map((m) => m.label).join(", ")}` : ""];
 
 /** Hunters stand with the physical damage, whatever their range. */
 function bandOf(r) {
@@ -46,10 +45,9 @@ function bandOf(r) {
     return cellOf(r, "elixir").items.some((it) => PHYSICAL_STATS.has(it.stat)) ? "physical" : "caster";
 }
 
-/** "in allen 14 Kämpfen", "in 11 von 14 Kämpfen"; nothing for a picked fight. */
-function scope(have, of, picked) {
-    if (picked) return "";
-    return have >= of ? `in allen ${of} Kämpfen` : `in ${have} von ${of} Kämpfen`;
+/** "In allen 14 Kämpfen", "In 11 von 14 Kämpfen"; nothing for a picked fight. */
+function scope(have, of, picked, rare) {
+    return [rare ? "mid" : "ok", picked ? "" : have >= of ? `In allen ${of} Kämpfen` : `In ${have} von ${of} Kämpfen`];
 }
 
 /** The spec icon and the name; class and spec are the tooltip. */
@@ -62,14 +60,15 @@ function raiderTd(r, reportId) {
 }
 
 /** A worn consumable with its mark: "ok", "sub" (orange) or "" (not judged). */
-function worn(it, cls, tipSub) {
-    return icon({ icon: it.icon, itemId: it.itemId, spellId: it.itemId ? 0 : it.auraId, cls, tip: it.label, tipSub, label: it.label });
+function worn(it, cls, lines) {
+    return icon({ icon: it.icon, itemId: it.itemId, spellId: it.itemId ? 0 : it.auraId, cls, lines: [["t", it.label], ...lines], label: it.label });
 }
 
 /** A grey icon: what the spec should have used, with Wowhead's tooltip where the guide names an item. */
 function absent(best, o) {
     if (!best) return missing(o.icon, o.tone, o.tip, o.sub);
-    return icon({ icon: best.icon, itemId: best.itemId, cls: `miss ${o.tone}`.trim(), tip: o.tip, tipSub: text(`Empfohlen: ${best.label}`, o.sub), label: `${o.tip}: ${best.label}` });
+    const lines = [[o.tone || "t", o.tip], ["m", o.sub], ["ench", `Empfohlen: ${best.label}`]];
+    return icon({ icon: best.icon, itemId: best.itemId, cls: `miss ${o.tone}`.trim(), lines, label: `${o.tip}: ${best.label}` });
 }
 
 /** A report from before the icon lists knows only the share in percent. */
@@ -84,11 +83,11 @@ function requiredTd(r, key, report, picked) {
     const generic = (report.icons && report.icons[key]) || FALLBACK_ICON[key];
     if (c.pct) return td(shareIcon(c, generic, LABEL[key], "miss bad"));
     if (!c.items.length) {
-        const sub = picked ? "" : `in keinem von ${c.of} Kämpfen`;
+        const sub = picked ? "" : `In keinem von ${c.of} Kämpfen`;
         return td(absent(recommended(r.spec, key)[0], { icon: generic, tone: "bad", tip: `${LABEL[key]} fehlt`, sub }));
     }
     const [it, ...more] = [...c.items].sort((a, b) => b.fights - a.fights);
-    return td(worn(it, it.better || c.tone ? "sub" : "ok", text(scope(c.have, c.of, picked), it.better ? `Ersatz, besser: ${it.better}` : "", also(more))));
+    return td(worn(it, it.better || c.tone ? "sub" : "ok", [scope(c.have, c.of, picked, c.tone), ["mid", it.better ? `Ersatz, besser: ${it.better}` : ""], also(more)]));
 }
 
 function weaponTd(r) {
@@ -114,10 +113,10 @@ function wornElixir(items, guide, of, picked) {
     const listed = [...guide.best, ...guide.ok].some((g) => g.itemId === it.itemId);
     const best = guide.best.find((g) => g.stat === it.stat);
     const asked = listed || best || !guide.best.length;
-    const weaker = !listed && best ? `besser: ${best.label}` : "";
+    const weaker = !listed && best ? `Besser: ${best.label}` : "";
     const rare = !picked && (have * 100) / of < YELLOW;
     const cls = !asked ? "" : weaker || rare ? "sub" : "ok";
-    return worn(it, cls, text(scope(have, of, picked), weaker, asked ? "" : "für die Spezialisierung nicht empfohlen", also(more)));
+    return worn(it, cls, [asked ? scope(have, of, picked, rare) : ["m", scope(have, of, picked)[1]], ["mid", weaker], ["m", asked ? "" : "Für die Spezialisierung nicht empfohlen"], also(more)]);
 }
 
 /** Every elixir stat the raider used or should have used, in one order; what is missing is grey. */
@@ -129,7 +128,7 @@ function elixirTd(r, report, picked) {
     const guide = { best: recommended(r.spec, "elixirs"), ok: recommended(r.spec, "elixirs", "ok") };
     const keyOf = (it) => it.stat || `aura-${it.auraId}`;
     const stats = [...new Set([...c.items.map(keyOf), ...guide.best.map((g) => g.stat)])].sort((a, b) => at(STAT_ORDER, a) - at(STAT_ORDER, b));
-    if (!stats.length) return td(missing(generic, "", "Kein Elixier", picked ? "" : `in keinem von ${c.of} Kämpfen`));
+    if (!stats.length) return td(missing(generic, "", "Kein Elixier", picked ? "" : `In keinem von ${c.of} Kämpfen`));
     return td(icons(stats.map((stat) => {
         const used = c.items.filter((it) => keyOf(it) === stat);
         return used.length ? wornElixir(used, guide, c.of, picked) : absent(guide.best.find((g) => g.stat === stat), { tone: "", tip: "Elixier fehlt" });
@@ -139,17 +138,21 @@ function elixirTd(r, report, picked) {
 /** The potions with their number in the corner, like the action bar; counted, not judged. */
 function potionTd(r) {
     const list = [...r.potions.items].sort((a, b) => at(POTION_ORDER, a.group) - at(POTION_ORDER, b.group));
-    return td(icons(list.map((it) => icon({ icon: it.icon, itemId: it.itemId, count: it.count, tip: it.label, tipSub: `${it.count}-mal getrunken`, label: `${it.count} × ${it.label}` }))));
+    return td(icons(list.map((it) => icon({ icon: it.icon, itemId: it.itemId, count: it.count, lines: [["t", it.label], ["m", `${it.count}-mal getrunken`]], label: `${it.count} × ${it.label}` }))));
 }
 
-/** One item with a gap; its tooltip is the enchant to take (Wowhead's) with what is wrong below. */
+/** One item with a gap; its tooltip says what is wrong and what to take, below it Wowhead's text of that enchant. */
 function gapIcon(r, gap) {
     const item = r.armory.find((a) => Number(a.slot) === gap.slot);
     const tip = `${gap.slotName}: ${GAP_TIP[gap.word] || gap.label}`;
     if (!item) return missing(WEAPON_ICON, gap.tone, tip);
+    const lines = [[gap.tone, tip], [`q${Number(item.quality) || 1}`, item.itemName]];
     const fix = betterEnchant(item);
-    if (!fix || !(fix.itemId || fix.spellId)) return gearIcon(item, `gap-${gap.tone}`, tip, gap.word === "schwach" ? gap.label : "");
-    return icon({ icon: item.icon, itemId: fix.itemId, spellId: fix.spellId, cls: `gap-${gap.tone}`, tip, tipSub: text(fix.text, item.itemName), label: `${tip}, ${fix.text}` });
+    if (!fix || !(fix.itemId || fix.spellId)) return gearIcon(item, `gap-${gap.tone}`, [...lines, ["m", gap.word === "schwach" ? gap.label : ""]]);
+    return icon({
+        icon: item.icon, itemId: fix.itemId, spellId: fix.spellId, cls: `gap-${gap.tone}`, label: `${tip}, ${fix.text}`,
+        lines: [...lines, ["m", gap.word === "schwach" ? fix.now : ""], ["ench", fix.text]],
+    });
 }
 
 /** Only the items with a gap, or one checked icon when all fits. */

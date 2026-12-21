@@ -807,11 +807,70 @@
         var tb = b.getBoundingClientRect();
         var x = r.left + r.width / 2 - tb.width / 2;
         var y = r.top - tb.height - 9;
-        // below where Wowhead's own tooltip opens above the icon, as long as there is room
-        var below = t.hasAttribute("data-tip-below") && r.bottom + tb.height + 17 < window.innerHeight;
-        if (y < 8 || below) y = r.bottom + 9;
+        if (y < 8) y = r.bottom + 9;
+        // a long one that fits neither above nor below stays inside the window
+        y = Math.max(8, Math.min(y, window.innerHeight - tb.height - 8));
         b.style.left = Math.max(8, Math.min(x, window.innerWidth - tb.width - 8)) + "px";
         b.style.top = y + "px";
+    }
+    /** Our text line by line, each in its colour (data-tip-lines, forever/icons.js), instead of title and note. */
+    function tipLines(b, t) {
+        var lines;
+        try { lines = JSON.parse(t.getAttribute("data-tip-lines") || "null"); } catch (e) { lines = null; }
+        if (!lines) return;
+        b.innerHTML = "";
+        lines.forEach(function (l) {
+            var d = document.createElement("div");
+            d.className = "tl-" + l[0];
+            d.textContent = l[1];
+            b.appendChild(d);
+        });
+    }
+    /**
+     * What Wowhead says about the linked item or spell, below our text in the same box. The texts are taken over
+     * node by node: text, line breaks and the colour classes, no links, no markup of theirs.
+     */
+    var whCache = {};
+    function whCopy(from, to) {
+        Array.prototype.forEach.call(from.childNodes, function (n) {
+            if (n.nodeType === 3) {
+                to.appendChild(document.createTextNode(n.nodeValue));
+                return;
+            }
+            if (n.nodeType !== 1 || /whtt-(extra|sellprice|maxstack|droppedby)/.test(n.className)) return;
+            if (n.tagName === "BR") {
+                to.appendChild(document.createElement("br"));
+                return;
+            }
+            var el = document.createElement(/^(TABLE|TR|TD|DIV|P)$/.test(n.tagName) ? "div" : "span");
+            var cls = String(n.className).split(/\s+/).filter(function (c) { return /^(q\d?|indent|whtt-name)$/.test(c); });
+            if (cls.length) el.className = cls.join(" ");
+            whCopy(n, el);
+            to.appendChild(el);
+        });
+    }
+    function whLoad(url, done) {
+        if (whCache[url]) {
+            done(whCache[url]);
+            return;
+        }
+        fetch(url).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+            if (!j || !j.tooltip) return;
+            whCache[url] = j.tooltip;
+            done(j.tooltip);
+        }).catch(function () { /* our own text stands without it */ });
+    }
+    function tipWowhead(b, t) {
+        var m = t.hasAttribute("data-tip-wh") && /wowhead\.com\/(?:([a-z-]+)\/)?(item|spell)=(\d+)/.exec(t.getAttribute("href") || "");
+        if (!m) return;
+        whLoad("https://nether.wowhead.com/" + (m[1] ? m[1] + "/" : "") + "tooltip/" + m[2] + "/" + m[3], function (html) {
+            if (tipCur !== t) return;
+            var box = document.createElement("div");
+            box.className = "wh";
+            whCopy(new DOMParser().parseFromString(html, "text/html").body, box);
+            b.appendChild(box);
+            tipPlace(t);
+        });
     }
     function tipShow(t) {
         if (tipCur === t) return;
@@ -821,6 +880,9 @@
         b.innerHTML = "<b></b>" + (sub ? "<i></i>" : "");
         b.querySelector("b").textContent = t.getAttribute("data-tip") || "";
         if (sub) b.querySelector("i").textContent = sub;
+        b.classList.toggle("wow", t.hasAttribute("data-tip-wh"));
+        tipLines(b, t);
+        tipWowhead(b, t);
         b.classList.add("on");
         tipPlace(t);
     }

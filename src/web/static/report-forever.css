@@ -213,5 +213,26 @@
   .fa .ics { gap:8px; }
 }
 
-/* our short text stands above the tooltip of Wowhead (z-index 100000) */
-#tip { z-index:100001; }
+/*
+ * The tooltip of an item or enchant looks like the game's, dark in both themes: our lines on top in the game's
+ * colours, below a rule what Wowhead says (report.js tipWowhead).
+ */
+#tip.wow { width:max-content; max-width:340px; padding:9px 12px 10px; background:#0b0e18; color:#fff; border:1px solid #6d7180; border-radius:5px;
+  clip-path:none; font-size:13px; line-height:1.4; }
+#tip.wow i { color:#a9aebb; }
+#tip .tl-t, #tip .tl-bad:first-child, #tip .tl-mid:first-child { font-size:14.5px; font-weight:700; }
+#tip .tl-ok { color:#5fd068; }
+#tip .tl-mid { color:#f0a040; }
+#tip .tl-bad { color:#ff5a4d; }
+#tip .tl-ench, #tip .q2 { color:#1eff00; }
+#tip .tl-m { color:#a9aebb; }
+#tip .q0 { color:#9d9d9d; }
+#tip :is(.q1, .tl-q1) { color:#fff; }
+#tip .tl-q2 { color:#1eff00; }
+#tip :is(.q3, .tl-q3) { color:#3d95ff; }
+#tip :is(.q4, .tl-q4) { color:#c06bff; }
+#tip :is(.q5, .tl-q5) { color:#ff8000; }
+#tip .wh { margin-top:8px; padding-top:8px; border-top:1px solid #3a3e4c; font-size:12.5px; color:#d5d8e0; }
+#tip .wh .whtt-name { font-weight:700; color:#fff; }
+#tip .wh .q { color:#ffd100; }
+#tip .wh .indent { padding-left:10px; }

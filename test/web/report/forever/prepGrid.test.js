@@ -15,13 +15,14 @@ function rowOf(html, name) {
     return html.split("<tr").find((r) => r.includes(`>${name}<`)).split("</tr>")[0].split("<td").slice(1);
 }
 
-/** The icons of a cell: { cls, item, spell, tip, sub, count }. */
+/** The icons of a cell: { cls, item, spell, tip, sub, tones, count }; sub = the tooltip's lines below the first. */
 function iconsOf(cell) {
     return cell.split(/<(?=(?:a|span) class="ii)/).slice(1).map((s) => {
         const attr = (re) => (s.match(re) || [])[1];
+        const lines = JSON.parse((attr(/data-tip-lines="([^"]*)"/) || "[]").replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/&amp;/g, "&"));
         return {
             cls: attr(/class="ii ?([^"]*)"/), item: Number(attr(/item=(\d+)/)) || 0, spell: Number(attr(/spell=(\d+)/)) || 0,
-            tip: attr(/data-tip="([^"]*)"/), sub: attr(/data-tip-sub="([^"]*)"/) || "", count: attr(/<b>(\d+)<\/b>/) || "",
+            tip: attr(/data-tip="([^"]*)"/), sub: attr(/data-tip-sub="([^"]*)"/) || lines.slice(1).map((l) => l[1]).join(" · "), tones: lines.map((l) => l[0]).join(" "), count: attr(/<b>(\d+)<\/b>/) || "",
         };
     });
 }
@@ -89,16 +90,16 @@ describe("forever/prepGrid: one list of icons", () => {
 describe("forever/prepGrid: flask, food, weapon", () => {
     test("worn: checked, with name and fights in the tooltip", () => {
         const [flask] = iconsOf(rowOf(render(), "Armsy")[FLASK]);
-        expect(flask).toMatchObject({ cls: "ok", item: 274275, sub: "in allen 3 Kämpfen" });
+        expect(flask).toMatchObject({ cls: "ok", item: 274275, sub: "In allen 3 Kämpfen" });
         expect(flask.tip).toMatch(/^Fläschchen/);
         expect(iconsOf(rowOf(render(), "Armsy")[WEAPON])[0].cls).toBe("ok");
     });
 
     test("a substitute or one worn too rarely is orange", () => {
-        expect(iconsOf(rowOf(render(), "Armsy")[FOOD])[0]).toMatchObject({ cls: "sub", sub: "in 1 von 3 Kämpfen · Ersatz, besser: Machtfischsteak" });
+        expect(iconsOf(rowOf(render(), "Armsy")[FOOD])[0]).toMatchObject({ cls: "sub", sub: "In 1 von 3 Kämpfen · Ersatz, besser: Machtfischsteak" });
         const report = foreverReport();
         consOf(report, "Armsy").used.flask[0].fights = [1];
-        expect(iconsOf(rowOf(render({ report }), "Armsy")[FLASK])[0]).toMatchObject({ cls: "sub", sub: "in 1 von 3 Kämpfen" });
+        expect(iconsOf(rowOf(render({ report }), "Armsy")[FLASK])[0]).toMatchObject({ cls: "sub", sub: "In 1 von 3 Kämpfen" });
     });
 
     test("two foods are one icon, the second is named", () => {
@@ -106,7 +107,7 @@ describe("forever/prepGrid: flask, food, weapon", () => {
         consOf(report, "Holyone").used.food.push(aura("1248422", "Steaming Stag Steak", [1]));
         const food = iconsOf(rowOf(render({ report }), "Holyone")[FOOD]);
         expect(food).toHaveLength(1);
-        expect(food[0].sub).toBe("in allen 3 Kämpfen · auch: Dampfendes Hirschsteak");
+        expect(food[0].sub).toBe("In allen 3 Kämpfen · Auch: Dampfendes Hirschsteak");
     });
 
     test("missing: the recommended one in grey with a cross; without a guide the plain icon", () => {
@@ -114,7 +115,7 @@ describe("forever/prepGrid: flask, food, weapon", () => {
         consOf(report, "Armsy").used.flask = [];
         const armsy = iconsOf(rowOf(render({ report }), "Armsy")[FLASK])[0];
         expect(armsy).toMatchObject({ cls: "miss bad", item: 274275, tip: "Fläschchen fehlt" });
-        expect(armsy.sub).toMatch(/^Empfohlen: Fläschchen .* · in keinem von 3 Kämpfen$/);
+        expect(armsy.sub).toMatch(/^In keinem von 3 Kämpfen · Empfohlen: Fläschchen /);
         expect(iconsOf(rowOf(render(), "Oldlog")[WEAPON])[0]).toMatchObject({ cls: "miss bad", item: 0, tip: "Waffe ohne Öl, Stein oder Gift" });
     });
 
@@ -151,22 +152,22 @@ describe("forever/prepGrid: elixirs", () => {
         const both = [aura("17538", "Elixir of the Mongoose", [1, 2]), aura("11334", "Elixir of Greater Agility", [3])];
         const [agility] = iconsOf(rowOf(render({ report: tankWith(both) }), "Armsy")[ELIXIRS]);
         expect(agility).toMatchObject({ cls: "ok", item: 13452 });
-        expect(agility.sub).toMatch(/^in allen 3 Kämpfen · auch: \S/);
+        expect(agility.sub).toMatch(/^In allen 3 Kämpfen · Auch: \S/);
         const [rare] = iconsOf(rowOf(render({ report: tankWith([aura("17538", "Elixir of the Mongoose", [1])]) }), "Armsy")[ELIXIRS]);
-        expect(rare).toMatchObject({ cls: "sub", sub: "in 1 von 3 Kämpfen" });
+        expect(rare).toMatchObject({ cls: "sub", sub: "In 1 von 3 Kämpfen" });
         const [weak] = iconsOf(rowOf(render({ report: tankWith([aura("11328", "Elixir of Agility", [1, 2, 3])]) }), "Armsy")[ELIXIRS]);
         expect(weak.cls).toBe("sub");
-        expect(weak.sub).toMatch(/besser: \S/);
+        expect(weak.sub).toMatch(/Besser: \S/);
     });
 
     test("an elixir the guide does not ask for has no mark and says so", () => {
         const report = tankWith([aura("17539", "Greater Arcane Elixir", [1, 2, 3])]);
         const arcane = iconsOf(rowOf(render({ report }), "Armsy")[ELIXIRS]).find((i) => i.item === 13454);
-        expect(arcane).toMatchObject({ cls: "", sub: "in allen 3 Kämpfen · für die Spezialisierung nicht empfohlen" });
+        expect(arcane).toMatchObject({ cls: "", sub: "In allen 3 Kämpfen · Für die Spezialisierung nicht empfohlen" });
     });
 
     test("a spec without elixirs in the guide: what was used is fine, nothing used is one grey icon", () => {
-        expect(iconsOf(rowOf(render(), "Armsy")[ELIXIRS])).toMatchObject([{ cls: "miss", tip: "Kein Elixier", sub: "in keinem von 3 Kämpfen" }]);
+        expect(iconsOf(rowOf(render(), "Armsy")[ELIXIRS])).toMatchObject([{ cls: "miss", tip: "Kein Elixier", sub: "In keinem von 3 Kämpfen" }]);
         const report = foreverReport();
         consOf(report, "Armsy").used.elixir = [MONGOOSE, aura("999999", "New Elixir", [1, 2, 3])];
         const list = iconsOf(rowOf(render({ report }), "Armsy")[ELIXIRS]);
@@ -213,10 +214,13 @@ describe("forever/prepGrid: enchants", () => {
         const [head, chest] = iconsOf(rowOf(render({ report: withBetter() }), "Armsy")[ENCHANTS]);
         expect(chest).toMatchObject({ cls: "gap-bad", item: 0, tip: "Brust: Verzauberung fehlt" });
         expect(chest.spell).toBeGreaterThan(0);
-        expect(chest.sub).toMatch(/^Empfohlen: .+ · Brustplatte$/);
+        expect(chest.sub).toMatch(/^Brustplatte · Empfohlen: \S/);
+        // red what is wrong, the item in its quality, green the enchant
+        expect(chest.tones).toBe("bad q4 ench");
         expect(head.cls).toBe("gap-mid");
         expect(head.item + head.spell).toBeGreaterThan(0);
-        expect(head.sub).toMatch(/^Besser: .+ · Helm$/);
+        expect(head.sub).toMatch(/^Helm · Jetzt: .+ · Besser: \S/);
+        expect(head.tones).toBe("mid q3 m ench");
     });
 
     test("an empty slot is a gap without an item", () => {

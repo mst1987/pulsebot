@@ -201,8 +201,12 @@ Forever report too — the recommendations live only there.
     older ones show the item's tooltip).
   - **Rows** carry the colour of their role instead of a headline: tanks grey, healers green, physical damage red
     (hunters too), casters blue. A damage dealer without a spec goes by the elixirs (strength, attack power).
-  - **Two tooltips:** an icon with a Wowhead link and own text shows both, Wowhead's above and ours below
-    (`data-tip-below`, `report.js`). The headline font is Philosopher (free, close to the game's Friz Quadrata,
+  - **One tooltip:** an icon with a Wowhead link and own text shows one box in the game's look: our lines on top
+    (`lines` of `icon()`, `data-tip-lines`, coloured by `TONES`), below a rule Wowhead's text (`data-tip-wh`;
+    `tipWowhead` in `report.js` loads `nether.wowhead.com/forever/tooltip/…` and copies text and colour classes only;
+    `power.js` stays out). It stays English on purpose: Wowhead's German texts for Forever carry retail's numbers
+    (checked 21.12.2026). Without an answer our lines stand alone.
+  - The headline font is Philosopher (free, close to the game's Friz Quadrata,
     `static/philosopher-bold.woff2`; a test checks its hash in the stylesheet's `@font-face`).
 - **Which gear is judged (`gear/mainGear.js`):** WCL's casts table lists everything a raider wore in the whole raid, swap
   pieces and second sets included. For versions with an enchant table (Forever) `report.js` therefore keeps per slot
