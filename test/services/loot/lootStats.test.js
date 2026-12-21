@@ -200,6 +200,16 @@ describe("services/loot/lootStats", () => {
             expect(stats.unknownContentCount).toBe(0);
         });
 
+        it("names a Forever raid, not \"Raid unbekannt\" (#1047)", () => {
+            eventStore.getEvent.mockImplementation((id) => (id === "eh-f" ? { versionId: "forever" } : null));
+            // 18202 Eskhandar's Left Claw drops from Bandalar in Forever's Hyjal Summit.
+            addImport("eh-f", [item({ rawId: "f", itemId: 18202, itemName: "Eskhandar's Left Claw" })], { eventLabel: "Hyjal 20er" });
+            const stats = lootStats({ versionId: "forever" });
+            expect(stats.items[0].contentId).toBe("forever-hyjal");
+            expect(stats.contents).toEqual([expect.objectContaining({ id: "forever-hyjal", label: "Hyjal Summit (Forever)" })]);
+            expect(stats.unknownContentCount).toBe(0);
+        });
+
         it("counts the items whose raid could not be resolved", () => {
             addImport("ev1", [item({ rawId: "x", itemId: 12345 })], {});
             expect(lootStats().unknownContentCount).toBe(1);
