@@ -284,17 +284,7 @@ function recommended(spec, kind, rank = "best") {
         .filter((r) => kind !== "elixirs" || r.stat);
 }
 
-/** The best flask and food of the spec's guide, as aura labels. */
-function guideFor(spec) {
-    const rule = consTable.specs[spec];
-    if (!rule) return [];
-    return ["flask", "food"]
-        .map((kind) => rule[kind] && rule[kind].best && rule[kind].best[0])
-        .filter(Boolean)
-        .map((id) => auraLabel(id));
-}
-
 module.exports = {
     RED, YELLOW, COLUMNS, ROLE_NAME, ROLE_ORDER,
-    itemOfAura, auraLabel, classLabel, classColor, roleOf, toneOf, fightList, raiders, rolesPresent, betterEnchant, recommended, guideFor, gearCell, potionCell,
+    itemOfAura, auraLabel, classLabel, classColor, roleOf, toneOf, fightList, raiders, rolesPresent, betterEnchant, recommended, gearCell, potionCell,
 };

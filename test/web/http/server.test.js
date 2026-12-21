@@ -172,14 +172,14 @@ describe("web/http/server", () => {
             store.getReport.mockReturnValue({ id: "abc" });
             auth.getUser.mockReturnValue({ id: "u1", name: "Admin", isAdmin: true });
             await request({ url: "/r/abc123", method: "GET", headers: {} });
-            expect(render.renderReportPage).toHaveBeenCalledWith({ id: "abc" }, { id: "u1", name: "Admin", isAdmin: true }, { kampf: "", rolle: "", bereich: "", darstellung: "", ansicht: "" });
+            expect(render.renderReportPage).toHaveBeenCalledWith({ id: "abc" }, { id: "u1", name: "Admin", isAdmin: true }, { kampf: "", rolle: "", bereich: "", ansicht: "" });
         });
 
         it("GET /r/<id> hands the view options of the query string to renderReportPage", async () => {
             store.getReport.mockReturnValue({ id: "abc" });
             auth.getUser.mockReturnValue(null);
-            await request({ url: "/r/abc123?kampf=12&rolle=tank&bereich=fehler&darstellung=raster&ansicht=klassisch", method: "GET", headers: {} });
-            expect(render.renderReportPage).toHaveBeenCalledWith({ id: "abc" }, null, { kampf: "12", rolle: "tank", bereich: "fehler", darstellung: "raster", ansicht: "klassisch" });
+            await request({ url: "/r/abc123?kampf=12&rolle=tank&bereich=fehler&ansicht=klassisch", method: "GET", headers: {} });
+            expect(render.renderReportPage).toHaveBeenCalledWith({ id: "abc" }, null, { kampf: "12", rolle: "tank", bereich: "fehler", ansicht: "klassisch" });
         });
 
         it("GET /r/<id> returns 404 when missing", async () => {
@@ -194,7 +194,7 @@ describe("web/http/server", () => {
             auth.getUser.mockReturnValue(null);
             const res = await request({ url: "/r/abc123/p/2", method: "GET", headers: {} });
             expect(store.getReport).toHaveBeenCalledWith("abc123");
-            expect(render.renderPlayerPage).toHaveBeenCalledWith({ id: "abc" }, 2, null, { kampf: "", rolle: "", bereich: "", darstellung: "", ansicht: "" });
+            expect(render.renderPlayerPage).toHaveBeenCalledWith({ id: "abc" }, 2, null, { kampf: "", rolle: "", bereich: "", ansicht: "" });
             expect(res.end).toHaveBeenCalledWith("PLAYER_PAGE");
         });
 
@@ -202,7 +202,7 @@ describe("web/http/server", () => {
             store.getReport.mockReturnValue({ id: "abc" });
             auth.getUser.mockReturnValue({ id: "u1", name: "Admin", isAdmin: true });
             await request({ url: "/r/abc123/p/2", method: "GET", headers: {} });
-            expect(render.renderPlayerPage).toHaveBeenCalledWith({ id: "abc" }, 2, { id: "u1", name: "Admin", isAdmin: true }, { kampf: "", rolle: "", bereich: "", darstellung: "", ansicht: "" });
+            expect(render.renderPlayerPage).toHaveBeenCalledWith({ id: "abc" }, 2, { id: "u1", name: "Admin", isAdmin: true }, { kampf: "", rolle: "", bereich: "", ansicht: "" });
         });
 
         // An unknown GET is a client route as far as the server is concerned;

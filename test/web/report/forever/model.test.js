@@ -1,7 +1,7 @@
 const model = require("../../../../src/web/report/forever/model");
 const { foreverReport } = require("../../../helpers/foreverReport");
 
-const { toneOf, raiders, rolesPresent, fightList, itemOfAura, auraLabel, roleOf, guideFor, gearCell, potionCell } = model;
+const { toneOf, raiders, rolesPresent, fightList, itemOfAura, auraLabel, roleOf, gearCell, potionCell } = model;
 
 describe("forever/model — tones", () => {
     test("required: red under 70 %, yellow under 90 %, fine from 90 %", () => {
@@ -167,10 +167,5 @@ describe("forever/model — single cells", () => {
 
     test("potionCell without potions totals zero", () => {
         expect(potionCell(null, []).total).toBe(0);
-    });
-
-    test("guideFor names the best flask and food of a spec", () => {
-        expect(Array.isArray(guideFor("Warrior-Arms"))).toBe(true);
-        expect(guideFor("Nope-Nothing")).toEqual([]);
     });
 });
