@@ -153,3 +153,83 @@ describe("stackingPlayer against a real Forever report (test/fixtures/wcl/foreve
         expect(row(warrior(), [aura(10670, [1, 2, 3, 4]), aura(1250984, [1, 2, 3, 4])]).elixirAvg).toBe(1);
     });
 });
+
+describe("flask bands from buff events (Flask of Natural Precision)", () => {
+    const { timedAuraIds, bandsFromEvents, withInferredBands } = require("../../../../src/utils/logcheck/consumables/stackingConsumables");
+    const HOURS2 = 7200000;
+    const ev = (timestamp, type, targetID = 6, guid = 1293742) => ({ timestamp, type, targetID, ability: { guid, name: "Flask of Natural Precision", abilityIcon: "inv_potionc_3.jpg" } });
+    const bandsOf = (events, end = 99999999, id = 6, guid = "1293742") => (bandsFromEvents(table, events, end).get(id) || new Map()).get(guid);
+
+    it("times only the four natural flasks, two hours each", () => {
+        expect(timedAuraIds(table).sort()).toEqual([1293740, 1293741, 1293742, 1293743]);
+        for (const id of timedAuraIds(table)) expect(table.auras[id].lastsMs).toBe(HOURS2);
+        expect(timedAuraIds(null)).toEqual([]);
+    });
+
+    it("holds a drunk flask two hours, a refresh extends it, a removal ends it", () => {
+        expect(bandsOf([ev(1000, "applybuff")]).bands).toEqual([{ startTime: 1000, endTime: 1000 + HOURS2 }]);
+        expect(bandsOf([ev(1000, "applybuff"), ev(5000, "refreshbuff")]).bands).toEqual([{ startTime: 1000, endTime: 5000 + HOURS2 }]);
+        expect(bandsOf([ev(1000, "applybuff"), ev(9000, "removebuff")]).bands).toEqual([{ startTime: 1000, endTime: 9000 }]);
+        // capped at the report's end
+        expect(bandsOf([ev(1000, "applybuff")], 50000).bands).toEqual([{ startTime: 1000, endTime: 50000 }]);
+    });
+
+    it("reads a removal without an apply as a flask that ran out, a late apply as a new one", () => {
+        expect(bandsOf([ev(HOURS2 + 500, "removebuff")]).bands).toEqual([{ startTime: 500, endTime: HOURS2 + 500 }]);
+        expect(bandsOf([ev(300, "removebuff")]).bands).toEqual([{ startTime: 0, endTime: 300 }]);
+        const later = HOURS2 + 10000;
+        expect(bandsOf([ev(0, "applybuff"), ev(later, "applybuff")]).bands).toEqual([{ startTime: 0, endTime: HOURS2 }, { startTime: later, endTime: later + HOURS2 }]);
+    });
+
+    it("ignores auras without a duration and keeps raiders and flasks apart", () => {
+        const map = bandsFromEvents(table, [ev(0, "applybuff", 6, 17626), ev(0, "applybuff", 7), ev(10, "applybuff", 6, 1293741), {}], 99999999);
+        expect([...map.keys()]).toEqual([7, 6]);
+        expect([...map.get(6).keys()]).toEqual(["1293741"]);
+    });
+
+    it("adds rebuilt bands beside WCL's own and counts them only in the raider's fights", () => {
+        // the rebuilt flask band spans every fight (bands here are fight ids), the raider was only in fights 1 and 2
+        const inferred = new Map([["1293742", { guid: 1293742, name: "Flask of Natural Precision", abilityIcon: "f.jpg", bands: [1, 2, 3, 4] }]]);
+        const auras = withInferredBands([aura(99, [1, 2])], inferred);
+        expect(auras).toHaveLength(2);
+        expect(withInferredBands(auras, undefined)).toBe(auras);
+        const r = stackingPlayer(table, warrior(), auras, FIGHTS, fightsOf, {});
+        expect(r).toMatchObject({ flask: 100, fights: [1, 2], wrong: [] });
+        expect(r.used.flask.map((u) => [u.id, u.fights])).toEqual([[1293742, [1, 2]]]);
+        // an aura WCL does list keeps its bands and gets the rebuilt ones beside them
+        const both = withInferredBands([aura(1293742, [1])], inferred);
+        expect(both).toEqual([{ guid: 1293742, bands: [1], extraBands: [1, 2, 3, 4] }]);
+    });
+});
+
+describe("flask bands against real buff events (test/fixtures/wcl/forever-flask-events.json)", () => {
+    const { bandsFromEvents, withInferredBands } = require("../../../../src/utils/logcheck/consumables/stackingConsumables");
+    const { reports } = require("../../../fixtures/wcl/forever-flask-events.json");
+    const overlap = (bands, fights) => new Set(fights.filter((f) => bands.some((b) => b.startTime <= f.end_time && b.endTime >= f.start_time)).map((f) => f.id));
+    // the raider was in every boss fight (all other buffs span the report), the flask is not in the table
+    const flaskFights = (code, playerId) => {
+        const r = reports[code];
+        const fights = r.boss.map(([s, e], i) => ({ id: i + 1, start_time: s, end_time: e }));
+        const auras = withInferredBands([{ guid: 1243, name: "Power Word: Fortitude", bands: [{ startTime: 0, endTime: r.end }] }], bandsFromEvents(table, r.events, r.end).get(playerId));
+        const row = stackingPlayer(table, warrior(), auras, fights, overlap, {});
+        return { row, before: stackingPlayer(table, warrior(), auras.slice(0, 1), fights, overlap, {}) };
+    };
+
+    it("finds the flask after a lone refresh (a warrior's refresh with its cast, no apply)", () => {
+        const { row, before } = flaskFights("nLdHNr3CDqzvp8Vf", 6);
+        expect(before.flask).toBe(0);
+        // 7083550 + 2 h reaches the boss fights 10 to 18 of 20; the refresh says nothing on when it was drunk
+        expect(row.used.flask).toEqual([expect.objectContaining({ id: 1293742, name: "Flask of Natural Precision", fights: [10, 11, 12, 13, 14, 15, 16, 17, 18] })]);
+        expect(row.flask).toBe(45);
+    });
+
+    it("finds the flask before a lone removal as the two hours it ran", () => {
+        const shunar = flaskFights("2R7TP4baWF6pxMqC", 20).row;
+        // removed at 7392889, two hours back reach the first of 15 boss fights
+        expect(shunar.used.flask[0].fights).toEqual([...Array(15).keys()].map((i) => i + 1));
+        expect(shunar.flask).toBe(100);
+        const fnRd = flaskFights("4XhWYwfx32a98CpB", 92).row;
+        // removed at 25586025 during fight 17: fights 1 to 17 had it, 18 and 19 not
+        expect(fnRd.used.flask[0].fights).toEqual([...Array(17).keys()].map((i) => i + 1));
+    });
+});

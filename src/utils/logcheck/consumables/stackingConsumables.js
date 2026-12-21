@@ -70,6 +70,75 @@ function wrongOnes(table, player, worn, denom) {
     return wrong;
 }
 
+/** The aura ids of the table that carry a fixed duration (`lastsMs`), for an events filter. */
+function timedAuraIds(table) {
+    return Object.entries((table && table.auras) || {})
+        .filter(([, a]) => a && Number(a.lastsMs) > 0)
+        .map(([id]) => Number(id));
+}
+
+/**
+ * Bands of the timed auras rebuilt from their buff events, per player id. WCL's buffs
+ * table misses a flask that combatantinfo does not list (Forever's Flask of Natural
+ * Precision): there a refresh or a removal is all the log shows. An apply or refresh at
+ * t holds the aura until t + lastsMs (a later one extends it), a removal ends it; a
+ * removal without an open band means the aura ran out, so it was up for the lastsMs
+ * before. No band reaches past the report's end. A flask drunk before the log that
+ * neither runs out nor is renewed in it stays unseen.
+ * @param {object} table  the version's consumables (auras with lastsMs)
+ * @param {Array} events  WCL buff events (applybuff, refreshbuff, removebuff ...)
+ * @param {number} end  the report's end
+ * @returns {Map<number, Map<string, {guid, name, abilityIcon, bands}>>}
+ */
+function bandsFromEvents(table, events, end) {
+    const byPlayer = new Map();
+    const sorted = [...(events || [])].filter((e) => e && e.ability).sort((a, b) => a.timestamp - b.timestamp);
+    const open = new Map(); // "player:guid" -> the band being built
+    for (const e of sorted) {
+        const guid = String(e.ability.guid);
+        const lasts = Number((table.auras[guid] || {}).lastsMs) || 0;
+        if (!lasts || e.targetID === undefined || e.targetID === null) continue;
+        if (!byPlayer.has(e.targetID)) byPlayer.set(e.targetID, new Map());
+        const auras = byPlayer.get(e.targetID);
+        if (!auras.has(guid)) auras.set(guid, { guid: Number(guid), name: e.ability.name || "", abilityIcon: e.ability.abilityIcon || "", bands: [] });
+        const key = `${e.targetID}:${guid}`;
+        const band = open.get(key);
+        const live = band && band.endTime >= e.timestamp ? band : null; // else it ran out before
+        if (!live) open.delete(key);
+        if (/^(applybuff|refreshbuff|applybuffstack)$/.test(e.type)) {
+            if (live) live.endTime = Math.min(end, e.timestamp + lasts);
+            else {
+                const fresh = { startTime: e.timestamp, endTime: Math.min(end, e.timestamp + lasts) };
+                auras.get(guid).bands.push(fresh);
+                open.set(key, fresh);
+            }
+        } else if (e.type === "removebuff") {
+            if (live) {
+                live.endTime = e.timestamp;
+                open.delete(key);
+            } else {
+                auras.get(guid).bands.push({ startTime: Math.max(0, e.timestamp - lasts), endTime: e.timestamp });
+            }
+        }
+    }
+    return byPlayer;
+}
+
+/**
+ * The player's auras with the rebuilt bands beside them as `extraBands` (an aura WCL
+ * lists keeps its own bands); stackingPlayer counts those only in the raider's fights.
+ */
+function withInferredBands(auras, inferred) {
+    if (!inferred || !inferred.size) return auras;
+    const out = auras.map((a) => ({ ...a }));
+    for (const [guid, extra] of inferred) {
+        const have = out.find((a) => String(a.guid) === guid);
+        if (have) have.extraBands = [...extra.bands];
+        else out.push({ guid: extra.guid, name: extra.name, abilityIcon: extra.abilityIcon, extraBands: [...extra.bands] });
+    }
+    return out;
+}
+
 /**
  * One raider's row.
  * @param {object} table  auras and specs of the version
@@ -85,10 +154,15 @@ function stackingPlayer(table, player, auras, bossFights, fightsOf, icons) {
     const stats = new Map(); // fight id -> the stats its elixirs raise
     const present = new Set();
     const used = { flask: new Map(), elixir: new Map(), food: new Map() }; // every aura worn, also an unknown food
+    // the fights the raider was in, from what WCL's buffs table lists; a band rebuilt from
+    // events (extraBands) counts only there - a flask outlasts a raider who left
     for (const aura of auras) {
-        if (!aura.bands) continue;
-        const up = fightsOf(aura.bands, bossFights);
-        for (const id of up) present.add(id);
+        if (aura.bands) for (const id of fightsOf(aura.bands, bossFights)) present.add(id);
+    }
+    for (const aura of auras) {
+        if (!aura.bands && !aura.extraBands) continue;
+        const up = aura.bands ? fightsOf(aura.bands, bossFights) : new Set();
+        if (aura.extraBands) for (const id of fightsOf(aura.extraBands, bossFights)) if (present.has(id)) up.add(id);
         const guid = String(aura.guid);
         const known = table.auras[guid];
         const kind = known ? known.kind : (WELL_FED.test(aura.name || "") ? "food" : "");
@@ -119,4 +193,4 @@ function stackingPlayer(table, player, auras, bossFights, fightsOf, icons) {
     };
 }
 
-module.exports = { stackingPlayer, weaponState, weaponEnchantOf };
+module.exports = { stackingPlayer, weaponState, weaponEnchantOf, timedAuraIds, bandsFromEvents, withInferredBands };

@@ -102,6 +102,14 @@ describe("forever/raiderPage", () => {
         expect(html.match(/item=28773/g)).toHaveLength(1);
     });
 
+    test("the weapon names the stone or oil the log shows", () => {
+        const report = foreverReport();
+        report.consumables.players.find((p) => p.name === report.roster[0].name).weaponEnchant = 2506;
+        const html = withReportVersion(report, () => renderForeverRaider(report, 0, null));
+        expect(html).toContain("<span class=\"\">Elementarwetzstein</span><span class=\"muted\">auf Gorehowl</span>");
+        expect(html).toContain("item=18262");
+    });
+
     test("a report from before the icon lists says how to get the items", () => {
         const report = foreverReport();
         const p = report.consumables.players.find((x) => x.name === report.roster[0].name);

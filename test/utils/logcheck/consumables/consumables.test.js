@@ -127,4 +127,37 @@ describe("logcheck/consumables with a version whose elixirs stack", () => {
         // TBC's flask is none of Forever's; the one elixir counts as buffed
         expect(result.players[0]).toMatchObject({ name: "Brokk", flask: 0, elixir: 100, buffed: 100, food: 0 });
     });
+
+    // Flask of Natural Precision is missing from combatantinfo, so WCL's buffs table has no band for it
+    const precision = (type, timestamp, targetID = 1) => ({ timestamp, type, sourceID: targetID, targetID, ability: { name: "Flask of Natural Precision", guid: 1293742, abilityIcon: "inv_potionc_3.jpg" } });
+
+    it("rebuilds the natural flasks from their buff events over the whole report", async () => {
+        // the raider's other buffs say which fights it was in; the rebuilt flask counts only there
+        const wcl = makeWcl({ 1: { auras: [{ guid: 1243, bands: [band(0, 100)] }] } });
+        wcl.getAllEvents = jest.fn(async () => [precision("refreshbuff", 10), precision("applybuff", 5, 2)]);
+        const entry = { id: 1, name: "Brokk", type: "Warrior", icon: "Warrior-Fury", gear: [] };
+        const result = await analyzeConsumables(wcl, "rep", fights, [entry], logcheckRules("forever"));
+        expect(result.players[0]).toMatchObject({ name: "Brokk", flask: 100 });
+        expect(result.players[0].used.flask).toEqual([expect.objectContaining({ id: 1293742, name: "Flask of Natural Precision" })]);
+        // one query for the timed flasks of the whole report, not one per raider or fight
+        expect(wcl.getAllEvents).toHaveBeenCalledTimes(1);
+        const [report, view, start, end, opts] = wcl.getAllEvents.mock.calls[0];
+        expect([report, view, start, end]).toEqual(["rep", "buffs", 0, 100]);
+        expect(opts.filter).toBe("ability.id IN (1293740,1293741,1293742,1293743)");
+    });
+
+    it("judges by WCL's table alone when the buff events fail", async () => {
+        const wcl = makeWcl({ 1: { auras: [] } });
+        wcl.getAllEvents = jest.fn(async () => { throw new Error("WCL down"); });
+        const entry = { id: 1, name: "Brokk", type: "Warrior", icon: "Warrior-Fury", gear: [] };
+        const result = await analyzeConsumables(wcl, "rep", fights, [entry], logcheckRules("forever"));
+        expect(result.players[0]).toMatchObject({ name: "Brokk", flask: 0 });
+    });
+
+    it("never asks for buff events on TBC", async () => {
+        const wcl = makeWcl({ 10: { auras: [{ guid: FLASK, bands: [band(0, 100)] }] } });
+        wcl.getAllEvents = jest.fn(async () => [precision("applybuff", 0, 10)]);
+        await analyzeConsumables(wcl, "rep", fights, [{ id: 10, name: "Flasky", type: "Mage" }]);
+        expect(wcl.getAllEvents).not.toHaveBeenCalled();
+    });
 });

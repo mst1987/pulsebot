@@ -1,0 +1,26 @@
+{
+    "_note": "Real buff events of the natural flasks (filter ability.id IN 1293740-1293743) from three reports on forever.warcraftlogs.com, read 21.12.2026, reduced to ids, names and times. boss = the boss fights [start, end]; end = the report's end (2R7T...) or its last boss fight's end. Each raider shown here wore the Flask of Natural Precision (1293742), which combatantinfo does not list, so the WCL buffs table has no band for it in the boss fights.",
+    "reports": {
+        "nLdHNr3CDqzvp8Vf": {
+            "end": 15887349,
+            "boss": [[2518036, 2624176], [2899521, 3007268], [3431611, 3517229], [3915218, 4018333], [4298046, 4402433], [4600117, 4697119], [5519420, 5591730], [5954643, 6174441], [6614768, 6763003], [7381986, 7469850], [7941346, 8055441], [8286372, 8543063], [8797036, 8925488], [9455560, 9654626], [9827438, 9890480], [11926713, 12100082], [12525632, 12727619], [12888477, 13095236], [14465382, 14903651], [15275004, 15887349]],
+            "events": [
+                {"timestamp": 7083550, "type": "refreshbuff", "sourceID": 6, "targetID": 6, "ability": {"name": "Flask of Natural Precision", "guid": 1293742, "abilityIcon": "inv_potionc_3.jpg"}, "fight": 34}
+            ]
+        },
+        "2R7TP4baWF6pxMqC": {
+            "end": 7418944,
+            "boss": [[563412, 665918], [1072820, 1144594], [1355917, 1499976], [1921615, 2056101], [2435699, 2528477], [2839861, 2923076], [3320785, 3422308], [3776482, 3811013], [3965850, 4046555], [4458648, 4633018], [4836576, 4957763], [5183278, 5366997], [5499591, 5647554], [5800147, 5967054], [6878896, 7418836]],
+            "events": [
+                {"timestamp": 7392889, "type": "removebuff", "sourceID": 20, "targetID": 20, "ability": {"name": "Flask of Natural Precision", "guid": 1293742, "abilityIcon": "inv_potionc_3.jpg"}, "fight": 45}
+            ]
+        },
+        "4XhWYwfx32a98CpB": {
+            "end": 26464461,
+            "boss": [[18558529, 18677928], [19043628, 19125728], [19262398, 19397367], [19894209, 20034543], [20265831, 20379552], [20617405, 20705168], [21159997, 21267394], [21750058, 21830229], [21951845, 22037521], [22350736, 22609239], [22781863, 23081241], [23236131, 23484295], [23704982, 23833653], [24095221, 24271172], [24539962, 24746681], [25168665, 25345660], [25442175, 25643729], [26010425, 26090088], [26257909, 26464461]],
+            "events": [
+                {"timestamp": 25586025, "type": "removebuff", "sourceID": 92, "targetID": 92, "ability": {"name": "Flask of Natural Precision", "guid": 1293742, "abilityIcon": "inv_potionc_3.jpg"}, "fight": 132}
+            ]
+        }
+    }
+}

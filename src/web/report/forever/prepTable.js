@@ -72,12 +72,16 @@ function consumableTd(cell, report, picked) {
 
 /**
  * The weapon's state as the main hand's icon with a check mark, or as a missing tile.
- * Which oil or stone it was cannot be told from the log (only an enchant id without a
- * sourced item table), so the icon carries the page's tooltip, not Wowhead's.
+ * A stone or oil the table names by its enchant id (foreverConsumables.json "weapon")
+ * shows as that item, linked to Wowhead; any other treatment (a poison, Windfury) keeps
+ * the main hand's icon with the page's tooltip.
  */
 function weaponTd(w) {
     const on = w.item ? `auf ${w.item.itemName}` : "";
     const pic = (w.item && w.item.icon) || WEAPON_ICON;
+    if (w.state === "ok" && w.treatment) {
+        return `<td data-v="2"><span class="cc">${icon({ icon: w.treatment.icon, itemId: w.treatment.itemId, cls: "ok", tip: w.treatment.label, tipSub: on, label: w.treatment.label })}</span></td>`;
+    }
     if (w.state === "ok") {
         return `<td data-v="2"><span class="cc">${icon({ icon: pic, cls: "ok", tip: "Öl, Stein oder Gift auf der Waffe", tipSub: on, label: "Waffe behandelt" })}</span></td>`;
     }
