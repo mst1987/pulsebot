@@ -13,6 +13,28 @@ const { annotatedCharacters } = require("../characters/characterInfo");
 const { reasonCatalog, reasonMeta } = require("../../utils/loot/lootReasons");
 const { CONTENTS, TIERS, content: contentMeta } = require("../../config/data/tbcContent");
 const { eventVersion } = require("../characters/characterVersions");
+const { contentsOf } = require("../../config/data/raidContent");
+const { VERSIONS } = require("../../config/gameVersions");
+
+/**
+ * Every raid a loot row can resolve to, TBC's catalogue first, then the raids of
+ * the other versions (Forever's own loot table, #1047): without them a Forever
+ * item had its raid but the overview found no name and said "Raid unbekannt".
+ * Instance ids are unique across versions.
+ */
+function allContents() {
+    const seen = new Set(CONTENTS.map((c) => c.id));
+    const rest = [];
+    for (const v of VERSIONS) {
+        if (v.id === "tbc") continue;
+        for (const c of contentsOf(v.id)) {
+            if (seen.has(c.id)) continue;
+            seen.add(c.id);
+            rest.push(c);
+        }
+    }
+    return [...CONTENTS, ...rest];
+}
 
 // The one response wording shared by every item of a bucket, or "" when they
 // differ (or none carries one).
@@ -208,7 +230,7 @@ function lootStats({ versionId = "", guildId } = {}) {
     const usedTiers = new Set(items.map((i) => i.tier).filter(Boolean));
     return {
         reasons: reasonCatalog(),
-        contents: CONTENTS.filter((c) => usedContents.has(c.id)),
+        contents: allContents().filter((c) => usedContents.has(c.id)),
         tiers: TIERS.filter((t) => usedTiers.has(t.id)),
         characters: reasonsByCharacter(rows),
         items,
