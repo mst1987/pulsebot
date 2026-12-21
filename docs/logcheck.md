@@ -164,8 +164,8 @@ Forever report too — the recommendations live only there.
   (22-px game icons), `parts.js`; styles in `static/report-forever.css` (`layout.js` `extraCss`), behaviour
   in `static/report.js` (`th[data-sort-key]` sorting, `select[data-autosubmit]`, `[data-copy]`).
 - **Query string** (`pageRoutes.viewOpts`): `kampf=<fight id>`, `rolle=tank|healer|melee|ranged|dps`,
-  `bereich=fehler|debuffs|kaempfe` (empty = Vorbereitung), `darstellung=raster` (empty = the default drawing,
-  `DEFAULT_VIEW` in `raidPage.js`, today "liste"), `ansicht=klassisch`. Unknown values fall back to
+  `bereich=fehler|debuffs|kaempfe` (empty = Vorbereitung), `darstellung=liste` (empty = the default drawing,
+  `DEFAULT_VIEW` in `raidPage.js`, today "raster", the Überblick), `ansicht=klassisch`. Unknown values fall back to
   the default (`rolle` too: only `ROLE_ORDER`), so every view is a link to share. The picker writes only filled
   fields into the URL (`pickHref` in `report.js`).
 - **Preparation table:** flask and food are required, elixirs recommended; each counted as "x von N" over the
@@ -186,7 +186,7 @@ Forever report too — the recommendations live only there.
   Log."; with a fight picked he counts as present through an aura fight, a death in that fight, or no data. A
   report from before the icon lists shows its percentages. Under 520 px the table rows become a grid (name on
   its own line, all columns below it, gear as "N Lücken"); the other tables get a scroll shadow.
-- **At a glance ("Überblick", `prepGrid.js`, `darstellung=raster`, Dec 2026):** second drawing of the preparation tab,
+- **At a glance ("Überblick", `prepGrid.js`, `raster`, Dec 2026):** the default drawing of the preparation tab,
   switched next to the pickers (the table above is "Details"). **One list, one row per raider, icons only; every
   word is in the tooltip** (the raid lead's wish: the list is the first look, not the evaluation).
   - **Marks:** green check = fine, orange "!" = weak, a substitute or under 90 % of the fights, red cross = missing.

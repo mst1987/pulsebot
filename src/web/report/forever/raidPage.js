@@ -11,8 +11,8 @@ const { areasOf, renderErrors, renderDebuffs, renderFights } = require("./areas"
 const { hoursMinutes, outcome, fightName, triesOf, dayOf, query } = require("./parts");
 
 /** The two drawings of the preparation tab; the default one stays out of the URL. */
-const VIEWS = [{ key: "liste", label: "Details" }, { key: "raster", label: "Überblick" }];
-const DEFAULT_VIEW = "liste";
+const VIEWS = [{ key: "raster", label: "Überblick" }, { key: "liste", label: "Details" }];
+const DEFAULT_VIEW = "raster";
 
 /** The picker state from the query options, checked against the report. */
 function stateOf(report, opts = {}) {
