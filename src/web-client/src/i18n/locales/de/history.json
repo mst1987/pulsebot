@@ -296,8 +296,10 @@
     "chars": {
         "colCharacter": "Charakter",
         "colClass": "Klasse & Spec",
-        "itemsSub": "Hover über die Zahl zeigt die Items.",
-        "sourceSub": "Woher Klasse und Spec stammen.",
+        "colClassIcon": "Klasse",
+        "alsoIn": "Raidet auch hier",
+        "itemsSub": "Anzahl und die neuesten Items – ein Hover zeigt alle mit Grund und Datum.",
+        "sourceSub": "Der Tooltip am Icon nennt Spec und Quelle.",
         "resolve": "Klassen & Specs ergänzen",
         "resolveOpen": "Klassen & Specs ergänzen ({count} offen)",
         "resolveSub": "Nimmt die Klasse aus dem Loot-Export bzw. einer vorhandenen Auswertung und liest den Rest aus dem Warcraft-Log des Raids.",

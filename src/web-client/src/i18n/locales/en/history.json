@@ -296,8 +296,10 @@
     "chars": {
         "colCharacter": "Character",
         "colClass": "Class & spec",
-        "itemsSub": "Hovering the number shows the items.",
-        "sourceSub": "Where class and spec come from.",
+        "colClassIcon": "Class",
+        "alsoIn": "Also raids here",
+        "itemsSub": "The count and the newest items – hovering shows all of them with reason and date.",
+        "sourceSub": "The icon's tooltip names spec and source.",
         "resolve": "Fill in classes & specs",
         "resolveOpen": "Fill in classes & specs ({count} open)",
         "resolveSub": "Takes the class from the loot export or an existing evaluation and reads the rest from the raid's Warcraft log.",

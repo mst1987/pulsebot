@@ -88,6 +88,12 @@ export function ListBadge({ candidate }: { candidate: CouncilCandidate }) {
 }
 
 /**
+ * Which columns the table shows: a column no candidate has a value for ("BiS",
+ * "Zugewinn" for a version without lists or a sim) would only repeat its dash.
+ */
+export type CandidateColumns = { list: boolean; gain: boolean };
+
+/**
  * One row of "who should get this": two bars side by side on purpose — what the
  * item would *do* (simulated, nothing until then) and what the raider has
  * *coming to them*. Multiplying them into one number would hide the judgement a
@@ -98,9 +104,10 @@ export function ListBadge({ candidate }: { candidate: CouncilCandidate }) {
  * the reload/retry callbacks) keeps its plain look.
  */
 export function CandidateRow({
-    candidate, simDelta, simError, gainMax, expandable, open, onToggleOpen, onRetry, retrying, gearBusy, onLoadLog, onLoadArmory,
+    candidate, columns, simDelta, simError, gainMax, expandable, open, onToggleOpen, onRetry, retrying, gearBusy, onLoadLog, onLoadArmory,
 }: {
     candidate: CouncilCandidate;
+    columns: CandidateColumns;
     simDelta: number | null | undefined;
     simError?: string;
     gainMax: number;
@@ -127,21 +134,21 @@ export function CandidateRow({
                         name={candidate.character}
                         classColor={candidate.classColor}
                         specIconUrl={candidate.specIconUrl}
-                        sub={candidate.specLabel}
+                        tip={candidate.specLabel}
                         size={30}
                         to={raiderHref(candidate.character)}
                     />
                 </td>
-                <td><ListBadge candidate={candidate} /></td>
+                {columns.list ? <td><ListBadge candidate={candidate} /></td> : null}
                 <td><SlotOptions candidate={candidate} /></td>
-                <td><GainCell candidate={candidate} simDelta={simDelta} simError={simError} gainMax={gainMax} onRetry={onRetry} retrying={retrying} /></td>
+                {columns.gain ? <td><GainCell candidate={candidate} simDelta={simDelta} simError={simError} gainMax={gainMax} onRetry={onRetry} retrying={retrying} /></td> : null}
                 <td><NeedBar subject={candidate} width={140} /></td>
-                <td><span className="lc-num" data-tip={waitedTip(candidate.daysSinceLoot)}>{candidate.daysSinceLoot === null ? "∞" : candidate.daysSinceLoot}</span></td>
+                <td><span className={candidate.daysSinceLoot === null ? "lc-ago lc-muted" : "lc-ago"} data-tip={waitedTip(candidate.daysSinceLoot)}>{candidate.daysSinceLoot === null ? t("lootcouncil.word.never") : t("lootcouncil.list.ago", { count: candidate.daysSinceLoot })}</span></td>
                 <td><LootCount items={candidate.recentItems} total={candidate.lootCount} other={candidate.otherCount} points={candidate.lootPoints} /></td>
             </tr>
             {expandable && open ? (
                 <tr className="lc-crow-panel">
-                    <td colSpan={7}>
+                    <td colSpan={6 + (columns.list ? 1 : 0) + (columns.gain ? 1 : 0)}>
                         <CandidateGearPanel candidate={candidate} busy={!!gearBusy} onLoadLog={onLoadLog} onLoadArmory={onLoadArmory} />
                     </td>
                 </tr>
@@ -191,6 +198,10 @@ export function CandidateTable({
         const delta = deltaFor(sim, c, itemId);
         return typeof delta === "number" ? delta : 0;
     }));
+    const columns: CandidateColumns = {
+        list: candidates.some((c) => c.isBis),
+        gain: candidates.some((c) => c.simSupported),
+    };
     const toggle = (key: string) => setOpenKeys((prev) => {
         const next = new Set(prev);
         if (next.has(key)) next.delete(key); else next.add(key);
@@ -203,11 +214,11 @@ export function CandidateTable({
                     <tr>
                         {expandable ? <th aria-hidden="true" /> : null}
                         <SortTh sortKey="character" label={t("lootcouncil.word.raider")} {...sortState} />
-                        <SortTh sortKey="bis" label={t("lootcouncil.candidates.list")} tip={t("lootcouncil.candidates.listTip")} tipSub={t("lootcouncil.candidates.listTipSub")} {...sortState} />
+                        {columns.list ? <SortTh sortKey="bis" label={t("lootcouncil.candidates.list")} tip={t("lootcouncil.candidates.listTip")} tipSub={t("lootcouncil.candidates.listTipSub")} {...sortState} /> : null}
                         <SortTh sortKey="slot" label={t("lootcouncil.word.replaces")} tip={t("lootcouncil.word.replaces")} tipSub={t("lootcouncil.candidates.replacesTipSub")} {...sortState} />
-                        <SortTh sortKey="gain" label={t("lootcouncil.candidates.gain")} tip={t("lootcouncil.candidates.gain")} tipSub={t("lootcouncil.candidates.gainTipSub")} {...sortState} />
+                        {columns.gain ? <SortTh sortKey="gain" label={t("lootcouncil.candidates.gain")} tip={t("lootcouncil.candidates.gain")} tipSub={t("lootcouncil.candidates.gainTipSub")} {...sortState} /> : null}
                         <SortTh sortKey="need" label={t("lootcouncil.word.need")} tip={t("lootcouncil.word.need")} tipSub={t("lootcouncil.candidates.needTipSub")} {...sortState} />
-                        <SortTh sortKey="waited" label={t("lootcouncil.word.days")} tip={t("lootcouncil.word.days")} tipSub={t("lootcouncil.list.lastTipSub")} {...sortState} />
+                        <SortTh sortKey="waited" label={t("lootcouncil.list.lastItem")} tip={t("lootcouncil.list.lastItem")} tipSub={t("lootcouncil.list.lastTipSub")} {...sortState} />
                         <SortTh sortKey="loot" label={t("lootcouncil.word.items")} tip={t("lootcouncil.word.items")} tipSub={t("lootcouncil.candidates.itemsTipSub")} {...sortState} />
                     </tr>
                 </thead>
@@ -216,6 +227,7 @@ export function CandidateTable({
                         <CandidateRow
                             key={c.key}
                             candidate={c}
+                            columns={columns}
                             simDelta={deltaFor(sim, c, itemId)}
                             simError={simErrorFor(sim, c, itemId)}
                             gainMax={gainMax}

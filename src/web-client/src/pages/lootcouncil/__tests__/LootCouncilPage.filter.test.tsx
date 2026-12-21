@@ -76,10 +76,12 @@ describe("loot council filter line", () => {
         await waitFor(() => expect(api.getLootCouncil).toHaveBeenLastCalledWith(expect.objectContaining({ role: "melee" })));
     });
 
-    it("says its numbers with words", async () => {
+    it("says a number's meaning once: in the column head, not in every bar", async () => {
         renderPage(<LootCouncilPage />, { route: "/lootcouncil?tab=roster" });
         await screen.findByText("Anna");
-        expect(screen.getAllByText(/^Bedarf \d+$/).length).toBeGreaterThan(0);
-        expect(screen.getAllByText(/^BiS \d+ von \d+$/).length).toBeGreaterThan(0);
+        const heads = screen.getAllByRole("columnheader").map((h) => h.textContent);
+        expect(heads).toEqual(expect.arrayContaining(["Bedarf", "BiS"]));
+        expect(document.querySelector(".lc-needbar b")).toHaveTextContent(/^\d+$/);
+        expect(screen.getAllByText(/^\d+ von \d+$/).length).toBeGreaterThan(0);
     });
 });

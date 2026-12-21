@@ -84,7 +84,7 @@ describe("RosterDetailPage — members", () => {
         expect(JSON.parse(window.localStorage.getItem("eh-roster-members-view") || "{}").statuses).toEqual(["trial", "bench", "pause"]);
     });
 
-    it("shows characters (first emphasised), role, Discord role as a word and attendance", async () => {
+    it("shows characters (first emphasised), role and Discord role as icons, attendance", async () => {
         await openPage();
         const row = screen.getByText("Thorgrim", { selector: ".rn-person b" }).closest("tr") as HTMLElement;
         const chips = row.querySelectorAll(".rn-char");
@@ -92,8 +92,10 @@ describe("RosterDetailPage — members", () => {
         expect(chips[0]).toHaveClass("is-first");
         expect(chips[1]).toHaveClass("is-alt");
         expect(chips[0]).toHaveAttribute("data-tip", "Krieger · Schutz");
-        expect(within(row).getByText("hat die Rolle")).toBeInTheDocument();
-        expect(within(row).getByText("Tank")).toBeInTheDocument();
+        // the normal case is an icon; the word stays for screen readers and in the tooltip
+        expect(within(row).getByText("hat die Rolle")).toHaveClass("sr-only");
+        expect(within(row).getByText("Tank")).toHaveClass("sr-only");
+        expect(within(row).getByText("Tank").closest("[data-tip]")).toHaveAttribute("data-tip", "Tank");
         expect(within(row).getByText(/82 %/)).toBeInTheDocument();
 
         const lunaria = screen.getByText("Lunaria", { selector: ".rn-person b" }).closest("tr") as HTMLElement;
@@ -107,7 +109,8 @@ describe("RosterDetailPage — members", () => {
 
         const brakk = screen.getByText("Brakk", { selector: ".rn-person b" }).closest("tr") as HTMLElement;
         expect(within(brakk).getByText(/^Probezeit bis/)).toBeInTheDocument();
-        expect(within(brakk).getByText(/^seit/)).toBeInTheDocument();
+        // the column is headed "Seit", the cell is the bare date
+        expect(within(brakk).getByText(/^\d{1,2}\.\d{1,2}\.\d{4}$/)).toBeInTheDocument();
     });
 
     it("shows the class the linked Kader plans instead of the warning, for a member without a character", async () => {

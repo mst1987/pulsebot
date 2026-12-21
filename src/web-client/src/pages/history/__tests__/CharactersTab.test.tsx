@@ -30,6 +30,23 @@ describe("CharactersTab per game version (#543, #563)", () => {
         expect(screen.queryByText("Anna")).not.toBeInTheDocument();
     });
 
+    it("shows class and loot as icons, spec, source and other categories in tooltips", () => {
+        const loot = (n: number) => ({ id: `l${n}`, itemId: n, itemName: `Item ${n}`, itemIconUrl: `https://x/${n}.jpg`, itemQuality: 4 });
+        const anna = {
+            ...char("Anna", ["tbc"]), count: 8, categoryIds: ["c1", "c2"], iconUrl: "https://x/frost.jpg",
+            items: [1, 2, 3, 4, 5, 6, 7, 8].map(loot) as unknown as AnnotatedCharacter["items"],
+        };
+        const categories = [{ id: "c1", name: "Montag" }, { id: "c2", name: "PuG" }] as unknown as Parameters<typeof CharactersTab>[0]["categories"];
+        renderPage(<CharactersTab chars={[anna, char("Berta", ["tbc"])]} categories={categories} onChanged={() => undefined} />);
+        const row = screen.getAllByText("Anna")[0].closest("tr") as HTMLElement;
+        expect(row.querySelectorAll(".hl-looticons .item-ico")).toHaveLength(6);
+        expect(row.querySelector(".hl-looticons")).toHaveTextContent("8");
+        expect(row.querySelector(".hl-looticons small")).toHaveTextContent("+2");
+        expect(row.querySelector(".hl-charname .badge")).toHaveTextContent("+1");
+        expect(row.querySelector("td:first-child [data-tip]")?.getAttribute("data-tip")).toContain("Frost");
+        expect(document.querySelectorAll("thead tr")[0].querySelectorAll("th")).toHaveLength(3);
+    });
+
     it("shows everyone without a version (no session content)", () => {
         renderPage(<CharactersTab chars={CHARS} categories={[]} onChanged={() => undefined} />);
         expect(screen.getByText("Anna")).toBeInTheDocument();

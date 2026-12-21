@@ -148,12 +148,11 @@ a.badge.ov-me-boss:hover { border-color: var(--accent); }
 .toploot-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
 a.toploot-name:hover { text-decoration: underline; }
 .toploot-meta { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.toploot-who { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: 0 0 auto; max-width: 45%; }
-.toploot-char { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; white-space: nowrap; cursor: default; }
-.toploot-char .wi { width: 18px; height: 18px; }
-/* On the start page the winner and the award reason share one line, so a row is
-   as tall as one of "Letzte Raids" beside it and both cards line up. */
-.ov-loot .toploot-who { flex-direction: row; align-items: center; gap: 8px; }
+.toploot-who { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; flex: 0 1 auto; min-width: 0; max-width: 46%; }
+.toploot-char { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; font-weight: 700; white-space: nowrap; cursor: default; }
+.toploot-char .mlink { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.toploot-who .rbadge { max-width: 100%; }
+.toploot-char .wi { width: 18px; height: 18px; flex: none; }
 
 /* ---- raid-details modal ---- */
 .ov-dlg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -182,7 +181,9 @@ a.toploot-name:hover { text-decoration: underline; }
     .ov-me-boxes, .ov-grid-me-tiles { grid-template-columns: minmax(0, 1fr); }
     .ov-classes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .toploot-row { flex-wrap: wrap; }
-    .toploot-who { margin-left: 48px; align-items: flex-start; max-width: none; }
+    /* a line of its own under the item: name left, reason right */
+    .toploot-who { flex: 1 0 100%; box-sizing: border-box; padding-left: 48px; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; max-width: none; }
+    .toploot-who .rbadge { flex: none; }
     /* the trial row: the two buttons go under the text instead of squeezing it */
     .ov-task-act-two > .ov-row { flex-basis: 100%; }
     .ov-task-act-two > .ov-task-btns { flex-basis: 100%; justify-content: flex-start; padding: 0 0 12px 58px; }

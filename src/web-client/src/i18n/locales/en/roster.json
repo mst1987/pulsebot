@@ -327,7 +327,6 @@
             "other": "{count} people"
         },
         "trialUntil": "Trial until {date}",
-        "sinceDate": "since {date}",
         "empty": "This roster has no members yet.",
         "noMatch": "No member matches the filters.",
         "noAttendance": "No raid counted",

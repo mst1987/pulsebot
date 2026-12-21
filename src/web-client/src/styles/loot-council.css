@@ -76,9 +76,9 @@ a.lc-id-name:hover { text-decoration: underline; }
 /* #668: belonging ("Zugehörigkeit"), the fourth part */
 .lc-needbar .s4, .lc-need-dot.s4 { background: color-mix(in srgb, var(--good) 40%, transparent); }
 .lc-needbar i:last-of-type { border-right: 2px solid var(--lc-need-3); }
-/* #668: the item count with its loot points under it, and a weight column in the loot tooltip */
-.lc-lootn { display: inline-flex; flex-direction: column; line-height: 1.15; }
-.lc-lootn small { font-size: var(--fs-label); color: var(--muted); white-space: nowrap; }
+/* the loot a raider got, as icons; #668: a weight column in the loot tooltip */
+.lc-looticons .lc-num { margin-left: 2px; font-size: 13px; color: var(--muted); }
+.lc-ago { font-size: 13.5px; font-weight: 600; white-space: nowrap; }
 .lc-rtip .lc-loot-row.lc-loot-roww { grid-template-columns: 1fr auto auto auto auto; }
 .lc-needbar b { position: absolute; left: 8px; top: 0; line-height: 24px; font: 700 13px/24px var(--font-mono); color: var(--text); }
 .lc-need-rows { display: grid; grid-template-columns: 10px 18px 1fr auto; align-items: center; gap: 8px; margin: 4px 0 6px; }
@@ -96,7 +96,7 @@ a.lc-id-name:hover { text-decoration: underline; }
 .lc-list {
     border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; margin-bottom: 16px;
     display: grid; column-gap: 12px;
-    grid-template-columns: 28px minmax(170px, 1.2fr) 140px 112px 84px 136px 52px minmax(120px, 1fr) auto;
+    grid-template-columns: var(--lc-cols);
 }
 .lc-lrow {
     display: grid; grid-column: 1 / -1; grid-template-columns: subgrid;
@@ -105,6 +105,7 @@ a.lc-id-name:hover { text-decoration: underline; }
 .lc-lrow > * { min-width: 0; }
 .lc-lrow:last-child { border-bottom: 0; }
 .lc-lrow:not(.lc-lhead):hover { background: color-mix(in srgb, var(--panel2) 60%, transparent); }
+.lc-lrow-click { cursor: pointer; }
 .lc-lrow.open { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 .lc-lhead { background: var(--panel2); border-bottom: 1px solid var(--line); padding-top: 9px; padding-bottom: 9px; }
 .lc-lhead, .lc-lhead .sort-link { font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -143,7 +144,7 @@ dialog.lc-dlg { width: min(960px, calc(100vw - 32px)); }
 .lc-dlg-body { display: flex; flex-direction: column; gap: 14px; }
 .lc-dlg-body .part-head { margin: 0; }
 .lc-dlg-foot { justify-content: flex-start; }
-.lc-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.lc-stats { display: grid; grid-template-columns: repeat(var(--lc-stats, 6), minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .lc-stat2 { padding: 10px 14px; border-right: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .lc-stat2:last-child { border-right: 0; }
 .lc-stat2-v { font: 800 20px/1.1 var(--font-mono); font-variant-numeric: tabular-nums; }
@@ -391,6 +392,8 @@ a.lc-ov-card:focus-visible { box-shadow: inset 0 0 0 2px var(--area-lootcouncil)
 .lc-mb-id { width: 120px; min-height: var(--ctl-h); font-variant-numeric: tabular-nums; }
 .lc-mb-stamp { margin: 12px 0 0; color: var(--muted); font-size: 12.5px; }
 @media (max-width: 600px) {
+    .lc-list { grid-template-columns: 28px minmax(0, 1fr) 96px auto; column-gap: 8px; }
+    .lc-lrow .lc-needbar { width: 96px; }
     .lc-mb-slot { grid-template-columns: minmax(0, 1fr) auto; }
     .lc-mb-slotname { grid-column: 1 / -1; padding-top: 0; }
     .lc-mb-acts { margin-left: 0; }

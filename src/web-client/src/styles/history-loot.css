@@ -58,10 +58,18 @@ table.hl-awards.hl-dim { opacity: .55; transition: opacity .12s ease; }
 .hl-raidlink { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text); text-decoration: none; white-space: nowrap; }
 .hl-raidlink:hover { color: var(--accent); }
 .hl-raidlink .wi { border-radius: 5px; }
+/* the same raid night as the row above: only its icon, quiet */
+.hl-raidlink.is-same .wi { opacity: .35; }
+.hl-raidlink.is-same:hover .wi, .hl-raidlink.is-same:focus-visible .wi { opacity: 1; }
+table.hl-awards tr.hl-night > td { border-top: 2px solid var(--line); }
 
 /* ---- grid tables (the loot rows are blocks, not table cells) ---- */
 .hl-grid { display: grid; gap: 12px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line); }
-.hl-grid.items { grid-template-columns: minmax(0, 1fr) 130px 130px minmax(0, 290px) 36px; }
+.hl-grid.items { grid-template-columns: minmax(0, 1fr) 160px minmax(0, 1fr) 36px; }
+/* the award count with its reasons: the bar is as long as the count, split in the reason colours */
+.hl-awardbar { display: flex; align-items: center; gap: 8px; }
+.hl-awardbar b { min-width: 20px; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.hl-awardbar-len { flex: 0 1 var(--hl-len); min-width: 10px; }
 .hl-grid.reasons { grid-template-columns: minmax(0, 1fr) 130px 200px minmax(0, 1.2fr); }
 .hl-th {
     background: var(--panel2); font-size: 12px;
@@ -79,6 +87,10 @@ table.hl-awards.hl-dim { opacity: .55; transition: opacity .12s ease; }
 .hl-item-sub .wi { width: 14px; height: 14px; border-radius: 3px; }
 .hl-item-sub .badge { font-size: var(--fs-label); padding: 0 6px; }
 .hl-recips { display: flex; gap: 5px; align-items: center; min-width: 0; overflow: hidden; }
+/* a narrow column shortens the names; the "+n" after them always stays readable */
+.hl-recips .raider-badge { min-width: 0; }
+.hl-recips .raider-badge > span { overflow: hidden; text-overflow: ellipsis; }
+.hl-recips .raider-badge-ico, .hl-recips > .badge { flex: none; }
 .hl-foot { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--panel2); flex-wrap: wrap; }
 .hl-foot .muted { font-size: 13px; color: var(--muted); }
 .hl-foot .pager { margin: 0 0 0 auto; }
@@ -224,7 +236,16 @@ button.rbadge:hover { filter: brightness(1.1); box-shadow: 0 0 0 2px var(--accen
 }
 
 /* ---- small layout pieces (#441, were inline styles) ---- */
-.hl-cats { display: flex; flex-wrap: wrap; gap: 4px; }
+/* a character row: class icon, name, the items it got */
+table.hl-chars th:first-child, table.hl-chars td:first-child { width: 72px; }
+/* the same split in every category's table, so the item column does not jump */
+table.hl-chars th:nth-child(2), table.hl-chars td:nth-child(2) { width: 40%; }
+table.hl-chars .spec-ico-sm, .hl-noclass { width: 24px; height: 24px; border-radius: 5px; vertical-align: middle; }
+.hl-noclass { display: inline-grid; place-items: center; border: 1px dashed var(--line); color: var(--muted); font-size: 12px; font-weight: 700; }
+.hl-charname { font-weight: 700; }
+.hl-charname .badge { margin-left: 8px; }
+.hl-looticons b { min-width: 24px; text-align: left; color: var(--text); }
+.hl-looticons small { color: var(--muted); font-weight: 600; }
 .hl-dim { opacity: .6; }
 .hl-inbox-gap { margin-top: 8px; }
 .hl-inbox-other { display: flex; flex-direction: column; gap: 8px; }
@@ -265,4 +286,8 @@ td.sub.hl-msg-cell.hl-msg-bad { color: var(--high); }
     .hl-wait-what + * { margin-left: auto; }
     /* A long raid name in "<raid> zuordnen" wraps inside the button instead of widening the page. */
     .hl-wait-row .btn { max-width: 100%; white-space: normal; text-align: left; height: auto; }
+}
+@media (max-width: 600px) {
+    /* a phone has no room for the icon row: the count opens the list */
+    table.hl-chars .hl-looticons > :not(b) { display: none; }
 }

@@ -1,6 +1,7 @@
 // The need bar and the loot count with the council's weighting (#668): the
 // bar is stacked in the shares the answer carries (four parts, a part weighted
-// 0 drops out), the count says "3 Items · 5,5 Punkte".
+// 0 drops out) with the bare number on it; the loot is a row of item icons,
+// "3 Items · 5,5 Punkte" is what it is called and what its tooltip starts with.
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { CouncilWeightsView } from "../../../api";
@@ -9,6 +10,7 @@ import { LootCount } from "../ItemBits";
 import { NeedWeightsProvider, fmtPoints, lootLabel, needSubject } from "../model/needWeights";
 import { t } from "../../../i18n";
 import { councilData } from "../../../test/councilFixtures";
+import type { CouncilLootItem } from "../../../api";
 
 const subject = {
     needScore: 0.6, needParts: { drought: 1, share: 0.5, need: 0.2, tenure: 0.5 }, daysSinceLoot: 40,
@@ -26,7 +28,8 @@ describe("NeedBar with the council's weighting", () => {
         const { container } = render(<NeedBar subject={subject} />);
         // drought 1 × 45, share 0.5 × 30, need 0.2 × 10, tenure 0.5 × 15
         expect(fills(container)).toEqual(["45%", "15%", "2%", "7.5%"]);
-        expect(screen.getByText("Bedarf 60")).toBeInTheDocument();
+        expect(container.querySelector(".lc-needbar b")).toHaveTextContent(/^60$/);
+        expect(screen.getByLabelText(/Bedarf.*60/)).toBeInTheDocument();
     });
 
     it("follows the shares the answer carries and drops a part weighted 0", () => {
@@ -48,10 +51,17 @@ describe("loot points", () => {
         expect(lootLabel(t, 2, 1)).toBe("2 Items · 1 Punkt");
     });
 
-    it("shows the count with its points under it", () => {
+    it("falls back to the count when the items themselves are not known", () => {
         render(<LootCount items={[]} total={3} points={5.5} />);
         expect(screen.getByText("3")).toBeInTheDocument();
-        expect(screen.getByText("5,5 Punkte")).toBeInTheDocument();
+        expect(screen.getByLabelText("3 Items · 5,5 Punkte")).toBeInTheDocument();
+    });
+
+    it("shows four item icons and says how many more there are", () => {
+        const item = (n: number) => ({ itemId: n, itemName: `Item ${n}`, itemIconUrl: `https://x/${n}.jpg`, itemQuality: 4, awardedAt: n, contentId: "ssc", tier: "t5", reasonLabel: "" }) as CouncilLootItem;
+        const { container } = render(<LootCount items={[1, 2, 3, 4, 5, 6].map(item)} total={6} points={6} />);
+        expect(container.querySelectorAll(".lc-looticons .item-ico")).toHaveLength(4);
+        expect(container.querySelector(".lc-looticons")).toHaveTextContent(/^\+2$/);
     });
 
     it("reads a roster row into the need bar's subject", () => {

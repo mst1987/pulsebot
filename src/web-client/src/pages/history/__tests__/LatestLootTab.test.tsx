@@ -52,6 +52,23 @@ describe("LatestLootTab", () => {
         await waitFor(() => expect(api.getLootAwards).toHaveBeenLastCalledWith(expect.objectContaining({ sort: "item", dir: "desc" })));
     });
 
+    it("says date and raid once per raid night while sorted by date", async () => {
+        const user = userEvent.setup();
+        vi.mocked(api.getLootAwards).mockResolvedValue(page([
+            award(), award({ itemId: 2, itemName: "Krone" }), award({ itemId: 3, itemName: "Ring", eventId: "e2", awardedAt: Date.UTC(2026, 8, 28) }),
+        ]));
+        renderPage(<LatestLootTab categories={[]} />);
+        await screen.findByText("Krone");
+        const rows = () => [...document.querySelectorAll("tbody tr")];
+        const quiet = () => rows().map((r) => !!r.querySelector(".hl-raidlink.is-same"));
+        expect(quiet()).toEqual([false, true, false]);
+        expect(rows().map((r) => r.classList.contains("hl-night"))).toEqual([false, false, true]);
+
+        // any other order mixes the nights, so every row says its own
+        await user.click(screen.getByRole("button", { name: "Item" }));
+        await waitFor(() => expect(quiet()).toEqual([false, false, false]));
+    });
+
     it("filters by raid through the select", async () => {
         const user = userEvent.setup();
         renderPage(<LatestLootTab categories={[]} />);

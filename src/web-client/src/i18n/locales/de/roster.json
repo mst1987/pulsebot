@@ -327,7 +327,6 @@
             "other": "{count} Personen"
         },
         "trialUntil": "Probezeit bis {date}",
-        "sinceDate": "seit {date}",
         "empty": "Dieses Roster hat noch keine Mitglieder.",
         "noMatch": "Kein Mitglied passt zu den Filtern.",
         "noAttendance": "Kein Raid gezählt",

@@ -4,16 +4,16 @@ import { usePersistedState } from "../../lib/ui/persistedState";
 import { sortRows, type Dir } from "../../lib/ui/tableSort";
 import { SortTh } from "../../components/ui/table/SortTh";
 import { CharLootHover } from "./CharLootHover";
-import { ClassSpecCell, CharacterLink, CLASS_SOURCE_LABELS } from "../../components/character/ClassSpec";
+import { ClassSpecIcon, CharacterLink, CLASS_SOURCE_LABELS } from "../../components/character/ClassSpec";
 import { SearchBox } from "../../components/loot/LootFilters";
 import { useToast } from "../../components/shell/Jobs";
 import { Button } from "../../components/ui/Button";
 import Badge from "../../components/ui/Badge";
 import { useT } from "../../i18n";
 
-type CharSortKey = "character" | "classSpec" | "category" | "count" | "source";
+type CharSortKey = "character" | "classSpec" | "count";
 
-const CHAR_SORT_DEFAULTS: Record<CharSortKey, Dir> = { character: "asc", classSpec: "asc", category: "asc", count: "desc", source: "asc" };
+const CHAR_SORT_DEFAULTS: Record<CharSortKey, Dir> = { character: "asc", classSpec: "asc", count: "desc" };
 
 // Everything the Charaktere view remembers between visits (see usePersistedState).
 // The game version is not one of them: it is the menu's content switch (#563).
@@ -21,22 +21,34 @@ type CharView = { search: string; category: string; classSpec: string; sort: Cha
 
 const CHAR_VIEW_DEFAULT: CharView = { search: "", category: "", classSpec: "", sort: "count", dir: CHAR_SORT_DEFAULTS.count };
 
-// The category cell holds badges, one per raid series the character shows up
-// in; it sorts by their names (the ids are snowflakes and would sort by channel
-// creation date), a character without any last.
-function charSortValue(c: AnnotatedCharacter, key: CharSortKey, categoryNames: (c: AnnotatedCharacter) => string): string | number {
+function charSortValue(c: AnnotatedCharacter, key: CharSortKey): string | number {
     switch (key) {
         case "character": return c.character.toLowerCase();
         case "classSpec": return `${c.className} ${c.spec}`.toLowerCase().trim();
-        case "category": return categoryNames(c) || "zzz";
         case "count": return c.count;
-        case "source": return (CLASS_SOURCE_LABELS[c.source] || c.source || "").toLowerCase();
         default: return "";
     }
 }
 
-function CharTable({ chars, categoryNameById, sort, dir, onSort }: {
+/** The class as its icon; class, spec and where they come from are the tooltip. */
+function ClassCell({ char: c }: { char: AnnotatedCharacter }) {
+    const t = useT();
+    const label = [c.spec, c.className].filter(Boolean).join(" ");
+    const source = CLASS_SOURCE_LABELS[c.source];
+    if (!label) return <span className="hl-noclass" data-tip={t("raidDetail.classSpec.unknown")}>?<span className="sr-only"> {t("raidDetail.classSpec.unknown")}</span></span>;
+    return (
+        <span data-tip={label} data-tip-sub={source ? `${t("history.shared.colSource")}: ${source}` : undefined}>
+            {c.iconUrl ? <><ClassSpecIcon iconUrl={c.iconUrl} /><span className="sr-only">{label}</span></> : label}
+        </span>
+    );
+}
+
+// One table per category (the head above names it), so a row says only what
+// differs: the character and the loot. Another category it raids in is a "+1".
+function CharTable({ chars, groupId = "", categoryNameById, sort, dir, onSort }: {
     chars: AnnotatedCharacter[];
+    /** The category this table is for. */
+    groupId?: string;
     categoryNameById: Map<string, string>;
     sort: CharSortKey;
     dir: Dir;
@@ -44,27 +56,23 @@ function CharTable({ chars, categoryNameById, sort, dir, onSort }: {
 }) {
     const t = useT();
     return (
-        <table className="idx flush">
+        <table className="idx flush hl-chars">
             <thead>
                 <tr>
+                    <SortTh sortKey="classSpec" label={t("history.chars.colClassIcon")} sort={sort} dir={dir} onSort={onSort} tip={t("history.chars.colClass")} tipSub={t("history.chars.sourceSub")} />
                     <SortTh sortKey="character" label={t("history.chars.colCharacter")} sort={sort} dir={dir} onSort={onSort} />
-                    <SortTh sortKey="classSpec" label={t("history.chars.colClass")} sort={sort} dir={dir} onSort={onSort} />
-                    <SortTh sortKey="category" label={t("history.shared.category")} sort={sort} dir={dir} onSort={onSort} />
                     <SortTh sortKey="count" label={t("history.shared.colItems")} sort={sort} dir={dir} onSort={onSort} tip={t("history.shared.colItems")} tipSub={t("history.chars.itemsSub")} />
-                    <SortTh sortKey="source" label={t("history.shared.colSource")} sort={sort} dir={dir} onSort={onSort} tip={t("history.shared.colSource")} tipSub={t("history.chars.sourceSub")} />
                 </tr>
             </thead>
             <tbody>
-                {chars.map((c) => (
+                {chars.map((c) => {
+                    const others = c.categoryIds.filter((id) => id !== groupId).map((id) => categoryNameById.get(id) || id);
+                    return (
                     <tr key={c.key}>
-                        <td><CharacterLink character={c.character} classColor={c.classColor} /></td>
-                        <td><ClassSpecCell className={c.className} spec={c.spec} classColor={c.classColor} iconUrl={c.iconUrl} /></td>
-                        <td className="small">
-                            <div className="hl-cats">
-                                {c.categoryIds.length
-                                    ? c.categoryIds.map((id) => <Badge key={id} tone="accent">{categoryNameById.get(id) || id}</Badge>)
-                                    : <span className="sub">—</span>}
-                            </div>
+                        <td><ClassCell char={c} /></td>
+                        <td className="hl-charname">
+                            <CharacterLink character={c.character} classColor={c.classColor} />
+                            {others.length > 0 && <Badge size="sm" tip={t("history.chars.alsoIn")} tipSub={others.join(", ")}>+{others.length}</Badge>}
                         </td>
                         <td className="small">
                             <CharLootHover
@@ -72,13 +80,12 @@ function CharTable({ chars, categoryNameById, sort, dir, onSort }: {
                                 count={c.count}
                                 categoryNameById={categoryNameById}
                                 showCategory={c.categoryIds.length > 1}
+                                icons
                             />
                         </td>
-                        <td className="small">{CLASS_SOURCE_LABELS[c.source]
-                            ? <Badge>{CLASS_SOURCE_LABELS[c.source]}</Badge>
-                            : <span className="sub">—</span>}</td>
                     </tr>
-                ))}
+                    );
+                })}
             </tbody>
         </table>
     );
@@ -185,9 +192,7 @@ export function CharactersTab({ chars: allChars, categories, onChanged, version 
         return true;
     });
 
-    const categoryNames = (c: AnnotatedCharacter) =>
-        c.categoryIds.map((id) => (categoryNameById.get(id) || id).toLowerCase()).sort().join(", ");
-    const sorted = sortRows(filtered, (c) => charSortValue(c, sort, categoryNames), dir);
+    const sorted = sortRows(filtered, (c) => charSortValue(c, sort), dir);
 
     // Group by raid category (Pug, Montagsraid, …), not by the individual dated
     // raid — a character raiding under several categories shows up in each, so
@@ -237,7 +242,7 @@ export function CharactersTab({ chars: allChars, categories, onChanged, version 
                         <strong>{g.label}</strong>
                         <Badge count>{g.chars.length}</Badge>
                     </div>
-                    <CharTable chars={g.chars} categoryNameById={categoryNameById} sort={sort} dir={dir} onSort={onSort} />
+                    <CharTable chars={g.chars} groupId={g.id} categoryNameById={categoryNameById} sort={sort} dir={dir} onSort={onSort} />
                 </div>
             ))}
             {!!ungrouped.length && (

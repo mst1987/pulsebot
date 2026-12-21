@@ -379,11 +379,15 @@ nav.menu::-webkit-scrollbar { display: none; }
    show at a glance whether someone's loot was mostly mainspec. The tone
    colours themselves sit with the other palettes in :root, so light mode can
    restate them without touching these rules. */
+/* for screen readers only: the word an icon stands for */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .rbadge {
     display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 3px;
     font-size: 12px; font-weight: 700; line-height: 1.6; white-space: nowrap;
     border: 1px solid var(--reason-line, var(--line)); background: var(--reason-bg, var(--panel2)); color: var(--reason-fg, var(--muted));
 }
+/* the reason as a coloured word under a name (Latest Loot): the box would be the loudest thing in the row */
+.rbadge.plain { padding: 0; border: 0; background: none; font-size: 12.5px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rbadge-count { font-family: var(--font-mono); font-variant-numeric: tabular-nums; opacity: .85; }
 .rbadge-bis { --reason-fg: var(--reason-bis); --reason-bg: var(--reason-bis-bg); --reason-line: var(--reason-bis); }
 .rbadge-mainspec { --reason-fg: var(--reason-mainspec); --reason-bg: var(--reason-mainspec-bg); --reason-line: var(--reason-mainspec); }
@@ -424,6 +428,11 @@ nav.menu::-webkit-scrollbar { display: none; }
 }
 .loot-pop-wrap:hover .loot-pop-trigger.raider-badge,
 .loot-pop-wrap:focus-visible .loot-pop-trigger.raider-badge { color: var(--text); border-color: var(--accent); }
+/* the items themselves are the trigger (history, characters): no pill around them */
+.loot-pop-trigger.plain { padding: 0; border: 0; background: none; border-radius: 0; font-family: inherit; }
+/* a raider's loot as a short row of item icons (loot council, history) */
+.item-icons { display: inline-flex; align-items: center; gap: 4px; }
+.item-icons .item-ico { width: 26px; height: 26px; border-radius: 5px; }
 .badge-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 /* Filter bar above a table (Gründe, Items, Charaktere, Roster).
    The cells are label-over-control stacks of differing height — a wrapped
