@@ -3,6 +3,7 @@ import { type LogChannelInput, type TextChannel } from "../../api";
 import { XIcon, PlusIcon } from "../../components/ui/icons/icons";
 import { ChannelPicker } from "../../components/settings/settingsUi";
 import { Button, IconButton } from "../../components/ui/Button";
+import { categoryLabel } from "../../lib/settings/channelGroups";
 import { splitList } from "./settingsDraft";
 import Switch from "../../components/ui/form/Switch";
 import { useT } from "../../i18n";
@@ -44,14 +45,17 @@ export function LogChannelsField({ entries, channels, versions, onChange }: {
                     {entries.map((e) => {
                         const ch = byId.get(e.channelId);
                         const name = ch ? `#${ch.name}` : e.channelId;
+                        // servers name the log channel of every raid group alike ("logs"): only the category tells them apart
+                        const category = ch?.category ? categoryLabel(ch.category) : "";
+                        const fullName = category ? `${name} (${category})` : name;
                         return (
                             <li key={e.channelId} className="topitem logchan">
                                 <span className="logchan-name" data-tip={ch ? `ID ${e.channelId}` : t("settings.fields.unknownChannel")}>
                                     {ch ? name : <span className="mono">{e.channelId}</span>}
-                                    {ch?.category && <small className="muted">{ch.category}</small>}
+                                    {category && <small>{category}</small>}
                                 </span>
                                 <select
-                                    className="logchan-version" aria-label={t("settings.fields.logVersionFor", { name })}
+                                    className="logchan-version" aria-label={t("settings.fields.logVersionFor", { name: fullName })}
                                     value={e.versionId ?? AUTO_VERSION} onChange={(ev) => setVersion(e.channelId, ev.target.value)}
                                 >
                                     {e.versionId === undefined && <option value={AUTO_VERSION}>{t("settings.fields.logVersionAuto")}</option>}
