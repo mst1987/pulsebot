@@ -85,7 +85,7 @@ describe("forever/raidPage", () => {
         expect(list).toContain("<table class=\"g prep\"");
         const grid = page({ darstellung: "raster", rolle: "healer" });
         expect(grid).toContain("<div class=\"fa wide\">");
-        expect(grid).toContain("<table class=\"g grid\">");
+        expect(grid).toContain("<table class=\"grid\">");
         expect(grid).toContain("href=\"?rolle=healer\">Liste</a>");
         // the pickers and tabs keep the drawing
         expect(grid).toContain("<input type=\"hidden\" name=\"darstellung\" value=\"raster\">");

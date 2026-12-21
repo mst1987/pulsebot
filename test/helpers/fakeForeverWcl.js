@@ -3,7 +3,7 @@
 // so there is no recorded one. Zone and bosses are invented on purpose - the log check takes
 // them from the report and knows no Forever encounter list.
 //
-//   Brokk  Fury warrior       everything right, two elixirs beside the flask
+//   Brokk  Fury warrior       everything right, two elixirs beside the flask, a second necklace for one boss
 //   Ayla   Fire mage          wrong flask and food, bare chest, weak bracers, no oil, no ring
 //   Elun   Discipline priest  one elixir, no food; nothing settled for the spec
 //   Shiv   Combat rogue       nothing at all
@@ -39,13 +39,18 @@ function gearSet(enchants, over = {}) {
     }));
 }
 
+// a second necklace without enchant that Brokk wore on trash and at the first boss only
+const SWAP = { id: 3901, slot: 1, quality: 3, icon: "inv_swap.jpg", name: "Wechselkette", itemLevel: 60 };
 const MAGE = { 0: 2544, 1: 8218, 6: 2544, 7: 8492, 8: 41, 9: 8492, 14: 1889, 15: 7662 };
 const ENTRIES = [
-    { id: 1, name: "Brokk", type: "Warrior", icon: "Warrior-Fury", total: 900, gear: gearSet({ 0: 1506, 1: 856, 4: 1891, 6: 1506, 7: 911, 8: 1885, 9: 2563, 14: 7667, 15: 1900 }, { 15: { temporaryEnchant: 2506 } }) },
+    { id: 1, name: "Brokk", type: "Warrior", icon: "Warrior-Fury", total: 900, gear: gearSet({ 0: 1506, 1: 856, 4: 1891, 6: 1506, 7: 911, 8: 1885, 9: 2563, 14: 7667, 15: 1900 }, { 15: { temporaryEnchant: 2506 } }).concat(SWAP) },
     { id: 2, name: "Ayla", type: "Mage", icon: "Mage-Fire", total: 800, gear: gearSet(MAGE, { 11: null }) },
     { id: 3, name: "Elun", type: "Priest", icon: "Priest-Discipline", total: 700, gear: gearSet(MAGE, { 15: { temporaryEnchant: 2629 } }) },
     { id: 4, name: "Shiv", type: "Rogue", icon: "Rogue-Combat", total: 600, gear: gearSet({}) },
 ];
+
+const pull = (fight, neck) => ({ type: "combatantinfo", fight, sourceID: 1, gear: [{ id: 3000, permanentEnchant: 1506 }, neck] });
+const PULLS = [pull(1, { id: 3901 }), pull(2, { id: 3901 }), pull(3, { id: 3001, permanentEnchant: 856 }), pull(3, { id: 3001, permanentEnchant: 856 })];
 
 const aura = (guid, name, bands) => ({ guid, name, abilityIcon: `${guid}.jpg`, bands });
 const AURAS = {
@@ -109,6 +114,8 @@ function mockForeverWcl() {
             if (type === "casts" && opts && /Sunder Armor/.test(opts.filter || "")) return SUNDER_CASTS;
             // the natural flasks' buff events (consumables/flaskEvents); this report has none of them
             if (type === "buffs" && opts && /\b1293742\b/.test(opts.filter || "")) return [];
+            // the gear at each boss pull (gear/mainGear), asked for only when somebody swapped
+            if (type === "summary" && opts && /combatantinfo/.test(opts.filter || "")) return PULLS;
             throw new Error(`unexpected WCL call for Forever: getAllEvents ${type}`);
         }),
         getInterrupts: jest.fn(async () => INTERRUPTS),

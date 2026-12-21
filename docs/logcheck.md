@@ -187,14 +187,28 @@ Forever report too — the recommendations live only there.
   report from before the icon lists shows its percentages. Under 520 px the table rows become a grid (name on
   its own line, all columns below it, gear as "N Lücken"); the other tables get a scroll shadow.
 - **The grid ("Raster", `prepGrid.js`, Dec 2026):** second drawing of the preparation tab, switched next to the
-  pickers. Every thing has a fixed column: flask, food, weapon, the judged elixir sum, then **one column per elixir
-  stat** (the aura's `stat` in `foreverConsumables.json`; elixirs stack and only the strongest per stat counts)
-  under Angriff / Zauber / Mana / Schutz, then the potions by `group`. Only columns someone fills are drawn; a stat
-  missing in `ELIXIR_GROUPS` lands in "Andere", and a test fails so it gets a place. Below an icon stands "11/13"
-  when it was not up in every fight (nothing = all), "fehlt" or "Ersatz". Raiders stand by role. The second table,
-  "Verzauberungen", has one column per judged slot: a check mark, or the item with "fehlt" / "schwach" / "leer"
-  (`gear.gaps` in `model.js`). The page is up to 1640 px wide (`.fa.wide`), narrower screens scroll inside with
-  the names sticky. The grid has no sorting; the "Liste" keeps it.
+  pickers: three tables without lines (a faint band per row, headlines in Philosopher, a free font close to the
+  game's Friz Quadrata, `static/philosopher-bold.woff2`; its hash in the stylesheet's `@font-face` is checked by a test).
+  - **Verbrauchsgüter:** flask, food and weapon with the name beside the icon, then the potions by `group` with counts.
+  - **Elixiere:** the judged sum, then **one column per elixir stat** (the aura's `stat` in
+    `foreverConsumables.json`; elixirs stack and only the strongest per stat counts) under Angriff / Zauber / Mana /
+    Schutz. Only columns someone fills are drawn; a stat missing in `ELIXIR_GROUPS` lands in "Andere", and a test
+    fails so it gets a place. "11/13" stands below when it was not up in every fight.
+  - **Verzauberungen:** one column per judged slot. Beside a gap stands the enchant to take, smaller and framed green.
+  - **Marks instead of words:** a corner mark on the icon says the state, green check = fine, orange "!" = weak, a
+    substitute or not worn in every fight, red cross = missing (whatever the severity); the words are in the tooltip.
+    Potions are not judged and carry none.
+  - **Two tooltips:** an icon with a Wowhead link and own text shows both, Wowhead's above and ours below
+    (`data-tip-below`, `report.js`). The enchant's tooltip comes from `foreverEnchantSources.json` (enchant id → the
+    enchanter's spell or the item, per slot where one id has several) through `enchantSource`; the id to take is
+    `enchant.better` in the armory (reports since Dec 2026; for older ones the icon is left out).
+  - Raiders stand by role. The page is up to 1400 px wide (`.fa.wide`), narrower screens scroll inside with the names
+    sticky. The grid has no sorting; the "Liste" keeps it.
+- **Which gear is judged (`gear/mainGear.js`):** WCL's casts table lists everything a raider wore in the whole raid, swap
+  pieces and second sets included. For versions with an enchant table (Forever) `report.js` therefore keeps per slot
+  only the item of most **boss fights** (`combatantinfo` events, one request, only when somebody swapped; at a tie the
+  item worn first) before the gear issues and the roster's armory are built. Without an answer the whole list stands.
+  A stored report keeps its old judgement until it is evaluated again.
 - **Boss uptimes** rows carry `fightId`; `areas.js` matches them to the picked fight by id, by index only when the
   counts agree, and says so below the table when a row has no fight.
 - **Recommendations link** on the raider page follows `playerPage.js`: reviewers (`canReview`) see it for every

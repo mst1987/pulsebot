@@ -807,7 +807,9 @@
         var tb = b.getBoundingClientRect();
         var x = r.left + r.width / 2 - tb.width / 2;
         var y = r.top - tb.height - 9;
-        if (y < 8) y = r.bottom + 9;
+        // below where Wowhead's own tooltip opens above the icon, as long as there is room
+        var below = t.hasAttribute("data-tip-below") && r.bottom + tb.height + 17 < window.innerHeight;
+        if (y < 8 || below) y = r.bottom + 9;
         b.style.left = Math.max(8, Math.min(x, window.innerWidth - tb.width - 8)) + "px";
         b.style.top = y + "px";
     }

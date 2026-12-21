@@ -6,7 +6,7 @@
 const { esc, shellPage, renderNotFound } = require("../layout");
 const { iconUrl, classIconUrl } = require("../widgets");
 const { icon, missing, gearIcon } = require("./icons");
-const { raiders, fightList, itemOfAura, auraLabel, classLabel, classColor, ROLE_NAME, COLUMNS, guideFor } = require("./model");
+const { raiders, fightList, itemOfAura, auraLabel, classLabel, classColor, ROLE_NAME, COLUMNS, guideFor, betterEnchant } = require("./model");
 const { clock, outcome, fightName, triesOf } = require("./parts");
 const { canReview } = require("../recommendations");
 const { applyReview } = require("../../../utils/logcheck/recommendations/recommendations");
@@ -90,6 +90,12 @@ function fightTable(report, r) {
     return `<table class="g fights"><thead><tr><th>Kampf</th><th>Ergebnis</th>${COLUMNS.map((col) => `<th>${esc(col.label)}</th>`).join("")}<th>Tod</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
+/** The enchant to take instead: its icon with Wowhead's tooltip and our short text. */
+function enchantFix(item) {
+    const fix = betterEnchant(item);
+    return fix ? icon({ icon: fix.icon, itemId: fix.itemId, spellId: fix.spellId, tip: fix.text, tipSub: fix.now, label: fix.text }) : "";
+}
+
 /** The gear per slot with the enchant state. */
 function gearTable(r) {
     if (!r.armory.length) return "<p class=\"note\">Keine Ausrüstung im Log.</p>";
@@ -97,8 +103,8 @@ function gearTable(r) {
         const e = a.enchant || {};
         let ench = NONE;
         if (e.status === "ok") ench = "<span class=\"okt\">ok</span>";
-        else if (e.status === "missing") ench = "<span class=\"gap bad\" data-tip=\"Ohne Verzauberung\">fehlt</span>";
-        else if (e.status === "bad") ench = `<span class="gap mid" data-tip="Schwache Verzauberung" data-tip-sub="${esc(e.reason || "")}">schwach</span>`;
+        else if (e.status === "missing") ench = `<span class="cc"><span class="gap bad">fehlt</span>${enchantFix(a)}</span>`;
+        else if (e.status === "bad") ench = `<span class="cc"><span class="gap mid" data-tip="Schwache Verzauberung" data-tip-sub="${esc(e.reason || "")}">schwach</span>${enchantFix(a)}</span>`;
         return `<tr><td class="muted">${esc(a.slotName)}</td><td><span class="cc">${gearIcon(a)}<span class="qn q${Number(a.quality) || 0}">${esc(a.itemName)}</span>${a.itemLevel ? `<span class="muted">Stufe ${esc(String(a.itemLevel))}</span>` : ""}</span></td><td>${ench}</td></tr>`;
     }).join("");
     return `<table class="g gear"><thead><tr><th>Platz</th><th>Item</th><th>Verzauberung</th></tr></thead><tbody>${rows}</tbody></table>`;

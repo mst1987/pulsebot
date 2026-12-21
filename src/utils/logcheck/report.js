@@ -21,6 +21,7 @@ const { selectPlayers } = require("./common");
 const { analyzeRaidProgress, progressSummary } = require("./raid/raidProgress");
 const { buildKillRoster } = require("./raid/killRoster");
 const { resolveSituationalGear } = require("./gear/gearVariants");
+const { withMainGear } = require("./gear/mainGear");
 const { logcheckRules, RPB_ANALYZER } = require("./rules");
 const { saveReport, getReport } = require("../../stores/loot/reportStore");
 const { getConfig } = require("../../stores/settings/settingsStore");
@@ -154,7 +155,9 @@ async function buildReportForId(reportId, sections, mergeIntoId, force, { host, 
 
     const table = await loadFromWcl(() => wcl.getCasts(reportId, 0, fights.end || 999999999999), versionId);
     // gem and enchant rules are version data: a rule set without them checks no gear
-    const players = rules.data.gear ? buildGearIssues(table, { gemsToConsider: 3, rules }) : [];
+    // where enchants are judged per spec, by the gear of most boss fights and not by every swap piece
+    const gearTable = rules.data.gear && rules.data.gear.enchants ? await withMainGear(wcl, reportId, fights, table) : table;
+    const players = rules.data.gear ? buildGearIssues(gearTable, { gemsToConsider: 3, rules }) : [];
     const playerEntries = selectPlayers(table, rules);
     const idToPlayer = {};
     for (const p of playerEntries) idToPlayer[p.id] = { name: p.name, type: p.type };
@@ -164,7 +167,7 @@ async function buildReportForId(reportId, sections, mergeIntoId, force, { host, 
     const cla = sections.includes(SECTION_CLA) ? await runClaAnalyzers(ctx) : emptyCla();
     const rpb = sections.includes(SECTION_RPB) && rules.analyzers.includes(RPB_ANALYZER) ? await runRpb(ctx) : null;
 
-    const roster = buildRoster(playerEntries, players, cla.potions, rules);
+    const roster = buildRoster(selectPlayers(gearTable, rules), players, cla.potions, rules);
     // A piece worn for one boss only (Mark of the Champion and its like) is not
     // what the raider plays with, and the loot council must not compare against
     // it. So for those slots — and only those — the fights are walked to find

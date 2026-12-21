@@ -6,6 +6,9 @@
 const consTable = require("../../../config/data/foreverConsumables.json");
 const prep = require("../../../config/data/foreverRaidPrep.json");
 const { CLASSES, ROLE_LABELS } = require("../../../config/gameVersions/classes");
+const { enchantTable, enchantSources } = require("../../../config/data/enchants");
+const { enchantInfo, enchantSource } = require("../../../utils/gear/enchantCheck");
+const { SLOT_NAMES } = require("../../../utils/logcheck/gear/enchantIssues");
 const { specInfo } = require("../../../stores/roster/raiderProfileStore");
 
 /** Under this share of the fights a required column is red, under YELLOW it is yellow. */
@@ -35,6 +38,11 @@ function itemOfAura(auraId, name) {
     const aura = consTable.auras[String(auraId)];
     const en = (aura && aura.en) || name || "";
     return ITEM_BY_EN.get(String(en).toLowerCase()) || null;
+}
+
+/** The item's own icon where the prep table has the item, else what the log says. */
+function ownIcon(itemId, fallback) {
+    return (prep.items[itemId] || {}).icon || fallback;
 }
 
 function auraLabel(auraId, name) {
@@ -96,8 +104,10 @@ function consumableCell(c, col, fightIds, picked) {
         .map((u) => {
             const label = auraLabel(u.id, u.name);
             const fights = (u.fights || []).filter(inScope);
+            const itemId = itemOfAura(u.id, u.name);
             return {
-                auraId: u.id, itemId: itemOfAura(u.id, u.name), label, icon: u.icon, fights: fights.length,
+                // every food shares one "Well Fed" aura icon, so the item's own comes first
+                auraId: u.id, itemId, label, icon: ownIcon(itemId, u.icon), fights: fights.length,
                 stat: (consTable.auras[String(u.id)] || {}).stat || "",
                 better: wrong.has(label) ? wrong.get(label) : "",
             };
@@ -142,12 +152,30 @@ function weaponCell(c, armory) {
  */
 function potionCell(p, types) {
     if (!p) return { items: [], total: 0 };
-    const byKey = new Map((types || []).map((t) => [t.key, { ...t, icon: (prep.items[t.itemId] || {}).icon || t.icon }]));
+    const byKey = new Map((types || []).map((t) => [t.key, { ...t, icon: ownIcon(t.itemId, t.icon) }]));
     const items = Object.entries(p.byType || {})
         .filter(([, n]) => n > 0)
         .map(([key, n]) => ({ key, count: n, ...(byKey.get(key) || { label: key, icon: "" }) }))
         .sort((a, b) => b.count - a.count);
     return { items, total: Number(p.total) || items.reduce((s, i) => s + i.count, 0) };
+}
+
+/**
+ * The enchant to take on an item with a gap: { label, icon, itemId, spellId, text, now }, null where the report
+ * names none (one from before Dec 2026, or a weapon whose kind is not known).
+ */
+function betterEnchant(item) {
+    const e = (item && item.enchant) || {};
+    const table = enchantTable("forever");
+    const info = e.better ? enchantInfo(table, e.better) : null;
+    if (!info) return null;
+    const src = enchantSource(enchantSources("forever"), e.better, SLOT_NAMES[Number(item.slot)]) || {};
+    const worn = e.enchantId ? enchantInfo(table, e.enchantId) : null;
+    return {
+        label: info.label, icon: info.icon || "trade_engraving", itemId: src.item || 0, spellId: src.spell || 0,
+        text: `${e.status === "missing" ? "Empfohlen" : "Besser"}: ${info.label}`,
+        now: e.status === "missing" ? "Jetzt: keine Verzauberung" : `Jetzt: ${worn ? worn.label : "eine schwächere Verzauberung"}`,
+    };
 }
 
 const GAP_WORD = { noItem: "leer", noEnchant: "fehlt", badEnchant: "schwach" };
@@ -177,7 +205,7 @@ function gearCell(issues, armory) {
         gaps: list.filter((i) => i.slot !== null && i.slot !== undefined && Number.isFinite(Number(i.slot)))
             .sort((a, b) => (b.severity === "high") - (a.severity === "high"))
             .filter((i, at, all) => all.findIndex((x) => Number(x.slot) === Number(i.slot)) === at)
-            .map((i) => ({ slot: Number(i.slot), slotName: slotName(i.slot), word: GAP_WORD[i.kind] || "Lücke", tone: i.severity === "high" ? "bad" : "mid", label: i.label })),
+            .map((i) => ({ slot: Number(i.slot), slotName: slotName(i.slot), word: GAP_WORD[i.kind] || "Lücke", tone: i.kind === "badEnchant" ? "mid" : "bad", label: i.label })),
         lines: list.map((i) => `${slotName(i.slot)}: ${i.itemName ? `${i.itemName}, ` : ""}${i.label}`),
     };
 }
@@ -249,5 +277,5 @@ function guideFor(spec) {
 
 module.exports = {
     RED, YELLOW, COLUMNS, ROLE_NAME, ROLE_ORDER,
-    itemOfAura, auraLabel, classLabel, classColor, roleOf, toneOf, fightList, raiders, rolesPresent, guideFor, gearCell, potionCell,
+    itemOfAura, auraLabel, classLabel, classColor, roleOf, toneOf, fightList, raiders, rolesPresent, betterEnchant, guideFor, gearCell, potionCell,
 };

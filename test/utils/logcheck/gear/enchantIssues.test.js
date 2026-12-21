@@ -20,7 +20,7 @@ describe("enchantIssue", () => {
         const head = item(0);
         expect(judge(fury(chest), chest)).toEqual({ kind: "noEnchant", label: "keine Verzauberung", severity: "high" });
         expect(judge(fury(head), head)).toEqual({ kind: "noEnchant", label: "keine Verzauberung", severity: "medium" });
-        expect(armoryEnchant(table, fury(chest), chest)).toEqual({ status: "missing", enchantId: null, reason: "" });
+        expect(armoryEnchant(table, fury(chest), chest)).toEqual({ status: "missing", enchantId: null, reason: "", better: expect.any(String) });
     });
 
     it("reports a weak enchant with the better one", () => {
@@ -28,7 +28,7 @@ describe("enchantIssue", () => {
         const issue = judge(fury(chest), chest);
         expect(issue).toMatchObject({ kind: "badEnchant", severity: "medium" });
         expect(issue.label).toMatch(/^besser: \S/);
-        expect(armoryEnchant(table, fury(chest), chest)).toEqual({ status: "bad", enchantId: "24", reason: issue.label });
+        expect(armoryEnchant(table, fury(chest), chest)).toEqual({ status: "bad", enchantId: "24", reason: issue.label, better: expect.any(String) });
     });
 
     it("does not judge slots that carry none", () => {

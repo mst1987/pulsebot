@@ -12,10 +12,11 @@ describe("forever/icons", () => {
         expect(html).toContain("inv_flask_red.jpg");
     });
 
-    test("an own tooltip turns the Wowhead tooltip off", () => {
+    test("with an own tooltip both show: Wowhead's and below the icon ours", () => {
         const html = forever(() => icon({ icon: "x", itemId: 5, cls: "sub", tip: "Ersatz", tipSub: "besser: Y" }));
         expect(html).toContain("class=\"ii sub\"");
-        expect(html).toContain("data-disable-wowhead-tooltip=\"true\"");
+        expect(html).not.toContain("data-disable-wowhead-tooltip");
+        expect(html).toContain("data-tip-below");
         expect(html).toContain("data-tip=\"Ersatz\"");
         expect(html).toContain("data-tip-sub=\"besser: Y\"");
     });
@@ -46,6 +47,13 @@ describe("forever/icons", () => {
         expect(html).toContain("class=\"ii gi q4\"");
         expect(html).toContain("item=28773?ench=2667");
         expect(html).toContain("aria-label=\"Gorehowl\"");
+    });
+
+    test("gearIcon takes a class and our own short text", () => {
+        const html = forever(() => gearIcon({ itemId: 1, itemName: "Helm", quality: 3 }, "gap-bad", "Verzauberung fehlt", "Empfohlen: X"));
+        expect(html).toContain("class=\"ii gi q3 gap-bad\"");
+        expect(html).toContain("data-tip=\"Verzauberung fehlt\" data-tip-sub=\"Empfohlen: X\" data-tip-below");
+        expect(html).toContain("aria-label=\"Helm, Verzauberung fehlt\"");
     });
 
     test("gearIcon without an enchant id links the bare item; without item nothing", () => {

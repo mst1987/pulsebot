@@ -1,6 +1,6 @@
 // Judging one item's enchant for a spec (utils/gear/enchantCheck.js) and the data behind it.
-const { checkEnchant, enchantInfo, ruleSlots } = require("../../../src/utils/gear/enchantCheck");
-const { enchantTable } = require("../../../src/config/data/enchants");
+const { checkEnchant, enchantInfo, enchantSource, ruleSlots } = require("../../../src/utils/gear/enchantCheck");
+const { enchantTable, enchantSources } = require("../../../src/config/data/enchants");
 const gameVersions = require("../../../src/config/gameVersions");
 
 const TABLE = {
@@ -12,6 +12,32 @@ const TABLE = {
 };
 const WHO = { classId: "Rogue", specKey: "Rogue-Combat" };
 const check = (slot, enchantId, kind, who = WHO) => checkEnchant(TABLE, { slot, enchantId, kind }, who);
+
+describe("enchantSource", () => {
+    const sources = { 1: { spell: 11 }, 2: { item: 22 }, 3: { WRIST: { spell: 33 }, OFF_HAND_SHIELD: { spell: 34 } } };
+
+    it("names the spell or the item, per slot where one enchant has several", () => {
+        expect(enchantSource(sources, 1, "CHEST")).toEqual({ spell: 11 });
+        expect(enchantSource(sources, "2", "HEAD")).toEqual({ item: 22 });
+        expect(enchantSource(sources, 3, "WRIST")).toEqual({ spell: 33 });
+        expect(enchantSource(sources, 3, "CHEST")).toBeNull();
+        expect(enchantSource(sources, 9, "CHEST")).toBeNull();
+        expect(enchantSource(null, 1, "CHEST")).toBeNull();
+    });
+
+    it("knows a source for every enchant Forever's table recommends", () => {
+        const table = enchantTable("forever");
+        const sources2 = enchantSources("forever");
+        const missing = [];
+        for (const [spec, { slots }] of Object.entries(table.specs)) {
+            for (const [slot, rule] of Object.entries(slots)) {
+                for (const id of rule.best || []) if (!sources2[id]) missing.push(`${spec} ${slot} ${id}`);
+            }
+        }
+        expect(missing).toEqual([]);
+        expect(enchantSources("tbc")).toBeNull();
+    });
+});
 
 describe("checkEnchant", () => {
     it("tells best, ok, weak and missing apart and names the better one", () => {
