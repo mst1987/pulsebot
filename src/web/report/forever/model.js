@@ -114,12 +114,23 @@ function legacyCell(c, col) {
     return { key: col.key, items: [], have: pct, of: 100, pct: true, tone: toneOf(pct, 100, col.required), required: col.required };
 }
 
+/**
+ * The stone or oil behind a weapon enchant id, by the table's enchant → item map
+ * (foreverConsumables.json "weapon"); null for an enchant no source names (a poison, Windfury).
+ */
+function weaponTreatment(enchant) {
+    const itemId = enchant ? (consTable.weapon || {})[String(enchant)] : null;
+    const item = itemId ? prep.items[itemId] : null;
+    return item ? { itemId: Number(itemId), label: item.de, icon: item.icon } : null;
+}
+
 /** The main hand with the state of its oil, stone or poison; null where nothing can be said. */
 function weaponCell(c, armory) {
     const hand = (armory || []).find((a) => Number(a.slot) === 15) || null;
     const state = c ? c.weaponOiled : null;
     return {
         key: "weapon", item: hand, state: state === true ? "ok" : state === false ? "missing" : "none",
+        treatment: state === true ? weaponTreatment(c.weaponEnchant) : null,
         tone: state === false ? "bad" : "",
     };
 }

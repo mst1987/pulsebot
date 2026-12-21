@@ -107,6 +107,8 @@ function mockForeverWcl() {
         getAllEvents: jest.fn(async (report, type, start, end, opts) => {
             if (type === "debuffs" && opts && /Sunder Armor/.test(opts.filter || "")) return SUNDER;
             if (type === "casts" && opts && /Sunder Armor/.test(opts.filter || "")) return SUNDER_CASTS;
+            // the natural flasks' buff events (consumables/flaskEvents); this report has none of them
+            if (type === "buffs" && opts && /\b1293742\b/.test(opts.filter || "")) return [];
             throw new Error(`unexpected WCL call for Forever: getAllEvents ${type}`);
         }),
         getInterrupts: jest.fn(async () => INTERRUPTS),

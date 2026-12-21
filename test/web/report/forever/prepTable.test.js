@@ -52,6 +52,14 @@ describe("forever/prepTable", () => {
         expect(html).not.toContain("item=28773");
     });
 
+    test("a stone or oil the log names shows as that item, linked to Wowhead", () => {
+        const report = foreverReport();
+        report.consumables.players.find((p) => p.name === "Armsy").weaponEnchant = 2506;
+        const html = withReportVersion(report, () => renderPrepTable(report, raiders(report), null));
+        expect(html).toMatch(/<a class="ii ok" href="[^"]*item=18262[^"]*"[^>]*data-tip="Elementarwetzstein" data-tip-sub="auf Gorehowl" aria-label="Elementarwetzstein">/);
+        expect(html).not.toContain("aria-label=\"Waffe behandelt\"");
+    });
+
     test("a raider without a main hand in the log gets the oil icon", () => {
         const report = foreverReport();
         const rows = raiders(report).map((r) => ({ ...r, weapon: { ...r.weapon, item: null } }));

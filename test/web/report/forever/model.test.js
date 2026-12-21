@@ -135,6 +135,21 @@ describe("forever/model — raiders", () => {
         expect(a.gear.count).toBe(2);
         expect(a.gear.slots).toEqual([4, 0]);
         expect(byName(list, "Holyone").weapon.state).toBe("none");
+        // no enchant id stored (an older report): treated, but by what is not said
+        expect(a.weapon.treatment).toBeNull();
+    });
+
+    test("a weapon enchant the table knows names its stone or oil", () => {
+        const withEnchant = (enchant, oiled = true) => {
+            const report = foreverReport();
+            Object.assign(report.consumables.players.find((p) => p.name === "Armsy"), { weaponEnchant: enchant, weaponOiled: oiled });
+            return byName(raiders(report), "Armsy").weapon;
+        };
+        expect(withEnchant(2506).treatment).toEqual({ itemId: 18262, label: "Elementarwetzstein", icon: "inv_stone_02" });
+        expect(withEnchant(2627).treatment).toEqual({ itemId: 20750, label: "Zauberöl", icon: "inv_potion_104" });
+        // Windfury (25) or a poison no source ties to an item stays unnamed
+        expect(withEnchant(25).treatment).toBeNull();
+        expect(withEnchant(2506, false).treatment).toBeNull();
     });
 });
 

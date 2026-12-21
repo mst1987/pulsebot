@@ -47,11 +47,15 @@ function usedTable(report, r) {
     });
     const w = r.weapon;
     // the main hand's icon with a check mark (or the missing tile), the state in words beside it
-    const wText = w.state === "ok" ? "Öl, Stein oder Gift" : w.state === "missing" ? "ohne Öl, Stein oder Gift" : "nicht bewertet";
+    // a stone or oil the table names by its enchant id shows as that item
+    const t = w.state === "ok" ? w.treatment : null;
+    const wText = t ? t.label : w.state === "ok" ? "Öl, Stein oder Gift" : w.state === "missing" ? "ohne Öl, Stein oder Gift" : "nicht bewertet";
     const wCls = w.state === "missing" ? "bad" : w.state === "ok" ? "" : "muted";
     const wPic = (w.item && w.item.icon) || WEAPON_ICON;
-    const wIcon = w.state === "ok" ? icon({ icon: wPic, cls: "ok", label: "Waffe behandelt" })
-        : w.state === "missing" ? missing(wPic, "bad", "Waffe ohne Öl, Stein oder Gift") : "";
+    let wIcon = "";
+    if (t) wIcon = icon({ icon: t.icon, itemId: t.itemId, cls: "ok", label: t.label });
+    else if (w.state === "ok") wIcon = icon({ icon: wPic, cls: "ok", label: "Waffe behandelt" });
+    else if (w.state === "missing") wIcon = missing(wPic, "bad", "Waffe ohne Öl, Stein oder Gift");
     rows.push(`<tr><th scope="row">Waffe</th><td><span class="cc">${wIcon}<span class="${wCls}">${esc(wText)}</span>${w.item ? `<span class="muted">auf ${esc(w.item.itemName)}</span>` : ""}</span></td></tr>`);
     const p = r.potions;
     rows.push(`<tr><th scope="row">Tränke</th><td>${p.items.length ? `<div class="stack">${p.items.map((it) => `<span class="cc">${icon({ icon: it.icon, itemId: it.itemId, count: it.count, label: it.label })}<span>${esc(it.label)}</span><span class="muted">${it.count}-mal</span></span>`).join("")}</div>` : NONE}</td></tr>`);

@@ -70,12 +70,13 @@
         "1250984": {"kind":"elixir","de":"Elixier der Stärke","en":"Elixir of Strength","stat":"strength"},
         "1250985": {"kind":"elixir","de":"Elixier der Wildheit","en":"Elixir of Ferocity","stat":"strength"},
         "1250986": {"kind":"elixir","de":"Elixier des Grizzlybären","en":"Elixir of the Grizzly","stat":"strength"},
-        "1293740": {"kind":"flask","de":"Fläschchen der natürlichen Genauigkeit","en":"Flask of Natural Accuracy"},
-        "1293741": {"kind":"flask","de":"Fläschchen der natürlichen Aggression","en":"Flask of Natural Aggression"},
-        "1293742": {"kind":"flask","de":"Fläschchen der natürlichen Präzision","en":"Flask of Natural Precision"},
-        "1293743": {"kind":"flask","de":"Fläschchen der natürlichen Schnelligkeit","en":"Flask of Natural Swiftness"},
+        "1293740": {"kind":"flask","de":"Fläschchen der natürlichen Genauigkeit","en":"Flask of Natural Accuracy","lastsMs":7200000},
+        "1293741": {"kind":"flask","de":"Fläschchen der natürlichen Aggression","en":"Flask of Natural Aggression","lastsMs":7200000},
+        "1293742": {"kind":"flask","de":"Fläschchen der natürlichen Präzision","en":"Flask of Natural Precision","lastsMs":7200000},
+        "1293743": {"kind":"flask","de":"Fläschchen der natürlichen Schnelligkeit","en":"Flask of Natural Swiftness","lastsMs":7200000},
         "1310077": {"kind":"elixir","de":"Elixier der heiligen Kraft","en":"Elixir of Holy Power","stat":"holyPower"}
     },
+    "weapon": {"1643":"12404","1703":"12643","2506":"18262","2625":"20747","2627":"20750"},
     "specs": {
         "Warrior-Arms": {"flask":{"best":["1293742"],"ok":["17626","17628"]},"food":{"best":["1249519"],"ok":["1248422","25661"]}},
         "Warrior-Fury": {"flask":{"best":["1293742"],"ok":["17626","17628"]},"food":{"best":["1249519"],"ok":["1248422","25661"]}},

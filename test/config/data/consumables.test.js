@@ -5,8 +5,23 @@ const table = consumableTable("forever");
 
 describe("config/data/consumables", () => {
     it("has a table for Forever only", () => {
-        expect(table).toEqual({ auras: expect.any(Object), specs: expect.any(Object), potions: expect.any(Object) });
+        expect(table).toEqual({ auras: expect.any(Object), specs: expect.any(Object), potions: expect.any(Object), weapon: expect.any(Object) });
         for (const id of ["tbc", "classic", "", undefined, "__proto__"]) expect(consumableTable(id)).toBeNull();
+    });
+
+    it("lets the four natural flasks last two hours, so their buff events rebuild what WCL's table misses", () => {
+        const timed = Object.entries(table.auras).filter(([, a]) => a.lastsMs).map(([id, a]) => [id, a.kind, a.lastsMs]);
+        expect(timed).toEqual(["1293740", "1293741", "1293742", "1293743"].map((id) => [id, "flask", 7200000]));
+        expect(table.auras["1293742"].en).toBe("Flask of Natural Precision");
+    });
+
+    it("names a weapon enchant by a weapon item of the raid prep, the Elemental Sharpening Stone among them", () => {
+        const { items } = require("../../../src/config/data/foreverRaidPrep.json");
+        expect(table.weapon["2506"]).toBe("18262");
+        for (const [enchant, itemId] of Object.entries(table.weapon)) {
+            expect(enchant).toMatch(/^\d+$/);
+            expect([enchant, items[itemId] && items[itemId].kind]).toEqual([enchant, "weapon"]);
+        }
     });
 
     it("names every aura in German and says what it is; an elixir says which stat it raises", () => {

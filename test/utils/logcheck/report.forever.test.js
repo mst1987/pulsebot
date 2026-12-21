@@ -45,8 +45,8 @@ describe("logcheck/report — a WoW Forever report", () => {
             expect([key, report[key] || null]).toEqual([key, null]);
         }
         for (const name of ["getEvents", "getDamageTaken", "getHealing"]) expect(mockClient[name]).not.toHaveBeenCalled();
-        // the only events asked for are the Sunder debuffs and casts
-        expect(mockClient.getAllEvents.mock.calls.map((c) => c[1])).toEqual(["debuffs", "casts"]);
+        // the only events asked for are the natural flasks' buffs and the Sunder debuffs and casts
+        expect(mockClient.getAllEvents.mock.calls.map((c) => c[1])).toEqual(["buffs", "debuffs", "casts"]);
     });
 
     it("runs the timeline, boss uptimes and Sunder over all fights, without any totem band", async () => {
