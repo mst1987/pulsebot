@@ -77,8 +77,6 @@ a.lc-id-name:hover { text-decoration: underline; }
 .lc-needbar .s4, .lc-need-dot.s4 { background: color-mix(in srgb, var(--good) 40%, transparent); }
 .lc-needbar i:last-of-type { border-right: 2px solid var(--lc-need-3); }
 /* the loot a raider got, as icons; #668: a weight column in the loot tooltip */
-.lc-looticons { display: inline-flex; align-items: center; gap: 4px; }
-.lc-looticons .item-ico { width: 26px; height: 26px; border-radius: 5px; }
 .lc-looticons .lc-num { margin-left: 2px; font-size: 13px; color: var(--muted); }
 .lc-ago { font-size: 13.5px; font-weight: 600; white-space: nowrap; }
 .lc-rtip .lc-loot-row.lc-loot-roww { grid-template-columns: 1fr auto auto auto auto; }

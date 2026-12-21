@@ -74,8 +74,10 @@ describe("Historie & Loot module", () => {
         expect(src["components/loot/LootBadges.tsx"]).toContain("`var(--reason-${tone})`");
         for (const file of ["pages/history/LootItemsTab.tsx", "pages/history/LootReasonsTab.tsx"]) {
             expect(src[file]).toContain("<StackBar");
-            expect(src[file]).toContain("<Bar ");
         }
+        expect(src["pages/history/LootReasonsTab.tsx"]).toContain("<Bar ");
+        // the item table says count and reasons in one bar, as long as the count
+        expect(src["pages/history/LootItemsTab.tsx"]).toContain("--hl-len");
     });
 
     it("names the raid by boss icon and label instead of the Content/Boss columns", () => {

@@ -31,13 +31,13 @@ export function CharLootHover({ items, count, categoryNameById, showCategory, ic
     return (
         <HoverPanel
             trigger={icons ? (
-                <span className="hl-looticons">
+                <span className="item-icons hl-looticons">
                     <b>{count}</b>
                     {items.slice(0, ROW_ICONS).map((it, i) => <ItemIcon key={`${it.itemId}-${it.awardedAt}-${i}`} url={it.itemIconUrl} quality={it.itemQuality} />)}
                     {items.length > ROW_ICONS && <small>+{items.length - ROW_ICONS}</small>}
                 </span>
             ) : count}
-            className={icons ? "hl-looticons-btn" : undefined}
+            className={icons ? "plain" : undefined}
             head={t("history.shared.itemCount", { count: items.length })}>
             {items.map((it, i) => (
                 <div className="loot-pop-row" key={`${it.itemId}-${it.awardedAt}-${i}`}>

@@ -429,7 +429,10 @@ nav.menu::-webkit-scrollbar { display: none; }
 .loot-pop-wrap:hover .loot-pop-trigger.raider-badge,
 .loot-pop-wrap:focus-visible .loot-pop-trigger.raider-badge { color: var(--text); border-color: var(--accent); }
 /* the items themselves are the trigger (history, characters): no pill around them */
-.loot-pop-trigger.hl-looticons-btn { padding: 0; border: 0; background: none; border-radius: 0; font-family: inherit; }
+.loot-pop-trigger.plain { padding: 0; border: 0; background: none; border-radius: 0; font-family: inherit; }
+/* a raider's loot as a short row of item icons (loot council, history) */
+.item-icons { display: inline-flex; align-items: center; gap: 4px; }
+.item-icons .item-ico { width: 26px; height: 26px; border-radius: 5px; }
 .badge-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 /* Filter bar above a table (Gründe, Items, Charaktere, Roster).
    The cells are label-over-control stacks of differing height — a wrapped

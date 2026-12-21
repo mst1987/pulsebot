@@ -190,7 +190,7 @@ export function LootCount({ items, total, other = 0, points }: { items: CouncilL
             width={480}
             label={weighed ? lootLabel(t, total, points) : t("lootcouncil.word.itemCount", { count: total })}
             trigger={(
-                <span className="lc-looticons">
+                <span className="item-icons lc-looticons">
                     {icons.map((item, i) => <ItemIcon key={`${item.itemId}-${item.awardedAt}-${i}`} url={item.itemIconUrl} quality={item.itemQuality} />)}
                     {total > icons.length ? <span className="lc-num">{icons.length ? `+${total - icons.length}` : total}</span> : null}
                 </span>

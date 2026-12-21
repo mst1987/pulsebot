@@ -244,10 +244,8 @@ table.hl-chars .spec-ico-sm, .hl-noclass { width: 24px; height: 24px; border-rad
 .hl-noclass { display: inline-grid; place-items: center; border: 1px dashed var(--line); color: var(--muted); font-size: 12px; font-weight: 700; }
 .hl-charname { font-weight: 700; }
 .hl-charname .badge { margin-left: 8px; }
-.hl-looticons { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .hl-looticons b { min-width: 24px; text-align: left; color: var(--text); }
 .hl-looticons small { color: var(--muted); font-weight: 600; }
-.hl-looticons .item-ico { width: 26px; height: 26px; border-radius: 5px; }
 .hl-dim { opacity: .6; }
 .hl-inbox-gap { margin-top: 8px; }
 .hl-inbox-other { display: flex; flex-direction: column; gap: 8px; }
@@ -291,5 +289,5 @@ td.sub.hl-msg-cell.hl-msg-bad { color: var(--high); }
 }
 @media (max-width: 600px) {
     /* a phone has no room for the icon row: the count opens the list */
-    table.hl-chars .hl-looticons .item-ico, table.hl-chars .hl-looticons small { display: none; }
+    table.hl-chars .hl-looticons > :not(b) { display: none; }
 }
