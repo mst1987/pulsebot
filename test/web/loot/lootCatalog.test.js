@@ -1,4 +1,8 @@
-const { lootCatalog, itemsForContent, suggestedContents } = require("../../../src/web/loot/lootCatalog");
+// The Gear Finder upload (Forever's icons): none unless a test hands one out.
+jest.mock("../../../src/stores/loot/foreverItemsStore", () => ({ itemById: jest.fn(() => null) }));
+
+const foreverItemsStore = require("../../../src/stores/loot/foreverItemsStore");
+const { lootCatalog, itemsForContent, suggestedContents, foreverItemsForContent, foreverIconUrl } = require("../../../src/web/loot/lootCatalog");
 const { CONTENTS, RAID_LOOT } = require("../../../src/config/data/tbcContent");
 
 /** The bosses of one raid in the order the pick list offers them. */
@@ -99,6 +103,45 @@ describe("web/loot/lootCatalog", () => {
         it("suggests nothing when neither says anything", () => {
             expect(suggestedContents({ title: "Raidabend", items: [] })).toEqual([]);
             expect(suggestedContents()).toEqual([]);
+        });
+
+        it("suggests Forever raids for a Forever event, in the catalog's order", () => {
+            const items = [{ contentId: "forever-ony" }, { contentId: "forever-barrow" }, { contentId: "ssc" }];
+            expect(suggestedContents({ items, versionId: "forever" })).toEqual(["forever-barrow", "forever-ony"]);
+            expect(suggestedContents({ title: "Barrow Deeps Donnerstag", items: [], versionId: "forever" })).toEqual(["forever-barrow"]);
+        });
+    });
+
+    describe("WoW Forever", () => {
+        it("has its own catalog: only Forever raids, never a TBC item", () => {
+            const catalog = lootCatalog("forever");
+            expect(catalog.map((c) => c.id)).toEqual(["forever-barrow", "forever-hyjal", "forever-ony"]);
+            const tbcIds = new Set(Object.values(RAID_LOOT).flatMap((bosses) => Object.values(bosses).flat()));
+            for (const raid of catalog) for (const it of raid.items) expect(tbcIds.has(it.id)).toBe(false);
+            // TBC keeps its own catalog
+            expect(lootCatalog("tbc").map((c) => c.id)).toEqual(lootCatalog().map((c) => c.id));
+            expect(lootCatalog("tbc").some((c) => c.id.startsWith("forever-"))).toBe(false);
+        });
+
+        it("lists the bosses in kill order with Trash and unknown drops last", () => {
+            const bosses = [];
+            for (const it of foreverItemsForContent("forever-barrow")) if (!bosses.includes(it.boss)) bosses.push(it.boss);
+            expect(bosses[0]).toBe("Chillhowl");
+            expect(bosses.slice(-2)).toEqual(["Trash", ""]);
+        });
+
+        it("links Forever's Wowhead and has no icon without a Gear Finder upload", () => {
+            const it = foreverItemsForContent("forever-ony").find((x) => x.boss === "Onyxia");
+            expect(it.itemLink).toBe(`https://www.wowhead.com/forever/item=${it.id}`);
+            expect(it.iconUrl).toBe("");
+            expect(foreverIconUrl(it.id)).toBe("");
+        });
+
+        it("takes the icon from the Gear Finder upload when the item is in it", () => {
+            foreverItemsStore.itemById.mockImplementation((id) => (Number(id) === 278206 ? { id: 278206, icon: "inv_sword_01" } : null));
+            const it = foreverItemsForContent("forever-hyjal").find((x) => x.id === 278206);
+            expect(it.iconUrl).toBe("https://wow.zamimg.com/images/wow/icons/large/inv_sword_01.jpg");
+            foreverItemsStore.itemById.mockImplementation(() => null);
         });
     });
 });

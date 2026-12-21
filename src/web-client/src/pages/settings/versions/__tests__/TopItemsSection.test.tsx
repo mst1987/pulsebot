@@ -121,6 +121,22 @@ describe("TopItemsSection (#952)", () => {
         expect(screen.getByPlaceholderText(t("settings.topItems.search"))).toBeInTheDocument();
     });
 
+    it("names the drops no source ties to a boss \"Boss unbekannt\"", async () => {
+        const user = userEvent.setup();
+        const BARROW: api.TopItemRaid = {
+            id: "forever-barrow", label: "Barrow Deeps", short: "BD", tierLabel: "", bosses: [
+                { name: "Trash", items: [item(278001, "Trash-Item")] },
+                { name: "", items: [item(278002, "Ohne Boss")] },
+            ],
+        };
+        vi.mocked(api.getTopItems).mockResolvedValue(pageOf({ versionId: "forever", mainVersion: "forever", raids: [BARROW], items: [] }));
+        show();
+        const nav = await screen.findByRole("navigation", { name: t("settings.topItems.bosses") });
+        await user.click(within(nav).getByRole("button", { name: "Boss unbekannt" }));
+        expect(screen.getByRole("heading", { name: "Boss unbekannt" })).toBeInTheDocument();
+        expect(switchOf("Ohne Boss")).not.toBeChecked();
+    });
+
     it("lets a reader look, not switch or search", async () => {
         show(adminUser({ isAdmin: false, access: { settings: { read: true, write: false } } }));
         expect(await screen.findByRole("switch", { name: "Warglaive of Azzinoth" })).toBeDisabled();

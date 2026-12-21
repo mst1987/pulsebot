@@ -1,0 +1,1017 @@
+{
+ "about": "The WoW Forever top items seeded once onto every server playing Forever (settingsMigration, #952 lists): weapons and trinkets of the phase-1 BiS lists. `uncertain` = only one of the two guides names the item; the orga switches items off on the Top-Items page.",
+ "researchedAt": "2026-12-20",
+ "sources": [
+  "https://kovarel.com/wow-forever/bis/<class>/<spec> (sim-based, updated 2026-12-20, patch 1.60.1)",
+  "https://forever.bisbeard.com/guides/<class>-phase-1-bis (updated 2026-12-14)",
+  "https://nether.wowhead.com/forever/tooltip/item/<id> (name/quality/slot check)"
+ ],
+ "notes": [
+  "Regel: Kovarel-Rang <=5 (Waffenpool 1H/MH/2H gepoolt; Trinket/Offhand/Fernkampf-Pool) oder BisBeard primary/alt. Nicht uncertain = beide Quellen nennen das Item fuer mindestens eine Spec.",
+  "Kovarel und BisBeard sind evtl. nicht voellig unabhaengig (beide Dez 2026). Wowhead-Ret-Guide hatte am 2026-12-20 noch keine Raid-Items (Hinweis: Item-Rework 15. Dez).",
+  "Boss null: BisBeard nennt nur den Raid (Temerabor, Idol of the Wild Court); Kovarel hat keine Quelle.",
+  "Konflikt Boss Wraithfang Knives 278260: Kovarel Time-Lost Battalion, BisBeard Vaelorian (beide Hyjal).",
+  "Ohne Item-ID nicht aufgenommen (nur BisBeard, keine ID belegt): Shard of the Scale (Onyxia, Heiler-Trinket), Totem of Elders (Elder Tangleclaw, Barrow).",
+  "Nicht aufgenommen, Quest/kein Bossdrop: Taldramir the Whispering Wood (Hyjal-Questreihe), Onyxia Blood Talisman, Quel Serrar.",
+  "Kovarel-Top-Kandidaten ohne Boss/Raid-Quelle (nicht aufgenommen, Herkunft ungeklaert): Parallax 278671, Fang of the Forlorn 278223, Yjniraathma 278224, Drazhuul 278678, Edge of Obsession 278670, Felbrand 278985, Buriza-Do Kyanon 278957, Idol of Primal Attraction 278969, Inverted Stopwatch 278975, Starlight Throwing Knives 278540, Quel Shalla 276786. Wowhead-HTML gab 403.",
+  "Slots 17068/17075/18202/17067 haben Classic-IDs, stehen aber nicht in foreverClosedSources.json; alle 45 IDs ausserhalb der Closed-Liste."
+ ],
+ "items": [
+  {
+   "id": 17067,
+   "name": "Ancient Cornerstone Grimoire",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Held In Off-hand",
+   "raid": "forever-ony",
+   "boss": "Onyxia",
+   "specs": [
+    "Paladin Holy",
+    "Mage Fire",
+    "Mage Frost",
+    "Warlock Affliction",
+    "Warlock Demonology",
+    "Warlock Destruction"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/paladin/holy",
+    "https://forever.bisbeard.com/guides/mage-phase-1-bis",
+    "https://forever.bisbeard.com/guides/warlock-phase-1-bis"
+   ]
+  },
+  {
+   "id": 17068,
+   "name": "Deathbringer",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "One-Hand",
+   "raid": "forever-ony",
+   "boss": "Onyxia",
+   "specs": [
+    "Rogue Combat",
+    "Rogue Subtlety",
+    "Warrior Fury"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/rogue/combat",
+    "https://kovarel.com/wow-forever/bis/rogue/subtlety",
+    "https://kovarel.com/wow-forever/bis/warrior/fury",
+    "https://forever.bisbeard.com/guides/warrior-phase-1-bis"
+   ]
+  },
+  {
+   "id": 17075,
+   "name": "Vis'kag the Bloodletter",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "One-Hand",
+   "raid": "forever-ony",
+   "boss": "Onyxia",
+   "specs": [
+    "Rogue Combat",
+    "Rogue Subtlety",
+    "Warrior Fury"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/rogue/combat",
+    "https://forever.bisbeard.com/guides/rogue-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/rogue/subtlety",
+    "https://kovarel.com/wow-forever/bis/warrior/fury",
+    "https://forever.bisbeard.com/guides/warrior-phase-1-bis"
+   ]
+  },
+  {
+   "id": 18202,
+   "name": "Eskhandar's Left Claw",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Off Hand",
+   "raid": "forever-hyjal",
+   "boss": "Bandalar, Summit Guardian",
+   "uncertain": true,
+   "specs": [
+    "Rogue Combat",
+    "Rogue Subtlety",
+    "Warrior Fury"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/rogue/combat",
+    "https://kovarel.com/wow-forever/bis/rogue/subtlety",
+    "https://kovarel.com/wow-forever/bis/warrior/fury"
+   ]
+  },
+  {
+   "id": 228162,
+   "name": "Deceit",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Main Hand",
+   "raid": "forever-ony",
+   "boss": "Onyxia",
+   "uncertain": true,
+   "specs": [
+    "Rogue Assassination",
+    "Rogue Subtlety"
+   ],
+   "confirmedBy": [
+    "https://forever.bisbeard.com/guides/rogue-phase-1-bis"
+   ]
+  },
+  {
+   "id": 228165,
+   "name": "Dragonslayer's Javelin",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Thrown",
+   "raid": "forever-ony",
+   "boss": "Onyxia",
+   "uncertain": true,
+   "specs": [
+    "Rogue Assassination",
+    "Rogue Combat"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/rogue/assassination",
+    "https://kovarel.com/wow-forever/bis/rogue/combat"
+   ]
+  },
+  {
+   "id": 228166,
+   "name": "Key to the Kingdom",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Two-Hand",
+   "raid": "forever-ony",
+   "boss": "Onyxia",
+   "specs": [
+    "Druid Balance",
+    "Mage Arcane",
+    "Mage Fire",
+    "Mage Frost",
+    "Priest Shadow",
+    "Shaman Elemental",
+    "Warlock Affliction",
+    "Warlock Demonology",
+    "Warlock Destruction"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/druid/balance",
+    "https://forever.bisbeard.com/guides/druid-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/mage/arcane",
+    "https://forever.bisbeard.com/guides/mage-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/mage/fire",
+    "https://kovarel.com/wow-forever/bis/mage/frost",
+    "https://kovarel.com/wow-forever/bis/priest/shadow",
+    "https://kovarel.com/wow-forever/bis/shaman/elemental",
+    "https://forever.bisbeard.com/guides/shaman-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/warlock/affliction",
+    "https://forever.bisbeard.com/guides/warlock-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/warlock/demonology",
+    "https://kovarel.com/wow-forever/bis/warlock/destruction",
+    "https://forever.bisbeard.com/guides/priest-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278208,
+   "name": "Seed of Eternity",
+   "quality": 4,
+   "kind": "trinket",
+   "slot": "Trinket",
+   "raid": "forever-hyjal",
+   "boss": "Bandalar, Summit Guardian",
+   "specs": [
+    "Druid Feral (Bear)",
+    "Paladin Protection",
+    "Warrior Protection"
+   ],
+   "confirmedBy": [
+    "https://forever.bisbeard.com/guides/druid-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/paladin/protection",
+    "https://forever.bisbeard.com/guides/paladin-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/warrior/protection",
+    "https://forever.bisbeard.com/guides/warrior-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278209,
+   "name": "Bandalar's Grasp",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "One-Hand",
+   "raid": "forever-hyjal",
+   "boss": "Bandalar, Summit Guardian",
+   "uncertain": true,
+   "specs": [
+    "Druid Balance"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/druid/balance"
+   ]
+  },
+  {
+   "id": 278216,
+   "name": "Bulwark of Lost Seasons",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Off Hand",
+   "raid": "forever-hyjal",
+   "boss": "Ancient of Decay",
+   "specs": [
+    "Paladin Protection",
+    "Warrior Protection"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/paladin/protection",
+    "https://forever.bisbeard.com/guides/paladin-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/warrior/protection",
+    "https://forever.bisbeard.com/guides/warrior-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278217,
+   "name": "Wyr'raendor, the Rotcleaver",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Two-Hand",
+   "raid": "forever-hyjal",
+   "boss": "Ancient of Decay",
+   "uncertain": true,
+   "specs": [
+    "Paladin Retribution",
+    "Shaman Enhancement",
+    "Warrior Arms"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/paladin/retribution",
+    "https://kovarel.com/wow-forever/bis/shaman/enhancement",
+    "https://kovarel.com/wow-forever/bis/warrior/arms"
+   ]
+  },
+  {
+   "id": 278218,
+   "name": "Rumination",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "One-Hand",
+   "raid": "forever-hyjal",
+   "boss": "Time-Lost Battalion",
+   "uncertain": true,
+   "specs": [
+    "Rogue Combat",
+    "Rogue Subtlety",
+    "Warrior Fury"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/rogue/combat",
+    "https://kovarel.com/wow-forever/bis/rogue/subtlety",
+    "https://kovarel.com/wow-forever/bis/warrior/fury"
+   ]
+  },
+  {
+   "id": 278219,
+   "name": "Featherstorm Longbow",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Ranged",
+   "raid": "forever-hyjal",
+   "boss": "Sylvestris Dusksong",
+   "specs": [
+    "Hunter Beast Mastery",
+    "Hunter Marksmanship",
+    "Hunter Survival"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/hunter/beast-mastery",
+    "https://forever.bisbeard.com/guides/hunter-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/hunter/marksmanship"
+   ]
+  },
+  {
+   "id": 278220,
+   "name": "Stormwraith's Talon",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "One-Hand",
+   "raid": "forever-hyjal",
+   "boss": "Sylvestris Dusksong",
+   "uncertain": true,
+   "specs": [
+    "Warrior Protection"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/warrior/protection"
+   ]
+  },
+  {
+   "id": 278221,
+   "name": "Eventide Blade",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Main Hand",
+   "raid": "forever-hyjal",
+   "boss": "Anara Chillwind",
+   "specs": [
+    "Mage Arcane",
+    "Mage Fire",
+    "Paladin Protection",
+    "Warlock Affliction",
+    "Warlock Demonology",
+    "Warlock Destruction",
+    "Mage Frost"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/mage/arcane",
+    "https://forever.bisbeard.com/guides/mage-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/mage/fire",
+    "https://kovarel.com/wow-forever/bis/paladin/protection",
+    "https://forever.bisbeard.com/guides/paladin-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/warlock/affliction",
+    "https://forever.bisbeard.com/guides/warlock-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/warlock/demonology",
+    "https://kovarel.com/wow-forever/bis/warlock/destruction"
+   ]
+  },
+  {
+   "id": 278226,
+   "name": "Wand of Forgotten Wails",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Wand",
+   "raid": "forever-hyjal",
+   "boss": "Old Gloomlurker",
+   "specs": [
+    "Mage Arcane",
+    "Mage Fire",
+    "Mage Frost",
+    "Priest Discipline",
+    "Priest Holy",
+    "Priest Shadow",
+    "Warlock Affliction",
+    "Warlock Demonology",
+    "Warlock Destruction"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/mage/arcane",
+    "https://forever.bisbeard.com/guides/mage-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/mage/fire",
+    "https://kovarel.com/wow-forever/bis/mage/frost",
+    "https://kovarel.com/wow-forever/bis/priest/discipline",
+    "https://kovarel.com/wow-forever/bis/priest/holy",
+    "https://kovarel.com/wow-forever/bis/priest/shadow",
+    "https://kovarel.com/wow-forever/bis/warlock/affliction",
+    "https://forever.bisbeard.com/guides/warlock-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/warlock/demonology",
+    "https://kovarel.com/wow-forever/bis/warlock/destruction",
+    "https://forever.bisbeard.com/guides/priest-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278227,
+   "name": "Dreadmire Hatchet",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "One-Hand",
+   "raid": "forever-hyjal",
+   "boss": "Old Gloomlurker",
+   "uncertain": true,
+   "specs": [
+    "Warrior Protection"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/warrior/protection"
+   ]
+  },
+  {
+   "id": 278228,
+   "name": "Halberd of Regret",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Two-Hand",
+   "raid": "forever-hyjal",
+   "boss": "Gharalis the Abyssal",
+   "specs": [
+    "Druid Feral (Cat)",
+    "Druid Feral (Bear)"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/druid/feral-cat",
+    "https://kovarel.com/wow-forever/bis/druid/feral-tank",
+    "https://forever.bisbeard.com/guides/druid-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278229,
+   "name": "Soulrip Staff",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Two-Hand",
+   "raid": "forever-hyjal",
+   "boss": "Kathris",
+   "specs": [
+    "Druid Balance",
+    "Mage Arcane",
+    "Mage Fire",
+    "Mage Frost",
+    "Priest Shadow",
+    "Shaman Elemental",
+    "Shaman Enhancement",
+    "Warlock Affliction",
+    "Warlock Demonology",
+    "Warlock Destruction"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/druid/balance",
+    "https://kovarel.com/wow-forever/bis/mage/arcane",
+    "https://kovarel.com/wow-forever/bis/mage/fire",
+    "https://kovarel.com/wow-forever/bis/mage/frost",
+    "https://kovarel.com/wow-forever/bis/priest/shadow",
+    "https://kovarel.com/wow-forever/bis/shaman/elemental",
+    "https://kovarel.com/wow-forever/bis/shaman/enhancement",
+    "https://kovarel.com/wow-forever/bis/warlock/affliction",
+    "https://kovarel.com/wow-forever/bis/warlock/demonology",
+    "https://kovarel.com/wow-forever/bis/warlock/destruction",
+    "https://forever.bisbeard.com/guides/priest-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278260,
+   "name": "Wraithfang Knives",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Thrown",
+   "raid": "forever-hyjal",
+   "boss": "Time-Lost Battalion",
+   "specs": [
+    "Rogue Assassination",
+    "Rogue Combat",
+    "Rogue Subtlety",
+    "Warrior Arms",
+    "Warrior Fury",
+    "Warrior Protection"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/rogue/assassination",
+    "https://forever.bisbeard.com/guides/rogue-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/rogue/combat",
+    "https://kovarel.com/wow-forever/bis/rogue/subtlety",
+    "https://kovarel.com/wow-forever/bis/warrior/arms",
+    "https://forever.bisbeard.com/guides/warrior-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/warrior/fury",
+    "https://kovarel.com/wow-forever/bis/warrior/protection"
+   ]
+  },
+  {
+   "id": 278278,
+   "name": "Libram of the Wild Sky",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Libram",
+   "raid": "forever-hyjal",
+   "boss": "Sylvestris Dusksong",
+   "uncertain": true,
+   "specs": [
+    "Paladin Retribution"
+   ],
+   "confirmedBy": [
+    "https://forever.bisbeard.com/guides/paladin-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278304,
+   "name": "Prism of Duality",
+   "quality": 4,
+   "kind": "trinket",
+   "slot": "Trinket",
+   "raid": "forever-hyjal",
+   "boss": "Anara Chillwind",
+   "specs": [
+    "Druid Balance",
+    "Mage Arcane",
+    "Mage Fire",
+    "Priest Shadow",
+    "Shaman Elemental",
+    "Warlock Demonology",
+    "Warrior Arms",
+    "Warrior Fury",
+    "Paladin Retribution",
+    "Hunter Beast Mastery",
+    "Hunter Marksmanship",
+    "Hunter Survival",
+    "Rogue Assassination",
+    "Rogue Combat",
+    "Rogue Subtlety",
+    "Shaman Enhancement",
+    "Mage Frost",
+    "Warlock Affliction",
+    "Warlock Destruction",
+    "Druid Feral (Cat)"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/druid/balance",
+    "https://forever.bisbeard.com/guides/druid-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/mage/arcane",
+    "https://forever.bisbeard.com/guides/mage-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/mage/fire",
+    "https://kovarel.com/wow-forever/bis/priest/shadow",
+    "https://kovarel.com/wow-forever/bis/shaman/elemental",
+    "https://forever.bisbeard.com/guides/shaman-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/warlock/demonology",
+    "https://forever.bisbeard.com/guides/warlock-phase-1-bis",
+    "https://forever.bisbeard.com/guides/warrior-phase-1-bis",
+    "https://forever.bisbeard.com/guides/paladin-phase-1-bis",
+    "https://forever.bisbeard.com/guides/hunter-phase-1-bis",
+    "https://forever.bisbeard.com/guides/rogue-phase-1-bis",
+    "https://forever.bisbeard.com/guides/priest-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278305,
+   "name": "Wand of Pale Light",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Wand",
+   "raid": "forever-hyjal",
+   "boss": "Anara Chillwind",
+   "uncertain": true,
+   "specs": [
+    "Priest Discipline",
+    "Priest Holy"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/priest/discipline",
+    "https://kovarel.com/wow-forever/bis/priest/holy"
+   ]
+  },
+  {
+   "id": 278405,
+   "name": "Despair's End",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Held In Off-hand",
+   "raid": "forever-hyjal",
+   "boss": "Nythus the Dreambound",
+   "specs": [
+    "Druid Restoration",
+    "Paladin Holy",
+    "Priest Discipline",
+    "Priest Holy",
+    "Shaman Restoration"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/druid/restoration",
+    "https://kovarel.com/wow-forever/bis/paladin/holy",
+    "https://forever.bisbeard.com/guides/paladin-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/priest/discipline",
+    "https://kovarel.com/wow-forever/bis/priest/holy",
+    "https://kovarel.com/wow-forever/bis/shaman/restoration"
+   ]
+  },
+  {
+   "id": 278427,
+   "name": "Worldspine Maul",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Two-Hand",
+   "raid": "forever-hyjal",
+   "boss": "Valdrus Blackthorne",
+   "specs": [
+    "Druid Feral (Cat)",
+    "Druid Feral (Bear)",
+    "Paladin Retribution",
+    "Shaman Enhancement"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/druid/feral-cat",
+    "https://kovarel.com/wow-forever/bis/druid/feral-tank",
+    "https://kovarel.com/wow-forever/bis/paladin/retribution",
+    "https://kovarel.com/wow-forever/bis/shaman/enhancement",
+    "https://forever.bisbeard.com/guides/shaman-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278440,
+   "name": "Totem of The Undergrove",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Totem",
+   "raid": "forever-hyjal",
+   "boss": "Gharalis the Abyssal",
+   "specs": [
+    "Shaman Elemental",
+    "Shaman Enhancement"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/shaman/elemental",
+    "https://kovarel.com/wow-forever/bis/shaman/enhancement",
+    "https://forever.bisbeard.com/guides/shaman-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278447,
+   "name": "Sacred Glade Talwar",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "One-Hand",
+   "raid": "forever-hyjal",
+   "boss": "Mave Whisperwind",
+   "uncertain": true,
+   "specs": [
+    "Rogue Combat",
+    "Rogue Subtlety",
+    "Warrior Fury"
+   ],
+   "confirmedBy": [
+    "https://forever.bisbeard.com/guides/rogue-phase-1-bis",
+    "https://forever.bisbeard.com/guides/warrior-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278454,
+   "name": "Astralthorn Dagger",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Main Hand",
+   "raid": "forever-hyjal",
+   "boss": "Council of Thorns",
+   "specs": [
+    "Mage Arcane",
+    "Priest Shadow",
+    "Shaman Elemental",
+    "Druid Balance"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/mage/arcane",
+    "https://kovarel.com/wow-forever/bis/priest/shadow",
+    "https://kovarel.com/wow-forever/bis/shaman/elemental",
+    "https://forever.bisbeard.com/guides/druid-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278460,
+   "name": "Idol of the Wild Court",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Idol",
+   "raid": "forever-hyjal",
+   "boss": "",
+   "specs": [
+    "Druid Balance",
+    "Druid Feral (Bear)"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/druid/balance",
+    "https://forever.bisbeard.com/guides/druid-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/druid/feral-tank"
+   ]
+  },
+  {
+   "id": 278461,
+   "name": "Secare'alas, Edge of Shattering Skies",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "One-Hand",
+   "raid": "forever-hyjal",
+   "boss": "Nythus the Dreambound",
+   "specs": [
+    "Rogue Assassination",
+    "Rogue Subtlety"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/rogue/assassination",
+    "https://forever.bisbeard.com/guides/rogue-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278477,
+   "name": "Sorlandris, Branch of a Thousand Shapes",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Two-Hand",
+   "raid": "forever-hyjal",
+   "boss": "The Wild King",
+   "specs": [
+    "Druid Feral (Cat)",
+    "Druid Feral (Bear)"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/druid/feral-cat",
+    "https://forever.bisbeard.com/guides/druid-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/druid/feral-tank"
+   ]
+  },
+  {
+   "id": 278478,
+   "name": "Temerabor, Greatsword of Reckoning",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Two-Hand",
+   "raid": "forever-hyjal",
+   "boss": "",
+   "specs": [
+    "Warrior Arms"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/warrior/arms",
+    "https://forever.bisbeard.com/guides/warrior-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278551,
+   "name": "Matron's Call",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Main Hand",
+   "raid": "forever-ony",
+   "boss": "Onyxia",
+   "specs": [
+    "Paladin Holy",
+    "Priest Discipline",
+    "Shaman Restoration"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/paladin/holy",
+    "https://forever.bisbeard.com/guides/paladin-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/priest/discipline",
+    "https://kovarel.com/wow-forever/bis/shaman/restoration"
+   ]
+  },
+  {
+   "id": 278555,
+   "name": "Deepscar Knucklebreaker",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "One-Hand",
+   "raid": "forever-barrow",
+   "boss": "Chillhowl",
+   "specs": [
+    "Rogue Subtlety",
+    "Warrior Fury",
+    "Warrior Protection"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/rogue/subtlety",
+    "https://kovarel.com/wow-forever/bis/warrior/fury",
+    "https://forever.bisbeard.com/guides/warrior-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278614,
+   "name": "Strataspike",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Two-Hand",
+   "raid": "forever-barrow",
+   "boss": "Amethrax",
+   "specs": [
+    "Druid Feral (Cat)",
+    "Hunter Beast Mastery",
+    "Hunter Marksmanship",
+    "Paladin Retribution",
+    "Hunter Survival"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/druid/feral-cat",
+    "https://forever.bisbeard.com/guides/druid-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/hunter/beast-mastery",
+    "https://forever.bisbeard.com/guides/hunter-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/hunter/marksmanship",
+    "https://kovarel.com/wow-forever/bis/paladin/retribution"
+   ]
+  },
+  {
+   "id": 278658,
+   "name": "Crystalline Rampart",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Off Hand",
+   "raid": "forever-barrow",
+   "boss": "Amethrax",
+   "specs": [
+    "Paladin Protection"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/paladin/protection",
+    "https://forever.bisbeard.com/guides/paladin-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278661,
+   "name": "Hexcalibur",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Two-Hand",
+   "raid": "forever-barrow",
+   "boss": "Well of Sorrow",
+   "specs": [
+    "Warrior Arms",
+    "Paladin Retribution"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/warrior/arms",
+    "https://forever.bisbeard.com/guides/paladin-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278664,
+   "name": "Gallowsbough",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Two-Hand",
+   "raid": "forever-barrow",
+   "boss": "Khalith the Dreadspinner",
+   "specs": [
+    "Druid Restoration",
+    "Priest Holy",
+    "Priest Discipline",
+    "Shaman Restoration"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/druid/restoration",
+    "https://forever.bisbeard.com/guides/druid-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/priest/holy",
+    "https://forever.bisbeard.com/guides/priest-phase-1-bis",
+    "https://forever.bisbeard.com/guides/shaman-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278666,
+   "name": "Crystalstring Hornbow",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Ranged",
+   "raid": "forever-barrow",
+   "boss": "Chillhowl",
+   "specs": [
+    "Hunter Marksmanship",
+    "Rogue Assassination",
+    "Rogue Combat",
+    "Rogue Subtlety",
+    "Warrior Arms",
+    "Warrior Fury",
+    "Warrior Protection",
+    "Hunter Beast Mastery",
+    "Hunter Survival"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/hunter/marksmanship",
+    "https://kovarel.com/wow-forever/bis/rogue/assassination",
+    "https://forever.bisbeard.com/guides/rogue-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/rogue/combat",
+    "https://kovarel.com/wow-forever/bis/rogue/subtlety",
+    "https://kovarel.com/wow-forever/bis/warrior/arms",
+    "https://forever.bisbeard.com/guides/warrior-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/warrior/fury",
+    "https://kovarel.com/wow-forever/bis/warrior/protection",
+    "https://forever.bisbeard.com/guides/hunter-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278667,
+   "name": "Sorrow's Reflection",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Ranged",
+   "raid": "forever-barrow",
+   "boss": "Well of Sorrow",
+   "specs": [
+    "Mage Fire",
+    "Mage Frost",
+    "Priest Holy",
+    "Priest Shadow",
+    "Warlock Affliction",
+    "Warlock Demonology",
+    "Warlock Destruction",
+    "Priest Discipline"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/mage/fire",
+    "https://forever.bisbeard.com/guides/mage-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/mage/frost",
+    "https://kovarel.com/wow-forever/bis/priest/holy",
+    "https://forever.bisbeard.com/guides/priest-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/priest/shadow",
+    "https://kovarel.com/wow-forever/bis/warlock/affliction",
+    "https://kovarel.com/wow-forever/bis/warlock/demonology",
+    "https://kovarel.com/wow-forever/bis/warlock/destruction"
+   ]
+  },
+  {
+   "id": 278668,
+   "name": "The Tangleclaw",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Main Hand",
+   "raid": "forever-barrow",
+   "boss": "Elder Tangleclaw",
+   "specs": [
+    "Druid Balance",
+    "Shaman Elemental"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/druid/balance",
+    "https://kovarel.com/wow-forever/bis/shaman/elemental",
+    "https://forever.bisbeard.com/guides/shaman-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278669,
+   "name": "Blackmaw Chopper",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Two-Hand",
+   "raid": "forever-barrow",
+   "boss": "Elder Tangleclaw",
+   "specs": [
+    "Hunter Beast Mastery",
+    "Hunter Marksmanship",
+    "Shaman Enhancement",
+    "Warrior Arms",
+    "Paladin Retribution",
+    "Hunter Survival"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/hunter/beast-mastery",
+    "https://forever.bisbeard.com/guides/hunter-phase-1-bis",
+    "https://kovarel.com/wow-forever/bis/hunter/marksmanship",
+    "https://kovarel.com/wow-forever/bis/shaman/enhancement",
+    "https://forever.bisbeard.com/guides/shaman-phase-1-bis",
+    "https://forever.bisbeard.com/guides/warrior-phase-1-bis",
+    "https://forever.bisbeard.com/guides/paladin-phase-1-bis"
+   ]
+  },
+  {
+   "id": 278939,
+   "name": "The Hanging Thread",
+   "quality": 4,
+   "kind": "trinket",
+   "slot": "Trinket",
+   "raid": "forever-barrow",
+   "boss": "Khalith the Dreadspinner",
+   "specs": [
+    "Druid Feral (Bear)",
+    "Warrior Protection",
+    "Warrior Arms",
+    "Warrior Fury",
+    "Paladin Retribution",
+    "Hunter Beast Mastery",
+    "Hunter Marksmanship",
+    "Hunter Survival",
+    "Rogue Assassination",
+    "Rogue Combat",
+    "Rogue Subtlety",
+    "Shaman Enhancement",
+    "Druid Feral (Cat)"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/druid/feral-tank",
+    "https://kovarel.com/wow-forever/bis/warrior/protection",
+    "https://forever.bisbeard.com/guides/warrior-phase-1-bis",
+    "https://forever.bisbeard.com/guides/paladin-phase-1-bis",
+    "https://forever.bisbeard.com/guides/hunter-phase-1-bis",
+    "https://forever.bisbeard.com/guides/rogue-phase-1-bis",
+    "https://forever.bisbeard.com/guides/shaman-phase-1-bis",
+    "https://forever.bisbeard.com/guides/druid-phase-1-bis"
+   ]
+  },
+  {
+   "id": 280206,
+   "name": "Abysswalker Greathammer",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "Two-Hand",
+   "raid": "forever-hyjal",
+   "boss": "Gharalis the Abyssal",
+   "uncertain": true,
+   "specs": [
+    "Druid Feral (Cat)",
+    "Druid Feral (Bear)",
+    "Paladin Retribution",
+    "Shaman Enhancement"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/druid/feral-cat",
+    "https://kovarel.com/wow-forever/bis/druid/feral-tank",
+    "https://kovarel.com/wow-forever/bis/paladin/retribution",
+    "https://kovarel.com/wow-forever/bis/shaman/enhancement"
+   ]
+  },
+  {
+   "id": 280207,
+   "name": "Amalgamation Splitter",
+   "quality": 4,
+   "kind": "weapon",
+   "slot": "One-Hand",
+   "raid": "forever-hyjal",
+   "boss": "Valdrus Blackthorne",
+   "uncertain": true,
+   "specs": [
+    "Paladin Protection",
+    "Warrior Protection"
+   ],
+   "confirmedBy": [
+    "https://kovarel.com/wow-forever/bis/paladin/protection",
+    "https://kovarel.com/wow-forever/bis/warrior/protection"
+   ]
+  }
+ ]
+}

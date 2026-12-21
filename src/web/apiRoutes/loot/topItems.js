@@ -24,18 +24,20 @@ const { settingsForVersion } = require("../../../services/versions/versionSettin
 
 /**
  * The loot table of a version, raid by raid and boss by boss in the order the
- * raid meets them. Only TBC has one yet (config/data/tbcContent.js); Classic Era and
- * Forever answer [] until theirs exist (#760/#765) - the page then offers the
- * search alone.
+ * raid meets them: TBC (config/data/tbcContent.js, static, built once) and
+ * Forever (config/data/forever/foreverLoot.js, built per call: its icons follow
+ * the Gear Finder upload). Classic Era answers [] until it has one (#760) - the
+ * page then offers the search alone.
  */
 let tbcRaids = null;
 function raidsOf(versionId) {
+    if (versionId === "forever") return groupByBoss(lootCatalog("forever"));
     if (versionId !== "tbc") return [];
-    if (!tbcRaids) tbcRaids = groupByBoss(lootCatalog());
+    if (!tbcRaids) tbcRaids = groupByBoss(lootCatalog("tbc"));
     return tbcRaids;
 }
 
-/** The catalog's raids with their items grouped per boss (static data, built once). */
+/** The catalog's raids with their items grouped per boss. */
 function groupByBoss(catalog) {
     return catalog.map((raid) => {
         const bosses = [];

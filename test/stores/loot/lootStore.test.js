@@ -10,6 +10,18 @@ jest.mock("../../../src/utils/loot/wowhead", () => ({
         : null)),
 }));
 
+// The event "fe" is a WoW Forever raid (its stored version); every other row keeps the real lookup.
+jest.mock("../../../src/services/versions/storedVersion", () => {
+    const actual = jest.requireActual("../../../src/services/versions/storedVersion");
+    return { ...actual, storedVersionOf: jest.fn((id) => (id === "fe" ? "forever" : actual.storedVersionOf(id))) };
+});
+// The live main version must never decide a row's table - a test switches it to Forever.
+jest.mock("../../../src/services/versions/mainVersion", () => {
+    const actual = jest.requireActual("../../../src/services/versions/mainVersion");
+    return { ...actual, mainVersionFor: jest.fn(actual.mainVersionFor) };
+});
+const { mainVersionFor } = require("../../../src/services/versions/mainVersion");
+
 const fs = require("fs");
 const {
     addImport, listAll, itemsBetween, listByEvent, listByCharacter, eventsWithLoot, characters, setEventCategory, removeItems, clearEvent, repairItemNames,
@@ -68,6 +80,39 @@ describe("stores/loot/lootStore", () => {
             addImport("e1", [item({ itemId: 30105 })]);
             expect(listAll()[0].contentId).toBe("ssc");
             expect(listByCharacter("Foo")[0].reason).toBe("bis");
+        });
+
+        // RCLC files every Hyjal (Forever) drop under its last boss, "The Wild King";
+        // Forever's table knows 278206 drops from Bandalar alone, so the read fixes it.
+        it("reads a Forever event's rows with Forever's table and fixes a wrong exporter boss", () => {
+            addImport("fe", [item({ itemId: 278206, boss: "The Wild King" })]);
+            expect(listByEvent("fe")[0]).toMatchObject({ contentId: "forever-hyjal", boss: "Bandalar, Summit Guardian" });
+            expect(listAll()[0]).toMatchObject({ contentId: "forever-hyjal", boss: "Bandalar, Summit Guardian" });
+            expect(listByCharacter("Foo")[0].boss).toBe("Bandalar, Summit Guardian");
+        });
+
+        it("keeps a TBC event's rows on the TBC table", () => {
+            addImport("e1", [item({ itemId: 30105, boss: "" }), item({ rawId: "r2", itemId: 278206, boss: "The Wild King" })]);
+            const rows = listByEvent("e1");
+            expect(rows[0]).toMatchObject({ contentId: "ssc", boss: "Lady Vashj" });
+            expect(rows[1].contentId).not.toBe("forever-hyjal");
+            expect(rows[1].boss).toBe("The Wild King");
+        });
+
+        // Every loot view files a row without a stored version under TBC
+        // (characterVersions.eventVersion); the table must follow, even on a
+        // server whose main version is now Forever.
+        it("keeps a row without a stored version on TBC's table when the main version is Forever", () => {
+            mainVersionFor.mockReturnValue("forever");
+            try {
+                addImport("old", [item({ itemId: 30105, boss: "" }), item({ rawId: "r2", itemId: 999999, instance: "Hyjal Summit", boss: "Rage Winterchill" })], { categoryId: "c-forever" });
+                const rows = listByEvent("old");
+                expect(rows.find((r) => r.itemId === 30105)).toMatchObject({ contentId: "ssc", boss: "Lady Vashj" });
+                expect(rows.find((r) => r.itemId === 999999)).toMatchObject({ contentId: "hyjal", boss: "Rage Winterchill" });
+                expect(listAll().every((r) => !r.contentId.startsWith("forever-"))).toBe(true);
+            } finally {
+                mainVersionFor.mockImplementation(jest.requireActual("../../../src/services/versions/mainVersion").mainVersionFor);
+            }
         });
 
         it("carries the reason into the per-character preview items", () => {

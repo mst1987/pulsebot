@@ -6,13 +6,21 @@
 // the drop table the loot classifier already uses (config/data/tbcContent.js's
 // RAID_LOOT), named by config/data/tbcLootNames.js. Offering a free Wowhead search
 // instead would let a Karazhan night be credited with a Sunwell weapon.
+// WoW Forever has its own table (config/data/forever/foreverLoot.js); a Forever
+// raid is offered only its drops, a TBC raid only TBC's.
 //
 // The catalogue is static data, so it is built once and reused; the picker
 // filters it client-side (a raid is 30-200 items — small enough to hand over in
 // one response, and searching it then costs no round trip).
-const { CONTENTS, RAID_LOOT, contentsForText, tier, bossOrder } = require("../../config/data/tbcContent");
+const { CONTENTS, RAID_LOOT, contentsForText: tbcContentsForText, tier, bossOrder } = require("../../config/data/tbcContent");
 const { RAID_ITEMS } = require("../../config/data/tbcLootNames");
 const { iconUrl, itemLink } = require("../../utils/loot/wowhead");
+const foreverLoot = require("../../config/data/forever/foreverLoot");
+const { contentsOf, contentsForText } = require("../../config/data/raidContent");
+const { versionLinks } = require("../../services/versions/versionSettings");
+const foreverItemsStore = require("../../stores/loot/foreverItemsStore");
+
+const FOREVER = "forever";
 
 // Bosses sort in the order the raid actually meets them (BOSS_ORDER in
 // config/data/tbcContent.js), with the non-encounter buckets last: the timed chest,
@@ -57,10 +65,14 @@ function itemsForContent(contentId) {
 let cached = null;
 
 /**
- * The full catalogue: every raid with its drops, in CONTENTS order.
+ * The full catalogue of a game version: every raid with its drops, in release
+ * order. Forever has its own table (config/data/forever/foreverLoot.js); every
+ * other version gets TBC's, as before Forever had one.
+ * @param {string} [versionId]
  * @returns {{id:string, label:string, short:string, tier:string, tierLabel:string, items:object[]}[]}
  */
-function lootCatalog() {
+function lootCatalog(versionId) {
+    if (versionId === FOREVER) return foreverCatalog();
     if (!cached) {
         cached = CONTENTS.map((c) => {
             const t = tier(c.tier);
@@ -86,10 +98,63 @@ function lootCatalog() {
  * @param {{title?:string, items?:object[]}} param0
  * @returns {string[]} content ids, in CONTENTS order
  */
-function suggestedContents({ title = "", items = [] } = {}) {
+function suggestedContents({ title = "", items = [], versionId = "" } = {}) {
+    const order = versionId === FOREVER ? foreverCatalog().map((c) => c.id) : CONTENTS.map((c) => c.id);
     const fromLoot = new Set((items || []).map((it) => it && it.contentId).filter(Boolean));
-    if (fromLoot.size) return CONTENTS.map((c) => c.id).filter((id) => fromLoot.has(id));
-    return contentsForText(title);
+    if (fromLoot.size) return order.filter((id) => fromLoot.has(id));
+    if (versionId === FOREVER) return contentsForText(title, { versionId: FOREVER }).filter((id) => order.includes(id));
+    return tbcContentsForText(title);
 }
 
-module.exports = { lootCatalog, itemsForContent, suggestedContents };
+// ---- WoW Forever ----
+
+/** The icon of a Forever item: from the Gear Finder upload (stores/loot/foreverItemsStore), else "". */
+function foreverIconUrl(itemId) {
+    const item = foreverItemsStore.itemById(itemId);
+    return item && item.icon ? iconUrl(item.icon) : "";
+}
+
+/**
+ * Every drop of one Forever raid as the picker renders it, bosses in kill order
+ * (then "Trash", then ""), one row per item and boss. Names and qualities come
+ * from the loot table, icons from the Gear Finder upload when there is one.
+ */
+function foreverItemsForContent(contentId) {
+    const links = versionLinks(FOREVER);
+    const seen = new Set();
+    const items = [];
+    for (const it of foreverLoot.itemsOf(contentId)) {
+        const key = `${it.boss}|${it.id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        items.push({
+            id: it.id,
+            name: it.name || `Item ${it.id}`,
+            iconUrl: foreverIconUrl(it.id),
+            itemLink: links.wowheadItem(it.id),
+            quality: Number.isFinite(it.quality) ? it.quality : null,
+            boss: it.boss,
+        });
+    }
+    return items.sort((a, b) => foreverLoot.bossOrder(contentId, a.boss) - foreverLoot.bossOrder(contentId, b.boss)
+        || a.name.localeCompare(b.name));
+}
+
+/**
+ * The Forever catalogue: every Forever raid of the rule set the table knows,
+ * in release order. Not cached - the icons follow the Gear Finder upload, and
+ * a few hundred rows cost nothing to build.
+ */
+function foreverCatalog() {
+    const known = new Set(foreverLoot.raidIds());
+    return contentsOf(FOREVER).filter((c) => known.has(c.id)).map((c) => ({
+        id: c.id,
+        label: c.label,
+        short: c.short,
+        tier: "",
+        tierLabel: "",
+        items: foreverItemsForContent(c.id),
+    }));
+}
+
+module.exports = { lootCatalog, itemsForContent, suggestedContents, foreverItemsForContent, foreverIconUrl };

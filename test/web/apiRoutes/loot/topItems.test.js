@@ -73,12 +73,23 @@ describe("GET /api/settings/top-items (#952)", () => {
         expect(illidan.items.some((it) => it.id === WARGLAIVE && it.quality === 5 && /^https:/.test(it.iconUrl))).toBe(true);
     });
 
-    it("has no loot table for Classic Era and Forever yet - the search alone", async () => {
-        for (const version of ["classic", "forever"]) {
-            const data = body(await get("/api/settings/top-items", { version }));
-            expect(data.versionId).toBe(version);
-            expect(data.raids).toEqual([]);
-        }
+    it("has no loot table for Classic Era yet - the search alone", async () => {
+        const data = body(await get("/api/settings/top-items", { version: "classic" }));
+        expect(data.versionId).toBe("classic");
+        expect(data.raids).toEqual([]);
+    });
+
+    it("answers Forever's own loot table, bosses in kill order, never a TBC raid", async () => {
+        const data = body(await get("/api/settings/top-items", { version: "forever" }));
+        expect(data.versionId).toBe("forever");
+        expect(data.raids.map((r) => r.id)).toEqual(expect.arrayContaining(["forever-barrow", "forever-hyjal", "forever-ony"]));
+        expect(data.raids.every((r) => r.id.startsWith("forever-"))).toBe(true);
+        const hyjal = data.raids.find((r) => r.id === "forever-hyjal");
+        expect(hyjal.bosses[0].name).toBe("Bandalar, Summit Guardian");
+        expect(hyjal.bosses.some((b) => b.name === "The Wild King")).toBe(true);
+        const onyxia = data.raids.find((r) => r.id === "forever-ony").bosses.find((b) => b.name === "Onyxia");
+        expect(onyxia.items.length).toBeGreaterThan(10);
+        expect(data.raids.some((r) => r.bosses.some((b) => b.items.some((it) => it.id === WARGLAIVE)))).toBe(false);
     });
 
     it("falls back to the main version for an unknown one", async () => {
@@ -129,6 +140,17 @@ describe("PUT /api/settings/top-items (#952)", () => {
         const config = configStore.getConfig();
         expect(config.serverSettings[G1].topItems).toEqual({ forever: [item] });
         expect(topItemIds(G1, "tbc", { config }).size).toBe(0);
+    });
+
+    it("switches a Forever boss item on with the name from Forever's table", async () => {
+        // 278206 drops from Bandalar in Forever's Hyjal
+        const res = await put({ versionId: "forever", item: { id: 278206, name: "falsch", iconUrl: "", quality: 0 }, on: true, serverSettingsGuildId: G1 });
+        expect(status(res)).toBe(200);
+        const [saved] = body(res).items;
+        expect(saved.id).toBe(278206);
+        expect(saved.name).not.toBe("falsch");
+        expect(saved.quality).toBeGreaterThan(0);
+        expect(topItemIds(G1, "tbc", { config: configStore.getConfig() }).size).toBe(0);
     });
 
     it("cuts the name of a searched item to 200 characters", async () => {

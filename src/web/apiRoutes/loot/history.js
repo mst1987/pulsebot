@@ -493,7 +493,8 @@ const previewLootImport = withUser({ csrf: true, body: true }, async ({ body, re
  * form offers: the raid drop tables to pick an item from, which raid(s) this
  * event was, the award reasons, and the raiders already known by name.
  *
- * The catalogue is static (config/data/tbcContent.js + tbcLootNames.js) and comes
+ * The catalogue is the drop table of the event's version (TBC: config/data/tbcContent.js
+ * + tbcLootNames.js, Forever: config/data/forever/foreverLoot.js) and comes
  * over in full: a raid is 30-200 items, and having them client-side is what
  * lets the picker filter as you type without a round trip per keystroke.
  */
@@ -509,10 +510,10 @@ const getLootPicker = withUser({}, async ({ req, res, url }) => {
     const serverCtx = serverContext({ config: cfg });
     const items = eventId ? lootOfGuild(listLootByEvent(eventId), guildId, serverCtx) : [];
     ok(res, {
-        contents: lootCatalog(),
+        contents: lootCatalog(versionId),
         // Which raid to open the picker on. The event's own loot decides where
         // it can, its title otherwise — see suggestedContents().
-        suggested: suggestedContents({ title, items }),
+        suggested: suggestedContents({ title, items, versionId }),
         reasons: reasonCatalog(),
         // Who can be credited: every character the app already knows (from the
         // imports and the log evaluations), class look included so the dropdown
@@ -592,7 +593,7 @@ const addLootItem = withUser({ csrf: true, body: true }, async ({ user, body, re
     if (!added) {
         return error(res, 409, "duplicate", `„${item.itemName || `Item ${item.itemId}`}" ist für ${item.character} in diesem Raid bereits eingetragen.`);
     }
-    ok(res, { eventId: target.eventId, eventLabel: target.eventLabel, added, skipped, item: decorateLootItem(item) }, 201);
+    ok(res, { eventId: target.eventId, eventLabel: target.eventLabel, added, skipped, item: decorateLootItem({ ...item, eventId: target.eventId, categoryId: target.categoryId }) }, 201);
 });
 
 /**
@@ -699,7 +700,7 @@ const getLootInbox = withUser({}, async ({ user, req, res, url }) => {
         const content = sessionContentLabel(s);
         return {
             ...s,
-            items: (s.items || []).map(decorateLootItem),
+            items: (s.items || []).map((it) => decorateLootItem(it, { versionId: s.gameVersion || versionId })),
             contentLabel: content.label,
             contentSource: content.source,
             contentMatched: content.derived.matched,

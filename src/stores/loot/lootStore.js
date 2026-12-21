@@ -3,7 +3,8 @@ const { createJsonStore } = require("../jsonStore");
 const { characterKey, enrichItemNames, needsLookup } = require("../../utils/loot/lootImport");
 const { wowheadLink } = require("../../config/data/wowheadItemAliases");
 const { describeReason } = require("../../utils/loot/lootReasons");
-const { contentForLoot, tokenTier } = require("../../config/data/tbcContent");
+const { tokenTier } = require("../../config/data/tbcContent");
+const { contentForLoot } = require("../../config/data/raidContent");
 const { newId } = require("../../utils/ids");
 
 // Imported loot lives as a single JSON file next to the other editable settings.
@@ -96,23 +97,56 @@ function addImport(eventId, items, meta = {}) {
  *     stays untouched next to it,
  *   - the raid the item comes from, resolved by item id and therefore also
  *     available for Gargul rows, which carry no instance at all
- *     (see config/tbcContent),
- *   - `boss`, filled in from the same table when the export didn't name one,
+ *     (see config/data/raidContent: TBC's table for a TBC raid, Forever's for a
+ *     Forever raid - never the other one),
+ *   - `boss`, from the same table: the one boss that drops the item, which
+ *     also corrects an exporter's wrong boss (RCLC files a whole night under
+ *     the last kill); the export's boss where the table is not sure,
  *   - `tokenTier`, set on the tier-set tokens ("t4"/"t5"/"t6"), else "".
  * Derived on read and not at import time on purpose: the content table grows
  * with every patch, and old imports have to profit from that without a
  * re-import.
+ *
+ * `opts.versionId` names the game version when the caller knows it (an inbox
+ * upload); without it the version stored for the row's event, else TBC
+ * (rowVersion - never the live main or category version). A number (an index
+ * from `.map`) is ignored.
  */
-function decorate(it) {
-    const { contentId, boss } = contentForLoot(it);
+function decorate(it, opts) {
+    const given = opts && typeof opts === "object" && typeof opts.versionId === "string" ? opts.versionId : null;
+    const versionId = given !== null ? given : rowVersion(it);
+    const { contentId, boss } = contentForLoot(it, { versionId });
     return { ...it, ...describeReason(it), contentId, boss, tokenTier: tokenTier(it.itemName) };
+}
+
+/**
+ * The game version of a stored row, by the same rule every loot view filters
+ * with (characterVersions.eventVersion): the version stored for its event,
+ * else LEGACY_VERSION (TBC). Never the live main or category version - a row
+ * shown under TBC must get TBC's table even when the server now plays Forever.
+ */
+function rowVersion(it) {
+    // Lazy: storedVersion reads the event store, which must not load with this store.
+    const { storedVersionOf } = require("../../services/versions/storedVersion");
+    const { LEGACY_VERSION } = require("../../config/gameVersions");
+    return storedVersionOf(it && it.eventId) || LEGACY_VERSION;
+}
+
+/** decorate for a whole list, asking each event's version once. */
+function decorateAll(rows) {
+    const versions = new Map();
+    return rows.map((it) => {
+        const key = String(it.eventId || "");
+        if (!versions.has(key)) versions.set(key, rowVersion(it));
+        return decorate(it, { versionId: versions.get(key) });
+    });
 }
 
 const byAwardedDesc = (a, b) => (b.awardedAt || 0) - (a.awardedAt || 0);
 
 /** Every stored loot row, newest award first. */
 function listAll() {
-    return readAll().map(decorate).sort(byAwardedDesc);
+    return decorateAll(readAll()).sort(byAwardedDesc);
 }
 
 /**
@@ -130,20 +164,14 @@ function itemsBetween(sinceMs, untilMs) {
 /** All loot for one event, newest award first. */
 function listByEvent(eventId) {
     const id = String(eventId || "").trim();
-    return readAll()
-        .filter((it) => it.eventId === id)
-        .map(decorate)
-        .sort(byAwardedDesc);
+    return decorateAll(readAll().filter((it) => it.eventId === id)).sort(byAwardedDesc);
 }
 
 /** All loot a character received (matched case-insensitively, realm-independent). */
 function listByCharacter(character) {
     const key = characterKey(character);
     if (!key) return [];
-    return readAll()
-        .filter((it) => it.characterKey === key)
-        .map(decorate)
-        .sort(byAwardedDesc);
+    return decorateAll(readAll().filter((it) => it.characterKey === key)).sort(byAwardedDesc);
 }
 
 /**

@@ -1791,6 +1791,7 @@
         "bosses": "Raid und Boss",
         "other": "Sonstige",
         "unassigned": "Ohne Zuordnung",
+        "unknownBoss": "Boss unbekannt",
         "unassignedHint": "Items, die kein Boss dieser Version droppt – über die Suche hinzugefügt.",
         "noTable": "Für {version} gibt es noch keine Beute-Tabelle. Top-Items kommen über die Suche hierher.",
         "noneUnassigned": "Noch keine Items ohne Zuordnung.",

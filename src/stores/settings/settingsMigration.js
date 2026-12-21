@@ -158,6 +158,13 @@
 //     stays as `topItemsLegacy` for one release, `topItems` is gone, so the
 //     second start finds nothing to do.
 //
+//   - config.json, topItems.forever (once, mark "foreverTopItems"): every
+//     server with a category explicitly set to WoW Forever (categoryVersion,
+//     never the main version) and an empty Forever list gets the researched BiS
+//     weapons and trinkets (config/data/forever/foreverTopItems.json). No such
+//     server yet: no mark, a later start looks again. Deleting migrations.json
+//     seeds an emptied list again.
+//
 // migrateSettings() is idempotent: it writes only when something changed, so
 // the second start finds nothing to do and writes nothing.
 const path = require("path");
@@ -1036,6 +1043,80 @@ function tbcServers(stored, config) {
 }
 
 /**
+ * The servers of the list that play `versionId` by an explicit category version
+ * (config.categoryVersion, like tbcServers): a category set to it whose server
+ * the category snapshot knows. Never the main version as a fallback - every
+ * category without its own entry (and every server without categories)
+ * inherits mainVersion, which would count all servers for it.
+ * @returns {string[]}
+ */
+function serversPlaying(versionId, stored, config) {
+    const known = serverSettingGuildIds(config.discordServers, config.guildId);
+    const categoryGuilds = categoryGuildIndex(categoryNameSnapshot());
+    const out = new Set();
+    for (const [categoryId, categoryVersion] of Object.entries(normalizeCategoryVersion(stored.categoryVersion))) {
+        const guildId = categoryGuilds.get(categoryId);
+        if (categoryVersion === versionId && guildId && known.has(guildId)) out.add(guildId);
+    }
+    return [...known].filter((guildId) => out.has(guildId));
+}
+
+/** Seed list of the Forever top items (src/config/data/forever/foreverTopItems.json), icons from the Gear Finder upload. */
+function foreverTopItemSeed() {
+    const { items } = require("../../config/data/forever/foreverTopItems.json");
+    const foreverItemsStore = require("../loot/foreverItemsStore");
+    const { iconUrl } = require("../../utils/loot/wowhead");
+    return normalizeTopItems(items.map((it) => {
+        const known = foreverItemsStore.itemById(it.id);
+        return { id: it.id, name: it.name, iconUrl: known && known.icon ? iconUrl(known.icon) : "", quality: it.quality };
+    }));
+}
+
+/**
+ * config.json, once (mark "foreverTopItems"): every server that plays WoW Forever
+ * (serversPlaying: an explicit category version) and has no Forever top items
+ * yet gets the researched BiS weapons and trinkets (foreverTopItems.json). A
+ * filled list stays as it is, TBC lists are never touched, and the mark keeps a
+ * later start from re-adding items the orga switched off. No Forever server
+ * found: no mark, a later start looks again. An error stays here (warning, no
+ * mark), so the migrations after it still run. One line, or none.
+ */
+function migrateForeverTopItems(warn = console.error) {
+    try {
+        return seedForeverTopItems();
+    } catch (error) {
+        warn(`[settings] Migration Forever-Top-Items fehlgeschlagen (${error.message}) - nächster Start versucht es erneut`);
+        return [];
+    }
+}
+
+function seedForeverTopItems() {
+    if (migrationMarkStore.isDone("foreverTopItems")) return [];
+    const stored = configStore.readStored();
+    const config = configStore.getConfig();
+    const servers = serversPlaying("forever", stored, config);
+    if (!servers.length) return [];
+    const blocks = stored.serverSettings && typeof stored.serverSettings === "object" && !Array.isArray(stored.serverSettings)
+        ? stored.serverSettings : {};
+    const next = { ...blocks };
+    const seeded = [];
+    let seed = null;
+    for (const guildId of servers) {
+        const own = next[guildId] && typeof next[guildId] === "object" ? next[guildId] : {};
+        const lists = own.topItems && typeof own.topItems === "object" && !Array.isArray(own.topItems) ? own.topItems : {};
+        if (Array.isArray(lists.forever) && lists.forever.length) continue;
+        seed = seed || foreverTopItemSeed();
+        next[guildId] = { ...own, topItems: { ...lists, forever: seed } };
+        seeded.push(guildId);
+    }
+    if (seeded.length) configStore.writeStored({ ...stored, serverSettings: next });
+    migrationMarkStore.markDone("foreverTopItems");
+    return seeded.length
+        ? [`config.json: ${seed.length} Forever-Top-Item(s) (BiS-Waffen und Schmuckstücke) angelegt -> ${seeded.join(", ")}`]
+        : [];
+}
+
+/**
  * config.json (#952): the global top items of before become the TBC list of
  * every TBC server (tbcServers); the old list stays as `topItemsLegacy`. A server
  * with its own TBC list keeps it. An empty old list is only moved to
@@ -1197,6 +1278,7 @@ function migrateSettings({ log = console.log, warn = console.error } = {}) {
         // #952: as early as it can - it needs the server list (federation step) and the
         // category versions of migrateCategoryVersions to find the TBC servers.
         changes.push(...migrateTopItems());
+        changes.push(...migrateForeverTopItems(warn));
         changes.push(...migrateCouncilProfiles());
         changes.push(...migrateLogGuilds());
         changes.push(...migrateReportGuilds());
@@ -1212,6 +1294,6 @@ function migrateSettings({ log = console.log, warn = console.error } = {}) {
 }
 
 module.exports = {
-    migrateSettings, migrateRaidplanVersions, migrateRaidplanServers, migrateRaidTemplateServers, migrateCharacterVersions, migrateRecruitmentVersions, migrateKaderPlanner, migrateKaderDecisions, migrateCategoryPlanning, migrateCategoryRosters, migrateStoredVersions, migrateCategoryVersions, migrateCouncilProfiles, migrateRoleMessageGuilds, migrateLogGuilds, migrateReportGuilds, migrateDiscordFederation, migrateLinkShareNotes, migrateTrustedServers, migrateServerDefaults, migrateServerPermissions, raidplanDefaultsLine, migrateRaidhelperServers, migrateTopItems,
+    migrateSettings, migrateRaidplanVersions, migrateRaidplanServers, migrateRaidTemplateServers, migrateCharacterVersions, migrateRecruitmentVersions, migrateKaderPlanner, migrateKaderDecisions, migrateCategoryPlanning, migrateCategoryRosters, migrateStoredVersions, migrateCategoryVersions, migrateCouncilProfiles, migrateRoleMessageGuilds, migrateLogGuilds, migrateReportGuilds, migrateDiscordFederation, migrateLinkShareNotes, migrateTrustedServers, migrateServerDefaults, migrateServerPermissions, raidplanDefaultsLine, migrateRaidhelperServers, migrateTopItems, migrateForeverTopItems,
     migrateCategoryRaidTemplate, migrateVersionSettings, migrateVersionDefaults,
 };
