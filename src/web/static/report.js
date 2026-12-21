@@ -816,7 +816,7 @@
     /** Our text line by line, each in its colour (data-tip-lines, forever/icons.js), instead of title and note. */
     function tipLines(b, t) {
         var lines;
-        try { lines = JSON.parse(t.getAttribute("data-tip-lines") || "null"); } catch (e) { lines = null; }
+        try { lines = JSON.parse(t.getAttribute("data-tip-lines") || "null"); } catch { lines = null; }
         if (!lines) return;
         b.innerHTML = "";
         lines.forEach(function (l) {
