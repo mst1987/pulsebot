@@ -14,6 +14,15 @@
         "live": "alle 15 s aktuell",
         "liveTip": "Die Seite fragt alle 15 Sekunden neu, solange sie sichtbar ist. Der Verlauf liegt nur im Speicher: nach einem Neustart beginnt er von vorn."
     },
+    "tabs": {
+        "aria": "Bereiche des Systemstatus",
+        "overview": "Überblick",
+        "requests": "Anfragen",
+        "server": "Server",
+        "backup": "Datensicherung",
+        "uploads": "Uploads",
+        "uploadsAria": "Art der Dateien"
+    },
     "verdict": {
         "aria": "Einschätzung",
         "ok": "Alles im grünen Bereich",
@@ -92,7 +101,7 @@
         "diskSub2": "Wird höchstens alle 5 Minuten neu gemessen."
     },
     "details": {
-        "toggle": "Details zu Server und Bot",
+        "title": "Server und Bot im Detail",
         "cpu": "Prozessor",
         "load": "Load 1 · 5 · 15 Min.",
         "na": "n/v",

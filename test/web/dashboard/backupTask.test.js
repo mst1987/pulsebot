@@ -15,7 +15,7 @@ describe("backupTask", () => {
 
     it("is yellow after 26 hours and names the age in hours, then days, linking to /system", () => {
         const task = backupTask(parts(part("snapshot", "warn", "stale", { at: NOW - 30 * H })), NOW);
-        expect(task).toMatchObject({ id: "backup", tone: "mid", href: "/system", tile: "settings" });
+        expect(task).toMatchObject({ id: "backup", tone: "mid", href: "/system?tab=backup", tile: "settings" });
         expect(task.title).toBe("Letzte Sicherung vor 30 Stunden");
         expect(backupTask(parts(part("snapshot", "bad", "stale", { at: NOW - 72 * H })), NOW)).toMatchObject({ tone: "bad", title: "Letzte Sicherung vor 3 Tagen" });
     });

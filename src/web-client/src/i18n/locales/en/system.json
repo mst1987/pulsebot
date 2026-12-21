@@ -14,6 +14,15 @@
         "live": "updated every 15 s",
         "liveTip": "The page asks again every 15 seconds while it is visible. The history lives in memory only: it starts over after a restart."
     },
+    "tabs": {
+        "aria": "Parts of the system status",
+        "overview": "Overview",
+        "requests": "Requests",
+        "server": "Server",
+        "backup": "Backup",
+        "uploads": "Uploads",
+        "uploadsAria": "Kind of files"
+    },
     "verdict": {
         "aria": "Assessment",
         "ok": "All good",
@@ -92,7 +101,7 @@
         "diskSub2": "Measured again at most every 5 minutes."
     },
     "details": {
-        "toggle": "Details on server and bot",
+        "title": "Server and bot in detail",
         "cpu": "Processor",
         "load": "Load 1 · 5 · 15 min",
         "na": "n/a",

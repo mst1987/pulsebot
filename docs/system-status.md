@@ -42,10 +42,13 @@ Nichts davon: „Alles im grünen Bereich“. Der Server schickt nur Id, Stufe u
 ## Die Seite (`src/web-client/src/pages/system/`)
 
 - `SystemPage.tsx` lädt beim Öffnen mit `?processes=1`, fragt danach alle 15 s ohne (`useVisiblePoll`, nur sichtbar), *Neu messen* holt Prozesse und Datenträger frisch (`?processes=1&disk=1`). Eine Abfrage ohne Prozesse behält die letzte Liste (`mergePoll`).
-- Oben die Einschätzung (`Verdict.tsx`): Überschrift groß, je Befund ein Satz mit Zahlen und „Empfehlung“, höchstens drei.
-- Fünf Kacheln (`Tiles.tsx`): Server-CPU, Bot-CPU, RAM verfügbar, Verzögerung p99, Datenträger frei – große Zahl, kleines Label, Sparkline (Inline-SVG, `sparkPath` in `lib/system/systemFormat.ts`, keine Chart-Bibliothek), Zeitraum 1 h / 24 h umschaltbar (gemerkt). Farbe nur ab den Schwellen `TILE_LIMITS`. Kerne, Load, Swap, Heap, Node, Laufzeiten im Aufklapper *Details zu Server und Bot*.
-- *Langsamste Anfragen* (`RoutesSection.tsx`): `DataTable`, sortierbar, Standard p95 absteigend, Zeitraum letzte Stunde / seit Start; aufklappbar die letzten langsamen Anfragen. Auf dem Handy fallen Ø und Max weg.
-- *Prozesse auf dem Server* nur, wenn eine Liste da ist; *Speicherplatz* mit Balken je Ordner und aufklappbar den größten Dateien.
+- **Fünf Reiter, je ein Thema** (`SystemTabs.tsx`, Adresse `?tab=`): *Überblick* (`overview`, Standard: Einschätzung + Kacheln), *Anfragen* (`requests`), *Server* (`server`: Prozesse, Speicherplatz, Details), *Datensicherung* (`backup`), *Uploads* (`uploads`). Der Reiter wird nicht gemerkt: das Menü öffnet immer die Einschätzung. Ein neuer Abschnitt kommt in den passenden Reiter, nie unter die Kacheln. Ist die Sicherung gelb oder rot, trägt ihr Reiter ein Warnzeichen; deshalb lädt `SystemPage` den Sicherungsstand und reicht ihn an `BackupSection` weiter.
+- Ein besuchter Reiter bleibt eingehängt und wird nur versteckt (`KeptPanel`), damit ein laufender Upload oder eine laufende Sicherung ihren Fortschritt behält.
+- *Überblick* – die Einschätzung (`Verdict.tsx`): Überschrift groß, je Befund ein Satz mit Zahlen und „Empfehlung“, höchstens drei.
+- *Überblick* – fünf Kacheln (`Tiles.tsx`): Server-CPU, Bot-CPU, RAM verfügbar, Verzögerung p99, Datenträger frei – große Zahl, kleines Label, Sparkline (Inline-SVG, `sparkPath` in `lib/system/systemFormat.ts`, keine Chart-Bibliothek), Zeitraum 1 h / 24 h umschaltbar (gemerkt). Farbe nur ab den Schwellen `TILE_LIMITS`.
+- *Anfragen* – „Langsamste Anfragen“ (`RoutesSection.tsx`): `DataTable`, sortierbar, Standard p95 absteigend, Zeitraum letzte Stunde / seit Start; aufklappbar die letzten langsamen Anfragen. Auf dem Handy fallen Ø und Max weg.
+- *Server* (`HostSections.tsx`) – *Prozesse auf dem Server* nur, wenn eine Liste da ist; daneben *Speicherplatz* mit Balken je Ordner und aufklappbar den größten Dateien; darunter *Server und Bot im Detail* (Kerne, Load, Swap, Heap, Node, Laufzeiten).
+- *Uploads* (`UploadsTab.tsx`) – die Dateien, die ein Voll-Admin von Hand hochlädt, eine Art zur Zeit (`?part=art|models|items`): Raidbilder, Modell-Figuren (Liste zu 20 je Seite), Forever-Item-Daten. *Neu messen* fehlt hier und bei der Datensicherung.
 - Stil `styles/system.css` (Präfix `sy-`), Bereichsfarbe `--area-system`; die Seite gehört zu den schmalen (`--page-narrow`).
 
 ## Befehlsstatistik (`/system/commands`)
@@ -60,7 +63,7 @@ Der Menüpunkt *Befehle* (Gruppe System, Bereichsfarbe von Systemstatus) zeigt, 
 
 ## Datensicherung (#696)
 
-Ein eigener Abschnitt der Seite (`BackupSection.tsx`), lädt für sich `GET /api/system/backup` (kein Polling, nach dem Knopf neu). Gelesen werden nur die Statusdateien unter `$BACKUP_DIR/status/` (Aufbau: Kopf von `src/services/backup/snapshot.js`), ausgewertet in `src/services/backup/backupStatus.js` (reine Funktion `evaluate`, Leser `readParts` / `readBackupStatus`).
+Der Reiter *Datensicherung* (`BackupSection.tsx`); die Seite lädt dafür `GET /api/system/backup` (kein Polling, nach dem Knopf neu). Gelesen werden nur die Statusdateien unter `$BACKUP_DIR/status/` (Aufbau: Kopf von `src/services/backup/snapshot.js`), ausgewertet in `src/services/backup/backupStatus.js` (reine Funktion `evaluate`, Leser `readParts` / `readBackupStatus`).
 
 | Teil | Quelle | grün | gelb | rot |
 |---|---|---|---|---|
@@ -73,7 +76,7 @@ Fehlt die Datei: grau („noch nie“); die Deploy-Zeile fehlt dann ganz, und ei
 
 - **Jetzt sichern:** `POST /api/system/backup/snapshot` (adminOnly, CSRF) ruft `runSnapshot({ reason: "manual" })` und antwortet immer mit 200 und `{ ok, skipped, name, durationMs, bytes, error }`; `skipped: "locked"` heißt, im selben Prozess läuft schon eine Sicherung.
 - **Kein Download** von Schnappschüssen, mit Absicht: sie enthalten API-Schlüssel und Sitzungen.
-- **Übersicht-Aufgabe** (nur Voll-Admins, nur wo Schnappschüsse an sind): `backupTask` in `src/web/dashboard/dashboardOverview.js`, gelb/rot nach Ampel, „Letzte Sicherung vor 3 Tagen“ bzw. „Sicherung fehlgeschlagen“ (bei der Kopie außer Haus / der Probe mit deren Namen), Ziel `/system`; gleich hinter der Deploy-Aufgabe.
+- **Übersicht-Aufgabe** (nur Voll-Admins, nur wo Schnappschüsse an sind): `backupTask` in `src/web/dashboard/dashboardOverview.js`, gelb/rot nach Ampel, „Letzte Sicherung vor 3 Tagen“ bzw. „Sicherung fehlgeschlagen“ (bei der Kopie außer Haus / der Probe mit deren Namen), Ziel `/system?tab=backup`; gleich hinter der Deploy-Aufgabe.
 - **Discord-DM** (`src/services/backup/backupAlerts.js`, Job `backupAlerts` alle 30 Minuten, nur mit `BACKUP_ENABLED`): an die erste ID aus `ADMIN_USER_ID`, wenn ein Teil **rot** ist (Fehlschlag oder zu alt). Je Teil höchstens eine Nachricht pro Tag; sofort wieder, wenn sich der Zustand ändert (zu alt → fehlgeschlagen) oder das Teil zwischendurch wieder in Ordnung war. Der Drossel-Zustand steht in `settings/backup-alerts.json` (`backupAlertStore.js`). Ist der Bot noch nicht verbunden, wird nichts vermerkt (nächster Versuch in 30 Minuten); eine abgelehnte DM zählt für den Tag als gesendet und steht im Log.
 
 ## Spieldaten-Wächter

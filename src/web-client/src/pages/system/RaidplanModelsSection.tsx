@@ -18,7 +18,7 @@ import { resetRaidplanModels } from "../../components/raidplan/raidplanModelsCac
 // names a set only once its meta.json is there). Below: the models on the server, sortable, each with its preview
 // (direction 0), its height and a delete button. After an upload one line sums it up; only skipped or failed folders
 // are listed, the uploaded ones fold away behind a disclosure so a big batch does not push the table down.
-// Loaded lazily by SystemPage.
+// Loaded lazily by UploadsTab.
 
 type SortKey = "key" | "height" | "dirs";
 const SORT_DEFAULTS: Record<SortKey, "asc" | "desc"> = { key: "asc", height: "desc", dirs: "desc" };
@@ -246,6 +246,7 @@ export default function RaidplanModelsSection() {
                         sort={sort}
                         sortValue={sortValue}
                         className="idx sy-model-table"
+                        pageSize={20}
                         empty={<p className="hint">{t("system.models.empty")}</p>}
                     />
                 </>
