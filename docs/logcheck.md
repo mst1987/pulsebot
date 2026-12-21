@@ -160,11 +160,12 @@ reports without version keep the old pages and their goldens. `?ansicht=klassisc
 Forever report too — the recommendations live only there.
 
 - **Files:** `model.js` (pure data: one row per raider, one cell per column, tones), `prepTable.js` (the
-  preparation table), `areas.js` (tabs Fehler, Debuffs, Kämpfe), `raidPage.js`, `raiderPage.js`, `icons.js`
+  preparation table, "Details"), `prepGrid.js` (the same rows as icons only, "Überblick"), `areas.js` (tabs Fehler, Debuffs, Kämpfe), `raidPage.js`, `raiderPage.js`, `icons.js`
   (22-px game icons), `parts.js`; styles in `static/report-forever.css` (`layout.js` `extraCss`), behaviour
   in `static/report.js` (`th[data-sort-key]` sorting, `select[data-autosubmit]`, `[data-copy]`).
 - **Query string** (`pageRoutes.viewOpts`): `kampf=<fight id>`, `rolle=tank|healer|melee|ranged|dps`,
-  `bereich=fehler|debuffs|kaempfe` (empty = Vorbereitung), `ansicht=klassisch`. Unknown values fall back to
+  `bereich=fehler|debuffs|kaempfe` (empty = Vorbereitung), `darstellung=liste` (empty = the default drawing,
+  `DEFAULT_VIEW` in `raidPage.js`, today "raster", the Überblick), `ansicht=klassisch`. Unknown values fall back to
   the default (`rolle` too: only `ROLE_ORDER`), so every view is a link to share. The picker writes only filled
   fields into the URL (`pickHref` in `report.js`).
 - **Preparation table:** flask and food are required, elixirs recommended; each counted as "x von N" over the
@@ -185,6 +186,33 @@ Forever report too — the recommendations live only there.
   Log."; with a fight picked he counts as present through an aura fight, a death in that fight, or no data. A
   report from before the icon lists shows its percentages. Under 520 px the table rows become a grid (name on
   its own line, all columns below it, gear as "N Lücken"); the other tables get a scroll shadow.
+- **At a glance ("Überblick", `prepGrid.js`, `raster`, Dec 2026):** the default drawing of the preparation tab,
+  switched next to the pickers (the table above is "Details"). **One list, one row per raider, icons only; every
+  word is in the tooltip** (the raid lead's wish: the list is the first look, not the evaluation).
+  - **Marks:** green check = fine, orange "!" = weak, a substitute or under 90 % of the fights, red cross = missing.
+    Grey = recommended and not used: flask, food and weapon with a cross (required), elixirs without one.
+  - **Elixirs:** one icon per stat (`stat` in `foreverConsumables.json`; they stack and only the strongest per stat
+    counts) in the order of `STAT_ORDER` (a test fails for a stat without a place). What a raider should have used
+    comes from the spec's `elixirs.best` in `foreverRaidPrep.json` (`recommended` in `model.js`, only those the log can
+    show). An elixir the guide does not ask for has no mark. Specs without elixirs in the guide (arms, fury): used = fine.
+  - **Enchants:** only the gaps; the tooltip is Wowhead's of the enchant to take plus our text. No gap = one check.
+    The enchant's source is `foreverEnchantSources.json` (enchant id → the enchanter's spell or the item, per slot where
+    one id has several) through `enchantSource`; the id is `enchant.better` in the armory (reports since Dec 2026,
+    older ones show the item's tooltip).
+  - **Rows** carry the colour of their role instead of a headline: tanks grey, healers green, physical damage red
+    (hunters too), casters blue. A damage dealer without a spec goes by the elixirs (strength, attack power).
+  - **One tooltip:** an icon with a Wowhead link and own text shows one box in the game's look: our lines on top
+    (`lines` of `icon()`, `data-tip-lines`, coloured by `TONES`), below a rule Wowhead's text (`data-tip-wh`;
+    `tipWowhead` in `report.js` loads `nether.wowhead.com/forever/tooltip/…` and copies text and colour classes only;
+    `power.js` stays out). It stays English on purpose: Wowhead's German texts for Forever carry retail's numbers
+    (checked 21.12.2026). Without an answer our lines stand alone.
+  - The headline font is Philosopher (free, close to the game's Friz Quadrata,
+    `static/philosopher-bold.woff2`; a test checks its hash in the stylesheet's `@font-face`).
+- **Which gear is judged (`gear/mainGear.js`):** WCL's casts table lists everything a raider wore in the whole raid, swap
+  pieces and second sets included. For versions with an enchant table (Forever) `report.js` therefore keeps per slot
+  only the item of most **boss fights** (`combatantinfo` events, one request, only when somebody swapped; at a tie the
+  item worn first) before the gear issues and the roster's armory are built. Without an answer the whole list stands.
+  A stored report keeps its old judgement until it is evaluated again.
 - **Boss uptimes** rows carry `fightId`; `areas.js` matches them to the picked fight by id, by index only when the
   counts agree, and says so below the table when a row has no fight.
 - **Recommendations link** on the raider page follows `playerPage.js`: reviewers (`canReview`) see it for every

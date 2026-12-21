@@ -53,9 +53,10 @@ describe("forever/raidPage", () => {
         expect(one).not.toContain("Debuffs");
     });
 
-    test("the preparation tab is the default with its legend", () => {
+    test("the preparation tab is the default; the details have a legend, the overview none", () => {
         const html = page();
-        expect(html).toContain("Rot unter 70 %, gelb unter 90 %");
+        expect(html).not.toContain("Rot unter");
+        expect(page({ darstellung: "liste" })).toContain("Rot unter 70 %, gelb unter 90 %");
         expect(html).toContain("href=\"/r/f1?ansicht=klassisch\"");
     });
 
@@ -78,6 +79,29 @@ describe("forever/raidPage", () => {
         expect(html).toContain(">Holyone</a>");
     });
 
+    test("the preparation tab switches between overview and details by link", () => {
+        const grid = page();
+        expect(grid).toContain("<nav class=\"views\" aria-label=\"Darstellung\">");
+        expect(grid).toContain("href=\"?darstellung=liste\">Details</a>");
+        expect(grid).toContain("<div class=\"fa wide\">");
+        expect(grid).toContain("<table class=\"grid\">");
+        // a link shared before it became the default
+        expect(page({ darstellung: "raster" })).toBe(grid);
+        const list = page({ darstellung: "liste", rolle: "healer" });
+        expect(list).toContain("<table class=\"g prep\"");
+        expect(list).toContain("href=\"?rolle=healer\">Überblick</a>");
+        // the pickers and tabs keep the drawing
+        expect(list).toContain("<input type=\"hidden\" name=\"darstellung\" value=\"liste\">");
+        expect(list).toContain("bereich=debuffs&amp;darstellung=liste");
+    });
+
+    test("an unknown drawing falls back; the other tabs have no switch", () => {
+        expect(page({ darstellung: "quatsch" })).toContain("<table class=\"grid\">");
+        const other = page({ darstellung: "liste", bereich: "fehler" });
+        expect(other).not.toContain("class=\"views\"");
+        expect(other).not.toContain("fa wide");
+    });
+
     test("a picked fight keeps the picker on it", () => {
         expect(page({ kampf: "3" })).toContain("<option value=\"3\" selected>");
     });
@@ -86,21 +110,21 @@ describe("forever/raidPage", () => {
 describe("renderReportPage — version switch", () => {
     test("a Forever report shows the new view", () => {
         const html = renderReportPage(foreverReport(), null, {});
-        expect(html).toContain("<div class=\"fa\">");
+        expect(html).toContain("<div class=\"fa wide\">");
         expect(html).toContain("report-forever.css");
         expect(html).not.toContain("class=\"kpis\"");
     });
 
     test("?ansicht=klassisch keeps the old page for Forever", () => {
         const html = renderReportPage(foreverReport(), null, { ansicht: "klassisch" });
-        expect(html).not.toContain("<div class=\"fa\">");
+        expect(html).not.toContain("<div class=\"fa");
         expect(html).toContain("class=\"view-bar\"");
     });
 
     test("TBC and reports without version keep the old page", () => {
         for (const versionId of ["tbc", undefined]) {
             const html = renderReportPage(foreverReport({ versionId }), null, {});
-            expect(html).not.toContain("<div class=\"fa\">");
+            expect(html).not.toContain("<div class=\"fa");
             expect(html).not.toContain("report-forever.css");
             expect(html).toContain("class=\"kpis\"");
         }

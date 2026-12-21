@@ -12,10 +12,15 @@ const urlOf = (u) => new URL(u, "http://localhost");
 
 describe("web/report/assets", () => {
     it("links every file under its content hash", () => {
-        expect(Object.keys(FILES).sort()).toEqual(["report-forever.css", "report-version.css", "report.css", "report.js"]);
+        expect(Object.keys(FILES).sort()).toEqual(["philosopher-bold.woff2", "report-forever.css", "report-version.css", "report.css", "report.js"]);
         for (const name of Object.keys(FILES)) {
             expect(assetUrl(name)).toBe(`${PREFIX}${name}?v=${hashOf(name)}`);
         }
+    });
+
+    it("the stylesheet names the headline font under its content hash", () => {
+        const css = fs.readFileSync(path.join(STATIC, "report-forever.css"), "utf8");
+        expect(css).toContain(`url("philosopher-bold.woff2?v=${hashOf("philosopher-bold.woff2")}")`);
     });
 
     it("refuses to link a file that is not on the list", () => {

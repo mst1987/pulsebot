@@ -87,4 +87,17 @@ function enchantInfo(table, id) {
     return e ? { id: String(id), label: e.de, labelEn: e.en, icon: e.icon || "" } : null;
 }
 
-module.exports = { checkEnchant, enchantInfo, ruleSlots, specKeysOf, EXTRA_SLOTS };
+/**
+ * What puts an enchant on: { spell } the enchanter's spell or { item } an arcanum, armour kit or scope, for
+ * Wowhead's tooltip. One enchant id can come from several spells (bracer, shield), so the slot goes along.
+ * @param {object} sources  the version's sources (config/data/enchants.js)
+ */
+function enchantSource(sources, id, slot) {
+    const src = sources && sources[String(id)];
+    if (!src) return null;
+    if (src.spell || src.item) return src;
+    const key = ruleSlots(slot).find((s) => src[s]);
+    return key ? src[key] : null;
+}
+
+module.exports = { checkEnchant, enchantInfo, enchantSource, ruleSlots, specKeysOf, EXTRA_SLOTS };

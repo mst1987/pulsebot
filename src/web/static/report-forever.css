@@ -6,6 +6,8 @@
  * weaker), green (kill), the class colours and the item qualities of the game.
  * Every rule sits under .fa so it never reaches the classic pages.
  */
+@font-face { font-family:"Philosopher"; font-weight:700; font-display:swap;
+  src:url("philosopher-bold.woff2?v=1f486411fd52") format("woff2"); }
 .fa { max-width:1120px; margin:0 auto; padding:16px 16px 48px; font-size:14px; }
 .fa h1 { font-size:22px; margin:0; line-height:1.25; }
 .fa .h2 { font-size:15px; font-weight:650; margin:22px 0 8px; }
@@ -80,6 +82,8 @@
 /* a check mark in the corner: the weapon carries oil, stone or poison */
 .fa .ii.ok::after { content:"\2713"; position:absolute; right:-3px; bottom:-4px; font-size:11px; line-height:1; font-weight:700;
   color:var(--good); background:var(--bg); padding:0 1px; border-radius:2px; }
+/* .sub is also a text class of report.css with its own margin */
+.fa .ii.sub { margin:0; }
 .fa .ii.sub::after { content:""; position:absolute; right:-1px; top:-1px; border-style:solid; border-width:0 7px 7px 0;
   border-color:transparent var(--medium) transparent transparent; }
 
@@ -104,7 +108,7 @@
 .fa .gt.mid { color:var(--medium); }
 
 /* raider page: two columns, the gear narrow on the right */
-.fa .cols { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:28px; }
+.fa .cols { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.15fr); gap:28px; }
 .fa table.gear td { white-space:nowrap; }
 .fa table.gear .qn { display:inline-block; max-width:220px; overflow:hidden; text-overflow:ellipsis; vertical-align:middle; }
 .fa table.fights td:nth-child(-n+2) { white-space:nowrap; }
@@ -156,3 +160,79 @@
     radial-gradient(farthest-side at 0 50%, var(--line), transparent) left / 10px 100% no-repeat scroll,
     radial-gradient(farthest-side at 100% 50%, var(--line), transparent) right / 10px 100% no-repeat scroll; }
 }
+
+/*
+ * The preparation tab at a glance ("Überblick", prepGrid.js): one list of icons. The rows carry the colour of
+ * their role, small gaps instead of lines; the headline wears a font close to the game's own (Friz Quadrata).
+ */
+.fa.wide { max-width:1200px; --hl:"Philosopher", Georgia, serif; --mark-mid:#e8912d; --mark-bad:#cf3b32; --mark-ok:#2f8f46; }
+/* the admin chrome holds its pages at 1080 px */
+.content:has(> .fa.wide) { max-width:1248px; }
+.fa .views { display:flex; margin-left:auto; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+.fa .views a { padding:6px 12px; color:var(--muted); text-decoration:none; }
+.fa .views a:hover { color:var(--text); }
+.fa .views a.on { background:var(--panel2); color:var(--text); font-weight:600; }
+.fa.wide h1 { font-family:var(--hl); font-size:32px; line-height:1.15; }
+.fa.wide .fa-head { border-bottom:0; padding-bottom:4px; }
+
+.fa table.grid { width:100%; border-collapse:separate; border-spacing:0 2px; }
+.fa table.grid th { text-align:left; padding:10px 14px 4px 0; font:700 15px/1.2 var(--hl); color:var(--muted); white-space:nowrap; }
+.fa table.grid td { padding:7px 14px 5px 0; vertical-align:middle; background:var(--row); }
+.fa table.grid td:first-child { padding-left:10px; width:1%; position:sticky; left:0; z-index:1; }
+.fa table.grid .band { --row:color-mix(in srgb, var(--role) 17%, var(--bg)); }
+.fa table.grid .band tr:hover { --row:color-mix(in srgb, var(--role) 28%, var(--bg)); }
+.fa table.grid .tank { --role:#98a0ad; }
+.fa table.grid .healer { --role:#3fa45c; }
+.fa table.grid .physical { --role:#c4453a; }
+.fa table.grid .caster { --role:#3d7fd0; }
+/* a wider gap between two roles */
+.fa table.grid .band + .band::before { content:""; display:block; height:7px; }
+
+.fa .rd { display:flex; align-items:center; gap:9px; }
+.fa .rd img { width:26px; height:26px; border-radius:4px; flex:none; }
+.fa .rd .rn { font-size:15px; }
+.fa .ics { display:flex; gap:9px; }
+/* a raider with many gaps takes a second line rather than widening the list */
+.fa table.grid td:last-child .ics { flex-wrap:wrap; min-width:176px; }
+.fa table.grid .ii { width:28px; height:28px; border-radius:4px; border-color:transparent; vertical-align:middle; }
+.fa table.grid .ii img { border-radius:3px; }
+.fa table.grid .ii b { font-size:11px; }
+/* not used: the picture in grey, without a frame */
+.fa table.grid .ii.miss { opacity:1; border-color:transparent; }
+.fa table.grid .ii.miss img { opacity:.38; filter:grayscale(1); }
+/* the state as a mark on the icon: green check fine, orange "!" weak or a substitute, red cross missing */
+.fa table.grid .ii:where(.ok, .gap-bad, .gap-mid, .miss.bad, .sub)::after { content:"!"; position:absolute; top:-5px; right:-6px;
+  left:auto; bottom:auto; width:14px; height:14px; border:0; border-radius:50%; background:var(--mark-mid); color:#1b1206;
+  font:800 10px/14px system-ui, sans-serif; text-align:center; box-shadow:0 0 0 1.5px var(--row); }
+.fa table.grid .ii:is(.gap-bad, .miss.bad)::after { content:"\2715"; background:var(--mark-bad); color:#fff; font-size:8px; }
+.fa table.grid .ii.ok::after { content:"\2713"; background:var(--mark-ok); color:#fff; font-size:9px; }
+@media (max-width: 700px) {
+  .fa.wide h1 { font-size:26px; }
+  .fa .rd img { width:22px; height:22px; }
+  .fa .rd .rn { font-size:14px; white-space:normal; }
+  .fa .ics { gap:8px; }
+}
+
+/*
+ * The tooltip of an item or enchant looks like the game's, dark in both themes: our lines on top in the game's
+ * colours, below a rule what Wowhead says (report.js tipWowhead).
+ */
+#tip.wow { width:max-content; max-width:340px; padding:9px 12px 10px; background:#0b0e18; color:#fff; border:1px solid #6d7180; border-radius:5px;
+  clip-path:none; font-size:13px; line-height:1.4; }
+#tip.wow i { color:#a9aebb; }
+#tip .tl-t, #tip .tl-bad:first-child, #tip .tl-mid:first-child { font-size:14.5px; font-weight:700; }
+#tip .tl-ok { color:#5fd068; }
+#tip .tl-mid { color:#f0a040; }
+#tip .tl-bad { color:#ff5a4d; }
+#tip .tl-ench, #tip .q2 { color:#1eff00; }
+#tip .tl-m { color:#a9aebb; }
+#tip .q0 { color:#9d9d9d; }
+#tip :is(.q1, .tl-q1) { color:#fff; }
+#tip .tl-q2 { color:#1eff00; }
+#tip :is(.q3, .tl-q3) { color:#3d95ff; }
+#tip :is(.q4, .tl-q4) { color:#c06bff; }
+#tip :is(.q5, .tl-q5) { color:#ff8000; }
+#tip .wh { margin-top:8px; padding-top:8px; border-top:1px solid #3a3e4c; font-size:12.5px; color:#d5d8e0; }
+#tip .wh .whtt-name { font-weight:700; color:#fff; }
+#tip .wh .q { color:#ffd100; }
+#tip .wh .indent { padding-left:10px; }

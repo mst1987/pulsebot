@@ -20,6 +20,8 @@ const FILES = {
     "report-version.css": "text/css; charset=utf-8",
     "report-forever.css": "text/css; charset=utf-8",
     "report.js": "text/javascript; charset=utf-8",
+    // the headline font of the Forever view (OFL, philosopher-OFL.txt); report-forever.css names its hash
+    "philosopher-bold.woff2": "font/woff2",
 };
 
 // name -> { mtimeMs, body, hash }; re-read when the file changed on disk, so a

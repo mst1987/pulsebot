@@ -11,6 +11,15 @@ const LEAD = { isAdmin: false, access: { cla: { read: true, write: true } } };
 const READER = { isAdmin: false, access: { cla: { read: true, write: false } } };
 
 describe("forever/raiderPage", () => {
+    test("a gap in the gear shows the enchant to take", () => {
+        const report = foreverReport();
+        const chest = report.roster[0].armory[1];
+        const page = () => renderForeverRaider(report, 0, {});
+        expect(page()).not.toContain("Empfohlen:");
+        chest.enchant = { status: "missing", enchantId: null, reason: "", better: "1891" };
+        expect(page()).toMatch(/fehlt<\/span><a class="ii" href="[^"]*spell=\d+"[^>]*data-tip="Empfohlen: [^"]+"/);
+    });
+
     test("the head names class, spec, role and fights and sums up the gaps", () => {
         const html = page(0);
         expect(html).toContain("<p class=\"meta\">Krieger, Waffen · Nahkampf · 3 Kämpfe</p>");

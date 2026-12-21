@@ -1,3 +1,5 @@
+const fs = require("fs");
+const path = require("path");
 const { icon, missing, gearIcon } = require("../../../../src/web/report/forever/icons");
 const { withReportVersion } = require("../../../../src/web/report/widgets");
 
@@ -12,10 +14,10 @@ describe("forever/icons", () => {
         expect(html).toContain("inv_flask_red.jpg");
     });
 
-    test("an own tooltip turns the Wowhead tooltip off", () => {
+    test("with an own tooltip there is one box: ours, filled up with Wowhead's text", () => {
         const html = forever(() => icon({ icon: "x", itemId: 5, cls: "sub", tip: "Ersatz", tipSub: "besser: Y" }));
         expect(html).toContain("class=\"ii sub\"");
-        expect(html).toContain("data-disable-wowhead-tooltip=\"true\"");
+        expect(html).toContain("data-tip-wh data-disable-wowhead-tooltip=\"true\"");
         expect(html).toContain("data-tip=\"Ersatz\"");
         expect(html).toContain("data-tip-sub=\"besser: Y\"");
     });
@@ -46,6 +48,21 @@ describe("forever/icons", () => {
         expect(html).toContain("class=\"ii gi q4\"");
         expect(html).toContain("item=28773?ench=2667");
         expect(html).toContain("aria-label=\"Gorehowl\"");
+    });
+
+    test("gearIcon takes a class and our own short text", () => {
+        const html = forever(() => gearIcon({ itemId: 1, itemName: "Helm", quality: 3 }, "gap-bad", [["bad", "Verzauberung fehlt"], ["q3", "Helm"], ["m", ""], ["evil\"", "x"]]));
+        expect(html).toContain("class=\"ii gi q3 gap-bad\"");
+        // empty lines and unknown colours are left out
+        expect(html).toContain("data-tip=\"Verzauberung fehlt\" data-tip-lines=\"[[&quot;bad&quot;,&quot;Verzauberung fehlt&quot;],[&quot;q3&quot;,&quot;Helm&quot;]]\" data-tip-wh");
+        expect(html).toContain("aria-label=\"Helm, Verzauberung fehlt\"");
+    });
+
+    test("the page script and the stylesheet know what the tooltip attributes carry", () => {
+        const read = (name) => fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", "src", "web", "static", name), "utf8");
+        for (const attr of ["data-tip-lines", "data-tip-wh"]) expect(read("report.js")).toContain(`"${attr}"`);
+        const css = read("report-forever.css");
+        for (const tone of ["t", "ok", "mid", "bad", "ench", "m", "q1", "q2", "q3", "q4", "q5"]) expect(css).toContain(`.tl-${tone}`);
     });
 
     test("gearIcon without an enchant id links the bare item; without item nothing", () => {

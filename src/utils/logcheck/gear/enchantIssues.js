@@ -60,11 +60,15 @@ function enchantIssue(table, player, item) {
     return null;
 }
 
-/** The armory's enchant line of one item: {status: na | missing | bad | ok, enchantId, reason}. */
+/**
+ * The armory's enchant line of one item: {status: na | missing | bad | ok, enchantId, reason}, for a
+ * gap with `better`, the id of the enchant to take (left out where that is not one for sure).
+ */
 function armoryEnchant(table, player, item) {
     const r = judge(table, player, item);
-    if (r.status === "missing") return { status: "missing", enchantId: null, reason: "" };
-    if (r.status === "weak") return { status: "bad", enchantId: r.enchantId, reason: betterLabel(table, r.better) };
+    const better = r.better.length ? { better: r.better[0] } : {};
+    if (r.status === "missing") return { status: "missing", enchantId: null, reason: "", ...better };
+    if (r.status === "weak") return { status: "bad", enchantId: r.enchantId, reason: betterLabel(table, r.better), ...better };
     if (r.status === "na") return { status: "na", enchantId: r.enchantId || null, reason: "" };
     return { status: "ok", enchantId: r.enchantId, reason: "" };
 }

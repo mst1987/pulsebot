@@ -12,13 +12,24 @@
 // By hand, because a guide had a gap: head and legs of the rogues, neck and held off hand of
 // some healers, from the guides of specs with the same stats. Left out: enchants from Zul'Gurub
 // and Naxxramas (not open in Forever) as a recommendation, and the steps for levelling.
+//
+// foreverEnchantSources.json (21.12.2026, client 1.60.1.71542): recommended enchant id -> the spell that puts it
+// on ("Enchant Boots - Speed") or the item (arcanum, armour kit, scope), per slot where one id has several.
+// From wago.tools: SpellEffect 53 with the enchant id as EffectMiscValue_0, the item by ItemEffect.
 const forever = require("./foreverEnchants.json");
+const foreverSources = require("./foreverEnchantSources.json");
 
 const TABLES = { forever };
+const SOURCES = { forever: foreverSources };
 
 /** A version's enchant data, null without any: then no enchant is judged. */
 function enchantTable(versionId) {
     return Object.prototype.hasOwnProperty.call(TABLES, String(versionId || "")) ? TABLES[versionId] : null;
 }
 
-module.exports = { enchantTable };
+/** What puts a version's enchants on (utils/gear/enchantCheck.js enchantSource), null without data. */
+function enchantSources(versionId) {
+    return Object.prototype.hasOwnProperty.call(SOURCES, String(versionId || "")) ? SOURCES[versionId] : null;
+}
+
+module.exports = { enchantTable, enchantSources };

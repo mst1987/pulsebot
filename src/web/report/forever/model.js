@@ -6,6 +6,9 @@
 const consTable = require("../../../config/data/foreverConsumables.json");
 const prep = require("../../../config/data/foreverRaidPrep.json");
 const { CLASSES, ROLE_LABELS } = require("../../../config/gameVersions/classes");
+const { enchantTable, enchantSources } = require("../../../config/data/enchants");
+const { enchantInfo, enchantSource } = require("../../../utils/gear/enchantCheck");
+const { SLOT_NAMES } = require("../../../utils/logcheck/gear/enchantIssues");
 const { specInfo } = require("../../../stores/roster/raiderProfileStore");
 
 /** Under this share of the fights a required column is red, under YELLOW it is yellow. */
@@ -35,6 +38,11 @@ function itemOfAura(auraId, name) {
     const aura = consTable.auras[String(auraId)];
     const en = (aura && aura.en) || name || "";
     return ITEM_BY_EN.get(String(en).toLowerCase()) || null;
+}
+
+/** The item's own icon where the prep table has the item, else what the log says. */
+function ownIcon(itemId, fallback) {
+    return (prep.items[itemId] || {}).icon || fallback;
 }
 
 function auraLabel(auraId, name) {
@@ -96,8 +104,11 @@ function consumableCell(c, col, fightIds, picked) {
         .map((u) => {
             const label = auraLabel(u.id, u.name);
             const fights = (u.fights || []).filter(inScope);
+            const itemId = itemOfAura(u.id, u.name);
             return {
-                auraId: u.id, itemId: itemOfAura(u.id, u.name), label, icon: u.icon, fights: fights.length,
+                // every food shares one "Well Fed" aura icon, so the item's own comes first
+                auraId: u.id, itemId, label, icon: ownIcon(itemId, u.icon), fights: fights.length, fightIds: fights,
+                stat: (consTable.auras[String(u.id)] || {}).stat || "",
                 better: wrong.has(label) ? wrong.get(label) : "",
             };
         })
@@ -135,16 +146,39 @@ function weaponCell(c, armory) {
     };
 }
 
-/** The potions the raider drank over the whole report, most first. */
+/**
+ * The potions the raider drank over the whole report, most first. The report stores one
+ * icon per potion group, so two mana potions look alike; the item's own icon tells them apart.
+ */
 function potionCell(p, types) {
     if (!p) return { items: [], total: 0 };
-    const byKey = new Map((types || []).map((t) => [t.key, t]));
+    const byKey = new Map((types || []).map((t) => [t.key, { ...t, icon: ownIcon(t.itemId, t.icon) }]));
     const items = Object.entries(p.byType || {})
         .filter(([, n]) => n > 0)
         .map(([key, n]) => ({ key, count: n, ...(byKey.get(key) || { label: key, icon: "" }) }))
         .sort((a, b) => b.count - a.count);
     return { items, total: Number(p.total) || items.reduce((s, i) => s + i.count, 0) };
 }
+
+/**
+ * The enchant to take on an item with a gap: { label, icon, itemId, spellId, text, now }, null where the report
+ * names none (one from before Dec 2026, or a weapon whose kind is not known).
+ */
+function betterEnchant(item) {
+    const e = (item && item.enchant) || {};
+    const table = enchantTable("forever");
+    const info = e.better ? enchantInfo(table, e.better) : null;
+    if (!info) return null;
+    const src = enchantSource(enchantSources("forever"), e.better, SLOT_NAMES[Number(item.slot)]) || {};
+    const worn = e.enchantId ? enchantInfo(table, e.enchantId) : null;
+    return {
+        label: info.label, icon: info.icon || "trade_engraving", itemId: src.item || 0, spellId: src.spell || 0,
+        text: `${e.status === "missing" ? "Empfohlen" : "Besser"}: ${info.label}`,
+        now: e.status === "missing" ? "Jetzt: keine Verzauberung" : `Jetzt: ${worn ? worn.label : "eine schwächere Verzauberung"}`,
+    };
+}
+
+const GAP_WORD = { noItem: "leer", noEnchant: "fehlt", badEnchant: "schwach" };
 
 /** The gear cell's short text and tone from the raider's gear issues. */
 function gearCell(issues, armory) {
@@ -167,6 +201,11 @@ function gearCell(issues, armory) {
         text: parts.join(" · "), tone, count: list.length,
         // the slots whose item is worn but weak or unenchanted, for the item icons
         slots: [...new Set(list.filter((i) => i.kind !== "noItem").map((i) => Number(i.slot)).filter(Number.isFinite))],
+        // one gap per slot for the grid; the worse one wins
+        gaps: list.filter((i) => i.slot !== null && i.slot !== undefined && Number.isFinite(Number(i.slot)))
+            .sort((a, b) => (b.severity === "high") - (a.severity === "high"))
+            .filter((i, at, all) => all.findIndex((x) => Number(x.slot) === Number(i.slot)) === at)
+            .map((i) => ({ slot: Number(i.slot), slotName: slotName(i.slot), word: GAP_WORD[i.kind] || "Lücke", tone: i.kind === "badEnchant" ? "mid" : "bad", label: i.label })),
         lines: list.map((i) => `${slotName(i.slot)}: ${i.itemName ? `${i.itemName}, ` : ""}${i.label}`),
     };
 }
@@ -226,6 +265,25 @@ function rolesPresent(list) {
     return ROLE_ORDER.filter((r) => have.has(r)).map((r) => ({ key: r, label: ROLE_NAME[r] }));
 }
 
+/** The aura of each prep item by its English name, for the stat of a recommended elixir. */
+const AURA_BY_EN = new Map(Object.values(consTable.auras).filter((a) => a.en).map((a) => [a.en.toLowerCase(), a]));
+
+/**
+ * What the spec's guide recommends (foreverRaidPrep.json): [{ itemId, label, icon, stat }], the best first.
+ * Of the elixirs only those the log can show (their aura and stat are known), so none is called missing by mistake.
+ * @param {string} spec  "Warrior-Protection"
+ * @param {string} kind  flask | food | weapon | elixirs
+ * @param {string} [rank]  best | ok
+ */
+function recommended(spec, kind, rank = "best") {
+    const rule = (prep.specs[spec] || {})[kind];
+    return ((rule && rule[rank]) || [])
+        .map((id) => ({ id, it: prep.items[id] }))
+        .filter(({ it }) => it)
+        .map(({ id, it }) => ({ itemId: Number(id), label: it.de, icon: it.icon, stat: (AURA_BY_EN.get(String(it.en).toLowerCase()) || {}).stat || "" }))
+        .filter((r) => kind !== "elixirs" || r.stat);
+}
+
 /** The best flask and food of the spec's guide, as aura labels. */
 function guideFor(spec) {
     const rule = consTable.specs[spec];
@@ -238,5 +296,5 @@ function guideFor(spec) {
 
 module.exports = {
     RED, YELLOW, COLUMNS, ROLE_NAME, ROLE_ORDER,
-    itemOfAura, auraLabel, classLabel, classColor, roleOf, toneOf, fightList, raiders, rolesPresent, guideFor, gearCell, potionCell,
+    itemOfAura, auraLabel, classLabel, classColor, roleOf, toneOf, fightList, raiders, rolesPresent, betterEnchant, recommended, guideFor, gearCell, potionCell,
 };

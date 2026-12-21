@@ -56,7 +56,7 @@ describe("forever/prepTable", () => {
         const report = foreverReport();
         report.consumables.players.find((p) => p.name === "Armsy").weaponEnchant = 2506;
         const html = withReportVersion(report, () => renderPrepTable(report, raiders(report), null));
-        expect(html).toMatch(/<a class="ii ok" href="[^"]*item=18262[^"]*"[^>]*data-tip="Elementarwetzstein" data-tip-sub="auf Gorehowl" aria-label="Elementarwetzstein">/);
+        expect(html).toMatch(/<a class="ii ok" href="[^"]*item=18262[^"]*"[^>]*data-tip="Elementarwetzstein" data-tip-sub="auf Gorehowl" aria-label="Elementarwetzstein"[^>]*>/);
         expect(html).not.toContain("aria-label=\"Waffe behandelt\"");
     });
 
