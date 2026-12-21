@@ -12,7 +12,7 @@
 //
 // customIds (all `availability:…`, answered by the slash command's module):
 //   availability:a|p|l:<categoryId>   absence, attendance, own entries (availabilityDialog.js)
-//   availability:r:<categoryId>       "My raid"       → myRaidPayload
+//   availability:r:<categoryId>       "My raids"      → the card of /meineraids (commands/profile/meineraids.js)
 //   availability:o:<categoryId>       "Evaluation"    → myReportPayload
 //   availability:b:<categoryId>       "Make a request" → the guild bank modal (utils/signup/guildBankPost.js),
 //                                     only while a guild bank channel is set
@@ -26,19 +26,16 @@ const { tr } = require("../i18n/botText");
 const { linkButton } = require("../discord/buttonEmoji");
 const { buildEmbed } = require("../discord/reply");
 const { panelButtons, plainCategoryName } = require("./availabilityDialog");
-const { emojiText, specEmojiName, uiEmojiName, statusEmojiName } = require("../../services/discord/appEmojis");
+const { emojiText, uiEmojiName } = require("../../services/discord/appEmojis");
 
 // The bot's application emojis (services/discord/appEmojis.js) where it has
-// them — the spec icon before a character, the flat date and status icons —
-// else the unicode sign, so a bot without its emojis still reads fine.
+// them (the flat date icon), else the unicode sign, so a bot without its emojis still reads fine.
 const DATE_ICON = (emojis) => emojiText(emojis, uiEmojiName("date"), "📅");
 
 const COLOR_PANEL = 0x1ea1f1;
 const COLOR_PERSONAL = 0x5865f2;
 /** Link buttons per category: one action row. */
 const MAX_LINKS = 5;
-// Discord's longest button label
-const BUTTON_LABEL_MAX = 80;
 
 const id = (action, categoryId = "") => `availability:${action}:${categoryId}`;
 const text = (content) => new TextDisplayBuilder().setContent(content);
@@ -63,7 +60,7 @@ const TEXT_MAX = 3900;
  * A shared hub's next raid per category in one text — one TextDisplay however
  * many categories, so the message stays far below Discord's 40 components:
  * `**Category** · <date> <time> · <relative> · n signed up`, or that none is planned.
- * `any` = at least one raid, so "My raid" has something to show.
+ * `any` = at least one raid, so "My raids" has something to show.
  * @param {{ categoryName: string, startTime: number, attending: number }[]} rows
  */
 function nextRaidLines(rows, lang, emojis) {
@@ -86,13 +83,13 @@ function nextRaidLines(rows, lang, emojis) {
 
 /**
  * The "Next raid" section: a shared hub's line per category or the one
- * category's next raid. Returns whether it carries the personal "My raid" button.
+ * category's next raid. Returns whether it carries the personal "My raids" button.
  */
 function addNextRaid(c, { shared, owner, nextRaid, nextRaids, lang, emojis }) {
-    const myRaid = () => new ButtonBuilder().setCustomId(id("r", owner)).setLabel(tr(lang, "My raid")).setStyle(ButtonStyle.Primary);
+    const myRaids = () => new ButtonBuilder().setCustomId(id("r", owner)).setLabel(tr(lang, "My raids")).setStyle(ButtonStyle.Primary);
     if (shared) {
         const block = nextRaidLines(nextRaids || [], lang, emojis);
-        if (block.any) c.addSectionComponents(section(block.content, myRaid()));
+        if (block.any) c.addSectionComponents(section(block.content, myRaids()));
         else c.addTextDisplayComponents(text(block.content));
         return block.any;
     }
@@ -103,7 +100,7 @@ function addNextRaid(c, { shared, owner, nextRaid, nextRaids, lang, emojis }) {
     }
     const head = `${DATE_ICON(emojis)} **${tr(lang, "Next raid")}** · ${shortWhen(start)}`;
     const sub = `-# <t:${start}:R> · ${tr(lang, "{count} signed up", { count: Math.max(0, Number(nextRaid.attending) || 0) })}`;
-    c.addSectionComponents(section(`${head}\n${sub}`, myRaid()));
+    c.addSectionComponents(section(`${head}\n${sub}`, myRaids()));
     return true;
 }
 
@@ -119,7 +116,7 @@ function addNextRaid(c, { shared, owner, nextRaid, nextRaids, lang, emojis }) {
  * @param {boolean} [o.guildBank] whether the guild bank area shows (a guild bank channel is set)
  * @param {object} [o.features] the sections switched on/off (availabilityStore.getFeatures); a missing key = on.
  *   A section that is off is left out with its divider; with no section left a short line says so. The footer
- *   about personal answers shows only while a section with such an answer (My raid, entries, evaluation, bank) does.
+ *   about personal answers shows only while a section with such an answer (My raids, entries, evaluation, bank) does.
  * @param {string} [o.ref] a shared hub's id (raidHubStore.js): its buttons carry it instead of the category
  * @param {string} [o.hubName] a shared hub's name: the heading "Raid hub · <name>", no per-category line
  * @param {{ categoryName: string, startTime: number, attending: number }[] | null} [o.nextRaids] a shared hub's
@@ -198,58 +195,6 @@ function organizerPayload({
     return { flags: MessageFlags.IsComponentsV2, components: [c.toJSON()], embeds: [] };
 }
 
-// What a raider's own signup says, by status (utils/attendance.js' statuses).
-const SIGNUP_LINE = {
-    signed: "You are signed up as **{character}** · {spec}.",
-    late: "You are signed up as **{character}** · {spec}, but coming late.",
-    tentative: "You are tentatively signed up as **{character}** · {spec}.",
-    bench: "You are on the bench with **{character}** · {spec}.",
-};
-
-/**
- * "My raid": the category's next raid, the reader's own signup and the way to
- * it — the signup message and, once published, the raid plan.
- * @param {object} o
- * @param {{ title?: string, startTime: number } | null} o.event
- * @param {{ status: string, character?: string } | null} [o.signup]
- * @param {string} [o.specText] the signup's spec in the reader's language
- * @param {string} [o.specKey] the signup's spec key ("Mage-Arcane"), for its icon
- * @param {string} [o.signupUrl] the signup message, "" when it is gone
- * @param {string} [o.planUrl] the published raid plan, "" without one
- * @param {string} [o.categoryName]
- * @param {string} [o.lang]
- * @param {object} [o.emojis] the bot's application emojis by name
- * @param {string} [o.tag] names the raid in the buttons too, for an answer with several raids (a shared hub)
- */
-function myRaidPayload({ event, signup = null, specText = "", specKey = "", signupUrl = "", planUrl = "", categoryName = "", lang = "de", emojis = {}, tag = "" } = {}) {
-    const category = plainCategoryName(categoryName);
-    if (!event) {
-        return { embeds: [buildEmbed({ title: tr(lang, "Next raid"), description: tr(lang, "No raid planned yet."), color: COLOR_PERSONAL })], components: [] };
-    }
-    const start = Math.floor(Number(event.startTime) || 0);
-    let status;
-    if (!signup) status = tr(lang, "You are not signed up yet.");
-    else if (signup.status === "absence") status = tr(lang, "You signed off from this raid.");
-    else {
-        // the spec icon before the name, like the signup message draws it
-        const character = [emojiText(emojis, specEmojiName(specKey)), signup.character || "?"].filter(Boolean).join(" ");
-        status = tr(lang, SIGNUP_LINE[signup.status] || SIGNUP_LINE.signed, { character, spec: specText || "?" });
-    }
-    const statusIcon = signup ? emojiText(emojis, statusEmojiName(signup.status)) : "";
-    if (statusIcon) status = `${statusIcon} ${status}`;
-    const title = [event.title, category].filter(Boolean).join(" · ") || tr(lang, "Next raid");
-    // several raids in one answer (a shared hub): each button says whose raid it opens
-    const named = (label) => (tag ? `${label} · ${plainCategoryName(tag)}`.slice(0, BUTTON_LABEL_MAX) : label);
-    const buttons = [
-        signupUrl ? linkButton(named(signup ? tr(lang, "To the signup") : tr(lang, "Sign up")), signupUrl) : null,
-        planUrl ? linkButton(named(tr(lang, "Raid plan")), planUrl) : null,
-    ].filter(Boolean);
-    return {
-        embeds: [buildEmbed({ title, description: `${DATE_ICON(emojis)} ${shortWhen(start)} · <t:${start}:R>\n\n${status}`, color: COLOR_PERSONAL })],
-        components: buttons.length ? [new ActionRowBuilder().addComponents(buttons)] : [],
-    };
-}
-
 /**
  * "Evaluation": the newest evaluation one of the reader's characters is in,
  * with the way to their own page of it, and to their profile.
@@ -282,4 +227,4 @@ function payloadHash(payload) {
     return crypto.createHash("sha1").update(JSON.stringify({ embeds: payload.embeds, components: payload.components })).digest("hex").slice(0, 16);
 }
 
-module.exports = { organizerPayload, myRaidPayload, myReportPayload, payloadHash, MAX_LINKS };
+module.exports = { organizerPayload, myReportPayload, payloadHash, MAX_LINKS };

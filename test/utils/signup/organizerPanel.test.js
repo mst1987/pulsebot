@@ -1,6 +1,6 @@
 // Der Raider-Organizer (src/utils/signup/organizerPanel.js): das Panel einer Raid-Kategorie
-// als Components-V2-Nachricht und die persönlichen Antworten "Mein Raid" und "Auswertung".
-const { organizerPayload, myRaidPayload, myReportPayload, MAX_LINKS } = require("../../../src/utils/signup/organizerPanel");
+// als Components-V2-Nachricht und die persönliche Antwort "Auswertung".
+const { organizerPayload, myReportPayload, MAX_LINKS } = require("../../../src/utils/signup/organizerPanel");
 
 const V2_FLAG = 32768;
 const START = 1900000000;
@@ -41,21 +41,21 @@ describe("organizerPayload", () => {
         expect(texts(payload)[0]).toBe("## Raid hub · TBC Montag\n-# Everything for your TBC Montag raids in one place");
         expect(texts(payload).join("\n")).toContain("**Next raid**");
         expect(texts(payload).join("\n")).toContain("Personal answers are only visible to you");
-        expect(buttons(payload).map((b) => b.label)).toEqual(["My raid", "Mark absent", "Mark attending", "My entries", "Evaluation"]);
+        expect(buttons(payload).map((b) => b.label)).toEqual(["My raids", "Mark absent", "Mark attending", "My entries", "Evaluation"]);
     });
 
     it("trägt die fünf Knöpfe in der Reihenfolge, in der sie im Panel stehen (r, a, p, l, o)", () => {
         const ids = customIds(organizerPayload(base));
         // the section's button comes first (the next raid sits above the absence row)
         expect(ids).toEqual(["availability:r:cat1", "availability:a:cat1", "availability:p:cat1", "availability:l:cat1", "availability:o:cat1"]);
-        expect(buttons(organizerPayload(base)).map((b) => b.label)).toEqual(["Mein Raid", "Abwesend eintragen", "Dabei eintragen", "Meine Einträge", "Auswertung"]);
+        expect(buttons(organizerPayload(base)).map((b) => b.label)).toEqual(["Meine Raids", "Abwesend eintragen", "Dabei eintragen", "Meine Einträge", "Auswertung"]);
     });
 
     it("zeigt den nächsten Raid mit Discord-Zeitstempeln und der Zahl der Anmeldungen", () => {
         const payload = organizerPayload(base);
         const section = all(payload).find((c) => c.type === 9);
         expect(section.components[0].content).toBe(`📅 **Nächster Raid** · <t:${START}:d> <t:${START}:t>\n-# <t:${START}:R> · 18 angemeldet`);
-        expect(section.accessory).toMatchObject({ type: 2, style: 1, custom_id: "availability:r:cat1", label: "Mein Raid" });
+        expect(section.accessory).toMatchObject({ type: 2, style: 1, custom_id: "availability:r:cat1", label: "Meine Raids" });
     });
 
     it("nimmt das Datums-Icon des Bots statt 📅, wenn es hochgeladen ist", () => {
@@ -188,7 +188,7 @@ describe("organizerPayload", () => {
             expect(links.join("\n")).toContain("**Links**");
             expect(links).not.toContain(FOOTER);
             expect(links).not.toContain(NOTHING);
-            // the next raid without a raid has no "My raid" button, so nothing personal either
+            // the next raid without a raid has no "My raids" button, so nothing personal either
             const noRaid = texts(organizerPayload({ ...full, nextRaid: null, features: { ...onlyLinks, nextRaid: true, links: false } }));
             expect(noRaid).not.toContain(FOOTER);
             for (const key of ["attendance", "evaluation", "guildBank"]) {
@@ -233,7 +233,7 @@ describe("organizerPayload einer gemeinsamen Raid-Zentrale", () => {
         expect(ids).toEqual(["r", "a", "p", "l", "o", "b"].map((a) => `availability:${a}:${REF}`));
     });
 
-    it("ohne geplanten Raid fehlt Mein Raid", () => {
+    it("ohne geplanten Raid fehlt Meine Raids", () => {
         const payload = organizerPayload({ ...hub, nextRaids: [{ categoryName: "Kara", startTime: 0 }] });
         expect(customIds(payload)).not.toContain(`availability:r:${REF}`);
         expect(texts(organizerPayload({ ...hub, nextRaids: [] }))).toContain("📅 **Nächster Raid**\n-# Noch kein Raid geplant.");
@@ -263,91 +263,6 @@ describe("organizerPayload einer gemeinsamen Raid-Zentrale", () => {
     it("hält sich an die abgeschalteten Bereiche", () => {
         const payload = organizerPayload({ ...hub, features: { nextRaid: false, guildBank: false } });
         expect(customIds(payload)).toEqual(["a", "p", "l", "o"].map((a) => `availability:${a}:${REF}`));
-    });
-});
-
-describe("myRaidPayload", () => {
-    const event = { title: "Karazhan", startTime: START };
-    const urls = { signupUrl: "https://discord.example/m", planUrl: "https://eh.example/p/abc" };
-    const description = (payload) => embedOf(payload).description;
-
-    it("nennt Titel mit Kategorie, Zeit und die Anmeldung", () => {
-        const payload = myRaidPayload({ event, signup: { status: "signed", character: "Zibbo" }, specText: "Heilig", categoryName: "╭・ TBC Montag" });
-        expect(embedOf(payload).title).toBe("Karazhan · TBC Montag");
-        expect(description(payload)).toBe(`📅 <t:${START}:d> <t:${START}:t> · <t:${START}:R>\n\nDu bist als **Zibbo** · Heilig angemeldet.`);
-        expect(payload.components).toEqual([]);
-    });
-
-    // Several raids in one answer (a shared hub): each button names its raid, cut to Discord's 80.
-    it("nennt den Raid im Knopf, wenn ein tag gesetzt ist, höchstens 80 Zeichen", () => {
-        const labelsOf = (payload) => payload.components[0].components.map((c) => c.data.label);
-        expect(labelsOf(myRaidPayload({ event, ...urls, lang: "en" }))).toEqual(["Sign up", "Raid plan"]);
-        expect(labelsOf(myRaidPayload({ event, ...urls, lang: "en", tag: "╭・ TBC Montag" }))).toEqual(["Sign up · TBC Montag", "Raid plan · TBC Montag"]);
-        const long = labelsOf(myRaidPayload({ event, ...urls, lang: "en", tag: "x".repeat(120) }));
-        expect(long.every((l) => l.length === 80)).toBe(true);
-    });
-
-    // The bot's own icons where it has them: spec icon before the name, status and date icons.
-    it("zeigt Spec-, Status- und Datums-Icon des Bots, wenn es sie gibt", () => {
-        const emojis = {
-            eh_mage_arcane: { id: "1", name: "eh_mage_arcane" },
-            eh_ui_signed: { id: "2", name: "eh_ui_signed" },
-            eh_ui_date: { id: "3", name: "eh_ui_date" },
-        };
-        const payload = myRaidPayload({ event, signup: { status: "signed", character: "Devire" }, specText: "Arkan", specKey: "Mage-Arcane", emojis });
-        expect(description(payload)).toBe(`<:eh_ui_date:3> <t:${START}:d> <t:${START}:t> · <t:${START}:R>\n\n<:eh_ui_signed:2> Du bist als **<:eh_mage_arcane:1> Devire** · Arkan angemeldet.`);
-        // an unknown spec or a missing emoji: just the name, no gap
-        const plain = myRaidPayload({ event, signup: { status: "signed", character: "Devire" }, specText: "Arkan", specKey: "Mage-Fire", emojis: {} });
-        expect(description(plain)).toContain("Du bist als **Devire** · Arkan angemeldet.");
-        // no signup: no status icon
-        expect(description(myRaidPayload({ event, emojis })).split("\n\n")[1]).toBe("Du bist noch nicht angemeldet.");
-    });
-
-    it.each([
-        ["signed", "Du bist als **Zibbo** · Heilig angemeldet."],
-        ["late", "Du bist als **Zibbo** · Heilig angemeldet, kommst aber später."],
-        ["tentative", "Du bist als **Zibbo** · Heilig vorläufig angemeldet."],
-        ["bench", "Du stehst mit **Zibbo** · Heilig auf der Ersatzbank."],
-    ])("sagt den Status %s", (status, line) => {
-        const payload = myRaidPayload({ event, signup: { status, character: "Zibbo" }, specText: "Heilig" });
-        expect(description(payload).split("\n\n")[1]).toBe(line);
-    });
-
-    it("sagt eine Abmeldung und eine fehlende Anmeldung", () => {
-        expect(description(myRaidPayload({ event, signup: { status: "absence" } }))).toContain("Du hast dich für diesen Raid abgemeldet.");
-        expect(description(myRaidPayload({ event, signup: null }))).toContain("Du bist noch nicht angemeldet.");
-    });
-
-    it("nimmt einen unbekannten Status wie Dabei und füllt fehlende Angaben mit ?", () => {
-        expect(description(myRaidPayload({ event, signup: { status: "weird" } }))).toContain("**?** · ?");
-    });
-
-    it("spricht Englisch", () => {
-        const payload = myRaidPayload({ event, signup: null, signupUrl: urls.signupUrl, lang: "en" });
-        expect(description(payload)).toContain("You are not signed up yet.");
-        expect(rowButtons(payload).map((b) => b.label)).toEqual(["Sign up"]);
-    });
-
-    it("hat Anmelden bzw. Zur Anmeldung und den Raidplan als Link-Knöpfe, je nach Adresse", () => {
-        const none = rowButtons(myRaidPayload({ event, signup: null, ...urls }));
-        expect(none.map((b) => [b.label, b.url, b.style])).toEqual([["Anmelden", urls.signupUrl, 5], ["Raidplan", urls.planUrl, 5]]);
-        const signedUp = rowButtons(myRaidPayload({ event, signup: { status: "signed", character: "Z" }, ...urls }));
-        expect(signedUp.map((b) => b.label)).toEqual(["Zur Anmeldung", "Raidplan"]);
-        expect(rowButtons(myRaidPayload({ event, signup: null, signupUrl: urls.signupUrl })).map((b) => b.label)).toEqual(["Anmelden"]);
-        expect(rowButtons(myRaidPayload({ event, signup: null, planUrl: urls.planUrl })).map((b) => b.label)).toEqual(["Raidplan"]);
-        expect(myRaidPayload({ event, signup: null }).components).toEqual([]);
-    });
-
-    it("ohne Raid: ein Satz und keine Knöpfe", () => {
-        const payload = myRaidPayload({ event: null, ...urls });
-        expect(embedOf(payload)).toMatchObject({ title: "Nächster Raid", description: "Noch kein Raid geplant." });
-        expect(payload.components).toEqual([]);
-        expect(embedOf(myRaidPayload({ lang: "en" }))).toMatchObject({ title: "Next raid", description: "No raid planned yet." });
-    });
-
-    it("nimmt ohne Titel nur die Kategorie, ohne beides den Standardtitel", () => {
-        expect(embedOf(myRaidPayload({ event: { startTime: START }, categoryName: "Raids" })).title).toBe("Raids");
-        expect(embedOf(myRaidPayload({ event: { startTime: START } })).title).toBe("Nächster Raid");
     });
 });
 

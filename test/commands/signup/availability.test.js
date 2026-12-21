@@ -36,7 +36,6 @@ const { examplesOf } = require("../../../src/config/gameVersions");
 const { mainVersionFor } = require("../../../src/services/versions/mainVersion");
 const { mockInteraction } = require("../../helpers/mockInteraction");
 const { tempStoreFile } = require("../../helpers/tempStore");
-const linkCheck = require("../../../src/services/discord/linkCheck");
 
 const ANNA = "200000000000000001";
 const DAY = 86400;
@@ -351,45 +350,20 @@ describe("Meine Einträge", () => {
     });
 });
 
-describe("Raider-Organizer: Mein Raid und Auswertung", () => {
+describe("Raider-Organizer: Meine Raids und Auswertung", () => {
     const embedOf = (payload) => payload.embeds[0].data || payload.embeds[0];
     const buttonsOf = (payload) => payload.components.flatMap((r) => r.toJSON().components);
 
-    it("Mein Raid nennt den nächsten Raid der Kategorie und die eigene Anmeldung, nur für den Raider", async () => {
-        mocks.signups.set(`eh-a/${ANNA}`, { userId: ANNA, status: "tentative", character: "Zibbo", spec: "Priest-Holy" });
-        const i = click("availability:r:cat1");
+    // the card itself has its own suite (test/commands/profile/meineraids.test.js)
+    it("Meine Raids öffnet die Karte von /meineraids mit allen Raids und den Filter-Knöpfen, nur für den Raider", async () => {
+        const i = click("availability:r:cat1", HERE);
         await command.execute(i);
-        const payload = replyPayload(i);
-        expect(payload.flags & MessageFlags.Ephemeral).toBe(MessageFlags.Ephemeral);
-        expect(embedOf(payload).title).toBe("Raid eh-a");
-        expect(embedOf(payload).description).toContain("You are tentatively signed up as **Zibbo** · Holy.");
-        expect(i.showModal).not.toHaveBeenCalled();
-    });
-
-    it("Mein Raid sagt, wenn der Raider nicht angemeldet ist, und wählt den früheren Raid der Kategorie", async () => {
-        const i = click("availability:r:cat1");
-        await command.execute(i);
-        expect(embedOf(replyPayload(i)).title).toBe("Raid eh-a");
-        expect(embedOf(replyPayload(i)).description).toContain("You are not signed up yet.");
-        const other = click("availability:r:cat2");
-        await command.execute(other);
-        expect(embedOf(replyPayload(other)).title).toBe("Raid eh-c");
-    });
-
-    it("Mein Raid ohne Raid in der Kategorie sagt es und trägt keine Knöpfe", async () => {
-        const i = click("availability:r:cat9");
-        await command.execute(i);
-        const payload = replyPayload(i);
-        expect(payload.flags & MessageFlags.Ephemeral).toBe(MessageFlags.Ephemeral);
-        expect(embedOf(payload)).toMatchObject({ title: "Next raid", description: "No raid planned yet." });
-        expect(payload.components).toEqual([]);
-    });
-
-    it("Mein Raid spricht Deutsch, wenn der Server Deutsch spricht", async () => {
-        mocks.access.config = {};
-        const i = click("availability:r:cat1");
-        await command.execute(i);
-        expect(embedOf(replyPayload(i)).description).toContain("Du bist noch nicht angemeldet.");
+        expect(i.deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
+        expect(i.reply).not.toHaveBeenCalled();
+        const payload = i.editReply.mock.calls[0][0];
+        expect(isCardPayload(payload)).toBe(true);
+        expect(cardText(payload)).toContain("## Your raids");
+        expect(componentIds(payload).filter((id) => id.startsWith("meineraids:"))).toEqual(["meineraids:f:all", "meineraids:f:signedUp", "meineraids:f:inSetup"]);
     });
 
     it("Auswertung zeigt die neueste Auswertung mit eigenem Charakter und die Knöpfe", async () => {
@@ -585,7 +559,6 @@ describe("Gemeinsame Raid-Zentrale (availability:<x>:h<12 hex>)", () => {
     const RAID_A = "300000000000000001";
     const RAID_B = "300000000000000002";
     const NOT_HERE = "This raid hub is not available on this server.";
-    const embedTitles = (payload) => payload.embeds.map((e) => (e.data || e).title);
     let hub;
     beforeAll(() => hubStore.useFile(tempStoreFile("eh-cmd-availability-hubs.json")));
     afterAll(() => hubStore.useFile(null));
@@ -640,24 +613,10 @@ describe("Gemeinsame Raid-Zentrale (availability:<x>:h<12 hex>)", () => {
         expect(answerOf(replyPayload(i)).text).toContain("Diese Raid-Zentrale gibt es auf diesem Server nicht.");
     });
 
-    it("Mein Raid zeigt den nächsten Raid jeder Kategorie, der früheste zuerst", async () => {
-        mocks.signups.set(`eh-h2/${ANNA}`, { userId: ANNA, status: "tentative", character: "Zibbo", spec: "Priest-Holy" });
+    it("Meine Raids öffnet auch an der gemeinsamen Zentrale die Karte von /meineraids", async () => {
         const i = click(`availability:r:${hub.id}`, HERE);
         await command.execute(i);
-        const payload = replyPayload(i);
-        expect(payload.flags & MessageFlags.Ephemeral).toBe(MessageFlags.Ephemeral);
-        expect(embedTitles(payload)).toEqual(["Raid eh-h1", "Raid eh-h2"]);
-        expect((payload.embeds[0].data || payload.embeds[0]).description).toContain("You are not signed up yet.");
-        expect((payload.embeds[1].data || payload.embeds[1]).description).toContain("**Zibbo**");
-    });
-
-    it("Mein Raid ohne Raid sagt es", async () => {
-        mocks.events.delete("eh-h1");
-        mocks.events.delete("eh-h2");
-        const i = click(`availability:r:${hub.id}`, HERE);
-        await command.execute(i);
-        expect(embedTitles(replyPayload(i))).toEqual(["Next raid"]);
-        expect(replyPayload(i).components).toEqual([]);
+        expect(cardText(i.editReply.mock.calls[0][0])).toContain("## Your raids");
     });
 
     it("folgt den Schaltern der Zentrale, nicht denen einer Kategorie", async () => {
@@ -687,19 +646,6 @@ describe("Gemeinsame Raid-Zentrale (availability:<x>:h<12 hex>)", () => {
         await command.execute(sent);
         expect(answerOf(sent.editReply.mock.calls[0][0]).title).toContain("Request sent");
         expect(bankStore.listRequests()).toEqual([expect.objectContaining({ userId: ANNA, categoryId: "", amount: 2 })]);
-    });
-
-    it("Mein Raid macht den Anmelde-Knopf je Raid eindeutig", async () => {
-        const link = jest.spyOn(linkCheck, "eventLink").mockImplementation((e) => `https://discord.com/channels/g1/${e.id}`);
-        try {
-            const i = click(`availability:r:${hub.id}`, HERE);
-            await command.execute(i);
-            const labels = replyPayload(i).components.flatMap((row) => row.components.map((c) => c.data.label)).filter(Boolean);
-            const signUps = labels.filter((l) => l.startsWith("Sign up"));
-            expect(signUps).toEqual(["Sign up · Raid eh-h1", "Sign up · Raid eh-h2"]);
-        } finally {
-            link.mockRestore();
-        }
     });
 
     it("hat bei gemischten Spielversionen keine Gildenbank: ein alter Knopf bekommt eine Absage", async () => {

@@ -35,11 +35,6 @@ function nextRaidSummary(categoryId, opts = {}) {
     return { startTime: Number(event.startTime), attending: accountCount(signupStore.listSignups(event.id)) };
 }
 
-/** A raider's signup to an event, or null. */
-function signupOf(eventId, userId) {
-    return signupStore.getSignup(eventId, userId);
-}
-
 /**
  * The newest evaluation one of a raider's profile characters is in:
  * `{ id, title, generatedAt, character, idx }` (`idx` = their place in the
@@ -74,4 +69,4 @@ function latestReportFor(userId, { maxReports = MAX_REPORTS, config } = {}) {
     return null;
 }
 
-module.exports = { nextRaid, nextRaidSummary, signupOf, latestReportFor, MAX_REPORTS };
+module.exports = { nextRaid, nextRaidSummary, latestReportFor, MAX_REPORTS };

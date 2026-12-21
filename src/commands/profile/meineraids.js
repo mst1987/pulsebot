@@ -4,6 +4,8 @@
 // one button on its right, below them one line with the cancelled, signed off and not placed raids, at the foot the
 // web link and the versions and servers it covers. The option `filter` (alle / angemeldet / setup) narrows the list,
 // its counts and the line below to the raids the member signed up for or stands in the setup of; the header names it.
+// The three buttons under the header switch the same filter in place (meineraids:f:<filter>, a filter of
+// MY_RAIDS_FILTERS). "My raids" of the raid hub (availability:r:<…>, commands/signup/availability.js) opens this card.
 //
 // The button of a raid:
 //   Raidplan            a link to the published raid plan (/p/<token>)
@@ -13,8 +15,8 @@
 //
 // Discord allows 40 components and 4000 characters in one message: the raids that do not fit end in "und n weitere"
 // and the web link.
-const { ButtonBuilder, ButtonStyle, SlashCommandBuilder, MessageFlags } = require("discord.js");
-const { loadMyRaids } = require("../../services/signups/myRaids");
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, SlashCommandBuilder, MessageFlags } = require("discord.js");
+const { loadMyRaids, normalizeFilter, MY_RAIDS_FILTERS } = require("../../services/signups/myRaids");
 const { getConfig } = require("../../stores/settings/settingsStore");
 const profiles = require("../../stores/roster/raiderProfileStore");
 const { SIGNUP_BUTTON_PREFIX } = require("../../services/events/eventMessage");
@@ -111,11 +113,20 @@ function othersLine(others, lang) {
 
 // The option `filter` (value → service filter of MY_RAIDS_FILTERS) and what the header adds for it, in English for tr().
 const FILTER_OF_CHOICE = { alle: "all", angemeldet: "signedUp", setup: "inSetup" };
+const FILTER_LABEL = { all: "All", signedUp: "Signed up", inSetup: "In the setup" };
 const FILTER_TITLE = { signedUp: "only signed up", inSetup: "only in the setup" };
 const FILTER_EMPTY = {
     signedUp: "No coming raids you are signed up for.",
     inSetup: "No coming raids in which you stand in the setup.",
 };
+
+/** The filter as buttons, the one in use highlighted (clicking it again reloads the list). */
+function filterRow(filter, lang) {
+    return new ActionRowBuilder().addComponents(MY_RAIDS_FILTERS.map((f) => new ButtonBuilder()
+        .setCustomId(`${NAME}:f:${f}`)
+        .setLabel(tr(lang, FILTER_LABEL[f]))
+        .setStyle(f === filter ? ButtonStyle.Primary : ButtonStyle.Secondary)));
+}
 
 function headLine(result, lang) {
     const { mine, inSetup, noAnswer } = result.counts;
@@ -147,7 +158,7 @@ function view(result, { lang = "de", emojis = {}, filter = "all" } = {}) {
     const spread = { servers: result.servers.length, versions: result.versions.length };
     const build = (shown) => {
         const rest = result.raids.length - shown;
-        const parts = [];
+        const parts = [filterRow(filter, lang)];
         for (const raid of result.raids.slice(0, shown)) parts.push("---", raidSection(raid, lang, emojis, spread));
         const tail = [rest > 0 ? `-# ${tr(lang, "and {n} more", { n: rest })}` : "", othersLine(result.others, lang)].filter(Boolean).join("\n");
         if (tail) parts.push("---", tail);
@@ -158,7 +169,7 @@ function view(result, { lang = "de", emojis = {}, filter = "all" } = {}) {
         const note = footLine(result, lang);
         // the text card() would write before cutting: "## title\ntext", every section and the tail, "-# note"
         const raw = `## ${title}\n${text}`.length + (note ? `-# ${note}`.length : 0)
-            + parts.reduce((n, p) => n + (p === "---" ? 0 : (typeof p === "string" ? p : p.section).length), 0);
+            + parts.reduce((n, p) => n + (p === "---" ? 0 : (typeof p === "string" ? p : p.section || "").length), 0);
         return { raw, payload: card({ title, text, parts, buttons: [profile], note, ephemeral: true }) };
     };
     for (let shown = result.raids.length; shown > 0; shown -= 1) {
@@ -166,6 +177,22 @@ function view(result, { lang = "de", emojis = {}, filter = "all" } = {}) {
         if (countComponents(payload.components) <= MAX_COMPONENTS && raw <= CARD_TEXT_LIMIT) return payload;
     }
     return build(0).payload;
+}
+
+/** Load the list and put the card into the (already acknowledged) answer. */
+async function showMyRaids(interaction, filter) {
+    const lang = langOfInteraction(interaction);
+    // never throws: without the application's emojis the card simply has no icons
+    const emojis = interaction.client ? await loadAppEmojis(interaction.client) : appEmojiMap();
+    // the rule of each filter is the service's (myRaids.matchesFilter), the same as the web's chips
+    const result = await loadMyRaids(interaction.user.id, { config: getConfig(), filter });
+    return interaction.editReply(view(result, { lang, emojis, filter }));
+}
+
+/** The card as a new answer only the member sees: the slash command and the raid hub's "My raids". */
+async function openMyRaids(interaction, filter = "all") {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    return showMyRaids(interaction, filter);
 }
 
 module.exports = {
@@ -189,14 +216,13 @@ module.exports = {
                 { name: "In the setup", name_localizations: { de: "Im Setup" }, value: "setup" },
             )),
     view,
+    openMyRaids,
     async execute(interaction) {
-        const lang = langOfInteraction(interaction);
-        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-        // never throws: without the application's emojis the card simply has no icons
-        const emojis = interaction.client ? await loadAppEmojis(interaction.client) : appEmojiMap();
-        // the rule of each filter is the service's (myRaids.matchesFilter), the same as the web's chips
-        const filter = FILTER_OF_CHOICE[str(interaction.options && interaction.options.getString("filter"))] || "all";
-        const result = await loadMyRaids(interaction.user.id, { config: getConfig(), filter });
-        return interaction.editReply(view(result, { lang, emojis, filter }));
+        // a filter button of the card: the same message with the other list
+        if (interaction.customId) {
+            await interaction.deferUpdate();
+            return showMyRaids(interaction, normalizeFilter(str(interaction.customId).split(":")[2]));
+        }
+        return openMyRaids(interaction, FILTER_OF_CHOICE[str(interaction.options && interaction.options.getString("filter"))]);
     },
 };

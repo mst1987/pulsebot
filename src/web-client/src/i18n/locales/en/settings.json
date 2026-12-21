@@ -1168,7 +1168,7 @@
         },
         "hubFeatureTip": {
             "raid": {
-                "nextRaid": "The category's next raid with the \"My raid\" button.",
+                "nextRaid": "The category's next raid with the \"My raids\" button.",
                 "attendance": "Mark absent and attending, my entries.",
                 "evaluation": "\"Evaluation\" button with the raider's latest raid.",
                 "guildBank": "Guild bank button – only shown with a guild bank channel.",

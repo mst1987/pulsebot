@@ -14,7 +14,7 @@
 //   availability:<token>:d|w         the picker's filter: weekdays, raid leaders and series (availabilityFilter.js)
 //
 // The picker and every answer that replaces it are cards (Components V2) - a V2 message never turns back into an embed.
-//   availability:r:<categoryId>      the organizer's "My raid": the category's next raid and the own signup
+//   availability:r:<categoryId>      the organizer's "My raids": the card of /meineraids with its filter buttons
 //   availability:o:<categoryId>      the organizer's "Evaluation": the newest evaluation with an own character
 //   availability:b:<categoryId>      the organizer's guild bank: "Make a request" → with stock data the pick card
 //                                    (utils/signup/guildBankPick.js), else the free-text modal availability:mb
@@ -24,8 +24,8 @@
 //                                    what is not free goes on the item's waiting list (#775)
 //
 // Every <categoryId> above may also be a shared raid hub's id (h<12 hex>, stores/events/raidHubStore.js):
-// then the hub must exist on the clicked server, attendance counts for all its categories, "My raid"
-// shows the next raid of each, and the guild bank requests carry no category.
+// then the hub must exist on the clicked server, attendance counts for all its categories, and the
+// guild bank requests carry no category. "My raids" always lists every server's raids, like /meineraids.
 const { MessageFlags, SlashCommandBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
 const profiles = require("../../stores/roster/raiderProfileStore");
 const settingsStore = require("../../stores/settings/settingsStore");
@@ -42,13 +42,12 @@ const { categoryContext, displayServerOf } = require("../../services/categories/
 const { scopeOf } = require("../../services/signups/availabilityScope");
 const { filterOf } = require("../../services/signups/availabilityFilter");
 const { filterOptions, loadFilterOptions, filterText } = require("../../services/signups/availabilityFilterOptions");
-const { specLabel } = require("../../utils/i18n/botText");
-const { myRaidPayload, myReportPayload } = require("../../utils/signup/organizerPanel");
-const { appEmojiMap } = require("../../services/discord/appEmojis");
+const { myReportPayload } = require("../../utils/signup/organizerPanel");
 const { mainVersionFor, visibleVersions } = require("../../services/versions/mainVersion");
 const { langOfInteraction } = require("../../services/discord/botLanguage");
 const { parseDayRange } = require("../../utils/time");
 const { tr, serviceText } = require("../../utils/i18n/botText");
+const { openMyRaids } = require("../profile/meineraids");
 const { answerPayload, answerUpdate } = require("../../utils/signup/signupReply");
 const { publicBaseUrl } = require("../../utils/publicUrl");
 const {
@@ -329,44 +328,6 @@ async function onGuildBankItemModal(interaction, categoryId, config, lang) {
     return interaction.editReply(answerPayload(parts.join("\n\n"), { lang }));
 }
 
-/**
- * "My raid" of a shared hub: the next raid of each of its categories (soonest first),
- * as many as one answer carries (10 embeds, 5 rows of buttons).
- */
-function hubRaids(userId, ref, config, lang) {
-    const withRaid = hubCats(ref, config)
-        .map((categoryId) => ({ categoryId, event: organizer.nextRaid(categoryId) }))
-        .filter((r) => r.event)
-        .sort((a, b) => (Number(a.event.startTime) || 0) - (Number(b.event.startTime) || 0))
-        .slice(0, 5);
-    if (!withRaid.length) return myRaidPayload({ event: null, lang });
-    // one row of buttons per raid: each says whose raid it opens, else they would all read "Sign up | Raid plan"
-    const parts = withRaid.map((r) => myRaid(userId, r.categoryId, config, lang, { tagged: true }));
-    return { embeds: parts.flatMap((p) => p.embeds), components: parts.flatMap((p) => p.components) };
-}
-
-/** The organizer's "My raid", for this member; `tagged` names the raid in its buttons (several in one answer). */
-function myRaid(userId, categoryId, config, lang, { tagged = false } = {}) {
-    if (raidHubStore.isHubId(categoryId)) return hubRaids(userId, categoryId, config, lang);
-    const event = organizer.nextRaid(categoryId);
-    const signup = event ? organizer.signupOf(event.id, userId) : null;
-    const first = signup && Array.isArray(signup.characters) && signup.characters[0];
-    const specKey = (first && first.spec) || (signup && signup.spec) || "";
-    const categoryName = categoryNameFor(categoryId, { config });
-    return myRaidPayload({
-        event,
-        signup: signup ? { status: signup.status, character: (first && first.character) || signup.character } : null,
-        specText: specKey ? specLabel(lang, profiles.specInfo(specKey), specKey) : "",
-        specKey,
-        signupUrl: event ? linkCheck.eventLink(event) : "",
-        planUrl: event ? linkCheck.webTarget("raidplan", event.id) : "",
-        categoryName,
-        lang,
-        emojis: appEmojiMap(),
-        tag: tagged && event ? categoryName || event.title || "" : "",
-    });
-}
-
 /** The organizer's "Evaluation", for this member. */
 function myReport(userId, lang) {
     const report = organizer.latestReportFor(userId);
@@ -621,7 +582,7 @@ module.exports = {
             return interaction.showModal(periodModal("presence", categoryId, lang));
         }
         if (action === "ma" || action === "mp") return onModal(interaction, action === "ma" ? "absence" : "presence", categoryId, lang);
-        if (action === "r") return ephemeral(interaction, myRaid(uid, categoryId, config, lang));
+        if (action === "r") return openMyRaids(interaction);
         if (action === "o") {
             // Walking the newest evaluations reads each report file once after a
             // start (a couple of MB each) — longer than Discord's three seconds,
