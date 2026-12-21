@@ -3,7 +3,7 @@
 // are the event post's own (event-signup, event-btn): their handlers have their own suites.
 const { MessageFlags } = require("discord.js");
 
-jest.mock("../../../src/services/signups/myRaids", () => ({ loadMyRaids: jest.fn() }));
+jest.mock("../../../src/services/signups/myRaids", () => ({ ...jest.requireActual("../../../src/services/signups/myRaids"), loadMyRaids: jest.fn() }));
 jest.mock("../../../src/stores/settings/settingsStore", () => ({ ...jest.requireActual("../../../src/stores/settings/settingsStore"), getConfig: () => ({ guildId: "g1" }) }));
 
 const { loadMyRaids } = require("../../../src/services/signups/myRaids");
@@ -64,7 +64,7 @@ describe("/meineraids", () => {
             // one server, one version: no server name or version note per raid, both in the foot
             expect(text).not.toContain("<#200000000000000001> · Pulse");
             expect(text).toContain("-# TBC Anniversary · Server Pulse");
-            expect(cardButtons(payload).map((b) => b.label)).toEqual(["Im Web öffnen"]);
+            expect(cardButtons(payload).map((b) => b.label)).toEqual(["Alle", "Angemeldet", "Im Setup", "Im Web öffnen"]);
         });
 
         it("several characters each with their place, a further raid of the group as 'Raid 2'", () => {
@@ -230,6 +230,31 @@ describe("/meineraids", () => {
             // with an open raid still listed the old sentence stays true
             const open = result([raid({ id: "eh-open", kind: "open", status: "", characters: [] })], [raid({ id: "eh-bt", kind: "cancelled" })]);
             expect(cardText(view(open))).toContain("Du bist für keinen kommenden Raid angemeldet.");
+        });
+
+        it.each([["all", 0], ["signedUp", 1], ["inSetup", 2]])("the buttons switch the filter, %s is highlighted", (filter, active) => {
+            const row = cardButtons(command.view(result([]), { lang: "en", filter })).slice(0, 3);
+            expect(row.map((b) => b.label)).toEqual(["All", "Signed up", "In the setup"]);
+            expect(row.map((b) => b.custom_id)).toEqual(["meineraids:f:all", "meineraids:f:signedUp", "meineraids:f:inSetup"]);
+            // blue = in use, grey = the others
+            expect(row.map((b) => b.style)).toEqual([0, 1, 2].map((n) => (n === active ? 1 : 2)));
+        });
+
+        it.each([
+            ["meineraids:f:signedUp", "signedUp", "## Deine Raids · nur angemeldet"],
+            ["meineraids:f:inSetup", "inSetup", "## Deine Raids · nur im Setup"],
+            ["meineraids:f:all", "all", "## Deine Raids\n"],
+            ["meineraids:f:quatsch", "all", "## Deine Raids\n"],
+        ])("the button %s redraws the same message", async (customId, filter, head) => {
+            const order = [];
+            loadMyRaids.mockImplementation(async () => { order.push("load"); return result([raid()]); });
+            const interaction = mockInteraction({ userId: USER, customId });
+            interaction.deferUpdate.mockImplementation(async () => { order.push("defer"); });
+            await command.execute(interaction);
+            expect(order).toEqual(["defer", "load"]);
+            expect(interaction.deferReply).not.toHaveBeenCalled();
+            expect(loadMyRaids).toHaveBeenCalledWith(USER, { config: { guildId: "g1" }, filter });
+            expect(cardText(interaction.editReply.mock.calls[0][0])).toContain(head);
         });
 
         it("the web button opens the raids tab of the profile", () => {

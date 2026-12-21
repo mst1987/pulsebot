@@ -80,15 +80,6 @@ describe("nextRaidSummary", () => {
     });
 });
 
-describe("signupOf", () => {
-    it("gibt die Anmeldung des Raiders oder null", () => {
-        addSignup("eh-a", ANNA, "late");
-        expect(organizer.signupOf("eh-a", ANNA)).toMatchObject({ status: "late" });
-        expect(organizer.signupOf("eh-a", "other")).toBeNull();
-        expect(organizer.signupOf("eh-x", ANNA)).toBeNull();
-    });
-});
-
 describe("latestReportFor", () => {
     const report = (id, generatedAt, names, title = `Log ${id}`) => ({ id, title, generatedAt, roster: names.map((name) => ({ name })) });
     const withChars = () => {

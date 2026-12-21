@@ -1168,7 +1168,7 @@
         },
         "hubFeatureTip": {
             "raid": {
-                "nextRaid": "Der nächste Raid der Kategorie mit Knopf „Mein Raid“.",
+                "nextRaid": "Der nächste Raid der Kategorie mit Knopf „Meine Raids“.",
                 "attendance": "Abwesend und Dabei eintragen, Meine Einträge.",
                 "evaluation": "Knopf „Auswertung“ mit dem letzten Raid des Raiders.",
                 "guildBank": "Gildenbank-Knopf – erscheint nur mit Gildenbank-Kanal.",
