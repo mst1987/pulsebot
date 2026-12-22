@@ -8,6 +8,8 @@ export type DismissOptions = {
     capture?: boolean;
     /** Escape closes as well. Default true; off where the panel handles its keys itself. */
     escape?: boolean;
+    /** Elements that count as inside without being one of the targets (a button anywhere on the page). */
+    ignore?: (el: Element) => boolean;
 };
 
 /**
@@ -18,14 +20,15 @@ export type DismissOptions = {
  * used, so an inline arrow does not resubscribe on every render.
  */
 export function useDismiss(targets: DismissTarget | DismissTarget[], open: boolean, onClose: () => void, options: DismissOptions = {}): void {
-    const { event = "mousedown", capture = false, escape = true } = options;
-    const latest = useRef({ targets, onClose });
-    latest.current = { targets, onClose };
+    const { event = "mousedown", capture = false, escape = true, ignore } = options;
+    const latest = useRef({ targets, onClose, ignore });
+    latest.current = { targets, onClose, ignore };
 
     useEffect(() => {
         if (!open) return undefined;
         const outside = (target: EventTarget | null) => {
-            const { targets: current } = latest.current;
+            const { targets: current, ignore: spared } = latest.current;
+            if (spared && target instanceof Element && spared(target)) return false;
             return !isInside(target as Node | null, Array.isArray(current) ? current : [current]);
         };
         // A click goes to the element both the press and the release were in, so

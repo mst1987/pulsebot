@@ -1,0 +1,8 @@
+/* the right-click menu (ContextMenu.tsx): on the raid plan's board and on a raider in the setup editor */
+.rp-menu { position: fixed; z-index: 1200; min-width: 200px; max-width: min(680px, calc(100vw - 16px)); column-width: 196px; column-gap: 4px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 34px var(--shade-45); }
+.rp-menu-title { padding: 4px 10px 6px; font-size: 12px; font-weight: 800; color: var(--muted); }
+.rp-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.rp-menu-item:hover:not(:disabled), .rp-menu-item:focus-visible { background: var(--accent-soft); outline: none; }
+.rp-menu-item.rp-menu-danger { color: var(--high); }
+.rp-menu-item:disabled { opacity: .45; cursor: default; }
+.rp-menu-sep { height: 1px; margin: 4px 6px; background: var(--line); }

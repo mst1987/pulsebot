@@ -110,8 +110,10 @@ describe("setup editor conventions", () => {
         for (const [rule] of css.matchAll(/[^{}]*\.se-pp-(?:dragging|picking)[^{}]*\{[^}]*\}/g)) expect(rule).not.toMatch(/height|display|margin/);
         expect(css).toMatch(/\.se-swapped > :first-child \{ visibility: hidden; \}/);
         expect(css).toMatch(/\.se-pp-take \{ position: absolute;/);
-        // the list scrolls in itself and keeps its height (usePoolHeights)
-        expect(css).toMatch(/\.se-pp-body \{[^}]*min-height: min\(var\(--se-pp-keep[^}]*max-height: var\(--se-pp-fit[^}]*overflow-y: auto/);
+        // the list is as long as its raiders and keeps its height (usePoolHeights): no scrollbar of its own
+        const body = css.match(/^\.se-pp-body \{[^}]*\}/m)[0];
+        expect(body).toMatch(/min-height: var\(--se-pp-keep/);
+        expect(body).not.toMatch(/overflow|max-height/);
     });
 
     it("keeps nothing clickable on a raider's line — the actions live in the panel", () => {

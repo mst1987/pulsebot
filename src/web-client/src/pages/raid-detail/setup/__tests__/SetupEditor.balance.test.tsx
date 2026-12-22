@@ -1,5 +1,5 @@
-// Even raids (#1038): the tabs of a raid group show a calm strength per raid and one
-// summary in the meta line, red only for the clearly weaker raid. Without strength
+// Even raids (#1038): the tabs of a raid group show a calm strength per raid,
+// red only for the clearly weaker raid (the reason in its tooltip). Without strength
 // data nothing is shown. The API is mocked at its transport.
 import { screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -76,27 +76,15 @@ describe("strength in the raid tabs (#1038)", () => {
     it("shows nothing without strength data", async () => {
         const tabs = await show();
         expect(within(tabs).queryAllByTestId("se-raidtab-strength")).toHaveLength(0);
-        expect(within(tabs).queryByTestId("se-raidtabs-balance")).toBeNull();
     });
 
-    it("shows a calm number per raid and the even summary when even", async () => {
+    it("shows a calm number per raid when even", async () => {
         const tabs = await show(check(55, 52));
         const values = within(tabs).getAllByTestId("se-raidtab-strength");
         expect(values.map((v) => v.textContent)).toEqual([t("setup.raidGroup.strength", { value: 55 }), t("setup.raidGroup.strength", { value: 52 })]);
         values.forEach((v) => expect(v).not.toHaveClass("se-weak"));
-        const summary = within(tabs).getByTestId("se-raidtabs-balance");
-        expect(summary).toHaveTextContent(t("setup.raidGroup.balanced"));
-        expect(summary).not.toHaveClass("se-weak");
-        expect(summary).toHaveAttribute("data-tip-side", "right");
         values.forEach((v) => expect(v).toHaveAttribute("data-tip", t("setup.raidGroup.strengthTip")));
-    });
-
-    it("does not call the raids even while one is not filled", async () => {
-        const tabs = await show(check(55, 52, 20, 7));
-        const summary = within(tabs).getByTestId("se-raidtabs-balance");
-        expect(summary).toHaveTextContent(t("setup.raidGroup.underfilled", { name: "Kara 2", placed: 7, size: 10 }));
-        expect(summary).not.toHaveTextContent(t("setup.raidGroup.balanced"));
-        expect(summary).not.toHaveClass("se-weak");
+        values.forEach((v) => expect(v).toHaveAttribute("data-tip-sub", t("setup.raidGroup.balanceTip", { spread: 3 })));
     });
 
     it("names the clearly weaker raid, red only there", async () => {
@@ -104,12 +92,10 @@ describe("strength in the raid tabs (#1038)", () => {
         const [a, b] = within(tabs).getAllByTestId("se-raidtab-strength");
         expect(a).not.toHaveClass("se-weak");
         expect(b).toHaveClass("se-weak");
-        const summary = within(tabs).getByTestId("se-raidtabs-balance");
-        expect(summary).toHaveTextContent(t("setup.raidGroup.weaker", { name: "Kara 2" }));
-        expect(summary).toHaveClass("se-weak");
+        expect(b).toHaveAttribute("data-tip", t("setup.raidGroup.weaker", { name: "Kara 2" }));
     });
 
-    it("shows the open places, not red, when the weak raid is just not filled (3 raids, raid 3 at 5/10)", async () => {
+    it("marks nothing when the weak raid is just not filled (3 raids, raid 3 at 5/10)", async () => {
         // the review case: 30 raiders alternating ilvl 110/140, raid 3 holds only 5 - its strength
         // (34) lies 12 below the others (46) only because places are open
         const three: RaidGroup = {
@@ -124,17 +110,13 @@ describe("strength in the raid tabs (#1038)", () => {
         const values = within(tabs).getAllByTestId("se-raidtab-strength");
         expect(values.map((v) => v.textContent)).toEqual([46, 46, 34].map((value) => t("setup.raidGroup.strength", { value })));
         values.forEach((v) => expect(v).not.toHaveClass("se-weak"));
-        const summary = within(tabs).getByTestId("se-raidtabs-balance");
-        expect(summary).toHaveTextContent(t("setup.raidGroup.underfilled", { name: "Kara 3", placed: 5, size: 10 }));
-        expect(summary).not.toHaveTextContent(t("setup.raidGroup.weaker", { name: "Kara 3" }));
-        expect(summary).not.toHaveClass("se-weak");
     });
 
     it("speaks English", async () => {
         await switchLang("en");
         try {
             const tabs = await show(check(62, 40));
-            expect(within(tabs).getByTestId("se-raidtabs-balance")).toHaveTextContent("Kara 2 clearly weaker");
+            expect(within(tabs).getAllByTestId("se-raidtab-strength")[1]).toHaveAttribute("data-tip", "Kara 2 clearly weaker");
             expect(within(tabs).getAllByTestId("se-raidtab-strength")[0]).toHaveTextContent("Strength 62");
             expect(within(tabs).getAllByTestId("se-raidtab-strength")[0]).toHaveAttribute("data-tip", "Strength 0–100 from the gear and attendance of the placed raiders");
         } finally {

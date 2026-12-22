@@ -637,7 +637,7 @@
     "signupEdit": {
         "open": "Edit signup …",
         "short": "Signup",
-        "openSub": "Change status, character and spec as the orga (right-click works too).",
+        "openSub": "Change status, character and spec as the orga (also in the right-click menu).",
         "kicker": "Signup · as orga",
         "hint": "Deadline and profile do not bind the orga. Signup message and log follow, the place in the setup stays.",
         "status": "Status",
@@ -665,6 +665,13 @@
         "removeText": "Every character of this signup goes, also from the setup. The raider gets no message and can sign up again. To sign them off, pick the sign-off status instead.",
         "removeFailed": "Not removed."
     },
+    "slotMenu": {
+        "raid": "Raid {index}: {title}",
+        "place": "Place in a group",
+        "bench": "To the bench",
+        "pool": "Back to “Signed up”",
+        "edit": "Edit signup"
+    },
     "raidGroup": {
         "aria": "Raids of this group",
         "tab": "Raid {index}",
@@ -672,7 +679,6 @@
         "tabSub": "Click to switch to this raid. Drag a raider here (or click them first, then the tab) to put them on this raid's first free place.",
         "dropHere": "Here",
         "state": { "none": "empty", "draft": "draft", "approved": "approved", "posted": "posted" },
-        "primary": "Signup",
         "primaryTip": "Everyone signs up here – you split the signed-up raiders over the raids of the group.",
         "addSub": "Same time, same template and size – the signups stay with the first raid and are split over all raids. How many raids, you choose in the next step.",
         "addOverbooked": "{signed} signed up for {places} places – another raid takes the rest.",
@@ -699,14 +705,11 @@
         "removeAction": "Dissolve",
         "removeFailed": "Raid not dissolved.",
         "moveFailed": "Not moved.",
-        "elsewhere": { "one": "{count} stands in another raid of the group", "other": "{count} stand in other raids of the group" },
+        "noLeader": "No leader placed yet",
         "strength": "Strength {value}",
-        "balanced": "Raids even",
         "weaker": "{name} clearly weaker",
-        "underfilled": "{name}: {placed}/{size} filled",
         "strengthTip": "Strength 0–100 from the gear and attendance of the placed raiders",
         "balanceTip": "Strength per raid 0–100 from gear and attendance, {spread} points apart",
-        "places": "{count} raids · {places} places",
         "head": "Raid {index} of {count}",
         "headTip": "The raids of this evening share one signup; each has its own setup.",
         "addOrSplit": "Add / split raids …"

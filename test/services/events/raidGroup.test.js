@@ -98,6 +98,23 @@ describe("adding a further raid", () => {
     });
 });
 
+describe("the leader of each raid in the summary", () => {
+    const leaders = () => raidGroup.groupSummary(eventStore.getEvent(primary.id)).raids.map((r) => r.leader);
+    const slot = (userId, extra = {}) => ({ userId, character: userId.toUpperCase(), spec: "", ...extra });
+    const setup = (...slots) => ({ groups: [{ index: 1, slots }], bench: [] });
+
+    it("names the setup's marked leader, else the raid lead of the event while they stand in that raid", () => {
+        const sibling = add().event;
+        expect(leaders()).toEqual(["", ""]);
+        // both raids carry the same entered raid lead; only the one they stand in shows them
+        eventStore.setEventSetup(primary.id, setup(slot("h1"), slot("t1")), { leaderId: "t1" });
+        eventStore.setEventSetup(sibling.id, setup(slot("h2")), { leaderId: "t1" });
+        expect(leaders()).toEqual(["T1", ""]);
+        eventStore.setEventSetup(primary.id, setup(slot("h1", { leader: true }), slot("t1")));
+        expect(leaders()).toEqual(["H1", ""]);
+    });
+});
+
 describe("adding several raids at once (#1035)", () => {
     const addMany = (count, extra = {}) => raidGroup.addRaids(primary.id, { count, user: { id: "orga", name: "Orga" }, now: NOW, ...extra });
 

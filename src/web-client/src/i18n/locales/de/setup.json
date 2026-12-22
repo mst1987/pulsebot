@@ -637,7 +637,7 @@
     "signupEdit": {
         "open": "Anmeldung bearbeiten …",
         "short": "Anmeldung",
-        "openSub": "Anmeldeart, Charakter und Spec als Orga ändern (auch per Rechtsklick).",
+        "openSub": "Anmeldeart, Charakter und Spec als Orga ändern (auch im Rechtsklick-Menü).",
         "kicker": "Anmeldung · als Orga",
         "hint": "Anmeldeschluss und Profil gelten für die Orga nicht. Anmelde-Nachricht und Protokoll ziehen nach, der Platz im Setup bleibt.",
         "status": "Anmeldeart",
@@ -665,6 +665,13 @@
         "removeText": "Alle Charaktere dieser Anmeldung gehen raus, auch aus dem Setup. Der Raider bekommt keine Nachricht und kann sich neu anmelden. Zum Abmelden wähle stattdessen „Abmelden“.",
         "removeFailed": "Nicht entfernt."
     },
+    "slotMenu": {
+        "raid": "Raid {index}: {title}",
+        "place": "Einteilen",
+        "bench": "Auf die Bank",
+        "pool": "Zurück zu „Angemeldet“",
+        "edit": "Anmeldung bearbeiten"
+    },
     "raidGroup": {
         "aria": "Raids dieser Gruppe",
         "tab": "Raid {index}",
@@ -672,7 +679,6 @@
         "tabSub": "Klick wechselt in diesen Raid. Einen Raider hierher ziehen (oder erst anklicken, dann den Reiter) setzt ihn auf den ersten freien Platz dieses Raids.",
         "dropHere": "Hierher",
         "state": { "none": "leer", "draft": "Entwurf", "approved": "freigegeben", "posted": "gepostet" },
-        "primary": "Anmeldung",
         "primaryTip": "Hier melden sich alle an – die Angemeldeten verteilst du auf die Raids der Gruppe.",
         "addSub": "Gleicher Termin, gleiche Vorlage und Größe – die Angemeldeten bleiben am ersten Raid und werden auf alle Raids verteilt. Wie viele Raids es werden, wählst du im nächsten Schritt.",
         "addOverbooked": "{signed} angemeldet für {places} Plätze – ein weiterer Raid nimmt den Rest auf.",
@@ -699,14 +705,11 @@
         "removeAction": "Auflösen",
         "removeFailed": "Raid nicht aufgelöst.",
         "moveFailed": "Nicht verschoben.",
-        "elsewhere": { "one": "{count} steht in einem anderen Raid der Gruppe", "other": "{count} stehen in anderen Raids der Gruppe" },
+        "noLeader": "Noch kein Leiter eingeteilt",
         "strength": "Stärke {value}",
-        "balanced": "Raids ausgeglichen",
         "weaker": "{name} deutlich schwächer",
-        "underfilled": "{name}: {placed}/{size} besetzt",
         "strengthTip": "Stärke 0–100 aus Gear und Anwesenheit der Eingeteilten",
         "balanceTip": "Stärke je Raid 0–100 aus Gear und Anwesenheit, Abstand {spread} Punkte",
-        "places": "{count} Raids · {places} Plätze",
         "head": "Raid {index} von {count}",
         "headTip": "Die Raids dieses Abends teilen sich eine Anmeldung; jeder hat sein eigenes Setup.",
         "addOrSplit": "Raids hinzufügen / aufteilen …"

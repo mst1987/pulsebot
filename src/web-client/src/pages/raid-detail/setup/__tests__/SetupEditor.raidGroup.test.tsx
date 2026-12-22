@@ -21,7 +21,7 @@ vi.mock("../../../../api/client", async (orig) => ({ ...(await orig<typeof impor
 const GROUP: RaidGroup = {
     id: EVENT_ID, primaryId: EVENT_ID, count: 2, places: 50,
     raids: [
-        { id: EVENT_ID, title: "Karazhan Donnerstag", index: 1, size: 25, placed: 3, status: "draft", approved: false, posted: false, cancelled: false },
+        { id: EVENT_ID, title: "Karazhan Donnerstag", index: 1, leader: "Bruno", size: 25, placed: 3, status: "draft", approved: false, posted: false, cancelled: false },
         { id: "ev2", title: "Karazhan Donnerstag 2", index: 2, size: 25, placed: 0, status: "none", approved: false, posted: false, cancelled: false },
     ],
 };
@@ -60,15 +60,17 @@ const slot = (character: string) => {
 };
 
 describe("the tabs of a raid group", () => {
-    it("shows one tab per raid with its number, title and places, the first one marked as the signup", async () => {
+    it("shows one tab per raid with its number, title, leader and places, and nothing else in the row", async () => {
         await show(page);
         expect(within(tabs()).getAllByRole("tab")).toHaveLength(2);
         expect(tab(1)).toHaveAttribute("aria-selected", "true");
         expect(tab(1)).toHaveTextContent("Raid 1");
-        expect(tab(1)).toHaveTextContent(t("setup.raidGroup.primary"));
+        expect(tab(1)).toHaveTextContent("Bruno");
+        expect(tab(1)).toHaveAttribute("data-tip-sub", expect.stringContaining(t("setup.raidGroup.primaryTip")));
         expect(tab(2)).toHaveTextContent("Karazhan Donnerstag 2");
         expect(tab(2)).toHaveTextContent("0/25");
-        expect(tabs()).toHaveTextContent(t("setup.raidGroup.elsewhere", { count: 2 }));
+        expect(tab(2)).toHaveTextContent(t("setup.raidGroup.noLeader"));
+        expect([...tabs().children].every((el) => el.getAttribute("role") === "tab")).toBe(true);
     });
 
     it("switches the editor to another raid on a click", async () => {
@@ -104,11 +106,97 @@ describe("the tabs of a raid group", () => {
         try {
             await show(page);
             expect(tab(2)).toHaveTextContent("Raid 2");
-            expect(tabs()).toHaveTextContent("2 raids · 50 places");
-            expect(tabs()).toHaveTextContent("2 stand in other raids of the group");
+            expect(tab(2)).toHaveTextContent("No leader placed yet");
         } finally {
             await switchLang("de");
         }
+    });
+});
+
+describe("the right-click menu on a raider", () => {
+    const menuOf = async (user: ReturnType<typeof userEvent.setup>, character: string) => {
+        await user.pointer({ keys: "[MouseRight]", target: slot(character) });
+        return screen.findByRole("menu", { name: character });
+    };
+    const entry = (index: number, title: string) => t("setup.slotMenu.raid", { index, title });
+
+    it("puts a raider of the pool into another raid of the group", async () => {
+        const user = userEvent.setup();
+        await show(editorData({ raidGroup: GROUP }, { bench: [], pool: [ROGUE] }));
+        const menu = await menuOf(user, "Schatten");
+        expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+            entry(1, "Karazhan Donnerstag"), entry(2, "Karazhan Donnerstag 2"), t("setup.slotMenu.bench"), t("setup.slotMenu.edit"),
+        ]);
+        await user.click(within(menu).getByRole("menuitem", { name: entry(2, "Karazhan Donnerstag 2") }));
+        await waitFor(() => expect(calls("/api/raids/setup/move-raid")).toHaveLength(1));
+        expect(calls("/api/raids/setup/move-raid")[0][2]).toEqual({ event: EVENT_ID, target: "ev2", userId: "u-rogue" });
+        expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    });
+
+    it("puts them onto a free place of the raid shown", async () => {
+        const user = userEvent.setup();
+        await show(page);
+        await user.click(within(await menuOf(user, "Schatten")).getByRole("menuitem", { name: entry(1, "Karazhan Donnerstag") }));
+        await waitFor(() => expect(vi.mocked(client.send).mock.calls.some(([m]) => m === "PUT")).toBe(true));
+        const saved = vi.mocked(client.send).mock.calls.find(([m]) => m === "PUT")![2];
+        expect(JSON.stringify((saved as { groups: unknown }).groups)).toContain("u-rogue");
+        expect(calls("/api/raids/setup/move-raid")).toHaveLength(0);
+    });
+
+    it("greys out the raid they stand in and a full one, and offers the way back", async () => {
+        const user = userEvent.setup();
+        await show(editorData({ raidGroup: { ...GROUP, raids: [GROUP.raids[0], { ...GROUP.raids[1], placed: 25 }] } }, { pool: [ROGUE] }));
+        const menu = await menuOf(user, "Bruno");
+        expect(within(menu).getByRole("menuitem", { name: entry(1, "Karazhan Donnerstag") })).toBeDisabled();
+        expect(within(menu).getByRole("menuitem", { name: entry(2, "Karazhan Donnerstag 2") })).toBeDisabled();
+        // the keyboard starts on the first entry that can be used
+        expect(within(menu).getByRole("menuitem", { name: t("setup.slotMenu.bench") })).toHaveFocus();
+        expect(within(menu).getByRole("menuitem", { name: t("setup.slotMenu.pool") })).toBeEnabled();
+    });
+
+    it("says \"Einteilen\" without a raid group, in English too", async () => {
+        const user = userEvent.setup();
+        await show(editorData({}, { pool: [ROGUE] }));
+        expect(within(await menuOf(user, "Schatten")).getByRole("menuitem", { name: t("setup.slotMenu.place") })).toBeEnabled();
+        await user.keyboard("{Escape}");
+        await switchLang("en");
+        try {
+            expect(within(await menuOf(user, "Schatten")).getByRole("menuitem", { name: "Place in a group" })).toBeEnabled();
+        } finally {
+            await switchLang("de");
+        }
+    });
+});
+
+describe("a click on an empty spot", () => {
+    it("lets go of the picked raider and closes the drawer", async () => {
+        const user = userEvent.setup();
+        await show(page);
+        await user.click(slot("Schatten"));
+        expect(slot("Schatten")).toHaveClass("se-picked");
+        expect(document.querySelector(".se-drawer")).not.toBeNull();
+        await user.click(document.querySelector<HTMLElement>(".se-pp-title")!);
+        expect(slot("Schatten")).not.toHaveClass("se-picked");
+        expect(document.querySelector(".se-drawer")).toBeNull();
+        // the next tab is a plain tab again
+        expect(tab(2)).not.toHaveClass("se-raidtab-target");
+    });
+
+    it("keeps them while the drawer itself is clicked", async () => {
+        const user = userEvent.setup();
+        await show(page);
+        await user.click(slot("Schatten"));
+        await user.click(document.querySelector<HTMLElement>(".se-drawer-kicker")!);
+        expect(slot("Schatten")).toHaveClass("se-picked");
+    });
+
+    it("places them on a free place and lets go as well", async () => {
+        const user = userEvent.setup();
+        await show(page);
+        await user.click(slot("Schatten"));
+        await user.click(within(screen.getByRole("region", { name: t("setup.group.title", { index: 1 }) })).getAllByRole("button", { name: new RegExp(t("setup.group.here")) })[0]);
+        await waitFor(() => expect(document.querySelector(".se-drawer")).toBeNull());
+        expect(document.querySelector(".se-picked")).toBeNull();
     });
 });
 

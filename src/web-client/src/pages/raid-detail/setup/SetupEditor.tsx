@@ -22,7 +22,9 @@
 // another raider (swap — inside one group that reorders it; every group always
 // shows its five places). A double click on somebody in a group or on the bench
 // takes them out of the raid, back into "Angemeldet". Without a mouse: activate
-// a raider (click, Enter), then the target. Every move is saved at once and comes back valued by the
+// a raider (click, Enter), then the target; a click on an empty spot lets go of them
+// again. A right click opens the menu with every raid of the group, the bench and the
+// signup (SlotMenu.tsx). Every move is saved at once and comes back valued by the
 // server. Posting carries the bench only with "Bank mitposten" on.
 //
 // A raid group (#811): further raids come from "Aktionen › Raids hinzufügen /
@@ -32,7 +34,7 @@
 // raid is not in it), a raider dragged onto a tab goes into that raid. Proposal
 // and "Freie Plätze füllen" run over every raid; approving and posting stay per raid.
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { addGroupRaid, moveToGroupRaid, removeGroupRaid, removeSetupSignup, approveRaidSetup, getRaidSetup, loadSetupLoot, pingSetup, previewSetupPing, proposeRaidSetup, publishRaidSetup, saveRaidSetup, saveSetupExtraRole, saveSetupPingText, saveSetupSignup, setSetupConfirmation, confirmAllSetup, updateRaidSize, setLeads, type ApiError, type SetupConfirmation, type SetupEditorData, type SetupPerson, type SetupPlacementInput, type SetupSignupInput, type SetupActivity, type SetupCharacter, type SetupPresenceAction, type StoredSetup } from "../../../api";
 import { useApi } from "../../../hooks/useApi";
 import { applyLocal, asCharacter, characterNamed, freeGroupFor, moveRaider, peopleOf, publishHint, resizeLineup, respecRaider, setupState, suggestGroup, switchCharacter, toInput, toggleLock, withAllGroups, withSetupDefaults, GROUP_SIZE, type CharacterChoice, type SetupTarget } from "../../../lib/signups/setupEditor";
@@ -68,6 +70,8 @@ import { RenameCharacter } from "./RenameCharacter";
 import { EditorDialog, ExplainModal, FillModal, WeightsModal } from "./SetupModals";
 import { SearchModal } from "./SearchModal";
 import { SignupEditModal } from "./SignupEditModal";
+import { SlotMenu } from "./SlotMenu";
+import { useBlankClick } from "./useBlankClick";
 import { AddRaidModal, RaidTabs } from "./RaidTabs";
 import { ShadowbanPoolLine } from "./pool/ShadowbanPoolLine";
 import { canAccess } from "../../../lib/app/access";
@@ -169,6 +173,19 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
         document.addEventListener("keydown", esc);
         return () => document.removeEventListener("keydown", esc);
     }, [selected, pinned, peek]);
+
+    // a click on an empty spot lets go of the raider, as Esc does
+    const editorRef = useRef<HTMLDivElement>(null);
+    useBlankClick(editorRef, !!(selected || pinned), () => {
+        choice.current = null;
+        setSelected(null);
+        setSelectedCharacter(null);
+        setPinned(null);
+    });
+
+    // the right-click menu (SlotMenu.tsx): whose line, which of their characters, and where the pointer was
+    const [menu, setMenu] = useState<{ userId: string; character?: string; x: number; y: number } | null>(null);
+    const closeMenu = useCallback(() => setMenu(null), []);
 
     const setup = data?.setup || null;
 
@@ -338,6 +355,8 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
      */
     const move = (target: SetupTarget, userId?: string, targetCharacter?: string) => {
         const who = userId || selected;
+        // picked, then a free place clicked: done with this raider, no drawer stays behind
+        if (!userId && !("userId" in target)) setPinned(null);
         const picked: CharacterChoice = {};
         if (who && choice.current && choice.current.userId === who) picked[who] = choice.current.character;
         if (targetCharacter && "userId" in target) picked[target.userId] = targetCharacter;
@@ -854,7 +873,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
         const h = held[userId];
         if (h) jobs.notify(t(h.kind === "edit" ? "setup.live.editsMsg" : "setup.live.holdsMsg", { name: h.name, character: characters.get(userId) || "?" }));
     };
-    const ui: Interaction = { held, flash, onHeld, editable: !busy, selected, selectedCharacter, dragging, attendance: data.attendance || {}, extraRoles: data.extraRoles || {}, suggest, onInspect: peekAt, onLeave: unpeek, onPick: pick, onDrop: move, onDrag: drag, onEdit: setEditing, confirmations, pinned: shownId, vermerke: data.vermerke, vermerkeNotes: data.vermerkeNotes, shortNames: data.lastNames };
+    const ui: Interaction = { held, flash, onHeld, editable: !busy, selected, selectedCharacter, dragging, attendance: data.attendance || {}, extraRoles: data.extraRoles || {}, suggest, onInspect: peekAt, onLeave: unpeek, onPick: pick, onDrop: move, onDrag: drag, onMenu: (userId, at, character) => { unpeek(); setMenu({ userId, character, ...at }); }, confirmations, pinned: shownId, vermerke: data.vermerke, vermerkeNotes: data.vermerkeNotes, shortNames: data.lastNames };
     // the profile is the orga's with write access to the roster (POST /api/characters/edit), not every setup editor's
     const mayRename = !!ctx.user && isOrga(ctx.user) && canAccess(ctx.user, "roster", "write");
     const closeDrawer = () => {
@@ -891,6 +910,19 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
         onUnlead: inspectedInGroup && setup.checks.leader && inspectedPerson.leader && setup.leaderUserId === inspectedPerson.userId
             ? act(() => void save({ ...toInput(current.current?.setup || setup), leaderUserId: "" })) : undefined,
     } : {};
+    // the right-click menu's raider, as the character of the line that was clicked
+    const menuBase = menu ? peopleOf(setup).get(menu.userId) : undefined;
+    const menuChar = characterNamed(menuBase, menu?.character);
+    const menuPerson = menuBase && menuChar ? asCharacter(menuBase, menuChar) : menuBase;
+    const menuIn = (list: SetupPerson[]) => list.some((p) => p.userId === menu?.userId);
+    const menuPlace = setup.groups.some((g) => menuIn(g.slots)) ? "group" : menuIn(setup.bench) ? "bench" : "pool";
+    const menuGroup = menuPerson ? freeGroupFor(menuPerson, withAllGroups(setup.groups, data.groupCount || 1)) : null;
+    /** The menu's moves take the character of its line, whatever was picked before. */
+    const fromMenu = (go: (userId: string) => void) => {
+        if (!menu) return;
+        choice.current = menu.character ? { userId: menu.userId, character: menu.character } : null;
+        go(menu.userId);
+    };
     // who in the groups has no answer yet — "Alle bestätigen" is there only while somebody is left
     const placed = setup.groups.reduce((n, g) => n + g.slots.length, 0);
     const unanswered = setup.groups.reduce((n, g) => n + g.slots.filter((s) => !confirmations[s.userId]).length, 0);
@@ -1045,12 +1077,12 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
     } : undefined;
 
     return (
-        <div className={`se-editor${compact ? " se-compact" : ""}${selected ? " se-picking" : ""}`}>
+        <div ref={editorRef} className={`se-editor${compact ? " se-compact" : ""}${selected ? " se-picking" : ""}`}>
             {/* a raid group (#811): one tab per raid of the evening, a drop target while a raider moves */}
             {group && (
                 <RaidTabs
                     group={group} current={eventId} moving={!!(dragging || selected)} editable={!busy}
-                    elsewhere={data.placedElsewhere || 0} balance={setup.checks.balance}
+                    balance={setup.checks.balance} shortNames={data.lastNames}
                     onSwitch={(id) => { if (id !== eventId && onSwitchRaid) onSwitchRaid(id); }}
                     onMove={(id, userId) => void moveRaid(id, userId)}
                 />
@@ -1155,6 +1187,18 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
                         onAttendanceChanged={reloadAttendance}
                     />
                 </div>
+            )}
+
+            {menu && menuPerson && !busy && (
+                <SlotMenu
+                    x={menu.x} y={menu.y} name={menuPerson.character} raids={group ? group.raids : []} current={eventId}
+                    place={menuPlace} canPlace={!!menuGroup}
+                    onRaid={(id) => fromMenu((who) => { if (id !== eventId) void moveRaid(id, who); else if (menuGroup) move({ group: menuGroup }, who); })}
+                    onBench={() => fromMenu((who) => move({ bench: true }, who))}
+                    onPool={() => fromMenu((who) => move({ pool: true }, who))}
+                    onEdit={() => act(() => setEditing(menu.userId))()}
+                    onClose={closeMenu}
+                />
             )}
 
             {/* the peek: the raider under the pointer or focus, read only, beside the line — never over it, never in a drag's way */}

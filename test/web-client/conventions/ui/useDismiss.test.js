@@ -18,7 +18,7 @@ describe("hooks/useDismiss", () => {
     });
 
     test("uses the latest targets and onClose (no resubscribe per render)", () => {
-        expect(src).toMatch(/latest\.current = \{ targets, onClose \}/);
+        expect(src).toMatch(/latest\.current = \{ targets, onClose, ignore \}/);
         expect(src).toMatch(/\}, \[open, event, capture, escape\]\);/);
     });
 

@@ -22,11 +22,11 @@ import { MARKED_STATUSES, markedStatus, matchesQuery, specText, statusLabel, typ
 // for what sets somebody apart (poolTile.ts). The count in the column head, an empty column shows "–". One head line: "Angemeldet" N, the
 // status segment (Alle / Spät / Vielleicht / Ersatz), "Nur Leader", the search and
 // the fold arrow. Nothing here moves while a raider is picked, dragged or placed: the
-// list scrolls in itself, so groups, bench and list fit into one window, and it keeps
-// its height (usePoolHeights). It never folds by itself — the page would jump.
+// list is as long as its raiders (the page scrolls, never the list) and keeps its height
+// while they are placed one by one (usePoolHeights). It never folds by itself — the page would jump.
 // B ("Ansicht › Angemeldet als Seitenleiste", `side`): a 300px column left of the
-// groups that scrolls on its own; below 1280px it
-// falls back to A (setup-editor.css).
+// groups, as long as its raiders; below 1280px it falls
+// back to A (setup-editor.css).
 // Narrow (a phone): a sheet docked at the bottom with role tabs ("Tanks 3"), out of the
 // way while one of its raiders is picked or dragged (moved, never folded); it opens
 // on the first role somebody stands in (all empty: tanks), a tab picked by hand stays.
@@ -105,9 +105,8 @@ export function PoolPanel({ pool, ui, absent = 0, absentNames, leaders, side = f
     // the switch only while somebody in the pool may lead; switched on it stays (the count may drop to 0)
     const leadSwitch = !!leaders && (leadCount > 0 || leadOnly);
     const zone = useZone({ pool: true }, ui);
-    const panel = useRef<HTMLElement>(null);
     const body = useRef<HTMLDivElement>(null);
-    usePoolHeights(panel, body, pool.length);
+    usePoolHeights(body, pool.length);
     const inPool = (userId: string | null | undefined) => !!userId && pool.some((p) => p.userId === userId);
     const canTake = ui.editable && !!ui.selected && !inPool(ui.selected);
     const picking = inPool(ui.selected);
@@ -140,7 +139,6 @@ export function PoolPanel({ pool, ui, absent = 0, absentNames, leaders, side = f
     const absentList = absentNames || [];
     return (
         <section
-            ref={panel}
             className={`se-poolpanel${side ? " se-pp-side" : ""}${zone.over ? " se-over" : ""}${canTake ? " se-target" : ""}${collapsed ? " se-pp-collapsed" : ""}${picking ? " se-pp-picking" : ""}${dragging ? " se-pp-dragging" : ""}${pool.length ? "" : " se-pp-none"}`}
             {...zone.props}
             aria-label={t("setup.pool.aria")}
