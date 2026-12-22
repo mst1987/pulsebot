@@ -112,6 +112,7 @@ describe("the setup editor's answer (#981)", () => {
         const text = JSON.stringify(body(r));
         expect(body(r)).not.toHaveProperty("vermerke");
         expect(body(r)).not.toHaveProperty("shadowbanInPool");
+        expect(body(r)).not.toHaveProperty("vermerkeNotes");
         expect(text).not.toContain(MARKER);
         expect(text).not.toMatch(/shadowban/);
     });

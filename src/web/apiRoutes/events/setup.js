@@ -74,6 +74,8 @@ const { versionOfEvent, eventHasLastNames } = require("../../../services/version
 const { versionLinks } = require("../../../services/versions/versionSettings");
 const { shortFor, shadowbannedAmong } = require("../../../services/vermerke/vermerkeShort");
 const { maySeeShort } = require("../../../services/vermerke/vermerkeAccess");
+const { notesFor } = require("../../../services/vermerke/vermerkeNotes");
+const { userCan } = require("../../../config/permissions");
 const { leadsForVersion, instanceChoices, eventLeadContext } = require("../../../services/roster/leaderFlags");
 const { rosterOfEvent } = require("../../../services/roster/categoryRoster");
 
@@ -140,6 +142,8 @@ async function view(event, user, { names = true, req = null } = {}) {
         out.publish = setupMessage.publishView(fresh, { config: getConfig(), channelName: channelNameOf(fresh) });
         // the short form only through the one rule (vermerkeAccess.js) - the setup's own write right is not enough
         if (await maySeeShort(user, fresh.guildId, { req })) Object.assign(out, await vermerkeOf(fresh, signups, out.setup));
+        // the notes' own words, the exact reason: the area "vermerke" alone, never the short form's wider circle
+        if (userCan(user, "vermerke", "read")) out.vermerkeNotes = notesFor(fresh.guildId, personIdsOf(signups, out.setup));
         out.leaders = leadersOf(fresh, signups, out.setup, await mayOfferLeads(user, req, fresh.id));
         out.loot = lootStatusOf(fresh);
     }

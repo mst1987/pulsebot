@@ -303,14 +303,21 @@ describe("stores/roster/userNotesStore", () => {
             return out.sort();
         }
 
-        // everything else goes through the short form (services/vermerke/vermerkeShort.js): no text out
-        it("is read by the Vermerke routes, the short form and the hints alone", () => {
+        // everything else goes through the short form (services/vermerke/vermerkeShort.js): no text out -
+        // but for the notes in the setup editor (vermerkeNotes.js), behind the area "vermerke"
+        it("is read by the Vermerke routes, the short form, the setup's notes and the hints alone", () => {
             expect(modulesMatching(/require\(\s*["'][^"']*userNotesStore["']\s*\)/))
-                .toEqual(["services/vermerke/userSignals.js", "services/vermerke/vermerkeShort.js", "web/apiRoutes/roster/vermerke.js"]);
+                .toEqual(["services/vermerke/userSignals.js", "services/vermerke/vermerkeNotes.js", "services/vermerke/vermerkeShort.js", "web/apiRoutes/roster/vermerke.js"]);
+        });
+
+        // whoever hands out the notes' text checks the area itself: exactly these two
+        it("hands the notes' text to the routes and the setup editor alone", () => {
+            expect(modulesMatching(/require\(\s*["'][^"']*vermerkeNotes["']\s*\)/))
+                .toEqual(["web/apiRoutes/events/setup.js", "web/apiRoutes/roster/vermerke.js"]);
         });
 
         it("writes nothing of a note into a log", () => {
-            const own = ["stores/roster/userNotesStore.js", "services/vermerke/vermerkeShort.js", "services/vermerke/userSignals.js", "web/apiRoutes/roster/vermerke.js"];
+            const own = ["stores/roster/userNotesStore.js", "services/vermerke/vermerkeShort.js", "services/vermerke/vermerkeNotes.js", "services/vermerke/userSignals.js", "web/apiRoutes/roster/vermerke.js"];
             const logging = modulesMatching(/\b(console\.\w+|logger\.\w+)\s*\(|require\(\s*["'][^"']*\/logger["']\s*\)/)
                 .filter((rel) => own.includes(rel));
             expect(logging).toEqual([]);

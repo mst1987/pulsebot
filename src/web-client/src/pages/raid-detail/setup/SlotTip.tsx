@@ -9,8 +9,9 @@ import { classColorProps } from "../../../components/character/ClassSpec";
 import SpecTile from "../SpecTile";
 import { attendanceTone, benchText, raidIdText, reasonsOf, specText, statusLabel } from "./setupText";
 import { SigBadge } from "./Board";
-import type { VermerkShort } from "../../../api/roster/vermerke";
+import type { VermerkNote, VermerkShort } from "../../../api/roster/vermerke";
 import LevelMark from "../../../components/vermerke/LevelMark";
+import NoteList from "../../../components/vermerke/NoteList";
 import { reasonSummary } from "../../../components/vermerke/markText";
 import type { LeadInstance } from "../../../api/roster/leaders";
 import { leadList } from "../../../lib/roster/leaders";
@@ -69,6 +70,9 @@ function AttendanceDetails({ a }: { a: SetupAttendance | undefined }) {
 /** The instances the person may lead (#1034); with `onChange` the orga may switch them (the drawer, raider/RaiderFolds.tsx). */
 export type SlotLead = { instances: LeadInstance[]; ids: string[]; onChange?: (next: string[]) => void; busy?: boolean; editable?: string[] };
 
+/** Notes the peek shows; the panel has all of them. */
+const PEEK_NOTES = 3;
+
 /**
  * The peek: a raider's short info beside the line the mouse rests on or the focus is on
  * (SetupEditor.tsx, peek.ts) - read only, with a hint that a click opens the panel with
@@ -77,10 +81,12 @@ export type SlotLead = { instances: LeadInstance[]; ids: string[]; onChange?: (n
  * The crown beside the name means one thing only (#1036): the raider leads this raid
  * (`p.leader`), the same as the crown at the place on the board.
  */
-export function SlotTip({ p, attendance, removable = false, vermerk, lead }: {
+export function SlotTip({ p, attendance, removable = false, vermerk, vermerkNotes, lead }: {
     p: SetupPerson; attendance: SetupAttendance | undefined | null; removable?: boolean;
     /** the person's note in short (#981) - only in an answer past maySeeShort */
-    vermerk?: VermerkShort; lead?: SlotLead;
+    vermerk?: VermerkShort;
+    /** the notes with their text - only with the area "vermerke"; else the short form's words */
+    vermerkNotes?: VermerkNote[]; lead?: SlotLead;
 }) {
     const t = useT();
     const color = classColorProps(p.classColor);
@@ -134,10 +140,12 @@ export function SlotTip({ p, attendance, removable = false, vermerk, lead }: {
                 {vermerk?.level && (
                     <div className="se-tip-body se-tip-vermerk">
                         <span className="se-tip-k">{t("vermerke.mark.slotHead")}</span>
-                        <span className="se-tip-vermerk-line">
-                            <LevelMark level={vermerk.level} size={15} tipSub={noteReasons || undefined} />
-                            {noteReasons && <span className="se-tip-vermerk-reasons">{noteReasons}</span>}
-                        </span>
+                        {vermerkNotes && vermerkNotes.length > 0 ? <NoteList notes={vermerkNotes} max={PEEK_NOTES} /> : (
+                            <span className="se-tip-vermerk-line">
+                                <LevelMark level={vermerk.level} size={15} tipSub={noteReasons || undefined} />
+                                {noteReasons && <span className="se-tip-vermerk-reasons">{noteReasons}</span>}
+                            </span>
+                        )}
                     </div>
                 )}
                 {reasons.length > 0 && (

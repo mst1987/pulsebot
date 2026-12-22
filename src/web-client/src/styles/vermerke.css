@@ -1,24 +1,30 @@
-/* System › Vermerke (#980; pages/vermerke/, components/vermerke/VermerkDrawer +
-   VermerkDialog). A compact list like a moderation log: name, level as symbol and
-   word, the reasons as grey line icons, the count, the date. Colour only for the
-   level (amber hint, red warning / shadowban, in ui.css .nm-level). The table is
-   as wide as its content, never the full page. The drawer is the member drawer's
+/* Gilde › Vermerke (#980; pages/vermerke/, components/vermerke/VermerkDrawer +
+   VermerkDialog). A table like a moderation log: Discord picture and name, level as
+   symbol and word, the reasons, what is written, the count, the date. Colour only for
+   the level (amber hint, red warning / shadowban, in ui.css .nm-level). The text takes
+   the room the other columns leave. The drawer is the member drawer's
    (discord-members.css): right edge on a desktop, bottom sheet on a phone. */
 
-.vmk-page { max-width: 980px; }
-/* the list and the hints below it share one width: the wider of the two sets it */
-.vmk-body { display: inline-flex; flex-direction: column; max-width: 100%; min-width: min(100%, 560px); }
-
-.vmk-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 10px; }
+.vmk-page { max-width: 1240px; }
+.vmk-tabs { margin: 0 0 12px; }
 .vmk-note { color: var(--muted); font-size: 12.5px; margin: 0 0 6px; }
+.vmk-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 10px; }
 .vmk-foot { margin: 10px 0 0; color: var(--muted); font-size: 12.5px; }
 .vmk-empty { color: var(--muted); margin: 0; }
 .vmk-muted { color: var(--muted); }
 
 /* ---- list ---- */
-.vmk-wrap { overflow-x: auto; }
-.vmk-table { width: auto; min-width: 560px; }
+.vmk-wrap { position: relative; overflow-x: auto; container: vmk-list / inline-size; }
+.vmk-table { width: 100%; }
 .vmk-table td { vertical-align: middle; }
+.vmk-c-who { min-width: 170px; }
+.vmk-c-level, .vmk-c-kind, .vmk-c-often, .vmk-c-exp, .vmk-c-when, .vmk-c-acts { width: 1%; white-space: nowrap; }
+.vmk-c-often, .vmk-c-exp, .vmk-c-when { font-variant-numeric: tabular-nums; font-size: 13px; }
+.vmk-c-reasons { min-width: 130px; }
+/* the exact reason: takes what is left, three lines at most - the drawer has all of it */
+.vmk-c-text { width: 40%; min-width: 180px; }
+.vmk-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }
+.vmk-by { display: block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12.5px; }
 .vmk-row { cursor: pointer; }
 .vmk-row:hover td { background: var(--line-soft); }
 .vmk-open td { background: var(--accent-soft); }
@@ -29,6 +35,7 @@
     display: inline-flex; align-items: center; justify-content: center;
     background: var(--line-soft); color: var(--muted); font-size: 11px; font-weight: 700;
 }
+.vmk-av img { width: 100%; height: 100%; object-fit: cover; }
 .vmk-av-lg { width: 44px; height: 44px; font-size: 15px; margin-top: 2px; }
 .vmk-name {
     padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text);
@@ -41,32 +48,14 @@
 .vmk-c-state { width: 1%; white-space: nowrap; }
 .vmk-state { display: inline-flex; gap: 8px; color: var(--muted); }
 .vmk-state svg { width: 16px; height: 16px; }
-/* phone: level and reasons move under the name */
+/* where the table is narrow, level and reasons move under the name, on a phone the text too (@container below) */
 .vmk-meta { display: none; flex-basis: 100%; margin-top: 2px; gap: 2px 12px; flex-wrap: wrap; align-items: center; }
 .vmk-names { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
 
-.vmk-more {
-    margin: 8px 0 0; padding: 0; border: 0; background: none; font: inherit; font-size: 13.5px;
-    color: var(--accent); font-weight: 600; cursor: pointer;
-}
-.vmk-more:hover { text-decoration: underline; }
-.vmk-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
-
 /* ---- hints from the data ---- */
-.vmk-signals { margin: 26px 0 0; }
-.vmk-signals-head { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
-.vmk-signals-head h2 { margin: 0; font-size: 16px; }
-.vmk-sig-list { list-style: none; margin: 0; padding: 0; }
-.vmk-sig {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px;
-    padding: 8px 0; border-bottom: 1px solid var(--line-soft);
-}
-.vmk-sig-who { flex: 1 1 220px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
 .vmk-sig-name { font-weight: 600; overflow-wrap: break-word; hyphens: auto; min-width: 0; }
-.vmk-sig-what { color: var(--muted); font-size: 13.5px; }
-.vmk-sig-acts { display: flex; gap: 6px; }
+.vmk-sig-acts { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .vmk-signals-set { margin-left: auto; }
-.vmk-sig-empty { margin: 0; padding: 8px 0; color: var(--muted); font-size: 13.5px; border-bottom: 1px solid var(--line-soft); }
 
 /* ---- thresholds of the hints (dialog) ---- */
 /* one grid for all rows (subgrid), so the label column is as wide as the longest label and the steppers line up */
@@ -186,9 +175,20 @@
 .vmk-backdrop { display: none; }
 
 @media (max-width: 600px) {
-    .vmk-table { min-width: 0; width: 100%; }
-    .vmk-c-level, .vmk-c-reasons { display: none; }
-    .vmk-meta { display: flex; }
     .vmk-drawer { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 85vh; }
     .vmk-backdrop { display: block; position: fixed; inset: 0; z-index: 49; background: var(--shade-55); }
+}
+@container vmk-list (max-width: 1000px) {
+    .vmk-c-level, .vmk-c-reasons, .vmk-c-exp, .vmk-c-kind, .vmk-c-often { display: none; }
+    .vmk-meta { display: flex; font-size: 13px; }
+    .vmk-meta-text { display: none; }
+}
+@container vmk-list (max-width: 600px) {
+    .vmk-c-text, .vmk-c-n, .vmk-by { display: none; }
+    .vmk-c-who { min-width: 0; }
+    .vmk-who { align-items: flex-start; }
+    .vmk-meta-text { display: block; }
+    .vmk-meta-text.vmk-text { display: -webkit-box; }
+    /* the plus alone, its name stays for screen readers */
+    .vmk-sig-acts .vmk-add-word { display: none; }
 }

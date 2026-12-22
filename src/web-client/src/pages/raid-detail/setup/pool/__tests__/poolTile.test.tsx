@@ -58,6 +58,13 @@ describe("poolTile", () => {
         // without the short forms (no right to see them) nothing of it
         expect(poolParts(person("ban", "Dunkel"))).toEqual([]);
     });
+
+    it("adds what is written in the weightiest note that says something, on a line of its own", () => {
+        const note = { id: "1", level: "warning" as const, reason: "late_signoff" as const, text: "", at: 1, byName: "Orga", expiresAt: null };
+        const parts = poolParts(person("warn", "Wim"), NOTES, undefined, [], { warn: [note, { ...note, id: "2", text: "Kam zu spät." }] });
+        expect(parts.at(-1)).toMatchObject({ text: "Kam zu spät.", line: true });
+        expect(poolParts(person("warn", "Wim"), NOTES, undefined, [], { warn: [note] })).toHaveLength(1);
+    });
 });
 
 describe("the tiles in \"Angemeldet\"", () => {

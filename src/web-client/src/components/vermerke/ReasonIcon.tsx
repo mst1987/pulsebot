@@ -36,13 +36,13 @@ export default function ReasonIcon({ reason, count, withWord = false, decorative
     );
 }
 
-/** The reasons of a person in the fixed order, each with its count. */
-export function ReasonIcons({ reasons }: { reasons: Partial<Record<NoteReason, number>> }) {
+/** The reasons of a person in the fixed order, each with its count; `withWord` where there is room for the words. */
+export function ReasonIcons({ reasons, withWord = false }: { reasons: Partial<Record<NoteReason, number>>; withWord?: boolean }) {
     const present = NOTE_REASONS.filter((r) => (reasons[r] || 0) > 0);
     if (!present.length) return null;
     return (
         <span className="nm-reasons">
-            {present.map((r) => <ReasonIcon key={r} reason={r} count={reasons[r]} />)}
+            {present.map((r) => <ReasonIcon key={r} reason={r} count={reasons[r]} withWord={withWord} />)}
         </span>
     );
 }

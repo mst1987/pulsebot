@@ -9,10 +9,10 @@ import RaidLoader from "../../components/ui/layout/RaidLoader";
 import { ChevronDownIcon, EditIcon, EyeIcon, EyeOffIcon, LockIcon, PlusIcon, RefreshIcon, XIcon } from "../../components/ui/icons/icons";
 import LevelMark from "../../components/vermerke/LevelMark";
 import ReasonIcon from "../../components/vermerke/ReasonIcon";
+import VermerkAvatar from "../../components/vermerke/VermerkAvatar";
 import type { VermerkDialogPerson } from "../../components/vermerke/VermerkDialog";
 import { vermerkErrorText } from "../../components/vermerke/vermerkError";
 import { formatDate, formatDateTime } from "../../lib/format";
-import { initialsOf } from "../../lib/discord/serverRoles";
 import "../../styles/vermerke.css";
 import { useT } from "../../i18n";
 
@@ -21,13 +21,15 @@ import { useT } from "../../i18n";
 // carries a lock and that server's name and is read only — this server may only
 // hide it for itself (write). Below, folded: what was hidden here and the archive.
 
-export default function VermerkDrawer({ userId, guildId, guildName, fallbackName, canWrite, version, onClose, onChanged, onAdd, onEdit }: {
+export default function VermerkDrawer({ userId, guildId, guildName, fallbackName, fallbackAvatar, canWrite, version, onClose, onChanged, onAdd, onEdit }: {
     userId: string;
     /** the server the page was loaded for: a write from another one is refused (409 server_switched) */
     guildId: string;
     guildName: string;
     /** the name from the list, until the person is loaded */
     fallbackName: string;
+    /** the picture from the list, until the person is loaded */
+    fallbackAvatar?: string;
     canWrite: boolean;
     /** bumped by the page after every change: load again */
     version: number;
@@ -95,7 +97,7 @@ export default function VermerkDrawer({ userId, guildId, guildName, fallbackName
             <div className="vmk-backdrop" aria-hidden="true" onClick={onClose} />
             <aside className="vmk-drawer" aria-label={name} ref={ref} tabIndex={-1}>
                 <div className="vmk-drawer-head">
-                    <span className="vmk-av vmk-av-lg" aria-hidden="true">{initialsOf(name)}</span>
+                    <VermerkAvatar name={name} url={(data && data.avatarUrl) || fallbackAvatar} large />
                     <div className="vmk-drawer-title">
                         <span className="kicker">{t("vermerke.drawer.kicker", { guild: guildName })}</span>
                         <h2>{name}</h2>

@@ -487,6 +487,8 @@
 .se-pp-why-warning { color: var(--high); font-weight: 600; }
 .se-pp-why-hint { color: var(--medium); font-weight: 600; }
 .se-pp-why-alt { font-style: italic; }
+/* what is written in the note: two lines on the tile, all of it in the peek and the panel */
+.se-pp-why-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--text); }
 .se-pp-why-extra { color: var(--accent); font-weight: 700; }
 /* a word section where late / tentative / reserve, the used IDs and the shadowbans begin */
 .se-pp-divider { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: var(--fs-label); font-weight: 700; color: var(--se-sig); }

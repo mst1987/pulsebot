@@ -28,7 +28,11 @@
         "aria": "Note: {summary}",
         "open": "Open notes",
         "openAria": "Open notes – {summary}",
-        "slotHead": "Note"
+        "slotHead": "Note",
+        "moreNotes": {
+            "one": "{count} more note",
+            "other": "{count} more notes"
+        }
     },
     "poolLine": {
         "one": "{count} person with a shadowban in the pool",
@@ -49,18 +53,15 @@
         "empty": "No notes on this server yet.",
         "emptyArchive": "The archive is empty.",
         "emptyFilter": "Nobody with this level.",
-        "showAll": {
-            "one": "Show {count} more person",
-            "other": "Show {count} more people"
-        },
         "foot": "Only people with the area “Notes” see notes – never the person they are about."
     },
     "tab": {
-        "aria": "Active notes or archive",
+        "aria": "Notes, hints or archive",
         "active": "Active",
         "activeTip": "People with at least one note that still counts",
         "archive": "Archive",
-        "archiveTip": "People whose notes are all archived or expired"
+        "archiveTip": "People whose notes are all archived or expired",
+        "hints": "Hints"
     },
     "filter": {
         "aria": "Filter by level",
@@ -76,7 +77,12 @@
         "last": "Latest",
         "lastTip": "Date of the newest note",
         "state": "Status",
-        "stateTip": "Left the server or shared from a linked server"
+        "stateTip": "Left the server or shared from a linked server",
+        "text": "Note",
+        "textTip": "What the most serious note says",
+        "textArchiveTip": "What the newest note says",
+        "expires": "Expires",
+        "expiresTip": "When the most serious note expires"
     },
     "cell": {
         "lastBy": "By {name}",
@@ -209,11 +215,15 @@
         "add": "Add note",
         "ignore": "Ignore",
         "ignoreSub": "This hint no longer shows up for this person.",
-        "showAll": {
-            "one": "Show {count} more hint",
-            "other": "Show {count} more hints"
-        },
-        "showLess": "Show less"
+        "loading": "Loading hints …",
+        "all": "All hints",
+        "filterAria": "Filter by kind",
+        "col": {
+            "kind": "Hint",
+            "count": "How often",
+            "raids": "Raids",
+            "acts": "Actions"
+        }
     },
     "thresholds": {
         "open": "Settings",

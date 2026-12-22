@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, 
 import { useZone } from "./useZone";
 import { peekHandlers } from "./peek";
 import type { SetupAttendance, SetupConfirmation, SetupEditorData, SetupEditorGroup, SetupPerson } from "../../../api";
-import type { VermerkShortMap } from "../../../api/roster/vermerke";
+import type { VermerkNotesMap, VermerkShortMap } from "../../../api/roster/vermerke";
 import VermerkMark from "../../../components/vermerke/VermerkMark";
 import { balancedColumns, placeGrid, withAllGroups, GROUP_SIZE, type SetupTarget } from "../../../lib/signups/setupEditor";
 import { shownCharacterName } from "../../../lib/signups/characterName";
@@ -84,6 +84,8 @@ export type Interaction = {
     onHeld?: (userId: string) => void;
     /** Vermerke (#981): the short form by user id - only in an answer past maySeeShort, else absent and no mark drawn. */
     vermerke?: VermerkShortMap;
+    /** the notes with their text (area "vermerke" only): the exact reason on the tile in "Angemeldet" */
+    vermerkeNotes?: VermerkNotesMap;
     /** Characters have a last name (WoW Forever): a long one is shortened on the line, the whole name stays in the tooltip. */
     shortNames?: boolean;
 };
