@@ -67,6 +67,10 @@ a.rdr-slot-icon:focus-visible { outline: 2px solid var(--accent); outline-offset
 .rdr-words > span:first-child { flex: none; color: var(--muted); }
 .rdr-words > span:nth-child(2) { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
 .rdr-words > a { flex: none; color: var(--accent); }
+/* the notes with their text, only for who may read the Vermerke */
+.rdr-notes { padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+.rdr-notes h3 { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.rdr-notes h3 a { color: var(--accent); }
 
 .rdr-brings { margin-top: 14px; }
 .rdr-brings h3 { font-size: 14.5px; line-height: 24px; font-weight: 600; }

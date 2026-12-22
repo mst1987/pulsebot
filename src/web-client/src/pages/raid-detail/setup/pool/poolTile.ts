@@ -3,7 +3,7 @@
 // is used up or who has a shadowban gets a coloured tile in a section of its own
 // at the end of the column. A hint only - every tile can still be placed.
 import type { SetupPerson } from "../../../../api";
-import type { NoteLevel, VermerkShort, VermerkShortMap } from "../../../../api/roster/vermerke";
+import type { NoteLevel, VermerkNotesMap, VermerkShort, VermerkShortMap } from "../../../../api/roster/vermerke";
 import { reasonSummary } from "../../../../components/vermerke/markText";
 import { t } from "../../../../i18n";
 import { markedStatus, raidIdWhere, statusLabel, statusRank, type MarkedStatus } from "../setupText";
@@ -13,7 +13,8 @@ export type PoolBlock = "raidId" | "shadowban";
 /** The sections of a column: plain signups, the signup states, then who is blocked. */
 export type PoolSection = "" | MarkedStatus | PoolBlock;
 
-export type PoolPart = { key: string; text: string; className?: string; tip?: string; level?: NoteLevel };
+/** `line`: a line of its own under the others (what is written in the note). */
+export type PoolPart = { key: string; text: string; className?: string; tip?: string; level?: NoteLevel; line?: boolean };
 
 const noteOf = (p: SetupPerson, vermerke: VermerkShortMap | undefined): VermerkShort | undefined => vermerke?.[p.userId] || undefined;
 
@@ -44,9 +45,10 @@ export function sectionWord(s: PoolSection): string {
 /**
  * The second line of a tile, the reason for its place first. What the section's
  * head says already ("Shadowban", "ID vergeben") is not repeated.
- * `note`: "2. Char von …" of a further character.
+ * `note`: "2. Char von …" of a further character. `notes`: the notes with their
+ * text (area "vermerke" only) - the weightiest one that says something, last.
  */
-export function poolParts(p: SetupPerson, vermerke?: VermerkShortMap, note?: { text: string; tip?: string }, extraRoles: string[] = []): PoolPart[] {
+export function poolParts(p: SetupPerson, vermerke?: VermerkShortMap, note?: { text: string; tip?: string }, extraRoles: string[] = [], notes?: VermerkNotesMap): PoolPart[] {
     const block = poolBlock(p, vermerke);
     const short = noteOf(p, vermerke);
     const out: PoolPart[] = [];
@@ -66,5 +68,7 @@ export function poolParts(p: SetupPerson, vermerke?: VermerkShortMap, note?: { t
     if (block && status) out.push({ key: "status", text: statusLabel(status), className: `se-pp-why-status se-sigv-${status}` });
     if (note) out.push({ key: "alt", text: note.text, tip: note.tip, className: "se-pp-why-alt" });
     for (const r of extraRoles) out.push({ key: `extra-${r}`, text: t(`setup.extra.short.${r}`), className: "se-pp-why-extra" });
+    const said = short && notes?.[p.userId]?.find((n) => n.text);
+    if (said) out.push({ key: "text", text: said.text, className: "se-pp-why-text", line: true });
     return out;
 }

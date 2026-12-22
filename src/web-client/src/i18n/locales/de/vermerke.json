@@ -28,7 +28,11 @@
         "aria": "Vermerk: {summary}",
         "open": "Vermerke öffnen",
         "openAria": "Vermerke öffnen – {summary}",
-        "slotHead": "Vermerk"
+        "slotHead": "Vermerk",
+        "moreNotes": {
+            "one": "{count} weiterer Vermerk",
+            "other": "{count} weitere Vermerke"
+        }
     },
     "poolLine": {
         "one": "{count} Person mit Shadowban im Pool",
@@ -49,18 +53,15 @@
         "empty": "Noch keine Vermerke auf diesem Server.",
         "emptyArchive": "Das Archiv ist leer.",
         "emptyFilter": "Niemand mit dieser Stufe.",
-        "showAll": {
-            "one": "{count} weitere Person zeigen",
-            "other": "{count} weitere Personen zeigen"
-        },
         "foot": "Vermerke sieht nur, wer den Bereich „Vermerke“ hat – nie die Person selbst."
     },
     "tab": {
-        "aria": "Aktive Vermerke oder Archiv",
+        "aria": "Vermerke, Hinweise oder Archiv",
         "active": "Aktiv",
         "activeTip": "Personen mit mindestens einem Vermerk, der noch zählt",
         "archive": "Archiv",
-        "archiveTip": "Personen, deren Vermerke alle archiviert oder abgelaufen sind"
+        "archiveTip": "Personen, deren Vermerke alle archiviert oder abgelaufen sind",
+        "hints": "Hinweise"
     },
     "filter": {
         "aria": "Nach Stufe filtern",
@@ -76,7 +77,12 @@
         "last": "Zuletzt",
         "lastTip": "Datum des neuesten Vermerks",
         "state": "Status",
-        "stateTip": "Server verlassen oder von einem verknüpften Server geteilt"
+        "stateTip": "Server verlassen oder von einem verknüpften Server geteilt",
+        "text": "Notiz",
+        "textTip": "Was im schwersten Vermerk steht",
+        "textArchiveTip": "Was im neuesten Vermerk steht",
+        "expires": "Läuft ab",
+        "expiresTip": "Ablauf des schwersten Vermerks"
     },
     "cell": {
         "lastBy": "Von {name}",
@@ -209,11 +215,15 @@
         "add": "Vermerk anlegen",
         "ignore": "Ignorieren",
         "ignoreSub": "Dieser Hinweis taucht für diese Person nicht mehr auf.",
-        "showAll": {
-            "one": "{count} weiteren Hinweis zeigen",
-            "other": "{count} weitere Hinweise zeigen"
-        },
-        "showLess": "Weniger zeigen"
+        "loading": "Hinweise werden geladen …",
+        "all": "Alle Hinweise",
+        "filterAria": "Nach Art filtern",
+        "col": {
+            "kind": "Hinweis",
+            "count": "Wie oft",
+            "raids": "Raids",
+            "acts": "Aktionen"
+        }
     },
     "thresholds": {
         "open": "Einstellungen",

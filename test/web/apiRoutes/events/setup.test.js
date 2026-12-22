@@ -663,6 +663,26 @@ describe("Vermerke in the editor (#981)", () => {
         expect(reader).not.toHaveProperty("shadowbanInPool");
     });
 
+    it("gives the notes' own words with the area \"vermerke\" only, the weightiest first", async () => {
+        mockConfig = linkedToG9();
+        const AREA = { ...ORGA, access: { ...ORGA.access, vermerke: { read: true, write: false } } };
+        notes.addEntry("g1", "mage", { level: "hint", reason: "loot", text: "Loot-Drama" }, by);
+        notes.addEntry("g9", "mage", { level: "shadowban", reason: "behavior", text: "Hat geflamed", shared: true }, by);
+        notes.addEntry("g1", "stranger", { level: "hint", reason: "loot", text: "NOT-IN-THE-RAID" }, by);
+        const view = body(await call(route.postPropose, AREA, { event: ID }));
+        expect(Object.keys(view.vermerkeNotes)).toEqual(["mage"]);
+        expect(view.vermerkeNotes.mage).toEqual([
+            { id: expect.any(String), level: "shadowban", reason: "behavior", text: "Hat geflamed", at: expect.any(Number), byName: "Boss", expiresAt: null, originName: expect.any(String) },
+            { id: expect.any(String), level: "hint", reason: "loot", text: "Loot-Drama", at: expect.any(Number), byName: "Boss", expiresAt: null },
+        ]);
+        expect(JSON.stringify(mockEvents.get(ID).setup)).not.toMatch(/geflamed/);
+        for (const user of [ORGA, READER]) {
+            const other = body(await call(route.getSetup, user, null, `event=${ID}`));
+            expect(other).not.toHaveProperty("vermerkeNotes");
+            expect(JSON.stringify(other)).not.toMatch(/geflamed|Loot-Drama/);
+        }
+    });
+
     it("lets the orga place a shadowbanned raider by hand, without asking", async () => {
         notes.addEntry("g1", "mage", { level: "shadowban", reason: "behavior" }, by);
         await call(route.postPropose, ORGA, { event: ID });

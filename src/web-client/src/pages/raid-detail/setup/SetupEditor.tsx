@@ -854,7 +854,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
         const h = held[userId];
         if (h) jobs.notify(t(h.kind === "edit" ? "setup.live.editsMsg" : "setup.live.holdsMsg", { name: h.name, character: characters.get(userId) || "?" }));
     };
-    const ui: Interaction = { held, flash, onHeld, editable: !busy, selected, selectedCharacter, dragging, attendance: data.attendance || {}, extraRoles: data.extraRoles || {}, suggest, onInspect: peekAt, onLeave: unpeek, onPick: pick, onDrop: move, onDrag: drag, onEdit: setEditing, confirmations, pinned: shownId, vermerke: data.vermerke, shortNames: data.lastNames };
+    const ui: Interaction = { held, flash, onHeld, editable: !busy, selected, selectedCharacter, dragging, attendance: data.attendance || {}, extraRoles: data.extraRoles || {}, suggest, onInspect: peekAt, onLeave: unpeek, onPick: pick, onDrop: move, onDrag: drag, onEdit: setEditing, confirmations, pinned: shownId, vermerke: data.vermerke, vermerkeNotes: data.vermerkeNotes, shortNames: data.lastNames };
     // the profile is the orga's with write access to the roster (POST /api/characters/edit), not every setup editor's
     const mayRename = !!ctx.user && isOrga(ctx.user) && canAccess(ctx.user, "roster", "write");
     const closeDrawer = () => {
@@ -1096,7 +1096,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
             <VoiceChannelRow eventId={eventId} canWrite={data.canWrite} />
 
             {/* Vermerke (#981): who in "Angemeldet" has a shadowban - only in an answer past maySeeShort */}
-            <ShadowbanPoolLine people={data.shadowbanInPool} canOpen={canAccess(ctx.user ?? null, "vermerke", "read")} />
+            <ShadowbanPoolLine people={data.shadowbanInPool} notes={data.vermerkeNotes} canOpen={canAccess(ctx.user ?? null, "vermerke", "read")} />
 
             {/* a container of its own: "Angemeldet" lies under the setup, or — where too narrow — docks at the bottom (setup-editor.css) */}
             <div className="se-stage">
@@ -1148,7 +1148,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
                         onSpec={busy || inspectedIsBench ? undefined : (key) => respec(inspectedPerson.userId, key)}
                         onCharacter={busy || inspectedInPool ? undefined : (c) => switchTo(inspectedPerson.userId, c)}
                         actions={actions} pinned={selected === shownId}
-                        vermerk={data.vermerke?.[inspectedPerson.userId]} mayVermerke={!!data.vermerke} canOpenVermerke={canAccess(ctx.user ?? null, "vermerke", "read")}
+                        vermerk={data.vermerke?.[inspectedPerson.userId]} vermerkNotes={data.vermerkeNotes?.[inspectedPerson.userId]} mayVermerke={!!data.vermerke} canOpenVermerke={canAccess(ctx.user ?? null, "vermerke", "read")}
                         lead={leadOf(inspectedPerson.userId, true)}
                         mayRename={mayRename} onRename={(key) => setRenaming({ userId: inspectedPerson.userId, key })}
                         onCopied={(ok) => jobs.notify(t(ok ? "setup.panel.copied" : "setup.panel.copyFailed"), ok ? undefined : "err")}
@@ -1163,7 +1163,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
                     <SlotTip
                         p={peekPerson} attendance={data.attendance ? data.attendance[peekPerson.userId] : undefined}
                         removable={!(setup.pool || []).some((x) => x.userId === peekPerson.userId)}
-                        vermerk={data.vermerke?.[peekPerson.userId]} lead={leadOf(peekPerson.userId, false)}
+                        vermerk={data.vermerke?.[peekPerson.userId]} vermerkNotes={data.vermerkeNotes?.[peekPerson.userId]} lead={leadOf(peekPerson.userId, false)}
                     />
                 </Popover>
             )}

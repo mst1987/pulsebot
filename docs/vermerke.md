@@ -70,8 +70,9 @@ server gets the same answer as for a person without notes, nothing says that a n
   hidden: { [guildId]: { [entryId]: { by, at } } } }
 ```
 
-Only three modules read it: the routes (`src/web/apiRoutes/roster/vermerke.js`), the short form
-(`src/services/vermerke/vermerkeShort.js`) and the hints (`src/services/vermerke/userSignals.js`, see below). Nothing of a note is ever logged. Both are held by
+Only four modules read it: the routes (`src/web/apiRoutes/roster/vermerke.js`), the short form
+(`src/services/vermerke/vermerkeShort.js`), the notes with their text for the setup editor
+(`src/services/vermerke/vermerkeNotes.js`, loaded by the Vermerke and the setup route only) and the hints (`src/services/vermerke/userSignals.js`, see below). Nothing of a note is ever logged. Both are held by
 `test/stores/roster/userNotesStore.test.js`.
 
 ## Rights
@@ -85,8 +86,8 @@ unless it is shared and a link with the switch joins the two servers (then read 
 
 | Route | Right | What |
 |---|---|---|
-| `GET /api/vermerke` | read | `{ hasSharingServers, people: [{ userId, name, level, reasons: {reason: n}, activeCount, totalCount, lastAt, lastByName, sharedCount, left }] }`, newest first, no text; `left` = no longer on the server (`null` without a member list) |
-| `GET /api/vermerke/person?userId=` | read | `{ userId, name, level, hasSharingServers, entries: [note + own, originGuildId, originName?, hidden, active] }` |
+| `GET /api/vermerke` | read | `{ hasSharingServers, people: [{ userId, name, avatarUrl, level, reasons: {reason: n}, activeCount, totalCount, lastAt, lastByName, sharedCount, left, text, expiresAt }] }`, newest first; `text` = of the weightiest entry that has one (archive: the newest), `expiresAt` = of the entry that sets the level; `left` = no longer on the server (`null` without a member list) |
+| `GET /api/vermerke/person?userId=` | read | `{ userId, name, avatarUrl, level, hasSharingServers, entries: [note + own, originGuildId, originName?, hidden, active] }` |
 | `GET /api/vermerke/people?q=` | read | person search of the dialog: `{ results: [{ userId, name, gone }] }` — members first, then who left (found through earlier signups), at most 25 |
 | `GET /api/vermerke/raids?userId=` | read | `{ raids: [{ eventId, title, startTime, signed }] }` — the raids of the last four weeks on the server, newest first |
 | `POST /api/vermerke` | write | `{ userId, name, level, reason, text?, eventIds?, expiresAt?, shared? }` → 201 `{ entry }` |
@@ -102,14 +103,16 @@ Store refusals keep their code: `bad_user`, `bad_level`, `bad_reason`, `text_too
 ## The page (#980)
 
 `/vermerke` in the menu group "Gilde" beside Roster and Kaderplaner, version-neutral (`src/config/menu.json`),
-client `src/web-client/src/pages/vermerke/`. One compact, sortable list (a person per row: level as symbol and word,
-reasons with their count, "Zuletzt"), a level filter and an archive tab; the drawer opens by link (`?user=<id>`) with
+client `src/web-client/src/pages/vermerke/`. Three tabs, kept in the URL (`?tab=hints|archive`), 25 rows per
+page each: "Aktiv" (with a level filter), "Hinweise", "Archiv". A sortable table, a person per row: Discord picture and
+name, level as symbol and word, reasons with their count, the text (three lines at most, all of it in the drawer),
+entries, expiry, "Zuletzt" with the author; a column nobody has a value for is left out. The drawer opens by link (`?user=<id>`) with
 the entries, a shared entry of another server read only (it may only be hidden here). The dialog adds a note: person
 search, level, reason as chips (all seven, `left_server` = "Server verlassen" with a door icon), recent raids, expiry,
 the sharing switch (on a server no link shares with, a line below the switch says that the note stays only here for
-now). Below the list the section "Hinweise aus den Daten": five hints, then "Alle zeigen"; "Vermerk anlegen"
+now). The tab "Hinweise" (`?tab=hints`) holds the hints from the data; "Vermerk anlegen"
 prefills the reason (`reasonOfSignal`: both sign-off kinds → `late_signoff`, the others their own), "Ignorieren"
-hides one. Without the hints route (404) the section is gone; with no hints it keeps its head, so the sliders
+hides one. Without the hints route (404) the tab is gone; with no hints it stays, so the sliders
 button stays reachable: it opens the **thresholds dialog** — one line per key with −/+ and the number with its word
 ("60 Tage", "unter 12 Stunden", "ab 2-mal"), "Standard" beside an own value (sends `null`). Everyone with `vermerke`
 read sees the values, only write saves; `bad_threshold` marks the lines of `fields`, `server_switched` asks to
@@ -144,6 +147,13 @@ bekommt kein Feld" next to the one showing that it arrives.
 | `GET /api/kader` (`maySeeShort`) | `vermerke` | the Kader's players |
 
 `vermerke` is `{ [userId]: { level, reasons: { [reason]: count } } }` (nobody without an active note is listed).
+
+**The exact reason in the setup editor.** `GET /api/raids/setup` and its write answers also carry `vermerkeNotes`
+(`vermerkeNotes.notesFor`) — `{ [userId]: [{ id, level, reason, text, at, byName, expiresAt, originName? }] }`, the
+counting notes, weightiest first — **only with the area `vermerke` (read) on the raid's server**. An orga without it
+keeps the short form and sees no text. The client shows them in the peek (three, then "n weitere"), in the raider
+panel (all), as a line of its own on the tile in "Angemeldet" and as the tooltip of a name in the shadowban line.
+
 `shadowbanInPool` is `[{ userId, name }]`: **everyone** with a shadowban who stands in the pool of the **stored**
 setup (whether the proposal held them back or a hand move put them there) — the client shows "N Person(en) mit
 Shadowban im Pool · Dranok" with the name linking to `/vermerke?user=<id>`. `name` is the same on every answer: the
@@ -232,7 +242,7 @@ nothing; unknown keys are dropped.
 
 | Route | Right | What |
 |---|---|---|
-| `GET /api/vermerke/signals` | read | `{ signals: [{ userId, name, kind, count, windowDays, events: [{ eventId, title, startTime }], lastAt }], thresholds }` |
+| `GET /api/vermerke/signals` | read | `{ signals: [{ userId, name, avatarUrl, kind, count, windowDays, events: [{ eventId, title, startTime }], lastAt }], thresholds }` |
 | `POST /api/vermerke/signals/ignore` | write | `{ userId, kind }` → `{ ignored }`; 400 `bad_user` / `bad_kind` |
 | `GET /api/vermerke/signals/settings` | read | `{ guildId, thresholds, own, defaults, limits, orgaNotice, orgaNoticeLevels }` |
 | `POST /api/vermerke/signals/settings` | write | `{ thresholds, orgaNotice?, serverSettingsGuildId }` → same + saved; 409 `server_switched` for a stale tab; 400 `bad_threshold` / `bad_orga_notice` (with `fields`) saves nothing |

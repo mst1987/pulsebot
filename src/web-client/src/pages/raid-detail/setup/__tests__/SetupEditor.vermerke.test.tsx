@@ -83,6 +83,27 @@ describe("the setup editor with notes (#981)", () => {
         expect(within(panel).getByRole("link", { name: t("vermerke.mark.open") })).toHaveAttribute("href", "/vermerke?user=u-mage");
     });
 
+    it("says the exact reason with the notes: on the tile, in the drawer and behind the shadowbanned name", async () => {
+        const user = userEvent.setup();
+        const note = { id: "n1", level: "warning" as const, reason: "late_signoff" as const, text: "Sagt zehn Minuten vorher ab.", at: Date.UTC(2026, 11, 1, 12), byName: "Varian", expiresAt: null };
+        await show(editorData({
+            vermerke: NOTES, shadowbanInPool: [{ userId: "u-ban", name: "Dunkelmond" }],
+            vermerkeNotes: {
+                "u-mage": [note, { ...note, id: "n2", text: "", originName: "Talkgilde" }],
+                "u-ban": [{ ...note, id: "n3", level: "shadowban", reason: "behavior", text: "Hat den Raidlead beleidigt." }],
+            },
+        }, { pool: [BANNED] }));
+        const pool = screen.getByRole("region", { name: t("setup.pool.aria") });
+        expect(pool.querySelector(".se-pp-why-text")).toHaveTextContent("Hat den Raidlead beleidigt.");
+        expect(within(screen.getByRole("status")).getByRole("link", { name: "Dunkelmond" })).toHaveAttribute("data-tip-sub", "Hat den Raidlead beleidigt.");
+        await user.click(within(group(1)).getByRole("button", { name: /Ignis/ }));
+        const panel = screen.getByRole("complementary", { name: t("setup.person.tip.aria") });
+        expect(within(panel).getByText("Sagt zehn Minuten vorher ab.")).toBeInTheDocument();
+        expect(within(panel).getAllByText(/Varian/)).toHaveLength(2);
+        expect(within(panel).getByText(/Talkgilde/)).toBeInTheDocument();
+        expect(within(panel).getByRole("link", { name: t("vermerke.mark.open") })).toHaveAttribute("href", "/vermerke?user=u-mage");
+    });
+
     it("draws no mark, no drawer line and no pool line without the short forms", async () => {
         const user = userEvent.setup();
         await show(editorData({}, { pool: [BANNED] }));

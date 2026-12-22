@@ -17,9 +17,10 @@
 // is for full admins (the route checks that). Expired, archived and hidden
 // entries do not count.
 //
-// Nothing here ever reaches the person it is about: only the Vermerke routes
-// and the short form (services/vermerke/vermerkeShort.js - level and reason
-// counts, never the text) read this store (test/stores/roster/userNotesStore.test.js
+// Nothing here ever reaches the person it is about: only the Vermerke routes, the
+// short form (services/vermerke/vermerkeShort.js - level and reason counts, never
+// the text), the notes with their text for whoever may read them in the setup
+// (vermerkeNotes.js) and the hints (userSignals.js) read this store (test/stores/roster/userNotesStore.test.js
 // keeps the list).
 const { settingsPath } = require("../../config/paths");
 const { createJsonStore } = require("../jsonStore");

@@ -5,9 +5,10 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { SetupAttendance, SetupConfirmation, SetupPerson, StoredSetup } from "../../../../api";
 import type { SetupHistory } from "../../../../api/events/setupGear";
-import type { VermerkShort } from "../../../../api/roster/vermerke";
+import type { VermerkNote, VermerkShort } from "../../../../api/roster/vermerke";
 import WowIcon from "../../../../components/ui/icons/WowIcon";
 import LevelMark from "../../../../components/vermerke/LevelMark";
+import NoteList from "../../../../components/vermerke/NoteList";
 import { reasonSummary, vermerkeHref } from "../../../../components/vermerke/markText";
 import { useT } from "../../../../i18n";
 import { formatDayDate, formatDayMonth } from "../../../../lib/format";
@@ -28,13 +29,13 @@ const ATTENDANCE_TONE: Record<string, Tone> = { ok: "", mid: "warn", bad: "bad" 
 
 export type Place = { group: number } | "bench" | "pool";
 
-export function RaiderFacts({ p, place, confirmation, attendance, signup, history, historyFailed, vermerk, mayVermerke, canOpenVermerke }: {
+export function RaiderFacts({ p, place, confirmation, attendance, signup, history, historyFailed, vermerk, vermerkNotes, mayVermerke, canOpenVermerke }: {
     p: SetupPerson; place: Place; confirmation?: SetupConfirmation;
     /** undefined = nothing counted for them */
     attendance: SetupAttendance | undefined;
     signup?: { at: number; comment: string };
     history: SetupHistory | null; historyFailed: boolean;
-    vermerk?: VermerkShort; mayVermerke: boolean; canOpenVermerke: boolean;
+    vermerk?: VermerkShort; vermerkNotes?: VermerkNote[]; mayVermerke: boolean; canOpenVermerke: boolean;
 }) {
     const t = useT();
     const none = <span className="rdr-muted">{t("setup.panel.none")}</span>;
@@ -88,7 +89,12 @@ export function RaiderFacts({ p, place, confirmation, attendance, signup, histor
                     </>
                 )}
             </dl>
-            {vermerk?.level && (reasons || canOpenVermerke) && (
+            {vermerkNotes && vermerkNotes.length > 0 ? (
+                <section className="rdr-notes">
+                    <h3><span>{t("setup.panel.vermerkWhy")}</span>{canOpenVermerke && <Link to={vermerkeHref(p.userId)}>{t("vermerke.mark.open")}</Link>}</h3>
+                    <NoteList notes={vermerkNotes} />
+                </section>
+            ) : vermerk?.level && (reasons || canOpenVermerke) && (
                 <p className="rdr-words">
                     <span>{t("setup.panel.vermerkWhy")}</span><span>{reasons}</span>
                     {canOpenVermerke && <Link to={vermerkeHref(p.userId)}>{t("vermerke.mark.open")}</Link>}

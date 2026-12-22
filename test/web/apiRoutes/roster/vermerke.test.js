@@ -46,6 +46,7 @@ jest.mock("../../../../src/services/roster/categoryOrga", () => ({
 jest.mock("../../../../src/services/discord/discord", () => ({
     ...jest.requireActual("../../../../src/services/discord/discord"),
     getGuild: jest.fn((id) => (id === "A" ? { id: "A", name: "Server Alpha" } : null)),
+    avatarUrlFor: jest.fn((guildId, userId) => (userId === "111111111111111111" ? `https://cdn/${guildId}/${userId}.png` : "")),
 }));
 
 let mockMembers = null;
@@ -93,7 +94,7 @@ beforeEach(() => {
 afterAll(() => notes.useFile(null));
 
 describe("web/apiRoutes/vermerke", () => {
-    it("adds an entry on the active server and lists it without the text", async () => {
+    it("adds an entry on the active server and lists it with its text and the Discord picture", async () => {
         const res = await add({ eventIds: ["e1"] });
         expect(status(res)).toBe(201);
         const { entry } = body(res);
@@ -101,12 +102,25 @@ describe("web/apiRoutes/vermerke", () => {
 
         const list = body(await get("/api/vermerke")).people;
         expect(list).toEqual([{ userId: U, name: "Zed", level: "warning", reasons: { no_show: 1 }, activeCount: 1, totalCount: 1, lastAt: entry.at,
-            lastByName: "Admin", sharedCount: 0, left: null }]);
-        expect(JSON.stringify(list)).not.toContain("MARKER-TEXT");
+            lastByName: "Admin", text: "MARKER-TEXT", expiresAt: null, avatarUrl: `https://cdn/A/${U}.png`, sharedCount: 0, left: null }]);
 
         const person = body(await get("/api/vermerke/person", { userId: U }));
-        expect(person).toMatchObject({ userId: U, name: "Zed", level: "warning" });
+        expect(person).toMatchObject({ userId: U, name: "Zed", level: "warning", avatarUrl: `https://cdn/A/${U}.png` });
         expect(person.entries).toEqual([expect.objectContaining({ id: entry.id, text: "MARKER-TEXT", active: true })]);
+    });
+
+    it("lists the text and the expiry of the entry that weighs most, the archive its newest", async () => {
+        const expiresAt = Date.now() + 86400000;
+        await add({ level: "shadowban", reason: "behavior", text: "Der Grund", expiresAt });
+        const hint = body(await add({ level: "hint", text: "Neuer, aber nur ein Hinweis" })).entry;
+        const one = async () => body(await get("/api/vermerke")).people[0];
+        expect(await one()).toMatchObject({ level: "shadowban", text: "Der Grund", expiresAt, lastAt: hint.at });
+        // without a text of its own the next entry speaks
+        await post("/api/vermerke/delete", { userId: U, id: notes.personFor("A", U).entries.find((e) => e.level === "shadowban").id });
+        await add({ level: "shadowban", reason: "behavior", text: "" });
+        expect(await one()).toMatchObject({ level: "shadowban", text: "Neuer, aber nur ein Hinweis", expiresAt: null });
+        for (const e of notes.personFor("A", U).entries) await post("/api/vermerke/archive", { userId: U, id: e.id });
+        expect(await one()).toMatchObject({ level: null, text: "Neuer, aber nur ein Hinweis", expiresAt: null });
     });
 
     it("marks in the list who left, who wrote last and how many come shared", async () => {

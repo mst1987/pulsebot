@@ -12,7 +12,7 @@
 // is the short form (SlotTip.tsx).
 import { Fragment, useState } from "react";
 import type { SetupAttendance, SetupCharacter, SetupPerson, StoredSetup } from "../../../../api";
-import type { VermerkShort } from "../../../../api/roster/vermerke";
+import type { VermerkNote, VermerkShort } from "../../../../api/roster/vermerke";
 import { classColorProps } from "../../../../components/character/ClassSpec";
 import { IconButton } from "../../../../components/ui/Button";
 import WowIcon from "../../../../components/ui/icons/WowIcon";
@@ -47,6 +47,8 @@ export type RaiderPanelProps = {
     signup?: { at: number; comment: string };
     /** the person's note in short (#981) - `mayVermerke`: the answer came past maySeeShort */
     vermerk?: VermerkShort; mayVermerke?: boolean; canOpenVermerke?: boolean;
+    /** the notes with their text - only with the area "vermerke" */
+    vermerkNotes?: VermerkNote[];
     extra: string[]; onExtra?: (role: "tank" | "healer", on: boolean) => void;
     onSpec?: (specKey: string) => void;
     /** "Charakter wechseln" (#293): play another character they signed up with — groups and bench, not "Angemeldet". */
@@ -61,7 +63,7 @@ export type RaiderPanelProps = {
     onAttendanceChanged?: () => void;
 };
 
-function PanelOf({ eventId, raid, p, setup, place, attendance, signup, vermerk, mayVermerke = false, canOpenVermerke = false, extra, onExtra, onSpec, onCharacter, lead, actions, pinned, mayRename, onRename, onCopied, onAttendanceChanged, folds, onFold }: RaiderPanelProps & { folds: Record<string, boolean>; onFold: (key: string) => void }) {
+function PanelOf({ eventId, raid, p, setup, place, attendance, signup, vermerk, vermerkNotes, mayVermerke = false, canOpenVermerke = false, extra, onExtra, onSpec, onCharacter, lead, actions, pinned, mayRename, onRename, onCopied, onAttendanceChanged, folds, onFold }: RaiderPanelProps & { folds: Record<string, boolean>; onFold: (key: string) => void }) {
     const t = useT();
     const { gear, history } = useRaiderData(eventId, p);
     const reasons = reasonsOf(p);
@@ -109,7 +111,7 @@ function PanelOf({ eventId, raid, p, setup, place, attendance, signup, vermerk, 
                 <Paperdoll p={p} gear={gear.data} failed={!!gear.error} loading={!gear.data && !gear.error} onRetry={() => void gear.reload()} onRename={rename} />
                 <RaiderFacts
                     p={p} place={place} confirmation={actions.confirmation} attendance={attendance} signup={signup} history={history.data} historyFailed={!!history.error}
-                    vermerk={vermerk} mayVermerke={mayVermerke} canOpenVermerke={canOpenVermerke}
+                    vermerk={vermerk} vermerkNotes={vermerkNotes} mayVermerke={mayVermerke} canOpenVermerke={canOpenVermerke}
                 />
                 <RaiderBrings p={p} setup={setup} />
                 {onCharacter && others.length > 0 && (

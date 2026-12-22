@@ -131,7 +131,7 @@ export function PoolPanel({ pool, ui, absent = 0, absentNames, leaders, side = f
             .flatMap((p) => linesOf(p, role, alt))
             .filter((l) => !status || l.st === status)
             .sort((a, b) => poolRank(a.p, ui.vermerke) - poolRank(b.p, ui.vermerke))
-            .map((l) => ({ ...l, sec: poolSection(l.p, ui.vermerke), why: poolParts(l.p, ui.vermerke, l.note, ui.extraRoles[l.userId]) }));
+            .map((l) => ({ ...l, sec: poolSection(l.p, ui.vermerke), why: poolParts(l.p, ui.vermerke, l.note, ui.extraRoles[l.userId], ui.vermerkeNotes) }));
         return { role, lines, main: lines.filter((l) => !l.alt).length, alts: lines.filter((l) => l.alt).length };
     });
     const tab: Role = picked ?? columns.find((c) => c.lines.length > 0)?.role ?? "tank";

@@ -29,7 +29,8 @@ const notes = require("../../../stores/roster/userNotesStore");
 const { shortFor } = require("../../../services/vermerke/vermerkeShort");
 const { searchPeople, recentRaids, membersOf } = require("../../../services/vermerke/vermerkePeople");
 const { maySeeShort } = require("../../../services/vermerke/vermerkeAccess");
-const { serverLabel, noteSharingServerIds } = require("../../../services/discord/roles/guildRoles");
+const { byWeight, serverNameOf, serverNamer } = require("../../../services/vermerke/vermerkeNotes");
+const { noteSharingServerIds } = require("../../../services/discord/roles/guildRoles");
 const discord = require("../../../services/discord/discord");
 const { getConfig, saveConfig } = require("../../../stores/settings/settingsStore");
 const { IGNORE_KINDS } = require("../../../stores/roster/userSignalsStore");
@@ -40,14 +41,6 @@ const { NOTICE_LEVELS, orgaNoticeOf, validateOrgaNotice } = require("../../../se
 const WRITE = { write: "vermerke", csrf: true, body: true };
 const MAX_SHORT_IDS = 200;
 const NO_SERVER = "Kein aktiver Server.";
-
-/** The name of a server for a shared entry: its label in the settings, else the Discord name. */
-function serverNameOf(guildId, config) {
-    const label = serverLabel(guildId, config);
-    if (label) return label;
-    const guild = typeof discord.getGuild === "function" ? discord.getGuild(String(guildId || "")) : null;
-    return (guild && String(guild.name || "").trim()) || "";
-}
 
 /** The caller's active server, or null after the 400 (a note always belongs to one server). */
 function guildOf(req, res) {
@@ -92,18 +85,10 @@ function entryView(entry, names) {
     return out;
 }
 
-function namer() {
-    const config = getConfig();
-    const cache = new Map();
-    return (guildId) => {
-        if (!cache.has(guildId)) cache.set(guildId, serverNameOf(guildId, config));
-        return cache.get(guildId);
-    };
-}
-
 /**
- * GET /api/vermerke - every person with entries this server sees, one line each (no text): who wrote the
- * newest entry, how many come shared from another server, and `left` when the member list says the person
+ * GET /api/vermerke - every person with entries this server sees, one line each: `text` of the entry that
+ * weighs most (the highest level, then the newest; in the archive the newest) and when that one expires, who
+ * wrote the newest entry, how many come shared from another server, the Discord picture, and `left` when the member list says the person
  * is no longer on the server (null when the list is not there). `hasSharingServers`: does sharing reach anyone?
  */
 const getList = withUser(async ({ req, res }) => {
@@ -117,16 +102,21 @@ const getList = withUser(async ({ req, res }) => {
         for (const e of counted) if (level === null || notes.levelRank(e.level) > notes.levelRank(level)) level = e.level;
         const reasons = {};
         for (const e of counted) reasons[e.reason] = (reasons[e.reason] || 0) + 1;
+        // the entry that sets the level; one without a text gives way to the next that has one
+        const weight = counted.length ? byWeight(counted) : [...p.entries].sort((a, b) => (b.at || 0) - (a.at || 0));
         const last = p.entries.reduce((a, e) => (!a || (e.at || 0) > (a.at || 0) ? e : a), null);
         return {
             userId,
             name: p.name,
+            avatarUrl: discord.avatarUrlFor(guildId, userId),
             level,
             reasons,
             activeCount: counted.length,
             totalCount: p.entries.length,
             lastAt: Math.max(0, ...p.entries.map((e) => e.at || 0)),
             lastByName: (last && last.byName) || "",
+            text: (weight.find((e) => e.text) || {}).text || "",
+            expiresAt: (counted.length && weight[0].expiresAt) || null,
             sharedCount: counted.filter((e) => !e.own).length,
             left: members ? !members.has(userId) : null,
         };
@@ -144,10 +134,11 @@ const getPerson = withUser(async ({ query, req, res }) => {
     const userId = q.snowflake(query, "userId");
     if (!userId) return error(res, 400, "bad_user", "Kein Discord-Konto angegeben.");
     const person = notes.personFor(guildId, userId);
-    const names = namer();
+    const names = serverNamer();
     return ok(res, {
         userId,
         name: person.name,
+        avatarUrl: discord.avatarUrlFor(guildId, userId),
         level: notes.activeLevelFor(guildId, userId),
         hasSharingServers: noteSharingServerIds(guildId).size > 0,
         entries: person.entries.map((e) => entryView(e, names)).sort((a, b) => b.at - a.at),
@@ -257,7 +248,8 @@ const getSignals = withUser(async ({ req, res }) => {
     const guildId = guildOf(req, res);
     if (!guildId) return undefined;
     const config = getConfig();
-    return ok(res, { signals: signalsFor(guildId, { config }), thresholds: thresholdsOf(guildId, { config }) });
+    const signals = signalsFor(guildId, { config }).map((s) => ({ ...s, avatarUrl: discord.avatarUrlFor(guildId, s.userId) }));
+    return ok(res, { signals, thresholds: thresholdsOf(guildId, { config }) });
 });
 
 /** POST /api/vermerke/signals/ignore { userId, kind } - "Ausblenden" until a new event of that kind. */

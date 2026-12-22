@@ -24,10 +24,27 @@ export type VermerkShort = { level: NoteLevel; reasons: Partial<Record<NoteReaso
 /** The short forms of the persons on a page, by Discord user id; persons without one are absent. */
 export type VermerkShortMap = Record<string, VermerkShort>;
 
-/** One person of the list: no text, the reasons with their counts. */
+/** One counting note with its text, as the setup editor gets it (area "vermerke" only). */
+export type VermerkNote = {
+    id: string;
+    level: NoteLevel;
+    reason: NoteReason;
+    text: string;
+    at: number;
+    byName: string;
+    expiresAt: number | null;
+    /** the linked server a shared note comes from */
+    originName?: string;
+};
+/** The counting notes by Discord user id, the weightiest first; persons without one are absent. */
+export type VermerkNotesMap = Record<string, VermerkNote[]>;
+
+/** One person of the list: the reasons with their counts, the text of the entry that weighs most. */
 export type VermerkPerson = {
     userId: string;
     name: string;
+    /** the Discord picture, "" while the bot does not know it */
+    avatarUrl?: string;
     /** the highest active level, null when nothing counts any more (archive) */
     level: NoteLevel | null;
     reasons: Partial<Record<NoteReason, number>>;
@@ -35,6 +52,10 @@ export type VermerkPerson = {
     totalCount: number;
     lastAt: number;
     lastByName: string;
+    /** what is written in the entry that sets the level (archive: in the newest) */
+    text?: string;
+    /** when the entry that sets the level expires, null = never */
+    expiresAt?: number | null;
     /** active entries that come shared from a linked server */
     sharedCount: number;
     /** no longer on the server; null without a member list */
@@ -70,6 +91,7 @@ export type VermerkEntry = {
 export type VermerkPersonDetail = {
     userId: string;
     name: string;
+    avatarUrl?: string;
     level: NoteLevel | null;
     /** false: no link shares Vermerke with this server, so its shared entries reach nobody yet */
     hasSharingServers?: boolean;
@@ -138,6 +160,7 @@ export type SignalKind = "late_signoff" | "signoff_after_setup" | "no_show" | "l
 export type VermerkSignal = {
     userId: string;
     name: string;
+    avatarUrl?: string;
     kind: SignalKind;
     count: number;
     windowDays: number;

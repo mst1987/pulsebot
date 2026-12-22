@@ -1,9 +1,9 @@
 // System › Vermerke (#980): the compact list (level as symbol and word, reasons
-// with ×2, the count, "Zuletzt", left/shared icons), sorting, the level filter
-// and the archive tab; the drawer by link with a shared read-only entry of another
+// with ×2, picture, text, expiry, the count, "Zuletzt", left/shared icons), sorting,
+// paging, the level filter and the tabs (in the URL); the drawer by link with a shared read-only entry of another
 // server that may only be hidden here; the dialog (person search, reason, raids,
-// `too_many` in plain words); the hints from the data (hidden when empty, five
-// then "Alle zeigen", ignore, prefilled dialog); read-only accounts see no buttons.
+// `too_many` in plain words); the hints from the data (a tab of their own, gone
+// when unknown, kind filter, ignore, prefilled dialog); read-only accounts see no buttons.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -86,12 +86,44 @@ describe("Vermerke: list", () => {
         expect(within(thrall).getAllByRole("img", { name: "Nicht erschienen ×2" }).length).toBeGreaterThan(0);
         expect(within(thrall).getAllByRole("img", { name: "Späte Abmeldung" }).length).toBeGreaterThan(0);
         expect(thrall.querySelector(".vmk-c-n")!.textContent).toBe("3");
-        expect(thrall.querySelector(".vmk-c-last [data-tip-sub]")!.getAttribute("data-tip-sub")).toBe("Von Varian");
+        expect(thrall.querySelector(".vmk-c-last")!).toHaveTextContent("Von Varian");
+        // nobody has a text or an expiry: no empty columns
+        expect(screen.queryByRole("columnheader", { name: /Notiz/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole("columnheader", { name: /Läuft ab/ })).not.toBeInTheDocument();
         // the last column: one icon for "left" or "shared"
         const jaina = screen.getByRole("row", { name: /Jaina/ });
         expect(within(jaina).getByRole("img", { name: "Hat den Server verlassen" })).toBeInTheDocument();
         expect(within(jaina).getByRole("img", { name: "1 geteilter Vermerk" })).toBeInTheDocument();
         expect(within(thrall).queryByRole("img", { name: "Hat den Server verlassen" })).not.toBeInTheDocument();
+    });
+
+    it("shows the Discord picture, what is written and when it expires", async () => {
+        vi.mocked(api.getVermerke).mockResolvedValue({ guildId: "g1", guildName: "Testgilde", people: [
+            { ...THRALL, avatarUrl: "https://cdn.example/t.png", text: "Zweimal ohne Absage gefehlt.", expiresAt: Date.UTC(2027, 0, 5, 12) }, NEU,
+        ] });
+        renderPage(<VermerkePage />, { route: "/vermerke" });
+        const thrall = (await screen.findByRole("button", { name: "Thrall" })).closest("tr")!;
+        expect(thrall.querySelector(".vmk-av img")).toHaveAttribute("src", "https://cdn.example/t.png");
+        expect(thrall.querySelector(".vmk-c-text")).toHaveTextContent("Zweimal ohne Absage gefehlt.");
+        expect(thrall.querySelector(".vmk-c-exp")).toHaveTextContent("2027");
+        // no picture known: the initials
+        const neu = screen.getByRole("button", { name: "Neu" }).closest("tr")!;
+        expect(neu.querySelector(".vmk-av img")).toBeNull();
+        expect(neu.querySelector(".vmk-av")!.textContent).not.toBe("");
+    });
+
+    it("pages by 25 and starts over with a filter", async () => {
+        const user = userEvent.setup();
+        const many = Array.from({ length: 30 }, (_, i) => person({ userId: `m${i}`, name: `Mage${i}`, level: i < 27 ? "hint" : "warning", lastAt: day(1) + i }));
+        vi.mocked(api.getVermerke).mockResolvedValue({ guildId: "g1", guildName: "Testgilde", people: many });
+        renderPage(<VermerkePage />, { route: "/vermerke" });
+        await screen.findByText("Mage29");
+        expect(names()).toHaveLength(25);
+        await user.click(screen.getByRole("button", { name: /Weiter|Nächste/ }));
+        expect(names()).toHaveLength(5);
+        await user.click(screen.getByRole("radio", { name: "Hinweis" }));
+        expect(names()).toHaveLength(25);
+        expect(names()[0]).toBe("Mage26");
     });
 
     it("sorts by name and level", async () => {
@@ -112,7 +144,8 @@ describe("Vermerke: list", () => {
         expect(names()).toEqual(["Thrall"]);
         await user.click(screen.getByRole("radio", { name: "Archiv · 1" }));
         expect(names()).toEqual(["Altmann"]);
-        expect(screen.getAllByText("abgelaufen").length).toBeGreaterThan(0);
+        // nothing counts any more: no level to show
+        expect(screen.queryByRole("columnheader", { name: /Stufe/ })).not.toBeInTheDocument();
         // the archive counts every entry
         expect(screen.getByRole("row", { name: /Altmann/ }).querySelector(".vmk-c-n")!.textContent).toBe("2");
         expect(screen.queryByRole("radiogroup", { name: "Nach Stufe filtern" })).not.toBeInTheDocument();
@@ -130,9 +163,10 @@ describe("Vermerke: list", () => {
 
     it("shows no add buttons to a read-only account", async () => {
         vi.mocked(api.getVermerkSignals).mockResolvedValue({ signals: [signal(1)], thresholds: null });
-        renderPage(<VermerkePage />, { route: "/vermerke?user=j", user: readOnly() });
+        renderPage(<VermerkePage />, { route: "/vermerke?tab=hints&user=j", user: readOnly() });
         await screen.findByText("Hat im Raid geflamed.");
-        expect(await screen.findByText("Hinweise aus den Daten")).toBeInTheDocument();
+        expect(await screen.findByText("Raider1")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Ignorieren" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: /Vermerk anlegen/ })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Eintrag hinzufügen" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Für diesen Server ausblenden" })).not.toBeInTheDocument();
@@ -348,33 +382,39 @@ describe("Vermerke: drawer focus", () => {
 });
 
 describe("Vermerke: hints from the data", () => {
-    it("is hidden when the server does not know the hints, else keeps its head and the thresholds button", async () => {
+    it("has no tab when the server does not know the hints, else keeps the thresholds button with none", async () => {
         vi.mocked(api.getVermerkSignals).mockResolvedValue(null);
-        const { unmount } = renderPage(<VermerkePage />, { route: "/vermerke" });
+        const { unmount } = renderPage(<VermerkePage />, { route: "/vermerke?tab=hints" });
+        // a link to the missing tab shows the list
         await screen.findByText("Thrall");
-        await waitFor(() => expect(api.getVermerkSignals).toHaveBeenCalled());
-        expect(screen.queryByText("Hinweise aus den Daten")).not.toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByRole("radio", { name: /Hinweise/ })).not.toBeInTheDocument());
         unmount();
         vi.mocked(api.getVermerkSignals).mockResolvedValue({ signals: [], thresholds: null });
-        renderPage(<VermerkePage />, { route: "/vermerke" });
-        const section = (await screen.findByText("Hinweise aus den Daten")).closest("section")!;
+        renderPage(<VermerkePage />, { route: "/vermerke?tab=hints" });
+        const section = await screen.findByRole("region", { name: "Hinweise aus den Daten" });
         expect(within(section).getByText("Gerade keine Hinweise.")).toBeInTheDocument();
         expect(within(section).getByRole("button", { name: "Einstellungen" })).toBeInTheDocument();
     });
 
-    it("shows five, the rest on request, ignores one and opens the dialog prefilled", async () => {
+    it("lists them in a tab of their own, filters by kind, ignores one and opens the dialog prefilled", async () => {
         const user = userEvent.setup();
         vi.mocked(api.getVermerkSignals).mockResolvedValue({ signals: [
             signal(1, { kind: "signoff_after_setup", count: 3 }), signal(2), signal(3), signal(4), signal(5), signal(6, { kind: "left_server" }),
         ], thresholds: null });
-        renderPage(<VermerkePage />, { route: "/vermerke" });
-        const section = (await screen.findByText("Hinweise aus den Daten")).closest("section")!;
-        expect(section.querySelectorAll(".vmk-sig")).toHaveLength(5);
-        expect(within(section).getByText("Abmeldung nach Setzung · 3× in 30 Tagen")).toBeInTheDocument();
-        await user.click(within(section).getByRole("button", { name: "1 weiteren Hinweis zeigen" }));
+        renderPage(<VermerkePage />, { route: "/vermerke?tab=hints" });
+        const section = await screen.findByRole("region", { name: "Hinweise aus den Daten" });
         expect(section.querySelectorAll(".vmk-sig")).toHaveLength(6);
+        // the list of notes is not on this tab
+        expect(screen.queryByText("Thrall")).not.toBeInTheDocument();
+        const top = section.querySelector('[data-user="s1"]')!;
+        expect(top.querySelector(".vmk-c-kind")).toHaveTextContent("Abmeldung nach Setzung");
+        expect(top.querySelector(".vmk-c-often")).toHaveTextContent("3× in 30 Tagen");
+        expect(top.querySelector(".vmk-c-text")).toHaveTextContent("Kara");
         // "left the server" has no count
-        expect(within(section).getByText("Server verlassen")).toBeInTheDocument();
+        expect(section.querySelector('[data-user="s6"] .vmk-c-often')).toHaveTextContent("–");
+        await user.click(within(section).getByRole("radio", { name: "Server verlassen" }));
+        expect(section.querySelectorAll(".vmk-sig")).toHaveLength(1);
+        await user.click(within(section).getByRole("radio", { name: "Alle Hinweise" }));
 
         const second = section.querySelector('[data-user="s2"]') as HTMLElement;
         await user.click(within(second).getByRole("button", { name: "Ignorieren" }));
@@ -392,8 +432,8 @@ describe("Vermerke: hints from the data", () => {
     it("prefills the reason \"Server verlassen\" from its hint", async () => {
         const user = userEvent.setup();
         vi.mocked(api.getVermerkSignals).mockResolvedValue({ signals: [signal(7, { kind: "left_server", count: 1 })], thresholds: null });
-        renderPage(<VermerkePage />, { route: "/vermerke" });
-        const section = (await screen.findByText("Hinweise aus den Daten")).closest("section")!;
+        renderPage(<VermerkePage />, { route: "/vermerke?tab=hints" });
+        const section = await screen.findByRole("region", { name: "Hinweise aus den Daten" });
         const row = section.querySelector('[data-user="s7"]') as HTMLElement;
         await user.click(within(row).getByRole("button", { name: "Vermerk anlegen" }));
         const dlg = await screen.findByRole("dialog");
@@ -405,8 +445,8 @@ describe("Vermerke: hints from the data", () => {
     it("keeps raids of the hint older than four weeks as chips to deselect", async () => {
         const user = userEvent.setup();
         vi.mocked(api.getVermerkSignals).mockResolvedValue({ signals: [signal(8, { events: [{ eventId: "old1", title: "Gruul", startTime: 1_780_000_000 }] })], thresholds: null });
-        renderPage(<VermerkePage />, { route: "/vermerke" });
-        const section = (await screen.findByText("Hinweise aus den Daten")).closest("section")!;
+        renderPage(<VermerkePage />, { route: "/vermerke?tab=hints" });
+        const section = await screen.findByRole("region", { name: "Hinweise aus den Daten" });
         const row = section.querySelector('[data-user="s8"]') as HTMLElement;
         await user.click(within(row).getByRole("button", { name: "Vermerk anlegen" }));
         const dlg = await screen.findByRole("dialog");
@@ -428,9 +468,9 @@ function settings(own: Partial<api.SignalThresholds> = {}): api.SignalSettings {
 }
 
 describe("Vermerke: thresholds of the hints", () => {
-    async function openThresholds(user: ReturnType<typeof userEvent.setup>, opts: Parameters<typeof renderPage>[1] = { route: "/vermerke" }) {
+    async function openThresholds(user: ReturnType<typeof userEvent.setup>, opts: Parameters<typeof renderPage>[1] = { route: "/vermerke?tab=hints" }) {
         renderPage(<VermerkePage />, opts);
-        const section = (await screen.findByText("Hinweise aus den Daten")).closest("section")!;
+        const section = await screen.findByRole("region", { name: "Hinweise aus den Daten" });
         await user.click(within(section).getByRole("button", { name: "Einstellungen" }));
         const dlg = await screen.findByRole("dialog");
         await within(dlg).findByText("60 Tage");
@@ -494,7 +534,7 @@ describe("Vermerke: thresholds of the hints", () => {
 
     it("shows the values to a read-only account without a way to change them", async () => {
         const user = userEvent.setup();
-        const dlg = await openThresholds(user, { route: "/vermerke", user: readOnly() });
+        const dlg = await openThresholds(user, { route: "/vermerke?tab=hints", user: readOnly() });
         expect(within(dlg).getByText("ab 3-mal")).toBeInTheDocument();
         expect(within(dlg).queryByRole("button", { name: "Speichern" })).not.toBeInTheDocument();
         expect(within(dlg).queryByRole("button", { name: "Mehr" })).not.toBeInTheDocument();
@@ -560,7 +600,7 @@ describe("Vermerke: thresholds of the hints", () => {
         it("shows a read-only account the state as words, without a switch", async () => {
             vi.mocked(api.getSignalSettings).mockResolvedValue(withNotice({ enabled: true, level: "shadowban" }));
             const user = userEvent.setup();
-            const dlg = await openThresholds(user, { route: "/vermerke", user: readOnly() });
+            const dlg = await openThresholds(user, { route: "/vermerke?tab=hints", user: readOnly() });
             expect(within(dlg).getByText("An – nur Shadowban")).toBeInTheDocument();
             expect(within(dlg).queryByRole("switch")).not.toBeInTheDocument();
         });
