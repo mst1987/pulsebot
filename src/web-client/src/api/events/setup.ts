@@ -287,6 +287,8 @@ export type RaidGroupRaid = {
     title: string;
     /** 1 = the first raid, where the raiders sign up; 2, 3 … the further raids. */
     index: number;
+    /** The character leading this raid; empty or missing while nobody who leads is placed. */
+    leader?: string;
     size: number;
     placed: number;
     status: "none" | "draft" | "approved";

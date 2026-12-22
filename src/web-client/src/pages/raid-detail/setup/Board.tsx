@@ -70,8 +70,8 @@ export type Interaction = {
     onDrag: (userId: string | null, character?: string) => void;
     /** raiders marked as an extra tank / healer, by user id */
     extraRoles: Record<string, string[]>;
-    /** "Anmeldung bearbeiten" (#521): a right click opens it (the button sits in the raider panel); missing = read-only. */
-    onEdit?: (userId: string) => void;
+    /** A right click on a raider: the menu at the pointer (SlotMenu.tsx) for the character of that line; missing = read-only. */
+    onMenu?: (userId: string, at: { x: number; y: number }, character?: string) => void;
     /** Confirm/Cancel by user id (the raiders' clicks under the setup message and the orga's marks) — drawn on group slots only. */
     confirmations?: Record<string, SetupConfirmation>;
     /** The raider the panel holds on to (clicked last, no move pending) — framed, so it is clear whose panel it is. */
@@ -161,7 +161,13 @@ export function Slot({ p, ui, inPool = false, inGroup = false, as, order, why = 
             onDragEnd={ui.editable ? () => ui.onDrag(null) : undefined}
             onDragOver={ui.editable ? (e) => e.preventDefault() : undefined}
             onDrop={ui.editable ? drop : undefined}
-            onContextMenu={ui.editable && ui.onEdit ? (e) => { e.preventDefault(); ui.onEdit?.(p.userId); } : undefined}
+            onContextMenu={ui.editable && ui.onMenu ? (e) => {
+                e.preventDefault();
+                if (held) return ui.onHeld?.(p.userId);
+                // opened by the keyboard there is no pointer: the menu goes to the line itself
+                const box = e.currentTarget.getBoundingClientRect();
+                ui.onMenu?.(p.userId, e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : { x: box.left + 24, y: box.bottom }, as);
+            } : undefined}
         >
             {/* Confirm/Cancel as a small badge on the spec icon's corner, like an online status — the line's right stays free */}
             <span className="se-slot-tile">

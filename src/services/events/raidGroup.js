@@ -69,6 +69,18 @@ function placedElsewhere(event) {
     return out;
 }
 
+/**
+ * The character that leads a raid: the slot the setup marks as its leader (#1036), else the raid lead
+ * entered in the event while they stand in this raid's groups — a further raid copies the first one's
+ * `leaderId`, so that alone says nothing. "" as long as nobody who leads is placed.
+ */
+function raidLeaderOf(event) {
+    const slots = ((event.setup && event.setup.groups) || []).flatMap((g) => (g && g.slots) || []).filter(Boolean);
+    const entered = str(event.leaderId);
+    const lead = slots.find((s) => s.leader) || (entered ? slots.find((s) => str(s.userId) === entered) : null);
+    return lead ? str(lead.character) : "";
+}
+
 /** The setup state of one raid as the tabs and lists read it. */
 function raidState(event) {
     const setup = event.setup;
@@ -77,6 +89,7 @@ function raidState(event) {
         id: event.id,
         title: event.title,
         index: raidIndexOf(event),
+        leader: raidLeaderOf(event),
         size: Number(event.size) || 0,
         placed: placedCount(setup),
         status: !setup ? "none" : (setup.status === "approved" ? "approved" : "draft"),

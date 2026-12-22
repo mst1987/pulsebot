@@ -463,6 +463,7 @@ export default function BoardWorkspace({
                     x={menu.x} y={menu.y}
                     title={menuTitle((kind, id) => objectName(board, kind, id, players), tanks.autoName)}
                     items={menuItems()} labelFor={menuLabel} onPick={pickMenu} onClose={() => setMenu(null)}
+                    iconFor={(i) => (i.id.startsWith("insert:mark:") ? <MarkIcon mark={i.id.slice(12) as never} size={18} /> : null)}
                 />
             )}
         </div>

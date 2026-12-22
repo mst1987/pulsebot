@@ -83,6 +83,7 @@ describe("Anmeldung bearbeiten", () => {
     const openIgnis = async (user: ReturnType<typeof userEvent.setup>) => {
         await show();
         await user.pointer({ keys: "[MouseRight]", target: slot("Ignis") });
+        await user.click(await screen.findByRole("menuitem", { name: t("setup.slotMenu.edit") }));
         await within(dialog()).findByRole("radiogroup", { name: t("setup.signupEdit.status") });
     };
     /** The question on top of the dialog. */
@@ -156,11 +157,12 @@ describe("Anmeldung bearbeiten", () => {
         expect(within(group1).getByText("Ignis").closest("[data-user]")).toHaveTextContent(specLabel("Mage-Frost", "Frost"));
     });
 
-    it("opens with a right click in 'Angemeldet' too; signing off hides character and spec", async () => {
+    it("opens from the right-click menu in 'Angemeldet' too; signing off hides character and spec", async () => {
         const user = userEvent.setup();
         edit = { ...IGNIS_EDIT, userId: WAITER.userId, status: "bench", characters: [{ character: "Wartebank", spec: "Mage-Fire", status: "bench" }], options: [{ ...IGNIS_EDIT.options[0], character: "Wartebank", key: "wartebank" }] };
         await show();
         await user.pointer({ keys: "[MouseRight]", target: slot("Wartebank") });
+        await user.click(await screen.findByRole("menuitem", { name: t("setup.slotMenu.edit") }));
         const signed = await within(dialog()).findByRole("radio", { name: SIGNUP_STATUS.bench.label });
         expect(signed).toHaveAttribute("aria-checked", "true");
         expect(within(dialog()).getByRole("radiogroup", { name: t("setup.signupEdit.spec") })).toBeInTheDocument();
