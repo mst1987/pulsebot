@@ -11,7 +11,7 @@
 // web-client's ClassSpec.tsx). A character nobody has resolved yet simply keeps
 // empty fields and renders uncoloured.
 const { characterMap } = require("../../stores/roster/characterStore");
-const { characterProfile } = require("../../utils/setup/setupView");
+const { characterProfile, CLASS_COLORS } = require("../../utils/setup/setupView");
 
 /**
  * The class look of one character, from a map read once for the whole list.
@@ -45,4 +45,24 @@ function withClassLook(items) {
     return list.map((it) => ({ ...it, ...classLook(known, it.characterKey) }));
 }
 
-module.exports = { withClassLook, classLook };
+/** "mage" (as an addon export writes it) -> "Mage". */
+function exportedClass(value) {
+    const cls = String(value || "").trim().toLowerCase();
+    return cls ? cls[0].toUpperCase() + cls.slice(1) : "";
+}
+
+/**
+ * The same for the rows of an upload nobody assigned yet: the character store
+ * learns a class only on accepting, so a character it does not know takes the
+ * class the export itself names.
+ * @param {object[]} items
+ */
+function withUploadClassLook(items) {
+    return withClassLook(items).map((it) => {
+        const className = it.className ? "" : exportedClass(it.class);
+        if (!CLASS_COLORS[className]) return it;
+        return { ...it, ...classLook({ upload: { className } }, "upload") };
+    });
+}
+
+module.exports = { withClassLook, withUploadClassLook, classLook };

@@ -116,6 +116,11 @@ describe("web/loot/lootSessionContent", () => {
             expect(r).toMatchObject({ label: "Eastern Kingdoms", source: "addon" });
         });
 
+        it("liest die Items in der Spielversion der gespeicherten Session (gameVersion)", () => {
+            expect(sessionContentLabel({ items: items(SSC), gameVersion: "tbc" }).derived.contentIds).toEqual(["ssc"]);
+            expect(sessionContentLabel({ items: items(SSC), gameVersion: "forever" }).derived.contentIds).toEqual([]);
+        });
+
         it("bleibt leer, wenn weder Addon noch Items etwas wissen", () => {
             expect(sessionContentLabel({ instance: "", items: items([1]) })).toMatchObject({ label: "", source: "" });
         });

@@ -25,7 +25,7 @@ const { mainVersionFor } = require("../../../src/services/versions/mainVersion")
 const fs = require("fs");
 const {
     addImport, listAll, itemsBetween, listByEvent, listByCharacter, eventsWithLoot, characters, setEventCategory, removeItems, clearEvent, repairItemNames,
-    charLootPreview,
+    charLootPreview, rowsOfUpload, releaseItems,
 } = require("../../../src/stores/loot/lootStore.js");
 
 beforeEach(() => {
@@ -417,5 +417,39 @@ describe("stores/loot/lootStore per server", () => {
         const onlyBar = listAll().filter((it) => it.characterKey === "bar");
         expect(characters(onlyBar).map((c) => c.key)).toEqual(["bar"]);
         expect(characters().map((c) => c.key).sort()).toEqual(["bar", "foo"]);
+    });
+
+    describe("rowsOfUpload / releaseItems", () => {
+        afterEach(() => jest.restoreAllMocks());
+
+        it("finds the rows of one upload by its session id", () => {
+            addImport("e1", [item()], { sessionId: "s1" });
+            addImport("e1", [item({ rawId: "r2" })], { sessionId: "s2" });
+            addImport("e1", [item({ rawId: "r3" })]);
+            expect(rowsOfUpload({ sessionId: "s1", eventId: "e1" }).map((r) => r.rawId)).toEqual(["r1"]);
+            expect(rowsOfUpload({ sessionId: "s1", eventId: "e2" })).toEqual([]);
+            expect(rowsOfUpload(null)).toEqual([]);
+        });
+
+        it("finds older rows without a session id by the moment they were accepted or appended", () => {
+            const clock = jest.spyOn(Date, "now");
+            const at = (ms, rawId) => { clock.mockReturnValue(ms); addImport("e1", [item({ rawId })]); };
+            at(100000, "first");
+            at(147000, "second");
+            at(200000, "appended");
+            at(300000, "manual");
+            const link = { sessionId: "s1", eventId: "e1", at: 100045, lastAppendedAt: 200010 };
+            expect(rowsOfUpload(link).map((r) => r.rawId).sort()).toEqual(["appended", "first"]);
+            expect(rowsOfUpload({ sessionId: "s2", eventId: "e1", at: 147037 }).map((r) => r.rawId)).toEqual(["second"]);
+        });
+
+        it("releases rows without remembering them as deleted", () => {
+            addImport("e1", [item(), item({ rawId: "r2" })]);
+            const [row] = listByEvent("e1").filter((r) => r.rawId === "r1");
+            expect(releaseItems([row.id])).toBe(1);
+            expect(releaseItems([row.id])).toBe(0);
+            expect(listByEvent("e1").map((r) => r.rawId)).toEqual(["r2"]);
+            expect(addImport("e1", [item()]).added).toBe(1);
+        });
     });
 });

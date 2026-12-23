@@ -461,4 +461,27 @@ describe("stores/lootInboxStore - waiting and dismissed", () => {
         expect(store.restorePending(entry.id)).toBeNull();
         spy.mockRestore();
     });
+
+    it("takes an accepted upload back and leaves it to the orga on the next upload", () => {
+        const { entry } = store.upsertPending(session(), { gameVersion: "tbc", reporter: "Gemli", waiting: true, servers: ["g1"] });
+        store.resolvePending(entry.id, "accepted", { eventId: "e1", eventLabel: "Kara", guildId: "g1" });
+        const rows = [{ ...entry.items[0], id: "row1", eventId: "e1", importedAt: 5, sessionId: entry.sessionId }];
+        const card = store.reopenAccepted(entry.sessionId, rows, { gameVersion: "tbc", instance: "Karazhan", servers: ["g1"], match: { candidates: [] } });
+        expect(card).toMatchObject({ waiting: true, servers: ["g1"], reporter: "Gemli", itemCount: 1, reopenedFrom: { eventId: "e1", eventLabel: "Kara" } });
+        expect(card.items).toEqual(entry.items);
+        expect(store.listLinked()).toEqual([]);
+
+        const again = store.upsertPending(session(), { waiting: false, servers: [], match: { suggested: { eventId: "e1" }, candidates: [] } });
+        expect(again.created).toBe(false);
+        expect(again.entry).toMatchObject({ waiting: true, servers: ["g1"], match: { suggested: null } });
+    });
+
+    it("takes back nothing that is not accepted, and only the decision without rows", () => {
+        expect(store.reopenAccepted("nope", [])).toBeNull();
+        const { entry } = store.upsertPending(session());
+        store.resolvePending(entry.id, "accepted", { eventId: "e1" });
+        expect(store.reopenAccepted(entry.sessionId, [])).toBeNull();
+        expect(store.resolutionFor(entry.sessionId)).toBeNull();
+        expect(store.listPending()).toEqual([]);
+    });
 });

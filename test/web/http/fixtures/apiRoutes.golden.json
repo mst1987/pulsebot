@@ -213,6 +213,7 @@
   "POST /api/history/inbox-accept",
   "POST /api/history/inbox-bank-assign",
   "POST /api/history/inbox-dismiss",
+  "POST /api/history/inbox-reassign",
   "POST /api/history/inbox-restore",
   "POST /api/history/log-delete",
   "POST /api/history/loot-add",

@@ -14,13 +14,12 @@
 // was accepted into (see lootInboxStore.js's header for why that matters).
 const { ok, error } = require("../../http/apiResponse");
 const { readJsonBody } = require("../../http/apiBody");
-const { loadEventGroups, eventLookbackSince } = require("../../../services/events/raidEventGroups");
 const { addImport: addLootImport, eventsWithLoot } = require("../../../stores/loot/lootStore");
 const { rememberFromLoot } = require("../../../services/characters/characterInfo");
 const { parseEventHelperSessions, LootParseError } = require("../../../utils/loot/lootImport");
 const { linkItemsForImport, enrichForImport, enrichForUpload } = require("../../../services/loot/lootVersion");
 const { bestDayMatch } = require("../../loot/lootEventMatch");
-const { scoreCandidates, decideCandidates } = require("../../loot/inboxCandidates");
+const { sessionTime, eventsOfServers, decideUpload } = require("../../loot/inboxRaids");
 const { verifyToken, touchToken, bearerFrom } = require("../../../stores/loot/ingestTokenStore");
 const { upsertPending, resolutionFor, noteAppended, listPending } = require("../../../stores/loot/lootInboxStore");
 const { councilRoster } = require("../../loot/lootCouncil");
@@ -96,16 +95,6 @@ function listServers(servers) {
 }
 
 /**
- * When a session started, in ms. The addon's own session start is the honest
- * answer; the earliest award is the fallback for a payload that didn't carry one.
- */
-function sessionTime(session) {
-    if (session.startedAt) return session.startedAt;
-    const times = session.items.map((i) => i.awardedAt || 0).filter(Boolean);
-    return times.length ? Math.min(...times) : 0;
-}
-
-/**
  * The Raid-Helper event a session most likely belongs to, as a *suggestion* only
  * — the admin confirms it in the inbox. The upload has no session and the addon
  * does not know the Discord server: a key with a server searches only that
@@ -143,29 +132,6 @@ async function suggestMatch(session, servers) {
 }
 
 /**
- * The raid of an upload that names its game version (#1002, web/loot/inboxCandidates.js): the
- * one raid on the key's servers where most recipients signed up, else waiting with every
- * candidate. A failed raid lookup leaves the upload waiting on the key's servers - the loot is
- * never lost over it.
- */
-async function candidateMatch(session, servers, meta) {
-    const keyServers = Array.isArray(servers) ? servers : [];
-    const at = sessionTime(session);
-    let candidates = [];
-    if (at) {
-        try {
-            const rows = await eventsOfServers(searchServers(servers));
-            candidates = scoreCandidates(session, rows, {
-                gameVersion: meta.gameVersion, realm: meta.realm, at, config: getConfig(),
-            });
-        } catch (e) {
-            console.error("ingest: candidate match failed:", (e && e.message) || e);
-        }
-    }
-    return decideCandidates(candidates, keyServers);
-}
-
-/**
  * Where a new inbox card goes: its match, its server and (#1002) whether it waits. With a game
  * version the recipients decide between the raids of the key's servers; without one the plain
  * day match as before. Without a suggestion the card shows only on the key's server (#994); a
@@ -176,7 +142,9 @@ async function inboxPlacement(session, servers, meta) {
     if (!meta.gameVersion) {
         return { match: await suggestMatch(session, servers), guildId: servers ? servers[0] : "" };
     }
-    const decided = await candidateMatch(session, servers, meta);
+    const decided = await decideUpload(session, {
+        searchIn: searchServers(servers), keyServers: Array.isArray(servers) ? servers : [], gameVersion: meta.gameVersion, realm: meta.realm,
+    });
     return {
         match: decided.match,
         guildId: decided.waiting ? "" : decided.match.suggested.guildId,
@@ -184,23 +152,6 @@ async function inboxPlacement(session, servers, meta) {
         waiting: decided.waiting,
         servers: decided.servers,
     };
-}
-
-/** The raids of the given servers, each with its group and server; a raid listed twice counts once. */
-async function eventsOfServers(guildIds) {
-    const seen = new Set();
-    const all = [];
-    for (const guildId of guildIds) {
-        const { groups } = await loadEventGroups(guildId, { sinceSeconds: eventLookbackSince() });
-        for (const g of groups) {
-            for (const ev of g.events) {
-                if (seen.has(ev.id)) continue;
-                seen.add(ev.id);
-                all.push({ ev, g, guildId });
-            }
-        }
-    }
-    return all;
 }
 
 /**
@@ -270,6 +221,7 @@ async function ingestLoot(req, res) {
                 categoryId: prior.categoryId,
                 eventLabel: prior.eventLabel,
                 guildId: prior.guildId || "",
+                sessionId: session.sessionId,
             });
             if (added) {
                 // The classes are shared by every server: the rank of one server does not teach them (#1072).

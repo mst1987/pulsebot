@@ -80,6 +80,8 @@ function addImport(eventId, items, meta = {}) {
         // The server a bucket without a raid was imported on (#919): such a
         // bucket would else count towards the first server (services/loot/lootServer.js).
         if (meta.guildId) enriched.guildId = String(meta.guildId);
+        // The addon upload it came with: what taking back its assignment looks for (rowsOfUpload).
+        if (meta.sessionId) enriched.sessionId = String(meta.sessionId);
         const key = dedupKey(enriched);
         if (seen.has(key)) { skipped += 1; continue; }
         seen.add(key);
@@ -307,6 +309,41 @@ function removeItems(ids) {
     return gone.length;
 }
 
+// Rows stored before they carried a sessionId share the moment their upload was
+// accepted or appended; the inbox writes its decision within the same call.
+const UPLOAD_WINDOW_MS = 2000;
+
+/**
+ * The stored rows an accepted addon upload brought into its raid. `link` is the
+ * inbox's memory of that decision: { sessionId, eventId, at, lastAppendedAt }.
+ * Rows without a sessionId (older imports) are found by their import time: the
+ * last import right before the accept, resp. before the last append.
+ */
+function rowsOfUpload(link) {
+    const eventId = String((link && link.eventId) || "");
+    const sessionId = String((link && link.sessionId) || "");
+    if (!eventId || !sessionId) return [];
+    const rows = readState().items.filter((it) => it.eventId === eventId);
+    const stamps = new Set();
+    for (const at of [link.at, link.lastAppendedAt].map(Number).filter(Boolean)) {
+        const near = rows.filter((it) => !it.sessionId && it.importedAt <= at && it.importedAt > at - UPLOAD_WINDOW_MS);
+        if (near.length) stamps.add(Math.max(...near.map((it) => it.importedAt)));
+    }
+    return rows.filter((it) => (it.sessionId ? it.sessionId === sessionId : stamps.has(it.importedAt)));
+}
+
+/**
+ * Take rows out of their event without remembering them as deleted - they go
+ * back to the inbox and may return to the same raid. Returns how many left.
+ */
+function releaseItems(ids) {
+    const wanted = new Set((ids || []).map(String));
+    const all = readAll();
+    const next = all.filter((it) => !wanted.has(it.id));
+    if (next.length !== all.length) writeAll(next);
+    return all.length - next.length;
+}
+
 /**
  * Remove all loot stored for an event. Returns how many rows were removed.
  * A clean slate: the keys of rows deleted one by one from it are forgotten as
@@ -358,6 +395,7 @@ async function repairItemNames() {
 
 module.exports = {
     addImport, listAll, itemsBetween, listByEvent, listByCharacter, eventsWithLoot, characters, setEventCategory, removeItems, clearEvent, repairItemNames,
+    rowsOfUpload, releaseItems,
     // Exported for the addon inbox, which shows loot that is not stored yet:
     // running it through the same decoration makes the preview look exactly like
     // the history it is about to become (reason badge, raid, tier).
