@@ -201,14 +201,21 @@ describe("a click on an empty spot", () => {
 });
 
 describe("Raids hinzufügen / aufteilen", () => {
-    it("shows an overbooked evening below the 70 % rule as a warn count only, the manual entry under \"Aktionen\" asks for the title (\"<Titel> 2\") and switches to the new raid", async () => {
+    it("offers the split beside the tabs of a group, no tab itself", async () => {
+        await show(editorData({ signupCount: 60, suggestedTotal: 3, raidGroup: GROUP }));
+        const row = document.querySelector<HTMLElement>(".se-raidrow")!;
+        const offer = within(row).getByRole("button", { name: /Auf 3 Raids aufteilen/ });
+        expect(offer.closest("[role=tablist]")).toBeNull();
+        expect(within(row).getAllByRole("tab")).toHaveLength(2);
+    });
+
+    it("says an overbooked evening below the 70 % rule in the bar's quiet line only, the manual entry under \"Aktionen\" asks for the title (\"<Titel> 2\") and switches to the new raid", async () => {
         const onSwitchRaid = vi.fn();
         const user = userEvent.setup();
         // 30 for 25 places: two raids would be 60 % full, the server suggests no split (suggestedTotal 0)
         await show(editorData({ signupCount: 30, suggestedTotal: 0 }), { onSwitchRaid });
-        const count = within(screen.getByRole("list", { name: t("setup.bar.countsAria") })).getByText(t("setup.bar.overbookedChip", { signed: 30, places: 25 })).closest<HTMLElement>("[role=listitem]")!;
-        expect(t("setup.bar.overbookedChip", { signed: 30, places: 25 })).toBe("30 Anmeldungen / 25 Plätze");
-        expect(count).toHaveClass("se-tone-mid");
+        expect(t("setup.bar.overbooked", { signed: 30, places: 25 })).toBe("30 angemeldet für 25 Plätze");
+        const count = within(document.querySelector<HTMLElement>(".se-bar-notes")!).getByText(t("setup.bar.overbooked", { signed: 30, places: 25 }));
         expect(count).toHaveAttribute("data-tip-sub", t("setup.bar.overbookedSub"));
         // no banner line, no split suggestion in the head or the menu
         expect(document.querySelector(".se-overbooked")).toBeNull();
@@ -233,12 +240,14 @@ describe("Raids hinzufügen / aufteilen", () => {
         const user = userEvent.setup();
         const tenMan = editorData({ signupCount: 50, suggestedTotal: 5 });
         await show({ ...tenMan, event: { ...tenMan.event, size: 10 } }, { onSwitchRaid });
-        expect(screen.getByRole("list", { name: t("setup.bar.countsAria") })).toHaveTextContent("50 Anmeldungen / 10 Plätze");
         expect(t("setup.raidGroup.split", { count: 5 })).toBe("Auf 5 Raids aufteilen");
-        // from the 70 % rule on, the split stands in the head (a calm ghost button) …
+        // from the 70 % rule on, the split stands over the bar where the tabs will be — the numbers and what happens otherwise with it …
         const head = document.querySelector<HTMLElement>(".se-split-hint")!;
         expect(head).toHaveTextContent(t("setup.raidGroup.split", { count: 5 }));
-        expect(head).toHaveClass("btn-ghost");
+        expect(head).toHaveTextContent("50 Anmeldungen, 10 Plätze");
+        expect(head).toHaveTextContent("40 Leute hätten sonst keinen Platz");
+        expect(head.closest(".se-raidrow")).not.toBeNull();
+        expect(document.querySelector(".se-bar")).not.toHaveTextContent("50");
         // … and hot at the top of "Aktionen", beside the manual entry
         const hot = await moreItem(user, t("setup.raidGroup.split", { count: 5 }));
         expect(hot).toHaveClass("se-tone-hot");
@@ -291,7 +300,8 @@ describe("Raids hinzufügen / aufteilen", () => {
         try {
             const user = userEvent.setup();
             await show(editorData({ signupCount: 50, suggestedTotal: 4 }));
-            expect(screen.getByRole("list", { name: "Roles and places" })).toHaveTextContent("50 signups / 25 places");
+            expect(document.querySelector(".se-split-hint")).toHaveTextContent("50 signups, 25 places");
+            expect(document.querySelector(".se-split-hint")).toHaveTextContent("25 people would be left without a place");
             expect(screen.getByRole("button", { name: "Actions" })).toBeInTheDocument();
             await user.click(document.querySelector<HTMLElement>(".se-split-hint")!);
             expect(screen.getByRole("group", { name: "Raids in total" })).toHaveTextContent("4");
@@ -308,7 +318,7 @@ describe("Raids hinzufügen / aufteilen", () => {
         const user = userEvent.setup();
         await show(editorData({ signupCount: 4 }));
         expect(document.querySelector(".se-split-hint")).toBeNull();
-        expect(screen.getByRole("list", { name: t("setup.bar.countsAria") })).not.toHaveTextContent("Anmeldungen");
+        expect(document.querySelector(".se-bar")).not.toHaveTextContent("angemeldet");
         const add = await moreItem(user, t("setup.raidGroup.addOrSplit"));
         expect(add).not.toHaveClass("se-tone-hot");
         expect(screen.queryByRole("menuitem", { name: /Raids aufteilen$/ })).not.toBeInTheDocument();

@@ -76,13 +76,13 @@ describe("nothing moves while a raider is picked", () => {
         const user = userEvent.setup();
         await show(editorData());
         const swap = document.querySelector<HTMLElement>(".se-bar-swap")!;
-        const fields = swap.querySelectorAll(".se-count-chip").length;
-        expect(fields).toBeGreaterThan(0);
+        const lines = swap.querySelector(".se-bar-lines")!.textContent;
+        expect(lines).toBeTruthy();
         expect(swap).not.toHaveClass("se-swapped");
         await user.click(slot(MAGE.character));
         expect(within(swap).getByText(t("setup.editor.pickTarget"))).toBeInTheDocument();
         expect(swap).toHaveClass("se-swapped");
-        expect(swap.querySelectorAll(".se-count-chip")).toHaveLength(fields);
+        expect(swap.querySelector(".se-bar-lines")).toHaveTextContent(lines!);
         await user.keyboard("{Escape}");
         expect(swap).not.toHaveClass("se-swapped");
     });

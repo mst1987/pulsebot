@@ -3,7 +3,7 @@
 // title; its leader (and its strength, where known). A click switches the editor to that raid; a raider dragged onto
 // a tab (or picked first, then the tab clicked) goes onto that raid's first free
 // place. "Angemeldet" is one pool for every raid, so the tabs are the only way
-// between them. Also the dialog "Weiteren Raid hinzufügen".
+// between them. Beside them the suggested split (SplitOffer). Also the dialog "Weiteren Raid hinzufügen".
 import { useEffect, useState, type DragEvent } from "react";
 import type { RaidGroup, RaidGroupRaid, SetupBalanceCheck } from "../../../api";
 import { useT } from "../../../i18n";
@@ -87,7 +87,23 @@ function RaidTab({ raid, current, moving, editable, strength, weak, spread, shor
     );
 }
 
-/** The raids of the group as tabs — nothing else stands in this row. */
+/**
+ * The suggested split beside the tabs (or alone, while the evening is one raid): "85 Anmeldungen, 80 Plätze",
+ * "Auf 3 Raids aufteilen", "5 Leute hätten sonst keinen Platz". Opens the dialog, creates nothing itself.
+ */
+export function SplitOffer({ total, signed, places, disabled, onOpen }: { total: number; signed: number; places: number; disabled: boolean; onOpen: () => void }) {
+    const t = useT();
+    const left = signed - places;
+    return (
+        <button type="button" className="se-split-hint" disabled={disabled} onClick={onOpen}>
+            <span>{t("setup.raidGroup.offerCounts", { signed, places })}</span>
+            <b>{t("setup.raidGroup.split", { count: total })}</b>
+            {left > 0 && <span>{t("setup.raidGroup.offerLeft", { count: left })}</span>}
+        </button>
+    );
+}
+
+/** The raids of the group as tabs. */
 export function RaidTabs({ group, current, moving, editable, balance, shortNames, onSwitch, onMove }: {
     group: RaidGroup;
     current: string;

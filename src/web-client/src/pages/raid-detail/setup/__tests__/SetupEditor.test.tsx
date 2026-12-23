@@ -535,23 +535,22 @@ describe("the setup editor: the bar", () => {
         expect(await compact()).toHaveAttribute("aria-checked", "true");
     });
 
-    it("keeps one bar: the state, the counts as fields with words, \"Aktionen\", the search and ONE primary button — the rest under \"Aktionen\"", async () => {
+    it("keeps one bar: one number, what is missing as a sentence, the state, \"Aktionen\", the search and ONE primary button — the rest under \"Aktionen\"", async () => {
         const user = userEvent.setup();
         const data = editorData();
         const checks = { ...data.setup!.checks, size: { count: 3, size: 25, ok: false }, roles: { ...data.setup!.checks.roles, tank: { count: 0, min: 2, max: 2, ok: false } } };
         const { container } = await show({ ...data, setup: { ...data.setup!, checks } });
         const bar = document.querySelector<HTMLElement>(".se-bar")!;
         expect(within(bar).getByText("Entwurf")).toBeInTheDocument();
-        // the counts: one square field each, compact but every number with its word, complete in the page (they wrap, never cut)
-        const counts = within(bar).getByRole("list", { name: t("setup.bar.countsAria") });
-        const fields = within(counts).getAllByRole("listitem");
-        expect(fields.map((f) => f.textContent)).toEqual(["Tanks 0/2", "Heiler 1/5–6", "DD 3/17", t("setup.bar.placesChip", { count: 3, size: 25 })]);
-        expect(t("setup.bar.placesChip", { count: 8, size: 10 })).toBe("8/10 Plätze");
-        // toned by the check: nothing yet = red, short = amber; the full sentence in the tooltip
-        expect(fields[0]).toHaveClass("se-tone-bad");
-        expect(fields[1]).toHaveClass("se-tone-mid");
-        expect(fields[3]).toHaveClass("se-tone-mid");
-        expect(fields[0]).toHaveAttribute("data-tip", t("setup.summary.statTipTarget", { label: "Tanks", value: 0, target: "2" }));
+        // one number; the sentence names only what is missing (5–6 healers: up to the five), every role stands in the number's tooltip
+        const figures = within(bar).getByRole("group", { name: t("setup.bar.countsAria") });
+        const number = figures.querySelector<HTMLElement>(".se-placed")!;
+        expect(number).toHaveTextContent("3 von 25 Plätzen besetzt");
+        expect(number.getAttribute("data-tip-sub")).toContain(t("setup.summary.statTipTarget", { label: "Tanks", value: 0, target: "2" }));
+        expect(figures.querySelector(".se-missing")).toHaveTextContent("Es fehlen 2 Tanks, 4 Heiler und 14 DD");
+        const tanks = within(figures).getByText("2 Tanks");
+        expect(tanks).toHaveClass("se-gap-bad");
+        expect(tanks).toHaveAttribute("data-tip", t("setup.summary.statTipTarget", { label: "Tanks", value: 0, target: "2" }));
         const act = document.querySelector<HTMLElement>(".se-bar-act")!;
         expect(within(act).queryByRole("button", { name: t("setup.editor.explain") })).not.toBeInTheDocument();
         expect(within(act).queryByRole("button", { name: t("setup.editor.repropose") })).not.toBeInTheDocument();
@@ -669,11 +668,12 @@ describe("the setup editor: state, approval and posting", () => {
     const POSTED = { messageUrl: "", version: 3, postedAt: 1, editedAt: 0 };
 
     it.each([
-        ["a posted setup", { publish: { ...PUBLISH, posted: POSTED } }, { status: "approved" as const }, "Gepostet · Stand 3"],
-        ["an approved setup the bot could not post yet", { publish: PUBLISH }, { status: "approved" as const }, "Freigegeben · nicht gepostet"],
-        ["a setup changed after its posting", { publish: { ...PUBLISH, posted: POSTED } }, { changedSinceApproval: true }, "Entwurf · geändert seit dem Posten"],
+        ["a posted setup", { publish: { ...PUBLISH, posted: POSTED } }, { status: "approved" as const }, "Gepostet, Stand 3"],
+        ["an approved setup the bot could not post yet", { publish: PUBLISH }, { status: "approved" as const }, "Freigegeben, nicht gepostet"],
+        ["a setup changed after its posting", { publish: { ...PUBLISH, posted: POSTED } }, { changedSinceApproval: true }, "Entwurf, geändert seit dem Posten"],
+        ["a setup changed after its approval, never posted", { publish: PUBLISH }, { changedSinceApproval: true }, "Entwurf, geändert seit der Freigabe"],
         ["a proposal", {}, { origin: "proposal" as const }, "Entwurf"],
-    ])("says in ONE badge what state %s is in", async (_name, over, setup, label) => {
+    ])("says in ONE place what state %s is in", async (_name, over, setup, label) => {
         await show(editorData(over, setup));
         const bar = document.querySelector<HTMLElement>(".se-bar")!;
         const badge = within(bar).getByText(label);
@@ -833,9 +833,7 @@ describe("the setup editor: state, approval and posting", () => {
 
     it("counts the confirmed ones in the bar once the setup is out", async () => {
         await show(editorData({ publish: { ...PUBLISH, posted: POSTED }, confirmations: { "u-tank": "confirmed", "u-priest": "declined" } }, { status: "approved" }));
-        const counts = screen.getByRole("list", { name: t("setup.bar.countsAria") });
-        expect(within(counts).getByText(t("setup.bar.confirmedChip", { count: 1, total: 3 }))).toBeInTheDocument();
-        expect(t("setup.bar.confirmedChip", { count: 1, total: 3 })).toBe("1/3 bestätigt");
+        expect(document.querySelector(".se-bar-notes")).toHaveTextContent("Gepostet, Stand 3. 1 von 3 hat bestätigt");
     });
 
     describe("Confirm/Cancel in the editor", () => {

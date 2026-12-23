@@ -32,12 +32,15 @@ describe("setup editor conventions", () => {
         expect(css).toMatch(/\.se-groups \{[^}]*--se-col-min: 188px/);
         expect(css).toMatch(/\.se-compact \.se-groups \{[^}]*--se-col-min: 158px/);
         // the old top row (ping box, tiles, docked panel) and the old publish line under the bar are gone;
-        // an overbooked raid shows a warn count in the bar, no hint line any more (#811, head B)
+        // an overbooked raid says so in the bar's quiet line, no hint line any more (#811, head B)
         expect(css).not.toMatch(/\.se-topline|\.se-publish|\.se-tip-empty|\.se-bar-hint|\.se-postopts|\.se-overbooked/);
-        // the counts are square fields that wrap as a whole and are never cut (#setup-bar: "8 v…" was cut off)
-        expect(css).toMatch(/\.se-counts \{[^}]*flex-wrap: wrap/);
-        expect(css).not.toMatch(/\.se-counts \{[^}]*text-overflow/);
-        expect(css).toMatch(/\.se-count-chip \{[^}]*border-radius: 6px;[^}]*white-space: nowrap/);
+        // one number and text, no fields: colour only on what is missing or waits for the orga (December 2026)
+        expect(css).not.toMatch(/\.se-count-chip|\.se-banline/);
+        expect(css).toMatch(/\.se-placed b \{ font-size: 30px/);
+        expect(css).toMatch(/\.se-gap-bad \{ color: var\(--high\); \}/);
+        expect(css).not.toMatch(/\.se-(missing|bar-notes) \{[^}]*text-overflow/);
+        // the offer to split is a cell of the tabs' row
+        expect(css).toMatch(/\.se-raidtabs \{ display: contents; \}/);
         // quiet buttons keep a visible outline
         expect(css).toMatch(/\.se-bar-act \.btn\[class\*="ghost"\] \{[^}]*border: 1px solid color-mix/);
         // the bench and "Angemeldet" are rows, the summary one line

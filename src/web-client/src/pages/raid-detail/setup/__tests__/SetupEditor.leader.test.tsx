@@ -1,5 +1,5 @@
-// One leader per raid in the setup editor (#1036): the crown on the leader's slot, "Leader 1/1" in the bar
-// (green with one, red without), the "Nur Leader" switch in "Angemeldet" and "Als Leader setzen" in the raider panel —
+// One leader per raid in the setup editor (#1036): the crown on the leader's slot, a missing leader in the bar's sentence,
+// the "Nur Leader" switch in "Angemeldet" and "Als Leader setzen" in the raider panel —
 // asked first for somebody without the lead flag, saved as `leaderUserId`. The API is mocked at its transport.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -54,19 +54,25 @@ const panel = () => screen.getByRole("complementary", { name: t("setup.person.ti
 const puts = () => vi.mocked(client.send).mock.calls.filter(([m, p]) => m === "PUT" && p === "/api/raids/setup");
 
 describe("Leader je Raid (#1036)", () => {
-    it("crowns only the leader's slot and counts 'Leader 1/1' green in the bar", async () => {
+    it("crowns only the leader's slot; the bar has nothing to say about a leader who is there", async () => {
         await show();
         expect(slot("Bruno").querySelector(".se-lead-mark")).not.toBeNull();
         expect(slot("Ignis").querySelector(".se-lead-mark")).toBeNull();
         expect(document.querySelectorAll(".se-lead-mark")).toHaveLength(1);
-        const count = document.querySelector<HTMLElement>("[data-count=\"leader\"], .se-count-leader")
-            ?? [...document.querySelectorAll<HTMLElement>(".se-bar *")].find((e) => e.children.length < 4 && /Leader\s*1\/1/.test(e.textContent || ""));
-        expect(count).toBeTruthy();
+        expect(document.querySelector(".se-missing")).not.toHaveTextContent("Leader");
     });
 
-    it("says red 'Leader 0/1' without a leader, and nothing at all without a leader rule", () => {
+    it("names the missing leader in the bar's sentence", async () => {
+        page = leaderData({ led: false });
+        await show();
+        const missing = document.querySelector<HTMLElement>(".se-missing")!;
+        expect(missing).toHaveTextContent("1 Leader");
+        expect(within(missing).getByText("1 Leader")).toHaveAttribute("data-tip-sub", t("setup.leader.figureMissing", { count: 2 }));
+    });
+
+    it("counts one leader as missing without a leader, and nothing at all without a leader rule", () => {
         const none = leaderFigure(leaderData({ led: false }).setup!);
-        expect(none).toMatchObject({ key: "leader", value: 0, target: "1", ok: false });
+        expect(none).toMatchObject({ key: "leader", value: 0, target: "1", ok: false, missing: 1 });
         expect(none!.tip).toBe(t("setup.leader.figureMissing", { count: 2 }));
         expect(leaderFigure(editorData().setup!)).toBeNull();
     });

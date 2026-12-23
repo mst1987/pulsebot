@@ -19,7 +19,7 @@ import { MARKED_STATUSES, markedStatus, matchesQuery, specText, statusLabel, typ
 // A (default, head variant B of the setup canvas): four role columns tanks |
 // healer | melee | ranged under the groups and the bench — one tile per
 // raider: spec icon and name, the spec itself only in the peek. A second line only
-// for what sets somebody apart (poolTile.ts). The count in the column head, an empty column shows "–". One head line: "Angemeldet" N, the
+// for what sets somebody apart (poolTile.ts). The count in the column head, an empty column shows "–". One head line: "Angemeldet" N, "2 mit Shadowban", the
 // status segment (Alle / Spät / Vielleicht / Ersatz), "Nur Leader", the search and
 // the fold arrow. Nothing here moves while a raider is picked, dragged or placed: the
 // list is as long as its raiders (the page scrolls, never the list) and keeps its height
@@ -87,10 +87,11 @@ function SectionHead({ section, count }: { section: PoolSection; count: number }
 
 /**
  * `leaders` (#1036): who may lead this raid (`checks.leader.candidates`) — a "Nur Leader" switch filters to them;
- * without a leader rule (undefined) there is no switch. `absentNames`: the characters of those signed off, shown on demand.
+ * without a leader rule (undefined) there is no switch. `shadowbans` (#981, only past maySeeShort): who of the pool the
+ * proposal leaves out — a count in the head that leads to their tiles. `absentNames`: the characters of those signed off, shown on demand.
  */
-export function PoolPanel({ pool, ui, absent = 0, absentNames, leaders, side = false }: {
-    pool: SetupPerson[]; ui: Interaction; absent?: number; absentNames?: string[]; leaders?: string[]; side?: boolean;
+export function PoolPanel({ pool, ui, absent = 0, absentNames, leaders, shadowbans, side = false }: {
+    pool: SetupPerson[]; ui: Interaction; absent?: number; absentNames?: string[]; leaders?: string[]; shadowbans?: { userId: string; name: string }[]; side?: boolean;
 }) {
     const t = useT();
     const [query, setQuery] = useState("");
@@ -137,6 +138,22 @@ export function PoolPanel({ pool, ui, absent = 0, absentNames, leaders, side = f
     const filtered = !!query.trim() || !!status || leadOnly;
     const nothing = pool.length > 0 && columns.every((c) => !c.lines.length);
     const absentList = absentNames || [];
+    const banned = (shadowbans || []).filter((s) => inPool(s.userId));
+    // to the first of them: unfolded, unfiltered, their role's tab open (a phone), once that is drawn
+    const showBanned = () => {
+        const { userId } = banned[0];
+        const role = poolRole(pool.find((p) => p.userId === userId)?.role);
+        setCollapsed(false);
+        setQuery("");
+        setStatus(null);
+        setLeadOnly(false);
+        setTab(SECTIONS.find((s) => s === role) ?? null);
+        setTimeout(() => {
+            const tile = Array.from(body.current?.querySelectorAll<HTMLElement>("[data-user]") ?? []).find((el) => el.dataset.user === userId);
+            tile?.scrollIntoView?.({ block: "center" });
+            tile?.focus({ preventScroll: true });
+        });
+    };
     return (
         <section
             className={`se-poolpanel${side ? " se-pp-side" : ""}${zone.over ? " se-over" : ""}${canTake ? " se-target" : ""}${collapsed ? " se-pp-collapsed" : ""}${picking ? " se-pp-picking" : ""}${dragging ? " se-pp-dragging" : ""}${pool.length ? "" : " se-pp-none"}`}
@@ -147,6 +164,11 @@ export function PoolPanel({ pool, ui, absent = 0, absentNames, leaders, side = f
                 <span className="se-pp-title" data-tip={t("setup.pool.title")} data-tip-sub={t("setup.pool.tip")}>
                     {t("setup.pool.title")} <b className="se-pp-count">{pool.length}</b>
                 </span>
+                {banned.length > 0 && (
+                    <button type="button" className="se-pp-banned" data-tip={banned.map((s) => s.name).join(", ")} data-tip-sub={t("vermerke.poolLineTip")} onClick={showBanned}>
+                        {t("vermerke.poolLine", { count: banned.length })}
+                    </button>
+                )}
                 {pool.length > 0 && (
                     <div className="se-pp-tools">
                         {statuses.length > 0 && (

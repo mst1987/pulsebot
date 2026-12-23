@@ -1,7 +1,6 @@
 // Tab "Setup" of an own event (#263): the proposal, the orga's changes, the
-// approval. Kept calm on purpose — ONE bar: the setup's one state and its counts
-// as square fields that wrap but are never cut ("Tanks 1/2", "Heiler 1/2",
-// "DD 6/6", "8/10 Plätze", "7/8 bestätigt", overbooked "26 Anmeldungen / 25 Plätze"),
+// approval. Kept calm on purpose — ONE bar: how many are placed as one large
+// number, "Es fehlen 2 Heiler und 6 DD" and, quiet, the state and the confirmations (BarFigures.tsx),
 // the search, "Aktionen ▾" and the one primary button as a split (head variant B):
 // "Setup freigeben", "Setup posten" until it is out, then "Alle pingen" — with two
 // icon toggles for DMs and the bench (on: go colour, off: grey, struck through).
@@ -29,7 +28,7 @@
 //
 // A raid group (#811): further raids come from "Aktionen › Raids hinzufügen /
 // aufteilen …" at any time; once the signups fill every raid to 70 %
-// (raidGroup.SPLIT_MIN_FILL) "Auf N Raids aufteilen" stands in the head too. The editor then shows the tabs "Raid 1 | Raid 2" (RaidTabs.tsx):
+// (raidGroup.SPLIT_MIN_FILL) "Auf N Raids aufteilen" stands beside the tabs too. The editor then shows the tabs "Raid 1 | Raid 2" (RaidTabs.tsx):
 // one raid at a time, ONE shared pool "Angemeldet" (whoever stands in another
 // raid is not in it), a raider dragged onto a tab goes into that raid. Proposal
 // and "Freie Plätze füllen" run over every raid; approving and posting stay per raid.
@@ -41,13 +40,12 @@ import { applyLocal, asCharacter, characterNamed, freeGroupFor, moveRaider, peop
 import { formatDayDate } from "../../../lib/format";
 import { useT } from "../../../i18n";
 import { Button, IconButton } from "../../../components/ui/Button";
-import Badge from "../../../components/ui/Badge";
 import { useConfirm } from "../../../components/ui/overlay/Modal";
 import RaidLoader from "../../../components/ui/layout/RaidLoader";
 import WowIcon from "../../../components/ui/icons/WowIcon";
 import { useJobs } from "../../../components/shell/Jobs";
 import VoiceChannelRow from "./VoiceChannelRow";
-import { CrownIcon, LockIcon, XIcon } from "../../../components/ui/icons/icons";
+import { CrownIcon, XIcon } from "../../../components/ui/icons/icons";
 import type { RaidCtx } from "../meta";
 import "../../../styles/setup-editor.css";
 import "../../../styles/setup-raider.css";
@@ -56,13 +54,14 @@ import { BenchCard, GroupCard, GroupGrid, type Interaction, ReadOnly } from "./B
 import { PoolPanel } from "./pool/PoolPanel";
 import { ActivityFeed, PresenceChip } from "./LiveParts";
 import { presenceColor, usePresence } from "./usePresence";
-import { BarCounts, MoreMenu, PingTextField, PostSplit, SizeControl, StatusBadge, type BarCount, type MoreItem, type MoreSection } from "./Controls";
+import { MoreMenu, PingTextField, PostSplit, SizeControl, type MoreItem, type MoreSection } from "./Controls";
+import { BarFigures, type BarNote } from "./BarFigures";
 import { PEEK_DELAY_MS } from "./peek";
 import Popover from "../../../components/ui/overlay/Popover";
 import { besidePlacement } from "../../../lib/ui/popoverPosition";
 import { wowIconUrl } from "../../../lib/wow/wowIcon";
 import { BuffBar, Summary, SummaryLine } from "./Summary";
-import { leaderFigure, roleFigures, summaryOptions } from "./summaryFigures";
+import { summaryOptions } from "./summaryFigures";
 import { SlotTip, type SlotLead } from "./SlotTip";
 import { RaiderPanel } from "./raider/RaiderPanel";
 import type { RaiderActionSet } from "./raider/RaiderActions";
@@ -72,8 +71,7 @@ import { SearchModal } from "./SearchModal";
 import { SignupEditModal } from "./SignupEditModal";
 import { SlotMenu } from "./SlotMenu";
 import { useBlankClick } from "./useBlankClick";
-import { AddRaidModal, RaidTabs } from "./RaidTabs";
-import { ShadowbanPoolLine } from "./pool/ShadowbanPoolLine";
+import { AddRaidModal, RaidTabs, SplitOffer } from "./RaidTabs";
 import { canAccess } from "../../../lib/app/access";
 import { isOrga } from "../../../lib/app/orgaArea";
 
@@ -930,7 +928,6 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
     const groups = withAllGroups(setup.groups, data.groupCount || 1);
     const partyBuffs = setup.checks.buffs.party;
     const lockedCount = [...setup.groups.flatMap((g) => g.slots), ...setup.bench].filter((p) => p.locked).length;
-    const size = setup.checks.size;
     const approved = setup.status === "approved";
     const cancelled = !!data.publish?.cancelled;
     // ONE state (never "Gepostet" beside "noch nicht gepostet") and ONE primary button that follows it;
@@ -1028,48 +1025,19 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
     ];
     const more: (MoreItem | MoreSection)[] = sections.flatMap(([section, items]) => (items.length ? [{ section }, ...items] : []));
 
-    // the counts as square fields, toned by their check — compact ("Tanks 1/2"), each with its word, never cut
-    const counts: BarCount[] = roleFigures(setup).map((f) => ({
-        key: f.key,
-        tone: f.ok ? "ok" : f.value === 0 ? "bad" : "mid",
-        text: <>{f.label} <b>{f.target ? `${f.value}/${f.target}` : f.value}</b></>,
-        tip: f.target ? t("setup.summary.statTipTarget", { label: f.label, value: f.value, target: f.target }) : t("setup.summary.statTip", { label: f.label, value: f.value }),
-        tipSub: f.tip,
-    }));
-    // #1036: one leader per raid — green with one, red without; only for a raid with a leader rule
-    const lead = leaderFigure(setup);
-    if (lead) {
-        counts.push({
-            key: lead.key, tone: lead.ok ? "ok" : "bad",
-            text: <><CrownIcon /> {lead.label} <b>{`${lead.value}/${lead.target}`}</b></>,
-            tip: t("setup.summary.statTipTarget", { label: lead.label, value: lead.value, target: lead.target }),
-            tipSub: lead.tip,
-        });
-    }
-    if (size.size) {
-        counts.push({
-            key: "places", tone: size.ok ? "ok" : size.count === 0 ? "bad" : "mid",
-            text: <b>{t("setup.bar.placesChip", { count: size.count, size: size.size })}</b>,
-            tip: t("setup.bar.places", { count: size.count, size: size.size }),
-            tipSub: t("setup.editor.placesSub", { count: size.count, size: size.size, bench: setup.bench.length }),
-        });
-    }
-    // overbooked (#811): more signed up than the evening's raids have places — a warn count, never a banner
-    if (overbooked) {
-        counts.push({
-            key: "overbooked", tone: "mid",
-            text: <b>{t("setup.bar.overbookedChip", { signed, places: groupPlaces })}</b>,
-            tip: t("setup.bar.overbooked", { signed, places: groupPlaces }),
-            tipSub: splitTotal ? t("setup.raidGroup.addOverbooked", { signed, places: groupPlaces }) : t("setup.bar.overbookedSub"),
-        });
-    }
+    // the quiet line's sentences after the state: who confirmed, more signups than places (#811, unless the split beside the tabs says it), fixed places
+    const notes: BarNote[] = [];
     if (approved && placed > 0) {
-        counts.push({
-            key: "confirmed", tone: confirmed >= placed ? "ok" : "plain",
-            text: <b>{t("setup.bar.confirmedChip", { count: confirmed, total: placed })}</b>,
+        notes.push({
+            key: "confirmed", text: confirmed >= placed ? t("setup.bar.confirmedAll", { count: placed }) : t("setup.bar.confirmedSome", { count: confirmed, total: placed }),
             tip: t("setup.bar.confirmed", { count: confirmed, total: placed }), tipSub: t("setup.bar.confirmedSub"),
         });
     }
+    if (overbooked && !splitTotal) {
+        const text = t("setup.bar.overbooked", { signed, places: groupPlaces });
+        notes.push({ key: "overbooked", text, tip: text, tipSub: t("setup.bar.overbookedSub") });
+    }
+    if (lockedCount > 0) notes.push({ key: "locked", text: t("setup.editor.locked", { count: lockedCount }), tip: t("setup.editor.lockedTip"), tipSub: t("setup.editor.lockedSub") });
     // the split's two icon toggles: what posting sends along, their state in the icon itself
     const postOptions = !cancelled && data.publish ? {
         bench: postBench, dms: postDms, disabled: busy, onBench: setBenchChoice, onDms: setDmsChoice,
@@ -1078,43 +1046,30 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
 
     return (
         <div ref={editorRef} className={`se-editor${compact ? " se-compact" : ""}${selected ? " se-picking" : ""}`}>
-            {/* a raid group (#811): one tab per raid of the evening, a drop target while a raider moves */}
-            {group && (
-                <RaidTabs
-                    group={group} current={eventId} moving={!!(dragging || selected)} editable={!busy}
-                    balance={setup.checks.balance} shortNames={data.lastNames}
-                    onSwitch={(id) => { if (id !== eventId && onSwitchRaid) onSwitchRaid(id); }}
-                    onMove={(id, userId) => void moveRaid(id, userId)}
-                />
+            {/* a raid group (#811): one tab per raid of the evening, a drop target while a raider moves; beside them the
+                suggested split (70 % rule), the one way out of an overbooked evening */}
+            {(group || splitTotal > 0) && (
+                <div className="se-raidrow">
+                    {group && (
+                        <RaidTabs
+                            group={group} current={eventId} moving={!!(dragging || selected)} editable={!busy}
+                            balance={setup.checks.balance} shortNames={data.lastNames}
+                            onSwitch={(id) => { if (id !== eventId && onSwitchRaid) onSwitchRaid(id); }}
+                            onMove={(id, userId) => void moveRaid(id, userId)}
+                        />
+                    )}
+                    {splitTotal > 0 && <SplitOffer total={splitTotal} signed={signed} places={groupPlaces} disabled={busy || grouping} onOpen={openAddRaid} />}
+                </div>
             )}
-            {/* ONE bar (head variant B): the state and the counts (wrapping, never cut), then the search, "Aktionen" and the split primary */}
+            {/* ONE bar: one number, what is missing, the state; then the search, "Aktionen" and the split primary */}
             <div className="se-bar">
                 <div className="se-bar-info">
-                    <StatusBadge setup={setup} publish={data.publish} />
+                    {/* while a raider is picked where to click next lies over the two lines: they keep their place, unseen,
+                        so the bar stays as high as it is and the groups under it do not move */}
+                    <BarFigures setup={setup} publish={data.publish} notes={notes} pick={selected ? t("setup.editor.pickTarget") : undefined} />
                     <PresenceChip editors={presence.editors} names={characters} />
-                    {/* while a raider is picked the counts make room for where to click next — they keep their place,
-                        unseen, so the bar stays as high as it is and the groups under it do not move */}
-                    <span className={`se-bar-swap${selected ? " se-swapped" : ""}`}>
-                        <BarCounts counts={counts} />
-                        {selected && <span className="se-bar-pick">{t("setup.editor.pickTarget")}</span>}
-                    </span>
-                    {lockedCount > 0 && (
-                        <Badge tone="accent" icon={<LockIcon />} tip={t("setup.editor.lockedTip")} tipSub={t("setup.editor.lockedSub")}>
-                            {t("setup.editor.locked", { count: lockedCount })}
-                        </Badge>
-                    )}
                 </div>
                 <div className="se-bar-act">
-                    {/* the suggested split (70 % rule) stands in the head too — the one way out of an overbooked evening */}
-                    {splitTotal > 0 && (
-                        <Button
-                            variant="ghost" size="sm" icon="members" running={grouping} disabled={busy || grouping} className="se-split-hint"
-                            data-tip={t("setup.raidGroup.split", { count: splitTotal })} data-tip-sub={t("setup.raidGroup.addOverbooked", { signed, places: groupPlaces })}
-                            onClick={openAddRaid}
-                        >
-                            {t("setup.raidGroup.split", { count: splitTotal })}
-                        </Button>
-                    )}
                     <IconButton
                         icon="search" size="sm" tip={t("setup.editor.search")} tipSub={t("setup.editor.searchSub")}
                         disabled={!data.search} onClick={() => setDialog("search")}
@@ -1126,9 +1081,6 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
             </div>
             {/* the raid's voice channel: one slim line under the head, never a card */}
             <VoiceChannelRow eventId={eventId} canWrite={data.canWrite} />
-
-            {/* Vermerke (#981): who in "Angemeldet" has a shadowban - only in an answer past maySeeShort */}
-            <ShadowbanPoolLine people={data.shadowbanInPool} notes={data.vermerkeNotes} canOpen={canAccess(ctx.user ?? null, "vermerke", "read")} />
 
             {/* a container of its own: "Angemeldet" lies under the setup, or — where too narrow — docks at the bottom (setup-editor.css) */}
             <div className="se-stage">
@@ -1145,7 +1097,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
                         </GroupGrid>
                         <BenchCard bench={setup.bench} ui={ui} layout={benchColumn ? "column" : "row"} posted={postOptions ? postBench : undefined} />
                     </div>
-                    <PoolPanel pool={setup.pool || []} ui={ui} absent={data.absent || 0} absentNames={data.absentNames} leaders={setup.checks.leader?.candidates} side={poolSide} />
+                    <PoolPanel pool={setup.pool || []} ui={ui} absent={data.absent || 0} absentNames={data.absentNames} leaders={setup.checks.leader?.candidates} shadowbans={data.shadowbanInPool} side={poolSide} />
                     <SummaryLine data={data} setup={setup} onDetails={() => setDialog("details")} />
                     <ActivityFeed activity={presence.activity} />
                 </div>

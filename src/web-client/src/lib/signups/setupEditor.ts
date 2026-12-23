@@ -600,7 +600,11 @@ export function setupState(setup: Pick<StoredSetup, "status" | "changedSinceAppr
     const version = (publish && publish.posted && publish.posted.version) || setup.version || 1;
     const make = (key: SetupState["key"], tone: SetupState["tone"], needsPost: boolean): SetupState => ({ key, tone, label: t(`setup.state.${key}`, { version }), version, needsPost });
     if (publish && publish.cancelled) return make("cancelled", "mid", false);
-    if (setup.status !== "approved") return make(setup.changedSinceApproval ? "changed" : "draft", "mid", true);
+    if (setup.status !== "approved") {
+        const state = make(setup.changedSinceApproval ? "changed" : "draft", "mid", true);
+        // approved but never posted: there is no posting it could have changed since
+        return state.key === "changed" && publish && !publish.posted ? { ...state, label: t("setup.state.changedApproved") } : state;
+    }
     if (!publish) return make("posted", "ok", false);
     const lastPost = publish.posted ? Math.max(publish.posted.postedAt || 0, publish.posted.editedAt || 0) : 0;
     if (publish.error && publish.errorAt >= lastPost) return make("error", "bad", true);

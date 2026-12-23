@@ -152,11 +152,11 @@ bekommt kein Feld" next to the one showing that it arrives.
 (`vermerkeNotes.notesFor`) — `{ [userId]: [{ id, level, reason, text, at, byName, expiresAt, originName? }] }`, the
 counting notes, weightiest first — **only with the area `vermerke` (read) on the raid's server**. An orga without it
 keeps the short form and sees no text. The client shows them in the peek (three, then "n weitere"), in the raider
-panel (all), as a line of its own on the tile in "Angemeldet" and as the tooltip of a name in the shadowban line.
+panel (all) and as a line of its own on the tile in "Angemeldet".
 
 `shadowbanInPool` is `[{ userId, name }]`: **everyone** with a shadowban who stands in the pool of the **stored**
-setup (whether the proposal held them back or a hand move put them there) — the client shows "N Person(en) mit
-Shadowban im Pool · Dranok" with the name linking to `/vermerke?user=<id>`. `name` is the same on every answer: the
+setup (whether the proposal held them back or a hand move put them there) — the client shows a red
+"2 mit Shadowban" in the head of "Angemeldet" (the names in its tooltip); a click leads to their tiles. `name` is the same on every answer: the
 Discord name from the member cache (`resolveUserNames(…, { waitMs: 0 })`, the page load filled it), else the
 character, else the id.
 It is computed live per answer and **never stored** in the setup (`saveSetupDraft` keeps the rest of the view).

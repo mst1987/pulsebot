@@ -35,8 +35,8 @@
         }
     },
     "poolLine": {
-        "one": "{count} person with a shadowban in the pool",
-        "other": "{count} people with a shadowban in the pool"
+        "one": "{count} with a shadowban",
+        "other": "{count} with a shadowban"
     },
     "poolLineTip": "The setup proposal does not place them. The person does not notice.",
     "page": {
