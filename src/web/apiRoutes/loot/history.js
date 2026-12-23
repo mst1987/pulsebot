@@ -20,7 +20,7 @@ const { withClassLook: withLootClassLook, withUploadClassLook } = require("../..
 const { lootCatalog, suggestedContents } = require("../../loot/lootCatalog");
 const { reasonCatalog } = require("../../../utils/loot/lootReasons");
 const { rememberFromLoot: rememberClassesFromLoot, annotatedCharacters, resolveMissing } = require("../../../services/characters/characterInfo");
-const { getCharacter } = require("../../../stores/roster/characterStore");
+const { getCharacter, characterMap } = require("../../../stores/roster/characterStore");
 const { loadCharGear } = require("../../../services/characters/charGear");
 const { issuesForCharacter } = require("../../characters/charGearIssues");
 const { parseLoot, buildManualItem, detectImportDate, nameKeyOf, LootParseError } = require("../../../utils/loot/lootImport");
@@ -36,6 +36,7 @@ const guildBankStock = require("../../../services/guildbank/guildBankStock");
 const guildRoles = require("../../../services/discord/roles/guildRoles");
 const { sessionContentLabel } = require("../../loot/lootSessionContent");
 const { refitCandidates, bestCandidate } = require("../../loot/inboxCandidates");
+const { raidsById, withAttendees } = require("../../loot/inboxAttendees");
 const { reassignUpload } = require("../../loot/inboxReassign");
 const eventStore = require("../../../stores/events/eventStore");
 const { previewImport } = require("../../loot/lootImportPreview");
@@ -715,9 +716,17 @@ const getLootInbox = withUser({}, async ({ user, req, res, url }) => {
     // candidates, each naming its server and whether it is the active one.
     const fullAdmin = !!(user && user.isAdmin);
     const waitingCards = pending.filter((s) => s.waiting);
-    const leaders = await leaderNames(waitingCards);
-    const waiting = waitingCards.map((s) => withCandidates(decorate(s), guildId, names, fullAdmin, cfg, leaders));
-    const sessions = pending.filter((s) => !s.waiting).map((s) => withFits(decorate(s), versionId));
+    // Who took part, only for raids the viewer may assign: the active server's, for a full admin every candidate's.
+    const candidateServers = fullAdmin ? pending.flatMap((s) => ((s.match && s.match.candidates) || []).map((c) => String(c.guildId || ""))) : [];
+    const [leaders, raids] = await Promise.all([
+        leaderNames(waitingCards),
+        pending.length ? raidsById([String(guildId || ""), ...candidateServers]) : new Map(),
+    ]);
+    const known = characterMap();
+    const attend = (s, candidates) => withAttendees(s, candidates, raids, { versionId: s.gameVersion || versionId, known });
+    const waiting = waitingCards.map((s) => withCandidates(decorate(s), guildId, names, fullAdmin, cfg, leaders))
+        .map((s) => ({ ...s, candidates: attend(s, s.candidates) }));
+    const sessions = pending.filter((s) => !s.waiting).map((s) => withFits(decorate(s), versionId)).map((s) => withMatchAttendees(s, attend));
     // Dismissed uploads past their 14 days leave the file too (writes only when one is due).
     pruneDismissedSessions();
     const dismissed = listDismissedSessions().filter(visible).map((s) => withCandidates(decorate(s), guildId, names, fullAdmin, cfg));
@@ -775,6 +784,14 @@ function withFits(session, versionId) {
     if (only) return { ...session, match: { ...match, candidates, ambiguous: false, suggested: only } };
     const known = match.suggested && candidates.find((c) => c.eventId === match.suggested.eventId);
     return { ...session, match: { ...match, candidates, suggested: known && known.fits === "no" ? null : match.suggested } };
+}
+
+/** A ready card's match with the participants of its candidates and of its suggestion (`attend`: getLootInbox). */
+function withMatchAttendees(session, attend) {
+    const match = session.match;
+    if (!match) return session;
+    const [suggested = null] = match.suggested ? attend(session, [match.suggested]) : [];
+    return { ...session, match: { ...match, suggested, candidates: attend(session, match.candidates || []) } };
 }
 
 /** Server id -> its name for the Addon-Inbox: the label of the server list, else Discord's name. */

@@ -266,6 +266,20 @@ export type InboxMatchEvent = {
     total?: number;
     /** Who they are, as the upload names them (missing on older cards). */
     matchedNames?: string[];
+    /** Who took part in the raid; missing for a raid the viewer may not assign, or when nothing is known. */
+    attendees?: InboxAttendees;
+};
+
+/** The participants of a candidate raid, from the best source it has. */
+export type InboxAttendees = {
+    /** An evaluated log of the raid (who really was there), else its setup, else its signups. */
+    source: "log" | "setup" | "signup";
+    /** `loot`: got loot in this upload. `reserve`: benched, tentative or not placed by the setup. */
+    people: { name: string; classColor: string; specIconUrl: string; loot: boolean; reserve: boolean }[];
+    /** Got loot in this upload but is not on the raid's list. */
+    missing: { name: string; classColor: string; specIconUrl: string }[];
+    /** Signups of accounts without a known character. */
+    unnamed: number;
 };
 
 export type InboxMatch = {

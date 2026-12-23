@@ -307,8 +307,43 @@ describe("HistoryInboxPage: which export, which raid", () => {
             linked: [],
         });
         renderPage(<HistoryInboxPage />, { route: "/history/inbox" });
-        expect(await screen.findByRole("radio", { name: /Barrow Deeps 2.*5 von 6 Loot-Empfängern/ })).toBeChecked();
-        expect(screen.getByRole("radio", { name: /Barrow Deeps 3.*1 von 6 Loot-Empfängern/ })).not.toBeChecked();
+        expect(await screen.findByRole("radio", { name: /Barrow Deeps 2/ })).toBeChecked();
+        expect(screen.getByRole("radio", { name: /Barrow Deeps 3/ })).not.toBeChecked();
+        expect(screen.getByText("5 von 6 Loot-Empfängern angemeldet")).toBeInTheDocument();
+        expect(screen.getByText("1 von 6 Loot-Empfängern angemeldet")).toBeInTheDocument();
+    });
+
+    describe("Teilnehmer eines Raids", () => {
+        const who = (name: string, over = {}) => ({ name, classColor: "#fff", specIconUrl: "", loot: false, reserve: false, ...over });
+        const attendees = {
+            source: "log" as const, unnamed: 0, missing: [who("Uther")],
+            people: [who("Arthas", { loot: true }), who("Jaina", { loot: true }), who("Thrall"), who("Rexxar", { reserve: true })],
+        };
+        const open = async (over = {}) => {
+            const [a] = waitingUpload().candidates;
+            show({ candidates: [{ ...a, fits: "yes", attendees: { ...attendees, ...over } }] });
+            const count = await screen.findByLabelText(/3 Teilnehmer|4 Teilnehmer/);
+            fireEvent.mouseEnter(count);
+            return { count, tip: screen.getByRole("tooltip") };
+        };
+
+        it("counts them beside the raid and lists the names, winners who were not there first", async () => {
+            const { count, tip } = await open();
+            expect(count).toHaveAccessibleName("2 von 3 Loot-Empfängern dabei, 3 Teilnehmer");
+            expect(tip).toHaveTextContent("Laut Log dabei: 3");
+            expect(tip).toHaveTextContent(/nicht auf der Liste \(1\)Uther.*Loot bekommen \(2\)ArthasJaina.*Weitere Teilnehmer \(1\)Thrall.*Ohne festen Platz \(1\)Rexxar/);
+            expect(tip).not.toHaveTextContent("kein ausgewertetes Log");
+            fireEvent.mouseLeave(count);
+            expect(screen.queryByRole("tooltip")).toBeNull();
+        });
+
+        it("says when only signups are known and how many have no character", async () => {
+            const { count, tip } = await open({ source: "signup", unnamed: 1 });
+            expect(count).toHaveAccessibleName("2 von 3 Loot-Empfängern angemeldet, 4 Teilnehmer");
+            expect(tip).toHaveTextContent("Angemeldet: 4");
+            expect(tip).toHaveTextContent("noch kein ausgewertetes Log");
+            expect(tip).toHaveTextContent("1 Anmeldung ohne hinterlegten Charakter");
+        });
     });
 
     describe("Zugeordnet", () => {

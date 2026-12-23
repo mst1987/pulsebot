@@ -327,7 +327,7 @@ Technik: [loot-import.md](loot-import.md)
 
 - Vier Reiter: Vergaben, Items, Raids und Charaktere. Unter Items lässt sich zwischen „Nach Item“ und „Nach Spieler“ (Gründe) umschalten, unter Raids zwischen vergangenen und kommenden Raids, dem Loot nach Raid und den Logs. Gründe und Raid filtert man in der Zeile unter den Reitern.
 - Loot-Export aus Gargul/RCLootcouncil importieren.
-- Addon-Inbox: automatisch hochgeladene Loot-Uploads bestätigen und zuordnen. Jeder Upload zeigt Raid, Uhrzeit und wer was bekommen hat; Raids mit anderer Instanz sind ausgeblendet. Falsch zugeordnet? Im Reiter „Zugeordnet“ auf „Zuordnung ändern“ klicken, dann wartet der Loot wieder auf den richtigen Raid. Details: [docs/loot-import.md](loot-import.md).
+- Addon-Inbox: automatisch hochgeladene Loot-Uploads bestätigen und zuordnen. Jeder Upload zeigt Raid, Uhrzeit und wer was bekommen hat; Raids mit anderer Instanz sind ausgeblendet. Mit der Maus auf „n Teilnehmer“ (am Handy antippen) steht, wer in dem Raid dabei war: laut Log, sonst laut Setup oder Anmeldungen. Falsch zugeordnet? Im Reiter „Zugeordnet“ auf „Zuordnung ändern“ klicken, dann wartet der Loot wieder auf den richtigen Raid. Details: [docs/loot-import.md](loot-import.md).
 - Alle Reiter (Vergaben, Items, Raids, Charaktere) zeigen die Spielversion des Content-Umschalters in der Kopfleiste.
 
 ## Gildenbank

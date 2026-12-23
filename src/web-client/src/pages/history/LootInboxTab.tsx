@@ -27,6 +27,7 @@ import WowIcon from "../../components/ui/icons/WowIcon";
 import { InfoIcon, TrashIcon } from "../../components/ui/icons/icons";
 import { ItemIcon, contentIcon } from "../../components/loot/LootBadges";
 import { shortDay } from "./ItemAwardsDialog";
+import AttendeeCount from "../../components/loot/AttendeeCount";
 import { InboxLootModal, OtherEventFields, type OtherEvent } from "./InboxParts";
 import { dominantContent, sessionSpan } from "./inboxSession";
 import { tParts, useT } from "../../i18n";
@@ -41,7 +42,6 @@ function EventRadio({ ev, checked, onPick, aside }: {
     onPick: () => void;
     aside?: React.ReactNode;
 }) {
-    const t = useT();
     return (
         <button type="button" role="radio" aria-checked={checked} className={`hl-radio${checked ? " on" : ""}`} onClick={onPick}>
             <span className="dot" aria-hidden="true" />
@@ -49,12 +49,6 @@ function EventRadio({ ev, checked, onPick, aside }: {
             <span className="txt">
                 <b>{ev.eventLabel}</b>
                 <small>{[ev.startTime ? formatEventTime(ev.startTime) : "", ev.categoryName].filter(Boolean).join(" · ")}</small>
-                {!!ev.total && (
-                    <span
-                        className="muted" data-tip={t("history.waiting.participantsTip")}
-                        data-tip-sub={ev.matchedNames?.length ? ev.matchedNames.join(", ") : undefined}
-                    >{t("history.waiting.participants", { matched: ev.matched || 0, count: ev.total })}</span>
-                )}
             </span>
             {aside}
         </button>
@@ -160,7 +154,10 @@ export function InboxSessionCard({ session, events, categories, onDone }: {
                     {candidates.length > 0 && (
                         <div className={candidates.length > 1 ? "hl-radio-grid" : "hl-radio-list"} role="radiogroup" aria-label={t("history.inboxCard.event")}>
                             {candidates.map((c) => (
-                                <EventRadio key={c.eventId} ev={c} checked={eventId === c.eventId} onPick={() => setPick({ ...pick, eventId: c.eventId })} />
+                                <div key={c.eventId} className="hl-att-pick">
+                                    <EventRadio ev={c} checked={eventId === c.eventId} onPick={() => setPick({ ...pick, eventId: c.eventId })} />
+                                    <AttendeeCount ev={c} />
+                                </div>
                             ))}
                         </div>
                     )}

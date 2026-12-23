@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode, type CSSProperties } from "react";
 import Popover from "./Popover";
-import { tipPlacement } from "../../../lib/ui/popoverPosition";
+import { tipPlacement, type Placement } from "../../../lib/ui/popoverPosition";
 
 /**
  * A tooltip with more than a head and a sentence — the loot council's need bar and loot list, the roster's attendance
@@ -12,7 +12,7 @@ import { tipPlacement } from "../../../lib/ui/popoverPosition";
  * the browser's top layer, and anything outside it — however high its z-index —
  * stays behind the backdrop.
  */
-export default function RichTip({ trigger, children, width = 300, label, className = "", anchorClass = "rtip-anchor", tabStop = true, edge }: {
+export default function RichTip({ trigger, children, width = 300, label, className = "", anchorClass = "rtip-anchor", tabStop = true, edge, place = tipPlacement() }: {
     trigger: ReactNode;
     children: ReactNode;
     width?: number;
@@ -25,6 +25,8 @@ export default function RichTip({ trigger, children, width = 300, label, classNa
     tabStop?: boolean;
     /** colour of the box's left edge instead of the accent (an item's quality) */
     edge?: string;
+    /** where the box goes instead of above the anchor (a tall list: besidePlacement) */
+    place?: Placement;
 }) {
     const anchor = useRef<HTMLSpanElement>(null);
     const [open, setOpen] = useState(false);
@@ -46,7 +48,7 @@ export default function RichTip({ trigger, children, width = 300, label, classNa
                 {trigger}
             </span>
             {open && (
-                <Popover anchor={anchor} place={tipPlacement()} host="dialog" onClose={() => setOpen(false)} dismiss={false} className={`tip on rtip${className ? ` ${className}` : ""}`} role="tooltip" style={{ "--rtip-w": `${width}px`, ...(edge ? { borderLeftColor: edge } : {}) } as CSSProperties}>
+                <Popover anchor={anchor} place={place} host="dialog" onClose={() => setOpen(false)} dismiss={false} className={`tip on rtip${className ? ` ${className}` : ""}`} role="tooltip" style={{ "--rtip-w": `${width}px`, ...(edge ? { borderLeftColor: edge } : {}) } as CSSProperties}>
                     {children}
                 </Popover>
             )}

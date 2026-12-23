@@ -165,6 +165,17 @@
         "noneFits": "Kein Raid an diesem Tag passt zu {raid}.",
         "unfit": { "one": "{count} Raid mit anderer Instanz", "other": "{count} Raids mit anderer Instanz" }
     },
+    "attendees": {
+        "count": { "one": "{count} Teilnehmer", "other": "{count} Teilnehmer" },
+        "winnersLog": { "one": "{matched} von {count} Loot-Empfänger dabei", "other": "{matched} von {count} Loot-Empfängern dabei" },
+        "head": { "log": "Laut Log dabei: {count}", "setup": "Laut Setup aufgestellt: {count}", "signup": "Angemeldet: {count}" },
+        "noLog": "Diesem Raid ist noch kein ausgewertetes Log zugeordnet.",
+        "missing": "Loot bekommen, aber nicht auf der Liste",
+        "loot": "Loot bekommen",
+        "others": "Weitere Teilnehmer",
+        "reserve": "Ohne festen Platz",
+        "unnamed": { "one": "{count} Anmeldung ohne hinterlegten Charakter", "other": "{count} Anmeldungen ohne hinterlegten Charakter" }
+    },
     "linked": {
         "tab": "Zugeordnet ({count})",
         "tabTip": "Schon einem Raid zugeordnet – hier lässt sich die Zuordnung ändern",

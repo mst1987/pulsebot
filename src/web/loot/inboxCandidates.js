@@ -213,5 +213,5 @@ function decideCandidates(candidates, keyServers) {
 }
 
 module.exports = {
-    MATCH_SHARE, realmKey, recipientKeys, signupKeys, setupCharacters, scoreCandidates, refitCandidates, bestCandidate, decideCandidates, isStrong,
+    MATCH_SHARE, realmKey, recipientKeys, storedSetupOf, signupKeys, setupCharacters, scoreCandidates, refitCandidates, bestCandidate, decideCandidates, isStrong,
 };
