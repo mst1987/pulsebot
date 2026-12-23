@@ -1,6 +1,7 @@
 // Das Raid-Cockpit (#319): die Schritt-Leiste im Kopf eines *eigenen* Events.
-// Design-Pilot C (Okt 2026): eine ruhige Textleiste, je Schritt ein kleines WoW-Icon
-// ohne Kachel und Kreis; nur der offene Schritt traegt die Akzentfarbe.
+// Je Schritt ein kleines WoW-Icon auf einer eigenen, deckenden Fläche, damit er sich vom
+// Türkis des Orga-Bereichs abhebt; Fläche und Oberkante zeigen den Zustand: grün erledigt,
+// orange jetzt dran, neutral später (raid-detail.css, Dez 2026).
 //
 // Sechs Schritte — Angelegt › Anmeldung › Setup › Freigabe › Einteilungen ›
 // Nachbereitung — als eine Reihe gleich breiter Zellen: je Schritt Icon, Name und

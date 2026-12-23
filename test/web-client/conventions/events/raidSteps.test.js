@@ -26,6 +26,16 @@ describe("step bar conventions", () => {
         expect(skipped).not.toMatch(/line-through|--bad|red/);
     });
 
+    it("gives every step an opaque surface of its own, coloured by its state and never by the version's accent", () => {
+        const rule = (sel) => css.slice(css.indexOf("\n" + sel + " {")).split("}")[0];
+        expect(rule(".rd-ck")).toMatch(/--ck-bg: var\(--panel\)[\s\S]*border-top: 3px solid var\(--ck-tone\)[\s\S]*background: var\(--ck-bg\)/);
+        expect(rule(".rd-ck.state-done")).toMatch(/--ck-tone: var\(--good\); --ck-bg: color-mix\([^;]*var\(--panel\)\)/);
+        expect(rule(".rd-ck.current")).toMatch(/--ck-tone: var\(--medium\); --ck-bg: color-mix\([^;]*var\(--panel\)\)/);
+        // TBC's accent is a green like "done"
+        expect(rule(".rd-ck.current")).not.toContain("--accent");
+        expect(css).toMatch(/\n\.rd-ck-steps \{[^}]*gap: 6px/);
+    });
+
     it("is one row of equal steps, each two lines (name over value), with a strip for the open step's deed", () => {
         expect(css).toMatch(/\n\.rd-ck-steps \{[^}]*display: flex/);
         expect(css).toMatch(/\n\.rd-ck-steps > li \{[^}]*flex: 1 1 0;/);
@@ -43,7 +53,7 @@ describe("step bar conventions", () => {
         // with something open: "Schritt 5 von 6 · Einteilungen" and the strip with its full-width button; else all steps, two a row
         expect(narrow).toContain(".rd-cockpit.has-focus .rd-ck-steps { display: none; }");
         expect(narrow).toMatch(/\.rd-ck-focus \.btn \{ flex: 1 1 100%;[^}]*min-height: 44px/);
-        expect(narrow).toContain(".rd-ck-steps > li { flex: 1 1 50%;");
+        expect(narrow).toContain(".rd-ck-steps > li { flex: 1 1 calc(50% - 6px);");
         expect(css).not.toMatch(/\.rd-c[k]?[a-z-]*\s*\{[^}]*overflow-x/);
     });
 });
