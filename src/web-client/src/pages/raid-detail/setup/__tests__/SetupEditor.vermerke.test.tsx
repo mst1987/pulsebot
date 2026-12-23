@@ -1,8 +1,8 @@
 // Vermerke in the setup editor (#981): the mark right after a name in the
 // groups and on the bench, the reasons on the tile in "Angemeldet", the line in the drawer with the link, the
-// calm shadowban line above the stage - and nothing of it in an answer without
+// count in the head of "Angemeldet" - and nothing of it in an answer without
 // the short forms (a raider's, "Ansicht als Raider": the server leaves them out).
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as client from "../../../../api/client";
@@ -59,18 +59,24 @@ describe("the setup editor with notes (#981)", () => {
         expect(document.querySelectorAll(".se-nameline .vm-mark")).toHaveLength(2);
     });
 
-    it("names the shadowbanned in the pool in one calm line, as links with read access", async () => {
+    it("counts the shadowbanned in the head of \"Angemeldet\"; a click clears the filter and leads to their tile", async () => {
+        const user = userEvent.setup();
         await show(editorData({ vermerke: NOTES, shadowbanInPool: [{ userId: "u-ban", name: "Dunkelmond" }] }, { pool: [BANNED] }));
-        const line = screen.getByRole("status");
-        expect(line).toHaveTextContent(t("vermerke.poolLine", { count: 1 }));
-        expect(within(line).getByRole("link", { name: "Dunkelmond" })).toHaveAttribute("href", "/vermerke?user=u-ban");
+        const pool = screen.getByRole("region", { name: t("setup.pool.aria") });
+        const count = within(pool).getByRole("button", { name: "1 mit Shadowban" });
+        expect(count.closest(".se-pp-head")).not.toBeNull();
+        expect(count).toHaveAttribute("data-tip", "Dunkelmond");
+        expect(count).toHaveAttribute("data-tip-sub", t("vermerke.poolLineTip"));
+        await user.type(within(pool).getByRole("searchbox"), "xyz");
+        expect(within(pool).queryByRole("button", { name: /^Dunkelmond / })).toBeNull();
+        await user.click(count);
+        await waitFor(() => expect(within(pool).getByRole("button", { name: /^Dunkelmond / })).toHaveFocus());
+        expect(within(pool).getByRole("searchbox")).toHaveValue("");
     });
 
-    it("keeps the names plain text without read access to \"vermerke\"", async () => {
-        const orga = adminUser({ isAdmin: false, access: { events: { read: true, write: true } } });
-        await show(editorData({ vermerke: NOTES, shadowbanInPool: [{ userId: "u-ban", name: "Dunkelmond" }] }, { pool: [BANNED] }), orga);
-        expect(within(screen.getByRole("status")).queryByRole("link")).toBeNull();
-        expect(screen.getByRole("status")).toHaveTextContent("Dunkelmond");
+    it("counts only who stands in the pool: placed by hand they are gone from the head", async () => {
+        await show(editorData({ vermerke: NOTES, shadowbanInPool: [{ userId: "u-ban", name: "Dunkelmond" }] }, { pool: [] }));
+        expect(document.querySelector(".se-pp-banned")).toBeNull();
     });
 
     it("shows the level and reasons in the drawer, with the link to the notes", async () => {
@@ -83,7 +89,7 @@ describe("the setup editor with notes (#981)", () => {
         expect(within(panel).getByRole("link", { name: t("vermerke.mark.open") })).toHaveAttribute("href", "/vermerke?user=u-mage");
     });
 
-    it("says the exact reason with the notes: on the tile, in the drawer and behind the shadowbanned name", async () => {
+    it("says the exact reason with the notes: on the tile and in the drawer", async () => {
         const user = userEvent.setup();
         const note = { id: "n1", level: "warning" as const, reason: "late_signoff" as const, text: "Sagt zehn Minuten vorher ab.", at: Date.UTC(2026, 11, 1, 12), byName: "Varian", expiresAt: null };
         await show(editorData({
@@ -95,7 +101,6 @@ describe("the setup editor with notes (#981)", () => {
         }, { pool: [BANNED] }));
         const pool = screen.getByRole("region", { name: t("setup.pool.aria") });
         expect(pool.querySelector(".se-pp-why-text")).toHaveTextContent("Hat den Raidlead beleidigt.");
-        expect(within(screen.getByRole("status")).getByRole("link", { name: "Dunkelmond" })).toHaveAttribute("data-tip-sub", "Hat den Raidlead beleidigt.");
         await user.click(within(group(1)).getByRole("button", { name: /Ignis/ }));
         const panel = screen.getByRole("complementary", { name: t("setup.person.tip.aria") });
         expect(within(panel).getByText("Sagt zehn Minuten vorher ab.")).toBeInTheDocument();
@@ -108,7 +113,7 @@ describe("the setup editor with notes (#981)", () => {
         const user = userEvent.setup();
         await show(editorData({}, { pool: [BANNED] }));
         expect(document.querySelector(".vm-mark")).toBeNull();
-        expect(document.querySelector(".se-banline")).toBeNull();
+        expect(document.querySelector(".se-pp-banned")).toBeNull();
         expect(document.querySelector("[class*=se-block-]")).toBeNull();
         await user.click(within(group(1)).getByRole("button", { name: /Ignis/ }));
         const panel = screen.getByRole("complementary", { name: t("setup.person.tip.aria") });

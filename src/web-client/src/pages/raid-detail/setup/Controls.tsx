@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import type { SetupEditorData, StoredSetup } from "../../../api";
-import { pingTextToSave, publishHint, setupState, GROUP_SIZE } from "../../../lib/signups/setupEditor";
+import { pingTextToSave, GROUP_SIZE } from "../../../lib/signups/setupEditor";
 import { belowEndPlacement } from "../../../lib/ui/popoverPosition";
 import { useT } from "../../../i18n";
 import { Button } from "../../../components/ui/Button";
-import Badge from "../../../components/ui/Badge";
 import Popover from "../../../components/ui/overlay/Popover";
 import WowIcon from "../../../components/ui/icons/WowIcon";
 import { BenchIcon, ChevronDownIcon } from "../../../components/ui/icons/icons";
-import { clock, dateTime, MAX_RAID_SIZE } from "./setupText";
+import { MAX_RAID_SIZE } from "./setupText";
 
 /**
  * One entry of the bar's "Aktionen" menu. `on` marks a switch (fairness, the compact
@@ -137,21 +135,6 @@ export function PostSplit({ button, options }: {
     );
 }
 
-/** One count of the bar as a square field ("Tanks 1/2", "8/10 Plätze"), toned by its check: green met, amber short, red nothing yet. */
-export type BarCount = { key: string; text: ReactNode; tone: "ok" | "mid" | "bad" | "plain"; tip: string; tipSub?: string };
-
-/** The bar's counts: square fields that wrap as a whole, never cut off. */
-export function BarCounts({ counts }: { counts: BarCount[] }) {
-    const t = useT();
-    return (
-        <span className="se-counts" role="list" aria-label={t("setup.bar.countsAria")}>
-            {counts.map((c) => (
-                <span key={c.key} role="listitem" className={`se-count-chip se-tone-${c.tone}`} data-tip={c.tip} data-tip-sub={c.tipSub}>{c.text}</span>
-            ))}
-        </span>
-    );
-}
-
 /**
  * The raid size, editable right in the bar (#354): a change reshuffles groups
  * and bench live in the browser (`resizeLineup`), then commits — on blur or
@@ -185,36 +168,6 @@ export function SizeControl({ size, disabled, onCommit }: { size: number; disabl
             <span className="se-size-total">{t("setup.editor.sizeTotal", { size: (valid ? parsed : groups) * GROUP_SIZE, perGroup: GROUP_SIZE })}</span>
             {dirty && <span className="se-size-dirty" data-tip={t("setup.editor.sizeUnsavedTip")}>{t("setup.editor.sizeUnsaved")}</span>}
         </label>
-    );
-}
-
-/**
- * The setup's ONE state, first in the bar (`setupState`): "Entwurf", "Freigegeben ·
- * nicht gepostet", "Gepostet · Stand 2" … — never "Gepostet" beside "noch nicht
- * gepostet". What the post will do or did (the old line under the bar, #290:
- * channel, DMs, failures, an outdated message) is its tooltip; while the DMs run
- * the badge says so.
- */
-export function StatusBadge({ setup, publish }: { setup: StoredSetup; publish: SetupEditorData["publish"] }) {
-    const t = useT();
-    const state = setupState(setup, publish);
-    const hint = publishHint(publish, setup.status === "approved", clock);
-    const lines: string[] = [];
-    if (hint) lines.push(hint.text);
-    if (state.key === "draft") {
-        lines.push(t("setup.status.draftSub"));
-        if (setup.origin === "auto") lines.push(setup.updatedAt ? t("setup.status.autoSubAt", { time: dateTime(setup.updatedAt) }) : t("setup.status.autoSub"));
-    } else if (state.key === "changed") {
-        lines.push(setup.approved ? t("setup.status.changedSubSince", { time: dateTime(setup.approved.approvedAt) }) : t("setup.status.changedSub"));
-    } else if (state.key === "posted" && setup.approvedAt) {
-        lines.push(t("setup.status.approvedSubSince", { time: dateTime(setup.approvedAt) }));
-    }
-    if (hint && hint.sub) lines.push(hint.sub);
-    const label = hint && hint.running ? `${state.label} · ${t("setup.state.dmsRunning")}` : state.label;
-    return (
-        <Badge tone={state.tone} className="se-state" tip={state.label} tipSub={lines.filter(Boolean).join("\n")}>
-            {label}
-        </Badge>
     );
 }
 

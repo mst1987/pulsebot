@@ -35,8 +35,8 @@
         }
     },
     "poolLine": {
-        "one": "{count} Person mit Shadowban im Pool",
-        "other": "{count} Personen mit Shadowban im Pool"
+        "one": "{count} mit Shadowban",
+        "other": "{count} mit Shadowban"
     },
     "poolLineTip": "Der Setup-Vorschlag setzt sie nicht. Die Person merkt davon nichts.",
     "page": {
