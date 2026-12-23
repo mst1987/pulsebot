@@ -1,7 +1,7 @@
 jest.mock("../../../src/stores/roster/characterStore", () => ({ characterMap: jest.fn(() => ({})) }));
 
 const { characterMap } = require("../../../src/stores/roster/characterStore");
-const { withClassLook, classLook } = require("../../../src/web/loot/lootClassLook");
+const { withClassLook, withUploadClassLook, classLook } = require("../../../src/web/loot/lootClassLook");
 
 describe("web/loot/lootClassLook", () => {
     beforeEach(() => {
@@ -45,5 +45,18 @@ describe("web/loot/lootClassLook", () => {
         expect(withClassLook([])).toEqual([]);
         expect(withClassLook(null)).toEqual([]);
         expect(characterMap).not.toHaveBeenCalled();
+    });
+
+    it("takes the class an unassigned upload names itself, the known one first", () => {
+        const [ghost, anna, odd, none] = withUploadClassLook([
+            { characterKey: "ghost", class: "mage" }, { characterKey: "anna", class: "mage" },
+            { characterKey: "x", class: "gnome" }, { characterKey: "y" },
+        ]);
+        expect(ghost).toMatchObject({ className: "Mage", spec: "" });
+        expect(ghost.classColor).toMatch(/^#/);
+        expect(ghost.specIconUrl).toBeTruthy();
+        expect(anna).toMatchObject({ className: "Paladin", spec: "Holy" });
+        expect(odd.className).toBe("");
+        expect(none.className).toBe("");
     });
 });

@@ -97,13 +97,14 @@ function deriveContent(items, opts = {}) {
  *
  * Was das Addon gemeldet hat, hat Vorrang — es hat die Instanz zum Zeitpunkt
  * der Vergabe gesehen. Nur wenn es nichts oder bloss einen Kontinent gemeldet
- * hat, übernimmt die Ableitung aus den Items.
+ * hat, übernimmt die Ableitung aus den Items — nach der Tabelle der
+ * Spielversion, die eine gespeicherte Session als `gameVersion` nennt (#1002).
  *
  * @returns {{ label: string, source: "addon"|"items"|"" , derived: object }}
  */
 function sessionContentLabel(session) {
     const reported = cleanInstance(session && session.instance);
-    const derived = deriveContent(session && session.items, { versionId: session && session.versionId });
+    const derived = deriveContent(session && session.items, { versionId: session && (session.versionId || session.gameVersion) });
 
     if (reported && !VAGUE_INSTANCE.test(reported)) {
         return { label: reported, source: "addon", derived };

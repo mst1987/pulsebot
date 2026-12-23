@@ -16,7 +16,7 @@ const {
 } = require("../../../stores/loot/lootStore");
 const { lootStats } = require("../../../services/loot/lootStats");
 const { listAwards } = require("../../loot/lootAwards");
-const { withClassLook: withLootClassLook } = require("../../loot/lootClassLook");
+const { withClassLook: withLootClassLook, withUploadClassLook } = require("../../loot/lootClassLook");
 const { lootCatalog, suggestedContents } = require("../../loot/lootCatalog");
 const { reasonCatalog } = require("../../../utils/loot/lootReasons");
 const { rememberFromLoot: rememberClassesFromLoot, annotatedCharacters, resolveMissing } = require("../../../services/characters/characterInfo");
@@ -27,7 +27,7 @@ const { parseLoot, buildManualItem, detectImportDate, nameKeyOf, LootParseError 
 const { bestDayMatch, formatDayDisplay, dayKey } = require("../../loot/lootEventMatch");
 const {
     listPending: listPendingSessions, getPending: getPendingSession, resolvePending: resolvePendingSession,
-    listLinked: listLinkedSessions, unlinkEvent: unlinkInboxEvent,
+    listLinked: listLinkedSessions, unlinkEvent: unlinkInboxEvent, resolutionFor: inboxResolutionFor,
     resolvedById: resolvedInboxById, listDismissed: listDismissedSessions, getDismissed: getDismissedSession,
     restorePending: restorePendingSession, pruneDismissed: pruneDismissedSessions, repairItemNames: repairInboxItemNames,
 } = require("../../../stores/loot/lootInboxStore");
@@ -35,6 +35,9 @@ const guildBankStockStore = require("../../../stores/loot/guildBankStockStore");
 const guildBankStock = require("../../../services/guildbank/guildBankStock");
 const guildRoles = require("../../../services/discord/roles/guildRoles");
 const { sessionContentLabel } = require("../../loot/lootSessionContent");
+const { refitCandidates, bestCandidate } = require("../../loot/inboxCandidates");
+const { reassignUpload } = require("../../loot/inboxReassign");
+const eventStore = require("../../../stores/events/eventStore");
 const { previewImport } = require("../../loot/lootImportPreview");
 const { CLASS_COLORS, classSpecIconUrl } = require("../../../utils/setup/setupView");
 const { armoryUrlFor, wclUrlFor } = require("../../characters/charLinks");
@@ -700,7 +703,7 @@ const getLootInbox = withUser({}, async ({ user, req, res, url }) => {
         const content = sessionContentLabel(s);
         return {
             ...s,
-            items: (s.items || []).map((it) => decorateLootItem(it, { versionId: s.gameVersion || versionId })),
+            items: withUploadClassLook((s.items || []).map((it) => decorateLootItem(it, { versionId: s.gameVersion || versionId }))),
             contentLabel: content.label,
             contentSource: content.source,
             contentMatched: content.derived.matched,
@@ -711,21 +714,68 @@ const getLootInbox = withUser({}, async ({ user, req, res, url }) => {
     // Uploads that wait for the orga of several servers (#1002): with their
     // candidates, each naming its server and whether it is the active one.
     const fullAdmin = !!(user && user.isAdmin);
-    const waiting = pending.filter((s) => s.waiting).map((s) => withCandidates(decorate(s), guildId, names, fullAdmin, cfg));
-    const sessions = pending.filter((s) => !s.waiting).map(decorate);
+    const waitingCards = pending.filter((s) => s.waiting);
+    const leaders = await leaderNames(waitingCards);
+    const waiting = waitingCards.map((s) => withCandidates(decorate(s), guildId, names, fullAdmin, cfg, leaders));
+    const sessions = pending.filter((s) => !s.waiting).map((s) => withFits(decorate(s), versionId));
     // Dismissed uploads past their 14 days leave the file too (writes only when one is due).
     pruneDismissedSessions();
     const dismissed = listDismissedSessions().filter(visible).map((s) => withCandidates(decorate(s), guildId, names, fullAdmin, cfg));
-    // Accepted sessions that keep appending by themselves — the quiet list under
-    // the cards, so nobody wonders where last night's second half went.
+    // Accepted sessions that keep appending by themselves — so nobody wonders where
+    // last night's second half went, and a wrong assignment can be taken back.
     ok(res, {
         sessions,
         waiting,
         dismissed,
         waitingBanks: waitingBanksFor(guildId, versionId, names, cfg),
-        linked: listLinkedSessions().filter((s) => s && inVersion(s.eventId) && linkedInGuild(s)),
+        linked: listLinkedSessions(Infinity).filter((s) => s && inVersion(s.eventId) && linkedInGuild(s)).slice(0, LINKED_SHOWN),
     });
 });
+
+/** How many assigned uploads the inbox lists, newest decision first. */
+const LINKED_SHOWN = 40;
+/** How long the inbox waits for Discord's names of the raid leaders. */
+const LEADER_NAMES_WAIT_MS = 1500;
+
+/** The leader of a candidate raid: stored with it, else (an older card) the own event's. */
+function leaderIdOf(candidate) {
+    if (candidate.leaderId) return String(candidate.leaderId);
+    const own = eventStore.isOwnEventId(candidate.eventId) ? eventStore.getEvent(candidate.eventId) : null;
+    return own && own.leaderId ? String(own.leaderId) : "";
+}
+
+/** "guildId:userId" -> name for the leaders of these cards' raids; bounded, empty when the bot is offline. */
+async function leaderNames(cards) {
+    const byGuild = new Map();
+    for (const c of cards.flatMap((s) => (s.match && s.match.candidates) || [])) {
+        const id = leaderIdOf(c);
+        if (id && c.guildId) byGuild.set(c.guildId, [...(byGuild.get(c.guildId) || []), id]);
+    }
+    const names = new Map();
+    await Promise.all([...byGuild].map(async ([guildId, ids]) => {
+        try {
+            const found = await discord.resolveUserNames(guildId, ids, { waitMs: LEADER_NAMES_WAIT_MS });
+            for (const [id, name] of Object.entries(found || {})) names.set(`${guildId}:${id}`, name);
+        } catch { /* bot offline: the raid is listed without its leader */ }
+    }));
+    return names;
+}
+
+/**
+ * An upload of a day with several raids, matched by the day alone (an addon without a game version):
+ * its candidates say whether their instance fits. The only fitting one becomes the suggestion, a raid of
+ * another instance never is.
+ */
+function withFits(session, versionId) {
+    const match = session.match;
+    if (!match || !Array.isArray(match.candidates) || !match.candidates.length) return session;
+    const candidates = refitCandidates(session, match.candidates, session.gameVersion || versionId);
+    const fitting = candidates.filter((c) => c.fits === "yes");
+    const only = match.ambiguous && fitting.length === 1 && candidates.every((c) => c.fits !== "unknown") ? fitting[0] : null;
+    if (only) return { ...session, match: { ...match, candidates, ambiguous: false, suggested: only } };
+    const known = match.suggested && candidates.find((c) => c.eventId === match.suggested.eventId);
+    return { ...session, match: { ...match, candidates, suggested: known && known.fits === "no" ? null : match.suggested } };
+}
 
 /** Server id -> its name for the Addon-Inbox: the label of the server list, else Discord's name. */
 function serverNames(cfg) {
@@ -745,14 +795,19 @@ function serverNames(cfg) {
  * `assignable`: the active server's raids, for a full admin every server's (like the banks, #926).
  * `versionShort`: the version's short name as the sync app shows it (`versionHead`, #1001).
  */
-function withCandidates(session, guildId, names, fullAdmin = false, cfg = undefined) {
+function withCandidates(session, guildId, names, fullAdmin = false, cfg = undefined, leaders = new Map()) {
     const match = session.match || {};
-    const candidates = (Array.isArray(match.candidates) ? match.candidates : []).map((c) => ({
+    // The raid an upload was just taken from is not suggested again.
+    const takenFrom = (session.reopenedFrom && session.reopenedFrom.eventId) || "";
+    const fitted = refitCandidates(session, Array.isArray(match.candidates) ? match.candidates : [], session.gameVersion);
+    const best = bestCandidate(fitted.filter((c) => c.eventId !== takenFrom));
+    const candidates = fitted.map((c) => ({
         ...c,
+        leaderName: leaders.get(`${c.guildId}:${leaderIdOf(c)}`) || "",
         serverName: names.get(String(c.guildId || "")) || "",
         ownServer: String(c.guildId || "") === String(guildId),
         assignable: String(c.guildId || "") === String(guildId) || (fullAdmin && !!c.guildId),
-        suggested: !!match.best && c.eventId === match.best,
+        suggested: !!best && c.eventId === best,
     }));
     return { ...session, versionShort: versionShortOf(session.gameVersion, guildId, cfg), candidates, servers: Array.isArray(session.servers) ? session.servers : [] };
 }
@@ -859,6 +914,7 @@ const acceptLootInbox = withUser({ csrf: true, body: true }, async ({ user, body
         categoryId,
         eventLabel: target.eventLabel,
         guildId: target.guildId,
+        sessionId: entry.sessionId,
     });
     if (mayLearnClasses(user, req)) rememberClassesFromLoot(entry.items);
     // Remembered on the session, so the rest of the raid night appends here by
@@ -901,6 +957,27 @@ const restoreLootInbox = withUser({ csrf: true, body: true }, async ({ user, bod
     const restored = restorePendingSession(id);
     if (!restored) return error(res, 404, "not_found", "Diese Session ist nicht mehr unter „Verworfen“.");
     ok(res, { id: restored.id, sessionId: restored.sessionId, waiting: !!restored.waiting });
+});
+
+const NOT_LINKED = "Dieser Upload ist keinem Raid mehr zugeordnet.";
+
+/**
+ * POST /api/history/inbox-reassign — body: { sessionId }. Takes back the assignment
+ * of an accepted upload: its loot leaves the raid and waits in the inbox again.
+ * Only on the server its raid belongs to, like everything done to that raid's loot.
+ */
+const reassignLootInbox = withUser({ csrf: true, body: true }, async ({ user, body, req, res }) => {
+    const sessionId = String(body.sessionId || "").trim();
+    const link = inboxResolutionFor(sessionId);
+    if (!link || link.action !== "accepted") return error(res, 404, "not_found", NOT_LINKED);
+    const ctx = serverContext();
+    const active = activeGuildFor(req);
+    const owner = guildOfLootEvent(ctx, link.eventId, link.categoryId, link.guildId);
+    const mine = lootInGuild(ctx, link, active) && (!!owner || !inboxOnlyByRank(user, req, "write"));
+    if (!mine) return error(res, 403, "other_server", OTHER_SERVER);
+    const result = await reassignUpload(sessionId, owner || active);
+    if (!result) return error(res, 404, "not_found", NOT_LINKED);
+    ok(res, result);
 });
 
 /**
@@ -1069,6 +1146,7 @@ const routes = [
     { method: "POST", path: "/api/history/inbox-accept", handler: acceptLootInbox, area: "history" },
     { method: "POST", path: "/api/history/inbox-dismiss", handler: dismissLootInbox, area: "history" },
     { method: "POST", path: "/api/history/inbox-restore", handler: restoreLootInbox, area: "history" },
+    { method: "POST", path: "/api/history/inbox-reassign", handler: reassignLootInbox, area: "history" },
     { method: "POST", path: "/api/history/inbox-bank-assign", handler: assignInboxBank, area: "history" },
     { method: "POST", path: "/api/history/loot-category", handler: setLootCategory, area: "history" },
     { method: "POST", path: "/api/history/loot-delete", handler: deleteLootItems, area: "history" },
@@ -1081,7 +1159,7 @@ const routes = [
 ];
 
 module.exports = {
-    getLootInbox, acceptLootInbox, dismissLootInbox, restoreLootInbox, assignInboxBank,
+    getLootInbox, acceptLootInbox, dismissLootInbox, restoreLootInbox, reassignLootInbox, assignInboxBank,
     getHistoryData, getLootStats, getLootAwards, deleteHistoryLog, importLoot, setLootCategory, deleteLootItems, clearHistoryEvent, getHistoryEvent,
     getLootPicker, addLootItem, previewLootImport,
     resolveCharacters, getHistoryChar,

@@ -15,7 +15,8 @@ import Badge from "../../components/ui/Badge";
 import WowIcon from "../../components/ui/icons/WowIcon";
 import { ChevronLeftIcon, ChevronRightIcon } from "../../components/ui/icons/icons";
 import AllSettingsLink from "../../components/settings/AllSettingsLink";
-import { InboxSessionCard, LinkedSessions } from "./LootInboxTab";
+import { InboxSessionCard } from "./LootInboxTab";
+import { LinkedList } from "./InboxLinked";
 import { InfoTip } from "../../components/loot/LootFilters";
 import "../../styles/history-loot.css";
 import RaidLoader from "../../components/ui/layout/RaidLoader";
@@ -23,7 +24,7 @@ import Segment from "../../components/ui/form/Segment";
 import { DismissedList, WaitingList } from "./InboxWaiting";
 import { tParts, useT } from "../../i18n";
 
-type Tab = "ready" | "waiting" | "dismissed";
+type Tab = "ready" | "waiting" | "linked" | "dismissed";
 
 export default function HistoryInboxPage() {
     const t = useT();
@@ -78,7 +79,7 @@ export default function HistoryInboxPage() {
                 </div>
             </div>
 
-            {inbox.data && (waitCount > 0 || dismissed.length > 0) && (
+            {inbox.data && (waitCount > 0 || linked.length > 0 || dismissed.length > 0) && (
                 <div className="hl-inbox-tabs">
                     <Segment<Tab>
                         ariaLabel={t("history.waiting.tabs")}
@@ -87,12 +88,14 @@ export default function HistoryInboxPage() {
                         options={[
                             { value: "ready", label: t("history.waiting.tabReady", { count: sessions?.length || 0 }) },
                             { value: "waiting", label: t("history.waiting.tabWaiting", { count: waitCount }), tip: t("history.waiting.tabWaitingTip") },
+                            { value: "linked", label: t("history.linked.tab", { count: linked.length }), tip: t("history.linked.tabTip") },
                             { value: "dismissed", label: t("history.waiting.tabDismissed", { count: dismissed.length }), tip: t("history.waiting.tabDismissedTip") },
                         ]}
                     />
                 </div>
             )}
-            {tab === "waiting" && <WaitingList waiting={waiting} banks={waitingBanks} onDone={afterChange} />}
+            {tab === "waiting" && <WaitingList waiting={waiting} banks={waitingBanks} events={events} categories={categories} onDone={afterChange} />}
+            {tab === "linked" && <LinkedList linked={linked} onDone={afterChange} onReopened={() => setTab("waiting")} />}
             {tab === "dismissed" && <DismissedList dismissed={dismissed} onDone={afterChange} />}
             {tab === "ready" && <>
             {loadError && <div className="empty">{tParts("history.inbox.loadError", { message: loadError.message })}</div>}
@@ -119,7 +122,6 @@ export default function HistoryInboxPage() {
                     onDone={afterChange}
                 />
             ))}
-            <LinkedSessions linked={linked} />
             </>}
         </>
     );

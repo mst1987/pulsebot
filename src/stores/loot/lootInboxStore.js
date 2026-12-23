@@ -132,8 +132,10 @@ function upsertPending(session, meta = {}) {
         if (meta.match !== undefined) existing.match = meta.match;
         // The server of the upload key (#994); a key assigned later fills it in.
         if (meta.guildId) existing.guildId = String(meta.guildId);
-        // A matching raid created later ends the waiting (#1002).
-        if (meta.waiting !== undefined) Object.assign(existing, waitingFields(meta));
+        // A matching raid created later ends the waiting (#1002) - but a card someone
+        // took back stays with the orga: the automatic match may be what was wrong.
+        if (existing.reopenedFrom) existing.match = existing.match && { ...existing.match, suggested: null };
+        else if (meta.waiting !== undefined) Object.assign(existing, waitingFields(meta));
         if (meta.gameVersion) existing.gameVersion = String(meta.gameVersion);
         writeState(state);
         return { entry: existing, added: existing.items.length - before, created: false };
@@ -208,6 +210,16 @@ function resolvePending(id, action, link = {}) {
         startedAt: entry.startedAt || 0,
         itemCount: entry.itemCount || (entry.items || []).length,
         appended: 0,
+        // What a card needs again when the assignment is taken back (reopenAccepted).
+        endedAt: entry.endedAt || 0,
+        instance: entry.instance || "",
+        realm: entry.realm || "",
+        reporter: entry.reporter || "",
+        gameVersion: entry.gameVersion || "",
+        addonVersion: entry.addonVersion || "",
+        tokenId: entry.tokenId || "",
+        tokenName: entry.tokenName || "",
+        servers: Array.isArray(entry.servers) ? entry.servers : [],
         at,
     });
     // A dismissed card stays restorable for 14 days (#1002).
@@ -259,6 +271,57 @@ function restorePending(id) {
     const { dismissedAt, dismissedBy, ...entry } = found; // eslint-disable-line no-unused-vars
     entry.updatedAt = Date.now();
     if (!state.pending.some((s) => s.sessionId === entry.sessionId)) state.pending.push(entry);
+    writeState(state);
+    return entry;
+}
+
+// What the loot store put on a row; an inbox card holds the upload's own fields only.
+function uploadRow(row) {
+    const { id, eventId, eventLabel, categoryId, guildId, importedAt, sessionId, ...item } = row; // eslint-disable-line no-unused-vars
+    return item;
+}
+
+/**
+ * Take back an accepted session: its decision is forgotten and its loot `rows`
+ * wait in the inbox again. Without rows only the decision goes - the next
+ * upload then arrives as a new card.
+ * @param {object} meta  { gameVersion, instance, servers, match }
+ * @returns {object|null} the waiting card, or null without one
+ */
+function reopenAccepted(sessionId, rows, meta = {}) {
+    const last = resolutionFor(sessionId);
+    if (!last || last.action !== "accepted") return null;
+    const state = readState();
+    state.resolved = state.resolved.filter((r) => r.sessionId !== last.sessionId);
+    if (!rows.length) {
+        writeState(state);
+        return null;
+    }
+    const now = Date.now();
+    const entry = {
+        id: newId(),
+        sessionId: last.sessionId,
+        receivedAt: now,
+        updatedAt: now,
+        startedAt: last.startedAt || 0,
+        endedAt: last.endedAt || Math.max(0, ...rows.map((r) => Number(r.awardedAt) || 0)),
+        instance: meta.instance || "",
+        items: rows.map(uploadRow),
+        itemCount: rows.length,
+        realm: last.realm || "",
+        reporter: last.reporter || "",
+        addonVersion: last.addonVersion || "",
+        tokenId: last.tokenId || "",
+        tokenName: last.tokenName || "",
+        guildId: last.guildId || "",
+        match: meta.match || null,
+        gameVersion: meta.gameVersion || "",
+        ...waitingFields({ waiting: true, servers: meta.servers }),
+        // The raid it was taken from: never suggested again, shown on the card.
+        reopenedFrom: { eventId: last.eventId || "", eventLabel: last.eventLabel || "" },
+    };
+    state.pending = state.pending.filter((s) => s.sessionId !== entry.sessionId);
+    state.pending.push(entry);
     writeState(state);
     return entry;
 }
@@ -322,7 +385,8 @@ function unlinkEvent(eventId) {
 
 /**
  * Accepted sessions, newest decision first, one per session: the quiet list
- * under the inbox cards that says which raids keep flowing in by themselves.
+ * that says which raids keep flowing in by themselves. `limit` counts before any
+ * filter: a caller filtering by server or version asks for all of them.
  */
 function listLinked(limit = 10) {
     const seen = new Set();
@@ -335,6 +399,9 @@ function listLinked(limit = 10) {
         if (r.action !== "accepted") continue;
         out.push({
             sessionId: r.sessionId,
+            categoryId: r.categoryId || "",
+            guildId: r.guildId || "",
+            reporter: r.reporter || "",
             eventId: r.eventId || "",
             eventLabel: r.eventLabel || "",
             contentLabel: r.contentLabel || "",
@@ -412,7 +479,7 @@ async function runRepair(now) {
 
 module.exports = {
     listPending, getPending, upsertPending, resolvePending, resolutionFor, noteAppended, listLinked, unlinkEvent,
-    resolvedById, listDismissed, getDismissed, restorePending, pruneDismissed, repairItemNames, DISMISS_KEEP_MS,
+    resolvedById, listDismissed, getDismissed, restorePending, reopenAccepted, pruneDismissed, repairItemNames, DISMISS_KEEP_MS,
     // tests: another file (null = back to the default)
     useFile: store.useFile,
 };

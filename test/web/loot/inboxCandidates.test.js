@@ -18,7 +18,7 @@ jest.mock("../../../src/stores/events/eventStore", () => ({
 const eventStore = require("../../../src/stores/events/eventStore");
 const raiderProfiles = require("../../../src/stores/roster/raiderProfileStore");
 const {
-    MATCH_SHARE, realmKey, recipientKeys, signupKeys, setupCharacters, scoreCandidates, decideCandidates, isStrong,
+    MATCH_SHARE, realmKey, recipientKeys, signupKeys, setupCharacters, scoreCandidates, refitCandidates, bestCandidate, decideCandidates, isStrong,
 } = require("../../../src/web/loot/inboxCandidates");
 
 // 2026-10-29 20:00 Europe/Berlin
@@ -95,7 +95,7 @@ describe("web/loot/inboxCandidates", () => {
             ];
             const out = scoreCandidates(session(FIVE), rows, { gameVersion: "tbc", realm: "Thunderstrike", at: AT });
             expect(out.map((c) => c.eventId)).toEqual(["strong", "weak"]);
-            expect(out[0]).toMatchObject({ guildId: "gB", matched: 5, total: 5, eventLabel: "Raid strong", categoryId: "c-gB" });
+            expect(out[0]).toMatchObject({ guildId: "gB", matched: 5, matchedNames: FIVE, total: 5, eventLabel: "Raid strong", categoryId: "c-gB", fits: "unknown" });
             expect(out[1]).toMatchObject({ matched: 1, total: 5 });
         });
 
@@ -140,6 +140,50 @@ describe("web/loot/inboxCandidates", () => {
             expect(weak.match.best).toBe("a");
             const none = decideCandidates([cand("a", "gA", 0)], ["gA"]);
             expect(none.match.best).toBe("");
+        });
+
+        describe("with the instance of the loot", () => {
+            const fit = (eventId, fits, matched, guildId = "gA") => ({ ...cand(eventId, guildId, matched), fits, startTime: 1 });
+
+            it("never suggests a raid of another instance, whoever signed up", () => {
+                const d = decideCandidates([fit("ony", "no", 5, "gB"), fit("barrow", "yes", 2)], ["gA", "gB"]);
+                expect(d.waiting).toBe(false);
+                expect(d.match.suggested.eventId).toBe("barrow");
+                const alone = decideCandidates([fit("ony", "no", 5)], ["gA"]);
+                expect(alone).toMatchObject({ waiting: true, servers: ["gA"], match: { suggested: null, best: "", ambiguous: false } });
+            });
+
+            it("asks only the servers of the raids that may be the one", () => {
+                const d = decideCandidates([fit("b1", "yes", 4), fit("b2", "yes", 4), fit("ony", "no", 5, "gB")], ["gA", "gB"]);
+                expect(d).toMatchObject({ waiting: true, servers: ["gA"], match: { ambiguous: true, suggested: null } });
+            });
+
+            it("needs a participant for the only fitting raid", () => {
+                expect(decideCandidates([fit("b1", "yes", 0)], ["gA"]).waiting).toBe(true);
+                expect(decideCandidates([fit("b1", "unknown", 1)], ["gA"]).waiting).toBe(true);
+            });
+
+            it("prefers a fitting raid over one of an unknown instance", () => {
+                expect(decideCandidates([fit("x", "unknown", 5), fit("b1", "yes", 3)], ["gA"]).match.suggested.eventId).toBe("b1");
+                expect(bestCandidate([fit("x", "unknown", 5), fit("b1", "yes", 1), fit("ony", "no", 5)])).toBe("b1");
+            });
+
+            it("marks none on a tie: two equal raids are the orga's decision", () => {
+                expect(bestCandidate([fit("o1", "yes", 3), fit("o2", "yes", 3)])).toBe("");
+                expect(bestCandidate([fit("o1", "yes", 3), fit("o2", "yes", 2)])).toBe("o1");
+                expect(bestCandidate([fit("o1", "yes", 3), fit("x", "unknown", 3)])).toBe("o1");
+            });
+
+            it("rates stored candidates anew, best first", () => {
+                const stored = [
+                    { eventId: "1", eventLabel: "Onyxias Hort", matched: 5, startTime: 1 },
+                    { eventId: "2", eventLabel: "Raidabend", matched: 1, startTime: 1 },
+                    { eventId: "3", eventLabel: "Barrow Deeps", matched: 0, startTime: 1 },
+                ];
+                const out = refitCandidates({ instance: "The Barrow Deeps" }, stored, "forever");
+                expect(out.map((c) => [c.eventId, c.fits])).toEqual([["3", "yes"], ["2", "unknown"], ["1", "no"]]);
+                expect(refitCandidates({}, null)).toEqual([]);
+            });
         });
 
         it("waits on the key's servers when there is no candidate at all", () => {

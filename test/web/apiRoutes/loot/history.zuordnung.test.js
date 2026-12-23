@@ -255,3 +255,78 @@ describe("POST /api/history/inbox-bank-assign", () => {
         expect(status(await post("/api/history/inbox-bank-assign", { key: "tbc:x:y", guildId: "gB" }))).toBe(404);
     });
 });
+
+describe("instances of the candidates", () => {
+    const forever = (over) => inbox.upsertPending({ sessionId: "s1", startedAt: 1790000000000, instance: "The Barrow Deeps", items: [item("r1", "Arthas")] }, {
+        gameVersion: "forever", waiting: true, servers: ["gA"],
+        match: {
+            candidates: [
+                { ...candidate("evO", "gA", 5), eventLabel: "Onyxias Hort", leaderId: "77" },
+                { ...candidate("evB", "gA", 3), eventLabel: "Barrow Deeps" },
+            ],
+            best: "evO", suggested: null, ambiguous: true,
+        },
+        ...over,
+    }).entry;
+
+    it("suggests the raid of the loot's instance, also on a card stored before that counted", async () => {
+        const discord = require("../../../../src/services/discord/discord");
+        jest.spyOn(discord, "resolveUserNames").mockResolvedValue({ 77: "Muradin" });
+        forever();
+        const [card] = json(await get("/api/history/inbox", { version: "forever" })).data.waiting;
+        expect(card.candidates.map((c) => [c.eventId, c.fits, c.suggested, c.leaderName])).toEqual([
+            ["evB", "yes", true, ""], ["evO", "no", false, "Muradin"],
+        ]);
+    });
+
+    it("suggests the only fitting raid of a day-matched upload without a game version", async () => {
+        inbox.upsertPending({ sessionId: "s2", startedAt: 1790000000000, instance: "Karazhan", items: [{ ...item("r1", "Arthas"), itemId: 1 }] }, {
+            guildId: "gA",
+            match: { ambiguous: true, suggested: null, candidates: [{ eventId: "1", eventLabel: "SSC" }, { eventId: "2", eventLabel: "Karazhan" }] },
+        });
+        const [card] = json(await get("/api/history/inbox")).data.sessions;
+        expect(card.match).toMatchObject({ ambiguous: false, suggested: { eventId: "2" } });
+    });
+
+    it("takes back the day's only raid as a suggestion when its instance is another", async () => {
+        const only = { eventId: "1", eventLabel: "SSC" };
+        inbox.upsertPending({ sessionId: "s2", startedAt: 1790000000000, instance: "Karazhan", gameVersion: "tbc", items: [{ ...item("r1", "Arthas"), itemId: 1 }] }, {
+            guildId: "gA", gameVersion: "tbc", match: { ambiguous: false, suggested: only, candidates: [only] },
+        });
+        const [card] = json(await get("/api/history/inbox")).data.sessions;
+        expect(card.match).toMatchObject({ suggested: null, candidates: [{ eventId: "1", fits: "no" }] });
+    });
+});
+
+describe("POST /api/history/inbox-reassign", () => {
+    async function assigned() {
+        const entry = waitingUpload();
+        const res = await post("/api/history/inbox-accept", { id: entry.id, event: "__manual__", manualLabel: "Kara", categoryId: "catA" });
+        expect(status(res)).toBe(201);
+        return json(res).data.eventId;
+    }
+
+    it("takes the loot out of the raid and lets it wait again", async () => {
+        const eventId = await assigned();
+        const [link] = json(await get("/api/history/inbox")).data.linked;
+        expect(link).toMatchObject({ sessionId: "s1", eventId, guildId: "gA" });
+
+        const res = await post("/api/history/inbox-reassign", { sessionId: "s1" });
+        expect(json(res).data).toMatchObject({ eventId, moved: 1, missing: 0 });
+        const data = json(await get("/api/history/inbox")).data;
+        expect(data.linked).toEqual([]);
+        expect(data.waiting).toEqual([expect.objectContaining({ sessionId: "s1", reopenedFrom: expect.objectContaining({ eventId }) })]);
+        expect(lootStore.listByEvent(eventId)).toEqual([]);
+        expect(status(await post("/api/history/inbox-reassign", { sessionId: "s1" }))).toBe(404);
+    });
+
+    it("refuses it on another server and for an unknown upload", async () => {
+        const eventId = await assigned();
+        mockGuild = "gB";
+        const res = await post("/api/history/inbox-reassign", { sessionId: "s1" });
+        expect(status(res)).toBe(403);
+        expect(json(res).error.code).toBe("other_server");
+        expect(lootStore.listByEvent(eventId)).toHaveLength(1);
+        expect(status(await post("/api/history/inbox-reassign", {}))).toBe(404);
+    });
+});

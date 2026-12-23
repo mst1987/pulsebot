@@ -110,7 +110,7 @@ describe("Historie & Loot module", () => {
     it("routes the addon inbox to its own page with cards and the linked list", () => {
         const page = src["pages/history/HistoryInboxPage.tsx"];
         expect(page).toContain("<InboxSessionCard");
-        expect(page).toContain("<LinkedSessions linked={linked} />");
+        expect(page).toContain("<LinkedList linked={linked}");
         expect(read("App.tsx")).toContain("<Route path=\"history/inbox\" element={<Guard user={user} areas={[\"history\"]}><HistoryInboxPage /></Guard>} />");
         const card = src["pages/history/LootInboxTab.tsx"];
         // no "btn ghost" typo class, no star option, dismiss behind the dialog
@@ -118,7 +118,7 @@ describe("Historie & Loot module", () => {
         expect(card).not.toContain("★");
         expect(card.match(/if \(!\(await ask\(\{ title: /g)).toHaveLength(1);
         // an ambiguous day preselects nothing
-        expect(card).toContain("useState(match?.ambiguous ? \"\" : (match?.suggested?.eventId || \"\"))");
+        expect(card).toContain("eventId: match?.ambiguous ? \"\" : (match?.suggested?.eventId || \"\")");
     });
 
     it("builds on the shared UI blocks and keeps its CSS in the module file", () => {

@@ -3,7 +3,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../../api";
-import type { HistoryData, InboxDismissedSession, InboxWaitingBank, InboxWaitingSession } from "../../../api";
+import type { HistoryData, InboxDismissedSession, InboxLinkedSession, InboxSession, InboxWaitingBank, InboxWaitingSession, LootItem } from "../../../api";
 import { adminUser, renderPage } from "../../../test/render";
 import { switchLang } from "../../../test/i18n";
 import HistoryInboxPage from "../HistoryInboxPage";
@@ -16,6 +16,7 @@ vi.mock("../../../api", async (orig) => ({
     dismissLootInbox: vi.fn(),
     restoreLootInbox: vi.fn(),
     assignInboxBank: vi.fn(),
+    reassignLootInbox: vi.fn(),
 }));
 
 beforeEach(() => {
@@ -83,7 +84,7 @@ const bank: InboxWaitingBank = {
     servers: [{ guildId: "gA", name: "Server A", ownServer: true }, { guildId: "gB", name: "Server B", ownServer: false }],
 };
 
-/** The candidate line under a raid ("Server A · Main · 4 von 7 Teilnehmern"), spread over spans. */
+/** The candidate line under a raid ("Server A · Main"), spread over spans. */
 const candidateLine = (re: RegExp) => screen.getByText((_, el) => el?.tagName === "SMALL" && re.test(el.textContent || ""));
 
 const nonAdmin = () => adminUser({ isAdmin: false, access: { history: { read: true, write: true } } });
@@ -97,7 +98,8 @@ describe("HistoryInboxPage: Wartet auf Zuordnung", () => {
         renderPage(<HistoryInboxPage />, { route: "/history/inbox" });
         expect(await screen.findByRole("radio", { name: "Wartet auf Zuordnung (1)" })).toHaveAttribute("aria-checked", "true");
         expect(screen.getByText("TBC · Thunderstrike · 6 Items · von Gemli")).toBeInTheDocument();
-        expect(candidateLine(/^Server A · Main · 4 von 7 Teilnehmern$/)).toBeInTheDocument();
+        expect(candidateLine(/^Server A · Main$/)).toBeInTheDocument();
+        expect(screen.getByText("4 von 7 Loot-Empfängern angemeldet")).toBeInTheDocument();
         expect(screen.getByText("Vorschlag")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: /BT Donnerstag zuordnen/ })).toBeInTheDocument();
         // A raid of the other server: only its orga may assign it.
@@ -209,10 +211,137 @@ describe("HistoryInboxPage: Wartet auf Zuordnung", () => {
         await switchLang("en");
         renderPage(<HistoryInboxPage />, { route: "/history/inbox" });
         expect(await screen.findByRole("radio", { name: "Awaiting assignment (1)" })).toBeInTheDocument();
-        expect(candidateLine(/^Server A · Main · 4 of 7 participants$/)).toBeInTheDocument();
+        expect(candidateLine(/^Server A · Main$/)).toBeInTheDocument();
+        expect(screen.getByText("4 of 7 loot winners signed up")).toBeInTheDocument();
         expect(screen.getByText("Only Server B's orga")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: /Assign BT Donnerstag/ })).toBeInTheDocument();
         expect(screen.getByText("Suggestion")).toBeInTheDocument();
         expect(screen.getByText(/Visible to the orga of both servers/)).toBeInTheDocument();
+    });
+});
+
+const loot = (n: number): LootItem[] => Array.from({ length: n }, (_, i) => ({
+    id: "", itemId: 100 + i, itemName: `Ring ${i + 1}`, itemQuality: 4, itemLink: "", character: i ? "Jaina" : "Arthas", response: "", offspec: false,
+    reason: "", reasonLabel: "", reasonTone: "", contentId: "", tokenTier: "", boss: "", awardedAt: 0, source: "gargul",
+}));
+
+describe("HistoryInboxPage: which export, which raid", () => {
+    const at = Date.UTC(2026, 11, 22, 22, 25);
+    const upload = (over: Partial<InboxWaitingSession> = {}) => {
+        const base = waitingUpload();
+        const [a, b] = base.candidates;
+        return waitingUpload({
+            contentLabel: "The Barrow Deeps", startedAt: at, endedAt: at + 3 * 60_000, items: loot(10), itemCount: 10,
+            candidates: [
+                { ...a, eventId: "b1", eventLabel: "Barrow Deeps", fits: "yes", leaderName: "Muradin", matchedNames: ["Arthas", "Jaina"] },
+                { ...b, eventId: "ony", eventLabel: "Onyxias Hort", fits: "no", assignable: true },
+            ],
+            ...over,
+        });
+    };
+    const show = (over: Partial<InboxWaitingSession> = {}, linked: InboxLinkedSession[] = []) => {
+        vi.mocked(api.getLootInbox).mockResolvedValue({ sessions: [], linked, waiting: [upload(over)], dismissed: [], waitingBanks: [] });
+        renderPage(<HistoryInboxPage />, { route: "/history/inbox" });
+    };
+
+    it("shows when the raid was and who got what, the rest in the dialog", async () => {
+        show();
+        expect(await screen.findByText(/22\.12\. · 23:25–23:28/)).toBeInTheDocument();
+        expect(screen.getByText("Ring 1")).toBeInTheDocument();
+        expect(screen.getByText("Arthas")).toBeInTheDocument();
+        expect(screen.queryByText("Ring 9")).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Alle 10 Items ansehen" }));
+        expect(within(await screen.findByRole("dialog")).getByText("Ring 9")).toBeInTheDocument();
+    });
+
+    it("names the raid leader and folds raids of another instance away", async () => {
+        show();
+        expect(await screen.findByText(/Leitung Muradin/)).toBeInTheDocument();
+        expect(screen.queryByText("Onyxias Hort")).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: /1 Raid mit anderer Instanz/ }));
+        expect(screen.getByText("Onyxias Hort")).toBeInTheDocument();
+    });
+
+    it("says so when no raid of the day fits", async () => {
+        const only = upload().candidates[1];
+        show({ candidates: [only] });
+        expect(await screen.findByText("Kein Raid an diesem Tag passt zu The Barrow Deeps.")).toBeInTheDocument();
+    });
+
+    it("files an upload without candidates under any raid or title", async () => {
+        vi.mocked(api.acceptLootInbox).mockResolvedValue({ added: 1, eventLabel: "Kara" } as Awaited<ReturnType<typeof api.acceptLootInbox>>);
+        show({ candidates: [] });
+        fireEvent.change(await screen.findByRole("combobox", { name: "Anderes Event" }), { target: { value: "__manual__" } });
+        fireEvent.change(screen.getByRole("textbox"), { target: { value: "Kara" } });
+        fireEvent.click(screen.getByRole("button", { name: "Zuordnen" }));
+        expect(api.acceptLootInbox).toHaveBeenCalledWith({ id: "w1", event: "__manual__", manualLabel: "Kara", categoryId: "" });
+        await screen.findByRole("status");
+    });
+
+    it("claims no second server when only one sees the upload", async () => {
+        show({ servers: ["gA"], reopenedFrom: { eventId: "ony", eventLabel: "Onyxias Hort" } });
+        expect(await screen.findByText("War bisher „Onyxias Hort“ zugeordnet.")).toBeInTheDocument();
+        expect(screen.queryByText(/Sichtbar für die Orga/)).toBeNull();
+    });
+
+    it("offers no raid of another instance on a ready upload", async () => {
+        const session: InboxSession = upload();
+        const ev = { startTime: 1790000000, categoryId: "c1", categoryName: "Main" };
+        vi.mocked(api.getLootInbox).mockResolvedValue({
+            sessions: [{ ...session, match: { ambiguous: false, suggested: null, candidates: [
+                { ...ev, eventId: "ony", eventLabel: "Onyxias Hort", fits: "no" },
+            ] } }],
+            linked: [],
+        });
+        renderPage(<HistoryInboxPage />, { route: "/history/inbox" });
+        expect(await screen.findByRole("combobox", { name: "Anderes Event" })).toBeInTheDocument();
+        expect(screen.queryByRole("radio", { name: /Onyxias Hort/ })).toBeNull();
+        expect(screen.getByRole("button", { name: "Übernehmen" })).toBeDisabled();
+    });
+
+    it("says on a ready upload how many loot winners each raid had signed up", async () => {
+        const ev = { startTime: 1790000000, categoryId: "c1", categoryName: "Main", total: 6, fits: "yes" as const };
+        const best = { ...ev, eventId: "b2", eventLabel: "Barrow Deeps 2", matched: 5 };
+        vi.mocked(api.getLootInbox).mockResolvedValue({
+            sessions: [{ ...upload(), match: { ambiguous: false, suggested: best, candidates: [best, { ...ev, eventId: "b3", eventLabel: "Barrow Deeps 3", matched: 1 }] } }],
+            linked: [],
+        });
+        renderPage(<HistoryInboxPage />, { route: "/history/inbox" });
+        expect(await screen.findByRole("radio", { name: /Barrow Deeps 2.*5 von 6 Loot-Empfängern/ })).toBeChecked();
+        expect(screen.getByRole("radio", { name: /Barrow Deeps 3.*1 von 6 Loot-Empfängern/ })).not.toBeChecked();
+    });
+
+    describe("Zugeordnet", () => {
+        const link: InboxLinkedSession = {
+            sessionId: "s9", eventId: "ony", eventLabel: "Onyxias Hort", contentLabel: "The Barrow Deeps", reporter: "Gemli",
+            startedAt: at, itemCount: 7, appended: 1, at,
+        };
+        const change = async () => {
+            fireEvent.click(await screen.findByRole("radio", { name: "Zugeordnet (1)" }));
+            expect(screen.getByRole("link", { name: "Onyxias Hort" })).toHaveAttribute("href", "/history/event?event=ony");
+            fireEvent.click(screen.getByRole("button", { name: /Zuordnung ändern: The Barrow Deeps, bisher Onyxias Hort/ }));
+            const dialog = await screen.findByRole("dialog");
+            expect(dialog).toHaveTextContent("8 Items verlassen „Onyxias Hort“");
+            fireEvent.click(within(dialog).getByRole("button", { name: "Zuordnung ändern" }));
+        };
+
+        it("takes an assignment back after asking and leads to the waiting uploads", async () => {
+            vi.mocked(api.reassignLootInbox).mockResolvedValue({ id: "w1", eventId: "ony", eventLabel: "Onyxias Hort", moved: 7, missing: 1 });
+            show({}, [link]);
+            await change();
+            expect(await screen.findByRole("status")).toHaveTextContent("7 Items warten wieder auf Zuordnung. 1 Item war in „Onyxias Hort“ nicht mehr zu finden.");
+            expect(api.reassignLootInbox).toHaveBeenCalledWith("s9");
+            expect(screen.getByRole("radio", { name: "Wartet auf Zuordnung (1)" })).toHaveAttribute("aria-checked", "true");
+        });
+
+        it("explains an assignment whose loot is gone, and shows an error", async () => {
+            vi.mocked(api.reassignLootInbox).mockResolvedValueOnce({ id: "", eventId: "ony", eventLabel: "Onyxias Hort", moved: 0, missing: 8 });
+            show({}, [link]);
+            await change();
+            expect(await screen.findByRole("status")).toHaveTextContent(/Zuordnung gelöst/);
+            vi.mocked(api.reassignLootInbox).mockRejectedValueOnce({ message: "Nicht erlaubt." });
+            await change();
+            expect(await screen.findByText("Nicht erlaubt.")).toBeInTheDocument();
+        });
     });
 });

@@ -259,6 +259,13 @@ export type InboxMatchEvent = {
     startTime: number;
     categoryId: string;
     categoryName: string;
+    /** Whether the raid's instance is the one the loot dropped in; "unknown" when either side cannot be told. */
+    fits?: "yes" | "no" | "unknown";
+    /** People who got loot in the upload and were signed up for this raid, of all of them (missing on a match by day alone). */
+    matched?: number;
+    total?: number;
+    /** Who they are, as the upload names them (missing on older cards). */
+    matchedNames?: string[];
 };
 
 export type InboxMatch = {
@@ -309,6 +316,9 @@ export type InboxLinkedSession = {
     eventId: string;
     eventLabel: string;
     contentLabel: string;
+    categoryId?: string;
+    guildId?: string;
+    reporter?: string;
     startedAt: number;
     itemCount: number;
     /** Items later uploads appended without a click ("+6 nachgeliefert"). */
@@ -330,9 +340,10 @@ export type InboxCandidate = InboxMatchEvent & {
     assignable: boolean;
     /** The best candidate ("Vorschlag"): the most participants. */
     suggested: boolean;
-    /** Participants of the upload who were signed up for this raid, of all of them. */
     matched: number;
     total: number;
+    /** The raid leader's name, "" when unknown. */
+    leaderName?: string;
 };
 
 /** An upload no raid holds alone (#1002): it waits for the orga of each of its servers. */
@@ -343,6 +354,8 @@ export type InboxWaitingSession = InboxSession & {
     waiting?: boolean;
     servers: string[];
     candidates: InboxCandidate[];
+    /** The raid this upload was taken from ("Zuordnung ändern"). */
+    reopenedFrom?: { eventId: string; eventLabel: string };
 };
 
 /** A dismissed upload, restorable for 14 days after `dismissedAt`. */
@@ -416,6 +429,16 @@ export function dismissLootInbox(
     id: string,
 ): Promise<{ id: string; sessionId: string }> {
     return send("POST", "/api/history/inbox-dismiss", { id });
+}
+
+/**
+ * Take back an assignment: the upload's loot leaves its raid and waits again.
+ * `id` is "" when none of its loot was left there; `missing` counts what was not found.
+ */
+export function reassignLootInbox(
+    sessionId: string,
+): Promise<{ id: string; eventId: string; eventLabel: string; moved: number; missing: number }> {
+    return send("POST", "/api/history/inbox-reassign", { sessionId });
 }
 
 /** Bring a dismissed upload of the last 14 days back into the inbox (#1002). */

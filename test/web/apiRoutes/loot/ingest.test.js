@@ -233,7 +233,7 @@ describe("POST /api/ingest/loot", () => {
             const res = await upload(payload());
             expect(upsertPending).not.toHaveBeenCalled();
             expect(addImport).toHaveBeenCalledWith("e1", expect.any(Array), {
-                categoryId: "cat1", eventLabel: "SSC", guildId: "",
+                categoryId: "cat1", eventLabel: "SSC", guildId: "", sessionId: "eh-1784574000-ssc",
             });
             expect(json(res).data.results[0]).toMatchObject({
                 status: "appended", eventId: "e1", added: 1,
@@ -257,7 +257,7 @@ describe("POST /api/ingest/loot", () => {
             verifyToken.mockReturnValue({ ...TOKEN, guildId: "gA" });
             resolutionFor.mockReturnValue({ action: "accepted", eventId: "e1", eventLabel: "SSC", categoryId: "cat1", guildId: "gA" });
             const res = await upload(payload());
-            expect(addImport).toHaveBeenCalledWith("e1", expect.any(Array), { categoryId: "cat1", eventLabel: "SSC", guildId: "gA" });
+            expect(addImport).toHaveBeenCalledWith("e1", expect.any(Array), { categoryId: "cat1", eventLabel: "SSC", guildId: "gA", sessionId: "eh-1784574000-ssc" });
             expect(json(res).data.results[0]).toMatchObject({ status: "appended", added: 1 });
         });
 
@@ -415,7 +415,7 @@ describe("POST /api/ingest/loot with a personal key", () => {
         serversOfToken.mockResolvedValueOnce(["gA", "gC"]);
         resolutionFor.mockReturnValue({ action: "accepted", eventId: "e1", eventLabel: "SSC", categoryId: "cat1", guildId: "gC" });
         const res = await upload(payload());
-        expect(addImport).toHaveBeenCalledWith("e1", expect.any(Array), { categoryId: "cat1", eventLabel: "SSC", guildId: "gC" });
+        expect(addImport).toHaveBeenCalledWith("e1", expect.any(Array), { categoryId: "cat1", eventLabel: "SSC", guildId: "gC", sessionId: "eh-1784574000-ssc" });
         expect(json(res).data.results[0]).toMatchObject({ status: "appended", added: 1 });
     });
 

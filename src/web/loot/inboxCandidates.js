@@ -5,7 +5,8 @@
 // game version and realm fit; the people who got loot (the upload's recipients)
 // are then compared with each raid's signups. One raid where at least 60 % of
 // them signed up, and no second one, is the match - its server's inbox gets the
-// card. Everything else waits for the orga of every candidate's server, and
+// card. Where the loot dropped comes first (inboxInstances.js): a raid of another
+// instance is never suggested, whoever signed up for it. Everything else waits for the orga of every candidate's server, and
 // whoever assigns it first decides.
 //
 // An upload without a game version (an older addon) never comes here: it keeps
@@ -18,6 +19,7 @@ const { settingsForVersion } = require("../../services/versions/versionSettings"
 const { signupStatus } = require("../../utils/attendance");
 const raiderProfiles = require("../../stores/roster/raiderProfileStore");
 const eventStore = require("../../stores/events/eventStore");
+const { sessionContents, eventContents, instanceFit } = require("./inboxInstances");
 
 /** The share of recipients that must have signed up for a raid to be the clear match. */
 const MATCH_SHARE = 0.6;
@@ -29,12 +31,13 @@ function realmKey(value) {
     return str(value).toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-/** The distinct people who got loot in a session, as name keys. */
+/** The distinct people who got loot in a session: name key -> name as uploaded. */
 function recipientKeys(session) {
-    const keys = new Set();
+    const keys = new Map();
     for (const item of (session && session.items) || []) {
-        const key = nameKeyOf(item.character || item.player || "");
-        if (key) keys.add(key);
+        const name = item.character || item.player || "";
+        const key = nameKeyOf(name);
+        if (key && !keys.has(key)) keys.set(key, str(name));
     }
     return keys;
 }
@@ -95,11 +98,13 @@ function signupKeys(event, versionId, { profileOf = raiderProfiles.getProfile, s
 /**
  * The candidates of a session among `rows` ([{ ev, g, guildId }], the raids of
  * the key's servers): same day, same game version, same realm (when both are
- * known), each with how many recipients signed up. Best match first.
+ * known), each with how many recipients signed up (`matchedNames`: who) and
+ * whether its instance fits the loot (`fits`). Best match first.
  */
 function scoreCandidates(session, rows, { gameVersion, realm, at, config, profileOf, setupOf } = {}) {
     const recipients = recipientKeys(session);
     const total = recipients.size;
+    const loot = sessionContents(session, gameVersion);
     const sameDay = new Set(candidatesForDay(at, (rows || []).map((r) => r.ev)));
     const uploadRealm = realmKey(realm);
     const out = [];
@@ -110,8 +115,7 @@ function scoreCandidates(session, rows, { gameVersion, realm, at, config, profil
         const serverRealm = realmKey(settingsForVersion(versionId, { config, guildId: row.guildId }).blizzardRealmSlug);
         if (uploadRealm && serverRealm && uploadRealm !== serverRealm) continue;
         const signed = signupKeys(row.ev, versionId, { profileOf, ...(setupOf ? { setupOf } : {}) });
-        let matched = 0;
-        for (const key of recipients) if (signed.has(key)) matched += 1;
+        const matchedNames = [...recipients].filter(([key]) => signed.has(key)).map(([, name]) => name);
         out.push({
             eventId: row.ev.id,
             eventLabel: row.ev.title || row.ev.id,
@@ -119,12 +123,35 @@ function scoreCandidates(session, rows, { gameVersion, realm, at, config, profil
             categoryId: row.g.categoryId || "",
             categoryName: row.g.categoryName || "",
             guildId: row.guildId || "",
-            matched,
+            leaderId: str(row.ev.leaderId),
+            matched: matchedNames.length,
+            matchedNames,
             total,
+            fits: instanceFit(loot, eventContents(row.ev.id, row.ev.title, versionId)),
         });
     }
-    return out.sort((a, b) => (b.matched - a.matched) || (a.startTime - b.startTime));
+    return sortCandidates(out);
 }
+
+const FIT_ORDER = { yes: 0, unknown: 1, no: 2 };
+const fitRank = (c) => FIT_ORDER[c.fits] ?? FIT_ORDER.unknown;
+
+/** Raids of the loot's instance first, then by participants, then by start. */
+function sortCandidates(list) {
+    return list.slice().sort((a, b) => (fitRank(a) - fitRank(b)) || ((b.matched || 0) - (a.matched || 0)) || (a.startTime - b.startTime));
+}
+
+/**
+ * Stored candidates with today's view of the instances: cards uploaded before
+ * the instance counted (or before a raid named its instances) profit too.
+ */
+function refitCandidates(session, candidates, versionId = "") {
+    const loot = sessionContents(session, versionId);
+    return sortCandidates((candidates || []).map((c) => ({ ...c, fits: instanceFit(loot, eventContents(c.eventId, c.eventLabel, versionId)) })));
+}
+
+/** The raids that may be the one: all but those of another instance. */
+const possibleOf = (candidates) => (candidates || []).filter((c) => c.fits !== "no");
 
 /** Whether a candidate holds at least 60 % of the recipients. */
 function isStrong(candidate) {
@@ -132,30 +159,59 @@ function isStrong(candidate) {
 }
 
 /**
+ * The one clear raid of a scored list, else null: the only raid of the loot's
+ * instance holding 60 %, else the only one of an unknown instance that does,
+ * else the only raid left when its instance fits and a participant signed up.
+ */
+function clearCandidate(candidates) {
+    const possible = possibleOf(candidates);
+    const strong = possible.filter(isStrong);
+    const strongFit = strong.filter((c) => c.fits === "yes");
+    if (strongFit.length) return strongFit.length === 1 ? strongFit[0] : null;
+    if (strong.length) return strong.length === 1 ? strong[0] : null;
+    const only = possible.length === 1 ? possible[0] : null;
+    return only && only.fits === "yes" && only.matched > 0 ? only : null;
+}
+
+/**
+ * The raid the tab marks "Vorschlag": the best possible one with a participant,
+ * "" without - and "" on a tie, where marking the first would be a coin flip.
+ */
+function bestCandidate(candidates) {
+    const [first, second] = sortCandidates(possibleOf(candidates));
+    if (!first || !first.matched) return "";
+    const tie = second && fitRank(second) === fitRank(first) && second.matched === first.matched;
+    return tie ? "" : first.eventId;
+}
+
+/**
  * The decision for a scored candidate list: the one clear raid, or waiting.
- * `servers` are those whose orga sees a waiting upload: every candidate's,
+ * `servers` are those whose orga sees a waiting upload: every possible raid's,
  * else the key's (`keyServers`, [] for an old key = every server).
  * @returns {{ waiting: boolean, servers: string[], match: { ambiguous, suggested, candidates, best } }}
  */
 function decideCandidates(candidates, keyServers) {
     const list = candidates || [];
-    const strong = list.filter(isStrong);
-    if (strong.length === 1) {
+    const clear = clearCandidate(list);
+    if (clear) {
         return {
             waiting: false,
             servers: [],
-            match: { ambiguous: false, suggested: strong[0], candidates: list, best: strong[0].eventId },
+            match: { ambiguous: false, suggested: clear, candidates: list, best: clear.eventId },
         };
     }
-    const fromCandidates = [...new Set(list.map((c) => c.guildId).filter(Boolean))];
+    const possible = possibleOf(list);
+    const fromCandidates = [...new Set((possible.length ? possible : list).map((c) => c.guildId).filter(Boolean))];
     const servers = fromCandidates.length ? fromCandidates : (Array.isArray(keyServers) ? keyServers.slice() : []);
     return {
         waiting: true,
         servers,
         // No "suggested": a waiting card belongs to no server's raid yet. `best`
-        // is the one the tab marks "Vorschlag" (the most recipients signed up).
-        match: { ambiguous: list.length > 1, suggested: null, candidates: list, best: list.length && list[0].matched > 0 ? list[0].eventId : "" },
+        // is the one the tab marks "Vorschlag".
+        match: { ambiguous: possible.length > 1, suggested: null, candidates: list, best: bestCandidate(list) },
     };
 }
 
-module.exports = { MATCH_SHARE, realmKey, recipientKeys, signupKeys, setupCharacters, scoreCandidates, decideCandidates, isStrong };
+module.exports = {
+    MATCH_SHARE, realmKey, recipientKeys, signupKeys, setupCharacters, scoreCandidates, refitCandidates, bestCandidate, decideCandidates, isStrong,
+};
