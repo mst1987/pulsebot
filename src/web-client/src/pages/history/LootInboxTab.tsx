@@ -27,7 +27,8 @@ import WowIcon from "../../components/ui/icons/WowIcon";
 import { InfoIcon, TrashIcon } from "../../components/ui/icons/icons";
 import { ItemIcon, contentIcon } from "../../components/loot/LootBadges";
 import { shortDay } from "./ItemAwardsDialog";
-import { InboxLootModal, OtherEventFields, dominantContent, sessionSpan, type OtherEvent } from "./InboxParts";
+import { InboxLootModal, OtherEventFields, type OtherEvent } from "./InboxParts";
+import { dominantContent, sessionSpan } from "./inboxSession";
 import { tParts, useT } from "../../i18n";
 
 // How many item icons the card shows before "+n".

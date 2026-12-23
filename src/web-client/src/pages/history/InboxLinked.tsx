@@ -7,7 +7,7 @@ import { reassignLootInbox, type ApiError, type InboxLinkedSession } from "../..
 import { useConfirm } from "../../components/ui/overlay/Modal";
 import { Button } from "../../components/ui/Button";
 import { RefreshIcon } from "../../components/ui/icons/icons";
-import { sessionSpan } from "./InboxParts";
+import { sessionSpan } from "./inboxSession";
 import { useT } from "../../i18n";
 
 type Done = (msg: string, error?: boolean) => void;

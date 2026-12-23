@@ -1,29 +1,16 @@
 // What the Addon-Inbox's ready and waiting uploads share: when and where the raid
 // was, its loot at a glance and in full, and picking a raid outside the candidates.
 import type { Category, HistoryEvent, InboxSession, LootItem } from "../../api";
-import { formatEventTime, formatTime as hhmm } from "../../lib/format";
+import { formatEventTime } from "../../lib/format";
 import { itemQualityProps } from "../../lib/wow/itemQuality";
 import { LootTable } from "../../components/loot/LootTable";
 import { ItemIcon, RaiderChip, contentIcon } from "../../components/loot/LootBadges";
 import { Modal } from "../../components/ui/overlay/Modal";
 import { Button } from "../../components/ui/Button";
 import { shortDay } from "./ItemAwardsDialog";
+import { dominantContent, sessionSpan } from "./inboxSession";
 import { useT } from "../../i18n";
 import { useVersionExamples } from "../../hooks/useVersionExamples";
-
-/** "Do 11.09. · 20:02–23:18"; just the start when the session has no end. */
-export function sessionSpan(s: { startedAt: number; endedAt: number }): string {
-    if (!s.startedAt) return "";
-    const start = `${shortDay(s.startedAt)} · ${hhmm(s.startedAt)}`;
-    return s.endedAt > s.startedAt && hhmm(s.endedAt) !== hhmm(s.startedAt) ? `${start}–${hhmm(s.endedAt)}` : start;
-}
-
-/** The raid most of the session's items come from — its icon heads the card. */
-export function dominantContent(items: LootItem[]): string {
-    const counts = new Map<string, number>();
-    for (const it of items) if (it.contentId) counts.set(it.contentId, (counts.get(it.contentId) || 0) + 1);
-    return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || "";
-}
 
 /** The upload's loot in full, as the history will show it. */
 export function InboxLootModal({ session, title, open, onClose }: { session: InboxSession; title: string; open: boolean; onClose: () => void }) {
