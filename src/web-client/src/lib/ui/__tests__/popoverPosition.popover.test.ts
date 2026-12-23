@@ -32,6 +32,11 @@ describe("tipPosition", () => {
         expect(lib.tipPosition(rect(500, 20, 60, 20), box, VIEW)).toEqual({ left: 480, top: 49 });
     });
 
+    it("moves a box too tall for either side up into the viewport", () => {
+        expect(lib.tipPosition(rect(500, 400, 60, 20), { width: 100, height: 620 }, VIEW).top).toBe(VIEW.height - 620 - 8);
+        expect(lib.tipPosition(rect(500, 400, 60, 20), { width: 100, height: 1200 }, VIEW).top).toBe(8);
+    });
+
     it("never leaves the viewport to the left or right", () => {
         expect(lib.tipPosition(rect(0, 300, 20, 20), box, VIEW).left).toBe(8);
         expect(lib.tipPosition(rect(1590, 300, 10, 20), box, VIEW).left).toBe(1492);

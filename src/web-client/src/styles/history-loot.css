@@ -276,6 +276,22 @@ td.sub.hl-msg-cell.hl-msg-bad { color: var(--high); }
 .hl-wait-what b { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .hl-wait-what small { color: var(--muted); font-size: 13px; }
 .hl-wait-count { white-space: nowrap; color: var(--muted); font-size: 13px; }
+/* who took part in a candidate raid: the trigger's two lines and the names in its tip */
+.hl-att-trigger { flex-direction: column; align-items: flex-end; line-height: 1.4; }
+.hl-att-all { color: var(--text); text-decoration: underline dotted; text-underline-offset: 3px; }
+.hl-att-pick { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.hl-att-pick .hl-att-trigger { flex-direction: row; flex-wrap: wrap; align-self: flex-start; gap: 2px 12px; padding-left: 14px; }
+.tip.hl-att { max-height: calc(100vh - 16px); overflow: hidden; }
+.hl-att-head { font-size: 14px; font-weight: 700; color: var(--text); }
+.hl-att-note { font-size: 12.5px; color: var(--muted); }
+.hl-att-grp { margin-top: 10px; }
+.hl-att-grp > b { font-size: 12.5px; color: var(--text); }
+.hl-att-grp > b span { font-weight: 500; color: var(--muted); }
+.hl-att-missing > b { color: var(--medium); }
+.hl-att-grp ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px 12px; }
+.hl-att-grp li { min-width: 0; font-size: 13px; }
+.hl-att-grp .raider-badge { max-width: 100%; padding: 0; border: 0; background: none; }
+.hl-att-grp .raider-badge > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hl-wait-otherev { align-items: flex-start; flex-wrap: wrap; }
 .hl-wait-otherev > select { flex: 1; min-width: 240px; }
 .hl-wait-otherev > .hl-manual { flex: 2; min-width: 300px; }
@@ -296,6 +312,8 @@ td.sub.hl-msg-cell.hl-msg-bad { color: var(--high); }
        two lines); badge, button or note go below, right-aligned. */
     .hl-wait-what { flex-basis: 100%; }
     .hl-wait-what + * { margin-left: auto; }
+    .hl-wait-what + .hl-att-trigger { margin-left: 0; align-items: flex-start; }
+    .hl-att-grp ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     /* A long raid name in "<raid> zuordnen" wraps inside the button instead of widening the page. */
     .hl-wait-row .btn { max-width: 100%; white-space: normal; text-align: left; height: auto; }
 }

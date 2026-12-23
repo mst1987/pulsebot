@@ -25,6 +25,7 @@ import Expand from "../../components/ui/layout/Expand";
 import WowIcon from "../../components/ui/icons/WowIcon";
 import { CheckIcon, RefreshIcon, TrashIcon } from "../../components/ui/icons/icons";
 import { contentIcon } from "../../components/loot/LootBadges";
+import AttendeeCount from "../../components/loot/AttendeeCount";
 import { InboxLootModal, LootGlance, OtherEventFields, type OtherEvent } from "./InboxParts";
 import { dominantContent, sessionSpan } from "./inboxSession";
 import { useContentVersion } from "../../hooks/useContentVersion";
@@ -77,12 +78,7 @@ function CandidateRow({ c, busy, onAssign }: { c: InboxCandidate; busy: boolean;
                     {[server, c.categoryName, c.leaderName ? t("history.waiting.leader", { name: c.leaderName }) : ""].filter(Boolean).join(" · ")}
                 </small>
             </span>
-            {c.total > 0 && (
-                <span
-                    className="hl-wait-count" data-tip={t("history.waiting.participantsTip")}
-                    data-tip-sub={c.matchedNames?.length ? c.matchedNames.join(", ") : undefined}
-                >{t("history.waiting.participants", { matched: c.matched, count: c.total })}</span>
-            )}
+            <AttendeeCount ev={c} />
             {c.suggested && <Badge tone="ok" tip={t("history.waiting.suggestedTip")}>{t("history.waiting.suggested")}</Badge>}
             {c.assignable
                 // Short label: the raid name already stands in the row; the full text is the tooltip and name.

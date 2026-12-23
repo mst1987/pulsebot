@@ -36,11 +36,15 @@ export function clampToViewport(x: number, y: number, w: number, h: number, vw: 
     };
 }
 
-/** A tooltip: centred above the anchor, below it when there is no room above, never past the left or right edge. */
+/**
+ * A tooltip: centred above the anchor, below it when there is no room above, never past
+ * the left or right edge. A box too tall for either side is moved up until its lower edge
+ * keeps the margin (over the anchor: a tooltip takes no pointer events).
+ */
 export function tipPosition(anchor: Rect, box: Size, viewport: Size, gap = 9): { left: number; top: number } {
     const x = anchor.left + anchor.width / 2 - box.width / 2;
     let y = anchor.top - box.height - gap;
-    if (y < VIEWPORT_MARGIN) y = anchor.bottom + gap;
+    if (y < VIEWPORT_MARGIN) y = Math.max(VIEWPORT_MARGIN, Math.min(anchor.bottom + gap, viewport.height - box.height - VIEWPORT_MARGIN));
     return { left: Math.max(VIEWPORT_MARGIN, Math.min(x, viewport.width - box.width - VIEWPORT_MARGIN)), top: y };
 }
 

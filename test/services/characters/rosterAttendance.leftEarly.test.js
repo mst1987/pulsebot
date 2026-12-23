@@ -6,7 +6,10 @@
 // all left early. The orga's "leftEarly" override counts as attended.
 jest.mock("../../../src/stores/events/raidEventStore", () => ({ listRaidEvents: () => [] }));
 const mockLogs = [];
-jest.mock("../../../src/stores/loot/logStore", () => ({ listLogs: () => mockLogs }));
+jest.mock("../../../src/stores/loot/logStore", () => ({
+    listLogs: () => mockLogs,
+    listLogsForEvent: (id) => mockLogs.filter((l) => l.eventId === id),
+}));
 const mockReports = new Map();
 // rosterAttendance caches a condensed report per id + generatedAt: every test gets fresh stamps
 const mockStamp = { at: 0 };
@@ -38,7 +41,7 @@ jest.mock("../../../src/stores/events/attendanceOverridesStore", () => ({
     listOverrides: () => mockOverrides,
 }));
 
-const { buildAttendanceContext, attendanceForAccounts, neutralNight, neutralAttendance } = require("../../../src/services/characters/rosterAttendance");
+const { buildAttendanceContext, attendanceForAccounts, neutralNight, neutralAttendance, loggedRaiders } = require("../../../src/services/characters/rosterAttendance");
 const { LEFT_EARLY_DISMISSED } = jest.requireActual("../../../src/stores/events/attendanceOverridesStore");
 
 const NOW = Date.UTC(2026, 9, 10);
@@ -272,5 +275,16 @@ describe("who builds night-by-night attendance (#990)", () => {
     it("the character page filters the own player's view", () => {
         const route = fs.readFileSync(path.join(SRC, "web/apiRoutes/roster/roster.js"), "utf8");
         expect(route).toMatch(/neutralAttendance\(/);
+    });
+});
+
+describe("loggedRaiders", () => {
+    it("names everybody in the logs of a raid once, and nobody without an evaluated log", () => {
+        log("evLogged", "repA", ["Arthas", "Jaina"]);
+        log("evLogged", "repB", ["Jaina", "Thrall"]);
+        mockLogs.push({ eventId: "evOpen" });
+        expect(loggedRaiders("evLogged").map((r) => r.name).sort()).toEqual(["Arthas", "Jaina", "Thrall"]);
+        expect(loggedRaiders("evOpen")).toEqual([]);
+        expect(loggedRaiders("evNone")).toEqual([]);
     });
 });

@@ -165,6 +165,17 @@
         "noneFits": "No raid of that day fits {raid}.",
         "unfit": { "one": "{count} raid of another instance", "other": "{count} raids of another instance" }
     },
+    "attendees": {
+        "count": { "one": "{count} participant", "other": "{count} participants" },
+        "winnersLog": { "one": "{matched} of {count} loot winner was there", "other": "{matched} of {count} loot winners were there" },
+        "head": { "log": "In the log: {count}", "setup": "Placed in the setup: {count}", "signup": "Signed up: {count}" },
+        "noLog": "No evaluated log is assigned to this raid yet.",
+        "missing": "Got loot, but not on the list",
+        "loot": "Got loot",
+        "others": "Other participants",
+        "reserve": "Without a fixed spot",
+        "unnamed": { "one": "{count} signup without a known character", "other": "{count} signups without a known character" }
+    },
     "linked": {
         "tab": "Assigned ({count})",
         "tabTip": "Already assigned to a raid – the assignment can be changed here",

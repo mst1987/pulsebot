@@ -107,6 +107,28 @@ describe("GET /api/history/inbox", () => {
         expect(json(await get("/api/history/inbox")).data.waiting).toEqual([]);
     });
 
+    it("names a raid's participants only for raids the viewer may assign", async () => {
+        waitingUpload();
+        loadEventGroups.mockImplementation(async (id) => ({ groups: [{ categoryId: "c", events: [{ id: id === "gA" ? "evA" : "evB", signUps: [{ userId: "u1", character: "Arthas" }] }] }] }));
+        const listed = async () => json(await get("/api/history/inbox")).data.waiting[0].candidates.map((c) => !!c.attendees);
+        expect(await listed()).toEqual([true, true]); // a full admin assigns on every server
+        getUser.mockReturnValue({ id: "7", name: "Bob", isAdmin: false, isOrga: true, access: { history: { read: true, write: true } } });
+        loadEventGroups.mockClear();
+        expect(await listed()).toEqual([true, false]);
+        expect(loadEventGroups.mock.calls.map(([id]) => id)).toEqual(["gA"]);
+    });
+
+    it("names the participants on a ready card's candidates and its suggestion", async () => {
+        loadEventGroups.mockImplementation(async (id) => ({ groups: id === "gA" ? [{ categoryId: "c", events: [{ id: "evA", signUps: [{ userId: "u1", character: "Arthas" }] }] }] : [] }));
+        const c = candidate("evA", "gA", 1);
+        inbox.upsertPending({ sessionId: "s5", startedAt: 1790000000000, items: [item("r1", "Arthas")] }, {
+            gameVersion: "tbc", match: { candidates: [c], best: "evA", suggested: c, ambiguous: false },
+        });
+        const { match } = json(await get("/api/history/inbox")).data.sessions[0];
+        expect(match.suggested.attendees.people.map((p) => p.name)).toEqual(["Arthas"]);
+        expect(match.candidates[0].attendees).toEqual(match.suggested.attendees);
+    });
+
     it("lists only the uploads of the requested game version", async () => {
         waitingUpload();
         expect(json(await get("/api/history/inbox", { version: "forever" })).data.waiting).toEqual([]);

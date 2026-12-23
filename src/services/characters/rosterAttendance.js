@@ -61,7 +61,7 @@
 // (raiderCharactersStore - a rogue assigned under "TBC Montag" also stands for
 // the account in "PUG Raids"), and per night the characters of its own signup.
 const { listStoredEvents } = require("../events/eventSources");
-const { listLogs } = require("../../stores/loot/logStore");
+const { listLogs, listLogsForEvent } = require("../../stores/loot/logStore");
 const { listReports, getReport } = require("../../stores/loot/reportStore");
 const { characterKeyOf } = require("../../utils/loot/lootImport");
 const { contentsForText, content: contentMeta } = require("../../config/data/raidContent");
@@ -217,12 +217,15 @@ function condenseReport(meta) {
     if (cached) return cached;
     const report = getReport(meta.id) || {};
     const keys = new Set();
+    // key -> the name as the log writes it
+    const names = {};
     // key -> class ("druid"), for the account-based attendance's class match
     const classes = {};
     for (const entry of report.roster || report.players || []) {
         const key = characterKeyOf(entry && entry.name);
         if (!key) continue;
         keys.add(key);
+        names[key] = String(entry.name);
         const cls = String((entry && (entry.className || entry.class || entry.type)) || "").trim().toLowerCase();
         if (cls) classes[key] = cls;
     }
@@ -252,9 +255,24 @@ function condenseReport(meta) {
             keys: new Set(((k && k.players) || []).map((name) => characterKeyOf(name)).filter(Boolean)),
         }))
         : null;
-    const condensed = { id: meta.id, zone: meta.zone || report.zone || "", keys, classes, roles, kills };
+    const condensed = { id: meta.id, zone: meta.zone || report.zone || "", keys, names, classes, roles, kills };
     condensedCache.set(cacheKey, condensed);
     return condensed;
+}
+
+/**
+ * Who stood in the evaluated logs assigned to a raid, each character once: [{ name, className }]
+ * ("druid", "" when the log does not say). Empty without a log or before its evaluation.
+ */
+function loggedRaiders(eventId) {
+    const refs = new Set(listLogsForEvent(eventId).map((l) => String(l.reportRefId || "")).filter(Boolean));
+    if (!refs.size) return [];
+    const found = new Map();
+    for (const meta of listReports().filter((r) => refs.has(String(r.id)))) {
+        const { names, classes } = condenseReport(meta);
+        for (const [key, name] of Object.entries(names)) if (!found.has(key)) found.set(key, { name, className: classes[key] || "" });
+    }
+    return [...found.values()];
 }
 
 /** Adds who signed up for a night to `byCategory` (category id -> user ids), whatever its version. */
@@ -730,6 +748,6 @@ function categoryNights(ctx, categoryId, opts = {}) {
 
 module.exports = {
     buildAttendanceContext, attendanceFor, attendanceForAccounts, categoryInfo, categoryNights, nightStatus, roleFor, roleFromSpec,
-    leftEarlySuggestion, neutralNight, neutralAttendance,
+    leftEarlySuggestion, neutralNight, neutralAttendance, loggedRaiders,
     RAID_WINDOW, CONTENT_ICONS, STATUSES,
 };
