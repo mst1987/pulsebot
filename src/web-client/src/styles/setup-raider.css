@@ -116,6 +116,19 @@ a.rdr-slot-icon:focus-visible { outline: 2px solid var(--accent); outline-offset
 .rdr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .rdr-reasons { display: flex; flex-direction: column; gap: 3px; }
 
+/* the logs: the bosses as a table, the raids behind them, the character's page */
+.rdr-logs { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.rdr-logs th, .rdr-logs td { height: 28px; padding: 0; border-bottom: 1px solid var(--line-soft); text-align: right; white-space: nowrap; }
+.rdr-logs thead th { height: 22px; font-size: 12px; font-weight: 400; color: var(--muted); }
+.rdr-logs tr > :first-child { width: 100%; max-width: 0; text-align: left; font-weight: 400; }
+.rdr-logs tr > :nth-child(n+2) { min-width: 52px; padding-left: 14px; }
+.rdr-logs tbody th { overflow: hidden; text-overflow: ellipsis; }
+.rdr-logs tbody th img { margin-right: 8px; border-radius: 3px; vertical-align: middle; }
+.rdr-logs .is-open { color: var(--muted); }
+.rdr-logs .is-open img { filter: grayscale(1); opacity: .4; }
+.rdr-fold-body a:not([class]) { color: var(--accent); }
+.rdr-logs-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; align-self: stretch; }
+
 .rdr-foot { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 18px; border-top: 1px solid var(--line); }
 .rdr-foot .btn { flex: 0 1 auto; justify-content: center; }
 .rdr-foot .btn:first-child { flex: 1 1 auto; }

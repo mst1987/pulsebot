@@ -43,6 +43,33 @@
             "block": "Block"
         }
     },
+    "logs": {
+        "fold": "Logs",
+        "title": "Logs · {raid}",
+        "last": "last {date}",
+        "killed": "{killed} of {total} bosses killed",
+        "killedShort": "{killed} of {total}",
+        "killedOf": "{killed} of {total} bosses",
+        "number": "number = best value in {metric} %",
+        "waiting": "Not fetched from Warcraft Logs yet",
+        "waitingShort": "not fetched yet",
+        "none": "No logs as {spec} in the last 4 weeks",
+        "noneShort": "no logs",
+        "notFound": "Not found on Warcraft Logs",
+        "others": "Other characters",
+        "moreOthers": {
+            "one": "+ 1 more",
+            "other": "+ {count} more"
+        },
+        "boss": "Boss",
+        "kills": "Kills",
+        "raids": "Last raids",
+        "average": "average",
+        "averageSub": "Average of the best values per boss in {metric} %",
+        "log": "Log",
+        "open": "Open on Warcraft Logs",
+        "asOf": "As of {date}, last {days} days"
+    },
     "panel": {
         "nothing": "Nothing to settle",
         "notInArmory": "Not in the armory",

@@ -105,6 +105,8 @@
     /* WoW item quality; on the light theme epic and uncommon get a darker shade */
     --q-uncommon: #1eff00; --q-rare: #0070dd; --q-epic: #a335ee; --q-legendary: #ff8000;
     --q-uncommon-light: #178a00; --q-epic-light: #7b1fc4;
+    /* the colour steps of a Warcraft Logs percentile; darker shades on light */
+    --parse-grey: #9a9893; --parse-green: #1eff00; --parse-blue: #4a9bff; --parse-purple: #bf6bf7; --parse-orange: #ff8000; --parse-pink: #e268a8; --parse-gold: #e5cc80;
     /* an enchant on a worn item: the green the game writes it in, a little calmer */
     --enchant: #4fd644;
     /* loot council: a worn item without enchant, the third need step */
@@ -176,6 +178,7 @@
 }
 @media (prefers-color-scheme: light) {
     :root:not([data-theme="dark"]) {
+        --parse-grey: #66645f; --parse-green: #2c7d1a; --parse-blue: #0a62c4; --parse-purple: #8a2bd0; --parse-orange: #b35400; --parse-pink: #bd3577; --parse-gold: #80661a;
         --bg: #f6f5f2; --panel: #ffffff; --panel2: #efede8; --panel3: #ebe8e2;
         --text: #1d1c1a; --muted: #68665f; --line: #dcdad4; --line-soft: #e8e6e0;
         --high: #c0392b; --high-bg: rgba(192, 57, 43, .10);
@@ -217,6 +220,7 @@
     }
 }
 :root[data-theme="light"] {
+    --parse-grey: #66645f; --parse-green: #2c7d1a; --parse-blue: #0a62c4; --parse-purple: #8a2bd0; --parse-orange: #b35400; --parse-pink: #bd3577; --parse-gold: #80661a;
     --bg: #f6f5f2; --panel: #ffffff; --panel2: #efede8; --panel3: #ebe8e2;
     --text: #1d1c1a; --muted: #68665f; --line: #dcdad4; --line-soft: #e8e6e0;
     --high: #c0392b; --high-bg: rgba(192, 57, 43, .10);

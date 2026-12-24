@@ -14,6 +14,7 @@ jest.mock("../../../src/services/logcheck/wclGuildSync", () => ({
     ...mockJob("startWclGuildSync", "stopWclGuildSync"),
     resortAllGuilds: jest.fn(async () => 0),
 }));
+jest.mock("../../../src/services/logcheck/raiderLogsFetch", () => mockJob("startRaiderLogsFetch", "stopRaiderLogsFetch"));
 jest.mock("../../../src/services/twitch/twitchJob", () => mockJob("startTwitchJob", "stopTwitchJob"));
 jest.mock("../../../src/services/logcheck/logAutoLink", () => mockJob("startLogAutoLink", "stopLogAutoLink"));
 jest.mock("../../../src/services/events/eventMessage", () => mockJob("startEventMessageSync", "stopEventMessageSync"));
@@ -44,7 +45,7 @@ const discord = require("../../../src/services/discord/discord");
 const { startJobs, stopJobs, JOBS } = require("../../../src/web/http/jobs");
 
 const START_ORDER = [
-    "start", "startSheetCleanup", "startRaidhelperSync", "startLogAutoLink", "startWclGuildSync", "startTwitchJob", "startEventMessageSync",
+    "start", "startSheetCleanup", "startRaidhelperSync", "startLogAutoLink", "startWclGuildSync", "startRaiderLogsFetch", "startTwitchJob", "startEventMessageSync",
     "startReminders", "startRoleSync", "startRosterRoleSync", "startTalkOverview", "startNewestRaids", "startEventSeries", "start", "startPanelRefresh", "startOrgaHubs", "startOrgaSignupNotice", "startRaidOverviews", "startRosterImageLive", "startAddonCenter", "startMetaRefresh", "startSoftresDetect", "startSoftresStatus", "startBackupJob", "startRestoreTestJob", "startBackupAlerts", "startTempVoice", "startGameDataJob",
 ];
 
@@ -60,7 +61,7 @@ describe("web/http/jobs", () => {
         const names = startJobs();
         expect(mockCalls).toEqual(START_ORDER.map((n) => `start:${n}`));
         expect(names).toEqual([
-            "systemMonitor", "sheetCleanup", "raidhelperSync", "logAutoLink", "wclGuildSync", "twitchJob", "eventMessageSync",
+            "systemMonitor", "sheetCleanup", "raidhelperSync", "logAutoLink", "wclGuildSync", "raiderLogsFetch", "twitchJob", "eventMessageSync",
             "reminders", "roleSync", "rosterRoleSync", "talkOverview", "newestRaids", "eventSeries", "applicationState", "availabilityPanels", "orgaHubs", "orgaSignupNotice", "raidOverviews", "rosterImageLive", "addonCenter", "guildBankItemMeta", "softresDetect", "softresStatus", "backupSnapshots", "backupRestoreTest", "backupAlerts", "tempVoice", "gameDataWatch",
         ]);
         expect(JOBS.map((j) => j.name)).toEqual(names);
@@ -70,7 +71,7 @@ describe("web/http/jobs", () => {
         startJobs();
         startJobs();
         const lines = console.log.mock.calls.map((c) => c[0]).filter((l) => /Background jobs started/.test(l));
-        expect(lines).toEqual(["Background jobs started: systemMonitor, sheetCleanup, raidhelperSync, logAutoLink, wclGuildSync, twitchJob, eventMessageSync, reminders, roleSync, rosterRoleSync, talkOverview, newestRaids, eventSeries, applicationState, availabilityPanels, orgaHubs, orgaSignupNotice, raidOverviews, rosterImageLive, addonCenter, guildBankItemMeta, softresDetect, softresStatus, backupSnapshots, backupRestoreTest, backupAlerts, tempVoice, gameDataWatch"]);
+        expect(lines).toEqual(["Background jobs started: systemMonitor, sheetCleanup, raidhelperSync, logAutoLink, wclGuildSync, raiderLogsFetch, twitchJob, eventMessageSync, reminders, roleSync, rosterRoleSync, talkOverview, newestRaids, eventSeries, applicationState, availabilityPanels, orgaHubs, orgaSignupNotice, raidOverviews, rosterImageLive, addonCenter, guildBankItemMeta, softresDetect, softresStatus, backupSnapshots, backupRestoreTest, backupAlerts, tempVoice, gameDataWatch"]);
     });
 
     // #608: what a job asks Raid-Helper counts as background work (utils/raidhelper/budget.js)
@@ -128,7 +129,7 @@ describe("web/http/jobs", () => {
         stopJobs();
         expect(mockCalls).toEqual([
             "stop:stopGameDataJob", "stop:stopTempVoice", "stop:stopBackupAlerts", "stop:stopRestoreTestJob", "stop:stopBackupJob", "stop:stopSoftresStatus", "stop:stopSoftresDetect", "stop:stopMetaRefresh", "stop:stopAddonCenter", "stop:stopRosterImageLive", "stop:stopRaidOverviews", "stop:stopOrgaSignupNotice", "stop:stopOrgaHubs", "stop:stopPanelRefresh", "stop:stop", "stop:stopEventSeries", "stop:stopNewestRaids", "stop:stopTalkOverview", "stop:stopRosterRoleSync", "stop:stopRoleSync", "stop:stopReminders",
-            "stop:stopEventMessageSync", "stop:stopTwitchJob", "stop:stopWclGuildSync", "stop:stopLogAutoLink", "stop:stopRaidhelperSync", "stop:stopSheetCleanup", "stop:stop",
+            "stop:stopEventMessageSync", "stop:stopTwitchJob", "stop:stopRaiderLogsFetch", "stop:stopWclGuildSync", "stop:stopLogAutoLink", "stop:stopRaidhelperSync", "stop:stopSheetCleanup", "stop:stop",
         ]);
         mockCalls.length = 0;
         startJobs();

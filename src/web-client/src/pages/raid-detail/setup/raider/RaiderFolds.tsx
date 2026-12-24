@@ -1,5 +1,5 @@
-// The raider panel's second level: three lines that say the gist folded and the
-// rest open - "Verlauf" (last raids and loot), "Vorbereitung" (what to do about the
+// The raider panel's second level: lines that say the gist folded and the rest
+// open - "Logs" (Warcraft Logs on this raid's bosses, RaiderLogs.tsx), "Verlauf" (last raids and loot), "Vorbereitung" (what to do about the
 // enchants, with the message for the raider) and "Einsatz" (why the proposal put
 // them here, extra roles, leading). What is open stays open from raider to raider.
 // Whoever may correct attendance (`history.canEdit`) clicks a night of "Verlauf" and gets the attendance grid's own
@@ -7,7 +7,7 @@
 // until the orga decides; the fold's gist says how many of those are open.
 import { useRef, useState, type ReactNode } from "react";
 import type { SetupGear, SetupHistory } from "../../../../api/events/setupGear";
-import type { SetupPerson } from "../../../../api";
+import type { RaidLogs, SetupPerson } from "../../../../api";
 import { AttendanceEditMenu } from "../../../../components/roster/AttendanceCell";
 import { Button } from "../../../../components/ui/Button";
 import WowIcon from "../../../../components/ui/icons/WowIcon";
@@ -21,6 +21,9 @@ import { SLOT_LABELS } from "../../../../lib/roster/rosterView";
 import { itemQualityProps } from "../../../../lib/wow/itemQuality";
 import { roleLabel } from "../../../../lib/wow/wowNames";
 import type { SlotLead } from "../SlotTip";
+import { LogsDetails } from "./RaiderLogs";
+import { logsGist } from "./raiderLogsText";
+import { logsOf } from "./useRaidLogs";
 import { enchantLine, enchantMessage, enchantTodos } from "./raiderInfo";
 
 function Fold({ title, gist, open, onToggle, children }: { title: string; gist: string; open: boolean; onToggle: () => void; children: ReactNode }) {
@@ -134,10 +137,12 @@ function Preparation({ p, gear, raid, onCopied }: { p: SetupPerson; gear: SetupG
     );
 }
 
-export function RaiderFolds({ p, raid, gear, history, onHistoryChanged, reasons, extra, onExtra, lead, onCopied, open, onToggle }: {
+export function RaiderFolds({ p, raid, logs, gear, history, onHistoryChanged, reasons, extra, onExtra, lead, onCopied, open, onToggle }: {
     p: SetupPerson;
     /** "So 06.12., Barrow Deeps" - the raid in the message about the enchants */
     raid: string;
+    /** what Warcraft Logs says, null = nothing to show for this raid */
+    logs?: RaidLogs | null;
     gear: SetupGear | null; history: SetupHistory | null;
     /** a night of "Verlauf" was set by hand - load the history again */
     onHistoryChanged?: () => void;
@@ -170,8 +175,15 @@ export function RaiderFolds({ p, raid, gear, history, onHistoryChanged, reasons,
         ...extra.map((r) => t("setup.panel.alsoAs", { role: roleLabel(r) })),
     ].filter(Boolean).join(", ") || reasons[0] || t("setup.panel.roleNone");
 
+    const mine = logsOf(logs, p);
+
     return (
         <div className="rdr-folds">
+            {logs && (mine.own || mine.others.length > 0) && (
+                <Fold title={t("setup.logs.fold")} gist={logsGist(t, logs, mine.own)} {...fold("logs")}>
+                    <LogsDetails logs={logs} p={p} />
+                </Fold>
+            )}
             <Fold title={t("setup.panel.history")} gist={historyGist} {...fold("history")}>
                 {history ? <History history={history} name={p.character} onChanged={onHistoryChanged} /> : <p className="rdr-muted">…</p>}
             </Fold>

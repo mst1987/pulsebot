@@ -43,6 +43,33 @@
             "block": "Blocken"
         }
     },
+    "logs": {
+        "fold": "Logs",
+        "title": "Logs · {raid}",
+        "last": "zuletzt {date}",
+        "killed": "{killed} von {total} Bossen gelegt",
+        "killedShort": "{killed} von {total}",
+        "killedOf": "{killed} von {total} Bossen",
+        "number": "Zahl = bester Wert in {metric} %",
+        "waiting": "Noch nicht von Warcraft Logs geholt",
+        "waitingShort": "noch nicht geholt",
+        "none": "Keine Logs als {spec} in den letzten 4 Wochen",
+        "noneShort": "keine Logs",
+        "notFound": "Auf Warcraft Logs nicht gefunden",
+        "others": "Andere Charaktere",
+        "moreOthers": {
+            "one": "+ 1 weiterer",
+            "other": "+ {count} weitere"
+        },
+        "boss": "Boss",
+        "kills": "Kills",
+        "raids": "Letzte Raids",
+        "average": "im Schnitt",
+        "averageSub": "Durchschnitt der besten Werte je Boss in {metric} %",
+        "log": "Log",
+        "open": "Auf Warcraft Logs öffnen",
+        "asOf": "Stand {date}, letzte {days} Tage"
+    },
     "panel": {
         "nothing": "Nichts zu klären",
         "notInArmory": "Nicht in der Armory",

@@ -19,6 +19,7 @@ const sheetCleanup = require("../../utils/setup/sheetCleanup");
 const raidhelperSync = require("../../services/events/raidhelperSync");
 const logAutoLink = require("../../services/logcheck/logAutoLink");
 const wclGuildSync = require("../../services/logcheck/wclGuildSync");
+const raiderLogsFetch = require("../../services/logcheck/raiderLogsFetch");
 const twitchJob = require("../../services/twitch/twitchJob");
 const eventMessage = require("../../services/events/eventMessage");
 const reminders = require("../events/reminders");
@@ -68,6 +69,9 @@ const JOBS = [
     // Every server's Warcraft Logs guild (#922): each minute the due entries ask
     // WCL for new reports, one after another; a new one becomes a log like a posted link.
     { name: "wclGuildSync", start: () => wclGuildSync.startWclGuildSync(), stop: () => wclGuildSync.stopWclGuildSync() },
+    // The raiders' Warcraft Logs parses for the setup editor's boss row (docs/setup.md): the raids of the next three
+    // days, at most ten characters an hour; live bot only.
+    { name: "raiderLogsFetch", start: () => raiderLogsFetch.startRaiderLogsFetch(), stop: () => raiderLogsFetch.stopRaiderLogsFetch() },
     // Twitch stream announcements (docs/twitch.md): one poll every 2 minutes for all servers, live bot only.
     { name: "twitchJob", start: () => twitchJob.startTwitchJob(), stop: () => twitchJob.stopTwitchJob() },
     // Keep the bot's event messages of EventHelper events current as signups change.

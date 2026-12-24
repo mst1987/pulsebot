@@ -85,6 +85,39 @@ export function getSetupHistory(eventId: string, userId: string, character: stri
     return get(`/api/raids/setup/history?${ofRaider(eventId, userId, character)}`);
 }
 
+/** What Warcraft Logs says about one character on the raid's bosses (src/services/setup/raiderLogs.js). */
+export type CharacterLogs = {
+    character: string;
+    spec: string; specLabel: string; specIcon: string; classColor: string;
+    /** one of the signup's characters, not only in the profile */
+    signed: boolean;
+    metric: "dps" | "hps";
+    /** the character's page on Warcraft Logs */
+    url: string;
+    /** none = no kill with this spec in the window; not_found = Warcraft Logs does not know the name; waiting = not asked yet */
+    state: "ok" | "none" | "not_found" | "waiting";
+    fetchedAt: number | null;
+    /** per boss, in the order of `RaidLogs.bosses`: the best percentile (null = not killed) and the kills */
+    best: (number | null)[];
+    kills: number[];
+    killed: number;
+    lastAt: number | null;
+    raids: { at: number; url: string; killed: number; average: number }[];
+};
+
+export type RaidLogs = {
+    title: string;
+    days: number;
+    bosses: { name: string; icon: string }[];
+    /** per person their characters, those of the signup first */
+    people: Record<string, CharacterLogs[]>;
+};
+
+/** `logs`: null where there is nothing to show for the raid; `busy`: values are being fetched, asking again brings more. */
+export function getSetupLogs(eventId: string): Promise<{ logs: RaidLogs | null; busy: boolean }> {
+    return get(`/api/raids/setup/logs?event=${encodeURIComponent(eventId)}`);
+}
+
 /** One profile character with what its edit dialog needs (the setup editor opens it without the list). */
 export type CharacterForEdit = { owner: string; character: ProfileCharacter; classes: GameClass[]; lastName: boolean };
 

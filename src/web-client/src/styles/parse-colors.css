@@ -1,0 +1,8 @@
+/* The colours of a Warcraft Logs percentile (tokens --parse-*, raiderLogsText.ts parseClass). */
+.parse-grey { color: var(--parse-grey); }
+.parse-green { color: var(--parse-green); }
+.parse-blue { color: var(--parse-blue); }
+.parse-purple { color: var(--parse-purple); }
+.parse-orange { color: var(--parse-orange); }
+.parse-pink { color: var(--parse-pink); }
+.parse-gold { color: var(--parse-gold); }

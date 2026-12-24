@@ -177,6 +177,27 @@
 .se-tip-reasons { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; }
 .se-tip-reasons li { padding-left: 2px; }
 
+/* the logs in the peek: the raid's bosses in a row, the best value under each; the colours are Warcraft Logs' own */
+.se-logs { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.se-logs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.se-logs-note { font-size: 12px; color: var(--muted); }
+.se-logs-why { color: var(--muted); }
+.se-logs ul, .se-logs-others ul { margin: 0; padding: 0; list-style: none; }
+.se-logs-row { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px 5px; }
+.se-logs-row-7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.se-logs-row li { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.se-logs-row img { display: block; border-radius: 3px; }
+.se-logs-row b { font-size: 13px; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; }
+.se-logs-open { color: var(--muted); }
+.se-logs-open img { filter: grayscale(1); opacity: .4; }
+.se-logs-word { max-width: 100%; font-size: 12px; line-height: 32px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the person's other characters, under the boss row and in the panel */
+.se-logs-others { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; align-self: stretch; min-width: 0; }
+.se-logs-others li { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.se-logs-others li > :nth-child(2) { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.se-logs-others .wi { flex: none; border-radius: 3px; }
+.se-logs-standing { flex: none; font-size: 12.5px; color: var(--muted); }
+
 /* the bench: below the setup, set apart by a divider — ONE row: its name and count, then its raiders side by side */
 .se-bench { position: relative; margin-top: 14px; }
 .se-bench::before { content: ""; position: absolute; left: 0; right: 0; top: -16px; border-top: 2px solid var(--line); }

@@ -6,12 +6,12 @@
 //     under it the other points - or the quality of the gear when there are none
 //   the character window with an enchant check on every item
 //   the facts as a table, each always at its place (RaiderFacts)
-//   what they bring, another character or spec to play, and three folded lines
+//   what they bring, another character or spec to play, and the folded lines (the logs start open)
 //   the actions, pinned at the bottom (RaiderActions)
 // It scrolls inside itself and never moves the actions. The hover info beside a line
 // is the short form (SlotTip.tsx).
 import { Fragment, useState } from "react";
-import type { SetupAttendance, SetupCharacter, SetupPerson, StoredSetup } from "../../../../api";
+import type { RaidLogs, SetupAttendance, SetupCharacter, SetupPerson, StoredSetup } from "../../../../api";
 import type { VermerkNote, VermerkShort } from "../../../../api/roster/vermerke";
 import { classColorProps } from "../../../../components/character/ClassSpec";
 import { IconButton } from "../../../../components/ui/Button";
@@ -54,6 +54,8 @@ export type RaiderPanelProps = {
     /** "Charakter wechseln" (#293): play another character they signed up with — groups and bench, not "Angemeldet". */
     onCharacter?: (c: SetupCharacter) => void;
     lead?: SlotLead;
+    /** what Warcraft Logs says about the raid's bosses, for everybody here */
+    logs?: RaidLogs | null;
     actions: RaiderActionSet;
     pinned: boolean;
     /** the pencil beside the name, only for who may change profiles; it needs the character's key in the profile */
@@ -63,7 +65,7 @@ export type RaiderPanelProps = {
     onAttendanceChanged?: () => void;
 };
 
-function PanelOf({ eventId, raid, p, setup, place, attendance, signup, vermerk, vermerkNotes, mayVermerke = false, canOpenVermerke = false, extra, onExtra, onSpec, onCharacter, lead, actions, pinned, mayRename, onRename, onCopied, onAttendanceChanged, folds, onFold }: RaiderPanelProps & { folds: Record<string, boolean>; onFold: (key: string) => void }) {
+function PanelOf({ eventId, raid, p, setup, place, attendance, signup, vermerk, vermerkNotes, mayVermerke = false, canOpenVermerke = false, extra, onExtra, onSpec, onCharacter, lead, logs, actions, pinned, mayRename, onRename, onCopied, onAttendanceChanged, folds, onFold }: RaiderPanelProps & { folds: Record<string, boolean>; onFold: (key: string) => void }) {
     const t = useT();
     const { gear, history } = useRaiderData(eventId, p);
     const reasons = reasonsOf(p);
@@ -156,7 +158,7 @@ function PanelOf({ eventId, raid, p, setup, place, attendance, signup, vermerk, 
                         </div>
                     </div>
                 )}
-                <RaiderFolds p={p} raid={raid} gear={gear.data} history={history.data} onHistoryChanged={() => { void history.reload(); onAttendanceChanged?.(); }} reasons={reasons} extra={extra} onExtra={onExtra} lead={lead} onCopied={onCopied} open={folds} onToggle={onFold} />
+                <RaiderFolds p={p} raid={raid} logs={logs} gear={gear.data} history={history.data} onHistoryChanged={() => { void history.reload(); onAttendanceChanged?.(); }} reasons={reasons} extra={extra} onExtra={onExtra} lead={lead} onCopied={onCopied} open={folds} onToggle={onFold} />
             </div>
             <RaiderActions a={actions} />
         </aside>
@@ -165,6 +167,6 @@ function PanelOf({ eventId, raid, p, setup, place, attendance, signup, vermerk, 
 
 /** The panel of one raider starts afresh (top of the page, their own gear); only which lines are folded open stays. `version` = ask again for the same one. */
 export function RaiderPanel({ version, ...props }: RaiderPanelProps & { version: number }) {
-    const [folds, setFolds] = useState<Record<string, boolean>>({});
+    const [folds, setFolds] = useState<Record<string, boolean>>({ logs: true });
     return <PanelOf key={`${props.p.userId}|${props.p.character}|${version}`} {...props} folds={folds} onFold={(k) => setFolds((o) => ({ ...o, [k]: !o[k] }))} />;
 }

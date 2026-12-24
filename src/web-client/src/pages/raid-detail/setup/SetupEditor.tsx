@@ -64,6 +64,7 @@ import { BuffBar, Summary, SummaryLine } from "./Summary";
 import { summaryOptions } from "./summaryFigures";
 import { SlotTip, type SlotLead } from "./SlotTip";
 import { RaiderPanel } from "./raider/RaiderPanel";
+import { useRaidLogs } from "./raider/useRaidLogs";
 import type { RaiderActionSet } from "./raider/RaiderActions";
 import { RenameCharacter } from "./RenameCharacter";
 import { EditorDialog, ExplainModal, FillModal, WeightsModal } from "./SetupModals";
@@ -130,6 +131,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
     const setupData = useApi(() => getRaidSetup(eventId).then((d) => (d.setup ? { ...d, setup: withSetupDefaults(d.setup) } : d)), [eventId]);
     const { data, setData } = setupData;
     const load = setupData.reload;
+    const logs = useRaidLogs(eventId, data?.setup && data.canWrite ? peopleOf(data.setup).values() : null, data?.setup?.version);
 
     // The raider the side drawer shows: the one clicked last (nothing stands open
     // before a click). Unlike `selected` (picked to be moved — the next raider
@@ -1133,7 +1135,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
                         onCharacter={busy || inspectedInPool ? undefined : (c) => switchTo(inspectedPerson.userId, c)}
                         actions={actions} pinned={selected === shownId}
                         vermerk={data.vermerke?.[inspectedPerson.userId]} vermerkNotes={data.vermerkeNotes?.[inspectedPerson.userId]} mayVermerke={!!data.vermerke} canOpenVermerke={canAccess(ctx.user ?? null, "vermerke", "read")}
-                        lead={leadOf(inspectedPerson.userId, true)}
+                        lead={leadOf(inspectedPerson.userId, true)} logs={logs}
                         mayRename={mayRename} onRename={(key) => setRenaming({ userId: inspectedPerson.userId, key })}
                         onCopied={(ok) => jobs.notify(t(ok ? "setup.panel.copied" : "setup.panel.copyFailed"), ok ? undefined : "err")}
                         onAttendanceChanged={reloadAttendance}
@@ -1159,7 +1161,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
                     <SlotTip
                         p={peekPerson} attendance={data.attendance ? data.attendance[peekPerson.userId] : undefined}
                         removable={!(setup.pool || []).some((x) => x.userId === peekPerson.userId)}
-                        vermerk={data.vermerke?.[peekPerson.userId]} vermerkNotes={data.vermerkeNotes?.[peekPerson.userId]} lead={leadOf(peekPerson.userId, false)}
+                        vermerk={data.vermerke?.[peekPerson.userId]} vermerkNotes={data.vermerkeNotes?.[peekPerson.userId]} lead={leadOf(peekPerson.userId, false)} logs={logs}
                     />
                 </Popover>
             )}

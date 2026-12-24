@@ -41,6 +41,8 @@ const REQUEST_TIMEOUT_MS = 60000;
  *   - services/logcheck/logTitles.js  getFights for the list's titles, per version
  *   - services/logcheck/wclGuildSync.js  getGuildReports: the new reports of a
  *                                 server's WCL guild (#922), only on v1
+ *   - services/logcheck/raiderLogsFetch.js  getZones + getParses: the boss row of
+ *                                 the setup editor, on a tight hourly budget
  *   - logLinks.parseReportLink    host + id of a link (also as a static here), no request
  */
 // The v1 site a client asks when nobody names one: the classic host the CLA
@@ -160,18 +162,28 @@ class WarcraftLogs {
     }
 
     /**
+     * The raid zones of a site: `[{ id, name, encounters: [{ id, name }] }]`. The ids differ from site
+     * to site (Karazhan is 1007 on classic, 1047 on fresh): take them from the site getParses asks.
+     * @param {string} [site] the site's origin; this client's own without one
+     */
+    getZones(site) {
+        return this.#get(SITE_RE.test(String(site || "")) ? `${site}/v1/zones` : "zones");
+    }
+
+    /**
      * Character parses/rankings (per-boss percentiles). They live on the site of
      * the character's game version (#553: fresh for TBC Anniversary, vanilla for
      * Classic Era — the application's version settings name it); fresh without one.
-     * @param {{ site?: string }} [opts] the site's origin, "https://<x>.warcraftlogs.com"
+     * @param {{ site?: string, zone?: number }} [opts] the site's origin, "https://<x>.warcraftlogs.com", and the
+     *   raid zone (getZones): without one Warcraft Logs answers for the site's newest raid only
      * @returns array of parses (encounterName, spec, percentile, total, reportID, fightID, startTime, ...)
      */
-    async getParses(name, realm, region, metric = "dps", { site } = {}) {
+    async getParses(name, realm, region, metric = "dps", { site, zone } = {}) {
         const origin = /^https:\/\/[a-z0-9.-]*warcraftlogs\.com$/i.test(String(site || "")) ? site : "https://fresh.warcraftlogs.com";
         // an absolute URL: axios ignores the classic baseURL for it
         const url = `${origin}/v1/parses/character/${encodeURIComponent(name)}/${encodeURIComponent(realm)}/${encodeURIComponent(region)}`;
         try {
-            const response = await this.http.get(url, { params: { metric, api_key: this.apiKey } });
+            const response = await this.http.get(url, { params: { metric, ...(zone ? { zone } : {}), api_key: this.apiKey } });
             return response.data;
         } catch (error) {
             console.error(`WCL parses error (${error.status || "?"}) for ${name}-${realm}:`, error.message);
