@@ -99,10 +99,11 @@ export function setupCtx(over: Partial<RaidCtx> = {}): RaidCtx {
 }
 
 /** What the raider panel asks for when it opens: no armory for this version, no raids, no loot; null = another request. */
-export function raiderAnswer(path: string): SetupGear | SetupHistory | null {
+export function raiderAnswer(path: string): SetupGear | SetupHistory | { logs: null; busy: false } | null {
     const url = new URL(path, "http://x");
     const who = { userId: url.searchParams.get("user") || "", character: url.searchParams.get("character") || "" };
     if (url.pathname === "/api/raids/setup/gear") return { ...who, spec: url.searchParams.get("spec") || "", versionId: "tbc", profileKey: "", state: "not_configured", armoryUrl: "", wowheadPath: "tbc", summary: null, gear: [], stats: {}, statsFrom: "", enchants: null };
+    if (url.pathname === "/api/raids/setup/logs") return { logs: null, busy: false };
     if (url.pathname === "/api/raids/setup/history") return { ...who, nights: [], loot: null, signoffs: null };
     return null;
 }

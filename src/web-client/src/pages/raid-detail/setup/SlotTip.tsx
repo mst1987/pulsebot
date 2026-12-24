@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { SetupAttendance, SetupPerson } from "../../../api";
+import type { RaidLogs, SetupAttendance, SetupPerson } from "../../../api";
 import { wowIconUrl } from "../../../lib/wow/wowIcon";
 import { roleLabel } from "../../../lib/wow/wowNames";
 import { useT } from "../../../i18n";
@@ -9,6 +9,7 @@ import { classColorProps } from "../../../components/character/ClassSpec";
 import SpecTile from "../SpecTile";
 import { attendanceTone, benchText, raidIdText, reasonsOf, specText, statusLabel } from "./setupText";
 import { SigBadge } from "./Board";
+import { LogsPeek } from "./raider/RaiderLogs";
 import type { VermerkNote, VermerkShort } from "../../../api/roster/vermerke";
 import LevelMark from "../../../components/vermerke/LevelMark";
 import NoteList from "../../../components/vermerke/NoteList";
@@ -81,12 +82,14 @@ const PEEK_NOTES = 3;
  * The crown beside the name means one thing only (#1036): the raider leads this raid
  * (`p.leader`), the same as the crown at the place on the board.
  */
-export function SlotTip({ p, attendance, removable = false, vermerk, vermerkNotes, lead }: {
+export function SlotTip({ p, attendance, removable = false, vermerk, vermerkNotes, lead, logs }: {
     p: SetupPerson; attendance: SetupAttendance | undefined | null; removable?: boolean;
     /** the person's note in short (#981) - only in an answer past maySeeShort */
     vermerk?: VermerkShort;
     /** the notes with their text - only with the area "vermerke"; else the short form's words */
     vermerkNotes?: VermerkNote[]; lead?: SlotLead;
+    /** what Warcraft Logs says about the raid's bosses (raider/RaiderLogs.tsx) */
+    logs?: RaidLogs | null;
 }) {
     const t = useT();
     const color = classColorProps(p.classColor);
@@ -113,6 +116,7 @@ export function SlotTip({ p, attendance, removable = false, vermerk, vermerkNote
                 </div>
                 {attendance !== null && <AttendanceHead a={attendance} />}
             </header>
+            <LogsPeek logs={logs} p={p} />
             <div className="se-tip-col">
                 {raidId && <p className="se-tip-raidid" data-tip-sub={t("setup.raidId.sub")}>{raidId}</p>}
                 {brings.length > 0 && (

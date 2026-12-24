@@ -249,6 +249,20 @@ describe("classes/WarcraftLogs", () => {
             expect(axios.getUri(sent())).toMatch(/^https:\/\/fresh\.warcraftlogs\.com\//);
         });
 
+        it("asks for one raid zone, and lists the zones of its site", async () => {
+            const client = new WarcraftLogs(undefined, { site: "https://forever.warcraftlogs.com" });
+            respond(reply(200, []));
+            await client.getParses("Mira", "normal", "eu", "hps", { site: "https://forever.warcraftlogs.com", zone: 3003 });
+            expect(sent().params).toEqual({ metric: "hps", zone: 3003, api_key: "test-wcl-key" });
+            respond(reply(200, [{ id: 3003, encounters: [] }]));
+            expect(await client.getZones()).toEqual([{ id: 3003, encounters: [] }]);
+            expect(axios.getUri(sent())).toMatch(/^https:\/\/forever\.warcraftlogs\.com(:443)?\/v1\/zones\?/);
+            // the zone ids belong to the site the parses are asked on, not to the client's
+            respond(reply(200, []));
+            await client.getZones("https://fresh.warcraftlogs.com");
+            expect(axios.getUri(sent())).toMatch(/^https:\/\/fresh\.warcraftlogs\.com(:443)?\/v1\/zones\?/);
+        });
+
         it("re-throws on failure", async () => {
             const client = new WarcraftLogs();
             respond(reply(404, "no such character"));

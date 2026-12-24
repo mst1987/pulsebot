@@ -18,6 +18,11 @@
 //       without the right to the Vermerke in short) - services/setup/raiderHistory.js; `canEdit`: whether
 //       the caller may set the raider's nights by hand (attendanceAccess, the raid's category and version) -
 //       the panel then opens the attendance menu on each night, the open ones ("Nicht im Log") first of all
+//
+//   GET /api/raids/setup/logs?event=<id>
+//       the same right, everybody signed up at once: `logs` = the boss row of the tooltip and the panel
+//       (services/setup/raiderLogs.js; null for a raid without bosses or without a Warcraft Logs site),
+//       `busy` = values are being fetched right now, so asking again in a moment brings more
 const { ok, error } = require("../../http/apiResponse");
 const { withUser } = require("../../http/apiHandler");
 const { getEvent, isOwnEventId } = require("../../../stores/events/eventStore");
@@ -29,6 +34,8 @@ const { versionOfEvent } = require("../../../services/versions/mainVersion");
 const { characterSheet } = require("../../../services/characters/characterArmory");
 const { gearEnchants } = require("../../../services/characters/gearEnchants");
 const { raiderHistory } = require("../../../services/setup/raiderHistory");
+const { raiderLogs } = require("../../../services/setup/raiderLogs");
+const { wantRaid } = require("../../../services/logcheck/raiderLogsFetch");
 const { maySeeShort } = require("../../../services/vermerke/vermerkeAccess");
 const { userCanAny } = require("../../../config/permissions");
 const { canEditAttendance } = require("../../../services/characters/attendanceAccess");
@@ -106,10 +113,20 @@ const getSetupHistory = withUser(OF_THE_RAID, async ({ req, res, url, user }) =>
     });
 });
 
+/** GET /api/raids/setup/logs */
+const getSetupLogs = withUser(OF_THE_RAID, async ({ res, url }) => {
+    const id = str(url.searchParams.get("event"));
+    const event = isOwnEventId(id) ? getEvent(id) : null;
+    if (!event) return error(res, 404, "not_found", "Event nicht gefunden.");
+    const logs = raiderLogs(event);
+    ok(res, { logs, busy: !!logs && wantRaid(event) });
+});
+
 /** The routes of this module: the router dispatches on them, apiAccess.js gates on their area (docs/web-admin.md). */
 const routes = [
     { method: "GET", path: "/api/raids/setup/gear", handler: getSetupGear, area: "raids" },
     { method: "GET", path: "/api/raids/setup/history", handler: getSetupHistory, area: "raids" },
+    { method: "GET", path: "/api/raids/setup/logs", handler: getSetupLogs, area: "raids" },
 ];
 
-module.exports = { getSetupGear, getSetupHistory, forgetNights, routes };
+module.exports = { getSetupGear, getSetupHistory, getSetupLogs, forgetNights, routes };
