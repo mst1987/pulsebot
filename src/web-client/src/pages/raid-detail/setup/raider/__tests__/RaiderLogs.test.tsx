@@ -1,5 +1,5 @@
-// The logs of the raid's bosses: the boss row in the tooltip, the table with the links in the
-// panel, the person's other characters, and that the page asks again while values come in.
+// The logs of the raid's bosses: the boss row in the tooltip and in the panel (there with links),
+// the person's other characters, and that the page asks again while values come in.
 import { act, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -102,20 +102,28 @@ describe("in the setup editor", () => {
     const panel = () => screen.getByRole("complementary", { name: t("setup.person.tip.aria") });
     const fold = () => within(panel()).getByRole("button", { name: new RegExp(`^${t("setup.logs.fold")}`) });
 
-    it("opens the panel with the table, the last raids and the links to Warcraft Logs", async () => {
+    it("opens the panel with the boss row, the last raids and the links to Warcraft Logs", async () => {
         answers = [{ logs: logsWith(char(), other("Zoe", 3)), busy: false }];
         const user = userEvent.setup();
         show();
         await user.click(await line());
         expect(fold()).toHaveAttribute("aria-expanded", "true");
-        const rows = within(within(panel()).getByRole("table", { name: t("setup.logs.title", { raid: "Barrow Deeps" }) })).getAllByRole("row").map((r) => r.textContent);
-        expect(rows).toEqual([`${t("setup.logs.boss")}${t("setup.logs.kills")}DPS %`, "Erster2100", "Zweiter162", "Dritter––"]);
+        const row = [...panel().querySelectorAll<HTMLElement>(".se-logs-row li")];
+        expect(row.map((li) => li.textContent)).toEqual(["100", "62", "–"]);
+        // the name and the kills are one hover away
+        expect(row.map((li) => li.dataset.tip)).toEqual([
+            t("setup.logs.bossTip", { boss: "Erster", count: 2, best: 100, metric: "DPS" }),
+            t("setup.logs.bossTip", { boss: "Zweiter", count: 1, best: 62, metric: "DPS" }),
+            t("setup.logs.bossOpen", { boss: "Dritter" }),
+        ]);
+        // the count is in the section's head, not a second time under the row
+        expect(panel().querySelector(".se-logs-note")).toHaveTextContent(new RegExp(`^${t("setup.logs.number", { metric: "DPS" })}$`));
         const link = (name: string) => within(panel()).getByRole("link", { name });
         expect(link(t("setup.logs.log"))).toHaveAttribute("href", "https://wcl.test/reports/rep1");
         expect(link(t("setup.logs.open"))).toHaveAttribute("href", "https://wcl.test/character/ignis");
         expect(link("Zoe")).toHaveAttribute("href", "https://wcl.test/character/Zoe");
         await user.click(fold());
-        expect(within(panel()).queryByRole("table")).not.toBeInTheDocument();
+        expect(panel().querySelector(".se-logs-row")).toBeNull();
         expect(asked()).toBe(1);
     });
 

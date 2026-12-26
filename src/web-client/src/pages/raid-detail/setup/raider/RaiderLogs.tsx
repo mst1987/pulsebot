@@ -1,6 +1,6 @@
 // How a raider did on this raid's bosses in the last four weeks, from Warcraft Logs
 // (src/services/setup/raiderLogs.js on the server): the boss row in the tooltip (SlotTip.tsx)
-// and the table with the links in the panel (RaiderFolds.tsx). The colours are Warcraft Logs' own.
+// and the same row with the raids and links in the panel (RaiderFolds.tsx). The colours are Warcraft Logs' own.
 import type { CharacterLogs, RaidLogs, SetupPerson } from "../../../../api";
 import "../../../../styles/parse-colors.css";
 import { classColorProps } from "../../../../components/character/ClassSpec";
@@ -42,7 +42,35 @@ function OtherChars({ others, bosses, max, linked = false }: { others: Character
     );
 }
 
-/** The tooltip's block: every boss of the raid as its picture with the best value under it, a boss not killed greyed out. */
+/**
+ * Every boss of the raid as its picture with the best value under it, a boss not killed greyed out, and
+ * what the numbers are. `panel`: name and kills on hover (a tooltip cannot be pointed at), and no kill
+ * count, the section's head already has it.
+ */
+function BossRow({ logs, own, panel = false }: { logs: RaidLogs; own: CharacterLogs; panel?: boolean }) {
+    const t = useT();
+    const total = logs.bosses.length;
+    const metric = own.metric.toUpperCase();
+    return (
+        <>
+            <ul className={`se-logs-row${total > 8 ? " se-logs-row-7" : ""}`}>
+                {logs.bosses.map((b, i) => {
+                    const best = own.best[i];
+                    const tip = best === null ? t("setup.logs.bossOpen", { boss: b.name }) : t("setup.logs.bossTip", { boss: b.name, count: own.kills[i], best, metric });
+                    return (
+                        <li key={b.name} className={best === null ? "se-logs-open" : undefined} data-tip={panel ? tip : undefined}>
+                            {b.icon ? <img src={b.icon} alt={b.name} width={32} height={32} /> : <span className="se-logs-word">{b.name}</span>}
+                            <b className={best === null ? undefined : parseClass(best)}>{best ?? "–"}</b>
+                        </li>
+                    );
+                })}
+            </ul>
+            <span className="se-logs-note">{!panel && <>{t("setup.logs.killed", { killed: own.killed, total })} · </>}{t("setup.logs.number", { metric })}</span>
+        </>
+    );
+}
+
+/** The tooltip's block: the boss row and the person's other characters. */
 export function LogsPeek({ logs, p }: { logs: RaidLogs | null | undefined; p: SetupPerson }) {
     const t = useT();
     const { own, others } = logsOf(logs, p);
@@ -55,20 +83,7 @@ export function LogsPeek({ logs, p }: { logs: RaidLogs | null | undefined; p: Se
                 {own?.lastAt && <span className="se-logs-note">{t("setup.logs.last", { date: formatDayMonth(own.lastAt) })}</span>}
             </div>
             {own?.state === "ok" && (
-                <>
-                    <ul className={`se-logs-row${total > 8 ? " se-logs-row-7" : ""}`}>
-                        {logs.bosses.map((b, i) => {
-                            const best = own.best[i];
-                            return (
-                                <li key={b.name} className={best === null ? "se-logs-open" : undefined}>
-                                    {b.icon ? <img src={b.icon} alt={b.name} width={32} height={32} /> : <span className="se-logs-word">{b.name}</span>}
-                                    <b className={best === null ? undefined : parseClass(best)}>{best ?? "–"}</b>
-                                </li>
-                            );
-                        })}
-                    </ul>
-                    <span className="se-logs-note">{t("setup.logs.killed", { killed: own.killed, total })} · {t("setup.logs.number", { metric: own.metric.toUpperCase() })}</span>
-                </>
+                <BossRow logs={logs} own={own} />
             )}
             {own && own.state !== "ok" && <span className="se-logs-why">{whyNone(t, own)}</span>}
             <OtherChars others={others} bosses={total} max={OTHERS_SHOWN} />
@@ -76,7 +91,7 @@ export function LogsPeek({ logs, p }: { logs: RaidLogs | null | undefined; p: Se
     );
 }
 
-/** The panel's section: the bosses as a table, the raids behind them with their logs, the character's page. */
+/** The panel's section: the same boss row, the raids behind them with their logs, the character's page. */
 export function LogsDetails({ logs, p }: { logs: RaidLogs; p: SetupPerson }) {
     const t = useT();
     const { own, others } = logsOf(logs, p);
@@ -85,22 +100,7 @@ export function LogsDetails({ logs, p }: { logs: RaidLogs; p: SetupPerson }) {
         <>
             {own?.state === "ok" && (
                 <>
-                    <table className="rdr-logs">
-                        <caption className="sr-only">{t("setup.logs.title", { raid: logs.title })}</caption>
-                        <thead><tr><th scope="col">{t("setup.logs.boss")}</th><th scope="col">{t("setup.logs.kills")}</th><th scope="col">{own.metric.toUpperCase()} %</th></tr></thead>
-                        <tbody>
-                            {logs.bosses.map((b, i) => {
-                                const best = own.best[i];
-                                return (
-                                    <tr key={b.name} className={best === null ? "is-open" : undefined}>
-                                        <th scope="row">{b.icon && <img src={b.icon} alt="" width={22} height={22} loading="lazy" />}<span>{b.name}</span></th>
-                                        <td>{own.kills[i] || "–"}</td>
-                                        <td>{best === null ? "–" : <b className={parseClass(best)}>{best}</b>}</td>
-                                    </tr>
-                                );
-                            })}
-                        </tbody>
-                    </table>
+                    <BossRow logs={logs} own={own} panel />
                     <div className="rdr-part">
                         <h4>{t("setup.logs.raids")}</h4>
                         <ul className="rdr-list">
