@@ -61,8 +61,11 @@
             "one": "+ 1 weiterer",
             "other": "+ {count} weitere"
         },
-        "boss": "Boss",
-        "kills": "Kills",
+        "bossTip": {
+            "one": "{boss}: 1 Kill, bester Wert {best} {metric} %",
+            "other": "{boss}: {count} Kills, bester Wert {best} {metric} %"
+        },
+        "bossOpen": "{boss}: nicht gelegt",
         "raids": "Letzte Raids",
         "average": "im Schnitt",
         "averageSub": "Durchschnitt der besten Werte je Boss in {metric} %",

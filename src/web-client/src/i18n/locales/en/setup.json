@@ -61,8 +61,11 @@
             "one": "+ 1 more",
             "other": "+ {count} more"
         },
-        "boss": "Boss",
-        "kills": "Kills",
+        "bossTip": {
+            "one": "{boss}: 1 kill, best value {best} {metric} %",
+            "other": "{boss}: {count} kills, best value {best} {metric} %"
+        },
+        "bossOpen": "{boss}: not killed",
         "raids": "Last raids",
         "average": "average",
         "averageSub": "Average of the best values per boss in {metric} %",

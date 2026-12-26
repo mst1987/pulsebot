@@ -84,7 +84,7 @@ describe("services/logcheck/raiderLogsFetch", () => {
         raid("eh-late", [lookup("Late")], 48 * HOUR);
         raid("eh-next", [lookup("Next")]);
         raid("eh-open", [lookup("Open")], 60 * HOUR);
-        expect(job.wantRaid(mockEvents[2], { allowed: true, now, gapMs: 0 })).toBe(true);
+        expect(job.wantRaid(mockEvents[2], { allowed: true, clock, gapMs: 0 })).toBe(true);
         await job.run();
         expect(asked()).toEqual(["Open", "Next", "Late"]);
     });
@@ -99,7 +99,7 @@ describe("services/logcheck/raiderLogsFetch", () => {
     it("forgets the opened raid once it is over", async () => {
         raid("eh-old", [lookup("Alt")]);
         raid("eh-next", [lookup("Next")], 48 * HOUR);
-        job.wantRaid(mockEvents[0], { allowed: true, now, gapMs: 0 });
+        job.wantRaid(mockEvents[0], { allowed: true, clock, gapMs: 0 });
         await job.run();
         mockClient.getParses.mockClear();
         now += 30 * HOUR;
@@ -115,7 +115,7 @@ describe("services/logcheck/raiderLogsFetch", () => {
         mockClient.getParses.mockRejectedValueOnce(refusal(429));
         expect(await run()).toBe(1);
         expect(store.entryOf("a")).toBeNull();
-        expect(job.wantRaid(mockEvents[0], { allowed: true, now })).toBe(false);
+        expect(job.wantRaid(mockEvents[0], { allowed: true, clock })).toBe(false);
         now += HOUR + 1;
         expect(await run()).toBe(2);
         expect(asked()).toEqual(["A", "A", "B"]);
@@ -150,10 +150,10 @@ describe("services/logcheck/raiderLogsFetch", () => {
     it("says no more is coming once everything is there, for an old raid and where asking is not allowed", async () => {
         raid("eh-1", [lookup("A")]);
         const [event] = mockEvents;
-        expect(job.wantRaid(event, { allowed: false, now })).toBe(false);
-        expect(job.wantRaid({ ...event, startTime: now / 1000 - 90000 }, { allowed: true, now })).toBe(false);
+        expect(job.wantRaid(event, { allowed: false, clock })).toBe(false);
+        expect(job.wantRaid({ ...event, startTime: now / 1000 - 90000 }, { allowed: true, clock })).toBe(false);
         await run();
-        expect(job.wantRaid(event, { allowed: true, now })).toBe(false);
+        expect(job.wantRaid(event, { allowed: true, clock })).toBe(false);
         expect(asked()).toEqual(["A"]);
     });
 
