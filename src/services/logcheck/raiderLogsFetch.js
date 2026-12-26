@@ -145,11 +145,12 @@ function hasWork(event, now) {
  * The editor of a raid was opened: that raid comes first from now on, and a run starts.
  * @returns {boolean} whether values may arrive in the next moments (the page asks again)
  */
-function wantRaid(event, { allowed = mayFetch(), now = Date.now(), gapMs = GAP_MS } = {}) {
+function wantRaid(event, { allowed = mayFetch(), clock = Date.now, gapMs = GAP_MS } = {}) {
+    const now = clock();
     if (!allowed || isOver(event, now)) return false;
     openedId = event.id;
     if (!hasWork(event, now)) return false;
-    run({ gapMs });
+    run({ gapMs, clock });
     return true;
 }
 
