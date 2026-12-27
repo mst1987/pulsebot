@@ -11,6 +11,7 @@ import { formatDayMonth } from "../../../../../lib/format";
 import { renderPage } from "../../../../../test/render";
 import { EVENT_ID, MAGE, PRIEST, ROGUE, TANK, editorData, raiderAnswer, setupCtx } from "../../../../../test/fixtures/setupEditor";
 import SetupEditor from "../../SetupEditor";
+import { dateTime } from "../../setupText";
 
 vi.mock("../../../../../api/client", async (orig) => ({ ...(await orig<typeof import("../../../../../api/client")>()), get: vi.fn(), send: vi.fn() }));
 
@@ -68,6 +69,23 @@ async function open(character: string) {
     await waitFor(() => expect(within(panel()).getByRole("region", { name: t("setup.gear.title") })).toHaveAttribute("aria-busy", "false"));
     return user;
 }
+
+describe("a raider who cancelled", () => {
+    it("still reads as cancelled on the bench, on the line and in the panel", async () => {
+        const at = Date.UTC(2026, 11, 25, 17, 40);
+        const setup = page.setup!;
+        const slot = setup.groups.flatMap((g) => g.slots).find((s) => s.userId === TANK.userId)!;
+        page = {
+            ...page,
+            setup: { ...setup, groups: setup.groups.map((g) => ({ ...g, slots: g.slots.filter((s) => s !== slot) })), bench: [{ ...slot, declinedAt: at }] },
+        };
+        await open("Bruno");
+        const signup = within(panel()).getByText(t("setup.panel.signup"), { selector: "dt" }).parentElement!;
+        expect(signup).toHaveTextContent(t("setup.slot.declined"));
+        expect(signup).toHaveAttribute("data-tip", t("setup.slot.declinedOn", { date: dateTime(at) }));
+        expect(document.querySelector(`.se-slot[data-user="${TANK.userId}"]`)).toHaveClass("se-declined");
+    });
+});
 
 describe("the enchant check at the items", () => {
     it("says what is missing and what is weak, with the better one in the tooltip", async () => {

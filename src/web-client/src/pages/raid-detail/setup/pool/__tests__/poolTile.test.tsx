@@ -11,6 +11,7 @@ import { renderPage } from "../../../../../test/render";
 import { person } from "../../../../../test/fixtures/setupEditor";
 import type { Interaction } from "../../Board";
 import { PoolPanel } from "../PoolPanel";
+import { dateTime } from "../../setupText";
 import { poolBlock, poolParts, poolSection } from "../poolTile";
 
 const START = Date.UTC(2026, 11, 11, 18, 0) / 1000;
@@ -59,6 +60,17 @@ describe("poolTile", () => {
         expect(poolParts(person("ban", "Dunkel"))).toEqual([]);
     });
 
+    it("says when somebody cancelled, before a used ID and behind a shadowban", () => {
+        const at = Date.UTC(2026, 11, 25, 17, 40);
+        const p = person("a", "Aal", { declinedAt: at });
+        expect(poolSection(p, NOTES)).toBe("declined");
+        expect(texts(p)).toEqual([dateTime(at)]);
+        expect(texts({ ...p, raidIdTaken: TAKEN })).toEqual([dateTime(at), "ID vergeben"]);
+        const banned = person("ban", "Dunkel", { declinedAt: at });
+        expect(poolSection(banned, NOTES)).toBe("shadowban");
+        expect(texts(banned)).toContain("Abgesagt");
+    });
+
     it("adds what is written in the weightiest note that says something, on a line of its own", () => {
         const note = { id: "1", level: "warning" as const, reason: "late_signoff" as const, text: "", at: 1, byName: "Orga", expiresAt: null };
         const parts = poolParts(person("warn", "Wim"), NOTES, undefined, [], { warn: [note, { ...note, id: "2", text: "Kam zu spät." }] });
@@ -77,6 +89,12 @@ describe("the tiles in \"Angemeldet\"", () => {
         const { container } = renderPage(<PoolPanel pool={pool} ui={ui()} />);
         expect([...container.querySelectorAll(".se-slot .se-name")].map((n) => n.textContent)).toEqual(["Aal", "Wim", "Bork", "Cosma Rog", "Dunkel"]);
         expect(screen.getAllByRole("separator").map((d) => d.getAttribute("aria-label"))).toEqual(["Vielleicht · 1", "ID vergeben · 1", "Shadowban · 1"]);
+    });
+
+    it("puts who cancelled under their word, between the used ID and the shadowban", () => {
+        const { container } = renderPage(<PoolPanel pool={[person("no", "Xpin", { declinedAt: START * 1000 }), ...pool]} ui={ui()} />);
+        expect(screen.getAllByRole("separator").map((d) => d.getAttribute("aria-label"))).toEqual(["Vielleicht · 1", "ID vergeben · 1", "Abgesagt · 1", "Shadowban · 1"]);
+        expect(container.querySelector(".se-block-declined .se-name")?.textContent).toBe("Xpin");
     });
 
     it("shows no spec, but says it to a screen reader with the second line", () => {

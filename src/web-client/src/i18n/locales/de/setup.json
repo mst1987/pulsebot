@@ -219,6 +219,7 @@
         "lockSub": "Ein neuer Vorschlag soll diesen Platz behalten.",
         "confirmed": "Bestätigt",
         "declined": "Abgesagt",
+        "declinedOn": "Abgesagt am {date}",
         "confirm": "Als bestätigt markieren",
         "confirmSub": "Setzt den grünen Haken, als hätte der Raider selbst auf „Confirm“ geklickt – auch in der Discord-Nachricht.",
         "confirmedSub": "Bestätigt – Klick nimmt den Haken wieder weg.",

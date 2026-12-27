@@ -105,10 +105,10 @@ export function CharacterNumber({ order }: { order: number }) {
  * double click out of the raid, right click): fixing, the check and "Anmeldung bearbeiten" are buttons in the
  * raider panel (raider/RaiderActions), so they can never sit under the name or the mark.
  * `inPool` (#517): signed up, not in the setup, a "Bank" signup marked.
- * `inGroup`: a place in a group — only there a Confirm/Cancel is drawn (green resp. red, the mark as a big icon behind the line).
+ * `inGroup`: a place in a group — there Confirm/Cancel is drawn (green resp. red); on the bench only a cancel.
  * `as` (#293): the character this line stands for when it is not the one the raider stands as — a drag or pick takes it.
  * In "Angemeldet" the line is a tile without the spec (the icon and the peek say it): the name, under it `why` - only what
- * sets the raider apart (poolTile.ts) -, and a colour with `block` (their ID is used up, a shadowban).
+ * sets the raider apart (poolTile.ts) -, and a colour with `block` (their ID is used up, they cancelled, a shadowban).
  * `order`: their order number (1 = their choice, 2 and up = "kann auch mit"), drawn for somebody with several characters.
  */
 export function Slot({ p, ui, inPool = false, inGroup = false, as, order, why = [], block = "", label }: { p: SetupPerson; ui: Interaction; inPool?: boolean; inGroup?: boolean; as?: string; order?: number; why?: PoolPart[]; block?: PoolBlock | ""; label?: string }) {
@@ -120,7 +120,8 @@ export function Slot({ p, ui, inPool = false, inGroup = false, as, order, why = 
     // a shortened name needs its whole form somewhere: the editor's peek shows it (onLeave: there is a peek), else a tooltip
     const nameTip = shownName !== p.character && !ui.onLeave ? p.character : undefined;
     const selected = ui.selected === p.userId && (ui.selectedCharacter || "") === (as || "");
-    const confirmation = inGroup ? (ui.confirmations || {})[p.userId] : undefined;
+    // on the bench only a "Cancel"; in "Angemeldet" the tile says it in words
+    const confirmation = inGroup ? (ui.confirmations || {})[p.userId] : !inPool && p.declinedAt ? "declined" : undefined;
     // another orga member holds this raider: drawn in their colour, nobody else takes them meanwhile
     const held = ui.held?.[p.userId];
     const flash = held ? undefined : ui.flash?.[p.userId];

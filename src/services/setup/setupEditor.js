@@ -43,7 +43,7 @@ const { DEFAULT_WEIGHTS, MAX_WEIGHT } = require("../../utils/setup/score");
 const { rulesForEvent } = require("../versions/mainVersion");
 const { signupCharacters, characterStatus } = require("../../utils/setup/model");
 const { str } = require("../../utils/text");
-const { approvedSetupOf, pingTextOf, benchAndPool, confirmationsFor, setupSummary } = require("./setupCore");
+const { approvedSetupOf, pingTextOf, benchAndPool, confirmationsFor, declinedSince, markDeclined, setupSummary } = require("./setupCore");
 const { suggestSearch } = require("./raidSearch");
 const { takenInRaidId, markLineup } = require("./raidIdConflicts");
 const { eventLang } = require("../discord/botLanguage");
@@ -877,7 +877,8 @@ function editorView(event, { canWrite = false, names = {}, signups = [], hasApiK
     return {
         ...head,
         // one instance per raid ID: who already stands in another raid of it is marked (a hint, no block)
-        setup: lineup ? markLineup(withBuffInfoAll(withCharacters(lineup, signups, table), table), taken) : null,
+        // who cancelled their place stays marked after the orga took them out of the group
+        setup: lineup ? markDeclined(markLineup(withBuffInfoAll(withCharacters(lineup, signups, table), table), taken), declinedSince(groupEvents(event), signups)) : null,
         // how many signed-up raiders the other raids of the group hold (they are left out of "Angemeldet")
         placedElsewhere: elsewhere.size,
         // per raider: attendance and how sure the character link is — only on the page load, the client keeps it across moves

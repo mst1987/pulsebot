@@ -33,7 +33,7 @@ import { MARKED_STATUSES, markedStatus, matchesQuery, specText, statusLabel, typ
 //
 // Order: plain signups first in each column, then Spät, Vielleicht, Ersatz as word
 // sections (a stripe in the state's colour), then who cannot simply come: "ID
-// vergeben" (amber tiles) and last "Shadowban" (red tiles) — still to be placed by hand. Signed-off raiders never come into the setup — only a line
+// vergeben" (amber tiles), "Abgesagt" (cancelled their place, red) and last "Shadowban" (red tiles) — still to be placed by hand. Signed-off raiders never come into the setup — only a line
 // "N abgemeldet · kommen nicht ins Setup" with "zeigen".
 //
 // Several characters (#293): every character stands in its own role's column —
@@ -125,7 +125,7 @@ export function PoolPanel({ pool, ui, absent = 0, absentNames, leaders, shadowba
         noteTip: (n, character) => (shownCharacterName(character, ui.shortNames) !== character ? t("setup.poolPanel.altOf", { n, character }) : undefined),
         label: (c, n) => t("setup.chars.lineAria", { character: c.character, spec: specText(c), n }),
     };
-    // free first, then late, tentative, reserve, the used ID and the shadowbans last (stable: the server's order within each)
+    // free first, then late, tentative, reserve, the used ID, who cancelled and the shadowbans last (stable: the server's order within each)
     const columns = SECTIONS.map((role) => {
         const lines = shown
             .flatMap((p) => linesOf(p, role, alt))
@@ -236,7 +236,7 @@ export function PoolPanel({ pool, ui, absent = 0, absentNames, leaders, shadowba
                                 </div>
                                 {!c.lines.length && <div className="se-pp-col-empty" aria-label={t("setup.poolPanel.emptyCol")}>–</div>}
                                 {c.lines.map((l, i) => {
-                                    // a word section where late / tentative / reserve, the used IDs and the shadowbans begin
+                                    // a word section where late / tentative / reserve, the used IDs, who cancelled and the shadowbans begin
                                     const starts = !!l.sec && (i === 0 || c.lines[i - 1].sec !== l.sec);
                                     return (
                                         <Fragment key={l.key}>

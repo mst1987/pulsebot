@@ -219,6 +219,7 @@
         "lockSub": "A new proposal should keep this spot.",
         "confirmed": "Confirmed",
         "declined": "Cancelled",
+        "declinedOn": "Cancelled on {date}",
         "confirm": "Mark as confirmed",
         "confirmSub": "Sets the green check as if the raider had clicked \"Confirm\" — in the Discord message too.",
         "confirmedSub": "Confirmed — click to take the check away.",

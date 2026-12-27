@@ -47,7 +47,10 @@ export function RaiderFacts({ p, place, confirmation, attendance, signup, histor
     return (
         <>
             <dl className="rdr-facts">
-                <Fact label={t("setup.panel.signup")} tone={confirmation === "declined" ? "bad" : markedStatus(p.status) ? "warn" : ""}>
+                <Fact
+                    label={t("setup.panel.signup")} tone={confirmation === "declined" ? "bad" : markedStatus(p.status) ? "warn" : ""}
+                    tip={confirmation === "declined" && p.declinedAt ? t("setup.slot.declinedOn", { date: dateTime(p.declinedAt) }) : undefined}
+                >
                     {confirmation ? t(`setup.slot.${confirmation}`) : statusWord(p.status)}
                 </Fact>
                 <Fact label={t("setup.panel.signedAt")} tip={signup?.at ? t("setup.panel.signedAtTip", { date: dateTime(signup.at) }) : undefined}>

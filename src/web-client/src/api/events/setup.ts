@@ -74,6 +74,8 @@ export type SetupPerson = {
     leader?: boolean;
     /** #1037: why loot put them into this raid — the client says it in its own language. */
     lootReason?: SetupLootReason;
+    /** Cancelled their place and was taken out of the group: when (ms) - bench and "Angemeldet" only, in a group `confirmations` says it. */
+    declinedAt?: number;
     /** Already placed in another raid of this instance and raid ID (a hint, never a block). */
     raidIdTaken?: SetupRaidIdTaken;
     name: string;

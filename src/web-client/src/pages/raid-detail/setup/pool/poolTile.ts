@@ -1,15 +1,15 @@
 // What a tile in "Angemeldet" says and where it stands (PoolPanel.tsx): a raider
 // who can simply be placed is a plain tile with icon and name; somebody whose ID
-// is used up or who has a shadowban gets a coloured tile in a section of its own
+// is used up, who cancelled their place or who has a shadowban gets a coloured tile in a section of its own
 // at the end of the column. A hint only - every tile can still be placed.
 import type { SetupPerson } from "../../../../api";
 import type { NoteLevel, VermerkNotesMap, VermerkShort, VermerkShortMap } from "../../../../api/roster/vermerke";
 import { reasonSummary } from "../../../../components/vermerke/markText";
 import { t } from "../../../../i18n";
-import { markedStatus, raidIdWhere, statusLabel, statusRank, type MarkedStatus } from "../setupText";
+import { dateTime, markedStatus, raidIdWhere, statusLabel, statusRank, type MarkedStatus } from "../setupText";
 
-/** Why somebody is not simply free: their ID is used up, or a shadowban (which wins - it counts for every raid). */
-export type PoolBlock = "raidId" | "shadowban";
+/** Why somebody is not simply free: their ID is used up, they cancelled their place, or a shadowban (which wins - it counts for every raid). */
+export type PoolBlock = "raidId" | "declined" | "shadowban";
 /** The sections of a column: plain signups, the signup states, then who is blocked. */
 export type PoolSection = "" | MarkedStatus | PoolBlock;
 
@@ -20,24 +20,28 @@ const noteOf = (p: SetupPerson, vermerke: VermerkShortMap | undefined): VermerkS
 
 export function poolBlock(p: SetupPerson, vermerke?: VermerkShortMap): PoolBlock | "" {
     if (noteOf(p, vermerke)?.level === "shadowban") return "shadowban";
+    if (p.declinedAt) return "declined";
     return p.raidIdTaken ? "raidId" : "";
 }
 
 export const poolSection = (p: SetupPerson, vermerke?: VermerkShortMap): PoolSection => poolBlock(p, vermerke) || markedStatus(p.status);
 
-export const isBlock = (s: PoolSection): s is PoolBlock => s === "raidId" || s === "shadowban";
+export const isBlock = (s: PoolSection): s is PoolBlock => s === "raidId" || s === "declined" || s === "shadowban";
 
-/** Free first, then late, tentative, reserve, then the used ID, the shadowban last; a warning or hint at the end of its section. */
+const BLOCK_RANK: Record<PoolBlock, number> = { raidId: 8, declined: 9, shadowban: 10 };
+
+/** Free first, then late, tentative, reserve, then the used ID, who cancelled, the shadowban last; a warning or hint at the end of its section. */
 export function poolRank(p: SetupPerson, vermerke?: VermerkShortMap): number {
     const block = poolBlock(p, vermerke);
-    const section = block ? (block === "raidId" ? 8 : 9) : statusRank(p.status);
+    const section = block ? BLOCK_RANK[block] : statusRank(p.status);
     const level = noteOf(p, vermerke)?.level;
     return section * 10 + (block === "shadowban" ? 0 : level === "warning" ? 2 : level === "hint" ? 1 : 0);
 }
 
-/** The word of a section ("ID vergeben", "Shadowban", "Vielleicht"). */
+/** The word of a section ("ID vergeben", "Abgesagt", "Shadowban", "Vielleicht"). */
 export function sectionWord(s: PoolSection): string {
     if (s === "raidId") return t("setup.poolPanel.idTaken");
+    if (s === "declined") return t("setup.slot.declined");
     if (s === "shadowban") return t("vermerke.level.shadowban");
     return s ? statusLabel(s) : "";
 }
@@ -62,6 +66,13 @@ export function poolParts(p: SetupPerson, vermerke?: VermerkShortMap, note?: { t
         const id: PoolPart = { key: "id", text: block === "raidId" ? raidIdWhere(p.raidIdTaken) : t("setup.poolPanel.idTaken"), className: "se-pp-why-id" };
         if (block === "raidId") out.unshift(id);
         else out.push(id);
+    }
+    if (p.declinedAt) {
+        // the section's head says that they cancelled, the line when
+        const own = block === "declined";
+        const part: PoolPart = { key: "declined", text: own ? dateTime(p.declinedAt) : t("setup.slot.declined"), className: "se-pp-why-declined" };
+        if (own) out.unshift(part);
+        else out.push(part);
     }
     // in a section of its own the signup's state is said here, else by the section
     const status = markedStatus(p.status);
