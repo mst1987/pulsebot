@@ -7,7 +7,7 @@ import WowIcon from "../../../components/ui/icons/WowIcon";
 import { BenchIcon, CheckIcon, CrownIcon, SignedIcon } from "../../../components/ui/icons/icons";
 import { classColorProps } from "../../../components/character/ClassSpec";
 import SpecTile from "../SpecTile";
-import { attendanceTone, benchText, raidIdText, reasonsOf, specText, statusLabel } from "./setupText";
+import { attendanceTone, benchText, dateTime, raidIdText, reasonsOf, specText, statusLabel } from "./setupText";
 import { SigBadge } from "./Board";
 import { LogsPeek } from "./raider/RaiderLogs";
 import type { VermerkNote, VermerkShort } from "../../../api/roster/vermerke";
@@ -118,6 +118,7 @@ export function SlotTip({ p, attendance, removable = false, vermerk, vermerkNote
             </header>
             <LogsPeek logs={logs} p={p} />
             <div className="se-tip-col">
+                {!!p.declinedAt && <p className="se-tip-declined">{t("setup.slot.declinedOn", { date: dateTime(p.declinedAt) })}</p>}
                 {raidId && <p className="se-tip-raidid" data-tip-sub={t("setup.raidId.sub")}>{raidId}</p>}
                 {brings.length > 0 && (
                     <div className="se-tip-body">

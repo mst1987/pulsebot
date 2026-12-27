@@ -327,6 +327,25 @@ describe("a posted setup goes live", () => {
         expect(Object.keys(shown).sort()).toEqual(Object.keys(before).filter((id) => id !== swapInPool.last.out).sort());
     });
 
+    it("keeps a cancel on whoever was taken out of the group, until they sign up again", () => {
+        postApproved();
+        const { setup } = mockEvents.get(ID);
+        const uid = setup.groups[0].slots[0].userId;
+        mockEvents.set(ID, { ...mockEvents.get(ID), setupPost: { confirmations: { [uid]: { status: "declined", at: 500, by: uid } } } });
+        const outside = (updatedAt) => {
+            const signups = mockSignups.map((s) => (s.userId === uid ? { ...s, updatedAt } : s));
+            const view = editor.editorView(mockEvents.get(ID), { canWrite: true, signups });
+            return [...view.setup.pool, ...view.setup.bench].find((p) => p.userId === uid);
+        };
+        // still in the group: the confirmations say it
+        expect(outside(100)).toBeUndefined();
+        const placement = placementOf(setup);
+        for (const g of placement.groups) g.slots = g.slots.filter((s) => s.userId !== uid);
+        expect(editor.saveEventSetup(ID, placement, { userId: "lead" }).error).toBeUndefined();
+        expect(outside(100)).toMatchObject({ declinedAt: 500 });
+        expect(outside(900)).not.toHaveProperty("declinedAt");
+    });
+
     it("hands the orga the confirmations in the editor's view", () => {
         postApproved();
         const view = editor.editorView(mockEvents.get(ID), { canWrite: true, signups: mockSignups });

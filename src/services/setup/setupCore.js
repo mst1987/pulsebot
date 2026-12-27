@@ -132,6 +132,35 @@ function confirmationsFor(event, approved) {
     return out;
 }
 
+/**
+ * Who cancelled their place and has not signed up anew since: Map userId -> when.
+ * `events` = the raids sharing the signups (a raid group), the latest answer counts.
+ * A signup saved after the "Cancel" withdraws it — they want to come again.
+ */
+function declinedSince(events, signups) {
+    const latest = new Map();
+    for (const event of events || []) {
+        for (const [userId, entry] of Object.entries((event && event.setupPost && event.setupPost.confirmations) || {})) {
+            if (!entry) continue;
+            const at = Number(entry.at) || 0;
+            if (!latest.has(userId) || at >= latest.get(userId).at) latest.set(userId, { status: entry.status, at });
+        }
+    }
+    const out = new Map();
+    for (const s of signups || []) {
+        const answer = latest.get(String(s.userId));
+        if (answer && answer.status === "declined" && answer.at >= (Number(s.updatedAt) || 0)) out.set(String(s.userId), answer.at);
+    }
+    return out;
+}
+
+/** The lineup with `declinedAt` on whoever cancelled and stands on the bench or in "Angemeldet" (in a group the confirmations say it). */
+function markDeclined(lineup, declined) {
+    if (!lineup || !declined.size) return lineup;
+    const mark = (p) => (p && declined.has(String(p.userId)) ? { ...p, declinedAt: declined.get(String(p.userId)) } : p);
+    return { ...lineup, bench: (lineup.bench || []).map(mark), pool: (lineup.pool || []).map(mark) };
+}
+
 /** Everybody placed in a group without an answer yet (neither confirmed nor cancelled), once each, in group order. */
 function unansweredOf(approved, confirmations = {}) {
     const placed = ((approved && approved.groups) || []).flatMap((g) => (g.slots || []).map((s) => String(s.userId || "")));
@@ -186,7 +215,7 @@ function pingButtonRow(eventId, lang = "de", { open = false } = {}) {
 module.exports = {
     approvedSetupOf, benchAndPool, benchPosted, setupSummary, setupPhase,
     PING_TEXT, PING_OPEN_TEXT, PING_TEXT_MAX, pingTextOf,
-    CONFIRM_STATUSES, confirmationsFor, unansweredOf,
+    CONFIRM_STATUSES, confirmationsFor, declinedSince, markDeclined, unansweredOf,
     CONFIRM_PREFIX, INVITE_PREFIX, PING_PREFIX, confirmId, inviteId, pingId,
     confirmButtonRow, inviteButtonRow, pingButtonRow,
 };

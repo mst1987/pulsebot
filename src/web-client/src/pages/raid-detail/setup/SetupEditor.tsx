@@ -898,7 +898,7 @@ export default function SetupEditor({ ctx, raidId, onSwitchRaid }: { ctx: RaidCt
         onPlace: inspectedInGroup ? undefined : () => { if (placeGroup) moveShown({ group: placeGroup }); },
         full: !placeGroup,
         onBench: inspectedInGroup || inspectedInPool ? () => moveShown({ bench: true }) : undefined,
-        confirmation: inspectedInGroup ? confirmations[inspectedPerson.userId] : undefined,
+        confirmation: inspectedInGroup ? confirmations[inspectedPerson.userId] : inspectedPerson.declinedAt ? "declined" : undefined,
         onConfirm: inspectedInGroup && setup.status === "approved" ? act(() => toggleConfirm(inspectedPerson.userId)) : undefined,
         locked: !!inspectedPerson.locked,
         onLock: inspectedInPool ? undefined : act(() => void save(toggleLock(toInput(current.current?.setup || setup), inspectedPerson.userId))),
