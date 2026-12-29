@@ -62,24 +62,18 @@
 .lc-item img { width: 20px; height: 20px; border-radius: 3px; border: 1px solid var(--line); }
 .lc-item:hover span { text-decoration: underline; }
 
-/* The loot hover. A grid rather than a flex row so the four columns line up
-   down the list, and with no scrolling of its own: the panel is wide enough for
-   a full row and the list is capped at a handful of entries (HOVER_ITEMS), so
-   nothing ever needs to be scrolled into view. */
-.lc-loot-list { display: grid; gap: 7px; }
-.lc-loot-row {
-    display: grid;
-    grid-template-columns: 1fr auto auto auto;
-    align-items: center;
-    gap: 10px;
-    font-size: 13px;
-}
-.lc-loot-row .sub { margin: 0; font-size: 12px; white-space: nowrap; }
-/* The item name is the one part allowed to wrap — a long one must not push the
-   raid, the reason and the date out of the panel. */
-.lc-loot-row .lc-item { min-width: 0; }
-.lc-loot-row .lc-item span { overflow-wrap: anywhere; }
-.lc-loot-date { text-align: right; }
+/* The loot tooltip (LootCount): icon, name over reason and raid, the date on
+   the right. Two lines per item, so a long name never competes with badges;
+   the list is capped (TIP_ITEMS), nothing scrolls. */
+.lc-loot-list { display: grid; }
+.lc-loot-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 0; line-height: 1.35; }
+.lc-loot-row + .lc-loot-row { border-top: 1px solid var(--line-soft); }
+.lc-loot-text, .lc-loot-side { display: grid; min-width: 0; }
+.lc-loot-name { font-size: 13.5px; font-weight: 600; overflow-wrap: break-word; }
+.lc-loot-meta, .lc-loot-side { font-size: 12px; color: var(--muted); }
+.lc-loot-reason { color: var(--lc-reason); font-weight: 600; }
+.lc-loot-side { align-self: start; padding-top: 2px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lc-loot-points { color: var(--text); font-weight: 600; }
 
 /* One open BiS item plus its candidates: the item's head, the suggestion as a
    band of its own, and the candidate table opened underneath on demand. */
@@ -278,6 +272,10 @@
 /* Sunwell — gold */
 .lc-h-t65 { --cb-h: 50; }
 .lc-h-swp { --cb-h: 50; }
+/* WoW Forever — no tiers, one hue per raid */
+.lc-h-forever-barrow { --cb-h: 165; }
+.lc-h-forever-hyjal { --cb-h: 290; }
+.lc-h-forever-ony { --cb-h: 14; }
 
 /* The tier/raid filter buttons, in the colours of the badges they switch on.
    Off is the outline, on is the fill — so which filters are active is legible

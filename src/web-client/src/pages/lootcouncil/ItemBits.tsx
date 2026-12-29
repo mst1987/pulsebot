@@ -9,11 +9,12 @@ import { Link } from "react-router-dom";
 import type { BisSpec, CouncilLootItem } from "../../api";
 import { Badge, Expand, RichTip, WowIcon } from "../../components/ui";
 import { classColorProps } from "../../components/character/ClassSpec";
-import { ItemIcon, ReasonBadge } from "../../components/loot/LootBadges";
+import { ItemIcon } from "../../components/loot/LootBadges";
 import { tParts, useT } from "../../i18n";
 import { fmtMs } from "../../lib/format";
+import { reasonColor } from "../../lib/loot/reasonTone";
 import { itemQualityProps } from "../../lib/wow/itemQuality";
-import { specClassLabel } from "../../lib/wow/wowNames";
+import { instanceName, specClassLabel } from "../../lib/wow/wowNames";
 import { WOWHEAD } from "./model/council";
 import { fmtPoints, lootLabel } from "./model/needWeights";
 import { useWowheadPath } from "../../lib/settings/versionLinks";
@@ -68,7 +69,7 @@ export function ContentBadge({ contentId, tier, label }: { contentId: string; ti
             className={`lc-cbadge lc-h-${contentId}`}
             data-tip={[label || contentId.toUpperCase(), tier ? tier.toUpperCase() : ""].filter(Boolean).join(" · ")}
         >
-            {contentId.toUpperCase()}
+            {contentId.replace(/^forever-/, "").toUpperCase()}
         </span>
     );
 }
@@ -168,6 +169,39 @@ export function WeightChip({ item }: { item: CouncilLootItem }) {
     );
 }
 
+/** The raid's name without its version: a council only ever holds the loot of one. */
+function raidName(contentId: string): string {
+    return contentId ? instanceName(contentId).replace(/ \(Forever\)$/, "") : "";
+}
+
+/**
+ * One award in the loot tooltip: the item's name over the whole width, under it
+ * the reason in its colour and the raid; the date on the right, and below it the
+ * points — only when the piece counts other than 1, the sum is in the head.
+ */
+function LootTipRow({ item }: { item: CouncilLootItem }) {
+    const t = useT();
+    const raid = raidName(item.contentId);
+    return (
+        <span className="lc-loot-row">
+            <ItemIcon url={item.itemIconUrl} quality={item.itemQuality} />
+            <span className="lc-loot-text">
+                <span {...itemQualityProps(item.itemQuality ?? null, "lc-loot-name")}>{item.itemName || `Item ${item.itemId}`}</span>
+                <span className="lc-loot-meta">
+                    {item.reasonLabel ? <span className="lc-loot-reason" style={{ "--lc-reason": reasonColor(item.reasonTone) } as CSSProperties}>{item.reasonLabel}</span> : null}
+                    {item.reasonLabel && raid ? " · " : ""}{raid}
+                </span>
+            </span>
+            <span className="lc-loot-side">
+                {item.awardedAt ? <span>{fmtMs(item.awardedAt, false)}</span> : null}
+                {item.weight !== undefined && item.weight !== 1
+                    ? <span className="lc-loot-points">{t("lootcouncil.weights.chip", { points: fmtPoints(item.weight) })}</span>
+                    : null}
+            </span>
+        </span>
+    );
+}
+
 /**
  * The loot a raider got: the newest pieces as icons in their quality frame,
  * "+n" for the rest. The count, the loot points and every piece with its reason
@@ -187,7 +221,7 @@ export function LootCount({ items, total, other = 0, points }: { items: CouncilL
     return (
         <RichTip
             className="lc-rtip"
-            width={480}
+            width={380}
             label={weighed ? lootLabel(t, total, points) : t("lootcouncil.word.itemCount", { count: total })}
             trigger={(
                 <span className="item-icons lc-looticons">
@@ -198,15 +232,7 @@ export function LootCount({ items, total, other = 0, points }: { items: CouncilL
         >
             <b>{weighed ? lootLabel(t, total, points) : t("lootcouncil.items.recent")}</b>
             <span className="lc-loot-list">
-                {shown.map((item, i) => (
-                    <span key={`${item.itemId}-${item.awardedAt}-${i}`} className={`lc-loot-row${weighed ? " lc-loot-roww" : ""}`}>
-                        <ItemLink id={item.itemId} name={item.itemName} iconUrl={item.itemIconUrl} quality={item.itemQuality} />
-                        <ContentBadge contentId={item.contentId} tier={item.tier} />
-                        {item.reasonLabel ? <ReasonBadge label={item.reasonLabel} tone={item.reasonTone} /> : <span />}
-                        {weighed ? <WeightChip item={item} /> : null}
-                        <span className="lc-loot-date">{item.awardedAt ? fmtMs(item.awardedAt, false) : ""}</span>
-                    </span>
-                ))}
+                {shown.map((item, i) => <LootTipRow key={`${item.itemId}-${item.awardedAt}-${i}`} item={item} />)}
             </span>
             {total > shown.length ? <i>{tParts("lootcouncil.items.more", { count: total - shown.length })}</i> : null}
             {other ? <i>{tParts("lootcouncil.items.otherNote", { count: other })}</i> : null}

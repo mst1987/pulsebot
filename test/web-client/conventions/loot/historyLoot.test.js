@@ -71,7 +71,7 @@ describe("Historie & Loot module", () => {
 
     it("draws reasons as a stacked bar in the reason colours and counts as WCL bars", () => {
         expect(src["components/loot/LootBadges.tsx"]).toContain("export function StackBar(");
-        expect(src["components/loot/LootBadges.tsx"]).toContain("`var(--reason-${tone})`");
+        expect(read("lib/loot/reasonTone.ts")).toContain("`var(--reason-${tone})`");
         for (const file of ["pages/history/LootItemsTab.tsx", "pages/history/LootReasonsTab.tsx"]) {
             expect(src[file]).toContain("<StackBar");
         }
