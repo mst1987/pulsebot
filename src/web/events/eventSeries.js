@@ -45,6 +45,7 @@ const { TIMEZONE } = require("../../config/timezone");
 const { createEvent } = require("../../services/events/eventCreate");
 const { leaderOf, seriesIdOf, takesDate, withSeries } = require("../../services/events/seriesDates");
 const { templateVersionProblem } = require("../../services/categories/categoryEras");
+const categoryGuild = require("../../services/categories/categoryGuild");
 const { isCategoryActive } = require("../../services/categories/categoryLifecycle");
 const { webRaidArt } = require("../../services/events/embedLook");
 const WEEKDAY_SHORT = ["", "Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
@@ -371,14 +372,16 @@ async function runSeries({ now = Date.now(), config = getConfig(), onlyCategoryI
 }
 
 /**
- * The page's rows: one per event category (plus any category that still has a
- * series), each with its default template and its series - every one with its
+ * The page's rows: one per event category of the server `guildId` (plus any of
+ * its categories that still has a series; a category of no known server stands
+ * on the first one, categoryGuild.displayServerOf), each with its default template and its series - every one with its
  * leader, template, summary line and the next dates with the channel name each
  * would get.
  */
 async function seriesOverview({ guildId, config = getConfig(), now = Date.now(), count = 4 } = {}) {
     const stored = Object.values(store.listSeries());
-    const ids = [...new Set([...(config.categoryIds || []), ...stored.map((s) => s.categoryId)])];
+    const all = [...new Set([...(config.categoryIds || []), ...stored.map((s) => s.categoryId)])];
+    const ids = categoryGuild.idsOnServer(all, guildId, categoryGuild.categoryContext(config));
     let names;
     try {
         names = Object.fromEntries((discord.listCategories(guildId) || []).map((c) => [c.id, c.name]));
@@ -434,9 +437,10 @@ async function describeSeries(series, { guildId, config = getConfig(), now = Dat
 
 /**
  * The failures the dashboard reports: failed dates (and interrupted creations)
- * whose raid is still ahead.
+ * whose raid is still ahead. With `guildId` only those of that server's
+ * categories, as the page lists them.
  */
-function seriesFailures({ now = Date.now() } = {}) {
+function seriesFailures({ now = Date.now(), guildId = "", config = getConfig() } = {}) {
     const today = todayIn(now);
     const stored = store.listSeries();
     const out = [];
@@ -462,7 +466,10 @@ function seriesFailures({ now = Date.now() } = {}) {
             });
         }
     }
-    return out.sort((a, b) => a.date.localeCompare(b.date));
+    out.sort((a, b) => a.date.localeCompare(b.date));
+    if (!guildId || !out.length) return out;
+    const here = new Set(categoryGuild.idsOnServer(out.map((f) => f.categoryId), guildId, categoryGuild.categoryContext(config)));
+    return out.filter((f) => here.has(f.categoryId));
 }
 
 const RAIDHELPER_HINT = "Neue Events dieser Kategorie laufen über Raid-Helper — Serien gibt es nur für Kategorien mit „Neue Events: EventHelper“ (Einstellungen → Kategorien).";

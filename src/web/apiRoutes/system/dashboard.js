@@ -27,7 +27,7 @@ const { settingsForVersion } = require("../../../services/versions/versionSettin
 function seriesFailuresFor(guildId) {
     try {
         const names = Object.fromEntries((discord.listCategories(guildId) || []).map((c) => [c.id, c.name]));
-        return seriesFailures().map((f) => ({ ...f, categoryName: names[f.categoryId] || "" }));
+        return seriesFailures({ guildId }).map((f) => ({ ...f, categoryName: names[f.categoryId] || "" }));
     } catch {
         return [];
     }

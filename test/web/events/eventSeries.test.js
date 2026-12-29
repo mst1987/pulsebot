@@ -14,7 +14,8 @@ jest.mock("../../../src/services/events/eventSources", () => ({
     ownUpcomingRaw: jest.fn(() => []),
 }));
 jest.mock("../../../src/services/events/raidEventGroups", () => ({ loadEventGroups: jest.fn(async () => ({ groups: [], error: null })) }));
-jest.mock("../../../src/services/discord/roles/guildRoles", () => ({ serverIds: jest.fn(() => ["g1"]) }));
+jest.mock("../../../src/services/discord/roles/guildRoles", () => ({ serverIds: jest.fn(() => ["g1"]), eventGuildIds: jest.fn(() => ["g1", "g2"]) }));
+jest.mock("../../../src/services/discord/servers/serverOf", () => ({ storedCategoryGuilds: jest.fn(() => new Map()), firstServerId: jest.fn(() => "g1") }));
 jest.mock("../../../src/stores/events/eventStore", () => ({
     appendEventLog: jest.fn(),
     isOwnEventId: (id) => String(id).startsWith("eh-"),
@@ -35,6 +36,7 @@ jest.mock("../../../src/services/discord/channelNaming", () => ({
 }));
 
 const discord = require("../../../src/services/discord/discord");
+const { storedCategoryGuilds } = require("../../../src/services/discord/servers/serverOf");
 const { createEvent } = require("../../../src/services/events/eventCreate");
 const { signupSourceFor, ownUpcomingRaw } = require("../../../src/services/events/eventSources");
 const { loadEventGroups } = require("../../../src/services/events/raidEventGroups");
@@ -456,6 +458,27 @@ describe("saving and the overview", () => {
         const again = await series.seriesOverview({ guildId: "g1", now: at("2026-09-14T12:00"), config: { categoryIds: ["cat1"], categoryRaidTemplate: {} } });
         expect(again.categories[0].series.map((s) => s.leaderId)).toEqual(["", "u2"]);
         expect(channelNaming.describeResult).toHaveBeenLastCalledWith(expect.anything(), expect.any(String), "ssc-tk", { unique: true, leaderName: "Leader u2" });
+    });
+
+    it("lists only the categories, series and failures of the asked server", async () => {
+        storedCategoryGuilds.mockReturnValue(new Map([["cat1", "g1"], ["cat2", "g2"], ["empty2", "g2"]]));
+        try {
+            store.saveSeries({ ...base, guildId: "g1" });
+            const second = store.saveSeries({ ...base, categoryId: "cat2", guildId: "g2" });
+            // no channel data knows this one: the series' own server places it
+            store.saveSeries({ ...base, categoryId: "cat3", guildId: "g2" });
+            const now = at("2026-09-14T12:00");
+            for (const id of ["cat1", second.id]) store.setRun(id, "2026-09-16", { status: "failed", at: now, error: "kaputt" });
+            const config = { categoryIds: ["cat1", "cat2", "empty2", "nobody"], categoryRaidTemplate: {} };
+            const ids = async (guildId) => (await series.seriesOverview({ guildId, now, config })).categories.map((c) => c.id);
+            // a category of no known server stays reachable on the first one
+            expect(await ids("g1")).toEqual(["cat1", "nobody"]);
+            expect(await ids("g2")).toEqual(["cat2", "empty2", "cat3"]);
+            expect(series.seriesFailures({ now, guildId: "g2", config }).map((f) => f.categoryId)).toEqual(["cat2"]);
+            expect(series.seriesFailures({ now })).toHaveLength(2);
+        } finally {
+            storedCategoryGuilds.mockReturnValue(new Map());
+        }
     });
 
     it("previews an unsaved series, or says what is wrong", async () => {

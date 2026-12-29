@@ -11,8 +11,8 @@
 //   proof    reliable sources only — live (any usable server the bot is on) and
 //            the category-name snapshot (category-names.json, written from live
 //            Discord data). Only this owner can make a category "missing".
-//   display  the proof owner, else own events, Raid-Helper snapshots and
-//            rosters with guildId + categoryId. Their guildId may be guessed
+//   display  the proof owner, else own events, Raid-Helper snapshots,
+//            rosters and event series with guildId + categoryId. Their guildId may be guessed
 //            (a roster takes the active web server, the roster migration falls
 //            back to the first server), so they only decide on which server a
 //            category is shown — never that it is deleted.
@@ -32,6 +32,7 @@ const discord = require("../discord/discord");
 const guildRoles = require("../discord/roles/guildRoles");
 const { storedCategoryGuilds, firstServerId } = require("../discord/servers/serverOf");
 const eventStore = require("../../stores/events/eventStore");
+const eventSeriesStore = require("../../stores/events/eventSeriesStore");
 const { listRaidEvents } = require("../../stores/events/raidEventStore");
 const rosterStore = require("../../stores/roster/rosterStore");
 
@@ -102,6 +103,7 @@ function categoryContext(config) {
     addRecords(owners, () => eventStore.listEvents(""));
     addRecords(owners, () => listRaidEvents(""));
     addRecords(owners, () => rosterStore.listRosters(""));
+    addRecords(owners, () => Object.values(eventSeriesStore.listSeries()));
     return {
         config: cfg, online, live, liveCounts: counts, proofs, owners,
         servers: guildRoles.eventGuildIds(cfg).map(str).filter(Boolean), first: firstServerId(cfg),
