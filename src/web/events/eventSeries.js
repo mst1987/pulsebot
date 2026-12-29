@@ -372,16 +372,25 @@ async function runSeries({ now = Date.now(), config = getConfig(), onlyCategoryI
 }
 
 /**
+ * The ids (of `ids`) whose category is on `guildId`: where the bot sees it right
+ * now, also on a server the settings do not list; else as the settings place it
+ * (categoryGuild.displayServerOf: a category of no known server on the first one).
+ */
+function categoriesOn(guildId, ids, config) {
+    const ctx = categoryGuild.categoryContext(config);
+    return ids.filter((id) => (ctx.live.get(id) || categoryGuild.displayServerOf(id, ctx)) === String(guildId || ctx.first));
+}
+
+/**
  * The page's rows: one per event category of the server `guildId` (plus any of
- * its categories that still has a series; a category of no known server stands
- * on the first one, categoryGuild.displayServerOf), each with its default template and its series - every one with its
+ * its categories that still has a series, `categoriesOn`), each with its default template and its series - every one with its
  * leader, template, summary line and the next dates with the channel name each
  * would get.
  */
 async function seriesOverview({ guildId, config = getConfig(), now = Date.now(), count = 4 } = {}) {
     const stored = Object.values(store.listSeries());
     const all = [...new Set([...(config.categoryIds || []), ...stored.map((s) => s.categoryId)])];
-    const ids = categoryGuild.idsOnServer(all, guildId, categoryGuild.categoryContext(config));
+    const ids = categoriesOn(guildId, all, config);
     let names;
     try {
         names = Object.fromEntries((discord.listCategories(guildId) || []).map((c) => [c.id, c.name]));
@@ -468,7 +477,7 @@ function seriesFailures({ now = Date.now(), guildId = "", config = getConfig() }
     }
     out.sort((a, b) => a.date.localeCompare(b.date));
     if (!guildId || !out.length) return out;
-    const here = new Set(categoryGuild.idsOnServer(out.map((f) => f.categoryId), guildId, categoryGuild.categoryContext(config)));
+    const here = new Set(categoriesOn(guildId, out.map((f) => f.categoryId), config));
     return out.filter((f) => here.has(f.categoryId));
 }
 

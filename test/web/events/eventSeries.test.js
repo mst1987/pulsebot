@@ -7,6 +7,8 @@ const { DateTime } = require("luxon");
 jest.mock("../../../src/services/discord/discord", () => ({
     getClient: jest.fn(() => ({ isReady: () => true })),
     listCategories: jest.fn(() => [{ id: "cat1", name: "Raids Mittwoch" }]),
+    listGuilds: jest.fn(() => []),
+    isGuildAvailable: jest.fn(() => true),
 }));
 jest.mock("../../../src/services/events/eventCreate", () => ({ createEvent: jest.fn() }));
 jest.mock("../../../src/services/events/eventSources", () => ({
@@ -478,6 +480,20 @@ describe("saving and the overview", () => {
             expect(series.seriesFailures({ now })).toHaveLength(2);
         } finally {
             storedCategoryGuilds.mockReturnValue(new Map());
+        }
+    });
+
+    it("keeps a category of a server the settings do not list off the first server", async () => {
+        discord.listGuilds.mockReturnValue([{ id: "g1" }, { id: "g9" }]);
+        discord.listCategories.mockImplementation((guildId) => (guildId === "g9" ? [{ id: "cat9", name: "Fremd" }] : [{ id: "cat1", name: "Raids Mittwoch" }]));
+        try {
+            const config = { categoryIds: ["cat1", "cat9"], categoryRaidTemplate: {} };
+            const rows = async (guildId) => (await series.seriesOverview({ guildId, config })).categories.map((c) => [c.id, c.name]);
+            expect(await rows("g1")).toEqual([["cat1", "Raids Mittwoch"]]);
+            expect(await rows("g9")).toEqual([["cat9", "Fremd"]]);
+        } finally {
+            discord.listGuilds.mockReturnValue([]);
+            discord.listCategories.mockImplementation(() => [{ id: "cat1", name: "Raids Mittwoch" }]);
         }
     });
 
