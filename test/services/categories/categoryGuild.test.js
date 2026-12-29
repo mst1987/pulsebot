@@ -3,6 +3,7 @@ jest.mock("../../../src/services/discord/discord", () => ({ isOnline: jest.fn(()
 jest.mock("../../../src/services/discord/roles/guildRoles", () => ({ eventGuildIds: jest.fn(() => []) }));
 jest.mock("../../../src/services/discord/servers/serverOf", () => ({ storedCategoryGuilds: jest.fn(() => new Map()), firstServerId: jest.fn(() => "A") }));
 jest.mock("../../../src/stores/events/eventStore", () => ({ listEvents: jest.fn(() => []) }));
+jest.mock("../../../src/stores/events/eventSeriesStore", () => ({ listSeries: jest.fn(() => ({})) }));
 jest.mock("../../../src/stores/events/raidEventStore", () => ({ listRaidEvents: jest.fn(() => []) }));
 jest.mock("../../../src/stores/roster/rosterStore", () => ({ listRosters: jest.fn(() => []) }));
 
@@ -10,6 +11,7 @@ const discord = require("../../../src/services/discord/discord");
 const guildRoles = require("../../../src/services/discord/roles/guildRoles");
 const serverOf = require("../../../src/services/discord/servers/serverOf");
 const eventStore = require("../../../src/stores/events/eventStore");
+const eventSeriesStore = require("../../../src/stores/events/eventSeriesStore");
 const { listRaidEvents } = require("../../../src/stores/events/raidEventStore");
 const rosterStore = require("../../../src/stores/roster/rosterStore");
 const cg = require("../../../src/services/categories/categoryGuild");
@@ -27,20 +29,22 @@ beforeEach(() => {
     eventStore.listEvents.mockReturnValue([]);
     listRaidEvents.mockReturnValue([]);
     rosterStore.listRosters.mockReturnValue([]);
+    eventSeriesStore.listSeries.mockReturnValue({});
 });
 
 describe("services/categories/categoryGuild", () => {
     describe("categoryContext", () => {
-        it("reads live categories over every bot server, then snapshot, raids and rosters (first hit wins)", () => {
+        it("reads live categories over every bot server, then snapshot, raids, rosters and series (first hit wins)", () => {
             serverOf.storedCategoryGuilds.mockReturnValue(new Map([["a1", "B"], ["s1", "A"]]));
             eventStore.listEvents.mockReturnValue([{ guildId: "B", categoryId: "s1" }, { guildId: "A", categoryId: "e1" }, { categoryId: "nog" }]);
             listRaidEvents.mockReturnValue([{ guildId: "B", categoryId: "r1" }]);
             rosterStore.listRosters.mockReturnValue([{ guildId: "A", categoryId: "o1" }]);
+            eventSeriesStore.listSeries.mockReturnValue({ o1: { guildId: "B", categoryId: "o1" }, x: { guildId: "B", categoryId: "se1" } });
             const ctx = cg.categoryContext({});
             expect(ctx.online).toBe(true);
             expect([...ctx.live]).toEqual([["a1", "A"], ["b1", "B"]]);
-            expect(Object.fromEntries(ctx.owners)).toEqual({ a1: "A", b1: "B", s1: "A", e1: "A", r1: "B", o1: "A" });
-            // only live and the snapshot are proof; events, raids and rosters only place a category
+            expect(Object.fromEntries(ctx.owners)).toEqual({ a1: "A", b1: "B", s1: "A", e1: "A", r1: "B", o1: "A", se1: "B" });
+            // only live and the snapshot are proof; events, raids, rosters and series only place a category
             expect(Object.fromEntries(ctx.proofs)).toEqual({ a1: "A", b1: "B", s1: "A" });
             expect(Object.fromEntries(ctx.liveCounts)).toEqual({ A: 1, B: 1 });
             expect(ctx.servers).toEqual(["A", "B"]);
