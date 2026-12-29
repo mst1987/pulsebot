@@ -2,11 +2,11 @@
 // bar is stacked in the shares the answer carries (four parts, a part weighted
 // 0 drops out) with the bare number on it; the loot is a row of item icons,
 // "3 Items · 5,5 Punkte" is what it is called and what its tooltip starts with.
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { CouncilWeightsView } from "../../../api";
 import { NeedBar } from "../NeedBar";
-import { LootCount } from "../ItemBits";
+import { ContentBadge, LootCount } from "../ItemBits";
 import { NeedWeightsProvider, fmtPoints, lootLabel, needSubject } from "../model/needWeights";
 import { t } from "../../../i18n";
 import { councilData } from "../../../test/councilFixtures";
@@ -62,6 +62,24 @@ describe("loot points", () => {
         const { container } = render(<LootCount items={[1, 2, 3, 4, 5, 6].map(item)} total={6} points={6} />);
         expect(container.querySelectorAll(".lc-looticons .item-ico")).toHaveLength(4);
         expect(container.querySelector(".lc-looticons")).toHaveTextContent(/^\+2$/);
+    });
+
+    it("lists each piece with name, reason and raid, and its points only when they differ from 1", () => {
+        const item = (n: number, weight: number) => ({
+            itemId: n, itemName: `Item ${n}`, itemIconUrl: "", itemQuality: 4, awardedAt: Date.UTC(2026, 11, 28, 12),
+            contentId: "forever-hyjal", tier: "", reasonLabel: "BiS", reasonTone: "bis", weight,
+        }) as CouncilLootItem;
+        render(<LootCount items={[item(1, 1), item(2, 2)]} total={2} points={3} />);
+        fireEvent.focus(screen.getByLabelText("2 Items · 3 Punkte"));
+        const rows = screen.getByRole("tooltip").querySelectorAll(".lc-loot-row");
+        expect(rows).toHaveLength(2);
+        expect(rows[0]).toHaveTextContent(/^Item 1BiS · Hyjalgipfel28\.12\.2026$/);
+        expect(rows[1]).toHaveTextContent(/^Item 2BiS · Hyjalgipfel28\.12\.20262 Pkt\.$/);
+    });
+
+    it("names a Forever raid on its badge without the version prefix", () => {
+        render(<ContentBadge contentId="forever-hyjal" />);
+        expect(screen.getByText("HYJAL")).toBeInTheDocument();
     });
 
     it("reads a roster row into the need bar's subject", () => {

@@ -21,21 +21,12 @@ import type { LootReason } from "../../api";
 import { itemQualityColor, type ItemQuality } from "../../lib/wow/itemQuality";
 import { RAID_CONTENTS } from "../../lib/wow/raidIcons";
 import { classColorProps } from "../character/ClassSpec";
+import { REASON_TONES, reasonColor } from "../../lib/loot/reasonTone";
 import { useT } from "../../i18n";
 
-// Tones the stylesheet knows (.rbadge-*, --reason-*). Anything else falls back to
-// the neutral badge rather than rendering an unstyled chip.
-const TONES = new Set([
-    "bis", "mainspec", "upgrade", "minor", "offspec", "pvp", "greed", "disenchant", "bank", "other",
-]);
 
 export function reasonToneClass(tone?: string): string {
-    return `rbadge rbadge-${tone && TONES.has(tone) ? tone : "other"}`;
-}
-
-/** The token a reason tone is drawn in — for a bar segment rather than a badge. */
-function reasonColor(tone?: string): string {
-    return tone && TONES.has(tone) && tone !== "other" ? `var(--reason-${tone})` : "var(--muted)";
+    return `rbadge rbadge-${tone && REASON_TONES.has(tone) ? tone : "other"}`;
 }
 
 /**
